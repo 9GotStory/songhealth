@@ -245,8 +245,6 @@ alert_install() {
   chmod 0600 /etc/postfix/sasl_passwd
   chown "$SINK_USER:$SINK_USER" "$SINK_DIR/login"
   chmod 0600 "$SINK_DIR/login"
-  postmap /etc/postfix/sasl_passwd
-  chmod 0600 /etc/postfix/sasl_passwd.db
   cat >/etc/postfix/main.cf <<CONF
 # Rehearsal stand-in (Songhealth #462): every message relays to the mail sink on this machine.
 myhostname = songhealth-rehearsal.invalid
@@ -261,6 +259,8 @@ smtp_sasl_security_options = noanonymous
 smtp_tls_security_level = none
 compatibility_level = 3.6
 CONF
+  postmap /etc/postfix/sasl_passwd
+  chmod 0600 /etc/postfix/sasl_passwd.db
   cat >/usr/local/sbin/songhealth-mail-sink <<'SINK'
 #!/usr/bin/python3
 # Rehearsal stand-in (Songhealth #462): an SMTP sink on 127.0.0.1 that accepts a message only after
@@ -339,13 +339,23 @@ mail_show() {
   cat "$SINK_DIR/mail/$name"
 }
 
+# Standard input into a file of the account's, with the given mode. uutils' `install` 0.10.0 (Ubuntu
+# 26.04) cannot read a pipe through /dev/stdin, so it copies a temporary file (#462).
+install_stdin() {
+  local tmp
+  tmp=$(mktemp)
+  cat >"$tmp"
+  install -m "$1" -o "$ACCOUNT" -g "$ACCOUNT" "$tmp" "$2"
+  rm -f "$tmp"
+}
+
 host_env() {
   local dropin=/home/$ACCOUNT/.config/systemd/user/songhealth-watch.service.d
   install -d -m 0700 -o "$ACCOUNT" -g "$ACCOUNT" "/home/$ACCOUNT/.config/songhealth"
   printf '%s\n' "# The host's names for Songhealth's side of the contract (rehearsal stand-in, #460, #462)." \
     "SONGHEALTH_ALERT_COMMAND=$ALERT_COMMAND" "SONGHEALTH_BACKUP_STATUS=$STATUS" \
     "SONGHEALTH_ACCESS_LOG=$ACCESS_LOG_DIR/access.log" |
-    install -m 0600 -o "$ACCOUNT" -g "$ACCOUNT" /dev/stdin "/home/$ACCOUNT/.config/songhealth/host.env"
+    install_stdin 0600 "/home/$ACCOUNT/.config/songhealth/host.env"
   cat "/home/$ACCOUNT/.config/songhealth/host.env"
   # The watch's request through the proxy trusts the site's certificate as a browser would: here
   # that needs the Internal Test CA, which the Production host's Ministry certificate does not.
@@ -353,8 +363,14 @@ host_env() {
     "/home/$ACCOUNT/.config/systemd/user" "$dropin"
   printf '%s\n' "# Rehearsal stand-in (Songhealth #462): the watch trusts the Internal Test CA." "[Service]" \
     "Environment=NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt" |
-    install -m 0644 -o "$ACCOUNT" -g "$ACCOUNT" /dev/stdin "$dropin/rehearsal-ca.conf"
+    install_stdin 0644 "$dropin/rehearsal-ca.conf"
   echo "$dropin/rehearsal-ca.conf"
+  # The account's user manager, which lingers, reads the drop-in again.
+  local uid
+  uid=$(id -u "$ACCOUNT")
+  if [[ -d /run/user/$uid ]]; then
+    runuser -u "$ACCOUNT" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user daemon-reload
+  fi
 }
 
 # The central backup's stand-in (contract §3): it only reads Songhealth's folder of finished sets,

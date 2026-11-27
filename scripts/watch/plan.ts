@@ -603,6 +603,27 @@ export function siteFinding(facts: {
 	};
 }
 
+/**
+ * The fields the watch asks `journalctl -o json --output-fields=` for, which prints those alone
+ * (and its own `__CURSOR` and the like): the user manager's lines about a unit, which `plannedStop`
+ * reads, and the application's journal, which `countAppErrors` reads. A container's line names its
+ * invocation in `_SYSTEMD_INVOCATION_ID`, the manager's in `USER_INVOCATION_ID`.
+ */
+export const MANAGER_FIELDS = [
+	"MESSAGE_ID",
+	"JOB_TYPE",
+	"JOB_RESULT",
+	"UNIT_RESULT",
+	"USER_INVOCATION_ID",
+] as const;
+export const APP_JOURNAL_FIELDS = [
+	"PRIORITY",
+	"CONTAINER_NAME",
+	"MESSAGE_ID",
+	"USER_INVOCATION_ID",
+	"_SYSTEMD_INVOCATION_ID",
+] as const;
+
 /** The user manager's "Started" line (systemd's catalog: a start job done). */
 const STARTED_ID = "39f53479d3a045ac8e11786248231fbf";
 
@@ -738,7 +759,7 @@ export function changes(announced: AnnouncedMap, findings: readonly Finding[], n
 			result.adopted[finding.check] = before;
 			continue;
 		}
-		const fresh = { code, since: now.toISOString(), text: finding.text };
+		const fresh = { code, since: before?.since ?? now.toISOString(), text: finding.text };
 		result.next[finding.check] = fresh;
 		if (finding.reported === true) result.adopted[finding.check] = fresh;
 		else {

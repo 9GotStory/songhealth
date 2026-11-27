@@ -52,6 +52,7 @@ import {
 	accessLogFinding,
 	alertMessage,
 	announcedAfter,
+	APP_JOURNAL_FIELDS,
 	APP_SERVICE,
 	appErrorsFinding,
 	appReadyFinding,
@@ -67,6 +68,7 @@ import {
 	type JournalEntry,
 	knownStart,
 	logReadFrom,
+	MANAGER_FIELDS,
 	NIGHT_SERVICE,
 	newState,
 	newWeek,
@@ -205,7 +207,7 @@ function managerLines(unit: string): JournalEntry[] {
 		"30",
 		"--no-pager",
 		"-q",
-		"--output-fields=MESSAGE_ID,JOB_TYPE,JOB_RESULT,UNIT_RESULT,USER_INVOCATION_ID",
+		`--output-fields=${MANAGER_FIELDS.join(",")}`,
 	]);
 	const entries = "error" in read ? read : parseJournal(read.stdout);
 	if ("error" in entries) {
@@ -315,7 +317,7 @@ function appJournal(cursor: string | undefined): JournalEntry[] | { error: strin
 		"--no-pager",
 		"-q",
 		cursor === undefined ? "--since=-5min" : `--after-cursor=${cursor}`,
-		"--output-fields=PRIORITY,CONTAINER_NAME,MESSAGE_ID,USER_INVOCATION_ID",
+		`--output-fields=${APP_JOURNAL_FIELDS.join(",")}`,
 	]);
 	return "error" in read ? read : parseJournal(read.stdout);
 }

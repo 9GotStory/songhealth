@@ -1520,8 +1520,9 @@ the email's sending (contract item 4). The weekly report says so.
 Postfix's `sendmail`, which relays it with a login only root can read to a mail sink on the
 machine's loopback that requires that login and keeps each message (`mail-list`, `mail-show`);
 `host-env` names the access log and gives the watch's unit the Internal Test CA, which the
-Production host's certificate does not need; the Caddyfile defines `songhealth_log`. Nothing leaves
-the machine.
+Production host's certificate does not need (a run of `scripts/watch.ts` by hand there sets
+`NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` itself); the Caddyfile defines
+`songhealth_log`. Nothing leaves the machine.
 
 ## 8. Readiness interpretation
 

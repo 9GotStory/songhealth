@@ -13,6 +13,7 @@ import { parseHostConfig } from "../../scripts/nightly-recovery-set/plan.ts";
 import {
 	accessLogFinding,
 	alertMessage,
+	APP_JOURNAL_FIELDS,
 	announcedAfter,
 	CHECK_LABELS,
 	changes,
@@ -32,6 +33,7 @@ import {
 	isNotice,
 	knownStart,
 	logReadFrom,
+	MANAGER_FIELDS,
 	type JournalEntry,
 	nightDue,
 	nightFinding,
@@ -116,6 +118,19 @@ const STOPPED: JournalEntry = {
 };
 const CONSUMED: JournalEntry = { MESSAGE_ID: "ae8f7b866b0347b9af31fe1c80b127c0" };
 const PLANNED_STOP = [STARTING, STARTED, STOPPING, CONTROL_125, FAILED, STOPPED, CONSUMED];
+
+/**
+ * An entry as `journalctl -o json --output-fields=<fields>` prints it: those fields and
+ * journalctl's own (`__CURSOR` and the like, always printed); the others are left out (probe 6,
+ * #462).
+ */
+const asPrinted = (entries: readonly JournalEntry[], fields: readonly string[]): JournalEntry[] =>
+	entries.map(
+		(entry) =>
+			Object.fromEntries(
+				Object.entries(entry).filter(([key]) => fields.includes(key) || key.startsWith("__")),
+			) as JournalEntry,
+	);
 
 const failedUnit = (result = "exit-code") => ({
 	activeState: "failed",
@@ -215,6 +230,14 @@ describe("a failed service (AC1)", () => {
 		const finding = serviceFinding("db-service", failedUnit(), PLANNED_STOP);
 		assert.equal(finding.state, "ok");
 		assert.match(finding.text, /planned stop/);
+	});
+
+	it("reads a planned stop from the fields it asks journalctl for", () => {
+		assert.equal(plannedStop(asPrinted(PLANNED_STOP, MANAGER_FIELDS)), true);
+		assert.equal(
+			plannedStop(asPrinted([...PLANNED_STOP, STARTING, FAILED], MANAGER_FIELDS)),
+			false,
+		);
 	});
 });
 
@@ -726,6 +749,15 @@ describe("the application's errors in its own journal (AC4)", () => {
 		assert.equal(knownStart(undefined, undefined), undefined);
 	});
 
+	it("counts the lines from the fields it asks journalctl for (#462: a drill counted none)", () => {
+		const entries = asPrinted([started(INV_NEW), line(INV_NEW, "3", "c1")], APP_JOURNAL_FIELDS);
+		assert.deepEqual(countAppErrors(entries, INV_OLD), {
+			errors: 1,
+			startedInvocation: INV_NEW,
+			cursor: "c1",
+		});
+	});
+
 	it("keeps the cursor and the invocation when the journal has nothing new", () => {
 		assert.deepEqual(countAppErrors([], INV_NEW), { errors: 0, startedInvocation: INV_NEW });
 	});
@@ -815,6 +847,8 @@ describe("when a message goes out (AC5; PO, #462 comment 7221708960, items 2 and
 			result.opened.map(({ code }) => code),
 			["not running"],
 		);
+		// "Failing since" stays the time the check first failed.
+		assert.equal(result.next["app-ready"]?.since, EARLIER);
 	});
 
 	it("sends one 'ok again' when an announced failure passes, and nothing for a check that never failed", () => {
