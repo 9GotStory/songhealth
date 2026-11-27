@@ -19,7 +19,9 @@
 // run holds its lock, when the host names no alert command, or when the application is not
 // running, which it then leaves as it is. Every night past the lock writes its result to
 // ~/.local/state/songhealth/nightly-recovery-set.json; one that did not end with its set is
-// reported through the host's alert command (contract §4), named in ~/.config/songhealth/host.env.
+// reported through the host's alert command (contract §4), named in ~/.config/songhealth/host.env,
+// and its result, written once that message has been tried, says whether the command accepted it
+// (`alerted`), so Songhealth's watch (#462) sends only what the night's own message did not.
 // A night refused at the lock writes nothing: the run that holds it reports. A failed command's own
 // errors go to the journal only; the result and the alert, which leaves the host, name the step.
 // The rules are scripts/nightly-recovery-set/plan.ts's. Exits 0 when the night's set is kept, 1
@@ -58,6 +60,7 @@ import {
 	parseNightArgs,
 	paths,
 	pruneRemovals,
+	recordedResult,
 	setName,
 	startRefusal,
 	type Step,
@@ -198,9 +201,9 @@ function finish(
 	input: Parameters<typeof nightResult>[0],
 ): number {
 	const result = nightResult(input);
-	writeResult(result);
 	const alert = alertMessage(result);
 	if (alert === undefined) {
+		writeResult(recordedResult(result, undefined));
 		say(
 			`ok: the set ${result.set} is kept in ${AT.finished} (${result.setBytes} bytes); the application was stopped for ${result.downtimeSeconds} s`,
 		);
@@ -208,14 +211,16 @@ function finish(
 	}
 	say(`${result.result}: ${result.reason ?? ""}`);
 	if (alertCommand === undefined) {
+		writeResult(recordedResult(result, undefined));
 		say("no alert command is named: this journal is the only report");
 		return 1;
 	}
 	const sent = spawnSync(alertCommand, [alert.subject], { input: alert.body, env: ENV });
+	writeResult(recordedResult(result, sent.status === 0));
 	if (sent.status === 0) say(`reported through ${alertCommand}: ${alert.subject}`);
 	else
 		say(
-			`the alert command failed (${sent.status ?? sent.error?.message}): this journal is the only report`,
+			`the alert command failed (${sent.status ?? sent.error?.message}): the watch tries it again at its next check`,
 		);
 	return 1;
 }

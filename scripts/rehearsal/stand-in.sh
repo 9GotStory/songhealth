@@ -19,15 +19,20 @@
 #                                      rehearsal machine only, Claude Code installs it (Product
 #                                      Owner, #458 comment 7209607314); it prints the file's SHA-256
 #   sudo bash stand-in.sh alert        the contract's alert command (§4), songhealth-alert in
-#                                      /usr/local/bin: it sends no email and drops each message
-#                                      into /var/spool/songhealth-alerts instead (#460; #462 makes
-#                                      it a mail sink)
+#                                      /usr/local/bin, and a mail sink in place of the email:
+#                                      Postfix relays each message, with a login only root can
+#                                      read, to a sink on the machine's loopback (#460, #462)
+#   sudo bash stand-in.sh mail-list    the messages the sink kept, one line each
+#   sudo bash stand-in.sh mail-show <file>
+#                                      one message whole
 #   sudo bash stand-in.sh backup       the central backup's stand-in (§3, #460): Restic from Ubuntu
 #                                      into a throwaway repository on this machine, a root timer at
 #                                      04:00 Asia/Bangkok, and its status file
 #   sudo bash stand-in.sh backup-run   one run of that backup now (what its timer runs)
 #   sudo bash stand-in.sh host-env     write the account's ~/.config/songhealth/host.env, naming the
-#                                      alert command and the status file, as the host would (§3, §4)
+#                                      alert command, the status file and the access log, as the
+#                                      host would (§3, §4, §5), and give the watch the test CA
+#                                      (#462)
 #
 # The Internal Test CA (spec #450, Product Owner, Windows client, 2026-11-25): short-lived,
 # constrained to songhealth.moph.go.th, made on this machine, and its private key never leaves
@@ -45,7 +50,12 @@ SITES_DIR=/etc/caddy/sites
 ACCOUNT=songhealth
 SETS=/home/$ACCOUNT/recovery-sets
 ALERT_COMMAND=/usr/local/bin/songhealth-alert
-ALERT_SPOOL=/var/spool/songhealth-alerts
+SINK_USER=songhealth-mail-sink
+SINK_DIR=/var/lib/songhealth-mail-sink
+SINK_PORT=2525
+RECIPIENT=operator@rehearsal.invalid
+ACCESS_LOG_DIR=/var/log/caddy/songhealth
+OTHER_LOG=/var/log/caddy/other-system.log
 BACKUP_DIR=/root/songhealth-backup-stand-in
 STATUS_DIR=/var/lib/songhealth-backup-stand-in
 STATUS=$STATUS_DIR/status.json
@@ -66,12 +76,23 @@ caddy_install() {
 }
 
 write_caddyfile() {
-  # The host's Caddyfile. Songhealth's site imports two snippets the host defines, so that no
-  # address and no certificate path enters Songhealth's repository (contract §1):
+  # The host's Caddyfile. Songhealth's site imports three snippets the host defines, so that no
+  # address and no path of the host's enters Songhealth's repository (contract §1):
   # songhealth_private (who may reach the site before the cutover: here the tailnet's address
-  # range and the machine's own loopback) and songhealth_tls (the certificate files). The host
+  # range and the machine's own loopback, which the watch's request comes from, #462),
+  # songhealth_tls (the certificate files) and songhealth_log (the access log, #462). The host
   # closes every name no system serves, and a second site stands in for another system on a shared
-  # host, which that rule must leave answering (#458).
+  # host, which that rule must leave answering (#458); its own access log is the host's, which the
+  # account cannot read (#462).
+  # The access log's folder takes the account's group from its set-group-ID bit, so each file Caddy
+  # creates there, a rolled one too, is readable by the account and by no other (contract §5).
+  # Both logs exist, Caddy's user's, before the first `caddy validate`: run as root, it opens each
+  # log's file and creates a missing one owned by root, which Caddy's user then cannot open, and
+  # the reload fails (#462, on this machine).
+  install -d -m 2750 -o caddy -g "$ACCOUNT" "$ACCESS_LOG_DIR"
+  [[ -e $ACCESS_LOG_DIR/access.log ]] ||
+    install -m 0640 -o caddy -g "$ACCOUNT" /dev/null "$ACCESS_LOG_DIR/access.log"
+  [[ -e $OTHER_LOG ]] || install -m 0600 -o caddy -g caddy /dev/null "$OTHER_LOG"
   cat >/etc/caddy/Caddyfile <<EOF
 # Rehearsal stand-in (Songhealth #456, #458). Thrown away with the machine.
 {
@@ -88,9 +109,22 @@ write_caddyfile() {
 	tls $CERT_DIR/$SITE_NAME.crt $CERT_DIR/$SITE_NAME.key
 }
 
+(songhealth_log) {
+	log {
+		output file $ACCESS_LOG_DIR/access.log {
+			mode 0640
+		}
+		format json
+	}
+}
+
 # Another system's site on the shared host, under Caddy's own internal authority.
 $OTHER_SITE {
 	tls internal
+	log {
+		output file $OTHER_LOG
+		format json
+	}
 	respond "Rehearsal stand-in: another system's site." 200
 }
 
@@ -187,30 +221,140 @@ SITE
   echo "name-check $1"
 }
 
+# The contract's alert command (§4) and a mail sink in place of the host's email (#462; Product
+# Owner, #462 comment 7221708960, item 1). songhealth-alert hands each message to Postfix's
+# sendmail, which the account runs without sudo and without any password; Postfix relays it, with
+# a login only root can read, to a sink on this machine's loopback that refuses a message without
+# that login and keeps each one it accepts as a file only root and the sink can read. The sink is
+# a few lines of Python on aiosmtpd, both from Ubuntu's archive. The login is made here and never
+# printed; nothing leaves the machine.
 alert_install() {
-  install -d -m 1733 "$ALERT_SPOOL"
-  cat >"$ALERT_COMMAND" <<'ALERT'
+  echo "postfix postfix/main_mailer_type select No configuration" | debconf-set-selections
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postfix libsasl2-modules python3-aiosmtpd >/dev/null
+  id "$SINK_USER" >/dev/null 2>&1 ||
+    useradd --system --home-dir "$SINK_DIR" --no-create-home --shell /usr/sbin/nologin "$SINK_USER"
+  install -d -m 0700 -o "$SINK_USER" -g "$SINK_USER" "$SINK_DIR" "$SINK_DIR/mail"
+  if [[ ! -f /etc/postfix/sasl_passwd ]]; then
+    local login
+    login=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
+    (umask 077 && printf '[127.0.0.1]:%s alerts:%s\n' "$SINK_PORT" "$login" >/etc/postfix/sasl_passwd)
+    (umask 077 && printf 'alerts:%s\n' "$login" >"$SINK_DIR/login")
+    unset login
+  fi
+  chown root:root /etc/postfix/sasl_passwd
+  chmod 0600 /etc/postfix/sasl_passwd
+  chown "$SINK_USER:$SINK_USER" "$SINK_DIR/login"
+  chmod 0600 "$SINK_DIR/login"
+  postmap /etc/postfix/sasl_passwd
+  chmod 0600 /etc/postfix/sasl_passwd.db
+  cat >/etc/postfix/main.cf <<CONF
+# Rehearsal stand-in (Songhealth #462): every message relays to the mail sink on this machine.
+myhostname = songhealth-rehearsal.invalid
+myorigin = \$myhostname
+mydestination =
+inet_interfaces = loopback-only
+inet_protocols = ipv4
+relayhost = [127.0.0.1]:$SINK_PORT
+smtp_sasl_auth_enable = yes
+smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd
+smtp_sasl_security_options = noanonymous
+smtp_tls_security_level = none
+compatibility_level = 3.6
+CONF
+  cat >/usr/local/sbin/songhealth-mail-sink <<'SINK'
+#!/usr/bin/python3
+# Rehearsal stand-in (Songhealth #462): an SMTP sink on 127.0.0.1 that accepts a message only after
+# the login in its own file, and keeps each as one file. Thrown away with the machine.
+import os, sys, threading, time
+from aiosmtpd.controller import Controller
+from aiosmtpd.smtp import AuthResult, LoginPassword
+
+home = sys.argv[1]
+port = int(sys.argv[2])
+user, _, secret = open(os.path.join(home, "login")).read().strip().partition(":")
+
+def authenticator(server, session, envelope, mechanism, auth_data):
+    ok = isinstance(auth_data, LoginPassword) and auth_data.login.decode() == user and auth_data.password.decode() == secret
+    return AuthResult(success=ok)
+
+class Keep:
+    async def handle_DATA(self, server, session, envelope):
+        name = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{time.monotonic_ns()}.eml"
+        fd = os.open(os.path.join(home, "mail", name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as out:
+            out.write(envelope.original_content)
+        print(f"kept {name}: {len(envelope.original_content)} bytes", flush=True)
+        return "250 OK"
+
+controller = Controller(Keep(), hostname="127.0.0.1", port=port, authenticator=authenticator,
+                        auth_required=True, auth_require_tls=False)
+controller.start()
+threading.Event().wait()
+SINK
+  chmod 0755 /usr/local/sbin/songhealth-mail-sink
+  cat >/etc/systemd/system/songhealth-mail-sink.service <<UNIT
+[Unit]
+Description=Rehearsal stand-in mail sink (Songhealth #462)
+
+[Service]
+User=$SINK_USER
+ExecStart=/usr/local/sbin/songhealth-mail-sink $SINK_DIR $SINK_PORT
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat >"$ALERT_COMMAND" <<ALERT
 #!/usr/bin/env bash
 # Rehearsal stand-in for the host contract's alert command (production-host-contract.md §4;
-# Songhealth #460): `songhealth-alert <subject>`, the message's body on standard input, run
-# without sudo. It sends no email: each message becomes one file in /var/spool/songhealth-alerts,
-# which only root can list.
+# Songhealth #460, #462): \`songhealth-alert <subject>\`, the message's body on standard input, run
+# without sudo. It hands the message to Postfix's sendmail, which relays it to the mail sink; it
+# exits 0 once Postfix has accepted it.
 set -euo pipefail
-[[ $# == 1 && -n $1 ]] || { echo "usage: songhealth-alert <subject>  (the body on standard input)" >&2; exit 2; }
-umask 077
-file=/var/spool/songhealth-alerts/$(date -u +%Y%m%dT%H%M%SZ)-$$.txt
-{ printf 'Subject: %s\nFrom-account: %s\nAt: %s\n\n' "$1" "$(id -un)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; cat; } >"$file"
+[[ \$# == 1 && -n \$1 && \$1 != *\$'\n'* ]] || { echo "usage: songhealth-alert <subject>  (the body on standard input)" >&2; exit 2; }
+{ printf 'To: %s\nSubject: %s\nContent-Type: text/plain; charset=utf-8\n\n' "$RECIPIENT" "\$1"; cat; } |
+  /usr/sbin/sendmail -t -oi
 ALERT
   chmod 0755 "$ALERT_COMMAND"
-  echo "alert command $ALERT_COMMAND, messages in $ALERT_SPOOL"
+  systemctl daemon-reload
+  systemctl enable --now songhealth-mail-sink.service
+  systemctl restart postfix
+  echo "alert command $ALERT_COMMAND; Postfix relays to the sink on 127.0.0.1:$SINK_PORT; mail in $SINK_DIR/mail"
+}
+
+# One line a message the sink kept: its file, its subject and its size (#462). `mail-show <file>`
+# prints one whole.
+mail_list() {
+  local file
+  shopt -s nullglob
+  for file in "$SINK_DIR"/mail/*.eml; do
+    printf '%s  %s  %s bytes\n' "${file##*/}" "$(grep -m1 '^Subject:' "$file")" "$(stat -c %s "$file")"
+  done
+}
+
+mail_show() {
+  local name=${1:-}
+  [[ $name =~ ^[0-9]{8}T[0-9]{6}Z-[0-9]+\.eml$ && -f $SINK_DIR/mail/$name ]] ||
+    { echo "stand-in: mail-show <file from mail-list>" >&2; exit 2; }
+  cat "$SINK_DIR/mail/$name"
 }
 
 host_env() {
+  local dropin=/home/$ACCOUNT/.config/systemd/user/songhealth-watch.service.d
   install -d -m 0700 -o "$ACCOUNT" -g "$ACCOUNT" "/home/$ACCOUNT/.config/songhealth"
-  printf '%s\n' "# The host's names for Songhealth's side of the contract (rehearsal stand-in, #460)." \
-    "SONGHEALTH_ALERT_COMMAND=$ALERT_COMMAND" "SONGHEALTH_BACKUP_STATUS=$STATUS" |
+  printf '%s\n' "# The host's names for Songhealth's side of the contract (rehearsal stand-in, #460, #462)." \
+    "SONGHEALTH_ALERT_COMMAND=$ALERT_COMMAND" "SONGHEALTH_BACKUP_STATUS=$STATUS" \
+    "SONGHEALTH_ACCESS_LOG=$ACCESS_LOG_DIR/access.log" |
     install -m 0600 -o "$ACCOUNT" -g "$ACCOUNT" /dev/stdin "/home/$ACCOUNT/.config/songhealth/host.env"
   cat "/home/$ACCOUNT/.config/songhealth/host.env"
+  # The watch's request through the proxy trusts the site's certificate as a browser would: here
+  # that needs the Internal Test CA, which the Production host's Ministry certificate does not.
+  install -d -m 0700 -o "$ACCOUNT" -g "$ACCOUNT" "/home/$ACCOUNT/.config/systemd" \
+    "/home/$ACCOUNT/.config/systemd/user" "$dropin"
+  printf '%s\n' "# Rehearsal stand-in (Songhealth #462): the watch trusts the Internal Test CA." "[Service]" \
+    "Environment=NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt" |
+    install -m 0644 -o "$ACCOUNT" -g "$ACCOUNT" /dev/stdin "$dropin/rehearsal-ca.conf"
+  echo "$dropin/rehearsal-ca.conf"
 }
 
 # The central backup's stand-in (contract §3): it only reads Songhealth's folder of finished sets,
@@ -300,6 +444,8 @@ case ${1:-} in
   caddyfile) write_caddyfile && reload && echo "Caddyfile written, Caddy reloaded" ;;
   site) site "${2:-}" ;;
   alert) alert_install ;;
+  mail-list) mail_list ;;
+  mail-show) mail_show "${2:-}" ;;
   backup) backup_install ;;
   backup-run) backup_run ;;
   host-env) host_env ;;

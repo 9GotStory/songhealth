@@ -73,14 +73,17 @@ export function isSetName(name: string): boolean {
 	return /^\d{4}-\d{2}-\d{2}T\d{6}Z$/.test(name);
 }
 
+// The access log's path is the watch's (#462; Product Owner, #462 comment 7221708960, item 4).
 const HOST_KEYS = {
 	SONGHEALTH_ALERT_COMMAND: "alertCommand",
 	SONGHEALTH_BACKUP_STATUS: "backupStatus",
+	SONGHEALTH_ACCESS_LOG: "accessLog",
 } as const;
 
 export interface HostConfig {
 	alertCommand?: string;
 	backupStatus?: string;
+	accessLog?: string;
 }
 
 /** The host's names, one `NAME=/absolute/path` a line; `#` lines and blank lines are skipped. */
@@ -177,6 +180,8 @@ export interface NightResult {
 	appRunning: boolean;
 	downtimeSeconds?: number;
 	setBytes?: number;
+	/** On a night with a message: whether the host's alert command accepted it (#462). */
+	alerted?: boolean;
 }
 
 export function nightResult(input: {
@@ -207,6 +212,16 @@ export function nightResult(input: {
 	}
 	if (input.setBytes !== undefined) result.setBytes = input.setBytes;
 	return result;
+}
+
+/**
+ * The result as the run writes it, once its message has been tried: a night that sends one records
+ * whether the host's command accepted it (`accepted`; undefined when no command is named), so the
+ * watch alerts for that night only when it was not (Product Owner, #462 comment 7221708960, item
+ * 2).
+ */
+export function recordedResult(result: NightResult, accepted: boolean | undefined): NightResult {
+	return result.result === "ok" ? result : { ...result, alerted: accepted === true };
 }
 
 /** The alert a night that did not end with its set sends through the host's command, or nothing. */

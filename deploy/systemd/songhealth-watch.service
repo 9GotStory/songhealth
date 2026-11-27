@@ -1,0 +1,18 @@
+# Songhealth's watch (#462; docs/operations/production-foundation.md §7.11): a user unit of the
+# Deployment account, started every 5 minutes by songhealth-watch.timer under the account's
+# lingering user manager, so no session needs to be open. One check of what is Songhealth's own,
+# and a message through the host's alert command when a check starts failing, fails in a new way or
+# passes again, and the weekly health report (production-host-contract.md §4).
+#
+# Placed in ~/.config/systemd/user/ with the timer, from the checkout the nightly run uses
+# (~/songhealth-checkout, production-foundation.md §7.9), with Node at ~/.local/bin/node. A check
+# by hand is `systemctl --user start songhealth-watch.service`.
+[Unit]
+Description=Songhealth watch
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/songhealth-checkout
+ExecStart=%h/.local/bin/node scripts/watch.ts
+# A check takes a few seconds; one that hangs is stopped before the next is due.
+TimeoutStartSec=4min

@@ -1,0 +1,981 @@
+// The watch's rules (#462), which scripts/watch.ts follows at each check: what counts as a failure
+// of each thing Songhealth watches, when a message goes out through the host's alert command and
+// when it does not repeat, and what the weekly health report says. Nothing here runs a command or
+// touches a file, so node:test covers it (tests/node/watch.test.ts).
+//
+// Decisions: spec #450 "Monitoring and alerts"; the host contract's §3, §4 and §5
+// (docs/operations/production-host-contract.md); the notes on #462 from #452, #456, #459 and #460;
+// the Product Owner's answers before the build (#462 comment 7221708960).
+
+/** The units the watch reads, by systemd's names. */
+export const APP_SERVICE = "songhealth-app.service";
+export const DB_SERVICE = "songhealth-db.service";
+export const NIGHT_SERVICE = "songhealth-recovery-set.service";
+
+/** The Product Owner's figures (#462 comment 7221708960, item 3). */
+const MINUTE = 60_000;
+/** A restart loop: this many restarts by systemd within the window. */
+const LOOP_RESTARTS = 3;
+const LOOP_WINDOW_MS = 30 * MINUTE;
+/** A start still running this long counts as not ready. */
+const START_BOUND_MS = 10 * MINUTE;
+/** The off-site status is stale when its last run is older than this. */
+const OFFSITE_STALE_MS = 26 * 60 * MINUTE;
+/**
+ * A set reaches the folder of finished sets within this of its name's time: the night's timeout.
+ */
+const PUBLISHED_WITHIN_MS = 30 * MINUTE;
+/** Application errors, or 5xx answers, at one check that send an alert. */
+const COUNT_THRESHOLD = 5;
+
+/** The watch's own request through the proxy names itself so, and its log lines are told by it. */
+export const WATCH_AGENT = "songhealth-watch";
+
+const USAGE = "usage: node scripts/watch.ts [--report]";
+
+/** The command line: nothing from the timer's unit; `--report` sends the weekly report now. */
+export function parseWatchArgs(argv: readonly string[]): { report?: true } | { error: string } {
+	if (argv.length === 0) return {};
+	if (argv.length === 1 && argv[0] === "--report") return { report: true };
+	return { error: USAGE };
+}
+
+/** What one check reports of one thing it watches. */
+export type CheckName =
+	| "app-service"
+	| "db-service"
+	| "app-restarts"
+	| "db-restarts"
+	| "app-ready"
+	| "db-health"
+	| "night"
+	| "offsite"
+	| "site"
+	| "access-log"
+	| "http-5xx"
+	| "app-errors";
+
+export interface Finding {
+	check: CheckName;
+	/** `skipped`: not judged at this check, and what was said before stands. */
+	state: "ok" | "failing" | "skipped";
+	/** A failure's kind: a new message goes out only when it changes (AC5). */
+	code?: string;
+	text: string;
+	/** A failure someone else's message already reported: the night's own alert (#460). */
+	reported?: boolean;
+}
+
+/** A unit as `systemctl --user show` reports it. */
+export interface UnitFacts {
+	activeState: string;
+	subState: string;
+	result: string;
+	nRestarts: number;
+	/** When the unit last left `inactive` (`InactiveExitTimestamp`), if it has. */
+	inactiveExitAt?: Date;
+	/** Its current run (`InvocationID`), if it has one. */
+	invocationId?: string;
+}
+
+/**
+ * `systemctl --user show <units> --timestamp=unix -p
+ * Id,ActiveState,SubState,Result,NRestarts,InactiveExitTimestamp,InvocationID`: one block a unit,
+ * blank lines between them, by its `Id`.
+ */
+export function parseUnits(text: string): Record<string, UnitFacts> {
+	const units: Record<string, UnitFacts> = {};
+	for (const block of text.split(/\n\s*\n/)) {
+		const props = new Map<string, string>();
+		for (const line of block.split("\n")) {
+			const at = line.indexOf("=");
+			if (at > 0) props.set(line.slice(0, at), line.slice(at + 1));
+		}
+		const id = props.get("Id");
+		if (id === undefined) continue;
+		const unit: UnitFacts = {
+			activeState: props.get("ActiveState") ?? "",
+			subState: props.get("SubState") ?? "",
+			result: props.get("Result") ?? "",
+			nRestarts: Number(props.get("NRestarts") ?? 0),
+		};
+		const exit = /^@(\d+)$/.exec(props.get("InactiveExitTimestamp") ?? "");
+		if (exit) unit.inactiveExitAt = new Date(Number(exit[1]) * 1000);
+		const invocation = props.get("InvocationID");
+		if (invocation) unit.invocationId = invocation;
+		units[id] = unit;
+	}
+	return units;
+}
+
+/** One journal entry as `journalctl -o json` writes it: its fields, by name. */
+export type JournalEntry = Readonly<Record<string, unknown>>;
+
+/** `journalctl -o json`: one JSON object a line. */
+export function parseJournal(text: string): JournalEntry[] | { error: string } {
+	const entries: JournalEntry[] = [];
+	for (const [index, line] of text.split("\n").entries()) {
+		if (line.trim() === "") continue;
+		try {
+			entries.push(JSON.parse(line) as JournalEntry);
+		} catch {
+			return { error: `line ${index + 1} of the journal's output is not JSON` };
+		}
+	}
+	return entries;
+}
+
+/**
+ * Whether the unit's last failure came while a stop job ran on it: the user manager wrote
+ * "Stopping" (a stop job begun) and no start job since. On Ubuntu the database's own stop ends
+ * `failed`, its `podman rm` refused by AppArmor (#459, Launchpad 2154379), and the Product Owner
+ * recorded that result as known (#459 comment 7213181563). A failure after a start, or one with
+ * no job before it, is not planned. `entries` are the manager's lines about the unit, oldest
+ * first: `journalctl --user USER_UNIT=<unit> -o json`.
+ */
+export function plannedStop(entries: readonly JournalEntry[]): boolean {
+	const failure = entries.findLastIndex((entry) => entry.UNIT_RESULT !== undefined);
+	if (failure < 0) return false;
+	const job = entries
+		.slice(0, failure)
+		.findLast((entry) => entry.JOB_TYPE !== undefined && entry.JOB_RESULT === undefined);
+	return job?.JOB_TYPE === "stop";
+}
+
+/** A failed service (AC1): the unit `failed`, unless that came within a planned stop. */
+export function serviceFinding(
+	check: "app-service" | "db-service",
+	unit: UnitFacts | undefined,
+	manager: readonly JournalEntry[],
+): Finding {
+	if (unit === undefined) {
+		return { check, state: "failing", code: "unknown", text: "systemd does not report the unit" };
+	}
+	if (unit.activeState !== "failed") {
+		return { check, state: "ok", text: `${unit.activeState} (${unit.subState})` };
+	}
+	if (plannedStop(manager)) {
+		return {
+			check,
+			state: "ok",
+			text: `failed (${unit.result}) at a planned stop: the known result on Ubuntu (#459), not a failure`,
+		};
+	}
+	return {
+		check,
+		state: "failing",
+		code: `failed ${unit.result}`,
+		text: `the unit failed (result ${unit.result}) while nothing stopped it`,
+	};
+}
+
+/**
+ * Restarts systemd made, as the checks saw them: at which check, and how many since the one before.
+ */
+export interface Restarts {
+	at: string;
+	count: number;
+}
+
+/**
+ * A restart loop (AC1): `LOOP_RESTARTS` or more restarts by systemd (`NRestarts`) seen by the
+ * checks of the last `LOOP_WINDOW_MS`, the oldest included at exactly that age. A start job sets
+ * the count back to zero, so a count below the last one is counted from zero. The first check has
+ * nothing to compare with and counts nothing. Fewer restarts are not a failure; `counted` goes into
+ * the weekly report.
+ */
+export function restartFinding(
+	check: "app-restarts" | "db-restarts",
+	history: readonly Restarts[],
+	previous: number | undefined,
+	nRestarts: number,
+	now: Date,
+): { finding: Finding; history: Restarts[]; counted: number } {
+	const counted =
+		previous === undefined ? 0 : nRestarts >= previous ? nRestarts - previous : nRestarts;
+	const since = now.getTime() - LOOP_WINDOW_MS;
+	const kept = history.filter(({ at }) => new Date(at).getTime() >= since);
+	if (counted > 0) kept.push({ at: now.toISOString(), count: counted });
+	const total = kept.reduce((sum, { count }) => sum + count, 0);
+	const text = `${total} restart${total === 1 ? "" : "s"} by systemd in the last 30 minutes`;
+	const finding: Finding =
+		total >= LOOP_RESTARTS
+			? { check, state: "failing", code: "loop", text: `a restart loop: ${text}` }
+			: { check, state: "ok", text };
+	return { finding, history: kept, counted };
+}
+
+/** Whether the night's Recovery Set is running now: its oneshot service is starting. */
+export function nightRunning(units: Readonly<Record<string, UnitFacts>>): boolean {
+	return units[NIGHT_SERVICE]?.activeState === "activating";
+}
+
+/**
+ * The application's readiness (AC2): its unit runs and its container's health check, the T012
+ * readiness helper, passes. A start, the wait between two restarts included, is not a failure
+ * until it has run `START_BOUND_MS` from when the unit left `inactive`. While the night's run has
+ * the application stopped, it is not judged (#460).
+ */
+export function appReadyFinding(facts: {
+	unit: UnitFacts | undefined;
+	health: string | undefined;
+	nightRunning: boolean;
+	now: Date;
+}): Finding {
+	const check = "app-ready";
+	const { unit, health } = facts;
+	if (facts.nightRunning) {
+		return {
+			check,
+			state: "skipped",
+			text: "the night's Recovery Set has the application stopped",
+		};
+	}
+	if (unit?.activeState === "active") {
+		if (health === "healthy") return { check, state: "ok", text: "running, its container healthy" };
+		return health === undefined
+			? {
+					check,
+					state: "failing",
+					code: "health unknown",
+					text: "running, but its container's health cannot be read",
+				}
+			: { check, state: "failing", code: health, text: `running, but its container is ${health}` };
+	}
+	if (unit?.activeState === "activating") {
+		const since = unit.inactiveExitAt ?? facts.now;
+		const minutes = Math.floor((facts.now.getTime() - since.getTime()) / MINUTE);
+		return facts.now.getTime() - since.getTime() >= START_BOUND_MS
+			? {
+					check,
+					state: "failing",
+					code: "not ready",
+					text: `still not ready ${minutes} minutes after its start (${unit.subState})`,
+				}
+			: { check, state: "ok", text: `starting (${unit.subState}) for ${minutes} minutes` };
+	}
+	return {
+		check,
+		state: "failing",
+		code: "not running",
+		text: `not running (${unit === undefined ? "not reported" : `${unit.activeState}, ${unit.subState}`})`,
+	};
+}
+
+/**
+ * The database container's health (AC2), judged while its unit runs. A database that is not running
+ * is left to its service's check, which knows a planned stop, and to the application's readiness,
+ * whose health check reads PostgreSQL.
+ */
+export function dbHealthFinding(facts: {
+	unit: UnitFacts | undefined;
+	health: string | undefined;
+}): Finding {
+	const check = "db-health";
+	if (facts.unit?.activeState !== "active") {
+		return { check, state: "skipped", text: "the database is not running" };
+	}
+	if (facts.health === "healthy") return { check, state: "ok", text: "its container healthy" };
+	const health = facts.health ?? "health unknown";
+	return { check, state: "failing", code: health, text: `its container is ${health}` };
+}
+
+/**
+ * The night whose result is due at `now`: the latest 03:00 Asia/Bangkok (20:00 UTC; Bangkok keeps
+ * UTC+7 and no daylight saving) at least an hour ago. The night's run takes about a minute and is
+ * stopped after 30 (#460), so from 04:00 its result is due.
+ */
+export function nightDue(now: Date): Date {
+	const due = new Date(now.getTime() - 60 * MINUTE);
+	if (due.getUTCHours() < 20) due.setUTCDate(due.getUTCDate() - 1);
+	due.setUTCHours(20, 0, 0, 0);
+	return due;
+}
+
+/** The night's result as #460 writes it, with `alerted` (#462): or why it is not one. */
+interface NightRead {
+	time: string;
+	set: string;
+	result: "ok" | "failed" | "refused";
+	failedStep?: string;
+	alerted?: boolean;
+}
+
+function asNight(read: unknown): NightRead | undefined {
+	if (typeof read !== "object" || read === null) return undefined;
+	const night = read as Record<string, unknown>;
+	const ok =
+		typeof night.time === "string" &&
+		!Number.isNaN(Date.parse(night.time)) &&
+		typeof night.set === "string" &&
+		["ok", "failed", "refused"].includes(night.result as string);
+	return ok ? (night as unknown as NightRead) : undefined;
+}
+
+/**
+ * The night's Recovery Set (AC3). A night that kept its set passes. A failed or refused night is a
+ * failure, which its own message already reported when the host's command accepted it (`alerted`):
+ * the watch then sends nothing more for it, and alerts only when that message was refused or never
+ * sent (Product Owner, #462 comment 7221708960, item 2). A night with no result once it is due is
+ * missing, unless the watch was not yet running at its 03:00. `result` is the parsed
+ * nightly-recovery-set.json, or `{ error }` when it is missing (`"missing"`) or unreadable.
+ */
+export function nightFinding(facts: {
+	result: unknown;
+	running: boolean;
+	now: Date;
+	watchSince: Date;
+}): Finding {
+	const check = "night";
+	if (facts.running) return { check, state: "skipped", text: "the night's run is running" };
+	const due = nightDue(facts.now);
+	const read = facts.result as { error?: unknown } | null;
+	const night = asNight(facts.result);
+	if (night === undefined && read?.error !== "missing") {
+		return {
+			check,
+			state: "failing",
+			code: "unreadable",
+			text: "the night's result file is not one the night's run writes",
+		};
+	}
+	if (night === undefined || new Date(night.time) < due) {
+		if (due < facts.watchSince) {
+			return { check, state: "skipped", text: "no night is due since the watch started" };
+		}
+		return {
+			check,
+			state: "failing",
+			code: `missing ${due.toISOString()}`,
+			text: `no Recovery Set result from the 03:00 run of ${due.toISOString()} (UTC)${night === undefined ? "" : `; the latest is from ${night.time}`}`,
+		};
+	}
+	if (night.result === "ok") {
+		return { check, state: "ok", text: `the set ${night.set} is kept (${night.time})` };
+	}
+	const finding: Finding = {
+		check,
+		state: "failing",
+		code: `${night.result} ${night.set}`,
+		text: `the night of ${night.time} ${night.result === "refused" ? "took no set" : `failed at ${night.failedStep ?? "a step"}`}: its own message ${night.alerted === true ? "reported it" : "did not go out"}`,
+	};
+	if (night.alerted === true) finding.reported = true;
+	return finding;
+}
+
+/** A set's time, from its name (`2026-11-27T200000Z`). */
+function setTime(name: string): number {
+	return Date.parse(`${name.slice(0, 13)}:${name.slice(13, 15)}:${name.slice(15, 17)}Z`);
+}
+
+/**
+ * The copy off the host (AC3; contract §3): the central backup's status file, `{ time, result,
+ * newestSet }`. A run that failed, a status older than `OFFSITE_STALE_MS`, and a newest set off the
+ * host older than a set that was in the folder of finished sets when the backup ran are failures.
+ * A set counts as there when its name's time is at least `PUBLISHED_WITHIN_MS` before the run. When
+ * the host names no status file, the copy is not watched: the central backup is not pointed at the
+ * Production host's sets before the data-governance approval (contract §3).
+ */
+export function offsiteFinding(facts: {
+	path: string | undefined;
+	status: unknown;
+	sets: readonly string[];
+	now: Date;
+}): Finding {
+	const check = "offsite";
+	if (facts.path === undefined) {
+		return {
+			check,
+			state: "skipped",
+			text: "not watched: the host names no SONGHEALTH_BACKUP_STATUS (contract §3)",
+		};
+	}
+	const status = facts.status as Record<string, unknown> | null;
+	const time = typeof status?.time === "string" ? Date.parse(status.time) : Number.NaN;
+	const readable =
+		!Array.isArray(status) &&
+		!Number.isNaN(time) &&
+		["ok", "failed"].includes(status?.result as string) &&
+		(status?.newestSet === null || typeof status?.newestSet === "string");
+	if (!readable) {
+		return {
+			check,
+			state: "failing",
+			code: "unreadable",
+			text: "the backup's status file cannot be read as the contract's three keys",
+		};
+	}
+	const newest = status!.newestSet as string | null;
+	if (status!.result === "failed") {
+		return {
+			check,
+			state: "failing",
+			code: "failed",
+			text: `the backup's run of ${status!.time as string} failed`,
+		};
+	}
+	if (facts.now.getTime() - time > OFFSITE_STALE_MS) {
+		return {
+			check,
+			state: "failing",
+			code: "stale",
+			text: `the backup's status has not changed since ${status!.time as string}`,
+		};
+	}
+	const expected = facts.sets
+		.filter((name) => setTime(name) + PUBLISHED_WITHIN_MS <= time)
+		.sort()
+		.at(-1);
+	if (expected !== undefined && (newest === null || newest < expected)) {
+		return {
+			check,
+			state: "failing",
+			code: "behind",
+			text: `the newest set off the host is ${newest ?? "none"}, older than ${expected}`,
+		};
+	}
+	return {
+		check,
+		state: "ok",
+		text: `the newest set off the host is ${newest ?? "none"} (run of ${status!.time as string})`,
+	};
+}
+
+/**
+ * Where the access log is read from at this check: the end of the file at the first check (its
+ * size taken before the watch's own request), then where the last check stopped. A different file
+ * (the host rotated the log) or a shorter one (emptied) is read from its start.
+ */
+export function logReadFrom(
+	previous: { ino: number; offset: number } | undefined,
+	now: { ino: number; size: number },
+): number {
+	if (previous === undefined) return now.size;
+	return previous.ino === now.ino && now.size >= previous.offset ? previous.offset : 0;
+}
+
+/** The whole lines in `bytes`, and how many bytes they take; a line still being written waits. */
+export function readLines(bytes: Uint8Array): { lines: string[]; consumed: number } {
+	const end = bytes.lastIndexOf(10);
+	if (end < 0) return { lines: [], consumed: 0 };
+	const text = new TextDecoder().decode(bytes.subarray(0, end));
+	return { lines: text.split("\n").filter((line) => line !== ""), consumed: end + 1 };
+}
+
+/**
+ * The proxy's own 503 notice (deploy/caddy/songhealth.caddy, #460): `Retry-After: 300` on an answer
+ * that did not come from the application, which Caddy's reverse proxy marks with `Via`. EmDash's
+ * own 503s (pending migrations: `Retry-After: 60`) come through the proxy, so they count.
+ */
+export function isNotice(answer: {
+	status: number;
+	retryAfter: string | undefined;
+	via: string | undefined;
+}): boolean {
+	return answer.status === 503 && answer.retryAfter === "300" && answer.via === undefined;
+}
+
+/** What a check counts in the access log: numbers only, never a line (contract §5). */
+export interface AccessCounts {
+	requests: number;
+	watch: number;
+	notices: number;
+	server5xx: number;
+	unreadable: number;
+}
+
+/** Counts Caddy's JSON access lines: the requests, the watch's own, the notices and the 5xx. */
+export function countAccess(lines: readonly string[], agent: string): AccessCounts {
+	const counts: AccessCounts = { requests: 0, watch: 0, notices: 0, server5xx: 0, unreadable: 0 };
+	for (const line of lines) {
+		let entry: {
+			status?: unknown;
+			request?: { headers?: Record<string, string[]> };
+			resp_headers?: Record<string, string[]>;
+		};
+		try {
+			entry = JSON.parse(line) as typeof entry;
+		} catch {
+			counts.unreadable++;
+			continue;
+		}
+		if (typeof entry?.status !== "number") {
+			counts.unreadable++;
+			continue;
+		}
+		counts.requests++;
+		if (entry.request?.headers?.["User-Agent"]?.[0] === agent) counts.watch++;
+		const notice = isNotice({
+			status: entry.status,
+			retryAfter: entry.resp_headers?.["Retry-After"]?.[0],
+			via: entry.resp_headers?.Via?.[0],
+		});
+		if (notice) counts.notices++;
+		else if (entry.status >= 500) counts.server5xx++;
+	}
+	return counts;
+}
+
+/**
+ * The access log itself (contract §5): a log the host does not name, that is missing or
+ * unreadable, or that holds no line of the watch's own request although the site answered it, is
+ * a failure of the watch itself.
+ */
+export function accessLogFinding(facts: {
+	path: string | undefined;
+	read: { watch: number } | { error: "missing" | "unreadable" };
+	siteAnswered: boolean;
+}): Finding {
+	const check = "access-log";
+	if (facts.path === undefined) {
+		return {
+			check,
+			state: "failing",
+			code: "not named",
+			text: "the host names no SONGHEALTH_ACCESS_LOG: the watch cannot count 5xx answers",
+		};
+	}
+	if ("error" in facts.read) {
+		return {
+			check,
+			state: "failing",
+			code: facts.read.error,
+			text: `the access log is ${facts.read.error}: the watch cannot count 5xx answers`,
+		};
+	}
+	if (facts.siteAnswered && facts.read.watch === 0) {
+		return {
+			check,
+			state: "failing",
+			code: "not growing",
+			text: "the access log holds no line of the watch's own request, which the site answered",
+		};
+	}
+	return { check, state: "ok", text: "the access log grows" };
+}
+
+/** HTTP 5xx answers (AC4): `COUNT_THRESHOLD` or more at one check, the proxy's notice left out. */
+export function http5xxFinding(counts: AccessCounts | undefined): Finding {
+	const check = "http-5xx";
+	if (counts === undefined) return { check, state: "skipped", text: "the access log was not read" };
+	const text = `${counts.server5xx} answers 5xx in ${counts.requests} requests since the last check (the proxy's notice not counted: ${counts.notices})`;
+	return counts.server5xx >= COUNT_THRESHOLD
+		? { check, state: "failing", code: "above", text }
+		: { check, state: "ok", text };
+}
+
+/**
+ * The site through the proxy, from the machine itself (Product Owner, #462 comment 7221708960,
+ * item 4): a 200, or the proxy's 503 notice while the application is down (#460: a 503, not a
+ * 502). The notice while the application reports ready means the proxy cannot reach it. An answer
+ * is named by its status, or its error code, never by an address.
+ */
+export function siteFinding(facts: {
+	answer: { status: number; notice: boolean } | { error: string };
+	appDown: boolean;
+}): Finding {
+	const check = "site";
+	const { answer } = facts;
+	if ("error" in answer) {
+		return {
+			check,
+			state: "failing",
+			code: "no answer",
+			text: `no answer through the proxy (${answer.error})`,
+		};
+	}
+	if (answer.status === 200) return { check, state: "ok", text: "200 through the proxy" };
+	if (answer.notice) {
+		return facts.appDown
+			? { check, state: "ok", text: "the proxy shows its 503 notice while the application is down" }
+			: {
+					check,
+					state: "failing",
+					code: "notice",
+					text: "the proxy shows its 503 notice while the application reports ready",
+				};
+	}
+	return {
+		check,
+		state: "failing",
+		code: `status ${answer.status}`,
+		text: `${answer.status} through the proxy`,
+	};
+}
+
+/** The user manager's "Started" line (systemd's catalog: a start job done). */
+const STARTED_ID = "39f53479d3a045ac8e11786248231fbf";
+
+/**
+ * The application's errors in its own journal (AC4): its container's lines of priority `err` or
+ * worse (standard error; Podman's journald driver), once its invocation's start has ended. The
+ * start's own lines (npm's notices, the startup gate's verdicts) are not errors, and a start that
+ * fails is the service's and the readiness checks' to report. `startedInvocation` carries the
+ * invocation an earlier check saw start; `cursor` is where the next check reads from.
+ */
+export function countAppErrors(
+	entries: readonly JournalEntry[],
+	startedInvocation: string | undefined,
+): { errors: number; startedInvocation?: string; cursor?: string } {
+	let started = startedInvocation;
+	let errors = 0;
+	for (const entry of entries) {
+		if (entry.MESSAGE_ID === STARTED_ID && typeof entry.USER_INVOCATION_ID === "string") {
+			started = entry.USER_INVOCATION_ID;
+		} else if (
+			entry.CONTAINER_NAME !== undefined &&
+			Number(entry.PRIORITY) <= 3 &&
+			entry._SYSTEMD_INVOCATION_ID === started
+		) {
+			errors++;
+		}
+	}
+	const cursor = entries.at(-1)?.__CURSOR;
+	return {
+		errors,
+		...(started === undefined ? {} : { startedInvocation: started }),
+		...(typeof cursor === "string" ? { cursor } : {}),
+	};
+}
+
+/**
+ * The invocation whose lines count, when no check has seen one start: at the watch's first check,
+ * which reads only the last minutes of the journal, a running application's current one.
+ */
+export function knownStart(
+	previous: string | undefined,
+	app: UnitFacts | undefined,
+): string | undefined {
+	if (previous !== undefined) return previous;
+	return app?.activeState === "active" ? app.invocationId : undefined;
+}
+
+/** Application errors (AC4): `COUNT_THRESHOLD` or more at one check; a journal it cannot read. */
+export function appErrorsFinding(read: { errors: number } | { error: string }): Finding {
+	const check = "app-errors";
+	if ("error" in read) {
+		return {
+			check,
+			state: "failing",
+			code: "unreadable",
+			text: `the application's journal cannot be read (${read.error})`,
+		};
+	}
+	const text = `${read.errors} error lines from the running application since the last check`;
+	return read.errors >= COUNT_THRESHOLD
+		? { check, state: "failing", code: "above", text }
+		: { check, state: "ok", text };
+}
+
+/** Each check's name in a message, in the order the messages list them. */
+export const CHECK_LABELS: Record<CheckName, string> = {
+	"app-service": "the application's service",
+	"app-restarts": "the application's restarts",
+	"app-ready": "the application's readiness",
+	"app-errors": "the application's errors",
+	"db-service": "the database's service",
+	"db-restarts": "the database's restarts",
+	"db-health": "the database container's health",
+	site: "the site through the proxy",
+	"access-log": "Songhealth's access log",
+	"http-5xx": "HTTP 5xx answers",
+	night: "the night's Recovery Set",
+	offsite: "the copy off the host",
+};
+
+/** A failure a message announced: its kind, since when, and what it said. */
+interface Announced {
+	code: string;
+	since: string;
+	text: string;
+}
+
+export type AnnouncedMap = Record<string, Announced>;
+
+/** What changed since the last message that went out. */
+export interface Changes {
+	/** Failures to announce: new, or of a new kind. */
+	opened: Finding[];
+	/** Announced failures that now pass: "ok again". */
+	closed: { check: CheckName; since: string }[];
+	/** Announced failures that stay as they were. */
+	still: (Finding & { since: string })[];
+	/** What stands announced once this check's message goes out. */
+	next: AnnouncedMap;
+	/** What stands announced if it does not: only what needed no message. */
+	adopted: AnnouncedMap;
+}
+
+/**
+ * One failure, one message, until its state changes (AC5): a check that starts failing, or fails
+ * in a new way, is announced once; while it stays so nothing is sent; when it passes again one "ok
+ * again" goes out (Product Owner, #462 comment 7221708960, item 4). A check not judged at this
+ * check keeps what was said of it. A failure whose own message already went out, the night's
+ * (`reported`), stands announced without one (item 2).
+ */
+export function changes(announced: AnnouncedMap, findings: readonly Finding[], now: Date): Changes {
+	const result: Changes = { opened: [], closed: [], still: [], next: {}, adopted: {} };
+	for (const finding of findings) {
+		const before = announced[finding.check];
+		if (finding.state === "skipped") {
+			if (before !== undefined) {
+				result.next[finding.check] = before;
+				result.adopted[finding.check] = before;
+			}
+			continue;
+		}
+		if (finding.state === "ok") {
+			if (before !== undefined) {
+				result.closed.push({ check: finding.check, since: before.since });
+				result.adopted[finding.check] = before;
+			}
+			continue;
+		}
+		const code = finding.code ?? "failing";
+		if (before?.code === code) {
+			result.still.push({ ...finding, since: before.since });
+			result.next[finding.check] = before;
+			result.adopted[finding.check] = before;
+			continue;
+		}
+		const fresh = { code, since: now.toISOString(), text: finding.text };
+		result.next[finding.check] = fresh;
+		if (finding.reported === true) result.adopted[finding.check] = fresh;
+		else {
+			result.opened.push(finding);
+			if (before !== undefined) result.adopted[finding.check] = before;
+		}
+	}
+	return result;
+}
+
+/**
+ * What stands announced after a check: its changes, unless the alert command refused the message,
+ * when only what needed no message is kept, so the next check finds the rest again and tries
+ * again (contract §4). `accepted` is undefined when no message was due.
+ */
+export function announcedAfter(result: Changes, accepted: boolean | undefined): AnnouncedMap {
+	return accepted === false ? result.adopted : result.next;
+}
+
+const READ_MORE =
+	"Read more on the host, as the Deployment account: journalctl --user -u songhealth-watch.service (production-foundation.md §7.11).";
+
+/** The message a check's changes send through the host's alert command, or nothing. */
+export function alertMessage(
+	result: Changes,
+	now: Date,
+): { subject: string; body: string } | undefined {
+	if (result.opened.length === 0 && result.closed.length === 0) return undefined;
+	const label = (check: CheckName) => CHECK_LABELS[check];
+	const first = result.opened[0];
+	const subject =
+		first !== undefined
+			? `Songhealth: ${label(first.check)} failing${result.opened.length > 1 ? ` (and ${result.opened.length - 1} more)` : ""}`
+			: `Songhealth: ok again: ${result.closed.map(({ check }) => label(check)).join(", ")}`;
+	const lines = [`Songhealth's watch, the check of ${now.toISOString()} (UTC).`, ""];
+	if (result.opened.length > 0) {
+		lines.push("Failing now:", ...result.opened.map((f) => `- ${label(f.check)}: ${f.text}`), "");
+	}
+	if (result.closed.length > 0) {
+		lines.push(
+			"OK again:",
+			...result.closed.map((c) => `- ${label(c.check)} (failing since ${c.since})`),
+			"",
+		);
+	}
+	if (result.still.length > 0) {
+		lines.push(
+			"Still failing, reported before:",
+			...result.still.map((f) => `- ${label(f.check)}: ${f.text} (since ${f.since})`),
+			"",
+		);
+	}
+	lines.push(READ_MORE, "");
+	return { subject, body: lines.join("\n") };
+}
+
+/** What the weekly report counts, since the last report went out. */
+export interface Week {
+	since: string;
+	checks: number;
+	sent: number;
+	refused: number;
+	opened: { check: CheckName; at: string; text: string }[];
+	closed: { check: CheckName; at: string }[];
+	restarts: { app: number; db: number };
+	appErrors: number;
+	requests: number;
+	watchRequests: number;
+	notices: number;
+	server5xx: number;
+}
+
+/** What the watch keeps between checks, in ~/.local/state/songhealth/watch.json. */
+export interface WatchState {
+	since: string;
+	lastReportAt: string;
+	announced: AnnouncedMap;
+	restarts: { app: Restarts[]; db: Restarts[] };
+	nRestarts?: { app: number; db: number };
+	journal: { cursor?: string; startedInvocation?: string };
+	accessLog?: { ino: number; offset: number };
+	week: Week;
+}
+
+export function newWeek(now: Date): Week {
+	return {
+		since: now.toISOString(),
+		checks: 0,
+		sent: 0,
+		refused: 0,
+		opened: [],
+		closed: [],
+		restarts: { app: 0, db: 0 },
+		appErrors: 0,
+		requests: 0,
+		watchRequests: 0,
+		notices: 0,
+		server5xx: 0,
+	};
+}
+
+/** The most of each list of failures the week keeps, the latest. */
+const WEEK_EVENTS = 50;
+
+/**
+ * The week after a check: the check itself, the restarts, errors and requests it counted, and the
+ * message: sent with the failures it announced and the checks ok again, or refused by the alert
+ * command (`accepted` false), whose failures are announced only when a later check's message goes
+ * out. `accepted` is undefined when no message was due.
+ */
+export function weekAfter(
+	week: Week,
+	facts: {
+		result: Changes;
+		accepted: boolean | undefined;
+		restarts: { app: number; db: number };
+		appErrors: number;
+		access: AccessCounts | undefined;
+		now: Date;
+	},
+): Week {
+	const at = facts.now.toISOString();
+	const next: Week = {
+		...week,
+		checks: week.checks + 1,
+		restarts: {
+			app: week.restarts.app + facts.restarts.app,
+			db: week.restarts.db + facts.restarts.db,
+		},
+		appErrors: week.appErrors + facts.appErrors,
+		requests: week.requests + (facts.access?.requests ?? 0),
+		watchRequests: week.watchRequests + (facts.access?.watch ?? 0),
+		notices: week.notices + (facts.access?.notices ?? 0),
+		server5xx: week.server5xx + (facts.access?.server5xx ?? 0),
+	};
+	if (facts.accepted === false) next.refused = week.refused + 1;
+	if (facts.accepted === true) {
+		next.sent = week.sent + 1;
+		next.opened = [
+			...week.opened,
+			...facts.result.opened.map(({ check, text }) => ({ check, at, text })),
+		].slice(-WEEK_EVENTS);
+		next.closed = [
+			...week.closed,
+			...facts.result.closed.map(({ check }) => ({ check, at })),
+		].slice(-WEEK_EVENTS);
+	}
+	return next;
+}
+
+/** The state of a watch that has not checked before: its first report a week on. */
+export function newState(now: Date): WatchState {
+	return {
+		since: now.toISOString(),
+		lastReportAt: now.toISOString(),
+		announced: {},
+		restarts: { app: [], db: [] },
+		journal: {},
+		week: newWeek(now),
+	};
+}
+
+/** The state file as the watch wrote it, or why it is not. */
+export function parseState(text: string): WatchState | { error: string } {
+	let state: Partial<WatchState>;
+	try {
+		state = JSON.parse(text) as Partial<WatchState>;
+	} catch {
+		return { error: "the watch's state is not JSON" };
+	}
+	const iso = (value: unknown) => typeof value === "string" && !Number.isNaN(Date.parse(value));
+	const ok =
+		typeof state === "object" &&
+		state !== null &&
+		!Array.isArray(state) &&
+		iso(state.since) &&
+		iso(state.lastReportAt) &&
+		typeof state.announced === "object" &&
+		Array.isArray(state.restarts?.app) &&
+		Array.isArray(state.restarts?.db) &&
+		typeof state.journal === "object" &&
+		iso(state.week?.since);
+	return ok ? (state as WatchState) : { error: "the watch's state is not one it writes" };
+}
+
+/**
+ * Whether the weekly report is due: the latest Monday 08:00 Asia/Bangkok (Monday 01:00 UTC) has
+ * passed since the last report went out. A check after a Monday the machine was off sends it then.
+ */
+export function reportDue(lastReportAt: Date, now: Date): boolean {
+	const monday = new Date(now);
+	monday.setUTCHours(1, 0, 0, 0);
+	const back = (monday.getUTCDay() + 6) % 7; // days since Monday
+	monday.setUTCDate(monday.getUTCDate() - back);
+	if (monday > now) monday.setUTCDate(monday.getUTCDate() - 7);
+	return lastReportAt < monday;
+}
+
+const STATE_WORDS = { ok: "OK", failing: "FAILING", skipped: "not judged" } as const;
+
+/**
+ * The weekly health report (AC6): what the watch checks and each check's state now, then the week's
+ * counts, so that silence is not read as health (spec #450). Counts only: no line of a log, no
+ * address.
+ */
+export function weeklyReport(facts: {
+	week: Week;
+	findings: readonly Finding[];
+	sets: readonly string[];
+	now: Date;
+}): { subject: string; body: string } {
+	const { week } = facts;
+	const kept = facts.sets.filter((name) => setTime(name) >= Date.parse(week.since)).sort();
+	const lines = [
+		`Songhealth's weekly health report, ${facts.now.toISOString()} (UTC), for the week since ${week.since}.`,
+		"No other message this week means no check failed; this one shows that the watch and the alert command still work.",
+		"",
+		"What the watch checks every 5 minutes, and its state at this check:",
+		...facts.findings.map((f) => `- ${CHECK_LABELS[f.check]}: ${STATE_WORDS[f.state]}, ${f.text}`),
+		"",
+		"This week:",
+		`- ${week.checks} checks`,
+		`- ${week.sent} messages sent, ${week.refused} refused by the alert command`,
+		`- ${week.opened.length} failures announced, ${week.closed.length} ok again`,
+		...week.opened.map((o) => `  - ${o.at} ${CHECK_LABELS[o.check]}: ${o.text}`),
+		...week.closed.map((c) => `  - ${c.at} ${CHECK_LABELS[c.check]}: ok again`),
+		`- restarts by systemd: the application ${week.restarts.app}, the database ${week.restarts.db}`,
+		`- ${week.appErrors} error lines from the running application`,
+		`- ${week.requests} requests through the proxy (the watch's own ${week.watchRequests}): ${week.server5xx} answers 5xx, and ${week.notices} notices, the proxy's 503 while the application was down (not counted as 5xx)`,
+		`- Recovery Sets kept this week: ${kept.length === 0 ? "none" : kept.join(", ")} (${facts.sets.length} on the host in all)`,
+		"",
+		"Not watched by Songhealth: CPU, memory, disk, the certificate's expiry, Caddy and the email itself. The host's own watch has them (production-host-contract.md §4).",
+		READ_MORE,
+		"",
+	];
+	return {
+		subject: `Songhealth: weekly health report, ${facts.now.toISOString().slice(0, 10)}`,
+		body: lines.join("\n"),
+	};
+}

@@ -802,6 +802,22 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
   and site settings. It leaves out users, sessions, credentials and tokens, secrets and the media
   files. `current/10-system-blueprint.md` §18 rules out such an export as the only backup, so
   `./scripts/recovery-set.ts` takes the whole database and media store instead (#221).
+- A request that finds core migrations pending is answered by EmDash itself with HTTP 503,
+  `Retry-After: 60` and a plain-text body, after a `console.error` line naming them
+  (`src/astro/middleware.ts` `pendingMigrationsResponse`, `migrationRequiredResponse`); in manual
+  migration mode a missing table gets the same answer. Songhealth's watch counts it as a 5xx, which
+  the proxy's own notice (`Retry-After: 300`) is not (#462).
+
+## Scheduled publishing
+
+- On Node the runtime's own timer scheduler (`src/plugins/scheduler/node.ts`
+  `NodeCronScheduler`) wakes at least once a minute (`MAX_INTERVAL_MS`) and runs the scheduled
+  publishing sweep with each wake, with no request (`src/emdash-runtime.ts`, the
+  `setSystemCleanup` callback). A sweep that fails writes `[scheduled-publish] Sweep failed:` with
+  `console.error`, and one collection's failure writes
+  `[scheduled-publish] Sweep failed for "<slug>":` (`src/scheduled-publish.ts`); neither stops the
+  application. Those lines reach the application unit's journal as standard error, where
+  Songhealth's watch counts them (#462).
 
 ## Search and seeding
 

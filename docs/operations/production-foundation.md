@@ -35,7 +35,7 @@ T028, waits for T022. See §11.
 
 In scope here: installation, one-time provisioning, startup, start/stop/restart/recreation,
 the Recovery Set's backup and restore (§7.6), cutting a Release (§7.7, Feature 016), the nightly
-Recovery Set (§7.9, Feature 016), readiness
+Recovery Set (§7.9, Feature 016), Songhealth's watch (§7.11, Feature 016), readiness
 interpretation, the private database boundary, and the external HTTPS/reverse-proxy boundary of the
 Feature 001 production baseline.
 
@@ -50,7 +50,8 @@ Recovery Set is taken every night and kept off the host, and monitoring is split
 Songhealth's watch and the host's (`10` §3.1, §17, §18).
 [`production-host-contract.md`](production-host-contract.md) states what Songhealth needs from the
 host for each. §2 and §10 already name the proxy's place and the split watch; §7.6 describes the
-Recovery Set's commands and §7.9 the nightly run that takes one every night (#460), and each
+Recovery Set's commands and §7.9 the nightly run that takes one every night (#460), §7.11 the
+watch (#462), and each
 Feature 016 ticket brings this document to what it builds.
 
 ## 2. Production topology
@@ -1197,7 +1198,8 @@ copies nothing off the host: taking the sets off it is the host's backup's (cont
    git -C ~/songhealth-checkout rev-parse HEAD                       # names that commit
    ```
 2. The host's `~/.config/songhealth/host.env`, which the Operator writes (contract item 3): the
-   alert command and the backup's status file, one `NAME=/absolute/path` a line.
+   alert command, the backup's status file and the access log (§7.11), one `NAME=/absolute/path`
+   a line.
 3. The units, then the timer:
 
    ```bash
@@ -1212,8 +1214,11 @@ copies nothing off the host: taking the sets off it is the host's backup's (cont
 
 - `cat ~/.local/state/songhealth/nightly-recovery-set.json`: the night's `time` (UTC), its `set`,
   `result` (`ok`, `failed` or `refused`), `complete` (whether the set reached `~/recovery-sets`),
-  `failedStep` and `reason` when it did not, `appRunning` at the end, and, on a kept night,
-  `downtimeSeconds` (from the stop to the application healthy again) and `setBytes`.
+  `failedStep` and `reason` when it did not, `appRunning` at the end, on a kept night
+  `downtimeSeconds` (from the stop to the application healthy again) and `setBytes`, and on a night
+  that sent a message `alerted`: whether the host's command accepted it, written once it was tried,
+  so the watch announces that night again only when it was not (§7.11; Product Owner, #462 comment
+  7221708960, item 2).
 - `journalctl --user -u songhealth-recovery-set.service -t node -o short-iso`: the run's own
   lines, one a step with its time, then `ok: the set <name> is kept …` or `failed: …` with the
   message sent; the unit is `failed` after a night that did not keep its set
@@ -1240,9 +1245,9 @@ the host, even encrypted (spec #450, contract item 3). That approval is also a d
 on the Production host, which restores from the off-site copy.
 
 **On the rehearsal machine** (#460), the host's side is the stand-in's
-(`scripts/rehearsal/stand-in.sh`): `alert` drops each message into `/var/spool/songhealth-alerts`
-instead of sending an email, `backup` keeps a throwaway Restic repository on the machine and writes
-the status file, `host-env` writes the account's `host.env`. No production data and no off-site
+(`scripts/rehearsal/stand-in.sh`): `alert` relays each message to a mail sink on the machine
+instead of sending an email (§7.11, #462), `backup` keeps a throwaway Restic repository on the
+machine and writes the status file, `host-env` writes the account's `host.env`. No production data and no off-site
 store are involved.
 
 **Measured on the rehearsal machine** (#460; rehearsal figures, not the Production host's): the demo
@@ -1423,6 +1428,100 @@ commands sent over SSH. The site did not answer for 10 min 10 s from the stop af
 the approval), after the nightly run's own stop of 48.9 s. The integrity check found zero
 differences, and both Administrators signed in with the passkeys they had: the virtual one, and
 the Product Owner's Windows Hello passkey from their Windows computer.
+
+### 7.11 Songhealth's watch (Feature 016)
+
+Every 5 minutes the Deployment account's user manager, which lingers (§4.6), starts
+`songhealth-watch.service` from `songhealth-watch.timer` ([`deploy/systemd/`](../../deploy/systemd/)),
+with nobody logged in and the workstation off. The service runs
+[`scripts/watch.ts`](../../scripts/watch.ts) from the checkout of §7.9, whose rules are in its
+planning module, `scripts/watch/plan.ts` (#462). It watches only what is Songhealth's own and sends
+each message through the host's alert command (`production-host-contract.md` items 4 and 5). No
+monitoring stack is added: one Node script, a timer and the host's command (`10` §17). The timer
+fires at minute 3, 8, 13 and so on, so no check starts with the nightly run at 03:00.
+
+**What it checks** at each check, and when each fails, with the Product Owner's figures (#462
+comment 7221708960, item 3). A message names each check as the first column does.
+
+| Check | Fails when | Read from |
+|---|---|---|
+| the application's service, the database's service | the unit is `failed`. The database's planned stop, which ends `failed` on Ubuntu (§4.7, #459), is not a failure: the user manager's journal shows that result came during a stop job | `systemctl --user show`; `journalctl --user USER_UNIT=…` when a unit is `failed` |
+| the application's restarts, the database's restarts | systemd restarted the unit 3 or more times within 30 minutes; fewer go into the weekly report | the unit's `NRestarts`, kept between checks |
+| the application's readiness | it is running and its container is not `healthy` (the health check reads the database and the media store, §8); its start is still going 10 minutes after it began; or it is not running. Not judged while the nightly run has it stopped | the unit; `podman container inspect` |
+| the database container's health | it is running and its container is not `healthy` | the same |
+| the site through the proxy | one request to `https://songhealth.moph.go.th/` at the machine's own loopback, through the host's Caddy, gets no answer, an answer other than 200, or the proxy's 503 notice while the application reports ready. The notice while the application is down is expected (§10) | the request, with User-Agent `songhealth-watch` |
+| Songhealth's access log | the host names no `SONGHEALTH_ACCESS_LOG`, the file is missing or unreadable, or it holds no line of the watch's own request after the site answered it | the file, from where the last check stopped |
+| HTTP 5xx answers | 5 or more answers 5xx since the last check. The proxy's notice (503 with `Retry-After: 300` and no `Via`) is not counted; EmDash's own 503 is | the access log's JSON lines |
+| the application's errors | 5 or more lines of priority `err` from the application's container since the last check, once its start has ended: the start's own lines (npm's notices, the startup gate's verdicts) are not counted | `journalctl --user -u songhealth-app.service`, from the last check's cursor |
+| the night's Recovery Set | the night's result says it failed or was refused and its own message was refused or could not be sent; its result is missing or unreadable; or no result of the 03:00 run exists at 04:00 Asia/Bangkok | `~/.local/state/songhealth/nightly-recovery-set.json` (§7.9) |
+| the copy off the host | the backup's status is unreadable, says `"failed"`, is older than 26 hours, or its `newestSet` is older than the newest set in `~/recovery-sets` that was published more than 30 minutes before the status's time. Not judged where the host names no `SONGHEALTH_BACKUP_STATUS` | the status file (contract item 3); `~/recovery-sets` |
+
+**When a message goes out.** One failure, one message: a check that starts failing, or fails in a
+new way, is announced once, and nothing more is sent while it stays as it was; when it passes again
+one "ok again" message goes out. A check not judged at a check keeps what was said of it. A night
+whose own message the command accepted is not announced again (the night's result records
+`alerted`, §7.9). A message the command refuses, or one that cannot go out because the host names no
+command, is written to the journal and tried again at the next check. A message names each check,
+its state and why, and points at this section; it carries counts and states only, never a line of
+a log, an address or a tool's own error text, which stay in the journal. Planned work has no pause:
+T022, a restore or a Release's update sends its alerts and its "ok again" like any other failure.
+
+**The weekly health report** goes out through the same command on Monday at 08:00 Asia/Bangkok, or
+at the first check after it when the machine was off. It lists every check and its state at that
+check, then the week's counts: checks, messages sent and refused, failures announced and passed
+again, restarts by systemd, the application's error lines, requests through the proxy (the
+watch's own among them), 5xx answers and the proxy's notices, and the Recovery Sets kept that week.
+No other message in a week means no check failed; the report shows that the watch and the alert
+command still work.
+
+**What the host watches instead:** CPU, memory, disk, the certificate's expiry, Caddy itself and
+the email's sending (contract item 4). The weekly report says so.
+
+**`10` §17's minimum list, and what watches each item** (#462, AC9):
+
+| `10` §17 item | What watches it |
+|---|---|
+| application/container health, restart and start failures | the application's service, restarts and readiness (a container not `healthy`, a start beyond 10 minutes); the database's service, restarts and container health |
+| Quadlet/systemd unit failures | each service `failed`, the database's planned stop excepted, and restart loops; a unit that is not running at all is the application's readiness or the database container's health |
+| database/storage failures | the database's service, restarts and container health; the application's readiness, whose health check reads the database and the media store; the night's Recovery Set and the copy off the host. The disk is the host's |
+| scheduled publishing problems | the application's errors: on Node, EmDash's scheduler sweeps at least once a minute and writes an error line for each failed sweep (`docs/agents/emdash-1.1.0.md` "Scheduled publishing"), so a sweep that keeps failing reaches 5 in one check |
+| migration failures | at a start, the startup gate fails (§6.2), so the application's service fails, restarts or never becomes ready; at a request, EmDash answers its own 503 with an error line, counted in HTTP 5xx answers and the application's errors |
+| public rendering/search errors | HTTP 5xx answers in the access log, the application's errors, and the site through the proxy |
+
+**Installing it**, once, as the account, after §7.9's checkout and host configuration:
+
+1. The host's `~/.config/songhealth/host.env` names the access log as well,
+   `SONGHEALTH_ACCESS_LOG=/absolute/path` (contract items 3 and 5).
+2. The units, then the timer:
+
+   ```bash
+   cp ~/songhealth-checkout/deploy/systemd/songhealth-watch.{service,timer} ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now songhealth-watch.timer
+   systemctl --user list-timers songhealth-watch.timer    # NEXT within 5 minutes
+   ```
+
+**Reading it**, as the account:
+
+- `journalctl --user -u songhealth-watch.service -t node -o short-iso`: one line a check,
+  `watch: checked: <n> ok, <n> failing (…), <n> not judged (…); message …`, each message sent or
+  refused with its subject, and what a tool that failed said.
+- `~/.local/state/songhealth/watch.json`: what stands announced and since when, the week's counts so
+  far and where the next check reads the journal and the access log from. Removing it starts the
+  watch again from its next check, which announces again whatever is failing then.
+- `systemctl --user start songhealth-watch.service` runs one check now and returns when it ends.
+  The weekly report by hand, as a drill, runs the command itself from the checkout between two of
+  the timer's checks: `cd ~/songhealth-checkout && ~/.local/bin/node scripts/watch.ts --report`.
+- The script exits 0 when every message due went out, 1 when one was refused or could not be sent,
+  and 2 on a wrong command line; the unit is `failed` after a check that exited 1.
+
+**On the rehearsal machine** (#462), the host's side is the stand-in's
+(`scripts/rehearsal/stand-in.sh`): `alert` installs `songhealth-alert`, which hands each message to
+Postfix's `sendmail`, which relays it with a login only root can read to a mail sink on the
+machine's loopback that requires that login and keeps each message (`mail-list`, `mail-show`);
+`host-env` names the access log and gives the watch's unit the Internal Test CA, which the
+Production host's certificate does not need; the Caddyfile defines `songhealth_log`. Nothing leaves
+the machine.
 
 ## 8. Readiness interpretation
 
