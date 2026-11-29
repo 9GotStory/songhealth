@@ -22,7 +22,9 @@
 // scripts/deployment/plan.ts's. Exit status 0: done; 1: refused, not approved or stopped before the
 // application was stopped, which changed nothing that runs; 2: a wrong command line; 3: failed
 // after the application was stopped, when the runtime may be partial and the rollback is the way
-// back. It reads no secret and prints none.
+// back; 4: the update's new Release runs and answers, but an older image could not be removed. An
+// error thrown along the way fails its step, named by its code and frames, never its message. It
+// reads no secret and prints none.
 
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -54,6 +56,7 @@ import {
 	installPlan,
 	type ListedImage,
 	nextStep,
+	nightRefusal,
 	parseArgs,
 	parseState,
 	pinnedOf,
@@ -112,7 +115,8 @@ function run(
 			: result.signal !== null
 				? `was ended by ${result.signal}`
 				: `exited ${result.status}`;
-	return { error: `${file} ${args[0] ?? ""} ${ended}` };
+	const verb = args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-C");
+	return { error: `${file} ${verb ?? ""} ${ended}` };
 }
 
 /** A tool whose own output goes to the terminal: undefined when it passed, or how it ended. */
@@ -245,6 +249,31 @@ function listedImages(): ListedImage[] | { error: string } {
 	}
 }
 
+/** All images' bytes as `podman system df` counts them, or undefined when it cannot be read. */
+function imagesBytes(): number | undefined {
+	const df = run("podman", ["system", "df", "--format", "json"]);
+	if ("error" in df) return undefined;
+	try {
+		const rows = JSON.parse(df.stdout) as { Type?: unknown; RawSize?: unknown }[];
+		const bytes = rows.find((row) => row.Type === "Images")?.RawSize;
+		return typeof bytes === "number" ? bytes : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** The plan's lines for what changes under deploy/ between the checkout's two commits. */
+function sayChanges(from: string, to: string): void {
+	const diff = git("diff", "--name-only", from, to, "--", "deploy");
+	if ("error" in diff) {
+		say(
+			`the changes between ${from.slice(0, 7)} and ${to.slice(0, 7)} could not be read (${diff.error})`,
+		);
+		return;
+	}
+	for (const line of deployChanges(diff.stdout.split("\n").filter(Boolean))) say(line);
+}
+
 /** The units the checkout holds, beside their installed copies. */
 function unitFiles(): UnitFile[] | { error: string } {
 	const listed = git("ls-files", "deploy/quadlet", "deploy/systemd");
@@ -353,7 +382,14 @@ function commonSteps(input: {
 	};
 }
 
-/** Runs the steps in their order; each says its time, and a failed one ends the run. */
+/** Whether a run reached its stop step: an error thrown outside the steps then exits 3, else 1. */
+let stopBegan = false;
+
+/**
+ * Runs the steps in their order; each says its time, and a failed one ends the run. An error a
+ * step throws fails that step, named by its code and frames (thrownWhere), so the run still
+ * records how it ended.
+ */
 async function runSteps(
 	steps: readonly Step[],
 	work: Partial<Record<Step, () => Promise<string | undefined>>>,
@@ -361,11 +397,23 @@ async function runSteps(
 	const done: Done[] = [];
 	for (let next = nextStep(steps, done); next !== undefined; next = nextStep(steps, done)) {
 		say(`${next}: ${new Date().toISOString()}`);
-		const failed = await work[next]!();
+		if (next === "stop") stopBegan = true;
+		let failed: string | undefined;
+		try {
+			failed = await work[next]!();
+		} catch (error) {
+			failed = `an unexpected error ${thrownWhere(error)}`;
+		}
 		if (failed !== undefined) say(`${next} FAILED: ${failed}`);
 		done.push({ step: next, ok: failed === undefined });
 	}
 	return done;
+}
+
+/** The Operator's yes, then the night asked again: a yes typed late is refused. */
+function approval(question: string, action: "update" | "rollback"): string | undefined {
+	if (!approved(answer(question))) return "not approved: nothing was changed";
+	return nightRefusal(new Date(), nightRunning(), action);
 }
 
 function ending(done: readonly Done[], what: string): number {
@@ -376,6 +424,10 @@ function ending(done: readonly Done[], what: string): number {
 	else if (status === 1)
 		say(
 			`stopped before the application was stopped: nothing that runs changed; the application is ${app}`,
+		);
+	else if (status === 4)
+		say(
+			`${what}, but an older image could not be removed: remove it by its digest, podman rmi localhost/songhealth-app@sha256:… (production-foundation.md §7.12); the application is ${app}`,
 		);
 	else
 		say(
@@ -428,10 +480,10 @@ async function update(folder: string): Promise<number> {
 	const images = listedImages();
 	say(`update from ${running}, the checkout at ${before.slice(0, 7)},`);
 	say(`        to ${target}, the checkout at ${commit.slice(0, 7)}`);
-	const diff = git("diff", "--name-only", before, commit, "--", "deploy");
-	for (const line of deployChanges("error" in diff ? [] : diff.stdout.split("\n").filter(Boolean)))
-		say(line);
-	if (!("error" in images))
+	sayChanges(before, commit);
+	if ("error" in images)
+		say(`the images to remove after the update could not be listed (${images.error})`);
+	else
 		for (const ref of imagePlan(images, [target, running]).remove)
 			say(`after the update the image ${ref} is removed by its digest`);
 	say(
@@ -445,10 +497,7 @@ async function update(folder: string): Promise<number> {
 	};
 	const archive = join(folder, record.archive.file);
 	const done = await runSteps(UPDATE_STEPS, {
-		approve: async () =>
-			approved(answer(`deploy ${record.version} over ${versionOf(running)}?`))
-				? undefined
-				: "not approved: nothing was changed",
+		approve: async () => approval(`deploy ${record.version} over ${versionOf(running)}?`, "update"),
 		checksum: async () => {
 			const failures = checksumFailures({
 				record,
@@ -517,22 +566,19 @@ async function update(folder: string): Promise<number> {
 				say(`removed ${ref}`);
 			}
 			for (const image of kept) say(`kept ${image.name}: ${image.bytes} bytes`);
-			const df = run("podman", ["system", "df", "--format", "json"]);
-			const total =
-				"error" in df
-					? undefined
-					: (JSON.parse(df.stdout) as { Type: string; RawSize: number }[]).find(
-							(row) => row.Type === "Images",
-						)?.RawSize;
-			say(`the host's images take ${total ?? "an unread number of"} bytes (podman system df)`);
+			say(
+				`the host's images take ${imagesBytes() ?? "an unread number of"} bytes (podman system df)`,
+			);
 			return undefined;
 		},
 	});
+	const status = exitStatus(done);
 	if (state !== undefined) {
-		const ok = exitStatus(done) === 0;
-		// A start that never ran applied no migration.
+		// A start that never ran applied no migration; a failed removal of an older image leaves
+		// the new Release running, so the update ended well (exit 4).
 		const migrations = done.some(({ step: s }) => s === "start") ? state.migrationsApplied : 0;
-		save({ ...state, status: ok ? "done" : "failed", migrationsApplied: migrations });
+		const ended = status === 0 || status === 4 ? "done" : "failed";
+		save({ ...state, status: ended, migrationsApplied: migrations });
 	}
 	return ending(done, `${record.version} runs`);
 }
@@ -557,6 +603,7 @@ async function rollback(restore: boolean): Promise<number> {
 				]),
 		checkout: checkoutFacts(previous?.checkout ?? ""),
 		nightRunning: nightRunning(),
+		now: began,
 		set: set === undefined ? { files: undefined, serves: undefined } : setFacts(set),
 	});
 	if (refusals.length > 0 || recorded === undefined || previous === undefined) {
@@ -569,12 +616,17 @@ async function rollback(restore: boolean): Promise<number> {
 		say(
 			`with the Recovery Set ${join(NIGHT.finished, set)} restored: what was written after it was taken is lost`,
 		);
+	sayChanges(head() ?? "", previous.checkout);
+	say(
+		"the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile",
+	);
 	let migrations: number | null = null;
 	const done = await runSteps(rollbackSteps(restore), {
 		approve: async () =>
-			approved(answer(`roll back to ${previous.version}${restore ? ", restoring the set" : ""}?`))
-				? undefined
-				: "not approved: nothing was changed",
+			approval(
+				`roll back to ${previous.version}${restore ? ", restoring the set" : ""}?`,
+				"rollback",
+			),
 		...commonSteps({
 			commit: previous.checkout,
 			pin: previous.image,
@@ -611,7 +663,11 @@ async function main(argv: readonly string[]): Promise<number> {
 			? await update(resolve(args.folder))
 			: await rollback(args.restore);
 	} catch (error) {
+		// Thrown outside a step: before the stop nothing that runs changed (exit 1); after it, the
+		// record may still say "started" and the runtime may be partial (exit 3).
 		say(`FAILED: an unexpected error ${thrownWhere(error)}`);
+		if (!stopBegan) return 1;
+		say("the way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)");
 		return 3;
 	}
 }

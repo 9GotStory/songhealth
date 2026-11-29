@@ -17,6 +17,7 @@ import {
 	imagePlan,
 	installPlan,
 	nextStep,
+	nightRefusal,
 	parseArgs,
 	parseState,
 	pinnedOf,
@@ -205,6 +206,18 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 		]);
 	});
 
+	it("is asked again once the Operator has typed yes, so that a yes typed late is refused", () => {
+		assert.equal(nightRefusal(new Date("2026-11-29T19:29:59Z"), false, "update"), undefined);
+		assert.equal(
+			nightRefusal(new Date("2026-11-29T19:50:00Z"), false, "update"),
+			"the nightly Recovery Set starts at 03:00 Asia/Bangkok, less than 30 minutes away: an update never overlaps it",
+		);
+		assert.equal(
+			nightRefusal(new Date("2026-11-29T08:00:00Z"), true, "rollback"),
+			"the nightly Recovery Set is running: a rollback never overlaps it",
+		);
+	});
+
 	it("refuses from 02:30 to 03:00 Asia/Bangkok, and admits the second before and 03:00 itself, when the run's own state decides", () => {
 		const at = (utc: string) => updateRefusals({ ...READY, now: new Date(utc) });
 		const near = [
@@ -285,13 +298,13 @@ describe("the order of the steps", () => {
 		}
 	});
 
-	it("exits 0 when every step passed, 1 when it stopped before the application was stopped, and 3 after", () => {
+	it("exits 0 when every step passed, 1 when it stopped before the application was stopped, 3 after, and 4 when only the images' removal failed, after the new Release answered", () => {
 		const until = (at: number) =>
 			UPDATE_STEPS.slice(0, at + 1).map((step, index) => ({ step, ok: index < at }));
 		assert.equal(exitStatus(UPDATE_STEPS.map((step) => ({ step, ok: true }))), 0);
 		for (const at of [0, 1, 2, 3]) assert.equal(exitStatus(until(at)), 1, UPDATE_STEPS[at]);
-		for (const at of [4, 5, 6, 7, 8, 9, 10])
-			assert.equal(exitStatus(until(at)), 3, UPDATE_STEPS[at]);
+		for (const at of [4, 5, 6, 7, 8, 9]) assert.equal(exitStatus(until(at)), 3, UPDATE_STEPS[at]);
+		assert.equal(exitStatus(until(10)), 4, UPDATE_STEPS[10]);
 		assert.equal(exitStatus([{ step: "approve", ok: false }]), 1);
 		assert.equal(
 			exitStatus([
@@ -617,7 +630,7 @@ describe("the startup gate's lines in the application unit's journal", () => {
 		assert.deepEqual(gateOutcome(withPending(3)), { passed: true, migrationsApplied: 3 });
 	});
 
-	it("keeps the largest count when the unit started more than once: a migration applied by a start that then failed stays applied", () => {
+	it("takes the first start's count when the unit started more than once: the database before the step, whose migrations a start that then failed left applied", () => {
 		assert.deepEqual(gateOutcome([...withPending(2), ...withPending(0)]), {
 			passed: true,
 			migrationsApplied: 2,
@@ -761,6 +774,7 @@ describe("what the deployment records", () => {
 				previousImagePresent: true,
 				checkout: { changes: [], hasCommit: true },
 				nightRunning: false,
+				now: began,
 				set: { files: ["database.dump", "manifest.json", "media.tar"], serves: RC1_PIN },
 			}),
 			[],
@@ -794,6 +808,7 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		previousImagePresent: true,
 		checkout: { changes: [], hasCommit: true },
 		nightRunning: false,
+		now: new Date("2026-11-29T08:30:00Z"),
 		set: { files: FILES, serves: RC1_PIN },
 	};
 
@@ -850,7 +865,10 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 			],
 		);
 		assert.deepEqual(rollbackRefusals({ ...CAN, nightRunning: true }), [
-			"the nightly Recovery Set is running: a rollback waits for it to end",
+			"the nightly Recovery Set is running: a rollback never overlaps it",
+		]);
+		assert.deepEqual(rollbackRefusals({ ...CAN, now: new Date("2026-11-29T19:45:00Z") }), [
+			"the nightly Recovery Set starts at 03:00 Asia/Bangkok, less than 30 minutes away: a rollback never overlaps it",
 		]);
 	});
 

@@ -87,11 +87,14 @@ export function approved(answer: string | undefined): boolean {
 
 /**
  * The exit status: 0 when every step passed; 1 when the run ended before the application was
- * stopped, which changed nothing that runs; 3 when it ended after, when the runtime may be partial.
+ * stopped, which changed nothing that runs; 3 when it ended after, when the runtime may be partial;
+ * 4 when only the last step, the images' removal, failed: the new Release runs and answers, and an
+ * older image stays to be removed by its digest by hand.
  */
-export function exitStatus(done: readonly Done[]): 0 | 1 | 3 {
+export function exitStatus(done: readonly Done[]): 0 | 1 | 3 | 4 {
 	const failed = done.find(({ ok }) => !ok);
 	if (failed === undefined) return 0;
+	if (failed.step === "images") return 4;
 	return done.some(({ step }) => step === "stop") ? 3 : 1;
 }
 
@@ -132,11 +135,16 @@ const NIGHT_MARGIN_MINUTES = 30;
  * the night's run (#460's note on #463), so it refuses while the run runs and in the half hour
  * before 03:00 Asia/Bangkok; from 03:00 the run's own state decides.
  */
-function nightRefusal(now: Date, nightRunning: boolean): string | undefined {
-	if (nightRunning) return "the nightly Recovery Set is running: an update never overlaps it";
+export function nightRefusal(
+	now: Date,
+	nightRunning: boolean,
+	action: "update" | "rollback",
+): string | undefined {
+	const never = `${action === "update" ? "an update" : "a rollback"} never overlaps it`;
+	if (nightRunning) return `the nightly Recovery Set is running: ${never}`;
 	const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
 	if (minute >= NIGHT_UTC_MINUTE - NIGHT_MARGIN_MINUTES && minute < NIGHT_UTC_MINUTE)
-		return "the nightly Recovery Set starts at 03:00 Asia/Bangkok, less than 30 minutes away: an update never overlaps it";
+		return `the nightly Recovery Set starts at 03:00 Asia/Bangkok, less than 30 minutes away: ${never}`;
 	return undefined;
 }
 
@@ -188,7 +196,7 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 			);
 		refusals.push(...checkoutRefusals(facts.checkout, record.deploymentConfigCommit));
 	}
-	const night = nightRefusal(facts.now, facts.nightRunning);
+	const night = nightRefusal(facts.now, facts.nightRunning, "update");
 	if (night !== undefined) refusals.push(night);
 	const { state } = facts;
 	if (typeof state === "object" && "error" in state) refusals.push(stateError(state));
@@ -384,7 +392,8 @@ const S3_STATE =
 /**
  * What the starts during a step show, read from the application unit's journal since the step
  * began (`journalctl -o cat`): whether the gate passed, and how many migrations were applied, S3's
- * `pending` count, the largest when the unit started more than once. A start that never reached S3
+ * `pending` count at the step's first start, the database as it was before the step, whose
+ * migrations a start that then failed leaves applied. A start that never reached S3
  * applied none, since the apply is S4. An unreadable journal, or one that shows the gate past S3
  * (an S4 line or its PASS) without S3's line, leaves the count unknown, which refuses the
  * image-only rollback (Product Owner, #463 comment 7252236864, decision 2).
@@ -399,7 +408,7 @@ export function gateOutcome(lines: readonly string[] | undefined): {
 	const pastS3 = passed || lines.some((line) => line.startsWith("t013: [S4]"));
 	return {
 		passed,
-		migrationsApplied: counts.length === 0 && pastS3 ? null : Math.max(0, ...counts),
+		migrationsApplied: counts.length === 0 ? (pastS3 ? null : 0) : (counts[0] ?? null),
 	};
 }
 
@@ -571,6 +580,7 @@ export interface RollbackFacts {
 	/** The checkout, and whether it holds the previous Release's commit. */
 	checkout: CheckoutFacts;
 	nightRunning: boolean;
+	now: Date;
 	/** The update's set in ~/recovery-sets: its file names, and its manifest's `serves`. */
 	set: { files: readonly string[] | undefined; serves: string | undefined };
 }
@@ -600,8 +610,8 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 			`the previous image ${previous.image} is not in the host's storage: load its Release's archive first (production-foundation.md §4.7 step 3)`,
 		);
 	refusals.push(...checkoutRefusals(facts.checkout, previous.checkout));
-	if (facts.nightRunning)
-		refusals.push("the nightly Recovery Set is running: a rollback waits for it to end");
+	const night = nightRefusal(facts.now, facts.nightRunning, "rollback");
+	if (night !== undefined) refusals.push(night);
 	const withData = "roll back with data (node scripts/deployment.ts rollback --restore)";
 	if (!facts.restore) {
 		// Product Owner, #463 comment 7252236864, decision 2: the previous image's startup gate
