@@ -1,0 +1,3161 @@
+#464 transcript: the two host sizes measured on the rehearsal machine (Feature 016), two rounds each.
+Built 2026-11-29T16:04:11Z by .tmp/464/transcript.sh from the files in .tmp/464/runs.
+
+===== part workstation-at-the-ask (runs/workstation-before.txt) =====
+time: 2026-11-29T13:32:56.938Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      81%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         1853992 kB
+MemAvailable:   10589992 kB
+Cached:          8739184 kB
+SwapTotal:       8388604 kB
+SwapFree:        5790596 kB
+Shmem:            594944 kB
+CommitLimit:    16507996 kB
+Committed_AS:   21920680 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2660360192  100
+== zram
+2534133760 819581807 839131136        0 3468959744    56205   446029    18949  1089531
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=0.00 avg60=0.08 avg300=0.11 total=61437956
+full avg10=0.00 avg60=0.07 avg300=0.09 total=51258758
+cpu:
+some avg10=0.15 avg60=0.36 avg300=0.83 total=1687079928
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=0.18 avg60=0.26 avg300=0.91 total=1157240622
+full avg10=0.18 avg60=0.19 avg300=0.72 total=847551028
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+1.33 1.67 1.86 2/2178 4136031
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 74.17MB / 16.63GB
+songhealth-qdev-app 244.2MB / 16.63GB
+===== part heap-limits (runs/heap-limits.txt) =====
+v26.13.0
+MemoryMax=6061056K heap_size_limit 2248146944
+MemoryMax=6G heap_size_limit 2248146944
+MemoryMax=8126440K heap_size_limit 2248146944
+MemoryMax=8G heap_size_limit 2248146944
+MemoryMax=12G heap_size_limit 2248146944
+MemoryMax=infinity heap_size_limit 4395630592
+
+===== part compare (runs/compare.md) =====
+| What | A-4cpu-8g | A2-4cpu-8g | B-2cpu-8g | B2-2cpu-8g |
+| --- | --- | --- | --- | --- |
+| **The machine** | | | | |
+| vCPUs | 4 | 4 | 2 | 2 |
+| Memory the guest sees (MemTotal) | 7,936 MiB | 7,936 MiB | 7,937 MiB | 7,937 MiB |
+| Other work on the workstation, mean | 2.02 of 8 threads | 1.70 of 8 threads | 0.89 of 8 threads | 2.37 of 8 threads |
+| Steal inside the machine, whole round | 1.9 % | 2.2 % | 0.2 % | 1.1 % |
+| **Startup** | | | | |
+| Boot: launch to the application healthy | 65.4 s (3.4 s to the kernel, then 62.0 s) | 56.1 s (1.4 s to the kernel, then 54.7 s) | 76.1 s (1.7 s to the kernel, then 74.4 s) | 89.1 s (3.5 s to the kernel, then 85.7 s) |
+| Database start (five) | 5.9 to 6.4 s | 6.3 to 7.0 s | 6.0 to 6.3 s | 6.1 to 6.5 s |
+| Application start with the startup build (five) | 22.8 to 33.8 s | 24.1 to 35.6 s | 22.6 to 23.6 s | 22.7 to 35.5 s |
+| **Stop** | | | | |
+| Application stop (five) | 0.40 to 0.70 s | 0.39 to 2.32 s | 0.45 to 0.48 s | 0.51 to 0.68 s |
+| Database stop (five) | 0.52 to 2.25 s | 0.53 to 6.42 s | 0.53 to 1.51 s | 0.59 to 1.53 s |
+| Machine shutdown, power-down to off | 5.8 s | 8.3 s | 4.6 s | 4.6 s |
+| **Memory** | | | | |
+| Whole machine, peak used (MemTotal - MemAvailable), and its phase | 3,031 MiB (rs) | 2,978 MiB (hpoff-restart) | 3,065 MiB (hpon-restart) | 2,840 MiB (hpon-restart) |
+| Whole machine, peak used while no huge pages were reserved | 3,031 MiB (rs) | 2,978 MiB (hpoff-restart) | 2,788 MiB (cycle3) | 2,784 MiB (cycle3) |
+| Whole machine, used at idle (peak) | 810 MiB | 806 MiB | 753 MiB | 781 MiB |
+| Application service at boot (systemd MemoryPeak) | 2,748 MiB | 2,750 MiB | 2,580 MiB | 2,607 MiB |
+| Application service over the five starts (MemoryPeak) | 2,342 to 2,400 MiB | 2,303 to 2,460 MiB | 2,313 to 2,443 MiB | 2,275 to 2,339 MiB |
+| Database service, peak before pgbench (boot to the Recovery Set) | 174 MiB | 173 MiB | 173 MiB | 173 MiB |
+| Database service, peak with pgbench running in its container | 581 MiB | 686 MiB | 687 MiB | 686 MiB |
+| Recovery Set service, peak | 2,133 MiB | 2,134 MiB | 2,134 MiB | 2,133 MiB |
+| Anonymous memory, peak | 2,428 MiB | 2,369 MiB | 2,318 MiB | 2,252 MiB |
+| Committed_AS, peak | 2,240 MiB | 2,208 MiB | 2,278 MiB | 2,176 MiB |
+| Page cache, peak (reclaimable) | 3,536 MiB | 3,644 MiB | 3,668 MiB | 3,641 MiB |
+| Memory pressure inside (some) | 0.00 % | 0.00 % | 0.00 % | 0.00 % |
+| **CPU (share of the machine's vCPUs)** | | | | |
+| Idle, ten minutes | 0.10 vCPU (2.5 %), peak 35.1 % | 0.09 vCPU (2.2 %), peak 21.6 % | 0.09 vCPU (4.6 %), peak 48.7 % | 0.11 vCPU (5.5 %), peak 51.3 % |
+| Boot | 1.04 vCPU (25.9 %), peak 98.1 % | 1.04 vCPU (26.1 %), peak 92.5 % | 0.93 vCPU (46.6 %), peak 100.0 % | 0.85 vCPU (42.3 %), peak 99.0 % |
+| A stop and start of both units | 1.32 vCPU (33.0 %) | 1.18 vCPU (29.5 %) | 1.03 vCPU (51.5 %) | 1.05 vCPU (52.5 %) |
+| The request set | 2.03 vCPU (50.8 %), peak 60.1 %; CPU pressure 15.4 % | 1.96 vCPU (48.9 %), peak 65.0 %; CPU pressure 14.0 % | 1.57 vCPU (78.6 %), peak 88.2 %; CPU pressure 47.2 % | 1.59 vCPU (79.6 %), peak 89.4 %; CPU pressure 49.4 % |
+| The Recovery Set | 1.11 vCPU (27.6 %), peak 94.9 % | 1.18 vCPU (29.5 %), peak 99.5 % | 1.09 vCPU (54.3 %), peak 99.4 % | 0.96 vCPU (47.8 %), peak 99.4 % |
+| pgbench | 1.81 vCPU (45.3 %), peak 90.6 %; CPU pressure 15.6 % | 1.82 vCPU (45.6 %), peak 89.3 %; CPU pressure 15.7 % | 1.31 vCPU (65.5 %), peak 100.0 %; CPU pressure 50.5 % | 1.24 vCPU (62.2 %), peak 100.0 %; CPU pressure 49.8 % |
+| **The request set (median / p95, rate)** | | | | |
+| One at a time, huge pages off | 22.0 / 83.1 ms, 30.5/s | 21.8 / 61.1 ms, 35.5/s | 23.0 / 69.9 ms, 34.3/s | 23.4 / 68.3 ms, 33.0/s |
+| Four at once, huge pages off | 59.4 / 143.0 ms, 41.8/s | 48.1 / 117.7 ms, 45.1/s | 54.2 / 147.4 ms, 44.7/s | 61.8 / 177.8 ms, 38.2/s |
+| One at a time, huge pages on | 21.6 / 76.9 ms, 31.8/s | 24.0 / 104.5 ms, 26.6/s | 21.2 / 66.7 ms, 36.5/s | 21.6 / 71.1 ms, 36.6/s |
+| Four at once, huge pages on | 59.6 / 139.5 ms, 39.3/s | 73.8 / 169.9 ms, 31.6/s | 53.4 / 139.7 ms, 46.0/s | 53.6 / 146.6 ms, 46.0/s |
+| Statuses (off; on) | all 200; all 200 | all 200; all 200 | all 200; all 200 | all 200; all 200 |
+| **The Recovery Set, by hand** | | | | |
+| The whole run | 61.9 s, exit 0 | 61.6 s, exit 0 | 46.1 s, exit 0 | 61.1 s, exit 0 |
+| The site stopped (downtimeSeconds) | 61.6 s | 61.3 s | 45.8 s | 60.8 s |
+| Its steps | stop 0.7, take 21.8, check 5.1, start 33.9 s | stop 0.6, take 23.0, check 4.0, start 33.8 s | stop 0.4, take 18.4, check 4.2, start 22.8 s | stop 0.8, take 22.1, check 3.9, start 34.0 s |
+| The set's bytes | 1005663151 | 1005663152 | 1005663152 | 1005663147 |
+| **PostgreSQL, pgbench tps, mean (range of three)** | | | | |
+| Select-only, huge pages off | 28,095 (27,834 to 28,469) | 28,488 (27,102 to 29,426) | 22,633 (22,556 to 22,729) | 17,567 (17,008 to 18,054) |
+| Select-only, huge pages on | 25,938 (24,171 to 28,514) | 28,213 (23,436 to 31,247) | 22,751 (22,733 to 22,783) | 22,087 (21,652 to 22,314) |
+| TPC-B-like, huge pages off | 243 (231 to 251) | 249 (241 to 256) | 264 (249 to 283) | 249 (240 to 261) |
+| TPC-B-like, huge pages on | 241 (232 to 250) | 161 (112 to 249) | 266 (253 to 278) | 264 (234 to 285) |
+| **Disk, after the round** | | | | |
+| The machine's root file system used | 18.1 GB of 40.4 GB | 18.1 GB of 40.4 GB | 18.1 GB of 40.4 GB | 18.1 GB of 40.4 GB |
+| Seven Recovery Sets | 7.04 GB | 7.04 GB | 7.04 GB | 7.04 GB |
+| Container storage (three images, two in use, and both volumes) | 4.58 GB | 4.58 GB | 4.58 GB | 4.58 GB |
+| The database volume | 0.35 GB | 0.35 GB | 0.35 GB | 0.35 GB |
+| The media volume | 1.01 GB | 1.01 GB | 1.01 GB | 1.01 GB |
+| The journal | 203M | 211M | 203M | 211M |
+| The backup stand-in's Restic repository (rehearsal only) | 1.01 GB | 1.01 GB | 1.01 GB | 1.01 GB |
+| The disk image on the workstation | 22.9 GiB | 23.9 GiB | 23.9 GiB | 24.6 GiB |
+| **The workstation** | | | | |
+| MemAvailable, lowest | 4,073 MiB | 4,037 MiB | 5,303 MiB | 4,494 MiB |
+| QEMU's resident memory, peak | 6,330 MiB | 6,738 MiB | 6,849 MiB | 6,647 MiB |
+| QEMU's memory in the workstation's swap (zram), peak | 688 MiB | 359 MiB | 0 MiB | 225 MiB |
+| Memory pressure (some) | 0.24 % | 0.28 % | 0.14 % | 0.20 % |
+
+===== part starts (runs/starts.txt) =====
+A-4cpu-8g 23.8 s (others 1.51); 23.8 s (others 1.75); 23.4 s (others 1.83); 22.8 s (others 1.81); 33.8 s (others 3.19)
+A2-4cpu-8g 24.1 s (others 0.89); 34.2 s (others 2.92); 24.9 s (others 2.44); 24.2 s (others 1.96); 35.6 s (others 3.52)
+B-2cpu-8g 22.6 s (others 0.65); 22.8 s (others 0.51); 22.8 s (others 0.40); 23.6 s (others 0.35); 22.6 s (others 0.24)
+B2-2cpu-8g 35.4 s (others 3.55); 35.2 s (others 3.14); 35.5 s (others 2.78); 34.9 s (others 1.60); 22.7 s (others 0.28)
+
+
+########## round A-4cpu-8g ##########
+
+===== part A-4cpu-8g/driver (runs/A-4cpu-8g/driver.log) =====
+2026-11-29T13:45:54.956Z	1795959954.956721094	round A-4cpu-8g: 4 vCPU, 8192 MB
+2026-11-29T13:46:02.508Z	1795959962.508213449	launch
+2026-11-29T13:46:22.447Z	1795959982.447242088	guest sampler started
+2026-11-29T13:47:10.402Z	1795960030.402317904	vm.sh start exit 0
+2026-11-29T13:47:16.857Z	1795960036.857451538	boot read
+2026-11-29T13:47:17.110Z	1795960037.110413877	idle start
+2026-11-29T13:57:17.824Z	1795960637.824791574	idle end
+2026-11-29T13:57:49.745Z	1795960669.745576854	cycle 1 done
+2026-11-29T13:58:41.937Z	1795960721.937356089	cycle 2 done
+2026-11-29T13:59:33.480Z	1795960773.480242557	cycle 3 done
+2026-11-29T14:00:06.692Z	1795960806.692545358	load (huge pages off) done
+2026-11-29T14:01:29.841Z	1795960889.841308406	recovery set done
+2026-11-29T14:08:13.758Z	1795961293.758623275	pgbench (huge pages off) done
+2026-11-29T14:08:14.941Z	1795961294.941243640	huge pages needed: 75
+2026-11-29T14:08:48.580Z	1795961328.580289861	huge pages on: huge_pages_status=on
+2026-11-29T14:15:10.773Z	1795961710.773453944	pgbench (huge pages on) done
+2026-11-29T14:15:23.852Z	1795961723.852377660	load (huge pages on) done
+2026-11-29T14:16:09.471Z	1795961769.471999729	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T14:16:16.313Z	1795961776.313089160	disk read
+2026-11-29T14:16:27.281Z	1795961787.281151327	machine stopped
+2026-11-29T14:16:39.372Z	1795961799.372332324	round A-4cpu-8g done
+
+===== part A-4cpu-8g/summary (runs/A-4cpu-8g/summary.md) =====
+# A-4cpu-8g: 4 vCPU; clock skew guest-host +0.116 s
+
+| Phase | s | CPU mean % | CPU max % | vCPUs busy | steal % | iowait % | used peak MiB | anon peak MiB | Committed_AS peak MiB | cache peak MiB | app peak MiB | db peak MiB | app CPU s | db CPU s | mem PSI % | cpu PSI % | io PSI % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| boot | 55 | 25.9 | 98.1 | 1.04 | 1.3 | 8.3 | 3,014 | 2,350 | 2,109 | 1,017 | 2,709 | 161 | 47.9 | 2.0 | 0.00 | 7.1 | 20.1 |
+| idle | 600 | 2.5 | 35.1 | 0.10 | 0.3 | 0.2 | 810 | 301 | 1,482 | 1,138 | 569 | 174 | 24.9 | 19.1 | 0.00 | 0.6 | 0.4 |
+| cycle1 | 31 | 33.0 | 83.2 | 1.32 | 0.7 | 0.5 | 2,882 | 2,286 | 2,077 | 1,136 | 2,340 | 128 | 38.3 | 1.2 | 0.00 | 8.4 | 0.7 |
+| cycle2 | 31 | 32.9 | 91.7 | 1.32 | 0.9 | 0.5 | 2,841 | 2,135 | 2,057 | 1,136 | 2,201 | 82 | 38.3 | 1.2 | 0.00 | 8.2 | 0.6 |
+| cycle3 | 30 | 33.1 | 84.1 | 1.32 | 0.9 | 0.7 | 2,779 | 2,107 | 2,094 | 1,136 | 2,172 | 51 | 37.6 | 1.0 | 0.00 | 8.5 | 0.9 |
+| load-off | 12 | 50.8 | 60.1 | 2.03 | 2.9 | 0.0 | 942 | 443 | 1,463 | 1,140 | 378 | 95 | 12.2 | 10.6 | 0.00 | 15.4 | 0.1 |
+| rs | 62 | 27.6 | 94.9 | 1.11 | 1.2 | 4.6 | 3,031 | 2,428 | 2,240 | 3,071 | 2,451 | 94 | 48.8 | 1.9 | 0.00 | 6.6 | 11.2 |
+| pginit | 4 | 22.1 | 38.6 | 0.88 | 2.0 | 12.4 | 885 | 268 | 1,494 | 3,383 | 192 | 409 | 0.6 | 2.6 | 0.00 | 2.7 | 21.0 |
+| pgoff | 377 | 45.3 | 90.6 | 1.81 | 3.2 | 10.7 | 946 | 317 | 1,572 | 3,536 | 210 | 581 | 17.3 | 670.7 | 0.00 | 15.6 | 12.3 |
+| hpon-restart | 31 | 34.6 | 93.0 | 1.38 | 1.1 | 1.4 | 2,990 | 2,252 | 1,927 | 3,536 | 2,297 | 541 | 39.9 | 1.5 | 0.00 | 8.9 | 2.4 |
+| pgon | 380 | 43.5 | 91.1 | 1.74 | 3.9 | 11.0 | 954 | 318 | 1,452 | 3,510 | 239 | 342 | 18.4 | 656.4 | 0.00 | 15.2 | 13.3 |
+| load-on | 11 | 49.3 | 62.3 | 1.97 | 2.5 | 0.0 | 1,084 | 458 | 1,482 | 3,510 | 382 | 342 | 10.6 | 9.6 | 0.00 | 13.2 | 0.0 |
+| hpoff-restart | 43 | 28.2 | 86.6 | 1.13 | 2.5 | 1.5 | 2,786 | 2,203 | 2,173 | 3,530 | 2,239 | 300 | 45.8 | 1.8 | 0.00 | 7.6 | 3.0 |
+| whole | 1,794 | 25.5 | 98.1 | 1.02 | 1.9 | 5.2 | 3,031 | 2,428 | 2,240 | 3,536 | 2,709 | 581 | 388.7 | 1,385.2 | 0.00 | 8.2 | 6.9 |
+
+whole round: guest MemTotal 7,936 MiB; swap used peak 0 MiB; huge pages reserved at most 75; Recovery Set service peak 2,133 MiB
+
+| Phase (workstation) | MemAvailable min MiB | QEMU RSS peak MiB | QEMU swap peak MiB | zram peak MiB | host busy threads | QEMU threads | others' threads | mem PSI % |
+|---|---|---|---|---|---|---|---|---|
+| boot | 5,507 | 4,239 | 0 | 935 | 2.91 | 1.34 | 1.57 | 1.96 |
+| idle | 4,648 | 4,239 | 0 | 913 | 1.92 | 0.20 | 1.72 | 0.16 |
+| cycle1 | 5,657 | 4,308 | 0 | 892 | 2.88 | 1.51 | 1.37 | 0.02 |
+| cycle2 | 5,142 | 4,373 | 0 | 892 | 3.21 | 1.50 | 1.71 | 0.46 |
+| cycle3 | 5,073 | 4,376 | 0 | 891 | 3.33 | 1.50 | 1.83 | 0.05 |
+| load-off | 5,587 | 4,376 | 0 | 891 | 4.13 | 2.27 | 1.87 | 0.14 |
+| rs | 4,369 | 6,330 | 170 | 816 | 3.15 | 1.31 | 1.84 | 1.43 |
+| pginit | 4,473 | 6,165 | 179 | 814 | 3.34 | 1.14 | 2.20 | 1.06 |
+| pgoff | 4,239 | 6,165 | 688 | 1,024 | 4.62 | 2.41 | 2.21 | 0.14 |
+| hpon-restart | 4,544 | 6,040 | 688 | 1,024 | 3.62 | 1.59 | 2.03 | 0.49 |
+| pgon | 4,170 | 6,041 | 657 | 1,016 | 4.73 | 2.33 | 2.40 | 0.07 |
+| load-on | 4,401 | 6,042 | 656 | 1,015 | 4.23 | 2.24 | 2.00 | 0.05 |
+| hpoff-restart | 4,073 | 6,053 | 656 | 1,015 | 4.45 | 1.30 | 3.15 | 0.12 |
+| whole | 4,073 | 6,330 | 688 | 1,024 | 3.37 | 1.35 | 2.02 | 0.24 |
+
+| Cycle | stop app s | stop db s | start db s | start app s | exits | app MemoryPeak |
+|---|---|---|---|---|---|---|
+| cycle-1.txt | 0.40 | 0.55 | 6.38 | 23.81 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,354 MiB |
+| cycle-2.txt | 0.43 | 0.52 | 6.35 | 23.80 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,342 MiB |
+| cycle-3.txt | 0.46 | 0.52 | 6.37 | 23.39 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,342 MiB |
+| hp-on-stop.txt | 0.48 | 1.63 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-on-start.txt | - | - | 6.15 | 22.79 | start_db=0 start_app=0 | 2,346 MiB |
+| hp-off-stop.txt | 0.70 | 2.25 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-off-start.txt | - | - | 5.94 | 33.76 | start_db=0 start_app=0 | 2,400 MiB |
+
+boot: launch to kernel start 3.4 s (QEMU, firmware, boot loader); kernel start to database active 26.1 s, to application healthy 62.0 s; launch to application healthy 65.4 s
+systemd: Startup finished in 2.988s (kernel) + 3.480s (initrd) + 10.634s (userspace) = 17.103s 
+boot: application service MemoryPeak 2,748 MiB
+shutdown: 5.8 s from the power-down request to the unit inactive
+MemoryCurrent=6459215872; MemoryPeak=6849581056; MemorySwapPeak=722038784
+
+recovery set: the whole run 61.9 s, exit 0
+  result: "ok"
+  complete: true
+  downtimeSeconds: 61.6
+  setBytes: 1005663151
+  set: "2026-11-29T140027Z"
+  nightly-recovery-set: stop: 2026-11-29T14:00:27.424Z  @2026-11-29T21:00:27.428143+07:00
+  nightly-recovery-set: take: 2026-11-29T14:00:28.130Z  @2026-11-29T21:00:28.130233+07:00
+  recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a9  @2026-11-29T21:00:30.067897+07:00
+  recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T140027Z:  @2026-11-29T21:00:49.196498+07:00
+    manifest.json  sha256 c98332fd8536c1d653b29ba6001b98604190a242be81d54f5649ccd3c9b153eb  @2026-11-29T21:00:49.198121+07:00
+    database.dump  390361 bytes  sha256 9f472968e17673417e66f061d9534e6bf597cc31295226e25a5c35e2d1efaacf  @2026-11-29T21:00:49.198121+07:00
+    media.tar      1005219840 bytes  sha256 f79dc361af96a26f6b1adb9bd443fc363515b6f3a3c4f2936c0d0df42541ebe2  @2026-11-29T21:00:49.198121+07:00
+    82 tables, 886 rows, 246 media files, 90 migrations  @2026-11-29T21:00:49.198121+07:00
+    serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.p  @2026-11-29T21:00:49.198121+07:00
+  recovery-set: start the app again: systemctl --user start songhealth-app.service  @2026-11-29T21:00:49.198121+07:00
+  recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)  @2026-11-29T21:00:49.198121+07:00
+  nightly-recovery-set: check: 2026-11-29T14:00:49.972Z  @2026-11-29T21:00:49.972947+07:00
+  recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T140027Z: 82 tables, 886 rows, 246   @2026-11-29T21:00:55.101021+07:00
+  nightly-recovery-set: start: 2026-11-29T14:00:55.109Z  @2026-11-29T21:00:55.109920+07:00
+  nightly-recovery-set: prune: 2026-11-29T14:01:28.991Z  @2026-11-29T21:01:28.992429+07:00
+  nightly-recovery-set: removed the set 2026-11-27T200003Z, beyond the seven kept  @2026-11-29T21:01:29.014179+07:00
+  nightly-recovery-set: publish: 2026-11-29T14:01:29.014Z  @2026-11-29T21:01:29.014179+07:00
+  nightly-recovery-set: ok: the set 2026-11-29T140027Z is kept in /home/songhealth/recovery-sets (1005663151 bytes); the application was stopped for 61.6 s  @2026-11-29T21:01:29.036893+07:00
+
+pg-init.txt: huge_pages_status=-
+  init 4.3 s exit 0
+
+pg-off.txt: huge_pages_status=off
+  select-only 1: tps 27982.352434, latency 0.143 ms, failed 0
+  select-only 2: tps 28468.768731, latency 0.141 ms, failed 0
+  select-only 3: tps 27834.412240, latency 0.144 ms, failed 0
+  tpcb-like 1: tps 247.209313, latency 16.181 ms, failed 0
+  tpcb-like 2: tps 231.468250, latency 17.281 ms, failed 0
+  tpcb-like 3: tps 250.828680, latency 15.947 ms, failed 0
+
+pg-on.txt: huge_pages_status=on
+  select-only 1: tps 24170.627710, latency 0.165 ms, failed 0
+  select-only 2: tps 28514.297053, latency 0.140 ms, failed 0
+  select-only 3: tps 25129.910506, latency 0.159 ms, failed 0
+  tpcb-like 1: tps 249.550441, latency 16.029 ms, failed 0
+  tpcb-like 2: tps 240.461154, latency 16.635 ms, failed 0
+  tpcb-like 3: tps 232.296144, latency 17.219 ms, failed 0
+
+===== part A-4cpu-8g/requests (runs/A-4cpu-8g/load-summary.md) =====
+## A-4cpu-8g/load-off.tsv
+records: 408, 0 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 65.4 | 172.7 | 230.6 |
+| par | /news | 50 | 55.6 | 80.7 | 128.4 |
+| par | /news/demo-news-health-fair | 50 | 54.0 | 77.1 | 93.2 |
+| par | /search?q=… | 50 | 60.2 | 81.0 | 104.6 |
+| seq | / | 50 | 67.1 | 146.9 | 179.3 |
+| seq | /news | 50 | 13.0 | 19.8 | 21.7 |
+| seq | /news/demo-news-health-fair | 50 | 11.5 | 15.5 | 17.6 |
+| seq | /search?q=… | 50 | 30.1 | 47.1 | 56.9 |
+seq: 200 requests, median 22.0 ms, p95 83.1 ms, wall 6.6 s, 30.5 requests/s
+par: 200 requests, median 59.4 ms, p95 143.0 ms, wall 4.8 s, 41.8 requests/s
+
+## A-4cpu-8g/load-on.tsv
+records: 408, 1 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 97.6 | 171.2 | 188.4 |
+| par | /news | 50 | 51.1 | 73.7 | 87.3 |
+| par | /news/demo-news-health-fair | 50 | 53.2 | 77.8 | 88.8 |
+| par | /search?q=… | 50 | 55.3 | 90.5 | 95.2 |
+| seq | / | 50 | 66.9 | 94.3 | 97.5 |
+| seq | /news | 50 | 17.8 | 26.4 | 28.4 |
+| seq | /news/demo-news-health-fair | 50 | 12.9 | 24.8 | 28.2 |
+| seq | /search?q=… | 50 | 23.8 | 30.2 | 38.4 |
+seq: 200 requests, median 21.6 ms, p95 76.9 ms, wall 6.3 s, 31.8 requests/s
+par: 200 requests, median 59.6 ms, p95 139.5 ms, wall 5.1 s, 39.3 requests/s
+
+
+===== part A-4cpu-8g/clock (runs/A-4cpu-8g/clock.txt) =====
+host_before 1795960030.405547583 guest 1795960030.644977717 host_after 1795960030.653319587
+
+===== part A-4cpu-8g/start (runs/A-4cpu-8g/start.txt) =====
+Running as unit: songhealth-rehearsal-vm.service; invocation ID: f81d0a9a71204bd68cdf60cd1b91813d
+rehearsal-vm: waiting for SSH on 127.0.0.1:2222
+rehearsal-vm: up
+rehearsal-vm: the account's start: running; database and application: active active
+rehearsal-vm: it holds 8192 MB of the workstation's memory; run npm run test:node, knip and jscpd after vm.sh stop
+
+===== part A-4cpu-8g/boot-account (runs/A-4cpu-8g/boot-account.txt) =====
+uptime 64.88 147.61 now 1795960030.897835811
+Id=songhealth-db.service
+InactiveExitTimestampMonotonic=17895236
+ActiveEnterTimestamp=Sun 2026-11-29 20:46:32 +07
+ActiveEnterTimestampMonotonic=26111653
+NRestarts=0
+MemoryPeak=173367296
+
+Id=songhealth-app.service
+InactiveExitTimestampMonotonic=26115985
+ActiveEnterTimestamp=Sun 2026-11-29 20:47:07 +07
+ActiveEnterTimestampMonotonic=61981804
+NRestarts=0
+MemoryPeak=2881253376
+2026-11-29T20:46:22.794465+07:00 songhealth-rehearsal systemd[1050]: Starting songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only)...
+2026-11-29T20:46:27.150731+07:00 songhealth-rehearsal systemd-songhealth-db[1908]: 2026-11-29 13:46:27.150 UTC [1] LOG:  database system is ready to accept connections
+2026-11-29T20:46:32.122027+07:00 songhealth-rehearsal systemd[1050]: Started songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only).
+2026-11-29T20:46:32.126393+07:00 songhealth-rehearsal systemd[1050]: Starting songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication)...
+2026-11-29T20:46:59.158261+07:00 songhealth-rehearsal systemd-songhealth-app[2050]: t013: [S6] INFO media probe .songhealth-startup-probe.De1ZRseHaG6V: exclusively claimed, wrote and read back 85 identical bytes, then removed it; no residue remains
+2026-11-29T20:47:07.992176+07:00 songhealth-rehearsal systemd[1050]: Started songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication).
+
+===== part A-4cpu-8g/settings-admin (runs/A-4cpu-8g/settings-admin.txt) =====
+7.0.0-44-generic
+4
+model name	: Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=d8ce1de9-9053-44ed-a3d3-59a0c2067427 ro console=tty1 console=ttyS0
+MemTotal:        8126440 kB
+MemAvailable:    7300392 kB
+SwapTotal:             0 kB
+CommitLimit:     4063220 kB
+Committed_AS:    1337460 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+vm.nr_hugepages = 0
+vm.min_free_kbytes = 67584
+thp always [madvise] never
+swap devices: 0
+balloon: 0
+Startup finished in 2.988s (kernel) + 3.480s (initrd) + 10.634s (userspace) = 17.103s 
+graphical.target reached after 10.468s in userspace.
+
+===== part A-4cpu-8g/settings-account (runs/A-4cpu-8g/settings-account.txt) =====
+heap_size_limit 2248146944
+container memory.max max
+huge_pages=try
+huge_pages_status=off
+max_connections=100
+shared_buffers=16384 8kB
+shared_memory_size=150 MB
+shared_memory_size_in_huge_pages=75
+
+===== part A-4cpu-8g/cycle-1 (runs/A-4cpu-8g/cycle-1.txt) =====
+stop_app 1795960638.280353248 1795960638.678909883 exit 0
+stop_db 1795960638.678909883 1795960639.227909975 exit 0
+start_db 1795960639.227909975 1795960645.604508349 exit 0
+start_app 1795960645.604508349 1795960669.412399114 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89223168 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2468335616
+
+
+===== part A-4cpu-8g/cycle-2 (runs/A-4cpu-8g/cycle-2.txt) =====
+stop_app 1795960690.217188768 1795960690.649198226 exit 0
+stop_db 1795960690.649198226 1795960691.168828434 exit 0
+start_db 1795960691.168828434 1795960697.518849358 exit 0
+start_app 1795960697.518849358 1795960721.320089387 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89120768 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2455764992
+
+
+===== part A-4cpu-8g/cycle-3 (runs/A-4cpu-8g/cycle-3.txt) =====
+stop_app 1795960742.411117320 1795960742.873490579 exit 0
+stop_db 1795960742.873490579 1795960743.396258839 exit 0
+start_db 1795960743.396258839 1795960749.764258057 exit 0
+start_app 1795960749.764258057 1795960773.158697396 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89772032 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2455400448
+
+
+===== part A-4cpu-8g/recovery-set (runs/A-4cpu-8g/recovery-set.txt) =====
+recovery_set 1795960827.205564141 1795960889.075413638 exit 0
+{
+	"time": "2026-11-29T14:00:27.406Z",
+	"set": "2026-11-29T140027Z",
+	"result": "ok",
+	"complete": true,
+	"appRunning": true,
+	"downtimeSeconds": 61.6,
+	"setBytes": 1005663151
+}
+
+2026-11-29T21:00:27.428143+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: stop: 2026-11-29T14:00:27.424Z
+2026-11-29T21:00:28.130233+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: take: 2026-11-29T14:00:28.130Z
+2026-11-29T21:00:30.067897+07:00 songhealth-rehearsal node[12874]: recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6) into /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T140027Z
+2026-11-29T21:00:49.196498+07:00 songhealth-rehearsal node[12874]: recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T140027Z:
+2026-11-29T21:00:49.198121+07:00 songhealth-rehearsal node[12874]:   manifest.json  sha256 c98332fd8536c1d653b29ba6001b98604190a242be81d54f5649ccd3c9b153eb
+2026-11-29T21:00:49.198121+07:00 songhealth-rehearsal node[12874]:   database.dump  390361 bytes  sha256 9f472968e17673417e66f061d9534e6bf597cc31295226e25a5c35e2d1efaacf
+2026-11-29T21:00:49.198121+07:00 songhealth-rehearsal node[12874]:   media.tar      1005219840 bytes  sha256 f79dc361af96a26f6b1adb9bd443fc363515b6f3a3c4f2936c0d0df42541ebe2
+2026-11-29T21:00:49.198121+07:00 songhealth-rehearsal node[12874]:   82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T21:00:49.198121+07:00 songhealth-rehearsal node[12874]:   serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2); server 18.6 (Debian 18.6-1.pgdg13+2); EmDash 1.1.0; 2026-11-29T14:00:28Z
+2026-11-29T21:00:49.198121+07:00 songhealth-rehearsal node[12874]: recovery-set: start the app again: systemctl --user start songhealth-app.service
+2026-11-29T21:00:49.198121+07:00 songhealth-rehearsal node[12874]: recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)
+2026-11-29T21:00:49.972947+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: check: 2026-11-29T14:00:49.972Z
+2026-11-29T21:00:55.101021+07:00 songhealth-rehearsal node[13327]: recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T140027Z: 82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T21:00:55.109920+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: start: 2026-11-29T14:00:55.109Z
+2026-11-29T21:01:28.992429+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: prune: 2026-11-29T14:01:28.991Z
+2026-11-29T21:01:29.014179+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: removed the set 2026-11-27T200003Z, beyond the seven kept
+2026-11-29T21:01:29.014179+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: publish: 2026-11-29T14:01:29.014Z
+2026-11-29T21:01:29.036893+07:00 songhealth-rehearsal node[12783]: nightly-recovery-set: ok: the set 2026-11-29T140027Z is kept in /home/songhealth/recovery-sets (1005663151 bytes); the application was stopped for 61.6 s
+2026-11-29T043957Z
+2026-11-29T091824Z
+2026-11-29T092235Z
+2026-11-29T092713Z
+2026-11-29T093217Z
+2026-11-29T105700Z
+2026-11-29T140027Z
+
+===== part A-4cpu-8g/pg-init (runs/A-4cpu-8g/pg-init.txt) =====
+dropping old tables...
+NOTICE:  table "pgbench_accounts" does not exist, skipping
+NOTICE:  table "pgbench_branches" does not exist, skipping
+NOTICE:  table "pgbench_history" does not exist, skipping
+NOTICE:  table "pgbench_tellers" does not exist, skipping
+creating tables...
+generating data (client-side)...
+100 of 100 tuples (100%) of pgbench_tellers done (elapsed 0.00 s, remaining 0.00 s)
+1000000 of 1000000 tuples (100%) of pgbench_accounts done (elapsed 1.98 s, remaining 0.00 s)
+vacuuming...
+creating primary keys...
+done in 3.02 s (drop tables 0.00 s, create tables 0.03 s, client-side generate 2.02 s, vacuum 0.12 s, primary keys 0.85 s).
+pgbench_init 1795960910.458163337 1795960914.787048524 exit 0
+
+===== part A-4cpu-8g/pg-off (runs/A-4cpu-8g/pg-off.txt) =====
+huge_pages_status=off
+== select-only 1 1795960931.198634590
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1678697
+number of failed transactions: 0 (0.000%)
+latency average = 0.143 ms
+initial connection time = 9.040 ms
+tps = 27982.352434 (without initial connection time)
+== select-only 2 1795960991.503475126
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1707899
+number of failed transactions: 0 (0.000%)
+latency average = 0.141 ms
+initial connection time = 8.925 ms
+tps = 28468.768731 (without initial connection time)
+== select-only 3 1795961051.796220216
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1669813
+number of failed transactions: 0 (0.000%)
+latency average = 0.144 ms
+initial connection time = 9.235 ms
+tps = 27834.412240 (without initial connection time)
+== tpcb-like 1 1795961112.074585389
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14834
+number of failed transactions: 0 (0.000%)
+latency average = 16.181 ms
+initial connection time = 9.394 ms
+tps = 247.209313 (without initial connection time)
+== tpcb-like 2 1795961172.381011078
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 13890
+number of failed transactions: 0 (0.000%)
+latency average = 17.281 ms
+initial connection time = 8.445 ms
+tps = 231.468250 (without initial connection time)
+== tpcb-like 3 1795961232.743837436
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 15051
+number of failed transactions: 0 (0.000%)
+latency average = 15.947 ms
+initial connection time = 6.051 ms
+tps = 250.828680 (without initial connection time)
+
+===== part A-4cpu-8g/hp-on-stop (runs/A-4cpu-8g/hp-on-stop.txt) =====
+stop_app 1795961295.572097062 1795961296.050586165 exit 0
+stop_db 1795961296.050586165 1795961297.684842124 exit 0
+
+===== part A-4cpu-8g/hp-on-sysctl (runs/A-4cpu-8g/hp-on-sysctl.txt) =====
+vm.nr_hugepages = 75
+HugePages_Total:      75
+HugePages_Free:       75
+HugePages_Rsvd:        0
+
+===== part A-4cpu-8g/hp-on-start (runs/A-4cpu-8g/hp-on-start.txt) =====
+start_db 1795961298.481258943 1795961304.627226100 exit 0
+start_app 1795961304.627226100 1795961327.414591990 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=100020224 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2459635712
+
+
+===== part A-4cpu-8g/hp-on-status (runs/A-4cpu-8g/hp-on-status.txt) =====
+huge_pages_status=on
+MemAvailable:    7137488 kB
+HugePages_Total:      75
+HugePages_Free:       60
+HugePages_Rsvd:       60
+
+===== part A-4cpu-8g/pg-on (runs/A-4cpu-8g/pg-on.txt) =====
+huge_pages_status=on
+== select-only 1 1795961344.828147620
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1450120
+number of failed transactions: 0 (0.000%)
+latency average = 0.165 ms
+initial connection time = 5.824 ms
+tps = 24170.627710 (without initial connection time)
+== select-only 2 1795961405.145515874
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1710684
+number of failed transactions: 0 (0.000%)
+latency average = 0.140 ms
+initial connection time = 6.219 ms
+tps = 28514.297053 (without initial connection time)
+== select-only 3 1795961465.432176849
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1507634
+number of failed transactions: 0 (0.000%)
+latency average = 0.159 ms
+initial connection time = 8.964 ms
+tps = 25129.910506 (without initial connection time)
+== tpcb-like 1 1795961525.727600792
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 15022
+number of failed transactions: 0 (0.000%)
+latency average = 16.029 ms
+initial connection time = 6.796 ms
+tps = 249.550441 (without initial connection time)
+== tpcb-like 2 1795961588.724576696
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14430
+number of failed transactions: 0 (0.000%)
+latency average = 16.635 ms
+initial connection time = 6.490 ms
+tps = 240.461154 (without initial connection time)
+== tpcb-like 3 1795961649.800249434
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 13938
+number of failed transactions: 0 (0.000%)
+latency average = 17.219 ms
+initial connection time = 6.777 ms
+tps = 232.296144 (without initial connection time)
+
+===== part A-4cpu-8g/hp-on-after-bench (runs/A-4cpu-8g/hp-on-after-bench.txt) =====
+MemAvailable:    7232896 kB
+HugePages_Total:      75
+HugePages_Free:        1
+HugePages_Rsvd:        1
+
+===== part A-4cpu-8g/hp-off-stop (runs/A-4cpu-8g/hp-off-stop.txt) =====
+stop_app 1795961724.394576207 1795961725.093930955 exit 0
+stop_db 1795961725.093930955 1795961727.346321432 exit 0
+
+===== part A-4cpu-8g/hp-off-sysctl (runs/A-4cpu-8g/hp-off-sysctl.txt) =====
+vm.nr_hugepages = 0
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+
+===== part A-4cpu-8g/hp-off-start (runs/A-4cpu-8g/hp-off-start.txt) =====
+start_db 1795961727.927216942 1795961733.864352279 exit 0
+start_app 1795961733.864352279 1795961767.629024820 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89686016 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2516987904
+
+
+===== part A-4cpu-8g/hp-off-status (runs/A-4cpu-8g/hp-off-status.txt) =====
+huge_pages_status=off
+
+===== part A-4cpu-8g/pg-drop (runs/A-4cpu-8g/pg-drop.txt) =====
+dropdb exit 0
+postgres
+songhealth
+template0
+template1
+
+===== part A-4cpu-8g/disk-account (runs/A-4cpu-8g/disk-account.txt) =====
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18096455680 22311596032  45% /
+/dev/vda1      40424828928 18096455680 22311596032  45% /
+TYPE           TOTAL       ACTIVE      SIZE        RECLAIMABLE
+Images         3           2           1.936GB     861.6MB (45%)
+Containers     2           2           93.36MB     0B (0%)
+Local Volumes  2           2           1.35GB      0B (0%)
+recovery-sets 7039642057
+volume songhealth-db-data 345351309
+volume songhealth-media 1005077849
+containers-storage 4584433986
+staging 0
+
+===== part A-4cpu-8g/disk-admin (runs/A-4cpu-8g/disk-admin.txt) =====
+1012234689	/root/songhealth-backup-stand-in
+Archived and active journals take up 203M in the file system.
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18096623616 22311428096  45% /
+
+===== part A-4cpu-8g/disk-image (runs/A-4cpu-8g/disk-image.txt) =====
+image: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+file format: qcow2
+virtual size: 40 GiB (42949672960 bytes)
+disk size: 22.9 GiB
+cluster_size: 65536
+backing file: ~/.local/share/songhealth/rehearsal-vm/ubuntu-26.04-server-cloudimg-amd64.img
+backing file format: qcow2
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+    protocol type: file
+    file length: 22.9 GiB (24628232192 bytes)
+    disk size: 22.9 GiB
+25490258859	~/.local/share/songhealth/rehearsal-vm
+
+===== part A-4cpu-8g/vm-unit-before-stop (runs/A-4cpu-8g/vm-unit-before-stop.txt) =====
+MemoryCurrent=6459215872
+MemoryPeak=6849581056
+MemorySwapPeak=722038784
+
+===== part A-4cpu-8g/stop (runs/A-4cpu-8g/stop.txt) =====
+rehearsal-vm: stopped
+shutdown 1795961777.136147671 1795961782.906706137
+
+===== part A-4cpu-8g/oom (runs/A-4cpu-8g/oom.txt) =====
+== unit journal since the launch
+2026-11-29T20:46:02+07:00 <workstation> systemd[3876]: Started songhealth-rehearsal-vm.service - Songhealth rehearsal machine (#456).
+2026-11-29T21:16:22+07:00 <workstation> systemd[3876]: songhealth-rehearsal-vm.service: Consumed 41min 5.540s CPU time over 30min 20.197s wall clock time, 6.3G memory peak, 688.5M memory swap peak.
+== oom lines in the user journal since the round's start
+== kernel and systemd-oomd since the round's start
+kernel: none
+systemd-oomd: none
+(left out, no kill: Podman's warning "Requested oom_score_adj=0 is lower than the current one", 1343 lines;
+ the workstation's other work matched on "room", 0 lines)
+
+===== part A-4cpu-8g/workstation-before (runs/A-4cpu-8g/workstation-before.txt) =====
+time: 2026-11-29T13:45:54.962Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      91%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         4054748 kB
+MemAvailable:    9862960 kB
+Cached:          5774560 kB
+SwapTotal:       8388604 kB
+SwapFree:        5395060 kB
+Shmem:            485624 kB
+CommitLimit:    16507996 kB
+Committed_AS:   23933564 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 3065389056  100
+== zram
+2934616064 948471745 982175744        0 3468959744    70183   446029    21277  1095201
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=0.00 avg60=0.00 avg300=0.10 total=63576438
+full avg10=0.00 avg60=0.00 avg300=0.09 total=53221959
+cpu:
+some avg10=6.37 avg60=3.96 avg300=3.46 total=1716249237
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=8.24 avg60=4.98 avg300=3.19 total=1183645960
+full avg10=6.31 avg60=3.98 avg300=2.39 total=866928759
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+3.52 3.43 2.80 2/2435 4185106
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 51.95MB / 16.63GB
+songhealth-qdev-app 225.8MB / 16.63GB
+===== part A-4cpu-8g/workstation-after (runs/A-4cpu-8g/workstation-after.txt) =====
+time: 2026-11-29T14:16:39.135Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      34%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         5818084 kB
+MemAvailable:   12317184 kB
+Cached:          6601744 kB
+SwapTotal:       8388604 kB
+SwapFree:        5904944 kB
+Shmem:            189548 kB
+CommitLimit:    16507996 kB
+Committed_AS:   15938004 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2543267840  100
+== zram
+2425970688 739611719 785981440        0 3468959744    67576   484578     8566  1114041
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=0.00 avg60=0.00 avg300=0.00 total=68791299
+full avg10=0.00 avg60=0.00 avg300=0.00 total=58063777
+cpu:
+some avg10=2.89 avg60=5.93 avg300=7.17 total=1821361021
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=9.48 avg60=6.00 avg300=6.79 total=1280463567
+full avg10=8.47 avg60=4.95 avg300=5.45 total=944424039
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+3.97 5.41 4.95 1/1956 117476
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 62.23MB / 16.63GB
+songhealth-qdev-app 233.3MB / 16.63GB
+===== part A-4cpu-8g/samples (SHA-256 of the files kept in .tmp/464/runs/A-4cpu-8g) =====
+50c159de006018ae5cd182ba2aa8635ce8b495294ad3079406d99f5b55f939b1  guest.tsv
+7e37c3b20d4ee5ebc36413eab1c4e37a095c1a490c210e9527f911ac1389f2d1  host.tsv
+fb86708c78dafb4d688405af06db773e1f34531fb5e40ddae2e43ed29a20652b  phases.tsv
+63f0a26c56890ecb675bc042bdc0af1056795018f1a00b2d9fdeba9393b75423  load-off.tsv
+f586c02118fc7e95b6edfa7501248d0cf75fd9dab81f6a517d662cadc7bcd505  load-on.tsv
+  1795 guest.tsv
+  1828 host.tsv
+  3623 total
+
+
+########## round A2-4cpu-8g ##########
+
+===== part A2-4cpu-8g/driver (runs/A2-4cpu-8g/driver.log) =====
+2026-11-29T14:48:23.916Z	1795963703.916075587	round A2-4cpu-8g: 4 vCPU, 8192 MB
+2026-11-29T14:48:24.095Z	1795963704.095290098	launch
+2026-11-29T14:48:38.698Z	1795963718.698991209	guest sampler started
+2026-11-29T14:49:20.684Z	1795963760.684955128	vm.sh start exit 0
+2026-11-29T14:49:23.821Z	1795963763.821630742	boot read
+2026-11-29T14:49:24.082Z	1795963764.082355704	idle start
+2026-11-29T14:59:24.808Z	1795964364.808110273	idle end
+2026-11-29T14:59:56.916Z	1795964396.916056950	cycle 1 done
+2026-11-29T15:01:02.427Z	1795964462.427641485	cycle 2 done
+2026-11-29T15:01:55.726Z	1795964515.726396610	cycle 3 done
+2026-11-29T15:02:27.704Z	1795964547.704035781	load (huge pages off) done
+2026-11-29T15:03:50.447Z	1795964630.447799548	recovery set done
+2026-11-29T15:10:34.532Z	1795965034.532207575	pgbench (huge pages off) done
+2026-11-29T15:10:35.582Z	1795965035.582204844	huge pages needed: 75
+2026-11-29T15:11:11.490Z	1795965071.490808906	huge pages on: huge_pages_status=on
+2026-11-29T15:17:32.022Z	1795965452.022853653	pgbench (huge pages on) done
+2026-11-29T15:17:47.956Z	1795965467.956058314	load (huge pages on) done
+2026-11-29T15:18:42.045Z	1795965522.045737071	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T15:19:09.791Z	1795965549.791882584	disk read
+2026-11-29T15:19:20.975Z	1795965560.975244242	machine stopped
+2026-11-29T15:19:44.869Z	1795965584.869899240	round A2-4cpu-8g done
+
+===== part A2-4cpu-8g/summary (runs/A2-4cpu-8g/summary.md) =====
+# A2-4cpu-8g: 4 vCPU; clock skew guest-host +0.158 s
+
+| Phase | s | CPU mean % | CPU max % | vCPUs busy | steal % | iowait % | used peak MiB | anon peak MiB | Committed_AS peak MiB | cache peak MiB | app peak MiB | db peak MiB | app CPU s | db CPU s | mem PSI % | cpu PSI % | io PSI % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| boot | 45 | 26.1 | 92.5 | 1.04 | 0.1 | 5.3 | 2,935 | 2,278 | 2,141 | 1,018 | 2,653 | 164 | 43.2 | 1.0 | 0.00 | 7.7 | 12.2 |
+| idle | 600 | 2.2 | 21.6 | 0.09 | 0.0 | 0.1 | 806 | 299 | 1,363 | 1,142 | 569 | 173 | 19.6 | 16.6 | 0.00 | 0.5 | 0.3 |
+| cycle1 | 31 | 28.1 | 85.1 | 1.13 | 0.3 | 0.7 | 2,907 | 2,271 | 2,138 | 1,141 | 2,327 | 133 | 32.3 | 1.1 | 0.00 | 6.7 | 0.9 |
+| cycle2 | 44 | 25.9 | 76.4 | 1.04 | 2.6 | 2.1 | 2,954 | 2,369 | 2,142 | 1,139 | 2,445 | 82 | 44.0 | 1.9 | 0.00 | 6.6 | 4.1 |
+| cycle3 | 32 | 34.4 | 85.1 | 1.37 | 2.0 | 1.1 | 2,881 | 2,261 | 2,128 | 1,138 | 2,291 | 83 | 42.3 | 1.4 | 0.00 | 9.5 | 2.5 |
+| load-off | 10 | 48.9 | 65.0 | 1.96 | 2.9 | 0.0 | 924 | 468 | 1,481 | 1,144 | 407 | 96 | 9.4 | 9.1 | 0.00 | 14.0 | 0.0 |
+| rs | 61 | 29.5 | 99.5 | 1.18 | 1.3 | 4.7 | 2,892 | 2,305 | 2,208 | 3,074 | 2,315 | 96 | 51.7 | 2.0 | 0.00 | 7.6 | 11.7 |
+| pginit | 3 | 20.2 | 23.6 | 0.81 | 2.9 | 8.0 | 820 | 261 | 1,392 | 3,337 | 192 | 367 | 0.0 | 2.3 | 0.00 | 0.9 | 16.0 |
+| pgoff | 377 | 45.6 | 89.3 | 1.82 | 3.7 | 10.5 | 945 | 311 | 1,601 | 3,640 | 214 | 686 | 18.7 | 677.4 | 0.00 | 15.7 | 11.9 |
+| hpon-restart | 33 | 31.4 | 93.5 | 1.26 | 1.7 | 1.8 | 2,839 | 2,092 | 1,916 | 3,555 | 2,157 | 649 | 39.1 | 1.5 | 0.00 | 8.0 | 4.3 |
+| pgon | 379 | 43.3 | 92.5 | 1.73 | 4.5 | 11.0 | 958 | 312 | 1,454 | 3,513 | 235 | 233 | 19.3 | 651.9 | 0.00 | 15.2 | 13.4 |
+| load-on | 15 | 46.2 | 63.9 | 1.85 | 7.3 | 0.1 | 1,015 | 381 | 1,250 | 3,513 | 306 | 234 | 14.8 | 12.8 | 0.00 | 14.4 | 0.3 |
+| hpoff-restart | 50 | 26.3 | 89.3 | 1.05 | 4.9 | 3.5 | 2,978 | 2,365 | 2,132 | 3,535 | 2,414 | 231 | 51.1 | 2.8 | 0.00 | 6.9 | 10.1 |
+| whole | 1,832 | 25.0 | 99.5 | 1.00 | 2.2 | 5.3 | 2,978 | 2,369 | 2,208 | 3,644 | 2,653 | 686 | 395.2 | 1,389.5 | 0.00 | 8.1 | 7.4 |
+
+whole round: guest MemTotal 7,936 MiB; swap used peak 0 MiB; huge pages reserved at most 75; Recovery Set service peak 2,134 MiB
+
+| Phase (workstation) | MemAvailable min MiB | QEMU RSS peak MiB | QEMU swap peak MiB | zram peak MiB | host busy threads | QEMU threads | others' threads | mem PSI % |
+|---|---|---|---|---|---|---|---|---|
+| boot | 7,686 | 4,280 | 0 | 720 | 1.75 | 1.30 | 0.45 | 2.73 |
+| idle | 7,617 | 4,281 | 0 | 720 | 0.54 | 0.20 | 0.33 | 0.00 |
+| cycle1 | 7,516 | 4,472 | 0 | 720 | 2.12 | 1.29 | 0.83 | 0.19 |
+| cycle2 | 6,136 | 4,474 | 0 | 720 | 3.89 | 1.21 | 2.68 | 0.23 |
+| cycle3 | 6,126 | 4,489 | 0 | 719 | 4.15 | 1.57 | 2.58 | 0.28 |
+| load-off | 6,213 | 4,489 | 0 | 719 | 4.06 | 2.24 | 1.81 | 0.00 |
+| rs | 5,031 | 6,382 | 0 | 743 | 3.52 | 1.39 | 2.13 | 3.02 |
+| pginit | 4,664 | 6,390 | 0 | 739 | 5.71 | 1.29 | 4.42 | 0.11 |
+| pgoff | 4,138 | 6,393 | 4 | 740 | 4.66 | 2.43 | 2.23 | 0.15 |
+| hpon-restart | 4,163 | 6,737 | 4 | 722 | 3.70 | 1.47 | 2.22 | 0.49 |
+| pgon | 4,037 | 6,738 | 265 | 811 | 4.87 | 2.28 | 2.60 | 0.21 |
+| load-on | 4,477 | 6,477 | 265 | 810 | 5.20 | 2.14 | 3.06 | 0.00 |
+| hpoff-restart | 4,347 | 6,523 | 265 | 810 | 4.82 | 1.24 | 3.59 | 0.12 |
+| whole | 4,037 | 6,738 | 359 | 878 | 3.03 | 1.33 | 1.70 | 0.28 |
+
+| Cycle | stop app s | stop db s | start db s | start app s | exits | app MemoryPeak |
+|---|---|---|---|---|---|---|
+| cycle-1.txt | 0.39 | 0.56 | 6.32 | 24.08 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,458 MiB |
+| cycle-2.txt | 2.32 | 0.82 | 7.02 | 34.16 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,460 MiB |
+| cycle-3.txt | 0.64 | 0.53 | 6.42 | 24.94 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,451 MiB |
+| hp-on-stop.txt | 0.47 | 2.38 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-on-start.txt | - | - | 6.49 | 24.23 | start_db=0 start_app=0 | 2,303 MiB |
+| hp-off-stop.txt | 0.91 | 6.42 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-off-start.txt | - | - | 6.63 | 35.61 | start_db=0 start_app=0 | 2,456 MiB |
+
+boot: launch to kernel start 1.4 s (QEMU, firmware, boot loader); kernel start to database active 18.9 s, to application healthy 54.7 s; launch to application healthy 56.1 s
+systemd: Startup finished in 1.087s (kernel) + 3.206s (initrd) + 6.899s (userspace) = 11.193s 
+boot: application service MemoryPeak 2,750 MiB
+shutdown: 8.3 s from the power-down request to the unit inactive
+MemoryCurrent=7665405952; MemoryPeak=8176795648; MemorySwapPeak=376729600
+
+recovery set: the whole run 61.6 s, exit 0
+  result: "ok"
+  complete: true
+  downtimeSeconds: 61.3
+  setBytes: 1005663152
+  set: "2026-11-29T150248Z"
+  nightly-recovery-set: stop: 2026-11-29T15:02:48.457Z  @2026-11-29T22:02:48.459952+07:00
+  nightly-recovery-set: take: 2026-11-29T15:02:49.031Z  @2026-11-29T22:02:49.032037+07:00
+  recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a9  @2026-11-29T22:02:50.750081+07:00
+  recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T150248Z:  @2026-11-29T22:03:11.726255+07:00
+    manifest.json  sha256 fb1c25a1137d480a07664753c28a4a2af1de671505161197fe8f20d19a695311  @2026-11-29T22:03:11.727097+07:00
+    database.dump  390362 bytes  sha256 114231c9ca27e32a8730499b44df9ef1107f70ea4f8fb3f0255f926604149b19  @2026-11-29T22:03:11.727097+07:00
+    media.tar      1005219840 bytes  sha256 a349626a4d4c82770cf9bd837286197f9f20193d445b3889269d546bca827617  @2026-11-29T22:03:11.727097+07:00
+    82 tables, 886 rows, 246 media files, 90 migrations  @2026-11-29T22:03:11.727097+07:00
+    serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.p  @2026-11-29T22:03:11.727097+07:00
+  recovery-set: start the app again: systemctl --user start songhealth-app.service  @2026-11-29T22:03:11.727483+07:00
+  recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)  @2026-11-29T22:03:11.727483+07:00
+  nightly-recovery-set: check: 2026-11-29T15:03:11.985Z  @2026-11-29T22:03:11.986060+07:00
+  recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T150248Z: 82 tables, 886 rows, 246   @2026-11-29T22:03:15.960239+07:00
+  nightly-recovery-set: start: 2026-11-29T15:03:15.968Z  @2026-11-29T22:03:15.968790+07:00
+  nightly-recovery-set: prune: 2026-11-29T15:03:49.757Z  @2026-11-29T22:03:49.757899+07:00
+  nightly-recovery-set: removed the set 2026-11-29T091824Z, beyond the seven kept  @2026-11-29T22:03:49.775977+07:00
+  nightly-recovery-set: publish: 2026-11-29T15:03:49.775Z  @2026-11-29T22:03:49.776137+07:00
+  nightly-recovery-set: ok: the set 2026-11-29T150248Z is kept in /home/songhealth/recovery-sets (1005663152 bytes); the application was stopped for 61.3 s  @2026-11-29T22:03:49.786644+07:00
+
+pg-init.txt: huge_pages_status=-
+  init 4.0 s exit 0
+
+pg-off.txt: huge_pages_status=off
+  select-only 1: tps 27101.639043, latency 0.148 ms, failed 0
+  select-only 2: tps 29426.240200, latency 0.136 ms, failed 0
+  select-only 3: tps 28936.590942, latency 0.138 ms, failed 0
+  tpcb-like 1: tps 249.786067, latency 16.014 ms, failed 0
+  tpcb-like 2: tps 240.733301, latency 16.616 ms, failed 0
+  tpcb-like 3: tps 256.466022, latency 15.597 ms, failed 0
+
+pg-on.txt: huge_pages_status=on
+  select-only 1: tps 29956.673770, latency 0.134 ms, failed 0
+  select-only 2: tps 31246.536755, latency 0.128 ms, failed 0
+  select-only 3: tps 23435.809642, latency 0.171 ms, failed 0
+  tpcb-like 1: tps 249.066081, latency 16.060 ms, failed 0
+  tpcb-like 2: tps 111.688437, latency 35.814 ms, failed 0
+  tpcb-like 3: tps 120.756004, latency 33.125 ms, failed 0
+
+===== part A2-4cpu-8g/requests (runs/A2-4cpu-8g/load-summary.md) =====
+## A2-4cpu-8g/load-off.tsv
+records: 408, 1 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 83.1 | 134.2 | 184.4 |
+| par | /news | 50 | 40.9 | 69.8 | 88.2 |
+| par | /news/demo-news-health-fair | 50 | 43.6 | 61.8 | 83.1 |
+| par | /search?q=… | 50 | 45.5 | 71.4 | 88.7 |
+| seq | / | 50 | 51.7 | 78.2 | 109.4 |
+| seq | /news | 50 | 15.2 | 24.1 | 27.3 |
+| seq | /news/demo-news-health-fair | 50 | 14.4 | 28.4 | 33.9 |
+| seq | /search?q=… | 50 | 22.5 | 38.0 | 47.6 |
+seq: 200 requests, median 21.8 ms, p95 61.1 ms, wall 5.6 s, 35.5 requests/s
+par: 200 requests, median 48.1 ms, p95 117.7 ms, wall 4.4 s, 45.1 requests/s
+
+## A2-4cpu-8g/load-on.tsv
+records: 408, 1 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 112.2 | 245.9 | 295.6 |
+| par | /news | 50 | 66.1 | 104.5 | 150.0 |
+| par | /news/demo-news-health-fair | 50 | 66.2 | 120.1 | 145.3 |
+| par | /search?q=… | 50 | 73.6 | 119.1 | 139.6 |
+| seq | / | 50 | 81.1 | 130.1 | 196.6 |
+| seq | /news | 50 | 14.2 | 24.2 | 25.3 |
+| seq | /news/demo-news-health-fair | 50 | 13.2 | 20.6 | 26.6 |
+| seq | /search?q=… | 50 | 31.9 | 55.1 | 56.8 |
+seq: 200 requests, median 24.0 ms, p95 104.5 ms, wall 7.5 s, 26.6 requests/s
+par: 200 requests, median 73.8 ms, p95 169.9 ms, wall 6.3 s, 31.6 requests/s
+
+
+===== part A2-4cpu-8g/clock (runs/A2-4cpu-8g/clock.txt) =====
+host_before 1795963760.688390313 guest 1795963761.007967830 host_after 1795963761.011764566
+
+===== part A2-4cpu-8g/start (runs/A2-4cpu-8g/start.txt) =====
+Running as unit: songhealth-rehearsal-vm.service; invocation ID: d03ab2d6444b4568b344b648531fc831
+rehearsal-vm: waiting for SSH on 127.0.0.1:2222
+rehearsal-vm: up
+rehearsal-vm: the account's start: running; database and application: active active
+rehearsal-vm: it holds 8192 MB of the workstation's memory; run npm run test:node, knip and jscpd after vm.sh stop
+
+===== part A2-4cpu-8g/boot-account (runs/A2-4cpu-8g/boot-account.txt) =====
+uptime 55.57 137.77 now 1795963761.264192511
+Id=songhealth-db.service
+InactiveExitTimestampMonotonic=11273756
+ActiveEnterTimestamp=Sun 2026-11-29 21:48:44 +07
+ActiveEnterTimestampMonotonic=18885235
+NRestarts=0
+MemoryPeak=174219264
+
+Id=songhealth-app.service
+InactiveExitTimestampMonotonic=18891204
+ActiveEnterTimestamp=Sun 2026-11-29 21:49:20 +07
+ActiveEnterTimestampMonotonic=54703554
+NRestarts=0
+MemoryPeak=2883895296
+2026-11-29T21:48:36.962910+07:00 songhealth-rehearsal systemd[1053]: Starting songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only)...
+2026-11-29T21:48:39.517329+07:00 songhealth-rehearsal systemd-songhealth-db[1668]: 2026-11-29 14:48:39.517 UTC [1] LOG:  database system is ready to accept connections
+2026-11-29T21:48:44.574411+07:00 songhealth-rehearsal systemd[1053]: Started songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only).
+2026-11-29T21:48:44.580396+07:00 songhealth-rehearsal systemd[1053]: Starting songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication)...
+2026-11-29T21:49:08.667925+07:00 songhealth-rehearsal systemd-songhealth-app[2057]: t013: [S6] INFO media probe .songhealth-startup-probe.vQp4tvUCUNWF: exclusively claimed, wrote and read back 85 identical bytes, then removed it; no residue remains
+2026-11-29T21:49:20.392725+07:00 songhealth-rehearsal systemd[1053]: Started songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication).
+
+===== part A2-4cpu-8g/settings-admin (runs/A2-4cpu-8g/settings-admin.txt) =====
+7.0.0-44-generic
+4
+model name	: Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=d8ce1de9-9053-44ed-a3d3-59a0c2067427 ro console=tty1 console=ttyS0
+MemTotal:        8126432 kB
+MemAvailable:    7306820 kB
+SwapTotal:             0 kB
+CommitLimit:     4063216 kB
+Committed_AS:    1336464 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+vm.nr_hugepages = 0
+vm.min_free_kbytes = 67584
+thp always [madvise] never
+swap devices: 0
+balloon: 0
+Startup finished in 1.087s (kernel) + 3.206s (initrd) + 6.899s (userspace) = 11.193s 
+graphical.target reached after 6.714s in userspace.
+
+===== part A2-4cpu-8g/settings-account (runs/A2-4cpu-8g/settings-account.txt) =====
+heap_size_limit 2248146944
+container memory.max max
+huge_pages=try
+huge_pages_status=off
+max_connections=100
+shared_buffers=16384 8kB
+shared_memory_size=150 MB
+shared_memory_size_in_huge_pages=75
+
+===== part A2-4cpu-8g/versions (runs/A2-4cpu-8g/versions.txt) =====
+Ubuntu 26.04.1 LTS
+7.0.0-44-generic
+dpkg-query: no packages found matching qemu-guest-agent
+caddy 2.11.9
+conmon 2.1.13+ds1-2
+crun 1.21-1ubuntu3
+netavark 1.16.1-3.1
+passt 0.0~git20260120.386b5f5-1
+podman 5.7.0+ds2-3build1
+systemd 259.9-0ubuntu0.1
+tailscale 1.104.7
+
+===== part A2-4cpu-8g/cycle-1 (runs/A2-4cpu-8g/cycle-1.txt) =====
+stop_app 1795964365.276796040 1795964365.666550647 exit 0
+stop_db 1795964365.666550647 1795964366.225762489 exit 0
+start_db 1795964366.225762489 1795964372.545469162 exit 0
+start_app 1795964372.545469162 1795964396.629519420 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89251840 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2577149952
+
+
+===== part A2-4cpu-8g/cycle-2 (runs/A2-4cpu-8g/cycle-2.txt) =====
+stop_app 1795964417.358482252 1795964419.680718849 exit 0
+stop_db 1795964419.680718849 1795964420.505224480 exit 0
+start_db 1795964420.505224480 1795964427.528985697 exit 0
+start_app 1795964427.528985697 1795964461.693002657 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=88625152 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2579537920
+
+
+===== part A2-4cpu-8g/cycle-3 (runs/A2-4cpu-8g/cycle-3.txt) =====
+stop_app 1795964482.944552408 1795964483.579886930 exit 0
+stop_db 1795964483.579886930 1795964484.112365549 exit 0
+start_db 1795964484.112365549 1795964490.531467346 exit 0
+start_app 1795964490.531467346 1795964515.466485746 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89518080 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2569977856
+
+
+===== part A2-4cpu-8g/recovery-set (runs/A2-4cpu-8g/recovery-set.txt) =====
+recovery_set 1795964568.235029476 1795964629.801054658 exit 0
+{
+	"time": "2026-11-29T15:02:48.438Z",
+	"set": "2026-11-29T150248Z",
+	"result": "ok",
+	"complete": true,
+	"appRunning": true,
+	"downtimeSeconds": 61.3,
+	"setBytes": 1005663152
+}
+
+2026-11-29T22:02:48.459952+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: stop: 2026-11-29T15:02:48.457Z
+2026-11-29T22:02:49.032037+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: take: 2026-11-29T15:02:49.031Z
+2026-11-29T22:02:50.750081+07:00 songhealth-rehearsal node[12973]: recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6) into /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T150248Z
+2026-11-29T22:03:11.726255+07:00 songhealth-rehearsal node[12973]: recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T150248Z:
+2026-11-29T22:03:11.727097+07:00 songhealth-rehearsal node[12973]:   manifest.json  sha256 fb1c25a1137d480a07664753c28a4a2af1de671505161197fe8f20d19a695311
+2026-11-29T22:03:11.727097+07:00 songhealth-rehearsal node[12973]:   database.dump  390362 bytes  sha256 114231c9ca27e32a8730499b44df9ef1107f70ea4f8fb3f0255f926604149b19
+2026-11-29T22:03:11.727097+07:00 songhealth-rehearsal node[12973]:   media.tar      1005219840 bytes  sha256 a349626a4d4c82770cf9bd837286197f9f20193d445b3889269d546bca827617
+2026-11-29T22:03:11.727097+07:00 songhealth-rehearsal node[12973]:   82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T22:03:11.727097+07:00 songhealth-rehearsal node[12973]:   serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2); server 18.6 (Debian 18.6-1.pgdg13+2); EmDash 1.1.0; 2026-11-29T15:02:49Z
+2026-11-29T22:03:11.727483+07:00 songhealth-rehearsal node[12973]: recovery-set: start the app again: systemctl --user start songhealth-app.service
+2026-11-29T22:03:11.727483+07:00 songhealth-rehearsal node[12973]: recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)
+2026-11-29T22:03:11.986060+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: check: 2026-11-29T15:03:11.985Z
+2026-11-29T22:03:15.960239+07:00 songhealth-rehearsal node[13447]: recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T150248Z: 82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T22:03:15.968790+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: start: 2026-11-29T15:03:15.968Z
+2026-11-29T22:03:49.757899+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: prune: 2026-11-29T15:03:49.757Z
+2026-11-29T22:03:49.775977+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: removed the set 2026-11-29T091824Z, beyond the seven kept
+2026-11-29T22:03:49.776137+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: publish: 2026-11-29T15:03:49.775Z
+2026-11-29T22:03:49.786644+07:00 songhealth-rehearsal node[12925]: nightly-recovery-set: ok: the set 2026-11-29T150248Z is kept in /home/songhealth/recovery-sets (1005663152 bytes); the application was stopped for 61.3 s
+2026-11-29T092235Z
+2026-11-29T092713Z
+2026-11-29T093217Z
+2026-11-29T105700Z
+2026-11-29T140027Z
+2026-11-29T143153Z
+2026-11-29T150248Z
+
+===== part A2-4cpu-8g/pg-init (runs/A2-4cpu-8g/pg-init.txt) =====
+dropping old tables...
+NOTICE:  table "pgbench_accounts" does not exist, skipping
+NOTICE:  table "pgbench_branches" does not exist, skipping
+NOTICE:  table "pgbench_history" does not exist, skipping
+NOTICE:  table "pgbench_tellers" does not exist, skipping
+creating tables...
+generating data (client-side)...
+100 of 100 tuples (100%) of pgbench_tellers done (elapsed 0.00 s, remaining 0.00 s)
+1000000 of 1000000 tuples (100%) of pgbench_accounts done (elapsed 1.84 s, remaining 0.00 s)
+vacuuming...
+creating primary keys...
+done in 2.70 s (drop tables 0.00 s, create tables 0.02 s, client-side generate 1.87 s, vacuum 0.25 s, primary keys 0.55 s).
+pgbench_init 1795964651.275547343 1795964655.298589705 exit 0
+
+===== part A2-4cpu-8g/pg-off (runs/A2-4cpu-8g/pg-off.txt) =====
+huge_pages_status=off
+== select-only 1 1795964671.736512445
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1625915
+number of failed transactions: 0 (0.000%)
+latency average = 0.148 ms
+initial connection time = 7.225 ms
+tps = 27101.639043 (without initial connection time)
+== select-only 2 1795964732.123067222
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1765275
+number of failed transactions: 0 (0.000%)
+latency average = 0.136 ms
+initial connection time = 12.367 ms
+tps = 29426.240200 (without initial connection time)
+== select-only 3 1795964792.568527889
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1735994
+number of failed transactions: 0 (0.000%)
+latency average = 0.138 ms
+initial connection time = 7.129 ms
+tps = 28936.590942 (without initial connection time)
+== tpcb-like 1 1795964852.922299036
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14991
+number of failed transactions: 0 (0.000%)
+latency average = 16.014 ms
+initial connection time = 7.930 ms
+tps = 249.786067 (without initial connection time)
+== tpcb-like 2 1795964913.228992077
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14446
+number of failed transactions: 0 (0.000%)
+latency average = 16.616 ms
+initial connection time = 8.950 ms
+tps = 240.733301 (without initial connection time)
+== tpcb-like 3 1795964973.515623753
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 15389
+number of failed transactions: 0 (0.000%)
+latency average = 15.597 ms
+initial connection time = 7.422 ms
+tps = 256.466022 (without initial connection time)
+
+===== part A2-4cpu-8g/hp-on-stop (runs/A2-4cpu-8g/hp-on-stop.txt) =====
+stop_app 1795965036.144363392 1795965036.615535288 exit 0
+stop_db 1795965036.615535288 1795965038.991495044 exit 0
+
+===== part A2-4cpu-8g/hp-on-sysctl (runs/A2-4cpu-8g/hp-on-sysctl.txt) =====
+vm.nr_hugepages = 75
+HugePages_Total:      75
+HugePages_Free:       75
+HugePages_Rsvd:        0
+
+===== part A2-4cpu-8g/hp-on-start (runs/A2-4cpu-8g/hp-on-start.txt) =====
+start_db 1795965039.698265548 1795965046.187465553 exit 0
+start_app 1795965046.187465553 1795965070.416276853 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=98373632 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2414407680
+
+
+===== part A2-4cpu-8g/hp-on-status (runs/A2-4cpu-8g/hp-on-status.txt) =====
+huge_pages_status=on
+MemAvailable:    7172800 kB
+HugePages_Total:      75
+HugePages_Free:       61
+HugePages_Rsvd:       61
+
+===== part A2-4cpu-8g/pg-on (runs/A2-4cpu-8g/pg-on.txt) =====
+huge_pages_status=on
+== select-only 1 1795965087.931354757
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1797301
+number of failed transactions: 0 (0.000%)
+latency average = 0.134 ms
+initial connection time = 6.061 ms
+tps = 29956.673770 (without initial connection time)
+== select-only 2 1795965148.446267193
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1874671
+number of failed transactions: 0 (0.000%)
+latency average = 0.128 ms
+initial connection time = 5.934 ms
+tps = 31246.536755 (without initial connection time)
+== select-only 3 1795965208.862161398
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1406046
+number of failed transactions: 0 (0.000%)
+latency average = 0.171 ms
+initial connection time = 7.010 ms
+tps = 23435.809642 (without initial connection time)
+== tpcb-like 1 1795965269.194098164
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14943
+number of failed transactions: 0 (0.000%)
+latency average = 16.060 ms
+initial connection time = 8.318 ms
+tps = 249.066081 (without initial connection time)
+== tpcb-like 2 1795965329.665718651
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 6707
+number of failed transactions: 0 (0.000%)
+latency average = 35.814 ms
+initial connection time = 17.563 ms
+tps = 111.688437 (without initial connection time)
+== tpcb-like 3 1795965390.476337208
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 7245
+number of failed transactions: 0 (0.000%)
+latency average = 33.125 ms
+initial connection time = 12.457 ms
+tps = 120.756004 (without initial connection time)
+
+===== part A2-4cpu-8g/hp-on-after-bench (runs/A2-4cpu-8g/hp-on-after-bench.txt) =====
+MemAvailable:    7225940 kB
+HugePages_Total:      75
+HugePages_Free:        1
+HugePages_Rsvd:        1
+
+===== part A2-4cpu-8g/hp-off-stop (runs/A2-4cpu-8g/hp-off-stop.txt) =====
+stop_app 1795965468.632025781 1795965469.538883955 exit 0
+stop_db 1795965469.538883955 1795965475.954938974 exit 0
+
+===== part A2-4cpu-8g/hp-off-sysctl (runs/A2-4cpu-8g/hp-off-sysctl.txt) =====
+vm.nr_hugepages = 0
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+
+===== part A2-4cpu-8g/hp-off-start (runs/A2-4cpu-8g/hp-off-start.txt) =====
+start_db 1795965476.521640090 1795965483.151242171 exit 0
+start_app 1795965483.151242171 1795965518.758530339 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=92430336 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2575822848
+
+
+===== part A2-4cpu-8g/hp-off-status (runs/A2-4cpu-8g/hp-off-status.txt) =====
+huge_pages_status=off
+
+===== part A2-4cpu-8g/pg-drop (runs/A2-4cpu-8g/pg-drop.txt) =====
+dropdb exit 0
+postgres
+songhealth
+template0
+template1
+
+===== part A2-4cpu-8g/disk-account (runs/A2-4cpu-8g/disk-account.txt) =====
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18109431808 22298619904  45% /
+/dev/vda1      40424828928 18109431808 22298619904  45% /
+TYPE           TOTAL       ACTIVE      SIZE        RECLAIMABLE
+Images         3           2           1.936GB     861.6MB (45%)
+Containers     2           2           93.36MB     0B (0%)
+Local Volumes  2           2           1.351GB     0B (0%)
+recovery-sets 7039642062
+volume songhealth-db-data 345446717
+volume songhealth-media 1005077849
+containers-storage 4584368449
+staging 0
+
+===== part A2-4cpu-8g/disk-admin (runs/A2-4cpu-8g/disk-admin.txt) =====
+1012234689	/root/songhealth-backup-stand-in
+Archived and active journals take up 211M in the file system.
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18109595648 22298456064  45% /
+== by top folder (bytes, one file system)
+2301115777	/usr
+792304406	/var
+184245113	/boot
+0	/opt
+548	/snap
+1012243057	/root
+1940557	/home/rehearsal
+13233995101	/home/songhealth
+== the Deployment account's home, largest
+
+===== part A2-4cpu-8g/disk-image (runs/A2-4cpu-8g/disk-image.txt) =====
+image: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+file format: qcow2
+virtual size: 40 GiB (42949672960 bytes)
+disk size: 23.9 GiB
+cluster_size: 65536
+backing file: ~/.local/share/songhealth/rehearsal-vm/ubuntu-26.04-server-cloudimg-amd64.img
+backing file format: qcow2
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+    protocol type: file
+    file length: 23.9 GiB (25653477376 bytes)
+    disk size: 23.9 GiB
+26515504114	~/.local/share/songhealth/rehearsal-vm
+
+===== part A2-4cpu-8g/vm-unit-before-stop (runs/A2-4cpu-8g/vm-unit-before-stop.txt) =====
+MemoryCurrent=7665405952
+MemoryPeak=8176795648
+MemorySwapPeak=376729600
+
+===== part A2-4cpu-8g/stop (runs/A2-4cpu-8g/stop.txt) =====
+rehearsal-vm: stopped
+shutdown 1795965550.814892933 1795965559.096748708
+
+===== part A2-4cpu-8g/oom (runs/A2-4cpu-8g/oom.txt) =====
+== unit journal since the launch
+2026-11-29T21:48:24+07:00 <workstation> systemd[3876]: Started songhealth-rehearsal-vm.service - Songhealth rehearsal machine (#456).
+2026-11-29T22:19:18+07:00 <workstation> systemd[3876]: songhealth-rehearsal-vm.service: Consumed 41min 7.491s CPU time over 30min 54.780s wall clock time, 7.6G memory peak, 359.2M memory swap peak.
+== oom lines in the user journal since the round's start
+== kernel and systemd-oomd since the round's start
+kernel: none
+systemd-oomd: none
+(left out, no kill: Podman's warning "Requested oom_score_adj=0 is lower than the current one", 0 lines;
+ the workstation's other work matched on "room", 1 lines)
+
+===== part A2-4cpu-8g/workstation-before (runs/A2-4cpu-8g/workstation-before.txt) =====
+time: 2026-11-29T14:48:23.922Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      92%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         5891668 kB
+MemAvailable:   12520520 kB
+Cached:          6707684 kB
+SwapTotal:       8388604 kB
+SwapFree:        5926608 kB
+Shmem:            185984 kB
+CommitLimit:    16507996 kB
+Committed_AS:   15782856 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2521083904  100
+== zram
+2405203968 731878926 755195904        0 3468959744    67623   491541     8324  1114077
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=0.00 avg60=0.00 avg300=0.00 total=71610981
+full avg10=0.00 avg60=0.00 avg300=0.00 total=60830438
+cpu:
+some avg10=0.02 avg60=0.18 avg300=0.26 total=1844167625
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=0.02 avg60=1.73 avg300=3.90 total=1351326707
+full avg10=0.01 avg60=1.62 avg300=3.70 total=1009038215
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+1.18 1.94 2.63 2/1735 203724
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 28.36MB / 16.63GB
+songhealth-qdev-app 232.8MB / 16.63GB
+===== part A2-4cpu-8g/workstation-after (runs/A2-4cpu-8g/workstation-after.txt) =====
+time: 2026-11-29T15:19:41.626Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      89%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         4070160 kB
+MemAvailable:   11152808 kB
+Cached:          7225640 kB
+SwapTotal:       8388604 kB
+SwapFree:        5889216 kB
+Shmem:            235048 kB
+CommitLimit:    16507996 kB
+Committed_AS:   20616112 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2559373312  100
+== zram
+2442219520 743457138 778113024        0 3468959744    67562   496985     8455  1130346
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=1.64 avg60=0.91 avg300=0.29 total=77530421
+full avg10=1.32 avg60=0.74 avg300=0.23 total=66226346
+cpu:
+some avg10=12.23 avg60=13.70 avg300=11.67 total=1958419615
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=27.95 avg60=21.93 avg300=13.93 total=1457843188
+full avg10=22.24 avg60=15.97 avg300=9.89 total=1088618452
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+10.28 8.89 6.00 5/3656 330300
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 61.64MB / 16.63GB
+songhealth-qdev-app 254.5MB / 16.63GB
+===== part A2-4cpu-8g/samples (SHA-256 of the files kept in .tmp/464/runs/A2-4cpu-8g) =====
+b0d01082183318cc3045a14c73b4b45af8a2728699ee63cab60fd252c75fc717  guest.tsv
+6704afc602d18ee395220cb8c3458b1de5279f9e6c7362a0e1759d9036512099  host.tsv
+e067928756bdba41068b508d66ac1a831f2bfbfeb6be966237fe965070c67857  phases.tsv
+93c2099d87931251932e8c8d9683ca47059bf38c67faa2722b93983a2025d755  load-off.tsv
+80c150341f6abcc7374caf066065ec31670f9203618691518891573d6e6a9bc3  load-on.tsv
+  1833 guest.tsv
+  1860 host.tsv
+  3693 total
+
+
+########## round B-2cpu-8g ##########
+
+===== part B-2cpu-8g/driver (runs/B-2cpu-8g/driver.log) =====
+2026-11-29T14:17:28.548Z	1795961848.548219143	round B-2cpu-8g: 2 vCPU, 8192 MB
+2026-11-29T14:17:28.828Z	1795961848.828851344	launch
+2026-11-29T14:17:51.822Z	1795961871.822432731	guest sampler started
+2026-11-29T14:18:45.379Z	1795961925.379537516	vm.sh start exit 0
+2026-11-29T14:18:47.973Z	1795961927.973927071	boot read
+2026-11-29T14:18:48.215Z	1795961928.215956893	idle start
+2026-11-29T14:28:48.789Z	1795962528.789935711	idle end
+2026-11-29T14:29:19.166Z	1795962559.166453548	cycle 1 done
+2026-11-29T14:30:10.127Z	1795962610.127036176	cycle 2 done
+2026-11-29T14:31:01.199Z	1795962661.199372864	cycle 3 done
+2026-11-29T14:31:33.271Z	1795962693.271264978	load (huge pages off) done
+2026-11-29T14:32:40.170Z	1795962760.170778293	recovery set done
+2026-11-29T14:39:22.450Z	1795963162.450145719	pgbench (huge pages off) done
+2026-11-29T14:39:23.516Z	1795963163.516862084	huge pages needed: 75
+2026-11-29T14:39:57.515Z	1795963197.515115286	huge pages on: huge_pages_status=on
+2026-11-29T14:46:15.493Z	1795963575.493309684	pgbench (huge pages on) done
+2026-11-29T14:46:26.704Z	1795963586.704640202	load (huge pages on) done
+2026-11-29T14:46:59.999Z	1795963619.999363244	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T14:47:11.066Z	1795963631.066665271	disk read
+2026-11-29T14:47:17.230Z	1795963637.230720539	machine stopped
+2026-11-29T14:47:24.899Z	1795963644.899906254	round B-2cpu-8g done
+
+===== part B-2cpu-8g/summary (runs/B-2cpu-8g/summary.md) =====
+# B-2cpu-8g: 2 vCPU; clock skew guest-host +0.126 s
+
+| Phase | s | CPU mean % | CPU max % | vCPUs busy | steal % | iowait % | used peak MiB | anon peak MiB | Committed_AS peak MiB | cache peak MiB | app peak MiB | db peak MiB | app CPU s | db CPU s | mem PSI % | cpu PSI % | io PSI % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| boot | 56 | 46.6 | 100.0 | 0.93 | 1.0 | 10.8 | 2,723 | 2,183 | 2,120 | 1,133 | 2,551 | 164 | 46.4 | 1.5 | 0.00 | 18.9 | 19.8 |
+| idle | 600 | 4.6 | 48.7 | 0.09 | 0.2 | 0.2 | 753 | 318 | 1,474 | 1,168 | 582 | 173 | 21.7 | 16.9 | 0.00 | 1.9 | 0.2 |
+| cycle1 | 29 | 54.2 | 99.0 | 1.08 | 0.1 | 1.0 | 2,723 | 2,107 | 2,128 | 1,168 | 2,175 | 132 | 29.0 | 0.9 | 0.00 | 21.7 | 1.3 |
+| cycle2 | 30 | 50.6 | 99.5 | 1.01 | 0.2 | 1.3 | 2,770 | 2,217 | 2,178 | 1,165 | 2,285 | 82 | 27.6 | 1.1 | 0.00 | 19.9 | 1.7 |
+| cycle3 | 30 | 49.8 | 99.5 | 1.00 | 0.1 | 1.1 | 2,788 | 2,226 | 2,117 | 1,165 | 2,304 | 82 | 26.9 | 1.3 | 0.00 | 19.5 | 1.5 |
+| load-off | 10 | 78.6 | 88.2 | 1.57 | 0.2 | 0.0 | 929 | 499 | 1,524 | 1,169 | 429 | 95 | 7.6 | 6.9 | 0.00 | 47.2 | 0.0 |
+| rs | 46 | 54.3 | 99.4 | 1.09 | 0.2 | 6.2 | 2,746 | 2,178 | 2,278 | 3,099 | 2,177 | 98 | 31.7 | 1.4 | 0.00 | 15.9 | 8.9 |
+| pginit | 2 | 46.8 | 50.8 | 0.94 | 0.0 | 15.2 | 899 | 352 | 1,532 | 3,397 | 238 | 422 | 0.0 | 1.6 | 0.00 | 4.9 | 19.4 |
+| pgoff | 377 | 65.5 | 100.0 | 1.31 | 0.1 | 17.5 | 943 | 321 | 1,640 | 3,668 | 238 | 687 | 12.3 | 470.2 | 0.00 | 50.5 | 22.4 |
+| hpon-restart | 32 | 48.8 | 100.0 | 0.98 | 0.1 | 2.0 | 3,065 | 2,318 | 2,079 | 3,578 | 2,410 | 649 | 27.7 | 1.1 | 0.00 | 19.0 | 3.2 |
+| pgon | 376 | 65.9 | 100.0 | 1.32 | 0.1 | 17.3 | 971 | 328 | 1,463 | 3,534 | 245 | 234 | 12.4 | 472.5 | 0.00 | 51.5 | 22.8 |
+| load-on | 9 | 79.2 | 89.9 | 1.58 | 0.1 | 0.0 | 1,041 | 438 | 1,323 | 3,535 | 365 | 232 | 6.9 | 6.1 | 0.00 | 48.6 | 0.0 |
+| hpoff-restart | 30 | 48.7 | 100.0 | 0.97 | 0.1 | 2.2 | 2,759 | 2,152 | 2,187 | 3,554 | 2,199 | 191 | 26.8 | 1.0 | 0.00 | 19.4 | 3.2 |
+| whole | 1,759 | 38.8 | 100.0 | 0.78 | 0.2 | 8.4 | 3,065 | 2,318 | 2,278 | 3,668 | 2,551 | 687 | 284.7 | 988.9 | 0.00 | 26.1 | 11.2 |
+
+whole round: guest MemTotal 7,937 MiB; swap used peak 0 MiB; huge pages reserved at most 75; Recovery Set service peak 2,134 MiB
+
+| Phase (workstation) | MemAvailable min MiB | QEMU RSS peak MiB | QEMU swap peak MiB | zram peak MiB | host busy threads | QEMU threads | others' threads | mem PSI % |
+|---|---|---|---|---|---|---|---|---|
+| boot | 6,568 | 4,100 | 0 | 748 | 3.10 | 1.12 | 1.98 | 1.49 |
+| idle | 6,347 | 4,100 | 0 | 721 | 1.83 | 0.18 | 1.65 | 0.03 |
+| cycle1 | 7,695 | 4,301 | 0 | 721 | 1.85 | 1.17 | 0.68 | 0.10 |
+| cycle2 | 7,694 | 4,310 | 0 | 721 | 1.68 | 1.10 | 0.58 | 0.00 |
+| cycle3 | 7,745 | 4,310 | 0 | 720 | 1.59 | 1.09 | 0.50 | 0.00 |
+| load-off | 7,750 | 4,310 | 0 | 720 | 2.17 | 1.65 | 0.52 | 0.00 |
+| rs | 5,985 | 6,201 | 0 | 720 | 1.65 | 1.22 | 0.43 | 2.46 |
+| pginit | 5,944 | 6,207 | 0 | 720 | 1.50 | 1.23 | 0.28 | 0.01 |
+| pgoff | 5,872 | 6,211 | 0 | 720 | 1.84 | 1.50 | 0.33 | 0.00 |
+| hpon-restart | 5,376 | 6,812 | 0 | 720 | 1.44 | 1.08 | 0.37 | 0.71 |
+| pgon | 5,303 | 6,812 | 0 | 720 | 1.86 | 1.52 | 0.34 | 0.00 |
+| load-on | 5,369 | 6,812 | 0 | 720 | 2.05 | 1.64 | 0.41 | 0.00 |
+| hpoff-restart | 5,327 | 6,849 | 0 | 720 | 1.41 | 1.08 | 0.32 | 0.05 |
+| whole | 5,303 | 6,849 | 0 | 748 | 1.81 | 0.92 | 0.89 | 0.14 |
+
+| Cycle | stop app s | stop db s | start db s | start app s | exits | app MemoryPeak |
+|---|---|---|---|---|---|---|
+| cycle-1.txt | 0.45 | 0.53 | 6.05 | 22.57 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,331 MiB |
+| cycle-2.txt | 0.48 | 0.55 | 6.02 | 22.83 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,313 MiB |
+| cycle-3.txt | 0.48 | 0.60 | 6.35 | 22.82 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,333 MiB |
+| hp-on-stop.txt | 0.47 | 1.50 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-on-start.txt | - | - | 6.33 | 23.63 | start_db=0 start_app=0 | 2,443 MiB |
+| hp-off-stop.txt | 0.48 | 1.51 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-off-start.txt | - | - | 6.05 | 22.58 | start_db=0 start_app=0 | 2,326 MiB |
+
+boot: launch to kernel start 1.7 s (QEMU, firmware, boot loader); kernel start to database active 27.5 s, to application healthy 74.4 s; launch to application healthy 76.1 s
+systemd: Startup finished in 1.115s (kernel) + 5.803s (initrd) + 13.104s (userspace) = 20.023s 
+boot: application service MemoryPeak 2,580 MiB
+shutdown: 4.6 s from the power-down request to the unit inactive
+MemoryCurrent=8647110656; MemoryPeak=8905465856; MemorySwapPeak=0
+
+recovery set: the whole run 46.1 s, exit 0
+  result: "ok"
+  complete: true
+  downtimeSeconds: 45.8
+  setBytes: 1005663152
+  set: "2026-11-29T143153Z"
+  nightly-recovery-set: stop: 2026-11-29T14:31:53.959Z  @2026-11-29T21:31:53.961583+07:00
+  nightly-recovery-set: take: 2026-11-29T14:31:54.387Z  @2026-11-29T21:31:54.387151+07:00
+  recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a9  @2026-11-29T21:31:55.701372+07:00
+  recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T143153Z:  @2026-11-29T21:32:12.400324+07:00
+    manifest.json  sha256 c5018ae832da014a20c531012fbfb3a4b43c79209ec5a2c2abcbe5af8afa0146  @2026-11-29T21:32:12.401350+07:00
+    database.dump  390362 bytes  sha256 141b420e02b7bd53a96029f86baeef9c23c2c955f7a9f4b62b9f5f87a6902ed9  @2026-11-29T21:32:12.401350+07:00
+    media.tar      1005219840 bytes  sha256 dee11e16834a4909d9e2274fc504b99794db0ccba084fc771cca0eb7fb618e33  @2026-11-29T21:32:12.401350+07:00
+    82 tables, 886 rows, 246 media files, 90 migrations  @2026-11-29T21:32:12.401350+07:00
+    serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.p  @2026-11-29T21:32:12.401350+07:00
+  recovery-set: start the app again: systemctl --user start songhealth-app.service  @2026-11-29T21:32:12.402007+07:00
+  recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)  @2026-11-29T21:32:12.402007+07:00
+  nightly-recovery-set: check: 2026-11-29T14:32:12.785Z  @2026-11-29T21:32:12.785519+07:00
+  recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T143153Z: 82 tables, 886 rows, 246   @2026-11-29T21:32:16.994765+07:00
+  nightly-recovery-set: start: 2026-11-29T14:32:17.003Z  @2026-11-29T21:32:17.003709+07:00
+  nightly-recovery-set: prune: 2026-11-29T14:32:39.808Z  @2026-11-29T21:32:39.808782+07:00
+  nightly-recovery-set: removed the set 2026-11-29T043957Z, beyond the seven kept  @2026-11-29T21:32:39.842533+07:00
+  nightly-recovery-set: publish: 2026-11-29T14:32:39.842Z  @2026-11-29T21:32:39.843095+07:00
+  nightly-recovery-set: ok: the set 2026-11-29T143153Z is kept in /home/songhealth/recovery-sets (1005663152 bytes); the application was stopped for 45.8 s  @2026-11-29T21:32:39.863247+07:00
+
+pg-init.txt: huge_pages_status=-
+  init 2.6 s exit 0
+
+pg-off.txt: huge_pages_status=off
+  select-only 1: tps 22556.272668, latency 0.177 ms, failed 0
+  select-only 2: tps 22728.674356, latency 0.176 ms, failed 0
+  select-only 3: tps 22614.211421, latency 0.177 ms, failed 0
+  tpcb-like 1: tps 283.163918, latency 14.126 ms, failed 0
+  tpcb-like 2: tps 248.754096, latency 16.080 ms, failed 0
+  tpcb-like 3: tps 260.962068, latency 15.328 ms, failed 0
+
+pg-on.txt: huge_pages_status=on
+  select-only 1: tps 22732.637429, latency 0.176 ms, failed 0
+  select-only 2: tps 22783.395051, latency 0.176 ms, failed 0
+  select-only 3: tps 22737.190256, latency 0.176 ms, failed 0
+  tpcb-like 1: tps 277.935631, latency 14.392 ms, failed 0
+  tpcb-like 2: tps 267.149364, latency 14.973 ms, failed 0
+  tpcb-like 3: tps 252.557545, latency 15.838 ms, failed 0
+
+===== part B-2cpu-8g/requests (runs/B-2cpu-8g/load-summary.md) =====
+## B-2cpu-8g/load-off.tsv
+records: 408, 1 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 55.2 | 172.2 | 182.6 |
+| par | /news | 50 | 52.5 | 76.1 | 89.9 |
+| par | /news/demo-news-health-fair | 50 | 51.9 | 80.2 | 82.9 |
+| par | /search?q=… | 50 | 58.9 | 75.0 | 83.1 |
+| seq | / | 50 | 58.7 | 88.1 | 109.6 |
+| seq | /news | 50 | 12.6 | 21.1 | 26.7 |
+| seq | /news/demo-news-health-fair | 50 | 10.5 | 13.1 | 15.4 |
+| seq | /search?q=… | 50 | 27.9 | 38.8 | 40.3 |
+seq: 200 requests, median 23.0 ms, p95 69.9 ms, wall 5.8 s, 34.3 requests/s
+par: 200 requests, median 54.2 ms, p95 147.4 ms, wall 4.5 s, 44.7 requests/s
+
+## B-2cpu-8g/load-on.tsv
+records: 408, 0 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 59.2 | 159.3 | 203.6 |
+| par | /news | 50 | 50.9 | 72.7 | 82.4 |
+| par | /news/demo-news-health-fair | 50 | 48.8 | 69.4 | 73.8 |
+| par | /search?q=… | 50 | 51.2 | 71.0 | 96.6 |
+| seq | / | 50 | 55.5 | 83.8 | 93.4 |
+| seq | /news | 50 | 10.9 | 16.2 | 22.9 |
+| seq | /news/demo-news-health-fair | 50 | 10.2 | 13.8 | 15.6 |
+| seq | /search?q=… | 50 | 26.1 | 42.3 | 48.0 |
+seq: 200 requests, median 21.2 ms, p95 66.7 ms, wall 5.5 s, 36.5 requests/s
+par: 200 requests, median 53.4 ms, p95 139.7 ms, wall 4.3 s, 46.0 requests/s
+
+
+===== part B-2cpu-8g/clock (runs/B-2cpu-8g/clock.txt) =====
+host_before 1795961925.383485952 guest 1795961925.641778800 host_after 1795961925.648390152
+
+===== part B-2cpu-8g/start (runs/B-2cpu-8g/start.txt) =====
+Running as unit: songhealth-rehearsal-vm.service; invocation ID: ba282f45c1d54438a7582909673c0534
+rehearsal-vm: waiting for SSH on 127.0.0.1:2222
+rehearsal-vm: up
+rehearsal-vm: the account's start: running; database and application: active active
+rehearsal-vm: it holds 8192 MB of the workstation's memory; run npm run test:node, knip and jscpd after vm.sh stop
+
+===== part B-2cpu-8g/boot-account (runs/B-2cpu-8g/boot-account.txt) =====
+uptime 75.23 54.75 now 1795961925.905002732
+Id=songhealth-db.service
+InactiveExitTimestampMonotonic=19666063
+ActiveEnterTimestamp=Sun 2026-11-29 21:17:58 +07
+ActiveEnterTimestampMonotonic=27452084
+NRestarts=0
+MemoryPeak=174014464
+
+Id=songhealth-app.service
+InactiveExitTimestampMonotonic=27455105
+ActiveEnterTimestamp=Sun 2026-11-29 21:18:45 +07
+ActiveEnterTimestampMonotonic=74413573
+NRestarts=0
+MemoryPeak=2705534976
+2026-11-29T21:17:50.330110+07:00 songhealth-rehearsal systemd[1034]: Starting songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only)...
+2026-11-29T21:17:53.156340+07:00 songhealth-rehearsal systemd-songhealth-db[1837]: 2026-11-29 14:17:53.156 UTC [1] LOG:  database system is ready to accept connections
+2026-11-29T21:17:58.116128+07:00 songhealth-rehearsal systemd[1034]: Started songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only).
+2026-11-29T21:17:58.119148+07:00 songhealth-rehearsal systemd[1034]: Starting songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication)...
+2026-11-29T21:18:32.799175+07:00 songhealth-rehearsal systemd-songhealth-app[2039]: t013: [S6] INFO media probe .songhealth-startup-probe.Q5WlN5xjc6Ux: exclusively claimed, wrote and read back 85 identical bytes, then removed it; no residue remains
+2026-11-29T21:18:45.077617+07:00 songhealth-rehearsal systemd[1034]: Started songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication).
+
+===== part B-2cpu-8g/settings-admin (runs/B-2cpu-8g/settings-admin.txt) =====
+7.0.0-44-generic
+2
+model name	: Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=d8ce1de9-9053-44ed-a3d3-59a0c2067427 ro console=tty1 console=ttyS0
+MemTotal:        8127136 kB
+MemAvailable:    7354584 kB
+SwapTotal:             0 kB
+CommitLimit:     4063568 kB
+Committed_AS:    1306244 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+vm.nr_hugepages = 0
+vm.min_free_kbytes = 67584
+thp always [madvise] never
+swap devices: 0
+balloon: 0
+Startup finished in 1.115s (kernel) + 5.803s (initrd) + 13.104s (userspace) = 20.023s 
+graphical.target reached after 12.886s in userspace.
+
+===== part B-2cpu-8g/settings-account (runs/B-2cpu-8g/settings-account.txt) =====
+heap_size_limit 2248146944
+container memory.max max
+huge_pages=try
+huge_pages_status=off
+max_connections=100
+shared_buffers=16384 8kB
+shared_memory_size=150 MB
+shared_memory_size_in_huge_pages=75
+
+===== part B-2cpu-8g/versions (runs/B-2cpu-8g/versions.txt) =====
+Ubuntu 26.04.1 LTS
+7.0.0-44-generic
+dpkg-query: no packages found matching qemu-guest-agent
+caddy 2.11.9
+conmon 2.1.13+ds1-2
+crun 1.21-1ubuntu3
+netavark 1.16.1-3.1
+passt 0.0~git20260120.386b5f5-1
+podman 5.7.0+ds2-3build1
+systemd 259.9-0ubuntu0.1
+tailscale 1.104.7
+
+===== part B-2cpu-8g/cycle-1 (runs/B-2cpu-8g/cycle-1.txt) =====
+stop_app 1795962529.314876488 1795962529.763285943 exit 0
+stop_db 1795962529.763285943 1795962530.292994184 exit 0
+start_db 1795962530.292994184 1795962536.339991079 exit 0
+start_app 1795962536.339991079 1795962558.906635557 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=88502272 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2444738560
+
+
+===== part B-2cpu-8g/cycle-2 (runs/B-2cpu-8g/cycle-2.txt) =====
+stop_app 1795962579.646753093 1795962580.131384372 exit 0
+stop_db 1795962580.131384372 1795962580.678212060 exit 0
+start_db 1795962580.678212060 1795962586.701257437 exit 0
+start_app 1795962586.701257437 1795962609.530939323 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=88707072 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2425733120
+
+
+===== part B-2cpu-8g/cycle-3 (runs/B-2cpu-8g/cycle-3.txt) =====
+stop_app 1795962630.670900775 1795962631.151686191 exit 0
+stop_db 1795962631.151686191 1795962631.751849229 exit 0
+start_db 1795962631.751849229 1795962638.103344293 exit 0
+start_app 1795962638.103344293 1795962660.925869424 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=88252416 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2446172160
+
+
+===== part B-2cpu-8g/recovery-set (runs/B-2cpu-8g/recovery-set.txt) =====
+recovery_set 1795962713.800672184 1795962759.882957448 exit 0
+{
+	"time": "2026-11-29T14:31:53.942Z",
+	"set": "2026-11-29T143153Z",
+	"result": "ok",
+	"complete": true,
+	"appRunning": true,
+	"downtimeSeconds": 45.8,
+	"setBytes": 1005663152
+}
+
+2026-11-29T21:31:53.961583+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: stop: 2026-11-29T14:31:53.959Z
+2026-11-29T21:31:54.387151+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: take: 2026-11-29T14:31:54.387Z
+2026-11-29T21:31:55.701372+07:00 songhealth-rehearsal node[12347]: recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6) into /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T143153Z
+2026-11-29T21:32:12.400324+07:00 songhealth-rehearsal node[12347]: recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T143153Z:
+2026-11-29T21:32:12.401350+07:00 songhealth-rehearsal node[12347]:   manifest.json  sha256 c5018ae832da014a20c531012fbfb3a4b43c79209ec5a2c2abcbe5af8afa0146
+2026-11-29T21:32:12.401350+07:00 songhealth-rehearsal node[12347]:   database.dump  390362 bytes  sha256 141b420e02b7bd53a96029f86baeef9c23c2c955f7a9f4b62b9f5f87a6902ed9
+2026-11-29T21:32:12.401350+07:00 songhealth-rehearsal node[12347]:   media.tar      1005219840 bytes  sha256 dee11e16834a4909d9e2274fc504b99794db0ccba084fc771cca0eb7fb618e33
+2026-11-29T21:32:12.401350+07:00 songhealth-rehearsal node[12347]:   82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T21:32:12.401350+07:00 songhealth-rehearsal node[12347]:   serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2); server 18.6 (Debian 18.6-1.pgdg13+2); EmDash 1.1.0; 2026-11-29T14:31:54Z
+2026-11-29T21:32:12.402007+07:00 songhealth-rehearsal node[12347]: recovery-set: start the app again: systemctl --user start songhealth-app.service
+2026-11-29T21:32:12.402007+07:00 songhealth-rehearsal node[12347]: recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)
+2026-11-29T21:32:12.785519+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: check: 2026-11-29T14:32:12.785Z
+2026-11-29T21:32:16.994765+07:00 songhealth-rehearsal node[12744]: recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T143153Z: 82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T21:32:17.003709+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: start: 2026-11-29T14:32:17.003Z
+2026-11-29T21:32:39.808782+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: prune: 2026-11-29T14:32:39.808Z
+2026-11-29T21:32:39.842533+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: removed the set 2026-11-29T043957Z, beyond the seven kept
+2026-11-29T21:32:39.843095+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: publish: 2026-11-29T14:32:39.842Z
+2026-11-29T21:32:39.863247+07:00 songhealth-rehearsal node[12307]: nightly-recovery-set: ok: the set 2026-11-29T143153Z is kept in /home/songhealth/recovery-sets (1005663152 bytes); the application was stopped for 45.8 s
+2026-11-29T091824Z
+2026-11-29T092235Z
+2026-11-29T092713Z
+2026-11-29T093217Z
+2026-11-29T105700Z
+2026-11-29T140027Z
+2026-11-29T143153Z
+
+===== part B-2cpu-8g/pg-init (runs/B-2cpu-8g/pg-init.txt) =====
+dropping old tables...
+NOTICE:  table "pgbench_accounts" does not exist, skipping
+NOTICE:  table "pgbench_branches" does not exist, skipping
+NOTICE:  table "pgbench_history" does not exist, skipping
+NOTICE:  table "pgbench_tellers" does not exist, skipping
+creating tables...
+generating data (client-side)...
+100 of 100 tuples (100%) of pgbench_tellers done (elapsed 0.00 s, remaining 0.00 s)
+1000000 of 1000000 tuples (100%) of pgbench_accounts done (elapsed 1.13 s, remaining 0.00 s)
+vacuuming...
+creating primary keys...
+done in 1.74 s (drop tables 0.00 s, create tables 0.02 s, client-side generate 1.21 s, vacuum 0.14 s, primary keys 0.36 s).
+pgbench_init 1795962781.269566799 1795962783.856608541 exit 0
+
+===== part B-2cpu-8g/pg-off (runs/B-2cpu-8g/pg-off.txt) =====
+huge_pages_status=off
+== select-only 1 1795962800.203140480
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1353223
+number of failed transactions: 0 (0.000%)
+latency average = 0.177 ms
+initial connection time = 7.314 ms
+tps = 22556.272668 (without initial connection time)
+== select-only 2 1795962860.485299330
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1363610
+number of failed transactions: 0 (0.000%)
+latency average = 0.176 ms
+initial connection time = 8.260 ms
+tps = 22728.674356 (without initial connection time)
+== select-only 3 1795962920.837722236
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1356767
+number of failed transactions: 0 (0.000%)
+latency average = 0.177 ms
+initial connection time = 8.086 ms
+tps = 22614.211421 (without initial connection time)
+== tpcb-like 1 1795962981.159518140
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 16991
+number of failed transactions: 0 (0.000%)
+latency average = 14.126 ms
+initial connection time = 7.256 ms
+tps = 283.163918 (without initial connection time)
+== tpcb-like 2 1795963041.454389683
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14927
+number of failed transactions: 0 (0.000%)
+latency average = 16.080 ms
+initial connection time = 9.258 ms
+tps = 248.754096 (without initial connection time)
+== tpcb-like 3 1795963101.809122359
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 15667
+number of failed transactions: 0 (0.000%)
+latency average = 15.328 ms
+initial connection time = 8.275 ms
+tps = 260.962068 (without initial connection time)
+
+===== part B-2cpu-8g/hp-on-stop (runs/B-2cpu-8g/hp-on-stop.txt) =====
+stop_app 1795963163.995185247 1795963164.466256650 exit 0
+stop_db 1795963164.466256650 1795963165.966514540 exit 0
+
+===== part B-2cpu-8g/hp-on-sysctl (runs/B-2cpu-8g/hp-on-sysctl.txt) =====
+vm.nr_hugepages = 75
+HugePages_Total:      75
+HugePages_Free:       75
+HugePages_Rsvd:        0
+
+===== part B-2cpu-8g/hp-on-start (runs/B-2cpu-8g/hp-on-start.txt) =====
+start_db 1795963166.516120800 1795963172.846362266 exit 0
+start_app 1795963172.846362266 1795963196.475228342 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=97304576 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2561593344
+
+
+===== part B-2cpu-8g/hp-on-status (runs/B-2cpu-8g/hp-on-status.txt) =====
+huge_pages_status=on
+MemAvailable:    7138684 kB
+HugePages_Total:      75
+HugePages_Free:       61
+HugePages_Rsvd:       61
+
+===== part B-2cpu-8g/pg-on (runs/B-2cpu-8g/pg-on.txt) =====
+huge_pages_status=on
+== select-only 1 1795963213.613400091
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1363880
+number of failed transactions: 0 (0.000%)
+latency average = 0.176 ms
+initial connection time = 6.221 ms
+tps = 22732.637429 (without initial connection time)
+== select-only 2 1795963273.896747092
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1366829
+number of failed transactions: 0 (0.000%)
+latency average = 0.176 ms
+initial connection time = 7.887 ms
+tps = 22783.395051 (without initial connection time)
+== select-only 3 1795963334.184574908
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1364165
+number of failed transactions: 0 (0.000%)
+latency average = 0.176 ms
+initial connection time = 6.406 ms
+tps = 22737.190256 (without initial connection time)
+== tpcb-like 1 1795963394.431479085
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 16677
+number of failed transactions: 0 (0.000%)
+latency average = 14.392 ms
+initial connection time = 16.699 ms
+tps = 277.935631 (without initial connection time)
+== tpcb-like 2 1795963454.707537450
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 16030
+number of failed transactions: 0 (0.000%)
+latency average = 14.973 ms
+initial connection time = 10.426 ms
+tps = 267.149364 (without initial connection time)
+== tpcb-like 3 1795963514.974088376
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 15154
+number of failed transactions: 0 (0.000%)
+latency average = 15.838 ms
+initial connection time = 10.071 ms
+tps = 252.557545 (without initial connection time)
+
+===== part B-2cpu-8g/hp-on-after-bench (runs/B-2cpu-8g/hp-on-after-bench.txt) =====
+MemAvailable:    7220480 kB
+HugePages_Total:      75
+HugePages_Free:        1
+HugePages_Rsvd:        1
+
+===== part B-2cpu-8g/hp-off-stop (runs/B-2cpu-8g/hp-off-stop.txt) =====
+stop_app 1795963587.171439923 1795963587.656367209 exit 0
+stop_db 1795963587.656367209 1795963589.164900338 exit 0
+
+===== part B-2cpu-8g/hp-off-sysctl (runs/B-2cpu-8g/hp-off-sysctl.txt) =====
+vm.nr_hugepages = 0
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+
+===== part B-2cpu-8g/hp-off-start (runs/B-2cpu-8g/hp-off-start.txt) =====
+start_db 1795963589.663243545 1795963595.715716812 exit 0
+start_app 1795963595.715716812 1795963618.299448322 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=95268864 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2438680576
+
+
+===== part B-2cpu-8g/hp-off-status (runs/B-2cpu-8g/hp-off-status.txt) =====
+huge_pages_status=off
+
+===== part B-2cpu-8g/pg-drop (runs/B-2cpu-8g/pg-drop.txt) =====
+dropdb exit 0
+postgres
+songhealth
+template0
+template1
+
+===== part B-2cpu-8g/disk-account (runs/B-2cpu-8g/disk-account.txt) =====
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18098900992 22309150720  45% /
+/dev/vda1      40424828928 18098900992 22309150720  45% /
+TYPE           TOTAL       ACTIVE      SIZE        RECLAIMABLE
+Images         3           2           1.936GB     861.6MB (45%)
+Containers     2           2           93.36MB     0B (0%)
+Local Volumes  2           2           1.351GB     0B (0%)
+recovery-sets 7039642063
+volume songhealth-db-data 345490573
+volume songhealth-media 1005077849
+containers-storage 4584412306
+staging 0
+
+===== part B-2cpu-8g/disk-admin (runs/B-2cpu-8g/disk-admin.txt) =====
+1012234689	/root/songhealth-backup-stand-in
+Archived and active journals take up 203M in the file system.
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18098900992 22309150720  45% /
+== by top folder (bytes, one file system)
+2301115777	/usr
+781917682	/var
+184245113	/boot
+0	/opt
+548	/snap
+1012243057	/root
+1614228	/home/rehearsal
+13234038712	/home/songhealth
+== the Deployment account's home, largest
+
+===== part B-2cpu-8g/disk-image (runs/B-2cpu-8g/disk-image.txt) =====
+image: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+file format: qcow2
+virtual size: 40 GiB (42949672960 bytes)
+disk size: 23.9 GiB
+cluster_size: 65536
+backing file: ~/.local/share/songhealth/rehearsal-vm/ubuntu-26.04-server-cloudimg-amd64.img
+backing file format: qcow2
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+    protocol type: file
+    file length: 23.9 GiB (25640894464 bytes)
+    disk size: 23.9 GiB
+26502921455	~/.local/share/songhealth/rehearsal-vm
+
+===== part B-2cpu-8g/vm-unit-before-stop (runs/B-2cpu-8g/vm-unit-before-stop.txt) =====
+MemoryCurrent=8647110656
+MemoryPeak=8905465856
+MemorySwapPeak=0
+
+===== part B-2cpu-8g/stop (runs/B-2cpu-8g/stop.txt) =====
+rehearsal-vm: stopped
+shutdown 1795963632.126551768 1795963636.729980840
+
+===== part B-2cpu-8g/oom (runs/B-2cpu-8g/oom.txt) =====
+== unit journal since the launch
+2026-11-29T21:17:28+07:00 <workstation> systemd[3876]: Started songhealth-rehearsal-vm.service - Songhealth rehearsal machine (#456).
+2026-11-29T21:47:16+07:00 <workstation> systemd[3876]: songhealth-rehearsal-vm.service: Consumed 27min 39.143s CPU time over 29min 47.745s wall clock time, 8.2G memory peak.
+== oom lines in the user journal since the round's start
+none (Podman's oom_score_adj warnings left out)
+== kernel and systemd-oomd since the round's start
+kernel: none
+systemd-oomd: none
+(left out, no kill: Podman's warning "Requested oom_score_adj=0 is lower than the current one", 0 lines;
+ the workstation's other work matched on "room", 0 lines)
+
+===== part B-2cpu-8g/workstation-before (runs/B-2cpu-8g/workstation-before.txt) =====
+time: 2026-11-29T14:17:28.553Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      91%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         5059676 kB
+MemAvailable:   11856032 kB
+Cached:          6895440 kB
+SwapTotal:       8388604 kB
+SwapFree:        5913404 kB
+Shmem:            185712 kB
+CommitLimit:    16507996 kB
+Committed_AS:   17070888 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2534604800  100
+== zram
+2417496064 736346143 784662528        0 3468959744    67572   484578     8422  1114041
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=0.00 avg60=0.00 avg300=0.00 total=68850109
+full avg10=0.00 avg60=0.00 avg300=0.00 total=58118632
+cpu:
+some avg10=1.07 avg60=3.24 avg300=6.22 total=1822204220
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=1.66 avg60=5.27 avg300=6.54 total=1283290636
+full avg10=1.39 avg60=4.48 avg300=5.31 total=946989611
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+2.70 4.85 4.78 8/2109 121275
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 60.49MB / 16.63GB
+songhealth-qdev-app 234.4MB / 16.63GB
+===== part B-2cpu-8g/workstation-after (runs/B-2cpu-8g/workstation-after.txt) =====
+time: 2026-11-29T14:47:24.749Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      34%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         5917344 kB
+MemAvailable:   12470520 kB
+Cached:          6638076 kB
+SwapTotal:       8388604 kB
+SwapFree:        5925676 kB
+Shmem:            191792 kB
+CommitLimit:    16507996 kB
+Committed_AS:   15915992 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2522038272  100
+== zram
+2406117376 732184462 755204096        0 3468959744    67623   491541     8326  1114077
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=0.00 avg60=0.00 avg300=0.00 total=71609309
+full avg10=0.00 avg60=0.00 avg300=0.00 total=60828845
+cpu:
+some avg10=0.43 avg60=0.28 avg300=0.29 total=1843853668
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=6.11 avg60=4.41 avg300=4.74 total=1351200047
+full avg10=5.53 avg60=4.13 avg300=4.50 total=1008916060
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+1.73 2.19 2.75 1/1745 201919
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 61.21MB / 16.63GB
+songhealth-qdev-app 232.8MB / 16.63GB
+===== part B-2cpu-8g/samples (SHA-256 of the files kept in .tmp/464/runs/B-2cpu-8g) =====
+b1240dea833fcaaef071597a6a155c2dac30615b37f2a3b0d13aa741e443aa29  guest.tsv
+eb40f351066047f4df675be0c7fb521f1fcd35c846b7c3b640e9e07549a158d8  host.tsv
+2f75deea701d6561a4451672f03f95492b89465d419db2287a7bf1a7d9a742e6  phases.tsv
+996ab2a74c600832ef1114a7aba294413e63b513c90cd745524896ab1ddc59eb  load-off.tsv
+cede2ce1d59409bf0093088819c0d704480c65fbac43c620e4612a1c77568151  load-on.tsv
+  1761 guest.tsv
+  1792 host.tsv
+  3553 total
+
+
+########## round B2-2cpu-8g ##########
+
+===== part B2-2cpu-8g/driver (runs/B2-2cpu-8g/driver.log) =====
+2026-11-29T15:19:44.918Z	1795965584.918353504	round B2-2cpu-8g: 2 vCPU, 8192 MB
+2026-11-29T15:19:45.831Z	1795965585.831628442	launch
+2026-11-29T15:20:07.099Z	1795965607.099319106	guest sampler started
+2026-11-29T15:21:15.420Z	1795965675.420002837	vm.sh start exit 0
+2026-11-29T15:21:20.568Z	1795965680.568639275	boot read
+2026-11-29T15:21:20.887Z	1795965680.887211589	idle start
+2026-11-29T15:31:22.226Z	1795966282.226434961	idle end
+2026-11-29T15:32:06.173Z	1795966326.173980348	cycle 1 done
+2026-11-29T15:33:10.508Z	1795966390.508248768	cycle 2 done
+2026-11-29T15:34:14.726Z	1795966454.726505491	cycle 3 done
+2026-11-29T15:34:48.050Z	1795966488.050363269	load (huge pages off) done
+2026-11-29T15:36:10.081Z	1795966570.081886576	recovery set done
+2026-11-29T15:42:53.937Z	1795966973.937461626	pgbench (huge pages off) done
+2026-11-29T15:42:55.085Z	1795966975.085245776	huge pages needed: 75
+2026-11-29T15:43:40.579Z	1795967020.579042198	huge pages on: huge_pages_status=on
+2026-11-29T15:50:00.652Z	1795967400.652731338	pgbench (huge pages on) done
+2026-11-29T15:50:11.798Z	1795967411.798307801	load (huge pages on) done
+2026-11-29T15:50:45.219Z	1795967445.219771142	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T15:50:56.887Z	1795967456.887490495	disk read
+2026-11-29T15:51:02.708Z	1795967462.708623798	machine stopped
+2026-11-29T15:51:13.675Z	1795967473.675519325	round B2-2cpu-8g done
+
+===== part B2-2cpu-8g/summary (runs/B2-2cpu-8g/summary.md) =====
+# B2-2cpu-8g: 2 vCPU; clock skew guest-host +0.160 s
+
+| Phase | s | CPU mean % | CPU max % | vCPUs busy | steal % | iowait % | used peak MiB | anon peak MiB | Committed_AS peak MiB | cache peak MiB | app peak MiB | db peak MiB | app CPU s | db CPU s | mem PSI % | cpu PSI % | io PSI % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| boot | 73 | 42.3 | 99.0 | 0.85 | 3.9 | 19.1 | 2,751 | 2,189 | 2,099 | 1,018 | 2,558 | 168 | 57.7 | 1.9 | 0.00 | 18.1 | 33.3 |
+| idle | 600 | 5.5 | 51.3 | 0.11 | 1.2 | 0.5 | 781 | 304 | 1,430 | 1,139 | 568 | 173 | 29.6 | 21.6 | 0.00 | 2.3 | 0.8 |
+| cycle1 | 43 | 55.6 | 99.5 | 1.11 | 2.3 | 1.1 | 2,757 | 2,252 | 2,088 | 1,146 | 2,310 | 171 | 45.2 | 1.6 | 0.00 | 22.1 | 1.6 |
+| cycle2 | 42 | 53.1 | 100.0 | 1.06 | 1.8 | 1.0 | 2,770 | 2,197 | 2,061 | 1,145 | 2,242 | 50 | 41.6 | 1.3 | 0.00 | 21.1 | 1.2 |
+| cycle3 | 43 | 48.8 | 99.0 | 0.98 | 1.0 | 1.1 | 2,784 | 2,236 | 2,095 | 1,145 | 2,284 | 84 | 38.8 | 1.5 | 0.00 | 20.6 | 1.4 |
+| load-off | 12 | 79.6 | 89.4 | 1.59 | 0.7 | 0.3 | 937 | 434 | 1,428 | 1,148 | 361 | 97 | 9.5 | 7.8 | 0.00 | 49.4 | 1.0 |
+| rs | 61 | 47.8 | 99.4 | 0.96 | 0.9 | 7.4 | 2,768 | 2,212 | 2,176 | 3,079 | 2,215 | 96 | 37.1 | 1.8 | 0.00 | 14.8 | 12.4 |
+| pginit | 3 | 40.6 | 50.5 | 0.81 | 0.2 | 20.2 | 871 | 304 | 1,407 | 3,384 | 235 | 404 | 0.0 | 2.1 | 0.00 | 4.3 | 26.4 |
+| pgoff | 378 | 62.2 | 100.0 | 1.24 | 1.4 | 18.5 | 943 | 351 | 1,776 | 3,641 | 235 | 686 | 17.2 | 446.0 | 0.00 | 49.8 | 22.9 |
+| hpon-restart | 44 | 44.1 | 99.5 | 0.88 | 0.7 | 2.7 | 2,840 | 2,131 | 1,927 | 3,641 | 2,171 | 653 | 35.1 | 1.4 | 0.00 | 17.2 | 3.7 |
+| pgon | 378 | 64.9 | 100.0 | 1.30 | 0.1 | 17.9 | 947 | 318 | 1,387 | 3,514 | 235 | 241 | 12.7 | 467.3 | 0.00 | 50.4 | 23.5 |
+| load-on | 10 | 78.3 | 88.8 | 1.57 | 0.2 | 0.2 | 1,038 | 446 | 1,395 | 3,515 | 380 | 237 | 7.3 | 6.9 | 0.00 | 48.0 | 0.9 |
+| hpoff-restart | 31 | 49.1 | 97.5 | 0.98 | 0.1 | 2.3 | 2,748 | 2,199 | 2,142 | 3,536 | 2,254 | 197 | 26.5 | 1.3 | 0.00 | 19.2 | 2.8 |
+| whole | 1,849 | 38.4 | 100.0 | 0.77 | 1.1 | 9.0 | 2,840 | 2,252 | 2,176 | 3,641 | 2,558 | 686 | 364.3 | 967.1 | 0.00 | 25.5 | 12.1 |
+
+whole round: guest MemTotal 7,937 MiB; swap used peak 0 MiB; huge pages reserved at most 75; Recovery Set service peak 2,133 MiB
+
+| Phase (workstation) | MemAvailable min MiB | QEMU RSS peak MiB | QEMU swap peak MiB | zram peak MiB | host busy threads | QEMU threads | others' threads | mem PSI % |
+|---|---|---|---|---|---|---|---|---|
+| boot | 6,894 | 4,001 | 0 | 742 | 4.51 | 1.03 | 3.48 | 1.14 |
+| idle | 6,201 | 4,001 | 0 | 783 | 3.74 | 0.20 | 3.55 | 0.10 |
+| cycle1 | 6,429 | 4,207 | 0 | 779 | 4.75 | 1.23 | 3.52 | 0.27 |
+| cycle2 | 6,434 | 4,239 | 0 | 779 | 4.40 | 1.17 | 3.22 | 0.03 |
+| cycle3 | 6,423 | 4,248 | 0 | 779 | 3.90 | 1.08 | 2.82 | 0.02 |
+| load-off | 6,513 | 4,248 | 0 | 779 | 3.08 | 1.67 | 1.41 | 0.00 |
+| rs | 4,630 | 6,202 | 0 | 784 | 3.00 | 1.09 | 1.92 | 2.23 |
+| pginit | 4,725 | 6,206 | 0 | 784 | 1.87 | 0.96 | 0.91 | 3.69 |
+| pgoff | 4,494 | 6,212 | 0 | 784 | 4.01 | 1.41 | 2.60 | 0.02 |
+| hpon-restart | 5,132 | 6,647 | 225 | 851 | 2.48 | 1.00 | 1.48 | 1.08 |
+| pgon | 5,323 | 6,423 | 225 | 856 | 1.92 | 1.49 | 0.43 | 0.03 |
+| load-on | 5,752 | 6,422 | 224 | 852 | 1.95 | 1.63 | 0.32 | 0.00 |
+| hpoff-restart | 5,685 | 6,448 | 224 | 852 | 1.40 | 1.08 | 0.32 | 0.01 |
+| whole | 4,494 | 6,647 | 225 | 856 | 3.28 | 0.90 | 2.37 | 0.20 |
+
+| Cycle | stop app s | stop db s | start db s | start app s | exits | app MemoryPeak |
+|---|---|---|---|---|---|---|
+| cycle-1.txt | 0.68 | 0.59 | 6.50 | 35.41 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,313 MiB |
+| cycle-2.txt | 0.66 | 0.63 | 6.50 | 35.19 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,299 MiB |
+| cycle-3.txt | 0.65 | 0.59 | 6.16 | 35.47 | stop_app=0 stop_db=0 start_db=0 start_app=0 | 2,339 MiB |
+| hp-on-stop.txt | 0.62 | 1.44 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-on-start.txt | - | - | 6.11 | 34.87 | start_db=0 start_app=0 | 2,286 MiB |
+| hp-off-stop.txt | 0.51 | 1.53 | - | - | stop_app=0 stop_db=0 | - MiB |
+| hp-off-start.txt | - | - | 6.06 | 22.68 | start_db=0 start_app=0 | 2,275 MiB |
+
+boot: launch to kernel start 3.5 s (QEMU, firmware, boot loader); kernel start to database active 26.4 s, to application healthy 85.7 s; launch to application healthy 89.1 s
+systemd: Startup finished in 1.436s (kernel) + 4.434s (initrd) + 12.064s (userspace) = 17.934s 
+boot: application service MemoryPeak 2,607 MiB
+shutdown: 4.6 s from the power-down request to the unit inactive
+MemoryCurrent=7674519552; MemoryPeak=7675617280; MemorySwapPeak=235991040
+
+recovery set: the whole run 61.1 s, exit 0
+  result: "ok"
+  complete: true
+  downtimeSeconds: 60.8
+  setBytes: 1005663147
+  set: "2026-11-29T153508Z"
+  nightly-recovery-set: stop: 2026-11-29T15:35:08.845Z  @2026-11-29T22:35:08.848504+07:00
+  nightly-recovery-set: take: 2026-11-29T15:35:09.601Z  @2026-11-29T22:35:09.603147+07:00
+  recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a9  @2026-11-29T22:35:11.093654+07:00
+  recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T153508Z:  @2026-11-29T22:35:31.411329+07:00
+    manifest.json  sha256 0f734706bad32983187e294c5d41eb9639659c043bb8f88a49fb97127ed55051  @2026-11-29T22:35:31.412307+07:00
+    database.dump  390357 bytes  sha256 5cdf5791ee452e7178b28cbeaf4f4e91db4b72c5bad084f5e9f0658de1346e0a  @2026-11-29T22:35:31.412307+07:00
+    media.tar      1005219840 bytes  sha256 a8246848cda4e8b4536e16f4d8b775d786e2c3dea5ae7595c72160f1b76e02d3  @2026-11-29T22:35:31.412307+07:00
+    82 tables, 886 rows, 246 media files, 90 migrations  @2026-11-29T22:35:31.412307+07:00
+    serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.p  @2026-11-29T22:35:31.412307+07:00
+  recovery-set: start the app again: systemctl --user start songhealth-app.service  @2026-11-29T22:35:31.412894+07:00
+  recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)  @2026-11-29T22:35:31.412894+07:00
+  nightly-recovery-set: check: 2026-11-29T15:35:31.744Z  @2026-11-29T22:35:31.745010+07:00
+  recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T153508Z: 82 tables, 886 rows, 246   @2026-11-29T22:35:35.648424+07:00
+  nightly-recovery-set: start: 2026-11-29T15:35:35.656Z  @2026-11-29T22:35:35.656203+07:00
+  nightly-recovery-set: prune: 2026-11-29T15:36:09.660Z  @2026-11-29T22:36:09.660817+07:00
+  nightly-recovery-set: removed the set 2026-11-29T092235Z, beyond the seven kept  @2026-11-29T22:36:09.675568+07:00
+  nightly-recovery-set: publish: 2026-11-29T15:36:09.675Z  @2026-11-29T22:36:09.675900+07:00
+  nightly-recovery-set: ok: the set 2026-11-29T153508Z is kept in /home/songhealth/recovery-sets (1005663147 bytes); the application was stopped for 60.8 s  @2026-11-29T22:36:09.686990+07:00
+
+pg-init.txt: huge_pages_status=-
+  init 3.5 s exit 0
+
+pg-off.txt: huge_pages_status=off
+  select-only 1: tps 17007.869428, latency 0.235 ms, failed 0
+  select-only 2: tps 17640.561336, latency 0.227 ms, failed 0
+  select-only 3: tps 18053.542257, latency 0.222 ms, failed 0
+  tpcb-like 1: tps 261.168312, latency 15.316 ms, failed 0
+  tpcb-like 2: tps 240.063700, latency 16.662 ms, failed 0
+  tpcb-like 3: tps 245.852196, latency 16.270 ms, failed 0
+
+pg-on.txt: huge_pages_status=on
+  select-only 1: tps 21651.942581, latency 0.185 ms, failed 0
+  select-only 2: tps 22313.965346, latency 0.179 ms, failed 0
+  select-only 3: tps 22294.084593, latency 0.179 ms, failed 0
+  tpcb-like 1: tps 285.168211, latency 14.027 ms, failed 0
+  tpcb-like 2: tps 234.291106, latency 17.073 ms, failed 0
+  tpcb-like 3: tps 271.461827, latency 14.735 ms, failed 0
+
+===== part B2-2cpu-8g/requests (runs/B2-2cpu-8g/load-summary.md) =====
+## B2-2cpu-8g/load-off.tsv
+records: 408, 0 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 74.4 | 222.1 | 328.4 |
+| par | /news | 50 | 56.6 | 110.6 | 183.7 |
+| par | /news/demo-news-health-fair | 50 | 54.2 | 107.1 | 177.8 |
+| par | /search?q=… | 50 | 66.4 | 104.9 | 150.2 |
+| seq | / | 50 | 56.1 | 87.3 | 116.8 |
+| seq | /news | 50 | 19.1 | 32.8 | 34.1 |
+| seq | /news/demo-news-health-fair | 50 | 10.2 | 16.5 | 31.8 |
+| seq | /search?q=… | 50 | 27.1 | 39.9 | 50.3 |
+seq: 200 requests, median 23.4 ms, p95 68.3 ms, wall 6.1 s, 33.0 requests/s
+par: 200 requests, median 61.8 ms, p95 177.8 ms, wall 5.2 s, 38.2 requests/s
+
+## B2-2cpu-8g/load-on.tsv
+records: 408, 1 rejoined after a cut
+statuses: par 200: 200, seq 200: 200, warm 200: 8
+| Mode | Page | n | median ms | p95 ms | max ms |
+|---|---|---|---|---|---|
+| par | / | 50 | 53.3 | 170.2 | 181.9 |
+| par | /news | 50 | 50.6 | 72.9 | 79.4 |
+| par | /news/demo-news-health-fair | 50 | 50.3 | 73.9 | 91.3 |
+| par | /search?q=… | 50 | 55.3 | 70.7 | 86.5 |
+| seq | / | 50 | 57.4 | 85.7 | 99.1 |
+| seq | /news | 50 | 11.7 | 17.4 | 21.6 |
+| seq | /news/demo-news-health-fair | 50 | 9.9 | 13.3 | 17.0 |
+| seq | /search?q=… | 50 | 24.0 | 30.2 | 33.3 |
+seq: 200 requests, median 21.6 ms, p95 71.1 ms, wall 5.5 s, 36.6 requests/s
+par: 200 requests, median 53.6 ms, p95 146.6 ms, wall 4.3 s, 46.0 requests/s
+
+
+===== part B2-2cpu-8g/clock (runs/B2-2cpu-8g/clock.txt) =====
+host_before 1795965675.426355877 guest 1795965675.756038281 host_after 1795965675.766011567
+
+===== part B2-2cpu-8g/start (runs/B2-2cpu-8g/start.txt) =====
+Running as unit: songhealth-rehearsal-vm.service; invocation ID: d4cdf9a59eff4dfa9724a0652909a0cc
+rehearsal-vm: waiting for SSH on 127.0.0.1:2222
+rehearsal-vm: up
+rehearsal-vm: the account's start: running; database and application: active active
+rehearsal-vm: it holds 8192 MB of the workstation's memory; run npm run test:node, knip and jscpd after vm.sh stop
+
+===== part B2-2cpu-8g/boot-account (runs/B2-2cpu-8g/boot-account.txt) =====
+uptime 86.65 54.66 now 1795965676.095296772
+Id=songhealth-db.service
+InactiveExitTimestampMonotonic=18192470
+ActiveEnterTimestamp=Sun 2026-11-29 22:20:15 +07
+ActiveEnterTimestampMonotonic=26360219
+NRestarts=0
+MemoryPeak=179077120
+
+Id=songhealth-app.service
+InactiveExitTimestampMonotonic=26363291
+ActiveEnterTimestamp=Sun 2026-11-29 22:21:15 +07
+ActiveEnterTimestampMonotonic=85683066
+NRestarts=0
+MemoryPeak=2733842432
+2026-11-29T22:20:07.626455+07:00 songhealth-rehearsal systemd[1017]: Starting songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only)...
+2026-11-29T22:20:10.281061+07:00 songhealth-rehearsal systemd-songhealth-db[1863]: 2026-11-29 15:20:10.280 UTC [1] LOG:  database system is ready to accept connections
+2026-11-29T22:20:15.794313+07:00 songhealth-rehearsal systemd[1017]: Started songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only).
+2026-11-29T22:20:15.797278+07:00 songhealth-rehearsal systemd[1017]: Starting songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication)...
+2026-11-29T22:21:04.998031+07:00 songhealth-rehearsal systemd-songhealth-app[1998]: t013: [S6] INFO media probe .songhealth-startup-probe.RE5lAMZYn1D2: exclusively claimed, wrote and read back 85 identical bytes, then removed it; no residue remains
+2026-11-29T22:21:15.117097+07:00 songhealth-rehearsal systemd[1017]: Started songhealth-app.service - Songhealth Astro + EmDash application (T013 startup gate, least-privilege role prerequisite, private network, loopback-only publication).
+
+===== part B2-2cpu-8g/settings-admin (runs/B2-2cpu-8g/settings-admin.txt) =====
+7.0.0-44-generic
+2
+model name	: Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+BOOT_IMAGE=/vmlinuz-7.0.0-44-generic root=UUID=d8ce1de9-9053-44ed-a3d3-59a0c2067427 ro console=tty1 console=ttyS0
+MemTotal:        8127132 kB
+MemAvailable:    7324300 kB
+SwapTotal:             0 kB
+CommitLimit:     4063564 kB
+Committed_AS:    1306536 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+vm.nr_hugepages = 0
+vm.min_free_kbytes = 67584
+thp always [madvise] never
+swap devices: 0
+balloon: 0
+Startup finished in 1.436s (kernel) + 4.434s (initrd) + 12.064s (userspace) = 17.934s 
+graphical.target reached after 11.854s in userspace.
+
+===== part B2-2cpu-8g/settings-account (runs/B2-2cpu-8g/settings-account.txt) =====
+heap_size_limit 2248146944
+container memory.max max
+huge_pages=try
+huge_pages_status=off
+max_connections=100
+shared_buffers=16384 8kB
+shared_memory_size=150 MB
+shared_memory_size_in_huge_pages=75
+
+===== part B2-2cpu-8g/versions (runs/B2-2cpu-8g/versions.txt) =====
+Ubuntu 26.04.1 LTS
+7.0.0-44-generic
+dpkg-query: no packages found matching qemu-guest-agent
+caddy 2.11.9
+conmon 2.1.13+ds1-2
+crun 1.21-1ubuntu3
+netavark 1.16.1-3.1
+passt 0.0~git20260120.386b5f5-1
+podman 5.7.0+ds2-3build1
+systemd 259.9-0ubuntu0.1
+tailscale 1.104.7
+
+===== part B2-2cpu-8g/cycle-1 (runs/B2-2cpu-8g/cycle-1.txt) =====
+stop_app 1795966282.707212747 1795966283.387765847 exit 0
+stop_db 1795966283.387765847 1795966283.975500700 exit 0
+start_db 1795966283.975500700 1795966290.480044842 exit 0
+start_app 1795966290.480044842 1795966325.894557845 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89870336 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2425409536
+
+
+===== part B2-2cpu-8g/cycle-2 (runs/B2-2cpu-8g/cycle-2.txt) =====
+stop_app 1795966347.270282896 1795966347.935165654 exit 0
+stop_db 1795966347.935165654 1795966348.569285908 exit 0
+start_db 1795966348.569285908 1795966355.073030824 exit 0
+start_app 1795966355.073030824 1795966390.259583855 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=89694208 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2410278912
+
+
+===== part B2-2cpu-8g/cycle-3 (runs/B2-2cpu-8g/cycle-3.txt) =====
+stop_app 1795966411.581939894 1795966412.227362027 exit 0
+stop_db 1795966412.227362027 1795966412.815649047 exit 0
+start_db 1795966412.815649047 1795966418.973589638 exit 0
+start_app 1795966418.973589638 1795966454.444231457 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=90087424 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2452828160
+
+
+===== part B2-2cpu-8g/recovery-set (runs/B2-2cpu-8g/recovery-set.txt) =====
+recovery_set 1795966508.600420065 1795966569.705640017 exit 0
+{
+	"time": "2026-11-29T15:35:08.815Z",
+	"set": "2026-11-29T153508Z",
+	"result": "ok",
+	"complete": true,
+	"appRunning": true,
+	"downtimeSeconds": 60.8,
+	"setBytes": 1005663147
+}
+
+2026-11-29T22:35:08.848504+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: stop: 2026-11-29T15:35:08.845Z
+2026-11-29T22:35:09.603147+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: take: 2026-11-29T15:35:09.601Z
+2026-11-29T22:35:11.093654+07:00 songhealth-rehearsal node[12749]: recovery-set: backing up the production runtime (it serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6) into /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T153508Z
+2026-11-29T22:35:31.411329+07:00 songhealth-rehearsal node[12749]: recovery-set: wrote the production Recovery Set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T153508Z:
+2026-11-29T22:35:31.412307+07:00 songhealth-rehearsal node[12749]:   manifest.json  sha256 0f734706bad32983187e294c5d41eb9639659c043bb8f88a49fb97127ed55051
+2026-11-29T22:35:31.412307+07:00 songhealth-rehearsal node[12749]:   database.dump  390357 bytes  sha256 5cdf5791ee452e7178b28cbeaf4f4e91db4b72c5bad084f5e9f0658de1346e0a
+2026-11-29T22:35:31.412307+07:00 songhealth-rehearsal node[12749]:   media.tar      1005219840 bytes  sha256 a8246848cda4e8b4536e16f4d8b775d786e2c3dea5ae7595c72160f1b76e02d3
+2026-11-29T22:35:31.412307+07:00 songhealth-rehearsal node[12749]:   82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T22:35:31.412307+07:00 songhealth-rehearsal node[12749]:   serves localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6; pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2); server 18.6 (Debian 18.6-1.pgdg13+2); EmDash 1.1.0; 2026-11-29T15:35:09Z
+2026-11-29T22:35:31.412894+07:00 songhealth-rehearsal node[12749]: recovery-set: start the app again: systemctl --user start songhealth-app.service
+2026-11-29T22:35:31.412894+07:00 songhealth-rehearsal node[12749]: recovery-set: only a set in ~/recovery-sets reaches the host's backup, which the nightly run keeps (production-foundation.md §7.9)
+2026-11-29T22:35:31.745010+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: check: 2026-11-29T15:35:31.744Z
+2026-11-29T22:35:35.648424+07:00 songhealth-rehearsal node[13151]: recovery-set: PASS: the production runtime holds the set /home/songhealth/.local/share/songhealth/recovery-staging/2026-11-29T153508Z: 82 tables, 886 rows, 246 media files, 90 migrations
+2026-11-29T22:35:35.656203+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: start: 2026-11-29T15:35:35.656Z
+2026-11-29T22:36:09.660817+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: prune: 2026-11-29T15:36:09.660Z
+2026-11-29T22:36:09.675568+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: removed the set 2026-11-29T092235Z, beyond the seven kept
+2026-11-29T22:36:09.675900+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: publish: 2026-11-29T15:36:09.675Z
+2026-11-29T22:36:09.686990+07:00 songhealth-rehearsal node[12656]: nightly-recovery-set: ok: the set 2026-11-29T153508Z is kept in /home/songhealth/recovery-sets (1005663147 bytes); the application was stopped for 60.8 s
+2026-11-29T092713Z
+2026-11-29T093217Z
+2026-11-29T105700Z
+2026-11-29T140027Z
+2026-11-29T143153Z
+2026-11-29T150248Z
+2026-11-29T153508Z
+
+===== part B2-2cpu-8g/pg-init (runs/B2-2cpu-8g/pg-init.txt) =====
+dropping old tables...
+NOTICE:  table "pgbench_accounts" does not exist, skipping
+NOTICE:  table "pgbench_branches" does not exist, skipping
+NOTICE:  table "pgbench_history" does not exist, skipping
+NOTICE:  table "pgbench_tellers" does not exist, skipping
+creating tables...
+generating data (client-side)...
+100 of 100 tuples (100%) of pgbench_tellers done (elapsed 0.00 s, remaining 0.00 s)
+1000000 of 1000000 tuples (100%) of pgbench_accounts done (elapsed 1.75 s, remaining 0.00 s)
+vacuuming...
+creating primary keys...
+done in 2.43 s (drop tables 0.00 s, create tables 0.02 s, client-side generate 1.79 s, vacuum 0.13 s, primary keys 0.48 s).
+pgbench_init 1795966591.035556829 1795966594.538271879 exit 0
+
+===== part B2-2cpu-8g/pg-off (runs/B2-2cpu-8g/pg-off.txt) =====
+huge_pages_status=off
+== select-only 1 1795966610.847455728
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1020434
+number of failed transactions: 0 (0.000%)
+latency average = 0.235 ms
+initial connection time = 8.049 ms
+tps = 17007.869428 (without initial connection time)
+== select-only 2 1795966671.304304676
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1058316
+number of failed transactions: 0 (0.000%)
+latency average = 0.227 ms
+initial connection time = 8.018 ms
+tps = 17640.561336 (without initial connection time)
+== select-only 3 1795966731.667946721
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1083119
+number of failed transactions: 0 (0.000%)
+latency average = 0.222 ms
+initial connection time = 10.093 ms
+tps = 18053.542257 (without initial connection time)
+== tpcb-like 1 1795966792.074885569
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 15669
+number of failed transactions: 0 (0.000%)
+latency average = 15.316 ms
+initial connection time = 16.264 ms
+tps = 261.168312 (without initial connection time)
+== tpcb-like 2 1795966852.485584357
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14405
+number of failed transactions: 0 (0.000%)
+latency average = 16.662 ms
+initial connection time = 12.583 ms
+tps = 240.063700 (without initial connection time)
+== tpcb-like 3 1795966912.783747533
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14753
+number of failed transactions: 0 (0.000%)
+latency average = 16.270 ms
+initial connection time = 8.975 ms
+tps = 245.852196 (without initial connection time)
+
+===== part B2-2cpu-8g/hp-on-stop (runs/B2-2cpu-8g/hp-on-stop.txt) =====
+stop_app 1795966975.589180177 1795966976.212809362 exit 0
+stop_db 1795966976.212809362 1795966977.656426129 exit 0
+
+===== part B2-2cpu-8g/hp-on-sysctl (runs/B2-2cpu-8g/hp-on-sysctl.txt) =====
+vm.nr_hugepages = 75
+HugePages_Total:      75
+HugePages_Free:       75
+HugePages_Rsvd:        0
+
+===== part B2-2cpu-8g/hp-on-start (runs/B2-2cpu-8g/hp-on-start.txt) =====
+start_db 1795966978.182955690 1795966984.293477249 exit 0
+start_app 1795966984.293477249 1795967019.166178717 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=96587776 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2397282304
+
+
+===== part B2-2cpu-8g/hp-on-status (runs/B2-2cpu-8g/hp-on-status.txt) =====
+huge_pages_status=on
+MemAvailable:    7178776 kB
+HugePages_Total:      75
+HugePages_Free:       61
+HugePages_Rsvd:       61
+
+===== part B2-2cpu-8g/pg-on (runs/B2-2cpu-8g/pg-on.txt) =====
+huge_pages_status=on
+== select-only 1 1795967037.815647986
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1299060
+number of failed transactions: 0 (0.000%)
+latency average = 0.185 ms
+initial connection time = 6.517 ms
+tps = 21651.942581 (without initial connection time)
+== select-only 2 1795967098.168026184
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1338641
+number of failed transactions: 0 (0.000%)
+latency average = 0.179 ms
+initial connection time = 8.988 ms
+tps = 22313.965346 (without initial connection time)
+== select-only 3 1795967159.013403072
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: select only>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1337532
+number of failed transactions: 0 (0.000%)
+latency average = 0.179 ms
+initial connection time = 8.927 ms
+tps = 22294.084593 (without initial connection time)
+== tpcb-like 1 1795967219.552427659
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 17110
+number of failed transactions: 0 (0.000%)
+latency average = 14.027 ms
+initial connection time = 8.793 ms
+tps = 285.168211 (without initial connection time)
+== tpcb-like 2 1795967279.849522267
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 14059
+number of failed transactions: 0 (0.000%)
+latency average = 17.073 ms
+initial connection time = 7.651 ms
+tps = 234.291106 (without initial connection time)
+== tpcb-like 3 1795967340.130163872
+pgbench (18.6 (Debian 18.6-1.pgdg13+2))
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 10
+query mode: simple
+number of clients: 4
+number of threads: 2
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 16291
+number of failed transactions: 0 (0.000%)
+latency average = 14.735 ms
+initial connection time = 9.323 ms
+tps = 271.461827 (without initial connection time)
+
+===== part B2-2cpu-8g/hp-on-after-bench (runs/B2-2cpu-8g/hp-on-after-bench.txt) =====
+MemAvailable:    7236344 kB
+HugePages_Total:      75
+HugePages_Free:        1
+HugePages_Rsvd:        1
+
+===== part B2-2cpu-8g/hp-off-stop (runs/B2-2cpu-8g/hp-off-stop.txt) =====
+stop_app 1795967412.265373687 1795967412.771324888 exit 0
+stop_db 1795967412.771324888 1795967414.298515632 exit 0
+
+===== part B2-2cpu-8g/hp-off-sysctl (runs/B2-2cpu-8g/hp-off-sysctl.txt) =====
+vm.nr_hugepages = 0
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+
+===== part B2-2cpu-8g/hp-off-start (runs/B2-2cpu-8g/hp-off-start.txt) =====
+start_db 1795967414.805300804 1795967420.863849937 exit 0
+start_app 1795967420.863849937 1795967443.544372341 exit 0
+Id=songhealth-db.service ActiveState=active Result=success NRestarts=0 MemoryPeak=93138944 
+Id=songhealth-app.service ActiveState=active Result=success NRestarts=0 MemoryPeak=2385068032
+
+
+===== part B2-2cpu-8g/hp-off-status (runs/B2-2cpu-8g/hp-off-status.txt) =====
+huge_pages_status=off
+
+===== part B2-2cpu-8g/pg-drop (runs/B2-2cpu-8g/pg-drop.txt) =====
+dropdb exit 0
+postgres
+songhealth
+template0
+template1
+
+===== part B2-2cpu-8g/disk-account (runs/B2-2cpu-8g/disk-account.txt) =====
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18111897600 22296154112  45% /
+/dev/vda1      40424828928 18111897600 22296154112  45% /
+TYPE           TOTAL       ACTIVE      SIZE        RECLAIMABLE
+Images         3           2           1.936GB     861.6MB (45%)
+Containers     2           2           93.36MB     0B (0%)
+Local Volumes  2           2           1.35GB      0B (0%)
+recovery-sets 7039642056
+volume songhealth-db-data 345416845
+volume songhealth-media 1005077849
+containers-storage 4584338578
+staging 0
+
+===== part B2-2cpu-8g/disk-admin (runs/B2-2cpu-8g/disk-admin.txt) =====
+1012234689	/root/songhealth-backup-stand-in
+Archived and active journals take up 211M in the file system.
+Filesystem       1B-blocks        Used   Available Use% Mounted on
+/dev/vda1      40424828928 18111909888 22296141824  45% /
+== by top folder (bytes, one file system)
+2301115777	/usr
+794295825	/var
+184245113	/boot
+0	/opt
+548	/snap
+1012243057	/root
+2275298	/home/rehearsal
+13233965591	/home/songhealth
+== the Deployment account's home, largest
+
+===== part B2-2cpu-8g/disk-image (runs/B2-2cpu-8g/disk-image.txt) =====
+image: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+file format: qcow2
+virtual size: 40 GiB (42949672960 bytes)
+disk size: 24.6 GiB
+cluster_size: 65536
+backing file: ~/.local/share/songhealth/rehearsal-vm/ubuntu-26.04-server-cloudimg-amd64.img
+backing file format: qcow2
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: ~/.local/share/songhealth/rehearsal-vm/disk.qcow2
+    protocol type: file
+    file length: 24.6 GiB (26411925504 bytes)
+    disk size: 24.6 GiB
+27273952292	~/.local/share/songhealth/rehearsal-vm
+
+===== part B2-2cpu-8g/vm-unit-before-stop (runs/B2-2cpu-8g/vm-unit-before-stop.txt) =====
+MemoryCurrent=7674519552
+MemoryPeak=7675617280
+MemorySwapPeak=235991040
+
+===== part B2-2cpu-8g/stop (runs/B2-2cpu-8g/stop.txt) =====
+rehearsal-vm: stopped
+shutdown 1795967457.595078698 1795967462.218627526
+
+===== part B2-2cpu-8g/oom (runs/B2-2cpu-8g/oom.txt) =====
+== unit journal since the launch
+2026-11-29T22:19:45+07:00 <workstation> systemd[3876]: Started songhealth-rehearsal-vm.service - Songhealth rehearsal machine (#456).
+2026-11-29T22:51:02+07:00 <workstation> systemd[3876]: songhealth-rehearsal-vm.service: Consumed 28min 22.873s CPU time over 31min 16.237s wall clock time, 7.2G memory peak, 225M memory swap peak.
+== oom lines in the user journal since the round's start
+== kernel and systemd-oomd since the round's start
+kernel: none
+systemd-oomd: none
+(left out, no kill: Podman's warning "Requested oom_score_adj=0 is lower than the current one", 0 lines;
+ the workstation's other work matched on "room", 1 lines)
+
+===== part B2-2cpu-8g/workstation-before (runs/B2-2cpu-8g/workstation-before.txt) =====
+time: 2026-11-29T15:19:44.925Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      89%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         4038760 kB
+MemAvailable:   11083048 kB
+Cached:          7195028 kB
+SwapTotal:       8388604 kB
+SwapFree:        5890056 kB
+Shmem:            246024 kB
+CommitLimit:    16507996 kB
+Committed_AS:   20523400 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2558513152  100
+== zram
+2441367552 743349357 778108928        0 3468959744    67561   496985     8455  1130346
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=1.10 avg60=0.85 avg300=0.28 total=77530673
+full avg10=0.88 avg60=0.69 avg300=0.22 total=66226571
+cpu:
+some avg10=10.60 avg60=13.32 avg300=11.62 total=1958652918
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=29.97 avg60=22.66 avg300=14.19 total=1458996644
+full avg10=24.86 avg60=16.82 avg300=10.15 total=1089651844
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+10.28 8.89 6.00 13/3671 330633
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 61.64MB / 16.63GB
+songhealth-qdev-app 254.5MB / 16.63GB
+===== part B2-2cpu-8g/workstation-after (runs/B2-2cpu-8g/workstation-after.txt) =====
+time: 2026-11-29T15:51:13.457Z
+== uname
+7.3.6-300.fc45.x86_64
+== cpu
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      34%
+CPU max MHz:                             3800.0000
+== meminfo
+MemTotal:       16238788 kB
+MemFree:         5623852 kB
+MemAvailable:   12550596 kB
+Cached:          6977956 kB
+SwapTotal:       8388604 kB
+SwapFree:        5768008 kB
+Shmem:            185392 kB
+CommitLimit:    16507996 kB
+Committed_AS:   15878704 kB
+HugePages_Total:       0
+Hugepagesize:       2048 kB
+== swap
+NAME       TYPE            SIZE       USED PRIO
+/dev/zram0 partition 8589930496 2683490304  100
+== zram
+2565148672 777975102 829034496        0 3468959744    67774   502785     8562  1138233
+(orig_data_size compr_data_size mem_used_total mem_limit mem_used_max same_pages pages_compacted huge_pages huge_pages_since)
+== pressure
+memory:
+some avg10=0.00 avg60=0.00 avg300=0.01 total=81218542
+full avg10=0.00 avg60=0.00 avg300=0.01 total=69647229
+cpu:
+some avg10=0.16 avg60=0.22 avg300=1.26 total=2078615177
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+io:
+some avg10=6.47 avg60=4.70 avg300=5.84 total=1628168347
+full avg10=6.25 avg60=4.50 avg300=5.36 total=1224122487
+== sysctl
+vm.overcommit_memory = 0
+vm.overcommit_ratio = 50
+vm.swappiness = 60
+== thp
+always [madvise] never
+== ksm run
+0
+== oomd
+active
+== loadavg
+2.71 2.93 4.40 1/1738 520992
+== rehearsal vm
+ActiveState=inactive
+Result=success
+MemoryPeak=[not set]
+MemorySwapPeak=[not set]
+== development runtime containers
+songhealth-qdev-db 61.96MB / 16.63GB
+songhealth-qdev-app 225.6MB / 16.63GB
+===== part B2-2cpu-8g/samples (SHA-256 of the files kept in .tmp/464/runs/B2-2cpu-8g) =====
+b345b7adfc05449ff3101c4b562a027b3084aa582a6c0358baec1f4157fe7a5d  guest.tsv
+583d51cfcd52cf508f3bc9514862fdf33dc5834cf567ea97473dad5682c48b14  host.tsv
+30dcdf10a8ca8f366d03869f52a6157f4591de6647e24a3ff89867a642566219  phases.tsv
+2423ba8616afc89ddd9eaa8d477809c2d6c4b4ef8ff2693857d87de78e8ea112  load-off.tsv
+9100a41ed2d243d9e45bf14719e1bb18da92d2e196f95a3e4ef3f94eecd83e8a  load-on.tsv
+  1851 guest.tsv
+  1880 host.tsv
+  3731 total
+
+
+########## after the rounds ##########
+
+===== part cleanup (runs/cleanup.txt) =====
+#464 cleanup of the rehearsal machine after the four rounds, copied whole from the session's output.
+2026-11-29T16:02:27Z
+$ scripts/rehearsal/vm.sh start   (default size)
+rehearsal-vm: up
+rehearsal-vm: the account's start: running; database and application: active active
+rehearsal-vm: it holds 6144 MB of the workstation's memory; run npm run test:node, knip and jscpd after vm.sh stop
+$ scripts/rehearsal/vm.sh ssh 'ls ~/m464 | head -30; du -sh ~/m464; rm -rf ~/m464; ls -d ~/m464 2>&1'
+A-4cpu-8g-guest.tsv
+A-4cpu-8g-phases.tsv
+A-4cpu-8g-sampler.pid
+A2-4cpu-8g-guest.tsv
+A2-4cpu-8g-phases.tsv
+A2-4cpu-8g-sampler.pid
+B-2cpu-8g-guest.tsv
+B-2cpu-8g-phases.tsv
+B-2cpu-8g-sampler.pid
+B2-2cpu-8g-guest.tsv
+B2-2cpu-8g-phases.tsv
+B2-2cpu-8g-sampler.pid
+guest-load.sh
+guest-sample.py
+home.html
+test-ca.crt
+1.5M	/home/rehearsal/m464
+ls: cannot access '/home/rehearsal/m464': No such file or directory
+$ scripts/rehearsal/vm.sh account 'ls ~/recovery-sets; podman exec systemd-songhealth-db sh -c "psql ... -tAc \"select count(*) from pg_database where datname = 'pgbench_464'\""'
+2026-11-29T092713Z
+2026-11-29T093217Z
+2026-11-29T105700Z
+2026-11-29T140027Z
+2026-11-29T143153Z
+2026-11-29T150248Z
+2026-11-29T153508Z
+0
+$ scripts/rehearsal/vm.sh ssh 'cat /proc/sys/vm/nr_hugepages; pgrep -fa guest-sample || echo "no sampler"'
+0
+2993 bash -c cat /proc/sys/vm/nr_hugepages; pgrep -fa guest-sample || echo "no sampler"
+(the one match is the command's own shell: no sampler runs)
+$ scripts/rehearsal/vm.sh stop
+rehearsal-vm: stopped
+$ systemctl --user is-active songhealth-rehearsal-vm
+inactive
+2026-11-29T16:03:37Z
