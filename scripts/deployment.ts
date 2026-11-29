@@ -194,8 +194,9 @@ function head(): string | undefined {
 
 /** Whether the nightly Recovery Set runs: its service, or a live process holding its lock. */
 /**
- * A user unit's state as `systemctl --user is-active` prints it, whatever its exit (3 for
- * "inactive" or "failed"), or "unknown" when it printed none (#463 drill 4 read "unknown").
+ * A user unit's state as `systemctl --user is-active` prints it, whatever its exit, which is not 0
+ * for a unit that is not active; "unknown" when it printed none. Read on exit 0 alone, an inactive
+ * application showed as "unknown" (#463 drill 4).
  */
 function activeState(unit: string): string {
 	const result = spawnSync("systemctl", ["--user", "is-active", unit], {
