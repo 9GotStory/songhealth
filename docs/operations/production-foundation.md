@@ -1216,9 +1216,10 @@ copies nothing off the host: taking the sets off it is the host's backup's (cont
   `result` (`ok`, `failed` or `refused`), `complete` (whether the set reached `~/recovery-sets`),
   `failedStep` and `reason` when it did not, `appRunning` at the end, on a kept night
   `downtimeSeconds` (from the stop to the application healthy again) and `setBytes`, and on a night
-  that sent a message `alerted`: whether the host's command accepted it, written once it was tried,
-  so the watch announces that night again only when it was not (§7.11; Product Owner, #462 comment
-  7221708960, item 2).
+  that did not keep its set `alerted`: whether the host's command accepted its message, written
+  once it was tried and `false` as well when the host names no command, so the watch announces that
+  night again only when it was not accepted (§7.11; Product Owner, #462 comment 7221708960,
+  item 2).
 - `journalctl --user -u songhealth-recovery-set.service -t node -o short-iso`: the run's own
   lines, one a step with its time, then `ok: the set <name> is kept …` or `failed: …` with the
   message sent; the unit is `failed` after a night that did not keep its set
@@ -1446,7 +1447,7 @@ comment 7221708960, item 3). A message names each check as the first column does
 | Check | Fails when | Read from |
 |---|---|---|
 | the application's service, the database's service | the unit is `failed`. The database's planned stop, which ends `failed` on Ubuntu (§4.7, #459), is not a failure: the user manager's journal shows that result came during a stop job | `systemctl --user show`; `journalctl --user USER_UNIT=…` when a unit is `failed` |
-| the application's restarts, the database's restarts | systemd restarted the unit 3 or more times within 30 minutes; fewer go into the weekly report | the unit's `NRestarts`, kept between checks |
+| the application's restarts, the database's restarts | the user manager scheduled 3 or more restarts of the unit within the last 30 minutes; fewer go into the weekly report | the user manager's "Scheduled restart job" lines in `journalctl --user USER_UNIT=…` (systemd's catalog `MESSAGE_ID=5eb03494b6584870a536b337290809b3`), from 30 minutes back or the last check, whichever is earlier |
 | the application's readiness | it is running and its container is not `healthy` (the health check reads the database and the media store, §8); its start is still going 10 minutes after it began; or it is not running. Not judged while the nightly run has it stopped | the unit; `podman container inspect` |
 | the database container's health | it is running and its container is not `healthy` | the same |
 | the site through the proxy | one request to `https://songhealth.moph.go.th/` at the machine's own loopback, through the host's Caddy, gets no answer, an answer other than 200, or the proxy's 503 notice while the application reports ready. The notice while the application is down is expected (§10) | the request, with User-Agent `songhealth-watch` |
@@ -1482,7 +1483,7 @@ the email's sending (contract item 4). The weekly report says so.
 | `10` §17 item | What watches it |
 |---|---|
 | application/container health, restart and start failures | the application's service, restarts and readiness (a container not `healthy`, a start beyond 10 minutes); the database's service, restarts and container health |
-| Quadlet/systemd unit failures | each service `failed`, the database's planned stop excepted, and restart loops; a unit that is not running at all is the application's readiness or the database container's health |
+| Quadlet/systemd unit failures | each service `failed`, the database's planned stop excepted, and restart loops; an application that is not running at all fails its readiness, and a database that is not running fails the application's readiness, whose health check reads it (the database container's health is judged only while it runs) |
 | database/storage failures | the database's service, restarts and container health; the application's readiness, whose health check reads the database and the media store; the night's Recovery Set and the copy off the host. The disk is the host's |
 | scheduled publishing problems | the application's errors: on Node, EmDash's scheduler sweeps at least once a minute and writes an error line for each failed sweep (`docs/agents/emdash-1.1.0.md` "Scheduled publishing"), so a sweep that keeps failing reaches 5 in one check |
 | migration failures | at a start, the startup gate fails (§6.2), so the application's service fails, restarts or never becomes ready; at a request, EmDash answers its own 503 with an error line, counted in HTTP 5xx answers and the application's errors |
@@ -1512,8 +1513,10 @@ the email's sending (contract item 4). The weekly report says so.
 - `systemctl --user start songhealth-watch.service` runs one check now and returns when it ends.
   The weekly report by hand, as a drill, runs the command itself from the checkout between two of
   the timer's checks: `cd ~/songhealth-checkout && ~/.local/bin/node scripts/watch.ts --report`.
-- The script exits 0 when every message due went out, 1 when one was refused or could not be sent,
-  and 2 on a wrong command line; the unit is `failed` after a check that exited 1.
+- The script exits 0 when every message due went out, 1 when one was refused or could not be sent
+  (the command did not start, failed, or ended before it read the whole message), 2 on a wrong
+  command line, and 3 when the check could not write its state or could not finish, when the next
+  check announces again what this one sent; the unit is `failed` after a check that exited 1 or 3.
 
 **On the rehearsal machine** (#462), the host's side is the stand-in's
 (`scripts/rehearsal/stand-in.sh`): `alert` installs `songhealth-alert`, which hands each message to

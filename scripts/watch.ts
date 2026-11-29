@@ -23,7 +23,10 @@
 // rules are scripts/watch/plan.ts's. A failed tool's own words go to this journal only, never into
 // a message, which leaves the host (CODING_STANDARDS.md "Exposure"); a message carries counts and
 // states, never a line of a log or an address. Exits 0 after a check whose messages went out or
-// were not due, 1 when a message due was refused or could not be sent, 2 on a wrong command line.
+// were not due, 1 when a message due was refused or could not be sent (the command not starting,
+// failing, or ending before it read the whole message), 2 on a wrong command line, and 3 when the
+// check could not keep its state or could not finish: the next check then announces again what
+// this one sent.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -56,14 +59,15 @@ import {
 	APP_SERVICE,
 	appErrorsFinding,
 	appReadyFinding,
+	applicationDown,
 	changes,
-	CHECK_LABELS,
 	countAccess,
 	countAppErrors,
 	DB_SERVICE,
 	dbHealthFinding,
 	type Finding,
 	http5xxFinding,
+	inCheckOrder,
 	isNotice,
 	type JournalEntry,
 	knownStart,
@@ -81,7 +85,10 @@ import {
 	parseWatchArgs,
 	readLines,
 	reportDue,
+	RESTART_FIELDS,
+	RESTART_MATCH,
 	restartFinding,
+	restartsReadFrom,
 	serviceFinding,
 	siteFinding,
 	type UnitFacts,
@@ -123,13 +130,18 @@ function run(file: string, args: readonly string[]): { stdout: string } | { erro
 	return { error: `${file} ${ended}` };
 }
 
+/** How a file could not be read: it is not there, or it is and cannot be read. */
+function fileError(error: unknown): "missing" | "unreadable" {
+	return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable";
+}
+
 /** Reads a JSON file: its value, or `{ error: "missing" }` or `{ error: "unreadable" }`. */
 function readJson(path: string): unknown {
 	let text: string;
 	try {
 		text = readFileSync(path, "utf8");
 	} catch (error) {
-		return { error: (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable" };
+		return { error: fileError(error) };
 	}
 	try {
 		return JSON.parse(text) as unknown;
@@ -187,7 +199,7 @@ function units(): Record<string, UnitFacts> {
 		NIGHT_SERVICE,
 		"--timestamp=unix",
 		"-p",
-		"Id,ActiveState,SubState,Result,NRestarts,InactiveExitTimestamp,InvocationID",
+		"Id,ActiveState,SubState,Result,InactiveExitTimestamp,InvocationID",
 	]);
 	if ("error" in shown) {
 		say(`the units' state: ${shown.error}`);
@@ -215,6 +227,22 @@ function managerLines(unit: string): JournalEntry[] {
 		return [];
 	}
 	return entries;
+}
+
+/** The user manager's "Scheduled restart job" lines about a unit since `from`, oldest first. */
+function restartLines(unit: string, from: Date): JournalEntry[] | { error: string } {
+	const read = run("journalctl", [
+		"--user",
+		`USER_UNIT=${unit}`,
+		RESTART_MATCH,
+		"-o",
+		"json",
+		"--no-pager",
+		"-q",
+		`--since=@${Math.floor(from.getTime() / 1000)}`,
+		`--output-fields=${RESTART_FIELDS.join(",")}`,
+	]);
+	return "error" in read ? read : parseJournal(read.stdout);
 }
 
 function health(container: string): string | undefined {
@@ -272,7 +300,7 @@ function logBefore(
 			closeSync(fd);
 		}
 	} catch (error) {
-		return { error: (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable" };
+		return { error: fileError(error) };
 	}
 }
 
@@ -302,7 +330,7 @@ function logLines(
 			closeSync(fd);
 		}
 	} catch (error) {
-		return { error: (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable" };
+		return { error: fileError(error) };
 	}
 }
 
@@ -336,14 +364,21 @@ function send(command: string | undefined, subject: string, body: string): boole
 		say(`no alert command is named: not sent, this journal is the only report: ${subject}`);
 		return false;
 	}
-	const sent = spawnSync(command, [subject], { input: body, env: ENV, timeout: 120_000 });
-	if (sent.status === 0) {
+	// Its own output goes to this journal. A command that exits 0 before it has read the whole
+	// message (EPIPE) has not taken it: that is a refusal too (CODING_STANDARDS.md "Exposure").
+	const sent = spawnSync(command, [subject], {
+		input: body,
+		env: ENV,
+		stdio: ["pipe", "inherit", "inherit"],
+		timeout: 120_000,
+	});
+	if (sent.status === 0 && sent.error === undefined) {
 		say(`sent through ${command}: ${subject}`);
 		return true;
 	}
-	say(
-		`the alert command refused (${sent.status ?? (sent.error as NodeJS.ErrnoException | undefined)?.code ?? sent.signal}): tried again at the next check: ${subject}`,
-	);
+	const ended =
+		(sent.error as NodeJS.ErrnoException | undefined)?.code ?? sent.signal ?? sent.status;
+	say(`the alert command refused (${ended}): tried again at the next check: ${subject}`);
 	return false;
 }
 
@@ -371,20 +406,10 @@ async function main(argv: readonly string[]): Promise<number> {
 			serviceFinding(check, facts, facts?.activeState === "failed" ? managerLines(name) : []),
 		);
 	}
-	const appLoop = restartFinding(
-		"app-restarts",
-		state.restarts.app,
-		state.nRestarts?.app,
-		app?.nRestarts ?? 0,
-		now,
-	);
-	const dbLoop = restartFinding(
-		"db-restarts",
-		state.restarts.db,
-		state.nRestarts?.db,
-		db?.nRestarts ?? 0,
-		now,
-	);
+	const lastCheck = state.lastCheckAt === undefined ? undefined : new Date(state.lastCheckAt);
+	const from = restartsReadFrom(lastCheck, now);
+	const appLoop = restartFinding("app-restarts", restartLines(APP_SERVICE, from), lastCheck, now);
+	const dbLoop = restartFinding("db-restarts", restartLines(DB_SERVICE, from), lastCheck, now);
 	findings.push(appLoop.finding, dbLoop.finding);
 
 	const appHealth = app?.activeState === "active" ? health(APP_CONTAINER) : undefined;
@@ -398,14 +423,14 @@ async function main(argv: readonly string[]): Promise<number> {
 	const logPath = config.accessLog;
 	const before = logPath === undefined ? undefined : logBefore(logPath);
 	const answer = await siteAnswer();
-	const appDown = night || app?.activeState !== "active" || appHealth !== "healthy";
+	const appDown = applicationDown({ unit: app, health: appHealth, nightRunning: night });
 	findings.push(siteFinding({ answer, appDown }));
 	let access: AccessCounts | undefined;
 	let position = state.accessLog;
 	if (logPath === undefined || before === undefined) {
 		findings.push(accessLogFinding({ path: undefined, read: { watch: 0 }, siteAnswered: false }));
 	} else {
-		// Caddy writes a request's line once its answer has gone; give it a moment.
+		// Caddy 2.11.9 wrote the watch's line after its answer (#462 probe 5); give it a moment.
 		await new Promise((resolve) => setTimeout(resolve, 1000));
 		const read = "error" in before ? before : logLines(logPath, before, state.accessLog);
 		if ("error" in read) {
@@ -460,9 +485,8 @@ async function main(argv: readonly string[]): Promise<number> {
 		}),
 	);
 
-	const order = Object.keys(CHECK_LABELS);
-	findings.sort((a, b) => order.indexOf(a.check) - order.indexOf(b.check));
-	const result = changes(state.announced, findings, now);
+	const ordered = inCheckOrder(findings);
+	const result = changes(state.announced, ordered, now);
 	const message = alertMessage(result, now);
 	const accepted =
 		message === undefined ? undefined : send(config.alertCommand, message.subject, message.body);
@@ -470,8 +494,7 @@ async function main(argv: readonly string[]): Promise<number> {
 	const next: WatchState = {
 		...state,
 		announced: announcedAfter(result, accepted),
-		restarts: { app: appLoop.history, db: dbLoop.history },
-		nRestarts: { app: app?.nRestarts ?? 0, db: db?.nRestarts ?? 0 },
+		lastCheckAt: now.toISOString(),
 		journal: journalState,
 		...(position === undefined ? {} : { accessLog: position }),
 		week: weekAfter(state.week, {
@@ -486,13 +509,19 @@ async function main(argv: readonly string[]): Promise<number> {
 
 	let reportRefused = false;
 	if (args.report === true || reportDue(new Date(state.lastReportAt), now)) {
-		const report = weeklyReport({ week: next.week, findings, sets, now });
+		const report = weeklyReport({ week: next.week, findings: ordered, sets, now });
 		if (send(config.alertCommand, report.subject, report.body)) {
 			next.lastReportAt = now.toISOString();
 			next.week = newWeek(now);
 		} else reportRefused = true;
 	}
-	saveState(next);
+	try {
+		saveState(next);
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code ?? "error";
+		say(`the watch's state could not be written (${code}): the next check announces again`);
+		return 3;
+	}
 
 	const failing = findings.filter(({ state: s }) => s === "failing").map(({ check }) => check);
 	const skipped = findings.filter(({ state: s }) => s === "skipped").map(({ check }) => check);
@@ -502,4 +531,10 @@ async function main(argv: readonly string[]): Promise<number> {
 	return accepted === false || reportRefused ? 1 : 0;
 }
 
-process.exitCode = await main(process.argv.slice(2));
+try {
+	process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+	// Its code only: a thrown message could carry a path's or a tool's own text.
+	say(`the check could not finish (${(error as NodeJS.ErrnoException).code ?? "error"})`);
+	process.exitCode = 3;
+}

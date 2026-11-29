@@ -215,13 +215,21 @@ function finish(
 		say("no alert command is named: this journal is the only report");
 		return 1;
 	}
-	const sent = spawnSync(alertCommand, [alert.subject], { input: alert.body, env: ENV });
-	writeResult(recordedResult(result, sent.status === 0));
-	if (sent.status === 0) say(`reported through ${alertCommand}: ${alert.subject}`);
-	else
-		say(
-			`the alert command failed (${sent.status ?? sent.error?.message}): the watch tries it again at its next check`,
-		);
+	// Its own output goes to this journal. A command that exits 0 before it has read the whole
+	// message (EPIPE) has not taken it, so the watch sends it (CODING_STANDARDS.md "Exposure").
+	const sent = spawnSync(alertCommand, [alert.subject], {
+		input: alert.body,
+		env: ENV,
+		stdio: ["pipe", "inherit", "inherit"],
+	});
+	const accepted = sent.status === 0 && sent.error === undefined;
+	writeResult(recordedResult(result, accepted));
+	if (accepted) say(`reported through ${alertCommand}: ${alert.subject}`);
+	else {
+		const ended =
+			(sent.error as NodeJS.ErrnoException | undefined)?.code ?? sent.signal ?? sent.status;
+		say(`the alert command failed (${ended}): the watch tries it again at its next check`);
+	}
 	return 1;
 }
 

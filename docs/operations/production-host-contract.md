@@ -159,8 +159,9 @@ Each item gives:
   input. It sends an email to the recipients the host has set. The nightly run calls it for a night
   that did not keep its set (#460); Songhealth's watch calls it when its
   service fails or restarts in a loop, when its readiness or its container's health fails, when the
-  night's Recovery Set or the copy off the host fails (§3), and when application errors or HTTP 5xx
-  answers appear in its access log (§5); it also sends the weekly health report through it. The
+  night's Recovery Set or the copy off the host fails (§3), when application errors appear in its
+  own journal, and when HTTP 5xx answers appear in its access log (§5); it also sends the weekly
+  health report through it. The
   watch sends one message when a check starts failing or fails in a new way and one when it passes
   again, and nothing while it stays as it was (#462, `production-foundation.md` §7.11).
 - **Permission:** the account runs it without sudo, chooses neither the recipients nor the sender,

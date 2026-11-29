@@ -7,6 +7,8 @@
 // (docs/operations/production-host-contract.md); the notes on #462 from #452, #456, #459 and #460;
 // the Product Owner's answers before the build (#462 comment 7221708960).
 
+import { isSetName, STEPS } from "../nightly-recovery-set/plan.ts";
+
 /** The units the watch reads, by systemd's names. */
 export const APP_SERVICE = "songhealth-app.service";
 export const DB_SERVICE = "songhealth-db.service";
@@ -71,7 +73,6 @@ export interface UnitFacts {
 	activeState: string;
 	subState: string;
 	result: string;
-	nRestarts: number;
 	/** When the unit last left `inactive` (`InactiveExitTimestamp`), if it has. */
 	inactiveExitAt?: Date;
 	/** Its current run (`InvocationID`), if it has one. */
@@ -80,8 +81,8 @@ export interface UnitFacts {
 
 /**
  * `systemctl --user show <units> --timestamp=unix -p
- * Id,ActiveState,SubState,Result,NRestarts,InactiveExitTimestamp,InvocationID`: one block a unit,
- * blank lines between them, by its `Id`.
+ * Id,ActiveState,SubState,Result,InactiveExitTimestamp,InvocationID`: one block a unit, blank lines
+ * between them, by its `Id`; other properties are left out.
  */
 export function parseUnits(text: string): Record<string, UnitFacts> {
 	const units: Record<string, UnitFacts> = {};
@@ -97,7 +98,6 @@ export function parseUnits(text: string): Record<string, UnitFacts> {
 			activeState: props.get("ActiveState") ?? "",
 			subState: props.get("SubState") ?? "",
 			result: props.get("Result") ?? "",
-			nRestarts: Number(props.get("NRestarts") ?? 0),
 		};
 		const exit = /^@(\d+)$/.exec(props.get("InactiveExitTimestamp") ?? "");
 		if (exit) unit.inactiveExitAt = new Date(Number(exit[1]) * 1000);
@@ -170,39 +170,52 @@ export function serviceFinding(
 }
 
 /**
- * Restarts systemd made, as the checks saw them: at which check, and how many since the one before.
+ * The user manager's line for each restart systemd makes, "Scheduled restart job, restart counter
+ * is at <n>" (`MESSAGE_ID` below, with `N_RESTARTS`), as `journalctl --user USER_UNIT=<unit>`
+ * printed it on the rehearsal machine's systemd 259 (#462 probe 8). Its time is journalctl's own
+ * `__REALTIME_TIMESTAMP`, in microseconds, which it prints whatever fields are asked for.
  */
-export interface Restarts {
-	at: string;
-	count: number;
+const RESTART_SCHEDULED_ID = "5eb03494b6584870a536b337290809b3";
+export const RESTART_MATCH = `MESSAGE_ID=${RESTART_SCHEDULED_ID}`;
+export const RESTART_FIELDS = ["MESSAGE_ID"] as const;
+
+/** Where the restarts' journal is read from: the window, or the last check when that is earlier. */
+export function restartsReadFrom(lastCheck: Date | undefined, now: Date): Date {
+	const window = now.getTime() - LOOP_WINDOW_MS;
+	return new Date(Math.min(lastCheck?.getTime() ?? window, window));
 }
 
 /**
- * A restart loop (AC1): `LOOP_RESTARTS` or more restarts by systemd (`NRestarts`) seen by the
- * checks of the last `LOOP_WINDOW_MS`, the oldest included at exactly that age. A start job sets
- * the count back to zero, so a count below the last one is counted from zero. The first check has
- * nothing to compare with and counts nothing. Fewer restarts are not a failure; `counted` goes into
- * the weekly report.
+ * A restart loop (AC1): `LOOP_RESTARTS` or more restarts by systemd within the last
+ * `LOOP_WINDOW_MS`, the oldest included at exactly that age, one a "Scheduled restart job" line, so
+ * a start job that sets systemd's own count (`NRestarts`) back to zero changes nothing. Fewer are
+ * not a failure; `counted`, those since the last check, goes into the weekly report, and the first
+ * check counts none there. `entries` are the user manager's lines from `restartsReadFrom`, or why
+ * they could not be read.
  */
 export function restartFinding(
 	check: "app-restarts" | "db-restarts",
-	history: readonly Restarts[],
-	previous: number | undefined,
-	nRestarts: number,
+	entries: readonly JournalEntry[] | { error: string },
+	lastCheck: Date | undefined,
 	now: Date,
-): { finding: Finding; history: Restarts[]; counted: number } {
+): { finding: Finding; counted: number } {
+	if (!Array.isArray(entries)) {
+		const text = "the journal of its restarts cannot be read";
+		return { finding: { check, state: "failing", code: "unreadable", text }, counted: 0 };
+	}
+	const times = entries
+		.filter((entry) => entry.MESSAGE_ID === RESTART_SCHEDULED_ID)
+		.map((entry) => Number(entry.__REALTIME_TIMESTAMP) / 1000)
+		.filter((at) => Number.isFinite(at) && at <= now.getTime());
+	const total = times.filter((at) => at >= now.getTime() - LOOP_WINDOW_MS).length;
 	const counted =
-		previous === undefined ? 0 : nRestarts >= previous ? nRestarts - previous : nRestarts;
-	const since = now.getTime() - LOOP_WINDOW_MS;
-	const kept = history.filter(({ at }) => new Date(at).getTime() >= since);
-	if (counted > 0) kept.push({ at: now.toISOString(), count: counted });
-	const total = kept.reduce((sum, { count }) => sum + count, 0);
+		lastCheck === undefined ? 0 : times.filter((at) => at > lastCheck.getTime()).length;
 	const text = `${total} restart${total === 1 ? "" : "s"} by systemd in the last 30 minutes`;
 	const finding: Finding =
 		total >= LOOP_RESTARTS
 			? { check, state: "failing", code: "loop", text: `a restart loop: ${text}` }
 			: { check, state: "ok", text };
-	return { finding, history: kept, counted };
+	return { finding, counted };
 }
 
 /** Whether the night's Recovery Set is running now: its oneshot service is starting. */
@@ -308,7 +321,9 @@ function asNight(read: unknown): NightRead | undefined {
 		typeof night.time === "string" &&
 		!Number.isNaN(Date.parse(night.time)) &&
 		typeof night.set === "string" &&
-		["ok", "failed", "refused"].includes(night.result as string);
+		isSetName(night.set) &&
+		["ok", "failed", "refused"].includes(night.result as string) &&
+		(night.failedStep === undefined || STEPS.includes(night.failedStep as (typeof STEPS)[number]));
 	return ok ? (night as unknown as NightRead) : undefined;
 }
 
@@ -339,6 +354,7 @@ export function nightFinding(facts: {
 			text: "the night's result file is not one the night's run writes",
 		};
 	}
+	const ranAt = night === undefined ? undefined : new Date(night.time).toISOString();
 	if (night === undefined || new Date(night.time) < due) {
 		if (due < facts.watchSince) {
 			return { check, state: "skipped", text: "no night is due since the watch started" };
@@ -347,17 +363,17 @@ export function nightFinding(facts: {
 			check,
 			state: "failing",
 			code: `missing ${due.toISOString()}`,
-			text: `no Recovery Set result from the 03:00 run of ${due.toISOString()} (UTC)${night === undefined ? "" : `; the latest is from ${night.time}`}`,
+			text: `no Recovery Set result from the 03:00 run of ${due.toISOString()} (UTC)${ranAt === undefined ? "" : `; the latest is from ${ranAt}`}`,
 		};
 	}
 	if (night.result === "ok") {
-		return { check, state: "ok", text: `the set ${night.set} is kept (${night.time})` };
+		return { check, state: "ok", text: `the set ${night.set} is kept (${ranAt})` };
 	}
 	const finding: Finding = {
 		check,
 		state: "failing",
 		code: `${night.result} ${night.set}`,
-		text: `the night of ${night.time} ${night.result === "refused" ? "took no set" : `failed at ${night.failedStep ?? "a step"}`}: its own message ${night.alerted === true ? "reported it" : "did not go out"}`,
+		text: `the night of ${ranAt} ${night.result === "refused" ? "took no set" : `failed at ${night.failedStep ?? "a step"}`}: its own message ${night.alerted === true ? "reported it" : "did not go out"}`,
 	};
 	if (night.alerted === true) finding.reported = true;
 	return finding;
@@ -396,7 +412,8 @@ export function offsiteFinding(facts: {
 		!Array.isArray(status) &&
 		!Number.isNaN(time) &&
 		["ok", "failed"].includes(status?.result as string) &&
-		(status?.newestSet === null || typeof status?.newestSet === "string");
+		(status?.newestSet === null ||
+			(typeof status?.newestSet === "string" && isSetName(status.newestSet)));
 	if (!readable) {
 		return {
 			check,
@@ -406,12 +423,14 @@ export function offsiteFinding(facts: {
 		};
 	}
 	const newest = status!.newestSet as string | null;
+	// The run's time as the watch writes times: no text of the host's file reaches a message.
+	const ranAt = new Date(time).toISOString();
 	if (status!.result === "failed") {
 		return {
 			check,
 			state: "failing",
 			code: "failed",
-			text: `the backup's run of ${status!.time as string} failed`,
+			text: `the backup's run of ${ranAt} failed`,
 		};
 	}
 	if (facts.now.getTime() - time > OFFSITE_STALE_MS) {
@@ -419,7 +438,7 @@ export function offsiteFinding(facts: {
 			check,
 			state: "failing",
 			code: "stale",
-			text: `the backup's status has not changed since ${status!.time as string}`,
+			text: `the backup's status has not changed since ${ranAt}`,
 		};
 	}
 	const expected = facts.sets
@@ -437,7 +456,7 @@ export function offsiteFinding(facts: {
 	return {
 		check,
 		state: "ok",
-		text: `the newest set off the host is ${newest ?? "none"} (run of ${status!.time as string})`,
+		text: `the newest set off the host is ${newest ?? "none"} (run of ${ranAt})`,
 	};
 }
 
@@ -465,7 +484,8 @@ export function readLines(bytes: Uint8Array): { lines: string[]; consumed: numbe
 /**
  * The proxy's own 503 notice (deploy/caddy/songhealth.caddy, #460): `Retry-After: 300` on an answer
  * that did not come from the application, which Caddy's reverse proxy marks with `Via`. EmDash's
- * own 503s (pending migrations: `Retry-After: 60`) come through the proxy, so they count.
+ * own 503s (pending migrations: `Retry-After: 60`, emdash 1.1.0 src/astro/middleware.ts
+ * `migrationRequiredResponse`) come through the proxy, so they count.
  */
 export function isNotice(answer: {
 	status: number;
@@ -565,6 +585,18 @@ export function http5xxFinding(counts: AccessCounts | undefined): Finding {
 }
 
 /**
+ * Whether the application is down for the site check: the night's run has it stopped, it is not
+ * running, or its container is not healthy, when the proxy's notice is the answer to expect.
+ */
+export function applicationDown(facts: {
+	unit: UnitFacts | undefined;
+	health: string | undefined;
+	nightRunning: boolean;
+}): boolean {
+	return facts.nightRunning || facts.unit?.activeState !== "active" || facts.health !== "healthy";
+}
+
+/**
  * The site through the proxy, from the machine itself (Product Owner, #462 comment 7221708960,
  * item 4): a 200, or the proxy's 503 notice while the application is down (#460: a 503, not a
  * 502). The notice while the application reports ready means the proxy cannot reach it. An answer
@@ -609,13 +641,7 @@ export function siteFinding(facts: {
  * reads, and the application's journal, which `countAppErrors` reads. A container's line names its
  * invocation in `_SYSTEMD_INVOCATION_ID`, the manager's in `USER_INVOCATION_ID`.
  */
-export const MANAGER_FIELDS = [
-	"MESSAGE_ID",
-	"JOB_TYPE",
-	"JOB_RESULT",
-	"UNIT_RESULT",
-	"USER_INVOCATION_ID",
-] as const;
+export const MANAGER_FIELDS = ["JOB_TYPE", "JOB_RESULT", "UNIT_RESULT"] as const;
 export const APP_JOURNAL_FIELDS = [
 	"PRIORITY",
 	"CONTAINER_NAME",
@@ -624,7 +650,9 @@ export const APP_JOURNAL_FIELDS = [
 	"_SYSTEMD_INVOCATION_ID",
 ] as const;
 
-/** The user manager's "Started" line (systemd's catalog: a start job done). */
+/**
+ * The user manager's "Started" line, a start job done, as systemd 259 printed it (#462 probe 4).
+ */
 const STARTED_ID = "39f53479d3a045ac8e11786248231fbf";
 
 /**
@@ -704,6 +732,12 @@ export const CHECK_LABELS: Record<CheckName, string> = {
 	offsite: "the copy off the host",
 };
 
+/** The findings in the order the messages and the weekly report list the checks. */
+export function inCheckOrder(findings: readonly Finding[]): Finding[] {
+	const order = Object.keys(CHECK_LABELS);
+	return [...findings].sort((a, b) => order.indexOf(a.check) - order.indexOf(b.check));
+}
+
 /** A failure a message announced: its kind, since when, and what it said. */
 interface Announced {
 	code: string;
@@ -724,7 +758,7 @@ export interface Changes {
 	/** What stands announced once this check's message goes out. */
 	next: AnnouncedMap;
 	/** What stands announced if it does not: only what needed no message. */
-	adopted: AnnouncedMap;
+	ifRefused: AnnouncedMap;
 }
 
 /**
@@ -735,20 +769,20 @@ export interface Changes {
  * (`reported`), stands announced without one (item 2).
  */
 export function changes(announced: AnnouncedMap, findings: readonly Finding[], now: Date): Changes {
-	const result: Changes = { opened: [], closed: [], still: [], next: {}, adopted: {} };
+	const result: Changes = { opened: [], closed: [], still: [], next: {}, ifRefused: {} };
 	for (const finding of findings) {
 		const before = announced[finding.check];
 		if (finding.state === "skipped") {
 			if (before !== undefined) {
 				result.next[finding.check] = before;
-				result.adopted[finding.check] = before;
+				result.ifRefused[finding.check] = before;
 			}
 			continue;
 		}
 		if (finding.state === "ok") {
 			if (before !== undefined) {
 				result.closed.push({ check: finding.check, since: before.since });
-				result.adopted[finding.check] = before;
+				result.ifRefused[finding.check] = before;
 			}
 			continue;
 		}
@@ -756,15 +790,15 @@ export function changes(announced: AnnouncedMap, findings: readonly Finding[], n
 		if (before?.code === code) {
 			result.still.push({ ...finding, since: before.since });
 			result.next[finding.check] = before;
-			result.adopted[finding.check] = before;
+			result.ifRefused[finding.check] = before;
 			continue;
 		}
 		const fresh = { code, since: before?.since ?? now.toISOString(), text: finding.text };
 		result.next[finding.check] = fresh;
-		if (finding.reported === true) result.adopted[finding.check] = fresh;
+		if (finding.reported === true) result.ifRefused[finding.check] = fresh;
 		else {
 			result.opened.push(finding);
-			if (before !== undefined) result.adopted[finding.check] = before;
+			if (before !== undefined) result.ifRefused[finding.check] = before;
 		}
 	}
 	return result;
@@ -776,7 +810,7 @@ export function changes(announced: AnnouncedMap, findings: readonly Finding[], n
  * again (contract §4). `accepted` is undefined when no message was due.
  */
 export function announcedAfter(result: Changes, accepted: boolean | undefined): AnnouncedMap {
-	return accepted === false ? result.adopted : result.next;
+	return accepted === false ? result.ifRefused : result.next;
 }
 
 const READ_MORE =
@@ -837,8 +871,8 @@ export interface WatchState {
 	since: string;
 	lastReportAt: string;
 	announced: AnnouncedMap;
-	restarts: { app: Restarts[]; db: Restarts[] };
-	nRestarts?: { app: number; db: number };
+	/** The last check's time: the restarts since it go into the week. */
+	lastCheckAt?: string;
 	journal: { cursor?: string; startedInvocation?: string };
 	accessLog?: { ino: number; offset: number };
 	week: Week;
@@ -916,7 +950,6 @@ export function newState(now: Date): WatchState {
 		since: now.toISOString(),
 		lastReportAt: now.toISOString(),
 		announced: {},
-		restarts: { app: [], db: [] },
 		journal: {},
 		week: newWeek(now),
 	};
@@ -938,9 +971,10 @@ export function parseState(text: string): WatchState | { error: string } {
 		iso(state.since) &&
 		iso(state.lastReportAt) &&
 		typeof state.announced === "object" &&
-		Array.isArray(state.restarts?.app) &&
-		Array.isArray(state.restarts?.db) &&
+		state.announced !== null &&
+		(state.lastCheckAt === undefined || iso(state.lastCheckAt)) &&
 		typeof state.journal === "object" &&
+		state.journal !== null &&
 		iso(state.week?.since);
 	return ok ? (state as WatchState) : { error: "the watch's state is not one it writes" };
 }

@@ -14,6 +14,7 @@ import {
 	accessLogFinding,
 	alertMessage,
 	APP_JOURNAL_FIELDS,
+	applicationDown,
 	announcedAfter,
 	CHECK_LABELS,
 	changes,
@@ -30,6 +31,7 @@ import {
 	countAppErrors,
 	dbHealthFinding,
 	http5xxFinding,
+	inCheckOrder,
 	isNotice,
 	knownStart,
 	logReadFrom,
@@ -42,7 +44,9 @@ import {
 	parseJournal,
 	parseUnits,
 	plannedStop,
+	RESTART_FIELDS,
 	restartFinding,
+	restartsReadFrom,
 	readLines,
 	serviceFinding,
 	siteFinding,
@@ -57,13 +61,13 @@ const unitIn = (activeState: string, subState: string, inactiveExitAt?: Date): U
 	activeState,
 	subState,
 	result: "success",
-	nRestarts: 0,
 	...(inactiveExitAt === undefined ? {} : { inactiveExitAt }),
 });
 
 /**
  * `systemctl --user show <units> --timestamp=unix -p
- * Id,ActiveState,SubState,Result,NRestarts,InactiveExitTimestamp,InvocationID`, probe 6.
+ * Id,ActiveState,SubState,Result,NRestarts,InactiveExitTimestamp,InvocationID`, probe 6, as
+ * printed: the watch no longer asks for `NRestarts`, which `parseUnits` leaves out.
  */
 const SHOW_RUNNING = `Id=songhealth-app.service
 ActiveState=active
@@ -136,7 +140,6 @@ const failedUnit = (result = "exit-code") => ({
 	activeState: "failed",
 	subState: "failed",
 	result,
-	nRestarts: 0,
 });
 
 describe("the host's names in the account's configuration", () => {
@@ -160,7 +163,6 @@ describe("the units' state", () => {
 				activeState: "active",
 				subState: "running",
 				result: "success",
-				nRestarts: 0,
 				inactiveExitAt: new Date(1795792604 * 1000),
 				invocationId: "29064862ce344a74b4fe895c13aee4eb",
 			},
@@ -168,7 +170,6 @@ describe("the units' state", () => {
 				activeState: "active",
 				subState: "running",
 				result: "success",
-				nRestarts: 0,
 				inactiveExitAt: new Date(1795789397 * 1000),
 				invocationId: "728f3b902dbb48fbab52fb937e30dfde",
 			},
@@ -176,7 +177,6 @@ describe("the units' state", () => {
 				activeState: "inactive",
 				subState: "dead",
 				result: "success",
-				nRestarts: 0,
 			},
 		});
 	});
@@ -192,8 +192,8 @@ describe("the units' state", () => {
 describe("a failed service (AC1)", () => {
 	it("passes a unit that runs, and one that is stopped", () => {
 		for (const unit of [
-			{ activeState: "active", subState: "running", result: "success", nRestarts: 0 },
-			{ activeState: "inactive", subState: "dead", result: "success", nRestarts: 0 },
+			{ activeState: "active", subState: "running", result: "success" },
+			{ activeState: "inactive", subState: "dead", result: "success" },
 		]) {
 			const finding = serviceFinding("app-service", unit, []);
 			assert.equal(finding.state, "ok", unit.activeState);
@@ -242,52 +242,84 @@ describe("a failed service (AC1)", () => {
 });
 
 describe("a restart loop (AC1; PO, #462 comment 7221708960, item 3)", () => {
-	const history = (...minutesAgo: number[]) =>
-		minutesAgo.map((minutes) => ({ at: ago(minutes).toISOString(), count: 1 }));
+	/**
+	 * The user manager's line for each restart systemd makes, as `journalctl --user USER_UNIT=… -o
+	 * json` printed the three of drill D3 (probe 8, #462); `at` moves it in time.
+	 */
+	const scheduled = (n: number, at: Date): JournalEntry => ({
+		MESSAGE_ID: "5eb03494b6584870a536b337290809b3",
+		N_RESTARTS: String(n),
+		MESSAGE: `songhealth-app.service: Scheduled restart job, restart counter is at ${n}.`,
+		USER_UNIT: "songhealth-app.service",
+		__REALTIME_TIMESTAMP: String(at.getTime() * 1000),
+	});
+	const PROBE_8 = [1795794672940807, 1795794703188573, 1795794733438591].map((us, i) =>
+		scheduled(i + 1, new Date(us / 1000)),
+	);
+	const lines = (...minutesAgo: number[]) => minutesAgo.map((m, i) => scheduled(i + 1, ago(m)));
+	const LAST_CHECK = ago(5);
 
-	it("passes two restarts by systemd within 30 minutes, and counts them for the weekly report", () => {
-		const { finding, counted } = restartFinding("app-restarts", history(12), 1, 2, NOW);
+	it("passes two restarts by systemd within 30 minutes, and counts those since the last check for the weekly report", () => {
+		const { finding, counted } = restartFinding("app-restarts", lines(12, 2), LAST_CHECK, NOW);
 		assert.equal(finding.state, "ok");
 		assert.equal(counted, 1);
 	});
 
 	it("fails three restarts within 30 minutes, the oldest exactly 30 minutes ago", () => {
-		const { finding } = restartFinding("app-restarts", history(30, 10), 2, 3, NOW);
+		const { finding } = restartFinding("app-restarts", lines(30, 10, 1), LAST_CHECK, NOW);
 		assert.equal(finding.state, "failing");
 		assert.equal(finding.code, "loop");
 	});
 
-	it("passes three restarts when the oldest is more than 30 minutes ago, and forgets it", () => {
-		const old = [{ at: new Date(ago(30).getTime() - 1000).toISOString(), count: 1 }];
-		const { finding, history: kept } = restartFinding(
+	it("passes three restarts when the oldest is more than 30 minutes ago", () => {
+		const older = scheduled(1, new Date(ago(30).getTime() - 1));
+		const { finding } = restartFinding("db-restarts", [older, ...lines(10, 1)], LAST_CHECK, NOW);
+		assert.equal(finding.state, "ok");
+	});
+
+	it("fails the drill's three restarts in one check, whatever systemd's own count was before", () => {
+		const at = new Date(1795794733438591 / 1000 + 60_000);
+		const { finding, counted } = restartFinding(
+			"app-restarts",
+			PROBE_8,
+			new Date(at.getTime() - 5 * 60_000),
+			at,
+		);
+		assert.equal(finding.state, "failing");
+		assert.equal(counted, 3);
+	});
+
+	it("counts none for the week at its first check, and judges the last 30 minutes all the same", () => {
+		const { finding, counted } = restartFinding("app-restarts", lines(20, 10, 1), undefined, NOW);
+		assert.equal(finding.state, "failing");
+		assert.equal(counted, 0);
+	});
+
+	it("fails a journal of restarts it cannot read", () => {
+		const { finding } = restartFinding(
 			"db-restarts",
-			[...old, ...history(10)],
-			2,
-			3,
+			{ error: "journalctl exited 1" },
+			LAST_CHECK,
 			NOW,
 		);
-		assert.equal(finding.state, "ok");
-		assert.deepEqual(kept, [...history(10), { at: NOW.toISOString(), count: 1 }]);
+		assert.equal(finding.state, "failing");
+		assert.equal(finding.code, "unreadable");
 	});
 
-	it("fails three restarts seen at one check", () => {
-		assert.equal(restartFinding("db-restarts", [], 0, 3, NOW).finding.state, "failing");
+	it("reads the restarts from the fields it asks journalctl for", () => {
+		const { finding } = restartFinding(
+			"app-restarts",
+			asPrinted(lines(3, 2, 1), RESTART_FIELDS),
+			LAST_CHECK,
+			NOW,
+		);
+		assert.equal(finding.code, "loop");
 	});
 
-	it("counts from zero after a start job reset the unit's count (the night's start, an Operator's start)", () => {
-		const { counted } = restartFinding("app-restarts", [], 4, 1, NOW);
-		assert.equal(counted, 1);
-	});
-
-	it("counts no restart at its first check, which has nothing to compare with", () => {
-		const {
-			finding,
-			counted,
-			history: kept,
-		} = restartFinding("app-restarts", [], undefined, 5, NOW);
-		assert.equal(finding.state, "ok");
-		assert.equal(counted, 0);
-		assert.deepEqual(kept, []);
+	it("reads the journal from 30 minutes ago, or from the last check when that is earlier", () => {
+		assert.deepEqual(restartsReadFrom(LAST_CHECK, NOW), ago(30));
+		assert.deepEqual(restartsReadFrom(ago(45), NOW), ago(45));
+		assert.deepEqual(restartsReadFrom(undefined, NOW), ago(30));
 	});
 });
 
@@ -458,7 +490,14 @@ describe("the night's Recovery Set (AC3; PO, #462 comment 7221708960, item 2)", 
 			judge({ error: "missing" }, at("2026-11-30T05:00:00Z")).code,
 			"missing 2026-11-29T20:00:00.000Z",
 		);
-		for (const result of [{ error: "not JSON" }, { time: "x" }, night("done"), null]) {
+		for (const result of [
+			{ error: "not JSON" },
+			{ time: "x" },
+			night("done"),
+			null,
+			{ ...night("failed"), set: "the night's set" },
+			{ ...night("failed"), failedStep: "a step that is not one" },
+		]) {
 			const finding = judge(result, at("2026-11-30T05:00:00Z"));
 			assert.equal(finding.state, "failing", JSON.stringify(result));
 			assert.equal(finding.code, "unreadable", JSON.stringify(result));
@@ -507,9 +546,10 @@ describe("the copy off the host (AC3; contract §3)", () => {
 		assert.equal(finding.state, "ok");
 	});
 
-	it("fails a run that failed", () => {
+	it("fails a run that failed, naming its time as the watch writes times", () => {
 		const finding = judge(status("2026-11-29T21:00:05Z", "failed"), at("2026-11-30T05:00:00Z"));
 		assert.equal(finding.code, "failed");
+		assert.equal(finding.text, "the backup's run of 2026-11-29T21:00:05.000Z failed");
 	});
 
 	it("fails a status older than 26 hours, and passes one exactly 26 hours old", () => {
@@ -534,6 +574,7 @@ describe("the copy off the host (AC3; contract §3)", () => {
 			{ time: "2026-11-29T21:00:05Z", result: "ok" },
 			status("yesterday"),
 			status("2026-11-29T21:00:05Z", "partial"),
+			status("2026-11-29T21:00:05Z", "ok", "the newest set"),
 			[],
 		]) {
 			assert.equal(
@@ -663,6 +704,26 @@ describe("Songhealth's access log (AC4; contract §5)", () => {
 describe("the site through the proxy (PO, #462 comment 7221708960, item 4; the note from #460)", () => {
 	const notice = { status: 503, notice: true };
 
+	it("takes the application as down while the night runs, while it is not running, and while its container is not healthy", () => {
+		const running = unitIn("active", "running");
+		assert.equal(applicationDown({ unit: running, health: "healthy", nightRunning: false }), false);
+		assert.equal(applicationDown({ unit: running, health: "healthy", nightRunning: true }), true);
+		assert.equal(applicationDown({ unit: running, health: "starting", nightRunning: false }), true);
+		assert.equal(applicationDown({ unit: running, health: undefined, nightRunning: false }), true);
+		assert.equal(
+			applicationDown({
+				unit: unitIn("activating", "start"),
+				health: undefined,
+				nightRunning: false,
+			}),
+			true,
+		);
+		assert.equal(
+			applicationDown({ unit: undefined, health: undefined, nightRunning: false }),
+			true,
+		);
+	});
+
 	it("passes a 200 from the application", () => {
 		assert.equal(
 			siteFinding({ answer: { status: 200, notice: false }, appDown: false }).state,
@@ -749,7 +810,7 @@ describe("the application's errors in its own journal (AC4)", () => {
 		assert.equal(knownStart(undefined, undefined), undefined);
 	});
 
-	it("counts the lines from the fields it asks journalctl for (#462: a drill counted none)", () => {
+	it("counts the lines from the fields it asks journalctl for", () => {
 		const entries = asPrinted([started(INV_NEW), line(INV_NEW, "3", "c1")], APP_JOURNAL_FIELDS);
 		assert.deepEqual(countAppErrors(entries, INV_OLD), {
 			errors: 1,
@@ -880,15 +941,18 @@ describe("when a message goes out (AC5; PO, #462 comment 7221708960, items 2 and
 		assert.deepEqual(result.opened, []);
 		assert.equal(alertMessage(result, NOW), undefined);
 		assert.equal(result.next.night?.code, "failed 2026-11-29T200000Z");
-		assert.equal(result.adopted.night?.code, "failed 2026-11-29T200000Z");
+		assert.equal(result.ifRefused.night?.code, "failed 2026-11-29T200000Z");
 	});
 
 	it("tries again at the next check when the alert command refused the message (contract §4)", () => {
 		const announced = { night: { code: "missing x", since: EARLIER, text: "x" } };
 		const result = changes(announced, [failing("app-ready", "unhealthy"), ok("night")], NOW);
+		const sent = {
+			"app-ready": { code: "unhealthy", since: NOW.toISOString(), text: "app-ready unhealthy" },
+		};
 		assert.deepEqual(announcedAfter(result, false), announced);
-		assert.deepEqual(announcedAfter(result, true), result.next);
-		assert.deepEqual(announcedAfter(result, undefined), result.next);
+		assert.deepEqual(announcedAfter(result, true), sent);
+		assert.deepEqual(announcedAfter(result, undefined), sent);
 		const again = changes(
 			announcedAfter(result, false),
 			[failing("app-ready", "unhealthy"), ok("night")],
@@ -989,6 +1053,32 @@ describe("the weekly health report (AC6; PO, #462 comment 7221708960, item 3)", 
 	});
 });
 
+describe("the order of the checks", () => {
+	it("lists the findings in the order the messages name the checks, whatever order they came in", () => {
+		const checks = Object.keys(CHECK_LABELS) as Finding["check"][];
+		const shuffled = [...checks]
+			.reverse()
+			.map((check): Finding => ({ check, state: "ok", text: "x" }));
+		assert.deepEqual(
+			inCheckOrder(shuffled).map(({ check }) => check),
+			[
+				"app-service",
+				"app-restarts",
+				"app-ready",
+				"app-errors",
+				"db-service",
+				"db-restarts",
+				"db-health",
+				"site",
+				"access-log",
+				"http-5xx",
+				"night",
+				"offsite",
+			],
+		);
+	});
+});
+
 describe("the week's counts", () => {
 	const failing: Finding = {
 		check: "app-ready",
@@ -1028,6 +1118,33 @@ describe("the week's counts", () => {
 		);
 	});
 
+	it("keeps the latest 50 failures and the latest 50 'ok again' of a week", () => {
+		const week = newState(NOW).week;
+		week.opened = Array.from({ length: 50 }, (_, i) => ({
+			check: "site" as const,
+			at: `o${i}`,
+			text: "x",
+		}));
+		week.closed = Array.from({ length: 49 }, (_, i) => ({ check: "site" as const, at: `c${i}` }));
+		const next = weekAfter(week, {
+			result: changes(
+				{ night: { code: "x", since: NOW.toISOString(), text: "x" } },
+				[failing, { check: "night", state: "ok", text: "kept" }],
+				NOW,
+			),
+			accepted: true,
+			restarts: { app: 0, db: 0 },
+			appErrors: 0,
+			access: undefined,
+			now: NOW,
+		});
+		assert.equal(next.opened.length, 50);
+		assert.equal(next.opened[0]?.at, "o1");
+		assert.equal(next.opened.at(-1)?.check, "app-ready");
+		assert.equal(next.closed.length, 50);
+		assert.equal(next.closed[0]?.at, "c0");
+	});
+
 	it("counts a refused message as refused, and its failures as not yet announced", () => {
 		const week = after(false);
 		assert.equal(week.sent, 0);
@@ -1050,7 +1167,14 @@ describe("the watch's own state", () => {
 	it("reads back what it wrote, and refuses a file that is not its state", () => {
 		const state = newState(NOW);
 		assert.deepEqual(parseState(JSON.stringify(state)), state);
-		for (const text of ["", "{}", "[]", '{"since":"x"}']) {
+		for (const text of [
+			"",
+			"{}",
+			"[]",
+			'{"since":"x"}',
+			JSON.stringify({ ...newState(NOW), announced: null }),
+			JSON.stringify({ ...newState(NOW), lastCheckAt: "x" }),
+		]) {
 			assert.ok("error" in parseState(text), text);
 		}
 	});
