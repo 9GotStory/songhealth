@@ -370,7 +370,7 @@ Runtime monitoringขั้นต่ำต้องเห็น:
 
 ไม่ Freeze monitoring stack.
 
-**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors และ HTTP 5xx จาก access log ของตนเอง. Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และเป็นผู้ส่ง email. Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
+**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors จาก journal ของตนเอง และ HTTP 5xx จาก access log ของตนเอง. Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และเป็นผู้ส่ง email. Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
 
 ---
 
