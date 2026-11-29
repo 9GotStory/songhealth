@@ -50,6 +50,7 @@ import {
 	readLines,
 	serviceFinding,
 	siteFinding,
+	thrownWhere,
 	type UnitFacts,
 	WATCH_AGENT,
 } from "../../scripts/watch/plan.ts";
@@ -1082,6 +1083,50 @@ describe("the weekly health report (AC6; PO, #462 comment 7221708960, item 3)", 
 			now: at("2026-11-30T01:00:00Z"),
 		});
 		assert.doesNotMatch(body, /\b\d{1,3}(\.\d{1,3}){3}\b|remote_|User-Agent|handled request/);
+	});
+});
+
+describe("what a check that could not finish writes to its journal", () => {
+	const thrown = (make: () => unknown): unknown => {
+		try {
+			make();
+		} catch (error) {
+			return error;
+		}
+		return undefined;
+	};
+
+	it("writes a bug's name and the first three frames of where it was thrown", () => {
+		const where = thrownWhere(thrown(() => (undefined as unknown as () => void)()));
+		assert.match(where, /^\(TypeError\): at /);
+		assert.match(where, /watch\.test\.ts:\d+:\d+/);
+		assert.equal(where.split("; ").length, 3);
+	});
+
+	it("never writes a message, though the message runs over lines and quotes a file's text", () => {
+		const error = thrown(() => JSON.parse("x\nsecret-line")) as Error;
+		assert.match(error.stack ?? "", /secret-line/);
+		const where = thrownWhere(error);
+		assert.match(where, /^\(SyntaxError\): at JSON\.parse/);
+		assert.doesNotMatch(where, /secret-line/);
+		const many = thrownWhere(new Error("first\nsecond\nthird"));
+		assert.doesNotMatch(many, /second|third/);
+	});
+
+	it("writes an error's code in place of its name, and not the path its message names", () => {
+		const error = Object.assign(new Error("EACCES: permission denied, open '/home/x/watch.json'"), {
+			code: "EACCES",
+		});
+		const where = thrownWhere(error);
+		assert.match(where, /^\(EACCES\): at /);
+		assert.doesNotMatch(where, /watch\.json|permission/);
+	});
+
+	it("writes no frame from a stack that does not start with the error's name and message", () => {
+		const error = new Error("as thrown");
+		error.stack = "a stack someone wrote\n    at a frame (file.ts:1:1)";
+		assert.equal(thrownWhere(error), "(Error)");
+		assert.equal(thrownWhere("a string"), "(error)");
 	});
 });
 

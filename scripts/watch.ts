@@ -90,6 +90,7 @@ import {
 	restartsReadFrom,
 	serviceFinding,
 	siteFinding,
+	thrownWhere,
 	type UnitFacts,
 	WATCH_AGENT,
 	type WatchState,
@@ -365,8 +366,9 @@ function send(command: string | undefined, subject: string, body: string): boole
 	}
 	// Its own output goes to this journal. Exit 0 with a broken input pipe (EPIPE) is a refusal too
 	// (CODING_STANDARDS.md "Exposure"). A command that exits 0 without reading its input breaks the
-	// contract's Interface, and the watch cannot tell: on Node 26.13.0 a 4 MiB input gave EPIPE, a
-	// message's 2,600 bytes none in 200 runs (#462 probe 9).
+	// contract's Interface, and the watch cannot tell: a message fits the pipe's capacity (pipe(7)),
+	// and on Node 26.13.0 a 4 MiB input gave EPIPE, a message's 2,600 bytes none in 200 runs (#462
+	// probe 9).
 	const sent = spawnSync(command, [subject], {
 		input: body,
 		env: ENV,
@@ -535,14 +537,6 @@ async function main(argv: readonly string[]): Promise<number> {
 try {
 	process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-	// Its code or name and where it was thrown, never its message, which can quote a file's text
-	// (Node's JSON.parse quotes what it could not read).
-	const thrown = error instanceof Error ? (error as NodeJS.ErrnoException) : undefined;
-	const where = thrown?.stack
-		?.split("\n")
-		.slice(1, 4)
-		.map((frame) => frame.trim());
-	const at = where === undefined || where.length === 0 ? "" : `: ${where.join("; ")}`;
-	say(`the check could not finish (${thrown?.code ?? thrown?.name ?? "error"})${at}`);
+	say(`the check could not finish ${thrownWhere(error)}`);
 	process.exitCode = 3;
 }
