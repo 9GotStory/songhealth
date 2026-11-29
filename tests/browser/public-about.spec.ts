@@ -233,13 +233,13 @@ async function unpublish(collection: Collection, fixture: DraftFixture): Promise
 	expect(result.ok, `unpublish ${fixture.slug}: ${nativeRefusalOf(result)}`).toBe(true);
 }
 
-/** A summary and a body with a heading, as staff write a Basic Page. */
 /** The summary saved on the Basic Page `id`, as the Admin reads it back. */
 async function savedSummary(id: string): Promise<string> {
 	const data = nativeItemOf(await readEntry(admin, "pages", id))?.data as { summary?: string };
 	return String(data?.summary);
 }
 
+/** A summary and a body with a heading, as staff write a Basic Page. */
 function pageContent(label: string) {
 	return {
 		summary: `${SYNTHETIC_FIXTURE_MARK} สรุปหน้า ${label}`,
