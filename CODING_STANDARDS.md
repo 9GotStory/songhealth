@@ -349,6 +349,27 @@ not being written each end in the command's own refusal. In #461 a database cont
 running ended `podman exec` first, and the uncaught `EPIPE` exited 1, the code for "validation
 content remains"; the first review read the success path only.
 
+## Operator commands
+
+A command the Operator approves at its prompt, such as `scripts/deployment.ts`, shows its plan and
+its refusals before it asks. Review reads each against the steps that run after the approval:
+
+- Each line of the plan comes from the function its step runs, on the same inputs. In #463 the plan
+  named the units that changed between the two commits, while the install copies each unit whose
+  installed copy differs from the target commit's, and update 1 installed a unit its plan had not
+  named (`scripts/deployment/plan.ts` `deployChanges` takes `installPlan`'s result).
+- Each precondition that a step after the approval refuses on is refused before the ask. In #463
+  an update of a stopped application asked, and after the yes ran its checksum and its load before
+  its Recovery Set step failed, since the night's run takes no set of an application that is not
+  running (`updateRefusals`; Product Owner, #463 comment 7254662611).
+- A command whose exit status is its answer, such as `systemctl --user is-active`,
+  `podman image exists` or `git diff --quiet`, is read as that answer on every exit, never through
+  a helper that takes a non-zero exit for a failure. In #463 such a helper dropped what `is-active`
+  printed for a stopped unit, and the ending said the application was "unknown"
+  (`scripts/deployment.ts` `activeState`).
+
+Three review rounds of #463's code did not find these; the rehearsal machine did.
+
 ## Documents
 
 The current documents (`docs/website-modernization-docs/current/`) and `docs/design/` each give
@@ -427,6 +448,14 @@ out the inputs' `export` and the read-back's command, which the run's script had
 `production-foundation.md` §5.3 forbids, and the corrected steps left out that the installer
 starts the app.
 
+A procedure the Operator may run on its own, days after the steps before it, such as a rollback or
+a restore, carries its own setup: its `export`s, its `cd` and the environment its command needs.
+Each placeholder names the command or the file its value is read from, and a machine reached
+another way, such as the rehearsal machine's port and key, has that way in the step. In #463's run
+from the runbook alone (AC7), the rollback had none of the update's `export` and `cd`,
+`<deploymentConfigCommit>` named no source, and the copy lacked the rehearsal machine's port and
+key.
+
 A runbook or an evidence page in `docs/operations/` that says how a system behaves names the run
 that showed it: the ticket and its check, such as #457's W8. What no run showed is written as
 untried, with the ticket that will try it. A way of working the Product Owner approved as an
@@ -434,3 +463,11 @@ exception to a ticket's criteria is called that exception, with the decision's c
 the review found three statements wider than their runs: a passkey working across both browsers
 in both directions, a passkey kept after the test profiles are deleted, and the recovery link
 described as adding no way in.
+
+In a record or a runbook, a claim over every run, such as "none", "each" or "all", is read again
+against each run's output once the last run is in, and a claim about what a check reports cites
+the check's rule and measures what that rule reads. In #463 `production-foundation.md` §7.12 and
+the record said no check of the watch fell in an update's stop. The sentence was written before
+AC7's two runs, and it measured from the stop to the readiness, where under §7.11 only a check
+between the stop and the start reports a failure (`scripts/watch/plan.ts` `appReadyFinding`).
+AC7's update then had a check inside its start.
