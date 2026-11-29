@@ -28,7 +28,8 @@ not the Product Owner's acceptance.
   GB; 2, huge pages off then on, with pgbench on a scratch database and the request set; 3, a fixed
   request set through Caddy, which is not a load test; 4, swap assessed from the measured data, with
   no change to the machine. After the report, AC9's answer (#464 comment 7264314652): the rehearsal
-  machine is kept, shut down when not in use ("Open questions").
+  machine is kept, shut down when not in use; and the answers to its two proposals (#464 comment
+  7264677850): a 2 GB swap file, no huge pages reserved ("Open questions").
 - **The rounds:** four, one size at a time. A, 4 vCPU, 13:45:54Z to 14:16:39Z; B, 2 vCPU, 14:17:28Z
   to 14:47:24Z; then a second pair, A2 from 14:48:23Z to 15:19:44Z and B2 from 15:19:44Z to
   15:51:13Z, run because round A had more of the workstation's other work than round B. Each ended
@@ -316,10 +317,10 @@ follows its other work, 2.60 threads while huge pages were off and 0.43 while th
 clients the regression the release notes describe did not show; more clients and more vCPUs were not
 measured.
 
-**(proposal)** Leave the Production host's PostgreSQL as it is, `huge_pages=try` with no pages
-reserved. A reservation takes 150 MiB from the host's other systems at all times, for a gain this
-measurement did not show. #466 records `huge_pages_status`, and the question comes back if the
-host's own figures show the regression. The Product Owner decides; nothing changes until then.
+**Product Owner decision** (#464 comment 7264677850; proposed by this report): leave the Production
+host's PostgreSQL as it is, `huge_pages=try` with no pages reserved. A reservation takes 150 MiB
+from the host's other systems at all times, for a gain this measurement did not show. #466 records
+`huge_pages_status`, and the question comes back if the host's own figures show the regression.
 
 ## Calculated estimates (AC2, AC3)
 
@@ -373,7 +374,7 @@ These are the workstation's threads. A provider's vCPU is taken to be slower or 
   set of 1.0 GB make 17.5 GB with the demo dataset; with sets of 1.5 GB, about 4 GB more for the
   eight sets and 0.5 GB more of media make about 22 GB.
 
-## Swap: a proposal (AC5)
+## Swap (AC5)
 
 What the data says: the machine has no swap and needed none. Memory pressure was 0.00 % in every
 round; its used peak was at most 3,065 MiB of 7,936, its anonymous memory at most 2,428 MiB and
@@ -394,11 +395,12 @@ use for the whole start; swapped, it would make the start slower, by how much wa
 is never counted as memory: a size is right when the host's memory holds Songhealth's peak with the
 other systems' peaks beside it.
 
-**(proposal)** A swap file of 2 GB on the Production host, the low end of the ticket's 2 to 4 GB,
-since nothing measured here needed any; `vm.swappiness` left at Ubuntu's 60. #466 records
-`swapon --show`, and swap in use after the first start or a nightly run is read as memory running
-short, never as room. The host's settings are the host's project (ADR 0009), so the Product Owner
-decides with it; nothing changes until then.
+**Product Owner decision** (#464 comment 7264677850; proposed by this report): a 2 GB swap file
+on the Production host, never counted as memory, the low end of the ticket's 2 to 4 GB, since
+nothing measured here needed any. The report also proposed leaving `vm.swappiness` at Ubuntu's 60.
+#466 records `swapon --show`, and swap in use after the first start or a nightly run is read as
+memory running short, never as room. The host's settings are the host's project (ADR 0009):
+setting the swap is a root step of the Operator's (`production-host-contract.md` §6).
 
 ## Assumptions (AC3)
 
@@ -459,7 +461,7 @@ shortened; §4.7 holds each in full. Row 4 comes from #462's retro, and this tic
 | 4 | The uutils `install` 0.10.0 reads no pipe through `/dev/stdin` | #460's `host.env` line failed (#462 retro) | The scripts copy a temporary file; `lint:shell` refuses the pattern |
 | 5 | AppArmor and `pasta` (Launchpad 2154379) | One denial a stop; the rootless network's teardown completes (#456) | No safeguard changed |
 | 6 | The same denial ends the database's planned stop `failed` | Nine stops of nine (#459) | No safeguard and no unit changed (Product Owner, #459 comment 7213181563); the watch raises no alert for it after a planned stop (#462) |
-| 7 | PostgreSQL under Linux 7.0: the release notes' regression without huge pages | `huge_pages` `try`, status `off` (#456); measured both ways here ("PostgreSQL and huge pages") | No difference the rounds could separate; nothing changed, and a proposal goes to the Product Owner |
+| 7 | PostgreSQL under Linux 7.0: the release notes' regression without huge pages | `huge_pages` `try`, status `off` (#456); measured both ways here ("PostgreSQL and huge pages") | No difference the rounds could separate; nothing changed, and the Product Owner keeps it so (#464 comment 7264677850) |
 | 8 | `sudo` is sudo-rs | The Deployment account is refused | Nothing changed |
 
 The rounds ran kernel `7.0.0-44-generic`, systemd `259.9-0ubuntu0.1`, crun `1.21-1ubuntu3`, conmon
@@ -472,19 +474,21 @@ projects' own repositories, so they say nothing about Ubuntu's; the host's are t
 From this report:
 
 1. The Production host's size and provider. This report informs the choice and approves neither.
-2. Swap on the Production host: the proposal in "Swap: a proposal", which the host's project would
-   carry out.
-3. Huge pages on the Production host: the proposal in "PostgreSQL and huge pages".
-Answered since the report (AC9): the rehearsal machine is kept, and shut down when not in use
+
+Answered since the report: swap on the Production host, a 2 GB swap file ("Swap"), and huge
+pages, none reserved ("PostgreSQL and huge pages"), both as proposed (Product Owner, #464 comment
+7264677850).
+
+And AC9: the rehearsal machine is kept, and shut down when not in use
 (Product Owner, #464 comment 7264314652). The six-monthly restore rehearsal runs on the Production
 host (#461 comment 7217954182 item 3), so the report had recommended removing the machine once #469
 had passed there. Instead it stays. After Feature 016 the Product Owner will review whether it
 serves as a staging environment; until then it is not adapted for that.
 `scripts/rehearsal/vm.sh remove` is not run, so the workstation keeps its copy of the test
-authority's certificate with the machine. The Windows computer's hosts-file entries and its trust of the test authority are still
-removed at `windows-client-runbook.md` §6 step 1 (`.\client.ps1 -Action RemoveRehearsal`), before
-#466's hosts entry for the same name; `.\client.ps1 -Action AddRehearsal` (§3) puts them back if
-the machine is used from Windows again.
+authority's certificate with the machine. The Windows computer's hosts-file entries and its trust
+of the test authority are still removed at `windows-client-runbook.md` §6 step 1
+(`.\client.ps1 -Action RemoveRehearsal`), before #466's hosts entry for the same name;
+`.\client.ps1 -Action AddRehearsal` (§3) puts them back if the machine is used from Windows again.
 
 Still open from spec #450 "Open questions", and not changed by this ticket: the Ministry's procedure
 and lead time for the DNS record; the real certificate, key and CA bundle, and their expiry; what
@@ -502,7 +506,8 @@ What this report changes in how they measure:
   model, its vCPU count and the steal over the first start, which a shared host shows and the
   workstation barely did. Record `swapon --show`, `vm.overcommit_memory`, `vm.swappiness`,
   `vm.nr_hugepages` and PostgreSQL's `huge_pages_status`, against the Product Owner's answers to
-  this report's two proposals. Record the Deployment account's limits as the host sets them
+  this report's two proposals (a 2 GB swap file, no huge pages reserved; #464 comment
+  7264677850). Record the Deployment account's limits as the host sets them
   (`production-host-contract.md` §6), read as this report read the rehearsal machine's: Node's heap
   limit follows a cgroup's memory limit when it is below the machine's memory.
 - **#467** (its AC4: "The startup time, the stop time and the peak memory on the host are
