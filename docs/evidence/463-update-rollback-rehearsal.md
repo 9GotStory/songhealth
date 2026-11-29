@@ -31,9 +31,9 @@ section changed afterwards where the run showed otherwise ("What the run changed
   attached.
 - **The transcript:**
   [`463-update-rollback-rehearsal-transcript.txt`](463-update-rollback-rehearsal-transcript.txt)
-  holds each command's whole output as it ran, in 37 parts (SHA-256 `52713820…ea6e`). The mail
-  sink's lists keep only the messages from 09:15Z on. The part `downtime` is computed from the runs'
-  own lines. It holds no secret value, token or key, and no address but the machine's loopback.
+  holds each command's whole output as it ran, in 38 parts (SHA-256 `82f7d5c9…690f`). The mail
+  sink's lists keep only the messages from 09:15Z on. The parts `downtime` and `stop-to-start` are
+  computed from the runs' own lines. It holds no secret value, token or key, and no address but the machine's loopback.
 
 ## The updates and the rollbacks (AC1, AC3, AC4)
 
@@ -51,7 +51,10 @@ site was also down for the set's own stop, which the night's run by hand makes (
 | 7 | AC7: rollback, the image alone (`ac7-rollback`) | rc.3 → rc.2; exit 0 | 23.8 s |
 | 8 | AC7: update rc.3 over rc.2 (`ac7-update`) | set `2026-11-29T105700Z`; exit 0 | 34.4 s |
 
-Every update ran in the order of a Release: the approval, the archive's checksum, the image's
+Every update ran in the order of a Release. First the Release's folder and a bundle moved to the
+machine, and `sha256sum -c` read OK there (parts `copy-rc2`, `copy-rc3`, `ac7-copy-rc3`). Then the
+bundle went into the two checkouts (`checkouts-rc2`, `record-after-update-1-and-checkouts-rc3`,
+`ac7-checkouts-rc3`). Then the command ran: the approval, the archive's checksum, the image's
 digest, the Recovery Set, the stop, the checkout, the units, the start with its gate, readiness,
 the site through the proxy, and the images. Each step printed its time (parts `update-*`).
 
@@ -72,7 +75,7 @@ application was active (parts `state-after-drill-1`, `drill-*`).
 | 1 | `no` typed at the rollback's question | "approve FAILED: not approved: nothing was changed" |
 | 2 | a copy of rc.2's archive with one byte added | after `yes`, at the checksum: "the archive's SHA-256 is 53d6b7d9…294a, not the record's 5988fa3d…5c79: the copy differs; the archive holds 861606913 bytes, not the record's 861606912" |
 | 3 | rc.2's record with rc.3's digest | before asking: "REFUSED: the unit at cc52b64 pins …rc.2@sha256:7137fd8d…, not the record's …rc.2@sha256:0cbe0a6e…" |
-| 4 | the application stopped | after `yes`, at the set: "set FAILED: no pre-update Recovery Set: the night's run by hand was refused (the application is not running (inactive) …)". Since then it refuses before asking ("What the run changed") |
+| 4 | the application stopped | after `yes`, at the set: "set FAILED: no pre-update Recovery Set: the night's run by hand was refused (the application is not running (inactive) …)". The night's unit was left `failed`, then reset by hand (`systemctl --user reset-failed`), and the refusal mailed "no Recovery Set tonight". Since then the update refuses before asking ("What the run changed") |
 | 5 | the night's lock held by a live process after the plan showed | after `yes`: "approve FAILED: the nightly Recovery Set is running: an update never overlaps it" |
 
 Drill 3 stopped at the pin check, which comes before the load. So the load's own check of the digest
@@ -96,15 +99,25 @@ A rollback removes no image, so both stayed through runs 3, 5 and 7.
 
 ## The watch during the runs
 
-The mail sink held one message from 09:15Z to the end of the drills: drill 4's "Songhealth: no
-Recovery Set tonight" (part `mail-list`). The watch sent none during the updates:
+From 09:15Z to the end of the drills, the mail sink held one message: drill 4's "Songhealth: no
+Recovery Set tonight" (part `mail-list`). The watch announces the application's readiness failing
+only from a check between the stop and the start. During the set it leaves readiness unjudged, and
+during the start it counts the application as starting (§7.11). That gap lasted 0.7 to 1.7 s, and
+41.6 s for the rollback with data (part `stop-to-start`). No check fell in one:
 - three checks fell in the night's run by hand, and each read "10 ok, 0 failing, 2 not judged
   (app-ready, night)" (part `watch-journal`);
-- no check fell in an update's own stop.
+- the check at 10:58:02Z fell in AC7's update's start (10:57:49Z to 10:58:22Z). It read "12 ok, 0
+  failing", and it sent "Songhealth: ok again: the night's Recovery Set" after the set the update
+  had taken at 10:57:00Z (parts `state-after-ac7`, `mail-list-2`).
 
-After the last run (part `mail-list-2`), the watch sent "Songhealth: ok again: the night's Recovery
-Set", then read "12 ok, 0 failing". No automatic-restart message came. §7.12 now says the watch may
-announce a stop, not that it does.
+No automatic-restart message came. §7.12 now says when the watch announces a stop.
+
+## When the harness runs again (AC6)
+
+§7.12 "When the lifecycle harness must run again" holds the rule the Product Owner set (#463
+comments 7252463337 and 7252743546): every Release runs the T016 harness again on the rehearsal
+machine, except one that changes only what the site shows. It is the runbook's sentence, and this
+run did not exercise it.
 
 ## AC7: from the runbook
 
@@ -122,7 +135,8 @@ Three places where the text alone would not have carried a reader. §7.12 now co
 1. On the rehearsal machine, `<account>@<host>` is the loopback forward of `vm.sh`, with its key,
    port and known hosts. §7.12 did not name them.
 2. "The rollback, from the same checkout" gave only the `node` lines. Its `export XDG_RUNTIME_DIR`
-   and `cd` were in the update's block.
+   and `cd` were in the update's block, and `NODE_EXTRA_CA_CERTS` in the update's sentence for the
+   rehearsal machine.
 3. `<deploymentConfigCommit>` is read from the Release's `record.json`, and §7.12 did not say so.
 
 ## What the run changed
@@ -140,8 +154,8 @@ untried on a host until the next update.
 - **The ending's state.** With the application stopped, the ending read "the application is
   unknown". `systemctl --user is-active` exits non-zero for a unit that is not active, and its
   output is now read whatever the exit.
-- **§7.12:** the watch's sentence; the rehearsal machine's way in; the rollback's block; where
-  `<deploymentConfigCommit>` comes from.
+- **§7.12:** when the watch announces a stop; the rehearsal machine's way in; the rollback's block;
+  where `<deploymentConfigCommit>` comes from.
 
 Notes left as they are, all cosmetic:
 - the first `git clone` of a bundle prints git's hint on the default branch (§7.12 now says it is

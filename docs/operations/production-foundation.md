@@ -1544,19 +1544,13 @@ the Operator's approval**, given for that version before its archive moves (spec
 typed as `yes` once the command has shown what it will do. A version, a cut or a pin is not that
 approval (§7.7).
 
-**Run on the rehearsal machine** (#463, 2026-11-29), as this section wrote it: five updates
-(1.0.0-rc.2 over rc.1, then rc.3 over rc.2 four times), three rollbacks (one of them with data),
-and five drills that each stopped with exit 1 and nothing changed. The record is
+**Run on the rehearsal machine** (#463, 2026-11-29): five updates (1.0.0-rc.2 over rc.1, then
+rc.3 over rc.2 four times), three rollbacks (one of them with data), and five drills. Each drill
+ended with exit 1, and the unit, the checkout and the record as before. The record is
 [`docs/evidence/463-update-rollback-rehearsal.md`](../evidence/463-update-rollback-rehearsal.md).
-The run changed this section where it showed otherwise:
-- the plan names each unit the install will copy;
-- an update refuses while the application is not running;
-- the watch's announcement during a stop is not certain;
-- the rehearsal machine's way in for the copy;
-- the rollback's block holds its `export` and `cd`.
-
-The first two change the command. They are tested with node:test, and untried on a host until the
-next update.
+Two rules below are newer than that run: the plan's list of the units the install will copy, and
+the refusal while the application is not running. node:test holds them. Untried on a host: no
+ticket yet runs an update after #463.
 
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
@@ -1564,9 +1558,11 @@ neither overlaps the night's set (§7.9). The site stops twice during an update:
 update takes by hand (about a minute on the rehearsal machine, §7.9), and from the update's stop
 until its start ends (§4.7 measures the start). The proxy shows its notice meanwhile (§10), and
 the watch announces the application's readiness failing and then "ok again" only when one of its
-five-minute checks falls in a stop (§7.11). On the rehearsal machine none did: a check during the
-night's run by hand leaves readiness unjudged, and an update's own stop lasted 34 to 59 s (#463).
-Announce the window first.
+five-minute checks falls between the stop and the start. Its readiness is not judged during the
+set, and it counts as starting during the start (§7.11). On the rehearsal machine, that gap lasted
+0.7 to 1.7 s for an update or a rollback of the image alone. For the rollback with data, whose
+restore runs in it, it lasted 41.6 s. No check fell in one (#463's record, parts `stop-to-start`
+and `watch-journal`). Announce the window first.
 
 **Before an update.**
 
