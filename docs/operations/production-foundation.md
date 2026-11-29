@@ -1544,21 +1544,25 @@ the Operator's approval**, given for that version before its archive moves (spec
 typed as `yes` once the command has shown what it will do. A version, a cut or a pin is not that
 approval (§7.7).
 
-**Untried as written.** This section was written before its run. #463's exercise on the rehearsal
-machine runs every step below: 1.0.0-rc.2 over rc.1, rc.3 over rc.2, both rollbacks and the
-refusals. Its record, `docs/evidence/463-update-rollback-rehearsal.md`, replaces this paragraph
-with what it showed. So far only refusals have run, on the rehearsal machine (#463 probes 2 and 5):
-- a rollback with no record of a deployment;
-- an update to the version the unit already pins;
-- a folder without a `record.json`.
+**Run on the rehearsal machine** (#463, 2026-11-29): five updates (1.0.0-rc.2 over rc.1, then
+rc.3 over rc.2 four times), three rollbacks (one of them with data), and five drills. Each drill
+ended with exit 1, and the unit, the checkout and the record as before. The record is
+[`docs/evidence/463-update-rollback-rehearsal.md`](../evidence/463-update-rollback-rehearsal.md).
+Two rules below are newer than that run: the plan's list of the units the install will copy, and
+the refusal while the application is not running. node:test holds them. Untried on a host: no
+ticket yet runs an update after #463.
 
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
 neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
 update takes by hand (about a minute on the rehearsal machine, §7.9), and from the update's stop
 until its start ends (§4.7 measures the start). The proxy shows its notice meanwhile (§10), and
-the watch announces the application's readiness failing and then "ok again" (§7.11). Announce the
-window first.
+the watch announces the application's readiness failing and then "ok again" only when one of its
+five-minute checks falls between the stop and the start. Its readiness is not judged during the
+set, and it counts as starting during the start (§7.11). On the rehearsal machine, that gap lasted
+0.7 to 1.7 s for an update or a rollback of the image alone. For the rollback with data, whose
+restore runs in it, it lasted 41.6 s. No check fell in one (#463's record, parts `stop-to-start`
+and `watch-journal`). Announce the window first.
 
 **Before an update.**
 
@@ -1576,6 +1580,11 @@ window first.
    scp -r <releases>/<version> <account>@<host>:releases/
    scp songhealth-<version>.bundle <account>@<host>:
    ```
+
+   On the rehearsal machine, `<account>@<host>` is `songhealth@127.0.0.1` through the forward of
+   `scripts/rehearsal/vm.sh`, with its key and its known hosts. Add
+   `-i ~/.local/state/songhealth-rehearsal/deploy-key -o UserKnownHostsFile=~/.local/share/songhealth/rehearsal-vm/known_hosts`
+   to each command, with `-p 2222` for `ssh` and `-P 2222` for `scp` (#463).
 4. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
    the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
    the command runs from, moved to the record's commit. It is a checkout of its own because a
@@ -1589,6 +1598,10 @@ window first.
    git -C ~/songhealth-deployment fetch "$bundle" <branch>      # later
    git -C ~/songhealth-deployment checkout --detach <deploymentConfigCommit>
    ```
+
+   `<deploymentConfigCommit>` is the record's
+   (`grep deploymentConfigCommit ~/releases/<version>/record.json`). The first clone prints git's
+   hint on the default branch's name, which the detached checkout makes moot.
 
 **The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
 `~/.local/bin/node`, §4.7 step 2):
@@ -1611,12 +1624,17 @@ watch's does there (§7.11).
 - a commit whose application unit does not pin the record's image;
 - a `~/songhealth-checkout` with uncommitted changes, or without the commit;
 - the night's run running, or less than 30 minutes away (asked again once the `yes` is typed);
+- the application not running: the update's first step that changes anything is a Recovery Set,
+  which the night's run takes of a running application only (§7.9). Start it, or roll back when
+  its start fails ("When a start fails" below);
 - a last update or rollback that did not end well (finish it with a rollback first), or a record of
   the deployment it cannot read.
 
 Then it shows:
 - what runs now and what will run, each by its image and the checkout's commit;
-- each unit and the site file that changes between the two commits;
+- each unit the install will copy, whose installed copy differs from the target commit's, and each
+  timer's unit that stays uninstalled;
+- the site file, when it changes between the two commits;
 - each image it will remove afterwards;
 - the stop.
 
@@ -1684,9 +1702,12 @@ It exits:
 - the set taken before the update;
 - the migrations the update's start applied.
 
-**The rollback**, from the same checkout:
+**The rollback**, as the account, from the same checkout, with `NODE_EXTRA_CA_CERTS` before
+`~/.local/bin/node` on the rehearsal machine as above:
 
 ```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd ~/songhealth-deployment
 ~/.local/bin/node scripts/deployment.ts rollback             # the previous image alone
 ~/.local/bin/node scripts/deployment.ts rollback --restore   # and the update's set restored
 ```
@@ -1716,7 +1737,9 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 Before it asks, it shows:
 - what runs now and what will run;
 - the set it restores, when it is given `--restore`;
-- each unit and the site file that changes between the two commits;
+- each unit the install will copy, whose installed copy differs from the target commit's, and each
+  timer's unit that stays uninstalled;
+- the site file, when it changes between the two commits;
 - the stop.
 
 Its steps are approve, stop, checkout (back to the commit the update moved it from), install,

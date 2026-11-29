@@ -165,6 +165,8 @@ export interface UpdateFacts {
 	checkout: CheckoutFacts;
 	/** Whether the nightly Recovery Set's service runs, or another run holds its lock. */
 	nightRunning: boolean;
+	/** The application unit's state, as `systemctl --user is-active` prints it, or "unknown". */
+	appState: string;
 	now: Date;
 	/** The deployment's record: "none" before its first update on this host. */
 	state: StateRead;
@@ -199,6 +201,12 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	}
 	const night = nightRefusal(facts.now, facts.nightRunning, "update");
 	if (night !== undefined) refusals.push(night);
+	// Refused before asking, as the set step would fail after the checksum and the load (Product
+	// Owner, #463 comment 7254662611).
+	if (facts.appState !== "active")
+		refusals.push(
+			`the application is not running (${facts.appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9); start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`,
+		);
 	const { state } = facts;
 	if (typeof state === "object" && "error" in state) refusals.push(stateError(state));
 	else if (state !== "none" && state.status !== "done") {
@@ -374,22 +382,36 @@ export function installPlan(files: readonly UnitFile[]): {
 }
 
 /**
- * What changes between the running checkout's commit and the commit the deployment moves it to,
- * for the plan shown before the approval (`git diff --name-only` under `deploy/`): the units it
- * installs, and the site file, which is root's (production-host-contract.md item 1).
+ * What the deployment changes, for the plan shown before the approval: each unit the install will
+ * copy, the units of the target commit against their installed copies (`installPlan`), which a
+ * diff between the two commits can miss (#463 update 1: a unit installed from an earlier commit);
+ * each timer's unit that stays uninstalled; and the site file, when it changes between the two
+ * commits (`git diff --name-only` under `deploy/`), which is root's (production-host-contract.md
+ * item 1).
  */
-export function deployChanges(paths: readonly string[]): string[] {
-	const lines = [...paths].sort().flatMap((path) => {
-		if (path.startsWith("deploy/caddy/"))
-			return [
+export function deployChanges(input: {
+	diff: readonly string[];
+	install: ReturnType<typeof installPlan>;
+}): string[] {
+	const site = input.diff
+		.filter((path) => path.startsWith("deploy/caddy/"))
+		.map(
+			(path) =>
 				`${path} changes: the site file is the Operator's, installed as root (production-foundation.md §4.7 step 1), not by this deployment`,
-			];
-		if (path.startsWith("deploy/quadlet/")) return [`${path} changes: this deployment installs it`];
-		if (path.startsWith("deploy/systemd/"))
-			return [`${path} changes: this deployment installs it where it is installed`];
-		return [];
-	});
-	return lines.length > 0 ? lines : ["no unit and no site file changes between the two commits"];
+		);
+	const lines = [
+		...site,
+		...input.install.copy.map(
+			(path) => `${path} differs from its installed copy: this deployment installs it`,
+		),
+		...input.install.notInstalled.map(
+			(path) =>
+				`${path} is not installed here, and stays so: installing it is its own section's step`,
+		),
+	];
+	return lines.length > 0
+		? lines
+		: ["no unit differs from its installed copy, and the site file does not change"];
 }
 
 /** The startup gate's last verdict (tests/operations/verify-startup.sh). */

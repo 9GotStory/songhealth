@@ -192,10 +192,22 @@ function head(): string | undefined {
 	return "error" in read ? undefined : read.stdout.trim();
 }
 
+/**
+ * A user unit's state as `systemctl --user is-active` prints it, whatever its exit, which is not 0
+ * for a unit that is not active (systemctl(1)); "unknown" when it printed none.
+ */
+function activeState(unit: string): string {
+	const result = spawnSync("systemctl", ["--user", "is-active", unit], {
+		encoding: "utf8",
+		env: ENV,
+		stdio: ["ignore", "pipe", "ignore"],
+	});
+	return String(result.stdout ?? "").trim() || "unknown";
+}
+
 /** Whether the nightly Recovery Set runs: its service, or a live process holding its lock. */
 function nightRunning(): boolean {
-	const state = run("systemctl", ["--user", "is-active", NIGHT_SERVICE]);
-	const active = "stdout" in state ? state.stdout.trim() : "";
+	const active = activeState(NIGHT_SERVICE);
 	if (["active", "activating", "deactivating", "reloading"].includes(active)) return true;
 	const pid = Number(readText(NIGHT.lock));
 	if (!Number.isSafeInteger(pid) || pid <= 0) return false;
@@ -264,16 +276,20 @@ function imagesBytes(): number | undefined {
 	}
 }
 
-/** The plan's lines for what changes under deploy/ between the checkout's two commits. */
+/**
+ * The plan's lines for what the deployment changes: the units of the target commit against their
+ * installed copies, and the site file between the checkout's two commits.
+ */
 function sayChanges(from: string, to: string): void {
+	const unread = (error: string) =>
+		say(`what changes at ${to.slice(0, 7)} could not be read (${error})`);
 	const diff = git("diff", "--name-only", from, to, "--", "deploy");
-	if ("error" in diff) {
-		say(
-			`the changes between ${from.slice(0, 7)} and ${to.slice(0, 7)} could not be read (${diff.error})`,
-		);
-		return;
-	}
-	for (const line of deployChanges(diff.stdout.split("\n").filter(Boolean))) say(line);
+	if ("error" in diff) return unread(diff.error);
+	const files = unitFiles(to);
+	if ("error" in files) return unread(files.error);
+	const install = installPlan(files);
+	for (const line of deployChanges({ diff: diff.stdout.split("\n").filter(Boolean), install }))
+		say(line);
 }
 
 /** Where a unit of the checkout is installed: Quadlet's folder (§4.1) or the user manager's. */
@@ -281,21 +297,28 @@ function installedPath(path: string): string {
 	return join(path.startsWith("deploy/quadlet/") ? QUADLET_DIR : SYSTEMD_DIR, basename(path));
 }
 
-/** The units the checkout holds, beside their installed copies. */
-function unitFiles(): UnitFile[] | { error: string } {
-	const listed = git("ls-files", "deploy/quadlet", "deploy/systemd");
+/**
+ * The units the checkout holds, beside their installed copies: in its working tree, or at a commit
+ * it holds, which the plan reads before the checkout moves.
+ */
+function unitFiles(commit?: string): UnitFile[] | { error: string } {
+	const listed =
+		commit === undefined
+			? git("ls-files", "deploy/quadlet", "deploy/systemd")
+			: git("ls-tree", "-r", "--name-only", commit, "--", "deploy/quadlet", "deploy/systemd");
 	if ("error" in listed) return listed;
-	return listed.stdout
-		.split("\n")
-		.filter((path) => path !== "")
-		.map((path) => {
-			return {
-				path,
-				kind: path.startsWith("deploy/quadlet/") ? "quadlet" : "systemd",
-				source: readFileSync(join(CHECKOUT, path), "utf8"),
-				installed: readText(installedPath(path)),
-			};
+	const files: UnitFile[] = [];
+	for (const path of listed.stdout.split("\n").filter((name) => name !== "")) {
+		const shown = commit === undefined ? undefined : git("show", `${commit}:${path}`);
+		if (shown !== undefined && "error" in shown) return shown;
+		files.push({
+			path,
+			kind: path.startsWith("deploy/quadlet/") ? "quadlet" : "systemd",
+			source: shown?.stdout ?? readFileSync(join(CHECKOUT, path), "utf8"),
+			installed: readText(installedPath(path)),
 		});
+	}
+	return files;
 }
 
 async function fileSha256(path: string): Promise<string> {
@@ -421,8 +444,7 @@ function approval(question: string, action: "update" | "rollback"): string | und
 
 function ending(done: readonly Done[], what: string): number {
 	const status = exitStatus(done);
-	const appState = run("systemctl", ["--user", "is-active", APP_SERVICE]);
-	const app = "stdout" in appState ? appState.stdout.trim() : "unknown";
+	const app = activeState(APP_SERVICE);
 	if (status === 0) say(`done: ${what}; the application is ${app}`);
 	else if (status === 1)
 		say(
@@ -487,6 +509,7 @@ async function update(folder: string): Promise<number> {
 					: pinnedOf(targetUnit.stdout),
 		checkout,
 		nightRunning: nightRunning(),
+		appState: activeState(APP_SERVICE),
 		now: began,
 		state: readState(),
 	});

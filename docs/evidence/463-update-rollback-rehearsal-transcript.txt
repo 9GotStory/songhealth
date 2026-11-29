@@ -1,0 +1,668 @@
+# #463: an update and a rollback, rehearsed on the rehearsal machine, 2026-11-29. Each part
+# is one command's whole output, captured as it ran, but the mail sink's lists, which keep
+# the messages from 09:15Z on, without their Subject's carriage return. The parts downtime
+# and stop-to-start are computed from the runs' own lines. No part holds a secret, token,
+# key, or an address but the machine's loopback.
+
+########## vm-state-before
+2026-11-29T09:15:13Z
+checkout: 9408599c6
+Image=localhost/songhealth-app:1.0.0-rc.1@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7
+localhost/songhealth-app:1.0.0-rc.1 sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7 862 MB
+1.0.0-rc.1
+ls: cannot access '/home/songhealth/songhealth-deployment': No such file or directory
+ls: cannot access '/home/songhealth/.local/state/songhealth/deployment.json': No such file or directory
+sets: 7, newest 2026-11-29T043957Z
+active
+active
+Sun 2026-11-29 16:18:00 +07 2min 46s -                                 - songhealth-watch.timer                                             
+Mon 2026-11-30 03:00:00 +07      10h -                                 - songhealth-recovery-set.timer                                      
+  24G /
+/home/songhealth/t016-b56cbac.bundle
+/home/songhealth/w462.bundle
+
+########## copy-rc2
+copy: 2026-11-29T09:16:39Z: 1.0.0-rc.2, 016-production-ready at 1d7ffbc
+-rw-r--r-- 1 songhealth songhealth 7691290 Nov 29 16:16 /home/songhealth/songhealth-1.0.0-rc.2.bundle
+
+/home/songhealth/releases/1.0.0-rc.2:
+total 841428
+-rw-r--r-- 1 songhealth songhealth       509 Nov 29 16:16 record.json
+-rw-r--r-- 1 songhealth songhealth 861606912 Nov 29 16:16 songhealth-app-1.0.0-rc.2.oci.tar
+-rw-r--r-- 1 songhealth songhealth       100 Nov 29 16:16 songhealth-app-1.0.0-rc.2.oci.tar.sha256
+songhealth-app-1.0.0-rc.2.oci.tar: OK
+copy: 2026-11-29T09:16:57Z: done
+
+########## copy-rc3
+copy: 2026-11-29T09:16:57Z: 1.0.0-rc.3, 016-production-ready at 1d7ffbc
+-rw-r--r-- 1 songhealth songhealth 7681218 Nov 29 16:17 /home/songhealth/songhealth-1.0.0-rc.3.bundle
+
+/home/songhealth/releases/1.0.0-rc.3:
+total 841428
+-rw-r--r-- 1 songhealth songhealth       509 Nov 29 16:17 record.json
+-rw-r--r-- 1 songhealth songhealth 861606400 Nov 29 16:17 songhealth-app-1.0.0-rc.3.oci.tar
+-rw-r--r-- 1 songhealth songhealth       100 Nov 29 16:17 songhealth-app-1.0.0-rc.3.oci.tar.sha256
+songhealth-app-1.0.0-rc.3.oci.tar: OK
+copy: 2026-11-29T09:17:13Z: done
+
+########## checkouts-rc2
+2026-11-29T09:17:23Z
+From /home/songhealth/songhealth-1.0.0-rc.2.bundle
+ * branch                016-production-ready -> FETCH_HEAD
+Cloning into '/home/songhealth/songhealth-deployment'...
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+HEAD is now at cc52b64 deploy(release): pin 1.0.0-rc.2 in the application unit (#463)
+deployment checkout: cc52b64, status: 0 changes
+checkout: 9408599c6, holds cc52b64: commit
+
+########## update-1-rc2
+run-deploy: 2026-11-29T09:17:35Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/releases/1.0.0-rc.2
+deployment: update from localhost/songhealth-app:1.0.0-rc.1@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7, the checkout at 9408599,
+deployment:         to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:17:37.848Z
+deployment: deploy 1.0.0-rc.2 over 1.0.0-rc.1? [type yes]: answer: 2026-11-29T09:17:53Z: typed "yes"
+deployment: checksum: 2026-11-29T09:17:53.191Z
+deployment: songhealth-app-1.0.0-rc.2.oci.tar: OK, the record's SHA-256 and size
+deployment: load: 2026-11-29T09:17:57.053Z
+deployment: localhost/songhealth-app:1.0.0-rc.2 reads sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the record's digest
+deployment: set: 2026-11-29T09:18:24.482Z
+deployment: the night's run by hand (systemctl --user start songhealth-recovery-set.service); its lines are in its journal
+deployment: the Recovery Set before the update: /home/songhealth/recovery-sets/2026-11-29T091824Z
+deployment: stop: 2026-11-29T09:19:28.463Z
+deployment: checkout: 2026-11-29T09:19:29.066Z
+deployment: the checkout is at cc52b64
+deployment: install: 2026-11-29T09:19:29.138Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: installed deploy/quadlet/songhealth-db.container as /home/songhealth/.config/containers/systemd/songhealth-db.container
+deployment: start: 2026-11-29T09:19:29.378Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T09:20:27.068Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T09:20:27.868Z
+deployment: the site through the proxy answers 200
+deployment: images: 2026-11-29T09:20:28.040Z
+deployment: kept localhost/songhealth-app:1.0.0-rc.1: 861599524 bytes
+deployment: kept localhost/songhealth-app:1.0.0-rc.2: 861600549 bytes
+deployment: the host's images take 1935997018 bytes (podman system df)
+deployment: done: 1.0.0-rc.2 runs; the application is active
+run-deploy: 2026-11-29T09:20:28Z: update-1-rc2 exit 0
+
+########## db-unit-after-update-1
+ActiveEnterTimestamp=Sun 2026-11-29 16:14:16 +07
+NeedDaemonReload=no
+● songhealth-db.service - Songhealth PostgreSQL 18.6 database (private application network only)
+     Loaded: loaded (/home/songhealth/.config/containers/systemd/songhealth-db.container; generated)
+     Active: active (running) since Sun 2026-11-29 16:14:16 +07; 6min ago
+cc52b64f0
+9408599c6: 9283a73cef4d
+08e4880: 9283a73cef4d
+installed now: 9283a73cef4d
+
+########## record-after-update-1-and-checkouts-rc3
+{
+	"time": "2026-11-29T09:17:37.376Z",
+	"action": "update",
+	"status": "done",
+	"current": {
+		"version": "1.0.0-rc.2",
+		"image": "localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109",
+		"checkout": "cc52b64f018ac6ff3ab3c6a5534e63ffa39298d6"
+	},
+	"previous": {
+		"version": "1.0.0-rc.1",
+		"image": "localhost/songhealth-app:1.0.0-rc.1@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7",
+		"checkout": "9408599c6929ca446112b81a89f707e2fa429966"
+	},
+	"preUpdateSet": "2026-11-29T091824Z",
+	"migrationsApplied": 0
+}
+
+2026-11-29T09:21:30Z
+From /home/songhealth/songhealth-1.0.0-rc.3.bundle
+ * branch                016-production-ready -> FETCH_HEAD
+From /home/songhealth/songhealth-1.0.0-rc.3.bundle
+ * branch            016-production-ready -> FETCH_HEAD
+Previous HEAD position was cc52b64 deploy(release): pin 1.0.0-rc.2 in the application unit (#463)
+HEAD is now at cf2957c deploy(release): pin 1.0.0-rc.3 in the application unit (#463)
+deployment checkout: cf2957c, 0 changes; checkout: cc52b64f0, 0 changes
+
+########## update-2-rc3
+run-deploy: 2026-11-29T09:21:52Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/releases/1.0.0-rc.3
+deployment: update from localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64,
+deployment:         to localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the checkout at cf2957c
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: after the update the image localhost/songhealth-app@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7 is removed by its digest
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:21:53.385Z
+deployment: deploy 1.0.0-rc.3 over 1.0.0-rc.2? [type yes]: answer: 2026-11-29T09:22:03Z: typed "yes"
+deployment: checksum: 2026-11-29T09:22:03.617Z
+deployment: songhealth-app-1.0.0-rc.3.oci.tar: OK, the record's SHA-256 and size
+deployment: load: 2026-11-29T09:22:10.045Z
+deployment: localhost/songhealth-app:1.0.0-rc.3 reads sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the record's digest
+deployment: set: 2026-11-29T09:22:35.421Z
+deployment: the night's run by hand (systemctl --user start songhealth-recovery-set.service); its lines are in its journal
+deployment: the Recovery Set before the update: /home/songhealth/recovery-sets/2026-11-29T092235Z
+deployment: stop: 2026-11-29T09:24:03.716Z
+deployment: checkout: 2026-11-29T09:24:04.656Z
+deployment: the checkout is at cf2957c
+deployment: install: 2026-11-29T09:24:04.749Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: start: 2026-11-29T09:24:05.001Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T09:25:01.391Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T09:25:02.371Z
+deployment: the site through the proxy answers 200
+deployment: images: 2026-11-29T09:25:02.619Z
+Untagged: localhost/songhealth-app:1.0.0-rc.1
+Deleted: f67c91163808dbc1d3da98e6475a8cf619c16cf128b436c9725ca4b97b7a2b42
+deployment: removed localhost/songhealth-app@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7
+deployment: kept localhost/songhealth-app:1.0.0-rc.2: 861600549 bytes
+deployment: kept localhost/songhealth-app:1.0.0-rc.3: 861600031 bytes
+deployment: the host's images take 1935997525 bytes (podman system df)
+deployment: done: 1.0.0-rc.3 runs; the application is active
+run-deploy: 2026-11-29T09:25:11Z: update-2-rc3 exit 0
+
+########## state-after-update-2
+localhost/songhealth-app:1.0.0-rc.3 sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+localhost/songhealth-app:1.0.0-rc.2 sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109
+rc.1 exists exit 1
+{
+	"time": "2026-11-29T09:21:53.270Z",
+	"action": "update",
+	"status": "done",
+	"current": {
+		"version": "1.0.0-rc.3",
+		"image": "localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6",
+		"checkout": "cf2957c3a3542ff68d1b68a3ae30aa6aa48a695c"
+	},
+	"previous": {
+		"version": "1.0.0-rc.2",
+		"image": "localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109",
+		"checkout": "cc52b64f018ac6ff3ab3c6a5534e63ffa39298d6"
+	},
+	"preUpdateSet": "2026-11-29T092235Z",
+	"migrationsApplied": 0
+}
+
+########## rollback-1-image
+run-deploy: 2026-11-29T09:25:33Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts rollback
+deployment: rollback from localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+deployment:           to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:25:34.953Z
+deployment: roll back to 1.0.0-rc.2? [type yes]: answer: 2026-11-29T09:25:43Z: typed "yes"
+deployment: stop: 2026-11-29T09:25:43.588Z
+deployment: checkout: 2026-11-29T09:25:44.564Z
+deployment: the checkout is at cc52b64
+deployment: install: 2026-11-29T09:25:44.601Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: start: 2026-11-29T09:25:44.943Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T09:26:30.911Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T09:26:31.708Z
+deployment: the site through the proxy answers 200
+deployment: done: 1.0.0-rc.2 runs again; the application is active
+run-deploy: 2026-11-29T09:26:31Z: rollback-1-image exit 0
+
+########## state-after-rollback-1
+{
+	"time": "2026-11-29T09:25:34.384Z",
+	"action": "rollback",
+	"status": "done",
+	"current": {
+		"version": "1.0.0-rc.2",
+		"image": "localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109",
+		"checkout": "cc52b64f018ac6ff3ab3c6a5534e63ffa39298d6"
+	},
+	"previous": null,
+	"preUpdateSet": null,
+	"migrationsApplied": 0
+}
+Image=localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109
+cc52b64f0
+localhost/songhealth-app:1.0.0-rc.3
+localhost/songhealth-app:1.0.0-rc.2
+
+########## update-3-rc3
+run-deploy: 2026-11-29T09:26:50Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/releases/1.0.0-rc.3
+deployment: update from localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64,
+deployment:         to localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the checkout at cf2957c
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:26:51.685Z
+deployment: deploy 1.0.0-rc.3 over 1.0.0-rc.2? [type yes]: answer: 2026-11-29T09:27:00Z: typed "yes"
+deployment: checksum: 2026-11-29T09:27:00.321Z
+deployment: songhealth-app-1.0.0-rc.3.oci.tar: OK, the record's SHA-256 and size
+deployment: load: 2026-11-29T09:27:08.359Z
+deployment: localhost/songhealth-app:1.0.0-rc.3 reads sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the record's digest
+deployment: set: 2026-11-29T09:27:13.414Z
+deployment: the night's run by hand (systemctl --user start songhealth-recovery-set.service); its lines are in its journal
+deployment: the Recovery Set before the update: /home/songhealth/recovery-sets/2026-11-29T092713Z
+deployment: stop: 2026-11-29T09:28:39.303Z
+deployment: checkout: 2026-11-29T09:28:40.347Z
+deployment: the checkout is at cf2957c
+deployment: install: 2026-11-29T09:28:40.663Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: start: 2026-11-29T09:28:41.036Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T09:29:34.467Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T09:29:35.618Z
+deployment: the site through the proxy answers 200
+deployment: images: 2026-11-29T09:29:35.953Z
+deployment: kept localhost/songhealth-app:1.0.0-rc.2: 861600549 bytes
+deployment: kept localhost/songhealth-app:1.0.0-rc.3: 861600031 bytes
+deployment: the host's images take 1935997525 bytes (podman system df)
+deployment: done: 1.0.0-rc.3 runs; the application is active
+run-deploy: 2026-11-29T09:29:36Z: update-3-rc3 exit 0
+
+########## rollback-2-restore
+run-deploy: 2026-11-29T09:29:52Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts rollback --restore
+deployment: rollback from localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+deployment:           to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: with the Recovery Set /home/songhealth/recovery-sets/2026-11-29T092713Z restored: what was written after it was taken is lost
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:29:54.737Z
+deployment: roll back to 1.0.0-rc.2, restoring the set? [type yes]: answer: 2026-11-29T09:30:03Z: typed "yes"
+deployment: stop: 2026-11-29T09:30:03.798Z
+deployment: checkout: 2026-11-29T09:30:04.874Z
+deployment: the checkout is at cc52b64
+deployment: install: 2026-11-29T09:30:04.902Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: restore: 2026-11-29T09:30:05.140Z
+recovery-set: the set /home/songhealth/recovery-sets/2026-11-29T092713Z was admitted: production's, taken 2026-11-29T09:27:15Z while it served localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109
+recovery-set: replace the whole songhealth database of the production runtime with the set's? [type yes]: answer: 2026-11-29T09:30:24Z: typed "yes"
+recovery-set: replace every file of the songhealth-media volume, but its marker, with the set's? [type yes]: answer: 2026-11-29T09:30:31Z: typed "yes"
+recovery-set: resetting the public schema of songhealth, owned by songhealth_app
+recovery-set: emptying the songhealth-media volume but for .songhealth-media-store, then extracting the set's media
+recovery-set: PASS: restored the production runtime from /home/songhealth/recovery-sets/2026-11-29T092713Z, and the integrity check passed: 82 tables, 886 rows, 246 media files, 90 migrations
+recovery-set: start the app: systemctl --user start songhealth-app.service
+deployment: start: 2026-11-29T09:30:45.387Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T09:31:33.459Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T09:31:34.365Z
+deployment: the site through the proxy answers 200
+deployment: done: 1.0.0-rc.2 runs again; the application is active
+run-deploy: 2026-11-29T09:31:34Z: rollback-2-restore exit 0
+
+########## state-after-rollback-2
+{
+	"time": "2026-11-29T09:29:54.507Z",
+	"action": "rollback",
+	"status": "done",
+	"current": {
+		"version": "1.0.0-rc.2",
+		"image": "localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109",
+		"checkout": "cc52b64f018ac6ff3ab3c6a5534e63ffa39298d6"
+	},
+	"previous": null,
+	"preUpdateSet": null,
+	"migrationsApplied": 0
+}
+Image=localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109
+cc52b64f0
+2026-11-29T043957Z
+2026-11-29T091824Z
+2026-11-29T092235Z
+2026-11-29T092713Z
+
+########## update-4-rc3
+run-deploy: 2026-11-29T09:31:57Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/releases/1.0.0-rc.3
+deployment: update from localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64,
+deployment:         to localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the checkout at cf2957c
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:31:58.411Z
+deployment: deploy 1.0.0-rc.3 over 1.0.0-rc.2? [type yes]: answer: 2026-11-29T09:32:05Z: typed "yes"
+deployment: checksum: 2026-11-29T09:32:05.545Z
+deployment: songhealth-app-1.0.0-rc.3.oci.tar: OK, the record's SHA-256 and size
+deployment: load: 2026-11-29T09:32:11.177Z
+deployment: localhost/songhealth-app:1.0.0-rc.3 reads sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the record's digest
+deployment: set: 2026-11-29T09:32:17.659Z
+deployment: the night's run by hand (systemctl --user start songhealth-recovery-set.service); its lines are in its journal
+deployment: the Recovery Set before the update: /home/songhealth/recovery-sets/2026-11-29T093217Z
+deployment: stop: 2026-11-29T09:33:47.149Z
+deployment: checkout: 2026-11-29T09:33:48.018Z
+deployment: the checkout is at cf2957c
+deployment: install: 2026-11-29T09:33:48.102Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: start: 2026-11-29T09:33:48.434Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T09:34:34.558Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T09:34:35.159Z
+deployment: the site through the proxy answers 200
+deployment: images: 2026-11-29T09:34:35.264Z
+deployment: kept localhost/songhealth-app:1.0.0-rc.2: 861600549 bytes
+deployment: kept localhost/songhealth-app:1.0.0-rc.3: 861600031 bytes
+deployment: the host's images take 1935997525 bytes (podman system df)
+deployment: done: 1.0.0-rc.3 runs; the application is active
+run-deploy: 2026-11-29T09:34:35Z: update-4-rc3 exit 0
+
+########## state-after-update-4
+{
+	"time": "2026-11-29T09:31:58.007Z",
+	"action": "update",
+	"status": "done",
+	"current": {
+		"version": "1.0.0-rc.3",
+		"image": "localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6",
+		"checkout": "cf2957c3a3542ff68d1b68a3ae30aa6aa48a695c"
+	},
+	"previous": {
+		"version": "1.0.0-rc.2",
+		"image": "localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109",
+		"checkout": "cc52b64f018ac6ff3ab3c6a5534e63ffa39298d6"
+	},
+	"preUpdateSet": "2026-11-29T093217Z",
+	"migrationsApplied": 0
+}
+Image=localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+cf2957c3a
+localhost/songhealth-app:1.0.0-rc.3 sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+localhost/songhealth-app:1.0.0-rc.2 sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109
+7
+
+########## drill-1-no
+run-deploy: 2026-11-29T09:35:06Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts rollback
+deployment: rollback from localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+deployment:           to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:35:07.995Z
+deployment: roll back to 1.0.0-rc.2? [type yes]: answer: 2026-11-29T09:35:09Z: typed "no"
+deployment: approve FAILED: not approved: nothing was changed
+deployment: stopped before the application was stopped: nothing that runs changed; the application is active
+run-deploy: 2026-11-29T09:35:09Z: drill-1-no exit 1
+
+########## state-after-drill-1
+	"time": "2026-11-29T09:31:58.007Z",
+	"action": "update",
+	"status": "done",
+active
+Image=localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4
+cf2957c3a
+
+########## drills-prepare
+2026-11-29T09:35:40Z
+/home/songhealth/drills/rc2-byte:
+total 841424
+-rw-r--r-- 1 songhealth songhealth       509 Nov 29 16:35 record.json
+-rw-r--r-- 1 songhealth songhealth 861606913 Nov 29 16:35 songhealth-app-1.0.0-rc.2.oci.tar
+-rw-r--r-- 1 songhealth songhealth       100 Nov 29 16:35 songhealth-app-1.0.0-rc.2.oci.tar.sha256
+
+/home/songhealth/drills/rc2-digest:
+total 841428
+-rw-r--r-- 1 songhealth songhealth       509 Nov 29 16:35 record.json
+-rw-r--r-- 2 songhealth songhealth 861606912 Nov 29 16:16 songhealth-app-1.0.0-rc.2.oci.tar
+-rw-r--r-- 2 songhealth songhealth       100 Nov 29 16:16 songhealth-app-1.0.0-rc.2.oci.tar.sha256
+record digests:
+	"digest": "sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109",
+	"digest": "sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6",
+sizes: 861606912 861606913
+  21G
+
+########## drill-2-byte
+run-deploy: 2026-11-29T09:35:52Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/drills/rc2-byte
+deployment: update from localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the checkout at cf2957c,
+deployment:         to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:35:53.981Z
+deployment: deploy 1.0.0-rc.2 over 1.0.0-rc.3? [type yes]: answer: 2026-11-29T09:36:01Z: typed "yes"
+deployment: checksum: 2026-11-29T09:36:01.722Z
+deployment: checksum FAILED: the archive's SHA-256 is 53d6b7d9de4655ce036816bfd3047b2acc7021047ca32510c4d4a7107dd8294a, not the record's 5988fa3d1f0267e92ff62ba9741aaa2b395b01d83a36acde0d84cd5413135c79: the copy differs; the archive holds 861606913 bytes, not the record's 861606912: the copy differs
+deployment: stopped before the application was stopped: nothing that runs changed; the application is active
+run-deploy: 2026-11-29T09:36:06Z: drill-2-byte exit 1
+
+########## drill-3-digest
+run-deploy: 2026-11-29T09:36:15Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/drills/rc2-digest
+deployment: REFUSED: the unit at cc52b64 pins localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, not the record's localhost/songhealth-app:1.0.0-rc.2@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+run-deploy: 2026-11-29T09:36:15Z: drill-3-digest exit 1
+
+########## drill-4-app-stop
+2026-11-29T09:36:31Z
+stop exit 0
+inactive
+
+########## drill-4-stopped
+run-deploy: 2026-11-29T09:36:37Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/releases/1.0.0-rc.2
+deployment: update from localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the checkout at cf2957c,
+deployment:         to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:36:38.568Z
+deployment: deploy 1.0.0-rc.2 over 1.0.0-rc.3? [type yes]: answer: 2026-11-29T09:36:46Z: typed "yes"
+deployment: checksum: 2026-11-29T09:36:46.706Z
+deployment: songhealth-app-1.0.0-rc.2.oci.tar: OK, the record's SHA-256 and size
+deployment: load: 2026-11-29T09:36:50.419Z
+deployment: localhost/songhealth-app:1.0.0-rc.2 reads sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the record's digest
+deployment: set: 2026-11-29T09:36:54.101Z
+deployment: the night's run by hand (systemctl --user start songhealth-recovery-set.service); its lines are in its journal
+Job for songhealth-recovery-set.service failed because the control process exited with error code.
+See "systemctl --user status songhealth-recovery-set.service" and "journalctl --user -xeu songhealth-recovery-set.service" for details.
+deployment: the night's run: systemctl start exited 1
+deployment: set FAILED: no pre-update Recovery Set: the night's run by hand was refused (the application is not running (inactive): no Recovery Set tonight, and the run leaves it as it is); the application is not running
+deployment: stopped before the application was stopped: nothing that runs changed; the application is unknown
+run-deploy: 2026-11-29T09:36:54Z: drill-4-stopped exit 1
+
+########## drill-4-app-start
+2026-11-29T09:37:04Z
+start exit 0
+2026-11-29T09:37:39Z
+active
+timestamp: 2026-11-29T09:37:39.608Z
+	"time": "2026-11-29T09:31:58.007Z",
+	"action": "update",
+	"status": "done",
+failed
+reset-failed exit 0
+7
+
+########## drill-5-lock
+run-deploy: 2026-11-29T09:37:54Z: export XDG_RUNTIME_DIR=/run/user/$(id -u); cd ~/songhealth-deployment && NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/releases/1.0.0-rc.2
+deployment: update from localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the checkout at cf2957c,
+deployment:         to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T09:37:55.831Z
+deployment: deploy 1.0.0-rc.2 over 1.0.0-rc.3? [type yes]: answer: 2026-11-29T09:38:04Z: typed "yes"
+deployment: approve FAILED: the nightly Recovery Set is running: an update never overlaps it
+deployment: stopped before the application was stopped: nothing that runs changed; the application is active
+run-deploy: 2026-11-29T09:38:04Z: drill-5-lock exit 1
+
+########## drill-5-lock-hold
+2026-11-29T09:37:57Z
+lock holds pid 22935
+that pid lives
+
+########## drill-5-lock-release
+lock removed: yes; pid 22935 alive: no
+active
+	"time": "2026-11-29T09:31:58.007Z",
+	"action": "update",
+	"status": "done",
+Image=localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4
+
+########## drills-cleanup
+2026-11-29T09:38:26Z
+drills removed: yes
+  22G
+
+########## mail-list
+20261129T093654Z-1383470317641.eml  Subject: Songhealth: no Recovery Set tonight  886 bytes
+
+########## watch-journal
+2026-11-29T16:18:00+07:00 songhealth-rehearsal systemd[1066]: Starting songhealth-watch.service - Songhealth watch...
+2026-11-29T16:18:10+07:00 songhealth-rehearsal node[4946]: watch: checked: 12 ok, 0 failing, 0 not judged; message not due
+2026-11-29T16:18:10+07:00 songhealth-rehearsal systemd[1066]: Finished songhealth-watch.service - Songhealth watch.
+2026-11-29T16:18:10+07:00 songhealth-rehearsal systemd[1066]: songhealth-watch.service: Consumed 1.425s CPU time over 10.235s wall clock time, 61.9M memory peak.
+2026-11-29T16:23:00+07:00 songhealth-rehearsal systemd[1066]: Starting songhealth-watch.service - Songhealth watch...
+2026-11-29T16:23:10+07:00 songhealth-rehearsal node[9270]: watch: checked: 10 ok, 0 failing, 2 not judged (app-ready, night); message not due
+2026-11-29T16:23:10+07:00 songhealth-rehearsal systemd[1066]: Finished songhealth-watch.service - Songhealth watch.
+2026-11-29T16:23:10+07:00 songhealth-rehearsal systemd[1066]: songhealth-watch.service: Consumed 764ms CPU time over 10.603s wall clock time, 148.2M memory peak.
+2026-11-29T16:28:00+07:00 songhealth-rehearsal systemd[1066]: Starting songhealth-watch.service - Songhealth watch...
+2026-11-29T16:28:01+07:00 songhealth-rehearsal node[14000]: watch: checked: 10 ok, 0 failing, 2 not judged (app-ready, night); message not due
+2026-11-29T16:28:01+07:00 songhealth-rehearsal systemd[1066]: Finished songhealth-watch.service - Songhealth watch.
+2026-11-29T16:33:00+07:00 songhealth-rehearsal systemd[1066]: Starting songhealth-watch.service - Songhealth watch...
+2026-11-29T16:33:01+07:00 songhealth-rehearsal node[18575]: watch: checked: 10 ok, 0 failing, 2 not judged (app-ready, night); message not due
+2026-11-29T16:33:01+07:00 songhealth-rehearsal systemd[1066]: Finished songhealth-watch.service - Songhealth watch.
+2026-11-29T16:38:00+07:00 songhealth-rehearsal systemd[1066]: Starting songhealth-watch.service - Songhealth watch...
+2026-11-29T16:38:03+07:00 songhealth-rehearsal node[22944]: watch: checked: 11 ok, 1 failing (night), 0 not judged; message not due
+2026-11-29T16:38:03+07:00 songhealth-rehearsal systemd[1066]: Finished songhealth-watch.service - Songhealth watch.
+2026-11-29T16:38:03+07:00 songhealth-rehearsal systemd[1066]: songhealth-watch.service: Consumed 826ms CPU time over 3.426s wall clock time, 86M memory peak.
+
+########## ac7-rollback
+run-deploy: 2026-11-29T10:55:33Z: export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd ~/songhealth-deployment
+NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts rollback
+deployment: rollback from localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+deployment:           to localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T10:55:35.021Z
+deployment: roll back to 1.0.0-rc.2? [type yes]: answer: 2026-11-29T10:55:42Z: typed "yes"
+deployment: stop: 2026-11-29T10:55:42.098Z
+deployment: checkout: 2026-11-29T10:55:42.544Z
+deployment: the checkout is at cc52b64
+deployment: install: 2026-11-29T10:55:42.561Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: start: 2026-11-29T10:55:42.818Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T10:56:05.888Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T10:56:06.440Z
+deployment: the site through the proxy answers 200
+deployment: done: 1.0.0-rc.2 runs again; the application is active
+run-deploy: 2026-11-29T10:56:06Z: ac7-rollback exit 0
+
+########## ac7-copy-rc3
+copy: 2026-11-29T10:56:15Z: 1.0.0-rc.3, 016-production-ready at 1d7ffbc
+-rw-r--r-- 1 songhealth songhealth 7690770 Nov 29 17:56 /home/songhealth/songhealth-1.0.0-rc.3.bundle
+
+/home/songhealth/releases/1.0.0-rc.3:
+total 841428
+-rw-r--r-- 1 songhealth songhealth       509 Nov 29 17:56 record.json
+-rw-r--r-- 1 songhealth songhealth 861606400 Nov 29 17:56 songhealth-app-1.0.0-rc.3.oci.tar
+-rw-r--r-- 1 songhealth songhealth       100 Nov 29 17:56 songhealth-app-1.0.0-rc.3.oci.tar.sha256
+songhealth-app-1.0.0-rc.3.oci.tar: OK
+copy: 2026-11-29T10:56:30Z: done
+
+########## ac7-checkouts-rc3
+2026-11-29T10:56:38Z
+the record names cf2957c3a3542ff68d1b68a3ae30aa6aa48a695c
+From /home/songhealth/songhealth-1.0.0-rc.3.bundle
+ * branch                016-production-ready -> FETCH_HEAD
+From /home/songhealth/songhealth-1.0.0-rc.3.bundle
+ * branch            016-production-ready -> FETCH_HEAD
+HEAD is now at cf2957c deploy(release): pin 1.0.0-rc.3 in the application unit (#463)
+deployment checkout: cf2957c, 0 changes; checkout: cc52b64f0, 0 changes
+
+########## ac7-update
+run-deploy: 2026-11-29T10:56:44Z: export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd ~/songhealth-deployment
+NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt ~/.local/bin/node scripts/deployment.ts update ~/releases/1.0.0-rc.3
+deployment: update from localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109, the checkout at cc52b64,
+deployment:         to localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the checkout at cf2957c
+deployment: deploy/quadlet/songhealth-app.container changes: this deployment installs it
+deployment: the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile
+deployment: approve: 2026-11-29T10:56:45.116Z
+deployment: deploy 1.0.0-rc.3 over 1.0.0-rc.2? [type yes]: answer: 2026-11-29T10:56:52Z: typed "yes"
+deployment: checksum: 2026-11-29T10:56:52.939Z
+deployment: songhealth-app-1.0.0-rc.3.oci.tar: OK, the record's SHA-256 and size
+deployment: load: 2026-11-29T10:56:55.587Z
+deployment: localhost/songhealth-app:1.0.0-rc.3 reads sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6, the record's digest
+deployment: set: 2026-11-29T10:57:00.000Z
+deployment: the night's run by hand (systemctl --user start songhealth-recovery-set.service); its lines are in its journal
+deployment: the Recovery Set before the update: /home/songhealth/recovery-sets/2026-11-29T105700Z
+deployment: stop: 2026-11-29T10:57:48.226Z
+deployment: checkout: 2026-11-29T10:57:48.939Z
+deployment: the checkout is at cf2957c
+deployment: install: 2026-11-29T10:57:48.991Z
+deployment: installed deploy/quadlet/songhealth-app.container as /home/songhealth/.config/containers/systemd/songhealth-app.container
+deployment: start: 2026-11-29T10:57:49.190Z
+deployment: the startup gate passed; migrations applied by the start: 0
+deployment: ready: 2026-11-29T10:58:22.639Z
+deployment: songhealth readiness: ready
+deployment: site: 2026-11-29T10:58:23.118Z
+deployment: the site through the proxy answers 200
+deployment: images: 2026-11-29T10:58:23.220Z
+deployment: kept localhost/songhealth-app:1.0.0-rc.2: 861600549 bytes
+deployment: kept localhost/songhealth-app:1.0.0-rc.3: 861600031 bytes
+deployment: the host's images take 1935997525 bytes (podman system df)
+deployment: done: 1.0.0-rc.3 runs; the application is active
+run-deploy: 2026-11-29T10:58:23Z: ac7-update exit 0
+
+########## state-after-ac7
+2026-11-29T10:58:30Z
+{
+	"time": "2026-11-29T10:56:45.016Z",
+	"action": "update",
+	"status": "done",
+	"current": {
+		"version": "1.0.0-rc.3",
+		"image": "localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6",
+		"checkout": "cf2957c3a3542ff68d1b68a3ae30aa6aa48a695c"
+	},
+	"previous": {
+		"version": "1.0.0-rc.2",
+		"image": "localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109",
+		"checkout": "cc52b64f018ac6ff3ab3c6a5534e63ffa39298d6"
+	},
+	"preUpdateSet": "2026-11-29T105700Z",
+	"migrationsApplied": 0
+}
+Image=localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+cf2957c3a
+localhost/songhealth-app:1.0.0-rc.3 sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6
+localhost/songhealth-app:1.0.0-rc.2 sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109
+active
+active
+inactive
+7
+watch: checked: 11 ok, 1 failing (night), 0 not judged; message not due
+watch: sent through /usr/local/bin/songhealth-alert: Songhealth: ok again: the night's Recovery Set
+watch: checked: 12 ok, 0 failing, 0 not judged; message sent
+
+########## mail-list-2
+20261129T093654Z-1383470317641.eml  Subject: Songhealth: no Recovery Set tonight  886 bytes
+20261129T105802Z-6250921567076.eml  Subject: Songhealth: ok again: the night's Recovery Set  738 bytes
+
+########## downtime
+update-1-rc2: stop 2026-11-29T09:19:28.463Z → ready 2026-11-29T09:20:27.068Z: 58.6 s; asked 2026-11-29T09:17:37.848Z → ended 2026-11-29T09:20:28Z: 170 s
+update-2-rc3: stop 2026-11-29T09:24:03.716Z → ready 2026-11-29T09:25:01.391Z: 57.7 s; asked 2026-11-29T09:21:53.385Z → ended 2026-11-29T09:25:11Z: 198 s
+rollback-1-image: stop 2026-11-29T09:25:43.588Z → ready 2026-11-29T09:26:30.911Z: 47.3 s; asked 2026-11-29T09:25:34.953Z → ended 2026-11-29T09:26:31Z: 56 s
+update-3-rc3: stop 2026-11-29T09:28:39.303Z → ready 2026-11-29T09:29:34.467Z: 55.2 s; asked 2026-11-29T09:26:51.685Z → ended 2026-11-29T09:29:36Z: 164 s
+rollback-2-restore: stop 2026-11-29T09:30:03.798Z → ready 2026-11-29T09:31:33.459Z: 89.7 s; asked 2026-11-29T09:29:54.737Z → ended 2026-11-29T09:31:34Z: 99 s
+update-4-rc3: stop 2026-11-29T09:33:47.149Z → ready 2026-11-29T09:34:34.558Z: 47.4 s; asked 2026-11-29T09:31:58.411Z → ended 2026-11-29T09:34:35Z: 157 s
+ac7-rollback: stop 2026-11-29T10:55:42.098Z → ready 2026-11-29T10:56:05.888Z: 23.8 s; asked 2026-11-29T10:55:35.021Z → ended 2026-11-29T10:56:06Z: 31 s
+ac7-update: stop 2026-11-29T10:57:48.226Z → ready 2026-11-29T10:58:22.639Z: 34.4 s; asked 2026-11-29T10:56:45.116Z → ended 2026-11-29T10:58:23Z: 98 s
+
+########## stop-to-start
+update-1-rc2: stop 2026-11-29T09:19:28.463Z → start 2026-11-29T09:19:29.378Z: 0.9 s
+update-2-rc3: stop 2026-11-29T09:24:03.716Z → start 2026-11-29T09:24:05.001Z: 1.3 s
+rollback-1-image: stop 2026-11-29T09:25:43.588Z → start 2026-11-29T09:25:44.943Z: 1.4 s
+update-3-rc3: stop 2026-11-29T09:28:39.303Z → start 2026-11-29T09:28:41.036Z: 1.7 s
+rollback-2-restore: stop 2026-11-29T09:30:03.798Z → start 2026-11-29T09:30:45.387Z: 41.6 s
+update-4-rc3: stop 2026-11-29T09:33:47.149Z → start 2026-11-29T09:33:48.434Z: 1.3 s
+ac7-rollback: stop 2026-11-29T10:55:42.098Z → start 2026-11-29T10:55:42.818Z: 0.7 s
+ac7-update: stop 2026-11-29T10:57:48.226Z → start 2026-11-29T10:57:49.190Z: 1.0 s
