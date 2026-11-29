@@ -1540,9 +1540,17 @@ the Operator's approval**, given for that version before its archive moves (spec
 typed as `yes` once the command has shown what it will do. A version, a cut or a pin is not that
 approval (§7.7).
 
+**Untried as written.** This section was written before its run. #463's exercise on the rehearsal
+machine runs every step below: 1.0.0-rc.2 over rc.1, rc.3 over rc.2, both rollbacks and the
+refusals. Its record, `docs/evidence/463-update-rollback-rehearsal.md`, replaces this paragraph
+with what it showed. So far only refusals have run, on the rehearsal machine (#463 probes 2 and 5):
+- a rollback with no record of a deployment;
+- an update to the version the unit already pins;
+- a folder without a `record.json`.
+
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
-start at 03:00: the update refuses both, so it never overlaps the night's set (§7.9), and a
-rollback waits for a running night to end. The site stops twice during an update: for the set the
+start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
+neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
 update takes by hand (about a minute on the rehearsal machine, §7.9), and from the update's stop
 until its start ends (§4.7 measures the start). The proxy shows its notice meanwhile (§10), and
 the watch announces the application's readiness failing and then "ok again" (§7.11). Announce the
@@ -1553,9 +1561,17 @@ window first.
 1. The Release is cut and pinned, and its `record.json` names its `deploymentConfigCommit` (§7.7).
 2. The Operator approves the deployment of that version.
 3. The Release's folder (`record.json`, the archive and its `.sha256`) goes to the host's
-   `~/releases/<version>/`, with a bundle of the branch that holds the pin commit
-   (`git bundle create <file> <branch>` on the workstation), by `scp` as the account or by the
-   Operator's own copy.
+   `~/releases/<version>/`. A bundle of the branch that holds the pin commit goes with it, into the
+   account's home. Both are copied from the workstation, by `scp` as the account or by the
+   Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
+   `~/.local/share/songhealth/releases`):
+
+   ```bash
+   git bundle create songhealth-<version>.bundle <branch>
+   ssh <account>@<host> 'mkdir -p -m 0700 ~/releases'
+   scp -r <releases>/<version> <account>@<host>:releases/
+   scp songhealth-<version>.bundle <account>@<host>:
+   ```
 4. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
    the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
    the command runs from, moved to the record's commit. It is a checkout of its own because a
@@ -1563,9 +1579,10 @@ window first.
    as the rehearsal machine's first checkout had none (#463).
 
    ```bash
-   git -C ~/songhealth-checkout fetch <bundle> <branch>        # the command moves it
-   git clone --no-checkout <bundle> ~/songhealth-deployment    # the first time
-   git -C ~/songhealth-deployment fetch <bundle> <branch>      # later
+   bundle=~/songhealth-<version>.bundle
+   git -C ~/songhealth-checkout fetch "$bundle" <branch>        # the command moves it
+   git clone --no-checkout "$bundle" ~/songhealth-deployment    # the first time
+   git -C ~/songhealth-deployment fetch "$bundle" <branch>      # later
    git -C ~/songhealth-deployment checkout --detach <deploymentConfigCommit>
    ```
 
@@ -1589,7 +1606,7 @@ watch's does there (§7.11).
 - an installed unit that already pins the version, or whose pin cannot be read;
 - a commit whose application unit does not pin the record's image;
 - a `~/songhealth-checkout` with uncommitted changes, or without the commit;
-- the night's run running, or less than 30 minutes away;
+- the night's run running, or less than 30 minutes away (asked again once the `yes` is typed);
 - a last update or rollback that did not end well (finish it with a rollback first), or a record of
   the deployment it cannot read.
 
@@ -1622,7 +1639,8 @@ nothing changed.
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
    file is root's: a change to it is named in the plan, and the Operator installs it as root
-   (§4.7 step 1). Untried, since no Release has changed it yet.
+   (§4.7 step 1). Untried: 1.0.0-rc.2 and rc.3 change no site file (#463), and no ticket yet
+   tries it.
 7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
    `T013 startup acceptance gate: PASS`. Its S3 line,
@@ -1635,13 +1653,21 @@ nothing changed.
    and not the proxy's notice.
 10. **images:** removes every application image but the new one and the one it replaced, each by
     its digest (`podman rmi localhost/songhealth-app@sha256:…`) and never by a prune. Then it
-    prints the size of each image kept, and of all images as `podman system df` counts them.
+    prints the size of each image kept, and of all images as `podman system df` counts them. It
+    lists the images by the application's name, which holds tagged images only. An image that
+    lost its tag to another is not listed, and stays (#463 probe 4, Podman 5.7.0).
+    `podman images --format json` lists it, with its `Digest`, and it is removed by that digest
+    by hand.
+
+An error that a step throws fails that step, and it is named by its code and frames.
 
 It exits:
 - 0 when done;
 - 1 when it was refused, not approved, or failed before the stop, so nothing that runs changed;
 - 2 on a wrong command line;
-- 3 when it failed after the stop, so the runtime may be partial, and the rollback is the way back.
+- 3 when it failed after the stop, so the runtime may be partial, and the rollback is the way back;
+- 4 when the new Release runs and answers, but an older image could not be removed. The record
+  says `done`, and the image is removed by its digest by hand.
 
 **Its record**, `~/.local/state/songhealth/deployment.json`, holds:
 - the last action, `update` or `rollback`, its UTC time and its status (`started`, `done` or
@@ -1672,11 +1698,17 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 - an installed unit that pins neither image the record names, which means it was changed by hand;
 - a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3);
 - a checkout with uncommitted changes, or without the previous commit;
-- the night's run running;
+- the night's run running, or less than 30 minutes away;
 - the image alone after a migration;
 - with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
   are kept, so the update's set is gone seven nights later), or the set was taken under another
   image.
+
+Before it asks, it shows:
+- what runs now and what will run;
+- the set it restores, when it is given `--restore`;
+- each unit and the site file that changes between the two commits;
+- the stop.
 
 Its steps are approve, stop, checkout (back to the commit the update moved it from), install,
 start, ready and site. With data, the restore comes between the install and the start:
@@ -1688,7 +1720,8 @@ The rollback records its start as `started`. One that ends well makes the previo
 current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
 again, alone or with data. An update is refused until a rollback ends well. The rollback removes
 no image: the next update removes the older one. A unit that the later Release added and the
-earlier one lacks stays installed. Untried, since no Release has added one yet.
+earlier one lacks stays installed. Untried: rc.2 and rc.3 add no unit (#463), and no ticket yet
+tries it.
 
 **When a start fails**, the way back is the rollback. A start that fails part-way can leave the
 rootless network's leftovers behind: a reference count on its namespace, and a `pasta` process
@@ -1705,11 +1738,24 @@ called" (spec #450 "Releases"). What it covers are the stages of
 - the start, stop, restart and recreation of both units, with the data kept;
 - the refusal when the media volume is missing.
 
-So it runs again for a change to any of these, whatever its file is called. Examples are
-`deploy/quadlet/`, `deploy/Containerfile`, `tests/operations/verify-startup.sh`,
-`scripts/verify-readiness.mjs`, the database image's pin, the media store's guard (§5.3, §6.1),
-or the host's Podman, systemd or kernel. The `Image=` line that a pin rewrites, alone, is not such
-a change: the startup gate and readiness check the new image at every start.
+The image's own code can change what these stages cover, as a graceful stop (#67) or an
+upgrade of EmDash does. So **every Release runs it again**, except a Release that changes only
+what the site shows (Product Owner, #463 comment 7252743546):
+- the pages, components, layouts and styles (`src/pages`, `src/components`, `src/layouts`,
+  `src/styles`);
+- their static files (`src/assets`);
+- the seed content (`seed/`).
+
+Any other change runs it again, whatever its file is called. Examples:
+- the dependencies (EmDash, Astro, the PostgreSQL driver);
+- `deploy/Containerfile`;
+- the startup gate (`tests/operations/verify-startup.sh`) and readiness
+  (`scripts/verify-readiness.mjs`);
+- the stop path;
+- `deploy/quadlet/`;
+- the database image's pin;
+- the media store's guard (§5.3, §6.1);
+- the host's Podman, systemd or kernel, which is no Release, but the same rule holds.
 
 It runs on the rehearsal machine before production (Product Owner, #463 comment 7252463337). The
 Release is first deployed there by this section. Then the harness runs there on its validation

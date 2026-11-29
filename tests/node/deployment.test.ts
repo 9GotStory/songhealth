@@ -541,13 +541,13 @@ describe("the units", () => {
 				},
 				{
 					path: "deploy/systemd/songhealth-watch.timer",
-					kind: "timer",
+					kind: "systemd",
 					source: "new",
 					installed: "old",
 				},
 				{
 					path: "deploy/systemd/songhealth-watch.service",
-					kind: "timer",
+					kind: "systemd",
 					source: "same",
 					installed: "same",
 				},
@@ -568,7 +568,7 @@ describe("the units", () => {
 			installPlan([
 				{
 					path: "deploy/systemd/songhealth-report.timer",
-					kind: "timer",
+					kind: "systemd",
 					source: "new",
 					installed: undefined,
 				},
@@ -653,6 +653,8 @@ describe("the images kept on the host", () => {
 	/**
 	 * `podman images --format json localhost/songhealth-app` on the rehearsal machine (2026-11-29,
 	 * #463 probe 1, Podman 5.7.0), its fields as printed; the second and third images take its form.
+	 * The list holds tagged images alone: an image that lost its tag to another is not in it (#463
+	 * probe 4, a scratch store), so it is never removed.
 	 */
 	const listed = (version: string, digest: string, size: number) => ({
 		Id: `${digest.slice(7, 19)}${"0".repeat(52)}`,
@@ -704,24 +706,6 @@ describe("the images kept on the host", () => {
 					"localhost/songhealth-app@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7",
 				],
 			});
-	});
-
-	it("keeps an image whose digest a pin names whatever its tag, and removes an untagged older one by its digest", () => {
-		assert.deepEqual(
-			imagePlan(
-				[
-					{ ...RC2, Names: [], History: [] },
-					{ ...RC1, Names: [] },
-				],
-				[RC2_PIN],
-			),
-			{
-				kept: [{ name: `localhost/songhealth-app@${RECORD.digest}`, bytes: 861600000 }],
-				remove: [
-					"localhost/songhealth-app@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7",
-				],
-			},
-		);
 	});
 });
 

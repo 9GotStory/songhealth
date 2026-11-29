@@ -49,6 +49,7 @@ import {
 	deployChanges,
 	type DeploymentState,
 	digestFailures,
+	digestOf,
 	type Done,
 	exitStatus,
 	gateOutcome,
@@ -274,6 +275,11 @@ function sayChanges(from: string, to: string): void {
 	for (const line of deployChanges(diff.stdout.split("\n").filter(Boolean))) say(line);
 }
 
+/** Where a unit of the checkout is installed: Quadlet's folder (§4.1) or the user manager's. */
+function installedPath(path: string): string {
+	return join(path.startsWith("deploy/quadlet/") ? QUADLET_DIR : SYSTEMD_DIR, basename(path));
+}
+
 /** The units the checkout holds, beside their installed copies. */
 function unitFiles(): UnitFile[] | { error: string } {
 	const listed = git("ls-files", "deploy/quadlet", "deploy/systemd");
@@ -282,12 +288,11 @@ function unitFiles(): UnitFile[] | { error: string } {
 		.split("\n")
 		.filter((path) => path !== "")
 		.map((path) => {
-			const quadlet = path.startsWith("deploy/quadlet/");
 			return {
 				path,
-				kind: quadlet ? "quadlet" : "timer",
+				kind: path.startsWith("deploy/quadlet/") ? "quadlet" : "systemd",
 				source: readFileSync(join(CHECKOUT, path), "utf8"),
-				installed: readText(join(quadlet ? QUADLET_DIR : SYSTEMD_DIR, basename(path))),
+				installed: readText(installedPath(path)),
 			};
 		});
 }
@@ -321,10 +326,7 @@ function commonSteps(input: {
 			if ("error" in files) return files.error;
 			const { copy, notInstalled } = installPlan(files);
 			for (const path of copy) {
-				const target = join(
-					path.startsWith("deploy/quadlet/") ? QUADLET_DIR : SYSTEMD_DIR,
-					basename(path),
-				);
+				const target = installedPath(path);
 				copyFileSync(join(CHECKOUT, path), target);
 				say(`installed ${path} as ${target}`);
 			}
@@ -596,11 +598,7 @@ async function rollback(restore: boolean): Promise<number> {
 		previousImagePresent:
 			previous !== undefined &&
 			"stdout" in
-				run("podman", [
-					"image",
-					"exists",
-					`localhost/songhealth-app${previous.image.slice(previous.image.indexOf("@"))}`,
-				]),
+				run("podman", ["image", "exists", `localhost/songhealth-app@${digestOf(previous.image)}`]),
 		checkout: checkoutFacts(previous?.checkout ?? ""),
 		nightRunning: nightRunning(),
 		now: began,

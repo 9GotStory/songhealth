@@ -131,9 +131,10 @@ const NIGHT_UTC_MINUTE = 20 * 60;
 const NIGHT_MARGIN_MINUTES = 30;
 
 /**
- * Why an update may not begin because of the nightly Recovery Set, or nothing: it never overlaps
- * the night's run (#460's note on #463), so it refuses while the run runs and in the half hour
- * before 03:00 Asia/Bangkok; from 03:00 the run's own state decides.
+ * Why an update or a rollback may not begin because of the nightly Recovery Set, or nothing:
+ * neither overlaps the night's run (#460's note on #463), so each refuses while the run runs and in
+ * the half hour before 03:00 Asia/Bangkok, before the approval and again after it; from 03:00 the
+ * run's own state decides.
  */
 export function nightRefusal(
 	now: Date,
@@ -260,6 +261,11 @@ const NIGHT = nightPaths("~");
 /** A set's three files, in name order. */
 const SET_FILES = [DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE].sort();
 
+/** Whether a folder's names are a set's three files, no more and no fewer. */
+function isWholeSet(files: readonly string[] | undefined): boolean {
+	return files !== undefined && [...files].sort().join("/") === SET_FILES.join("/");
+}
+
 /**
  * The Recovery Set the update takes before it changes anything: the night's run by hand (T028's
  * precedent, production-foundation.md §7.10 step 2), whose lock keeps the 03:00 run out and whose
@@ -307,7 +313,7 @@ export function preUpdateSet(input: {
 		return missing(
 			`the newest result, ${night.time as string}, is from before this update began at ${input.began.toISOString()}`,
 		);
-	if (input.setFiles === undefined || [...input.setFiles].sort().join("/") !== SET_FILES.join("/"))
+	if (!isWholeSet(input.setFiles))
 		return missing(`${NIGHT.finished}/${night.set} does not hold a set's three files`);
 	if (input.serves !== input.running)
 		return missing(
@@ -337,8 +343,11 @@ export function pinnedOf(unit: string): string | { error: string } {
 export interface UnitFile {
 	/** Its path in the checkout: `deploy/quadlet/<name>` or `deploy/systemd/<name>`. */
 	path: string;
-	/** The five Quadlet units, always installed (§4.7 step 4), or a timer's unit (§7.9, §7.11). */
-	kind: "quadlet" | "timer";
+	/**
+	 * The five Quadlet units, always installed (§4.7 step 4), or a unit of deploy/systemd, a timer
+	 * or the service it starts (§7.9, §7.11).
+	 */
+	kind: "quadlet" | "systemd";
 	source: string;
 	/** The installed copy's text, or undefined when none is installed. */
 	installed: string | undefined;
@@ -358,7 +367,7 @@ export function installPlan(files: readonly UnitFile[]): {
 	const notInstalled: string[] = [];
 	for (const file of files) {
 		if (file.installed === file.source) continue;
-		if (file.kind === "timer" && file.installed === undefined) notInstalled.push(file.path);
+		if (file.kind === "systemd" && file.installed === undefined) notInstalled.push(file.path);
 		else copy.push(file.path);
 	}
 	return { copy, notInstalled };
@@ -429,7 +438,7 @@ export function imagePlan(
 	images: readonly ListedImage[],
 	keep: readonly string[],
 ): { kept: { name: string; bytes: number }[]; remove: string[] } {
-	const keptDigests = new Set(keep.map((pin) => pin.slice(pin.indexOf("@") + 1)));
+	const keptDigests = new Set(keep.map(digestOf));
 	const byName = (image: ListedImage) =>
 		image.Names?.[0] ?? `localhost/songhealth-app@${image.Digest}`;
 	const kept = images
@@ -481,6 +490,11 @@ function stateError(state: { error: string }): string {
 /** The version a pin names: `localhost/songhealth-app:<version>@sha256:<hex>`. */
 export function versionOf(pin: string): string {
 	return pin.slice(pin.indexOf(":") + 1, pin.indexOf("@"));
+}
+
+/** The digest a pin names, `sha256:<hex>`. */
+export function digestOf(pin: string): string {
+	return pin.slice(pin.indexOf("@") + 1);
 }
 
 /** What an update records once it has taken its set, before it stops the application. */
@@ -626,10 +640,7 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 	}
 	const set = state.preUpdateSet;
 	if (set === null) refusals.push("the deployment records no Recovery Set taken before the update");
-	else if (
-		facts.set.files === undefined ||
-		[...facts.set.files].sort().join("/") !== SET_FILES.join("/")
-	)
+	else if (!isWholeSet(facts.set.files))
 		refusals.push(
 			`${NIGHT.finished}/${set} does not hold a set's three files: the nightly run keeps seven sets, and an older one has gone`,
 		);
