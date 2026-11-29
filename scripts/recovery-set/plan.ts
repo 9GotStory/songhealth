@@ -248,7 +248,6 @@ export function serializeManifest(manifest: Manifest): string {
 	return `${JSON.stringify(manifest, null, "\t")}\n`;
 }
 
-/** The set's size, for the Operator's record: tables, rows and media files. */
 /** What a set holds, in one line: its tables, rows, media files and migrations. */
 export function describeTotals(manifest: Manifest): string {
 	const { tables, rows, mediaFiles } = totals(manifest);
@@ -264,6 +263,7 @@ export function recordedHoldings(manifest: Manifest): Holdings {
 	};
 }
 
+/** The set's size, for the Operator's record: tables, rows and media files. */
 export function totals(manifest: Manifest): { tables: number; rows: number; mediaFiles: number } {
 	return {
 		tables: manifest.database.tables.length,

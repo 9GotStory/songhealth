@@ -619,12 +619,6 @@ function identityKey(record: OwnershipRecord): string {
 }
 
 /**
- * Every intent/created identity not yet proven resolved by a matching
- * `resolved` record (R3): these are the ambiguous-or-outstanding owned
- * attempts that MUST be reconciled before any evidence is cleared. An
- * unreadable line keeps the whole file unresolved (fail closed).
- */
-/**
  * Kind-specific synthetic ownership identity validation (R3-B, corrective
  * round 4 — validation BEFORE settlement matching). EVERY journal row that
  * is to enter a settlement set, match another row, or be skipped as settled

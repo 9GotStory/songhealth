@@ -1,6 +1,7 @@
 // The width of comments (#65 retro) and their rewrap (#147 retro). scripts/wrap-comments.ts states
 // the rule, counts the columns and rewraps; this suite checks that every comment of the code
-// Prettier formats keeps to the rule, and how the rewrap moves words.
+// Prettier formats keeps to the rule, and how the rewrap moves words. It also checks that no doc
+// comment opens right where another comment block ends (#463 retro).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -9,6 +10,7 @@ import {
 	formattedCode,
 	givenCode,
 	hashCommented,
+	stackedDocComments,
 	wideComments,
 	widthOf,
 	wrapComments,
@@ -45,6 +47,15 @@ describe("comment width", () => {
 		// by hand (#458 retro).
 		const wide = await wideComments(files);
 		assert.deepEqual(wide, [], `rewrap these # comment lines by hand:\n${wide.join("\n")}`);
+	});
+
+	it("opens no doc comment of the code Prettier formats right where another comment block ends", async () => {
+		const stacked = await stackedDocComments(await formattedCode());
+		assert.deepEqual(
+			stacked,
+			[],
+			`a comment block ends on the line above each of these doc comments and documents nothing; move it above its own declaration, or remove it:\n${stacked.join("\n")}`,
+		);
 	});
 });
 

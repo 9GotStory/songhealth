@@ -20,6 +20,9 @@
 // under its words, and a one-line `/** … */` or `/* … */` comment opens into a block. An indented
 // line that is not a list item's, such as a command line, stays as written for its author, and
 // the check still reports it.
+//
+// The same check lists each doc comment that opens right where another comment block ends
+// (`stackedDocComments`, #463 retro), which no rewrap fixes: the block above documents nothing.
 
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
@@ -98,6 +101,24 @@ export async function wideComments(files: string[]): Promise<string[]> {
 		(await readFile(new URL(file, ROOT), "utf8")).split("\n").forEach((line, index) => {
 			if (tooWide(line, WIDTH, comment)) {
 				found.push(`${file}:${index + 1} (${widthOf(line)} columns)`);
+			}
+		});
+	}
+	return found;
+}
+
+/**
+ * Each doc comment that opens on the line after another comment block ends, as `path:line` of its
+ * opening: a doc comment sits directly above its own declaration, so the block above it documents
+ * nothing (#463 retro: an edit put a new function between `nightRunning`'s comment and its own).
+ */
+export async function stackedDocComments(files: string[]): Promise<string[]> {
+	const found: string[] = [];
+	for (const file of files) {
+		const lines = (await readFile(new URL(file, ROOT), "utf8")).split("\n");
+		lines.forEach((line, index) => {
+			if (line.trimStart().startsWith("/**") && lines[index - 1]?.trimEnd().endsWith("*/")) {
+				found.push(`${file}:${index + 1}`);
 			}
 		});
 	}

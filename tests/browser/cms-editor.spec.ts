@@ -257,6 +257,9 @@ function listSearchInput(page: Page, collectionLabel: string): Locator {
 	return page.getByLabel(new RegExp(`(?:ค้นหา|Search)\\s*${collectionLabel}`));
 }
 
+/** Set when a test signed in with the development session; afterEach logs it out. */
+let sessionOpened = false;
+
 /**
  * Open the collection list and detect, through the native UI itself, whether
  * an authenticated Admin session exists in this browser context. Landing on
@@ -265,9 +268,6 @@ function listSearchInput(page: Page, collectionLabel: string): Locator {
  * silent PASS). Otherwise the authenticated list's search input is awaited
  * so the caller continues on a settled, session-backed page.
  */
-/** Set when a test signed in with the development session; afterEach logs it out. */
-let sessionOpened = false;
-
 async function requireAdminSession(
 	page: Page,
 	collection: string,
