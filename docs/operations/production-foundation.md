@@ -1692,7 +1692,8 @@ It exits:
 - **With data** when the start applied a migration, or its count was not read. The previous
   image's startup gate refuses a database that holds a migration its build does not know (§6.2,
   S3), so the image alone is refused, and the refusal names `--restore` (Product Owner, #463
-  comment 7252236864). The restore loses everything written since the set was taken, just before
+  comment 7252236864, decision 2; a count that was not read, comment 7253262881). The restore
+  loses everything written since the set was taken, just before
   the update. That is a restore that can lose data, and it needs the Operator's approval each
   time (spec #450).
 

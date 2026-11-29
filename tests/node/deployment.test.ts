@@ -860,7 +860,7 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		]);
 	});
 
-	it("refuses the image alone after an update whose start applied a migration, or whose count was not read, and admits the rollback with data (PO, #463 comment 7252236864)", () => {
+	it("refuses the image alone after an update whose start applied a migration, or whose count was not read, and admits the rollback with data (PO, #463 comments 7252236864 and 7253262881)", () => {
 		assert.deepEqual(rollbackRefusals({ ...CAN, state: { ...UPDATED, migrationsApplied: 1 } }), [
 			"the update's start applied 1 migration, which 1.0.0-rc.1's startup gate refuses: roll back with data (node scripts/deployment.ts rollback --restore)",
 		]);

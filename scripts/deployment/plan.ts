@@ -405,7 +405,7 @@ const S3_STATE =
  * migrations a start that then failed leaves applied. A start that never reached S3
  * applied none, since the apply is S4. An unreadable journal, or one that shows the gate past S3
  * (an S4 line or its PASS) without S3's line, leaves the count unknown, which refuses the
- * image-only rollback (Product Owner, #463 comment 7252236864, decision 2).
+ * image-only rollback too (Product Owner, #463 comment 7253262881).
  */
 export function gateOutcome(lines: readonly string[] | undefined): {
 	passed: boolean;
@@ -628,8 +628,9 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 	if (night !== undefined) refusals.push(night);
 	const withData = "roll back with data (node scripts/deployment.ts rollback --restore)";
 	if (!facts.restore) {
-		// Product Owner, #463 comment 7252236864, decision 2: the previous image's startup gate
-		// refuses a database with a migration its build does not know (verify-startup.sh S3).
+		// Product Owner, #463 comment 7252236864, decision 2 (a count above 0), and comment
+		// 7253262881 (a count that was not read): the previous image's startup gate refuses a
+		// database with a migration its build does not know (verify-startup.sh S3).
 		if (state.migrationsApplied === null)
 			refusals.push(`no count of the migrations the update's start applied was read: ${withData}`);
 		else if (state.migrationsApplied > 0)
