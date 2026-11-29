@@ -31,14 +31,17 @@ not the Product Owner's acceptance.
 - **The rounds:** four, one size at a time. A, 4 vCPU, 13:45:54Z to 14:16:39Z; B, 2 vCPU, 14:17:28Z
   to 14:47:24Z; then a second pair, A2 from 14:48:23Z to 15:19:44Z and B2 from 15:19:44Z to
   15:51:13Z, run because round A had more of the workstation's other work than round B. Each ended
-  `round exit 0`, with no OOM kill.
+  `round exit 0` (parts `<round>/round-out`), with no OOM kill. The second pair is a deviation: the
+  Product Owner's answers named one Recovery Set by hand at each size, and Claude Code ran the
+  second pair on its own judgement, saying so as it started, which made two more sets by hand.
 - **The transcript:** [`464-host-sizes-transcript.txt`](464-host-sizes-transcript.txt) (SHA-256
-  `bbd7ea5e…8f04`): the workstation at the ask, V8's heap limits, the comparison, each start, then
-  each round's files whole and the cleanup after them, with the SHA-256 of the per-second samples
-  and the request logs, which stay in the session's scratch folder. Left out: the workstation's
-  process list, its hostname and its home folder; Podman's `oom_score_adj` warnings (1,343 lines in
-  round A) and two lines of the workstation's other work that the OOM check matched on "room", each
-  counted where it was left out. It holds no secret, key, address or credential.
+  `db3cc141…39c6`): the workstation at the ask, V8's heap limits, the comparison, each start, then
+  each round's files whole, the cleanup after them, the Deployment account's limits and QEMU's
+  memory at the launch, with the SHA-256 of the per-second samples and the request logs, which stay
+  in the session's scratch folder. Left out: the workstation's process list, its hostname and its
+  home folder; Podman's `oom_score_adj` warnings (1,343 lines in round A) and two lines of the
+  workstation's other work that the OOM check matched on "room", each counted where it was left out.
+  It holds no secret, key, address or credential.
 
 ## How it was measured
 
@@ -201,25 +204,29 @@ group.
 
 Measured, at 8 GB:
 
-- **Memory: the same range.** The whole machine's peak used was 2,978 to 3,031 MiB at 4 vCPU, and
-  2,784 to 3,065 MiB at 2 vCPU (2,784 to 2,788 MiB with no huge pages reserved). The application
-  service at boot peaked at 2,748 to 2,750 MiB against 2,580 to 2,607 MiB, and the Recovery Set's
-  service at 2,133 to 2,134 MiB at both. The CPU count did not change what the machine held.
+- **Memory: close, and a little more at 4 vCPU.** With no huge pages reserved, the whole machine's
+  peak used was 2,978 to 3,031 MiB at 4 vCPU and 2,784 to 2,788 MiB at 2 vCPU, about 190 to 250 MiB
+  more at 4; with the 150 MiB of huge pages reserved, rounds B2 and B reached 2,840 and 3,065 MiB.
+  The application service peaked at boot at 2,748 to 2,750 MiB against 2,580 to 2,607 MiB, and over
+  the five starts at 2,303 to 2,460 MiB against 2,275 to 2,443 MiB; the Recovery Set's service at
+  2,133 to 2,134 MiB at both. At idle the machine used 806 to 810 MiB against 753 to 781 MiB. What
+  held the difference was not read.
 - **One application start: the same.** 22.6 to 24.9 s in the faster group, at both sizes. A stop and
   start of both units used 1.18 to 1.32 vCPU on average at 4 vCPU, and 1.03 to 1.05 at 2.
 - **The machine's boot: longer at 2 vCPU.** 76.1 and 89.1 s from the launch to the application
   healthy, against 56.1 and 65.4 s.
 - **The stops: the same.** Under a second for most. The longest came in round A2, which had much
   other work: 2.32 s for the application and 6.42 s for the database.
-- **The Recovery Set: the same range.** 45.8 to 61.6 s of downtime at both sizes, most of it the
-  start step, 22.8 to 34.0 s.
+- **The Recovery Set: as its start went.** 61.6 and 61.3 s of downtime at 4 vCPU, 45.8 and 60.8 s at
+  2, most of it the start step: 22.8 s in round B, 33.8 to 34.0 s in the other three, the same two
+  groups as the starts.
 - **The request set: the same times, less room.** One at a time, the median was 21.2 to 24.0 ms at
-  both sizes; four at once, 48.1 to 73.8 ms at 4 vCPU and 53.4 to 61.8 ms at 2. At 2 vCPU the set
-  used 79 to 80 % of the machine, with CPU pressure of 47 to 49 %; at 4 vCPU 49 to 51 %, with 14 to
-  15 %.
+  both sizes; four at once, 48.1 to 73.8 ms at 4 vCPU and 53.4 to 61.8 ms at 2. Over the whole set,
+  one at a time and then four at once, the machine's use was 79 to 80 % at 2 vCPU, with CPU pressure
+  of 47 to 49 %, and 49 to 51 % at 4 vCPU, with 14 to 15 %.
 - **PostgreSQL:** select-only, 25,938 to 28,488 tps at 4 vCPU against 17,567 to 22,751 at 2. The
-  TPC-B-like test, which waits on the disk's commits, gave 241 to 266 at both sizes, except one mean
-  of 161 in round A2 (one run of 112).
+  TPC-B-like test gave 241 to 266 at both sizes, except one mean of 161 in round A2 (one run of
+  112).
 
 What the figures fit, which is not measured:
 
@@ -230,8 +237,12 @@ What the figures fit, which is not measured:
 - The two groups of start times lie about one `HealthInterval=10s` of the application unit apart.
   That fits a start slowed by the workstation's other work, which missed one health check and waited
   for the next. The gate's journal lines that would show it were not read for the cycles.
-- The second pair agrees with the first within the spread each size shows, so round A's other work
-  did not change the comparison.
+- The TPC-B-like test commits each transaction, so its rate follows the disk's commits more than the
+  CPUs, which fits its like rates at both sizes.
+- The second pair's figures fall in the first pair's ranges for the memory, the faster starts and
+  the requests one at a time, so round A's other work did not change those comparisons. The boot,
+  the slower starts, the Recovery Set and pgbench's select-only rate moved with each round's other
+  work (the starts table, and the boot, `rs` and `pgoff` rows of each round's summary).
 
 ## Memory (AC4)
 
@@ -239,14 +250,15 @@ What the figures fit, which is not measured:
 `vm.overcommit_ratio = 50`. Its `Committed_AS` peaked at 2,176 to 2,278 MiB, below its 7,936 MiB and
 below the `CommitLimit` of 3,968 MiB, which mode 0 does not enforce. The workstation has the same
 settings, with `Committed_AS` at 20.9 GiB against a `CommitLimit` of 15.7 GiB at the ask. QEMU's
-`-m` reserves nothing ahead: the guest's memory becomes the workstation's as the guest first touches
-it, and with no balloon device it is not handed back. QEMU's resident memory reached 6,330 to 6,849
-MiB, mostly the guest's page cache, while the guest's used peak stayed under 3.1 GiB.
+`-m` reserved nothing ahead: its resident memory was 64 to 116 MiB at its first sample after the
+launch (part `qemu-rss`) and grew as the guest touched its memory, which with no balloon device the
+guest does not hand back. It reached 6,330 to 6,849 MiB, about the guest's used peak (under 3.1 GiB)
+and its page cache (up to 3,668 MiB) together.
 
 **Swap.** The machine has none (`SwapTotal: 0 kB`, no swap device). The workstation's zram held up
 to 688 MiB of QEMU's memory in round A, 359 MiB in A2, 225 MiB in B2 and none in B. The guest cannot
-see that, and its memory figures keep their meaning, but a page brought back from zram costs the
-guest time.
+see that, and its memory figures keep their meaning; what it cost the guest's timings was not
+measured.
 
 **Pressure.** Inside the machine, memory pressure was 0.00 % in every round
 (`/proc/pressure/memory`, "some"). On the workstation it was 0.14 to 0.28 % over a round, with
@@ -261,13 +273,21 @@ application's container, and the units set no `NODE_OPTIONS`. PostgreSQL: `share
 `shared_memory_size` 150 MB, `max_connections` 100, `huge_pages=try` (part
 `<round>/settings-account`).
 
+**The Deployment account's limits.** None: `MemoryMax`, `MemoryHigh`, `MemorySwapMax` and
+`CPUQuotaPerSecUSec` are `infinity` for its slice, its user manager, `app.slice` and the three
+services, and every cgroup above them reads `max` for memory, swap and CPU (part `account-limits`,
+read after the rounds with the machine at its default size). Nothing between the services and the
+machine limited them; the contract leaves these limits to the host (`production-host-contract.md`
+§6).
+
 **V8's heap limit.** 2,248,146,944 bytes (2,144 MiB) in the application's container at 8 GB (part
 `<round>/settings-account`). On the workstation, Node 26.13.0 sets the same limit for 6, 8 and 12
 GB, and 4,395,630,592 bytes with its whole 15.5 GiB (part `heap-limits`).
 
-**The same memory?** The two CPU counts were measured at the same memory, and their figures overlap
-(above). Nothing here measured 12 GB, and this report does not say a 12 GB machine uses the same
-memory: "Calculated estimates" states what that estimate rests on.
+**The same memory?** No. The two CPU counts were measured at the same memory, and their peaks differ
+by about 190 to 250 MiB, more at 4 vCPU (above). Nothing here measured 12 GB, and this report does
+not say a 12 GB machine uses the same memory: "Calculated estimates" states what that estimate rests
+on.
 
 ## PostgreSQL and huge pages (Product Owner, #456 comment 7166769976 item 3)
 
@@ -284,8 +304,10 @@ no other process can use the 150 MiB reserved.
 | B, 2 vCPU | 0.33; 0.34 | 22,633 → 22,751 (+0.5 %) | 264 → 266 |
 | B2, 2 vCPU | 2.60; 0.43 | 17,567 → 22,087 (+25.7 %) | 249 → 264 |
 
-The request set gave the same times with huge pages on as off, within each round's spread ("Measured
-results").
+With huge pages on, the request set's medians moved by 0.2 to 8.2 ms from those with them off,
+either way, in rounds A, B and B2. In round A2, four at once was slower with them on, 48.1 → 73.8 ms
+(45.1 → 31.6 requests a second), while its other work rose from 1.81 to 3.06 threads (the `load-off`
+and `load-on` rows of its summary).
 
 What the figures fit: no difference these rounds can separate from the workstation's other work. The
 quietest pair, round B with 0.33 and 0.34 threads of other work, differs by 0.5 %. Round B2's 25.7 %
@@ -305,21 +327,21 @@ Each comes from the measured figures above and the assumptions below; none is me
 **Memory.** The room left for other systems is the memory the machine sees less the whole machine's
 used peak, which counts Ubuntu, the proxy and Songhealth together.
 
-| Size | Memory the machine sees | Room at the highest peak (3,065 MiB) | Room at idle (810 MiB) |
+| Size | Memory the machine sees | Room at the highest peak measured (3,065 MiB, huge pages reserved) | Room at idle (810 MiB) |
 | --- | --- | --- | --- |
-| 4 or 2 vCPU, 8 GB (measured) | 7,936 MiB | about 4,870 MiB (4.8 GiB) | about 7,130 MiB (7.0 GiB) |
+| 4 or 2 vCPU, 8 GB (the measured size) | 7,936 MiB | about 4,870 MiB (4.8 GiB) | about 7,130 MiB (7.0 GiB) |
 | 2 vCPU, 12 GB (not measured) | about 11,970 MiB | about 8,900 MiB (8.7 GiB) | about 11,160 MiB (10.9 GiB) |
 
 - The memory a 12 GB machine sees: the kernel kept 225 MiB of the 6 GB machine (5,919 MiB seen) and
-  255 MiB of the 8 GB one (7,936 MiB seen), about 15 MiB more for each GB. At 12 GB that is about
-  315 MiB, so about 11,970 MiB seen.
-- The 12 GB row rests on assumption 2: Songhealth's peak does not grow with the machine's memory.
-  Between 6 and 8 GB it did not (at most 3,023 MiB at 6 GB in #459; 2,784 to 3,065 MiB at 8 GB
-  here), and V8's heap limit is the same at 6, 8 and 12 GB.
-- The peak comes with each start of the application, the nightly run's included. Outside the
-  starts (idle, the request set, pgbench), the whole machine's peak used was 753 to 1,084 MiB (each
-  round's summary, part `<round>/summary`). The page cache fills what is free (up to 3,668 MiB
-  here), and the kernel gives it back as others ask.
+  about 255 MiB of the 8 GB one (7,936 to 7,937 MiB seen), about 15 MiB more for each GB. At 12 GB
+  that is about 315 MiB, so about 11,970 MiB seen.
+- The 12 GB row rests on assumption 2: Songhealth's peak does not grow with the machine's memory. At
+  4 vCPU, between 6 and 8 GB it did not: at most 3,023 MiB at 6 GB (#459), 2,978 to 3,031 MiB at 8
+  GB here. V8's heap limit is the same at 6, 8 and 12 GB.
+- The peak comes with each start of the application, the nightly run's included. Outside the starts
+  (idle, the request set, pgbench), the whole machine's peak used was 753 to 1,084 MiB (each round's
+  summary, part `<round>/summary`). The page cache fills what is free (up to 3,668 MiB here), and
+  the kernel gives it back as others ask.
 
 **CPU.** The room is the vCPUs less the machine's mean use in a phase. Within a second, use reached
 92.5 to 100 % of the machine during the boot at both sizes.
@@ -329,7 +351,7 @@ used peak, which counts Ubuntu, the proxy and Songhealth together.
 | Idle | 0.09 to 0.10 vCPU; about 3.9 | 0.09 to 0.11 vCPU; about 1.9 |
 | A stop and start of both units | 1.18 to 1.32 vCPU; about 2.7 to 2.8 | 1.03 to 1.05 vCPU; about 1.0 |
 | The nightly run | 1.11 to 1.18 vCPU; about 2.8 to 2.9 | 0.96 to 1.09 vCPU; about 0.9 to 1.0 |
-| Four requests at once (the request set) | 1.96 to 2.03 vCPU; about 2.0, CPU pressure 14 to 15 % | 1.57 to 1.59 vCPU; about 0.4, CPU pressure 47 to 49 % |
+| The request set (one at a time, then four at once) | 1.96 to 2.03 vCPU; about 2.0, CPU pressure 14 to 15 % | 1.57 to 1.59 vCPU; about 0.4, CPU pressure 47 to 49 % |
 
 These are the workstation's threads. A provider's vCPU is taken to be slower or shared (assumption
 3), so the same work would take a larger share there.
@@ -339,30 +361,37 @@ These are the workstation's threads. A provider's vCPU is taken to be slower or 
 - Ubuntu: `/usr` 2.30 GB, `/var` 0.79 GB (the journal's 0.20 to 0.21 GB among it), `/boot` 0.18 GB;
   about 3.3 GB.
 - The Deployment account: 13.23 GB, with seven Recovery Sets of 7.04 GB and the container storage of
-  4.58 GB (three images, two in use, 1.94 GB; the database volume 0.35 GB; the media volume 1.01
-  GB).
+  4.58 GB among it; among the container storage, three images (two in use) of 1.94 GB, the database
+  volume of 0.35 GB and the media volume of 1.01 GB.
 - Rehearsal only: the backup stand-in's Restic repository, 1.01 GB under `/root`.
 - Calculated: a nightly run holds an eighth set from its take until its prune (§7.9, steps 3 to 6),
   so the sets peak at eight, 8.0 GB with the demo dataset. With a real set of 1 to 1.5 GB
   (assumption 4), eight sets hold 8 to 12 GB and the media volume 1 to 1.5 GB. Ubuntu and Songhealth
   would then need about 17.5 to 22 GB at a nightly run's peak, before the host's own backup, its
-  other systems and the journal's growth.
+  other systems and the journal's growth: 3.3 GB for Ubuntu, 13.2 GB for the account and an eighth
+  set of 1.0 GB make 17.5 GB with the demo dataset; with sets of 1.5 GB, about 4 GB more for the
+  eight sets and 0.5 GB more of media make about 22 GB.
 
 ## Swap: a proposal (AC5)
 
 What the data says: the machine has no swap and needed none. Memory pressure was 0.00 % in every
 round; its used peak was at most 3,065 MiB of 7,936, its anonymous memory at most 2,428 MiB and
 `Committed_AS` at most 2,278 MiB. The rest of what it held was page cache, up to 3,668 MiB, which
-the kernel drops rather than swaps.
+the kernel drops rather than swaps. The startup build's peak is the largest part of Songhealth's:
+the application service peaked at 2,580 to 2,750 MiB at boot and at 2,275 to 2,460 MiB over the
+other starts, page cache included, and the build alone at 2,093 to 2,164 MiB on the workstation
+(#453, §7.1).
+
+The assessment below is not measured.
 
 What swap would cover: when the host's other systems peak at the moment Songhealth starts or takes
 its nightly set, swap lets the kernel move memory nobody is using, such as idle processes' pages,
 out of the way, instead of `systemd-oomd` or the kernel ending a process.
 
 What it would not cover: the memory Songhealth needs at its peak. The startup build's memory is in
-use for the whole start; swapped, it would make the start much slower. Swap is never counted as
-memory: a size is right when the host's memory holds Songhealth's peak with the other systems' peaks
-beside it.
+use for the whole start; swapped, it would make the start slower, by how much was not measured. Swap
+is never counted as memory: a size is right when the host's memory holds Songhealth's peak with the
+other systems' peaks beside it.
 
 **(proposal)** A swap file of 2 GB on the Production host, the low end of the ticket's 2 to 4 GB,
 since nothing measured here needed any; `vm.swappiness` left at Ubuntu's 60. #466 records
@@ -379,8 +408,8 @@ Each is unmeasured; the estimates above rest on them.
    stand-in's.
 2. Songhealth's peak memory on a 12 GB machine stays near the 8 GB figure. Two facts support it, and
    neither proves it: Node 26.13.0 sets the same heap limit for 6, 8 and 12 GB (part `heap-limits`),
-   and the whole machine's peak was 2,784 to 3,065 MiB at 8 GB and at most 3,023 MiB at 6 GB (#459,
-   `production-foundation.md` §4.7).
+   and at 4 vCPU the whole machine's peak was 2,978 to 3,031 MiB at 8 GB and at most 3,023 MiB at 6
+   GB (#459, `production-foundation.md` §4.7).
 3. A provider's vCPU is slower than the workstation's thread, or shared (spec #450 "Assumptions":
    "The host's CPUs are slower than the workstation's").
 4. A real Recovery Set is about 1 to 1.5 GB (spec #450 "Assumptions"); the demo dataset's is 1.0 GB,
@@ -418,17 +447,17 @@ Each is unmeasured; the estimates above rest on them.
 ## Ubuntu differences (AC7)
 
 Every difference Feature 016's rehearsal found between Ubuntu Server 26.04 and the hosts the units
-were written on, with what was done. Rows 1 to 3 and 5 to 8 are `production-foundation.md` §4.7's
-table; row 4 is #462's retro.
+were written on, with what was done. The rows are `production-foundation.md` §4.7's table,
+shortened; §4.7 holds each in full. Row 4 comes from #462's retro, and this ticket adds it to §4.7.
 
 | # | Difference | Seen | Done |
 | --- | --- | --- | --- |
 | 1 | Podman 5.7.0 (`5.7.0+ds2-3build1`), where the units were written on Fedora's 6.x | The units started as written (#456) | Nothing changed |
-| 2 | Packages Podman only recommends: `uidmap`, `catatonit`, `aardvark-dns`, `nftables` | Without `aardvark-dns` the startup gate failed with `EAI_AGAIN` (#456) | `scripts/host/root-setup.sh` installs them by name |
+| 2 | Packages Podman only recommends: `uidmap`, `catatonit`, `aardvark-dns`, `nftables` | Without `aardvark-dns` the startup gate failed with `EAI_AGAIN` (#456) | `scripts/host/root-setup.sh` installs them by name; a database started before `aardvark-dns` existed must be restarted once |
 | 3 | `/usr/bin/stat` is uutils 0.10.0 | It printed the store guard's records as GNU's does (#456, #459) | The unit keeps `/usr/bin/stat`; T022 records it again (#467) |
 | 4 | The uutils `install` 0.10.0 reads no pipe through `/dev/stdin` | #460's `host.env` line failed (#462 retro) | The scripts copy a temporary file; `lint:shell` refuses the pattern |
 | 5 | AppArmor and `pasta` (Launchpad 2154379) | One denial a stop; the rootless network's teardown completes (#456) | No safeguard changed |
-| 6 | The same denial ends the database's planned stop `failed` | Nine stops of nine (#459) | No unit changed; the watch counts it as known (#462) |
+| 6 | The same denial ends the database's planned stop `failed` | Nine stops of nine (#459) | No safeguard and no unit changed (Product Owner, #459 comment 7213181563); the watch raises no alert for it after a planned stop (#462) |
 | 7 | PostgreSQL under Linux 7.0: the release notes' regression without huge pages | `huge_pages` `try`, status `off` (#456); measured both ways here ("PostgreSQL and huge pages") | No difference the rounds could separate; nothing changed, and a proposal goes to the Product Owner |
 | 8 | `sudo` is sudo-rs | The Deployment account is refused | Nothing changed |
 
@@ -445,7 +474,14 @@ From this report:
 2. Swap on the Production host: the proposal in "Swap: a proposal", which the host's project would
    carry out.
 3. Huge pages on the Production host: the proposal in "PostgreSQL and huge pages".
-4. Whether the rehearsal machine is kept, and for what (AC9; asked with this report).
+4. Whether the rehearsal machine is kept, and for what (AC9; asked with this report). The
+   six-monthly restore rehearsal runs on the Production host, so the machine is not needed for it
+   (Product Owner, #461 comment 7217954182 item 3; #461's note on #464, comment 7219923201). The
+   test authority's trust and the hosts-file entries on the Windows computer are needed while the
+   machine is used from it. They are removed at `windows-client-runbook.md` §6 step 1
+   (`.\client.ps1 -Action RemoveRehearsal`), before #466's hosts entry; the workstation's copy of
+   the authority's certificate goes with `scripts/rehearsal/vm.sh remove`, which deletes the machine
+   and its keys.
 
 Still open from spec #450 "Open questions", and not changed by this ticket: the Ministry's procedure
 and lead time for the DNS record; the real certificate, key and CA bundle, and their expiry; what
@@ -463,7 +499,9 @@ What this report changes in how they measure:
   model, its vCPU count and the steal over the first start, which a shared host shows and the
   workstation barely did. Record `swapon --show`, `vm.overcommit_memory`, `vm.swappiness`,
   `vm.nr_hugepages` and PostgreSQL's `huge_pages_status`, against the Product Owner's answers to
-  this report's two proposals.
+  this report's two proposals. Record the Deployment account's limits as the host sets them
+  (`production-host-contract.md` §6), read as this report read the rehearsal machine's: Node's heap
+  limit follows a cgroup's memory limit when it is below the machine's memory.
 - **#467** (its AC4: "The startup time, the stop time and the peak memory on the host are
   recorded"): set them beside this report's figures and #459's T016 run on the rehearsal machine.
 - **#468** (its AC1: "The downtime and the set's size are measured"; its AC8: the retention and the

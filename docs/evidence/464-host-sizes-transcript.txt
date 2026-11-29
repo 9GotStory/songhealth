@@ -1,5 +1,5 @@
 #464 transcript: the two host sizes measured on the rehearsal machine (Feature 016), two rounds each.
-Built 2026-11-29T16:04:11Z by .tmp/464/transcript.sh from the files in .tmp/464/runs.
+Built 2026-11-29T16:23:34Z by .tmp/464/transcript.sh from the files in .tmp/464/runs.
 
 ===== part workstation-at-the-ask (runs/workstation-before.txt) =====
 time: 2026-11-29T13:32:56.938Z
@@ -167,6 +167,30 @@ B2-2cpu-8g 35.4 s (others 3.55); 35.2 s (others 3.14); 35.5 s (others 2.78); 34.
 2026-11-29T14:16:16.313Z	1795961776.313089160	disk read
 2026-11-29T14:16:27.281Z	1795961787.281151327	machine stopped
 2026-11-29T14:16:39.372Z	1795961799.372332324	round A-4cpu-8g done
+
+===== part A-4cpu-8g/round-out (runs/round-A.out) =====
+2026-11-29T13:45:54.956Z	1795959954.956721094	round A-4cpu-8g: 4 vCPU, 8192 MB
+2026-11-29T13:46:02.508Z	1795959962.508213449	launch
+2026-11-29T13:46:22.447Z	1795959982.447242088	guest sampler started
+2026-11-29T13:47:10.402Z	1795960030.402317904	vm.sh start exit 0
+2026-11-29T13:47:16.857Z	1795960036.857451538	boot read
+2026-11-29T13:47:17.110Z	1795960037.110413877	idle start
+2026-11-29T13:57:17.824Z	1795960637.824791574	idle end
+2026-11-29T13:57:49.745Z	1795960669.745576854	cycle 1 done
+2026-11-29T13:58:41.937Z	1795960721.937356089	cycle 2 done
+2026-11-29T13:59:33.480Z	1795960773.480242557	cycle 3 done
+2026-11-29T14:00:06.692Z	1795960806.692545358	load (huge pages off) done
+2026-11-29T14:01:29.841Z	1795960889.841308406	recovery set done
+2026-11-29T14:08:13.758Z	1795961293.758623275	pgbench (huge pages off) done
+2026-11-29T14:08:14.941Z	1795961294.941243640	huge pages needed: 75
+2026-11-29T14:08:48.580Z	1795961328.580289861	huge pages on: huge_pages_status=on
+2026-11-29T14:15:10.773Z	1795961710.773453944	pgbench (huge pages on) done
+2026-11-29T14:15:23.852Z	1795961723.852377660	load (huge pages on) done
+2026-11-29T14:16:09.471Z	1795961769.471999729	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T14:16:16.313Z	1795961776.313089160	disk read
+2026-11-29T14:16:27.281Z	1795961787.281151327	machine stopped
+2026-11-29T14:16:39.372Z	1795961799.372332324	round A-4cpu-8g done
+round exit 0
 
 ===== part A-4cpu-8g/summary (runs/A-4cpu-8g/summary.md) =====
 # A-4cpu-8g: 4 vCPU; clock skew guest-host +0.116 s
@@ -892,6 +916,30 @@ f586c02118fc7e95b6edfa7501248d0cf75fd9dab81f6a517d662cadc7bcd505  load-on.tsv
 2026-11-29T15:19:09.791Z	1795965549.791882584	disk read
 2026-11-29T15:19:20.975Z	1795965560.975244242	machine stopped
 2026-11-29T15:19:44.869Z	1795965584.869899240	round A2-4cpu-8g done
+
+===== part A2-4cpu-8g/round-out (runs/round-A2.out) =====
+2026-11-29T14:48:23.916Z	1795963703.916075587	round A2-4cpu-8g: 4 vCPU, 8192 MB
+2026-11-29T14:48:24.095Z	1795963704.095290098	launch
+2026-11-29T14:48:38.698Z	1795963718.698991209	guest sampler started
+2026-11-29T14:49:20.684Z	1795963760.684955128	vm.sh start exit 0
+2026-11-29T14:49:23.821Z	1795963763.821630742	boot read
+2026-11-29T14:49:24.082Z	1795963764.082355704	idle start
+2026-11-29T14:59:24.808Z	1795964364.808110273	idle end
+2026-11-29T14:59:56.916Z	1795964396.916056950	cycle 1 done
+2026-11-29T15:01:02.427Z	1795964462.427641485	cycle 2 done
+2026-11-29T15:01:55.726Z	1795964515.726396610	cycle 3 done
+2026-11-29T15:02:27.704Z	1795964547.704035781	load (huge pages off) done
+2026-11-29T15:03:50.447Z	1795964630.447799548	recovery set done
+2026-11-29T15:10:34.532Z	1795965034.532207575	pgbench (huge pages off) done
+2026-11-29T15:10:35.582Z	1795965035.582204844	huge pages needed: 75
+2026-11-29T15:11:11.490Z	1795965071.490808906	huge pages on: huge_pages_status=on
+2026-11-29T15:17:32.022Z	1795965452.022853653	pgbench (huge pages on) done
+2026-11-29T15:17:47.956Z	1795965467.956058314	load (huge pages on) done
+2026-11-29T15:18:42.045Z	1795965522.045737071	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T15:19:09.791Z	1795965549.791882584	disk read
+2026-11-29T15:19:20.975Z	1795965560.975244242	machine stopped
+2026-11-29T15:19:44.869Z	1795965584.869899240	round A2-4cpu-8g done
+round exit 0
 
 ===== part A2-4cpu-8g/summary (runs/A2-4cpu-8g/summary.md) =====
 # A2-4cpu-8g: 4 vCPU; clock skew guest-host +0.158 s
@@ -1641,6 +1689,30 @@ e067928756bdba41068b508d66ac1a831f2bfbfeb6be966237fe965070c67857  phases.tsv
 2026-11-29T14:47:17.230Z	1795963637.230720539	machine stopped
 2026-11-29T14:47:24.899Z	1795963644.899906254	round B-2cpu-8g done
 
+===== part B-2cpu-8g/round-out (runs/round-B.out) =====
+2026-11-29T14:17:28.548Z	1795961848.548219143	round B-2cpu-8g: 2 vCPU, 8192 MB
+2026-11-29T14:17:28.828Z	1795961848.828851344	launch
+2026-11-29T14:17:51.822Z	1795961871.822432731	guest sampler started
+2026-11-29T14:18:45.379Z	1795961925.379537516	vm.sh start exit 0
+2026-11-29T14:18:47.973Z	1795961927.973927071	boot read
+2026-11-29T14:18:48.215Z	1795961928.215956893	idle start
+2026-11-29T14:28:48.789Z	1795962528.789935711	idle end
+2026-11-29T14:29:19.166Z	1795962559.166453548	cycle 1 done
+2026-11-29T14:30:10.127Z	1795962610.127036176	cycle 2 done
+2026-11-29T14:31:01.199Z	1795962661.199372864	cycle 3 done
+2026-11-29T14:31:33.271Z	1795962693.271264978	load (huge pages off) done
+2026-11-29T14:32:40.170Z	1795962760.170778293	recovery set done
+2026-11-29T14:39:22.450Z	1795963162.450145719	pgbench (huge pages off) done
+2026-11-29T14:39:23.516Z	1795963163.516862084	huge pages needed: 75
+2026-11-29T14:39:57.515Z	1795963197.515115286	huge pages on: huge_pages_status=on
+2026-11-29T14:46:15.493Z	1795963575.493309684	pgbench (huge pages on) done
+2026-11-29T14:46:26.704Z	1795963586.704640202	load (huge pages on) done
+2026-11-29T14:46:59.999Z	1795963619.999363244	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T14:47:11.066Z	1795963631.066665271	disk read
+2026-11-29T14:47:17.230Z	1795963637.230720539	machine stopped
+2026-11-29T14:47:24.899Z	1795963644.899906254	round B-2cpu-8g done
+round exit 0
+
 ===== part B-2cpu-8g/summary (runs/B-2cpu-8g/summary.md) =====
 # B-2cpu-8g: 2 vCPU; clock skew guest-host +0.126 s
 
@@ -2389,6 +2461,30 @@ cede2ce1d59409bf0093088819c0d704480c65fbac43c620e4612a1c77568151  load-on.tsv
 2026-11-29T15:50:56.887Z	1795967456.887490495	disk read
 2026-11-29T15:51:02.708Z	1795967462.708623798	machine stopped
 2026-11-29T15:51:13.675Z	1795967473.675519325	round B2-2cpu-8g done
+
+===== part B2-2cpu-8g/round-out (runs/round-B2.out) =====
+2026-11-29T15:19:44.918Z	1795965584.918353504	round B2-2cpu-8g: 2 vCPU, 8192 MB
+2026-11-29T15:19:45.831Z	1795965585.831628442	launch
+2026-11-29T15:20:07.099Z	1795965607.099319106	guest sampler started
+2026-11-29T15:21:15.420Z	1795965675.420002837	vm.sh start exit 0
+2026-11-29T15:21:20.568Z	1795965680.568639275	boot read
+2026-11-29T15:21:20.887Z	1795965680.887211589	idle start
+2026-11-29T15:31:22.226Z	1795966282.226434961	idle end
+2026-11-29T15:32:06.173Z	1795966326.173980348	cycle 1 done
+2026-11-29T15:33:10.508Z	1795966390.508248768	cycle 2 done
+2026-11-29T15:34:14.726Z	1795966454.726505491	cycle 3 done
+2026-11-29T15:34:48.050Z	1795966488.050363269	load (huge pages off) done
+2026-11-29T15:36:10.081Z	1795966570.081886576	recovery set done
+2026-11-29T15:42:53.937Z	1795966973.937461626	pgbench (huge pages off) done
+2026-11-29T15:42:55.085Z	1795966975.085245776	huge pages needed: 75
+2026-11-29T15:43:40.579Z	1795967020.579042198	huge pages on: huge_pages_status=on
+2026-11-29T15:50:00.652Z	1795967400.652731338	pgbench (huge pages on) done
+2026-11-29T15:50:11.798Z	1795967411.798307801	load (huge pages on) done
+2026-11-29T15:50:45.219Z	1795967445.219771142	huge pages off again: huge_pages_status=off; dropdb exit 0
+2026-11-29T15:50:56.887Z	1795967456.887490495	disk read
+2026-11-29T15:51:02.708Z	1795967462.708623798	machine stopped
+2026-11-29T15:51:13.675Z	1795967473.675519325	round B2-2cpu-8g done
+round exit 0
 
 ===== part B2-2cpu-8g/summary (runs/B2-2cpu-8g/summary.md) =====
 # B2-2cpu-8g: 2 vCPU; clock skew guest-host +0.160 s
@@ -3159,3 +3255,94 @@ rehearsal-vm: stopped
 $ systemctl --user is-active songhealth-rehearsal-vm
 inactive
 2026-11-29T16:03:37Z
+
+===== part account-limits (runs/account-limits.txt) =====
+#464: the Deployment account's resource limits on the rehearsal machine (review finding Spec 5)
+start 2026-11-29T16:19:27Z
+$ scripts/rehearsal/vm.sh start   (default size)
+rehearsal-vm: up
+rehearsal-vm: the account's start: running; database and application: active active
+rehearsal-vm: it holds 6144 MB of the workstation's memory; run npm run test:node, knip and jscpd after vm.sh stop
+$ scripts/rehearsal/vm.sh account <the reads below>
+== the account
+songhealth
+== systemd: the account s slice and manager
+Id=user-1001.slice
+CPUWeight=[not set]
+CPUQuotaPerSecUSec=infinity
+MemoryHigh=infinity
+MemoryMax=infinity
+MemorySwapMax=infinity
+TasksMax=12997
+
+Id=user@1001.service
+CPUWeight=[not set]
+CPUQuotaPerSecUSec=infinity
+MemoryHigh=infinity
+MemoryMax=infinity
+MemorySwapMax=infinity
+TasksMax=infinity
+== systemd: the units
+Id=app.slice
+CPUQuotaPerSecUSec=infinity
+MemoryHigh=infinity
+MemoryMax=infinity
+MemorySwapMax=infinity
+TasksMax=infinity
+
+Id=songhealth-app.service
+CPUQuotaPerSecUSec=infinity
+MemoryHigh=infinity
+MemoryMax=infinity
+MemorySwapMax=infinity
+TasksMax=5907
+
+Id=songhealth-db.service
+CPUQuotaPerSecUSec=infinity
+MemoryHigh=infinity
+MemoryMax=infinity
+MemorySwapMax=infinity
+TasksMax=5907
+
+Id=songhealth-recovery-set.service
+CPUQuotaPerSecUSec=infinity
+MemoryHigh=infinity
+MemoryMax=infinity
+MemorySwapMax=infinity
+TasksMax=5907
+== cgroup files
+/sys/fs/cgroup/user.slice memory.max=max memory.high=max memory.swap.max=max cpu.max=max 100000 pids.max=max
+/sys/fs/cgroup/user.slice/user-1001.slice memory.max=max memory.high=max memory.swap.max=max cpu.max=max 100000 pids.max=12997
+/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service memory.max=max memory.high=max memory.swap.max=max cpu.max=max 100000 pids.max=max
+/sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service/app.slice memory.max=max memory.high=max memory.swap.max=max cpu.max=max 100000 pids.max=max
+== ulimit -a
+real-time non-blocking time  (microseconds, -R) unlimited
+core file size              (blocks, -c) 0
+data seg size               (kbytes, -d) unlimited
+scheduling priority                 (-e) 0
+file size                   (blocks, -f) unlimited
+pending signals                     (-i) 19692
+max locked memory           (kbytes, -l) 8192
+max memory size             (kbytes, -m) unlimited
+open files                          (-n) 1024
+pipe size                (512 bytes, -p) 8
+POSIX message queues         (bytes, -q) 819200
+real-time priority                  (-r) 0
+stack size                  (kbytes, -s) 8192
+cpu time                   (seconds, -t) unlimited
+max user processes                  (-u) 19692
+virtual memory              (kbytes, -v) unlimited
+file locks                          (-x) unlimited
+$ scripts/rehearsal/vm.sh stop
+rehearsal-vm: stopped
+$ systemctl --user is-active songhealth-rehearsal-vm
+inactive
+end 2026-11-29T16:20:16Z
+
+===== part qemu-rss (runs/qemu-rss.txt) =====
+#464: QEMU's resident memory on the workstation at the launch and ten samples later, from each round's host.tsv (review finding Standards 7)
+awk over host.tsv's qemu_rss column (kB): the first sample with a value, and the tenth
+A-4cpu-8g first qemu_rss 94 MiB, 10th sample 650 MiB
+A2-4cpu-8g first qemu_rss 116 MiB, 10th sample 829 MiB
+B-2cpu-8g first qemu_rss 109 MiB, 10th sample 639 MiB
+B2-2cpu-8g first qemu_rss 64 MiB, 10th sample 646 MiB

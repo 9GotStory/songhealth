@@ -427,6 +427,7 @@ throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
 | Podman 5.7.0, where the units were written on Fedora's 6.x | The generator produced the five services; every key the units use started as written, `Notify=healthy`, `HealthCmd`, `Secret` and `PublishPort` included | Nothing changed |
 | Packages Podman only recommends | The cloud image has no `uidmap`; without recommends there is no `catatonit`, and `netavark` lacks `aardvark-dns`, so the application's gate failed with `EAI_AGAIN` resolving the database's name | `root-setup.sh` installs `podman uidmap passt catatonit dbus-user-session aardvark-dns nftables` by name, without recommends. A database started before `aardvark-dns` existed must be restarted once |
 | `/usr/bin/stat` is uutils 0.10.0 (GNU's is `/usr/bin/gnustat`) | The guard's command under `podman unshare` printed the same records as GNU's on the real store, and matched on an empty file, a symbolic link and a missing path; only standard error differs | The unit keeps `/usr/bin/stat`; T022 records it again |
+| The uutils `install` 0.10.0 reads no pipe through `/dev/stdin` (#462 retro) | #460's line that wrote `host.env` through `install` from `/dev/stdin` failed on the rehearsal machine | The host scripts copy a temporary file instead, as `install_stdin` in `scripts/rehearsal/stand-in.sh` does, and `npm run lint:shell` refuses `install` with `/dev/stdin` |
 | AppArmor and `pasta` (Launchpad 2154379) | Each stop logs one denial: profile `pasta` refuses `SIGTERM` from `podman`. The rootless network's teardown still completed in three stop/start cycles | No safeguard changed; the denial is recorded as known |
 | The same denial, on the database unit (#459) | When the database, the last container on the rootless network, stops, its `ExecStop` (`podman rm`) exits 125 on `rootless netns: kill network process: permission denied`, so `songhealth-db.service` ends a planned stop `failed`, result `exit-code`: nine stops of nine in the T016 run. No `pasta` is left running, and the next start leaves the unit `active`, result `success`. A Recovery Set's commands (§7.6) stop the application alone, and the nightly run (§7.9) left `songhealth-db.service` `active` through each of its runs on the rehearsal machine (#460) | No safeguard and no unit changed (Product Owner, #459 comment 7213181563). The watch is to raise no alert for it after a planned stop, which #462 builds and tries; the Production host is read again in #466 and #467 |
 | PostgreSQL under Linux 7.0 (release notes, known issues) | `huge_pages` is `try`, its status `off`: the host reserves no huge pages. #464 measured both ways, 75 pages of 2 MiB reserved and none, with pgbench at four clients and the site's pages at 4 and 2 vCPU: no difference its rounds could separate from the workstation's other work ([`464-host-sizes.md`](../evidence/464-host-sizes.md)) | Nothing changed; leaving it so is a proposal to the Product Owner (#464) |
@@ -440,10 +441,11 @@ application healthy 68 s after boot with nobody logged in. The application servi
 **The two host sizes** (#464, 2026-11-29, 1.0.0-rc.3; record
 [`docs/evidence/464-host-sizes.md`](../evidence/464-host-sizes.md); rehearsal figures, not a
 benchmark of any provider's host, and no size approved): 4 vCPU and 2 vCPU, both with 8 GB, two
-rounds each. The whole machine's peak was 2,784 to 3,065 MiB used at either size, with no swap
-and no memory pressure; the application unit's start 22.6 to 35.6 s at either size; the machine's
-boot to the application healthy 56.1 and 65.4 s at 4 vCPU, 76.1 and 89.1 s at 2. Four requests at
-once used about half of 4 vCPU and four fifths of 2. The record keeps the measured results, the
+rounds each. With no huge pages reserved, the whole machine's peak was 2,978 to 3,031 MiB used at
+4 vCPU and 2,784 to 2,788 MiB at 2, with no swap and no memory pressure; the application unit's
+start 22.6 to 35.6 s at either size; the machine's boot to the application healthy 56.1 and 65.4 s
+at 4 vCPU, 76.1 and 89.1 s at 2. The request set, one request at a time and then four at once,
+used about half of 4 vCPU and four fifths of 2. The record keeps the measured results, the
 calculated estimates (12 GB among them), the assumptions and the limitations apart.
 
 **Measured over the T016 harness's run** (#459, 2026-11-27, 1.0.0-rc.1, the same machine; record
