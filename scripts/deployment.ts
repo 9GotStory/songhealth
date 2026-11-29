@@ -23,7 +23,7 @@
 // application was stopped, which changed nothing that runs; 2: a wrong command line; 3: failed
 // after the application was stopped, when the runtime may be partial and the rollback is the way
 // back, or when the record could not be written at the end, when it still says "started"; 4: the
-// update's new Release runs and answers, but its images step failed, and an older image stays. An
+// update's new Release runs and answers, but its images step failed, so an older image may stay. An
 // error thrown along the way fails its step, named by its code and frames, never its message. It
 // reads no secret and prints none.
 
@@ -449,7 +449,7 @@ function closeRecord(write: () => void): boolean {
 		return true;
 	} catch (error) {
 		say(
-			`the record ${STATE_PATH} could not be written at the end ${thrownWhere(error)}: it still says "started"; the lines above say how the run ended (production-foundation.md §7.12)`,
+			`the record ${STATE_PATH} could not be written at the end ${thrownWhere(error)}: it still says "started"; the line above says how the run ended (production-foundation.md §7.12)`,
 		);
 		return false;
 	}
@@ -509,10 +509,13 @@ async function update(folder: string): Promise<number> {
 		"the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile",
 	);
 
+	// The record as last written: undefined until a write succeeds, so the end writes only over a
+	// record this run wrote. The start's count is kept apart, whether or not its write succeeded.
 	let state: DeploymentState | undefined;
+	let count: number | null = null;
 	const save = (next: DeploymentState) => {
-		state = next;
 		writeState(next);
+		state = next;
 	};
 	const archive = join(folder, record.archive.file);
 	const done = await runSteps(UPDATE_STEPS, {
@@ -575,12 +578,18 @@ async function update(folder: string): Promise<number> {
 			commit,
 			pin: target,
 			onStart: (migrations) => {
+				count = migrations;
 				if (state !== undefined) save({ ...state, migrationsApplied: migrations });
 			},
 		}),
 		images: async () => {
 			const listed = listedImages();
-			if ("error" in listed) return listed.error;
+			if ("error" in listed) {
+				say(
+					`the host's images take ${imagesBytes() ?? "an unread number of"} bytes (podman system df)`,
+				);
+				return listed.error;
+			}
 			const { kept, remove } = imagePlan(listed, [target, running]);
 			const failed: string[] = [];
 			for (const ref of remove) {
@@ -596,19 +605,19 @@ async function update(folder: string): Promise<number> {
 		},
 	});
 	const status = exitStatus(done);
+	const code = ending(done, `${record.version} runs`);
 	const last = state;
-	// A start that never ran applied no migration; a failed removal of an older image leaves the
-	// new Release running, so the update ended well (exit 4).
+	// A start that never ran applied no migration; a failed images step leaves the new Release
+	// running, so the update ended well (exit 4).
 	const written =
 		last === undefined ||
 		closeRecord(() =>
 			save({
 				...last,
 				status: status === 0 || status === 4 ? "done" : "failed",
-				migrationsApplied: done.some(({ step: s }) => s === "start") ? last.migrationsApplied : 0,
+				migrationsApplied: done.some(({ step: s }) => s === "start") ? count : 0,
 			}),
 		);
-	const code = ending(done, `${record.version} runs`);
 	return written ? code : 3;
 }
 
@@ -672,11 +681,11 @@ async function rollback(restore: boolean): Promise<number> {
 			]),
 	});
 	const status = exitStatus(done);
+	const code = ending(done, `${previous.version} runs again`);
 	const written = closeRecord(() => {
 		if (status === 0) writeState(rolledBack(recorded, { began, migrationsApplied: migrations }));
 		else if (status === 3) writeState({ ...rollingBack(recorded, began), status: "failed" });
 	});
-	const code = ending(done, `${previous.version} runs again`);
 	return written ? code : 3;
 }
 
