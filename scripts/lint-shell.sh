@@ -12,5 +12,14 @@ engine=$(command -v podman || command -v docker) || { echo "lint-shell: needs po
 files=(scripts/dev-runtime-*.sh scripts/evidence-branch.sh scripts/lint-shell.sh scripts/check-node.sh
   scripts/production-image-check.sh scripts/rehearsal/*.sh scripts/host/*.sh
   deploy/dev-quadlet/initdb/*.sh .githooks/pre-commit .githooks/commit-msg)
+# One check of its own first. The host scripts run on Ubuntu 26.04, whose uutils `install`
+# 0.10.0 cannot read a pipe through /dev/stdin, so they copy a temporary file instead, as
+# scripts/rehearsal/stand-in.sh `install_stdin` does (#462 retro: #460's host.env line failed
+# there).
+if found=$(grep -nE '^[^#]*\binstall\b.*/dev/stdin' "${files[@]}"); then
+  printf 'lint-shell: these lines feed /dev/stdin to install, which reads no pipe on Ubuntu 26.04;\n' >&2
+  printf 'copy a temporary file, as stand-in.sh install_stdin does:\n%s\n' "$found" >&2
+  exit 1
+fi
 exec "$engine" run --rm --network none --security-opt label=disable -v "$PWD:/mnt:ro" -w /mnt \
   "$IMAGE" -x "${files[@]}"

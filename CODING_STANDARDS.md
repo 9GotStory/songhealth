@@ -257,6 +257,11 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   podman shim gave `.ImageName` as the unit's `<repository>:<tag>@sha256:<digest>`, Podman 5.7.0
   and 6.2.0 report `<repository>@sha256:<digest>`, and C1 could not pass on any host while its
   self-test passed.
+- A fixture for a tool the script runs with a field list, such as `journalctl --output-fields`,
+  holds only the fields that list asks for, passed through the script's own list (`asPrinted` in
+  `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
+  the script's `--output-fields` did not ask for, so the tests passed and drill D2/D9 on the
+  rehearsal machine counted none of the application's errors.
 - A rule with an edge is tested on both sides of the edge: a count such as "the first eight" or
   "eight or fewer" with eight and nine items, a breakpoint such as "from `lg`" at 1023 and 1024 px,
   and a place where something stops or starts with a fixture that reaches it. The spec's coverage
@@ -329,6 +334,14 @@ written does it print the tool's text through a filter, and that filter names ev
 the tool writes, each with its source. In #221 a filter of `pg_restore`'s standard error met a new
 shape in each of four review rounds and still lets two through (`scripts/recovery-set/plan.ts`
 `errorTail`).
+
+Such a command writes an error it did not expect as the error's code, or its name, and its first
+stack frames, never its message. The message can quote what the command read: Node's `JSON.parse`
+quotes the text it could not read, line breaks included, and a file error names its path. The
+stack starts with that message, as `<name>: <message>`, or `<name> [<code>]: <message>` for
+Node's coded errors, so the frames are read after that exact head (`scripts/watch/plan.ts`
+`thrownWhere`). In #462 the first fix wrote the stack's lines 2 to 4, a message over several lines
+filled them, and two more review rounds found the message and then the coded errors' head.
 
 The command's exit status keeps its documented meaning on every failure path: the tool not
 starting, the tool ending before it has read all its input (a broken pipe into it), and the file
