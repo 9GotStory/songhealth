@@ -24,9 +24,8 @@
 // a message, which leaves the host (CODING_STANDARDS.md "Exposure"); a message carries counts and
 // states, never a line of a log or an address. Exits 0 after a check whose messages went out or
 // were not due, 1 when a message due was refused or could not be sent (the command not starting,
-// failing, or ending before it read the whole message), 2 on a wrong command line, and 3 when the
-// check could not keep its state or could not finish: the next check then announces again what
-// this one sent.
+// failing, or breaking its input pipe), 2 on a wrong command line, and 3 when the check could not
+// keep its state or could not finish: the next check then announces again what this one sent.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -364,8 +363,10 @@ function send(command: string | undefined, subject: string, body: string): boole
 		say(`no alert command is named: not sent, this journal is the only report: ${subject}`);
 		return false;
 	}
-	// Its own output goes to this journal. A command that exits 0 before it has read the whole
-	// message (EPIPE) has not taken it: that is a refusal too (CODING_STANDARDS.md "Exposure").
+	// Its own output goes to this journal. Exit 0 with a broken input pipe (EPIPE) is a refusal too
+	// (CODING_STANDARDS.md "Exposure"). A command that exits 0 without reading its input breaks the
+	// contract's Interface, and the watch cannot tell: on Node 26.13.0 a 4 MiB input gave EPIPE, a
+	// message's 2,600 bytes none in 200 runs (#462 probe 9).
 	const sent = spawnSync(command, [subject], {
 		input: body,
 		env: ENV,
@@ -523,8 +524,8 @@ async function main(argv: readonly string[]): Promise<number> {
 		return 3;
 	}
 
-	const failing = findings.filter(({ state: s }) => s === "failing").map(({ check }) => check);
-	const skipped = findings.filter(({ state: s }) => s === "skipped").map(({ check }) => check);
+	const failing = ordered.filter(({ state: s }) => s === "failing").map(({ check }) => check);
+	const skipped = ordered.filter(({ state: s }) => s === "skipped").map(({ check }) => check);
 	say(
 		`checked: ${findings.length - failing.length - skipped.length} ok, ${failing.length} failing${failing.length > 0 ? ` (${failing.join(", ")})` : ""}, ${skipped.length} not judged${skipped.length > 0 ? ` (${skipped.join(", ")})` : ""}; message ${message === undefined ? "not due" : accepted === true ? "sent" : "refused"}`,
 	);
@@ -534,7 +535,14 @@ async function main(argv: readonly string[]): Promise<number> {
 try {
 	process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-	// Its code only: a thrown message could carry a path's or a tool's own text.
-	say(`the check could not finish (${(error as NodeJS.ErrnoException).code ?? "error"})`);
+	// Its code or name and where it was thrown, never its message, which can quote a file's text
+	// (Node's JSON.parse quotes what it could not read).
+	const thrown = error instanceof Error ? (error as NodeJS.ErrnoException) : undefined;
+	const where = thrown?.stack
+		?.split("\n")
+		.slice(1, 4)
+		.map((frame) => frame.trim());
+	const at = where === undefined || where.length === 0 ? "" : `: ${where.join("; ")}`;
+	say(`the check could not finish (${thrown?.code ?? thrown?.name ?? "error"})${at}`);
 	process.exitCode = 3;
 }
