@@ -1031,7 +1031,8 @@ node scripts/release.ts pinned 1.0.0-rc.1 <the merged pin commit>
 `pinned` checks that the commit is not the build commit, descends from it and is on `origin/main`
 or an integration branch (its review merged it), that its unit pins the record's image and digest, and that its `package.json` and
 startup script are the build commit's; then it adds the commit to the record as
-`deploymentConfigCommit`. The build commit and the pin commit stay apart in the record.
+`deploymentConfigCommit`. The build commit and the pin commit stay apart in the record. The
+update to the Release, and its rollback, are §7.12.
 
 ### 7.8 Running the lifecycle harness on a host (T022)
 
@@ -1189,12 +1190,12 @@ copies nothing off the host: taking the sets off it is the host's backup's (cont
 1. The checkout the unit runs, at `~/songhealth-checkout`, at the Release record's
    `deploymentConfigCommit` (§7.7), from a bundle copied over SSH as §7.8 step 3 does
    (`git bundle create <file> <branch>` on the workstation), and moved to the new record's commit
-   after each Release. Node is `~/.local/bin/node` (§4.7 step 2).
+   by each update and back by a rollback (§7.12). Node is `~/.local/bin/node` (§4.7 step 2).
 
    ```bash
    git clone --no-checkout <bundle> ~/songhealth-checkout          # the first time
-   git -C ~/songhealth-checkout fetch <bundle> <branch>              # after a Release
-   git -C ~/songhealth-checkout checkout --detach <deploymentConfigCommit>
+   git -C ~/songhealth-checkout fetch <bundle> <branch>              # before an update (§7.12)
+   git -C ~/songhealth-checkout checkout --detach <deploymentConfigCommit>   # the first time
    git -C ~/songhealth-checkout rev-parse HEAD                       # names that commit
    ```
 2. The host's `~/.config/songhealth/host.env`, which the Operator writes (contract item 3): the
@@ -1526,6 +1527,195 @@ machine's loopback that requires that login and keeps each message (`mail-list`,
 Production host's certificate does not need (a run of `scripts/watch.ts` by hand there sets
 `NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` itself); the Caddyfile defines
 `songhealth_log`. Nothing leaves the machine.
+
+### 7.12 Updating to a Release, and rolling it back (Feature 016)
+
+An update replaces the Release that runs on the host with a later one, in the order of a Release
+(spec #450 "Releases"). A rollback goes back once, to the Release the update replaced: with its
+image alone, or with the Recovery Set the update took first restored as well. Both run on the host
+as the Deployment account through [`scripts/deployment.ts`](../../scripts/deployment.ts), whose
+rules are in its planning module, `scripts/deployment/plan.ts` (#463). Neither needs Claude Code:
+a person in a terminal on the host runs every step below. **Each update and each rollback needs
+the Operator's approval**, given for that version before its archive moves (spec #450, step 5) and
+typed as `yes` once the command has shown what it will do. A version, a cut or a pin is not that
+approval (§7.7).
+
+**When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
+start at 03:00: the update refuses both, so it never overlaps the night's set (§7.9), and a
+rollback waits for a running night to end. The site stops twice during an update: for the set the
+update takes by hand (about a minute on the rehearsal machine, §7.9), and from the update's stop
+until its start ends (§4.7 measures the start). The proxy shows its notice meanwhile (§10), and
+the watch announces the application's readiness failing and then "ok again" (§7.11). Announce the
+window first.
+
+**Before an update.**
+
+1. The Release is cut and pinned, and its `record.json` names its `deploymentConfigCommit` (§7.7).
+2. The Operator approves the deployment of that version.
+3. The Release's folder (`record.json`, the archive and its `.sha256`) goes to the host's
+   `~/releases/<version>/`, with a bundle of the branch that holds the pin commit
+   (`git bundle create <file> <branch>` on the workstation), by `scp` as the account or by the
+   Operator's own copy.
+4. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
+   the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
+   the command runs from, moved to the record's commit. It is a checkout of its own because a
+   rollback can take `~/songhealth-checkout` back to a commit that has no `scripts/deployment.ts`,
+   as the rehearsal machine's first checkout had none (#463).
+
+   ```bash
+   git -C ~/songhealth-checkout fetch <bundle> <branch>        # the command moves it
+   git clone --no-checkout <bundle> ~/songhealth-deployment    # the first time
+   git -C ~/songhealth-deployment fetch <bundle> <branch>      # later
+   git -C ~/songhealth-deployment checkout --detach <deploymentConfigCommit>
+   ```
+
+**The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
+`~/.local/bin/node`, §4.7 step 2):
+
+```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd ~/songhealth-deployment
+~/.local/bin/node scripts/deployment.ts update ~/releases/<version>
+```
+
+On the rehearsal machine, put `NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` before
+`~/.local/bin/node`. The request through the proxy then trusts the Internal Test CA, as the
+watch's does there (§7.11).
+
+**Before it asks**, it refuses, with exit 1 and nothing changed:
+- a record that fails its own checks (`release.ts`'s), or one that names no
+  `deploymentConfigCommit`;
+- a folder without the archive or its `.sha256`;
+- an installed unit that already pins the version, or whose pin cannot be read;
+- a commit whose application unit does not pin the record's image;
+- a `~/songhealth-checkout` with uncommitted changes, or without the commit;
+- the night's run running, or less than 30 minutes away;
+- a last update or rollback that did not end well (finish it with a rollback first), or a record of
+  the deployment it cannot read.
+
+Then it shows:
+- what runs now and what will run, each by its image and the checkout's commit;
+- each unit and the site file that changes between the two commits;
+- each image it will remove afterwards;
+- the stop.
+
+Then it asks `deploy <version> over <version>? [type yes]`. Any other answer stops it, with
+nothing changed.
+
+**Its steps.** Each one prints `deployment: <step>: <UTC time>`, and a failed one ends the run:
+
+1. **checksum:** compares the archive's SHA-256 and size with the record, and its `.sha256` file
+   (in `sha256sum -c` form) with the record. A copy that differs is refused.
+2. **load:** `podman load --input <archive>`, then compares the image's digest with the record's.
+   An image whose digest is not the record's is refused. The loaded image is left for the
+   Operator to look at, and its removal is named.
+3. **set:** runs the night's run by hand (`systemctl --user start songhealth-recovery-set.service`,
+   §7.9), which takes the Recovery Set before the update. It refuses when that run is refused or
+   fails, leaves no result newer than the update's start, leaves a set without its three files,
+   or took its set while the unit pinned another image. The update's record is written here, and
+   from here the rollback is the way back.
+4. **stop:** `systemctl --user stop songhealth-app.service`.
+5. **checkout:** moves `~/songhealth-checkout` to the record's `deploymentConfigCommit`.
+6. **install:** copies each Quadlet unit that differs from the checkout's (§4.1). It does the same
+   for the timers' units already installed (§7.9, §7.11). When it copied any, it runs
+   `systemctl --user daemon-reload`. Then it checks that the installed application unit pins the
+   record's image. A timer's unit that is not installed stays so, since installing it is its own
+   section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
+   file is root's: a change to it is named in the plan, and the Operator installs it as root
+   (§4.7 step 1). Untried, since no Release has changed it yet.
+7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
+   is healthy (§6.2). The unit's journal since that start must hold the startup gate's
+   `T013 startup acceptance gate: PASS`. Its S3 line,
+   `migration state before apply: applied=… pending=… unknown=…`, gives the migrations the start
+   applied (its `pending` count), and the update records them for a rollback.
+8. **ready:** `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
+   `ready`.
+9. **site:** sends one request to `https://songhealth.moph.go.th/` at the host's loopback, through
+   the proxy, as the watch's (§7.11), with User-Agent `songhealth-deployment`. It must answer 200,
+   and not the proxy's notice.
+10. **images:** removes every application image but the new one and the one it replaced, each by
+    its digest (`podman rmi localhost/songhealth-app@sha256:…`) and never by a prune. Then it
+    prints the size of each image kept, and of all images as `podman system df` counts them.
+
+It exits:
+- 0 when done;
+- 1 when it was refused, not approved, or failed before the stop, so nothing that runs changed;
+- 2 on a wrong command line;
+- 3 when it failed after the stop, so the runtime may be partial, and the rollback is the way back.
+
+**Its record**, `~/.local/state/songhealth/deployment.json`, holds:
+- the last action, `update` or `rollback`, its UTC time and its status (`started`, `done` or
+  `failed`);
+- the Release that is current and the previous one, each by version, image and checkout commit;
+- the set taken before the update;
+- the migrations the update's start applied.
+
+**The rollback**, from the same checkout:
+
+```bash
+~/.local/bin/node scripts/deployment.ts rollback             # the previous image alone
+~/.local/bin/node scripts/deployment.ts rollback --restore   # and the update's set restored
+```
+
+- **The image alone** when the update's start applied no migration. The data stays as it is, with
+  everything written since the update.
+- **With data** when the start applied a migration, or its count was not read. The previous
+  image's startup gate refuses a database that holds a migration its build does not know (§6.2,
+  S3), so the image alone is refused, and the refusal names `--restore` (Product Owner, #463
+  comment 7252236864). The restore loses everything written since the set was taken, just before
+  the update. That is a restore that can lose data, and it needs the Operator's approval each
+  time (spec #450).
+
+Before it asks, it refuses, with exit 1 and nothing changed:
+- no record of a deployment, or one it cannot read;
+- a record with no Release to go back to (a rollback goes back once);
+- an installed unit that pins neither image the record names, which means it was changed by hand;
+- a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3);
+- a checkout with uncommitted changes, or without the previous commit;
+- the night's run running;
+- the image alone after a migration;
+- with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
+  are kept, so the update's set is gone seven nights later), or the set was taken under another
+  image.
+
+Its steps are approve, stop, checkout (back to the commit the update moved it from), install,
+start, ready and site. With data, the restore comes between the install and the start:
+`recovery-set.ts restore production ~/recovery-sets/<set>` (§7.6), run from that checkout. It
+admits the set only while the installed unit pins the image the set was taken with. It asks its own
+two `yes`, and it ends with the integrity check.
+
+The rollback records its start as `started`. One that ends well makes the previous Release
+current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
+again, alone or with data. An update is refused until a rollback ends well. The rollback removes
+no image: the next update removes the older one. A unit that the later Release added and the
+earlier one lacks stays installed. Untried, since no Release has added one yet.
+
+**When a start fails**, the way back is the rollback. A start that fails part-way can leave the
+rootless network's leftovers behind: a reference count on its namespace, and a `pasta` process
+still running (#456). The next start may meet them, and a reboot of the host clears them.
+
+**When the lifecycle harness must run again.** "The T016 harness runs again whenever a change
+touches what its lifecycle, persistence or recovery criteria cover, whatever the changed files are
+called" (spec #450 "Releases"). What it covers are the stages of
+[`tests/operations/verify-foundation.sh`](../../tests/operations/verify-foundation.sh):
+- the Quadlet units, and the containers, network and volumes they resolve to;
+- the application unit's startup gate and readiness;
+- the private network, and the database port left unpublished;
+- the volumes' mounts;
+- the start, stop, restart and recreation of both units, with the data kept;
+- the refusal when the media volume is missing.
+
+So it runs again for a change to any of these, whatever its file is called. Examples are
+`deploy/quadlet/`, `deploy/Containerfile`, `tests/operations/verify-startup.sh`,
+`scripts/verify-readiness.mjs`, the database image's pin, the media store's guard (§5.3, §6.1),
+or the host's Podman, systemd or kernel. The `Image=` line that a pin rewrites, alone, is not such
+a change: the startup gate and readiness check the new image at every start.
+
+It runs on the rehearsal machine before production (Product Owner, #463 comment 7252463337). The
+Release is first deployed there by this section. Then the harness runs there on its validation
+state (§7.8) and passes. Only then is the Release deployed on the Production host. A run there is
+a rehearsal, and writes no T022 evidence. Whether the rehearsal machine is kept after Feature 016,
+or made again when such a Release comes, is open: the Product Owner's to decide.
 
 ## 8. Readiness interpretation
 
