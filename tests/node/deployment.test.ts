@@ -64,6 +64,7 @@ const READY: UpdateFacts = {
 	targetPin: RC2_PIN,
 	checkout: { changes: [], hasCommit: true },
 	nightRunning: false,
+	appState: "active",
 	now: new Date("2026-11-29T03:00:00Z"),
 	state: "none",
 };
@@ -198,6 +199,14 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 		assert.deepEqual(updateRefusals({ ...READY, checkout: { changes: [], hasCommit: false } }), [
 			`the checkout ~/songhealth-checkout does not hold ${"d".repeat(7)}: fetch the bundle into it first (production-foundation.md §7.9 "Installing it", step 1)`,
 		]);
+	});
+
+	it("refuses while the application is not running, which the night's run takes no set of (PO, #463 comment 7254662611)", () => {
+		// #463 drill 4: with the application stopped, the update asked, then failed at its set step.
+		for (const appState of ["inactive", "failed", "unknown"])
+			assert.deepEqual(updateRefusals({ ...READY, appState }), [
+				`the application is not running (${appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9); start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`,
+			]);
 	});
 
 	it("refuses while the night's run runs", () => {
@@ -575,23 +584,45 @@ describe("the units", () => {
 		);
 	});
 
-	it("names what changes between the two commits: the units it installs, and a changed site file as the Operator's root step", () => {
+	it("names each unit the install will copy, whose installed copy differs from the target commit's, though the two commits hold it alike", () => {
+		// #463 update 1: the diff from 9408599 to cc52b64 held the application unit alone, and the
+		// install also copied songhealth-db.container, installed from 879d0a0 before db7b5c7.
 		assert.deepEqual(
-			deployChanges([
-				"deploy/Containerfile",
-				"deploy/caddy/songhealth.caddy",
-				"deploy/dev-quadlet/songhealth-dev-app.container",
-				"deploy/quadlet/songhealth-db.container",
-				"deploy/systemd/songhealth-watch.service",
-			]),
+			deployChanges({
+				diff: ["deploy/quadlet/songhealth-app.container"],
+				install: {
+					copy: [
+						"deploy/quadlet/songhealth-app.container",
+						"deploy/quadlet/songhealth-db.container",
+					],
+					notInstalled: [],
+				},
+			}),
 			[
-				"deploy/caddy/songhealth.caddy changes: the site file is the Operator's, installed as root (production-foundation.md §4.7 step 1), not by this deployment",
-				"deploy/quadlet/songhealth-db.container changes: this deployment installs it",
-				"deploy/systemd/songhealth-watch.service changes: this deployment installs it where it is installed",
+				"deploy/quadlet/songhealth-app.container differs from its installed copy: this deployment installs it",
+				"deploy/quadlet/songhealth-db.container differs from its installed copy: this deployment installs it",
 			],
 		);
-		assert.deepEqual(deployChanges([]), [
-			"no unit and no site file changes between the two commits",
+	});
+
+	it("names a changed site file as the Operator's root step, and a timer's unit that stays uninstalled", () => {
+		assert.deepEqual(
+			deployChanges({
+				diff: [
+					"deploy/Containerfile",
+					"deploy/caddy/songhealth.caddy",
+					"deploy/dev-quadlet/songhealth-dev-app.container",
+					"deploy/systemd/songhealth-report.timer",
+				],
+				install: { copy: [], notInstalled: ["deploy/systemd/songhealth-report.timer"] },
+			}),
+			[
+				"deploy/caddy/songhealth.caddy changes: the site file is the Operator's, installed as root (production-foundation.md §4.7 step 1), not by this deployment",
+				"deploy/systemd/songhealth-report.timer is not installed here, and stays so: installing it is its own section's step",
+			],
+		);
+		assert.deepEqual(deployChanges({ diff: [], install: { copy: [], notInstalled: [] } }), [
+			"no unit differs from its installed copy, and the site file does not change",
 		]);
 	});
 });
