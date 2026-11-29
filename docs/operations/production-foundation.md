@@ -286,11 +286,13 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`,
-  the release candidate that #463's first update deploys over 1.0.0-rc.1, built from `99680bd`
-  (its record and archive: §7.7). Before it, the rehearsal's 1.0.0-rc.1,
+- Application: `localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6`,
+  the release candidate that #463's second update deploys over 1.0.0-rc.2, built from `99680bd`
+  like it (its record and archive: §7.7). Before it, 1.0.0-rc.2,
+  `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`,
+  was pinned, and before that the rehearsal's 1.0.0-rc.1,
   `localhost/songhealth-app:1.0.0-rc.1@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7`,
-  built from `38bc570` (#455), was pinned. Feature 001's accepted artifact,
+  built from `38bc570` (#455). Feature 001's accepted artifact,
   `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`,
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
