@@ -1,0 +1,653 @@
+// The rules of scripts/deployment.ts (#463; spec #450 "Releases"; production-foundation.md §7.12):
+// what an update and a rollback refuse, the order of their steps, what each step's reads must show,
+// which images stay, and what the deployment records. No runtime import, so
+// tests/node/deployment.test.ts loads it with plain node.
+
+import { paths as nightPaths } from "../nightly-recovery-set/plan.ts";
+import { DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE } from "../recovery-set/plan.ts";
+import { archiveName, pinnedImage, recordFailures, type ReleaseRecord } from "../release/plan.ts";
+
+/** The checkout the host's units run from (production-foundation.md §7.9 "Installing it"). */
+const CHECKOUT = "~/songhealth-checkout";
+
+const USAGE = [
+	"usage: node scripts/deployment.ts update <the Release's folder>",
+	"       node scripts/deployment.ts rollback [--restore]",
+].join("\n");
+
+export type Args =
+	{ command: "update"; folder: string } | { command: "rollback"; restore: boolean };
+
+/** The command line: `update <folder>`, `rollback`, or `rollback --restore`. */
+export function parseArgs(argv: readonly string[]): Args | { error: string } {
+	const [command, ...rest] = argv;
+	if (command === "update" && rest.length === 1 && rest[0] !== "")
+		return { command, folder: rest[0]! };
+	if (command === "rollback" && rest.length === 0) return { command, restore: false };
+	if (command === "rollback" && rest.length === 1 && rest[0] === "--restore")
+		return { command, restore: true };
+	return { error: USAGE };
+}
+
+/**
+ * An update's steps, in the order of a Release (spec #450 "Releases", steps 5 and 7 to 9): the
+ * Operator's approval before anything changes, the archive's checksum, the image's identity, the
+ * Recovery Set before the update, then the unit, the start, readiness, the site through the proxy,
+ * and the images kept (#463 AC5). The archive is moved to the host before the command runs.
+ */
+export const UPDATE_STEPS = [
+	"approve",
+	"checksum",
+	"load",
+	"set",
+	"stop",
+	"checkout",
+	"install",
+	"start",
+	"ready",
+	"site",
+	"images",
+] as const;
+
+const ROLLBACK_STEPS = [
+	"approve",
+	"stop",
+	"checkout",
+	"install",
+	"start",
+	"ready",
+	"site",
+] as const;
+
+export type Step = (typeof UPDATE_STEPS)[number] | "restore";
+
+/** A rollback's steps: with data, the update's Recovery Set is restored before the start. */
+export function rollbackSteps(restore: boolean): readonly Step[] {
+	if (!restore) return ROLLBACK_STEPS;
+	const start = ROLLBACK_STEPS.indexOf("start");
+	return [...ROLLBACK_STEPS.slice(0, start), "restore", ...ROLLBACK_STEPS.slice(start)];
+}
+
+/** A step that has run, and whether it passed. */
+export interface Done {
+	step: Step;
+	ok: boolean;
+}
+
+/** The step after those done, or nothing when the run ends: a failed step ends it. */
+export function nextStep(steps: readonly Step[], done: readonly Done[]): Step | undefined {
+	if (!done.every(({ ok }) => ok)) return undefined;
+	return steps[done.length];
+}
+
+/** Whether the Operator's answer approves: a typed `yes`, as the restore asks (§7.6). */
+export function approved(answer: string | undefined): boolean {
+	return answer?.trim() === "yes";
+}
+
+/**
+ * The exit status: 0 when every step passed; 1 when the run ended before the application was
+ * stopped, which changed nothing that runs; 3 when it ended after, when the runtime may be partial;
+ * 4 when only the last step, the images' removal, failed: the new Release runs and answers, and an
+ * older image stays to be removed by its digest by hand.
+ */
+export function exitStatus(done: readonly Done[]): 0 | 1 | 3 | 4 {
+	const failed = done.find(({ ok }) => !ok);
+	if (failed === undefined) return 0;
+	if (failed.step === "images") return 4;
+	return done.some(({ step }) => step === "stop") ? 3 : 1;
+}
+
+/** The path a porcelain status line names: the new one of a rename. */
+function changedPath(line: string): string {
+	const path = line.slice(3);
+	const arrow = path.indexOf(" -> ");
+	return arrow >= 0 ? path.slice(arrow + 4) : path;
+}
+
+/** What the checkout the units run from reads, by git. */
+interface CheckoutFacts {
+	/** `git status --porcelain`, one line each. */
+	changes: string[];
+	/** Whether it holds the commit the deployment moves it to. */
+	hasCommit: boolean;
+}
+
+function checkoutRefusals(checkout: CheckoutFacts, commit: string): string[] {
+	const refusals: string[] = [];
+	if (checkout.changes.length > 0)
+		refusals.push(
+			`the checkout ${CHECKOUT} has uncommitted changes: ${checkout.changes.map(changedPath).join(", ")}`,
+		);
+	if (!checkout.hasCommit)
+		refusals.push(
+			`the checkout ${CHECKOUT} does not hold ${commit.slice(0, 7)}: fetch the bundle into it first (production-foundation.md §7.9 "Installing it", step 1)`,
+		);
+	return refusals;
+}
+
+/** 03:00 Asia/Bangkok (UTC+7, no daylight saving) is 20:00 UTC; the half hour before it. */
+const NIGHT_UTC_MINUTE = 20 * 60;
+const NIGHT_MARGIN_MINUTES = 30;
+
+/**
+ * Why an update or a rollback may not begin because of the nightly Recovery Set, or nothing:
+ * neither overlaps the night's run (#460's note on #463), so each refuses while the run runs and in
+ * the half hour before 03:00 Asia/Bangkok, before the approval and again after it; from 03:00 the
+ * run's own state decides.
+ */
+export function nightRefusal(
+	now: Date,
+	nightRunning: boolean,
+	action: "update" | "rollback",
+): string | undefined {
+	const never = `${action === "update" ? "an update" : "a rollback"} never overlaps it`;
+	if (nightRunning) return `the nightly Recovery Set is running: ${never}`;
+	const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
+	if (minute >= NIGHT_UTC_MINUTE - NIGHT_MARGIN_MINUTES && minute < NIGHT_UTC_MINUTE)
+		return `the nightly Recovery Set starts at 03:00 Asia/Bangkok, less than 30 minutes away: ${never}`;
+	return undefined;
+}
+
+/** What an update reads before it asks for the Operator's approval. */
+export interface UpdateFacts {
+	/** The Release's `record.json`, as read from its folder. */
+	record: ReleaseRecord;
+	/** The names in the Release's folder. */
+	folderFiles: string[];
+	/** The image the installed application unit pins, or why it cannot be read. */
+	installedPin: string | { error: string };
+	/**
+	 * The image the application unit pins at the record's deployment-configuration commit; undefined
+	 * when the checkout does not hold that commit, which its own refusal names.
+	 */
+	targetPin: string | { error: string } | undefined;
+	checkout: CheckoutFacts;
+	/** Whether the nightly Recovery Set's service runs, or another run holds its lock. */
+	nightRunning: boolean;
+	now: Date;
+	/** The deployment's record: "none" before its first update on this host. */
+	state: StateRead;
+}
+
+/**
+ * Why an update refuses before it asks for the approval, one line each: none for one it may ask.
+ */
+export function updateRefusals(facts: UpdateFacts): string[] {
+	const { record } = facts;
+	const failures = recordFailures(record);
+	if (failures.length > 0) return failures;
+	const refusals: string[] = [];
+	if (record.deploymentConfigCommit === null)
+		refusals.push(
+			`${record.version}'s record names no deployment-configuration commit: pin it first (node scripts/release.ts pin, then pinned; production-foundation.md §7.7)`,
+		);
+	for (const file of [archiveName(record.version), `${archiveName(record.version)}.sha256`])
+		if (!facts.folderFiles.includes(file)) refusals.push(`the Release's folder holds no ${file}`);
+	if (typeof facts.installedPin !== "string") refusals.push(facts.installedPin.error);
+	else if (facts.installedPin === pinnedImage(record))
+		refusals.push(`the unit already pins ${facts.installedPin}: ${record.version} is deployed`);
+	if (record.deploymentConfigCommit !== null) {
+		if (facts.targetPin === undefined) {
+			// The checkout's refusal below names the missing commit.
+		} else if (typeof facts.targetPin !== "string") refusals.push(facts.targetPin.error);
+		else if (facts.targetPin !== pinnedImage(record))
+			refusals.push(
+				`the unit at ${record.deploymentConfigCommit.slice(0, 7)} pins ${facts.targetPin}, not the record's ${pinnedImage(record)}`,
+			);
+		refusals.push(...checkoutRefusals(facts.checkout, record.deploymentConfigCommit));
+	}
+	const night = nightRefusal(facts.now, facts.nightRunning, "update");
+	if (night !== undefined) refusals.push(night);
+	const { state } = facts;
+	if (typeof state === "object" && "error" in state) refusals.push(stateError(state));
+	else if (state !== "none" && state.status !== "done") {
+		const target = state.action === "rollback" ? state.previous : state.current;
+		const ended = state.status === "started" ? "did not end" : `ended ${state.status}`;
+		refusals.push(
+			`the last ${state.action}, to ${target?.version ?? "an unrecorded Release"} at ${state.time}, ${ended}: finish it with a rollback first (node scripts/deployment.ts rollback)`,
+		);
+	}
+	return refusals;
+}
+
+/** The archive as the host reads it: its SHA-256 and its size. */
+export interface ArchiveRead {
+	sha256: string;
+	bytes: number;
+}
+
+/**
+ * Why the archive moved to the host is not the record's, one line each: none for one the update
+ * loads. It holds the record's SHA-256 and size, and its `.sha256` file, one `sha256sum -c` line
+ * naming it (#455's note on #463), names the record's SHA-256 too: each is checked on its own.
+ */
+export function checksumFailures(input: {
+	record: ReleaseRecord;
+	sumsFile: string;
+	actual: ArchiveRead;
+}): string[] {
+	const { record, actual } = input;
+	const file = record.archive.file;
+	const failures: string[] = [];
+	const lines = input.sumsFile.split("\n").filter((line) => line !== "");
+	const named = lines.length === 1 ? /^([0-9a-f]{64}) {2}(.+)$/.exec(lines[0]!) : null;
+	if (named === null || named[2] !== file)
+		failures.push(`${file}.sha256 is not one line of sha256sum -c naming ${file}`);
+	else if (named[1] !== record.archive.sha256)
+		failures.push(`${file}.sha256 names ${named[1]}, not the record's ${record.archive.sha256}`);
+	if (actual.sha256 !== record.archive.sha256)
+		failures.push(
+			`the archive's SHA-256 is ${actual.sha256}, not the record's ${record.archive.sha256}: the copy differs`,
+		);
+	if (actual.bytes !== record.archive.bytes)
+		failures.push(
+			`the archive holds ${actual.bytes} bytes, not the record's ${record.archive.bytes}: the copy differs`,
+		);
+	return failures;
+}
+
+/** Why the image the archive loaded is not the record's: its digest, read after `podman load`. */
+export function digestFailures(record: ReleaseRecord, loaded: string | undefined): string[] {
+	if (loaded === undefined) return [`the archive loaded no ${record.image}`];
+	return loaded === record.digest
+		? []
+		: [`loaded, ${record.image} reads ${loaded}, not the record's ${record.digest}`];
+}
+
+/** Where the night's run keeps its result and its sets, as the Operator types them. */
+const NIGHT = nightPaths("~");
+
+/** A set's three files, in name order. */
+const SET_FILES = [DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE].sort();
+
+/** Whether a folder's names are a set's three files, no more and no fewer. */
+function isWholeSet(files: readonly string[] | undefined): boolean {
+	return files !== undefined && [...files].sort().join("/") === SET_FILES.join("/");
+}
+
+/**
+ * The Recovery Set the update takes before it changes anything: the night's run by hand (T028's
+ * precedent, production-foundation.md §7.10 step 2), whose lock keeps the 03:00 run out and whose
+ * set the host's backup takes off the host. It is the set the run kept after the update began,
+ * whole in the folder of finished sets, taken while the unit pinned the image that runs, so that a
+ * rollback with data can restore it under that image (§7.6). Anything else is the refusal "a
+ * missing pre-update Recovery Set" (#463 AC2), and the update changes nothing.
+ */
+export function preUpdateSet(input: {
+	/** When the update began, before the run. */
+	began: Date;
+	/** The run's result file as read: its JSON, or `{ error }` when missing or unreadable. */
+	result: unknown;
+	/** The names in `~/recovery-sets/<set>`, or undefined when there is no such folder. */
+	setFiles: readonly string[] | undefined;
+	/** The set's manifest's `serves`, or undefined when it cannot be read. */
+	serves: string | undefined;
+	/** The image the installed unit pins. */
+	running: string;
+}): { set: string } | { refusal: string } {
+	const missing = (why: string) => ({ refusal: `no pre-update Recovery Set: ${why}` });
+	const night = input.result as Record<string, unknown> | null;
+	const time = typeof night?.time === "string" ? new Date(night.time) : undefined;
+	if (
+		night === null ||
+		typeof night !== "object" ||
+		time === undefined ||
+		Number.isNaN(time.getTime()) ||
+		typeof night.set !== "string" ||
+		typeof night.result !== "string"
+	)
+		return missing(`the night's run by hand left no result to read in ${NIGHT.result}`);
+	if (night.result !== "ok" || night.complete !== true) {
+		const how =
+			night.result === "refused"
+				? "was refused"
+				: `failed at ${typeof night.failedStep === "string" ? night.failedStep : "an unnamed step"}`;
+		const runs =
+			night.appRunning === true ? "the application runs" : "the application is not running";
+		return missing(
+			`the night's run by hand ${how} (${String(night.reason ?? "no reason given")}); ${runs}`,
+		);
+	}
+	if (time.getTime() < input.began.getTime())
+		return missing(
+			`the newest result, ${night.time as string}, is from before this update began at ${input.began.toISOString()}`,
+		);
+	if (!isWholeSet(input.setFiles))
+		return missing(`${NIGHT.finished}/${night.set} does not hold a set's three files`);
+	if (input.serves !== input.running)
+		return missing(
+			`${night.set} was taken while the unit pinned ${input.serves ?? "an unreadable image"}, not the running ${input.running}`,
+		);
+	return { set: night.set };
+}
+
+const IMAGE_LINE = /^Image=(.*)$/;
+const PINNED = /^localhost\/songhealth-app:[^@\s]+@sha256:[0-9a-f]{64}$/;
+
+/** The image an application unit's one `Image=` line pins by its version and digest. */
+export function pinnedOf(unit: string): string | { error: string } {
+	const images = unit.split("\n").flatMap((line) => IMAGE_LINE.exec(line)?.[1] ?? []);
+	if (images.length === 0) return { error: "the application unit holds no Image= line" };
+	if (images.length > 1)
+		return { error: `the application unit holds ${images.length} Image= lines` };
+	const image = images[0]!;
+	if (!PINNED.test(image))
+		return {
+			error: `the application unit pins ${image}, not an image of localhost/songhealth-app by its version and digest`,
+		};
+	return image;
+}
+
+/** A unit file the checkout holds, beside the installed copy of it. */
+export interface UnitFile {
+	/** Its path in the checkout: `deploy/quadlet/<name>` or `deploy/systemd/<name>`. */
+	path: string;
+	/**
+	 * The five Quadlet units, always installed (§4.7 step 4), or a unit of deploy/systemd, a timer
+	 * or the service it starts (§7.9, §7.11).
+	 */
+	kind: "quadlet" | "systemd";
+	source: string;
+	/** The installed copy's text, or undefined when none is installed. */
+	installed: string | undefined;
+}
+
+/**
+ * Which units the deployment copies from the checkout: each Quadlet unit that differs or is
+ * missing, and each timer's unit that is installed and differs (#460's and #462's notes on #463).
+ * A timer's unit that is not installed stays so and is named: installing and enabling it is its own
+ * section's step.
+ */
+export function installPlan(files: readonly UnitFile[]): {
+	copy: string[];
+	notInstalled: string[];
+} {
+	const copy: string[] = [];
+	const notInstalled: string[] = [];
+	for (const file of files) {
+		if (file.installed === file.source) continue;
+		if (file.kind === "systemd" && file.installed === undefined) notInstalled.push(file.path);
+		else copy.push(file.path);
+	}
+	return { copy, notInstalled };
+}
+
+/**
+ * What changes between the running checkout's commit and the commit the deployment moves it to,
+ * for the plan shown before the approval (`git diff --name-only` under `deploy/`): the units it
+ * installs, and the site file, which is root's (production-host-contract.md item 1).
+ */
+export function deployChanges(paths: readonly string[]): string[] {
+	const lines = [...paths].sort().flatMap((path) => {
+		if (path.startsWith("deploy/caddy/"))
+			return [
+				`${path} changes: the site file is the Operator's, installed as root (production-foundation.md §4.7 step 1), not by this deployment`,
+			];
+		if (path.startsWith("deploy/quadlet/")) return [`${path} changes: this deployment installs it`];
+		if (path.startsWith("deploy/systemd/"))
+			return [`${path} changes: this deployment installs it where it is installed`];
+		return [];
+	});
+	return lines.length > 0 ? lines : ["no unit and no site file changes between the two commits"];
+}
+
+/** The startup gate's last verdict (tests/operations/verify-startup.sh). */
+const GATE_PASS = "t013: T013 startup acceptance gate: PASS";
+/** S3's count before the apply, which S4 then applies (tests/operations/verify-startup.sh). */
+const S3_STATE =
+	/^t013: \[S3\] INFO migration state before apply: applied=\d+ pending=(\d+) unknown=\d+$/;
+
+/**
+ * What the starts during a step show, read from the application unit's journal since the step
+ * began (`journalctl -o cat`): whether the gate passed, and how many migrations were applied, S3's
+ * `pending` count at the step's first start, the database as it was before the step, whose
+ * migrations a start that then failed leaves applied. A start that never reached S3
+ * applied none, since the apply is S4. An unreadable journal, or one that shows the gate past S3
+ * (an S4 line or its PASS) without S3's line, leaves the count unknown, which refuses the
+ * image-only rollback too (Product Owner, #463 comment 7253262881).
+ */
+export function gateOutcome(lines: readonly string[] | undefined): {
+	passed: boolean;
+	migrationsApplied: number | null;
+} {
+	if (lines === undefined) return { passed: false, migrationsApplied: null };
+	const counts = lines.flatMap((line) => S3_STATE.exec(line)?.[1] ?? []).map(Number);
+	const passed = lines.includes(GATE_PASS);
+	const pastS3 = passed || lines.some((line) => line.startsWith("t013: [S4]"));
+	return {
+		passed,
+		migrationsApplied: counts.length === 0 ? (pastS3 ? null : 0) : (counts[0] ?? null),
+	};
+}
+
+/** An image as `podman images --format json localhost/songhealth-app` lists it (Podman 5.7.0). */
+export interface ListedImage {
+	Digest: string;
+	Names?: string[] | null;
+	Size: number;
+}
+
+/**
+ * Which application images stay on the host, and which go: the ones the given pins name stay, the
+ * current and the previous Release's (spec #450 "Releases": at least the two latest), with the
+ * space each takes; every other is removed by `podman rmi localhost/songhealth-app@<digest>`, by
+ * its digest, never by a prune (#463 AC5). Its archive stays off the host with its record.
+ */
+export function imagePlan(
+	images: readonly ListedImage[],
+	keep: readonly string[],
+): { kept: { name: string; bytes: number }[]; remove: string[] } {
+	const keptDigests = new Set(keep.map(digestOf));
+	const byName = (image: ListedImage) =>
+		image.Names?.[0] ?? `localhost/songhealth-app@${image.Digest}`;
+	const kept = images
+		.filter((image) => keptDigests.has(image.Digest))
+		.map((image) => ({ name: byName(image), bytes: image.Size }))
+		.sort((a, b) => (a.name < b.name ? -1 : 1));
+	const remove = images
+		.filter((image) => !keptDigests.has(image.Digest))
+		.map((image) => `localhost/songhealth-app@${image.Digest}`)
+		.sort();
+	return { kept, remove };
+}
+
+/** Where the deployment records what it deployed, as the Operator types it. */
+const STATE_FILE = "~/.local/state/songhealth/deployment.json";
+
+/** A Release as it runs on the host: its image pinned by digest, and the checkout's commit. */
+interface Deployed {
+	version: string;
+	image: string;
+	checkout: string;
+}
+
+/**
+ * The deployment's record of its last update or rollback, written when it begins changing things
+ * and again when it ends, so that a failed update can still be rolled back.
+ */
+export interface DeploymentState {
+	/** When the update or the rollback began, in UTC. */
+	time: string;
+	action: "update" | "rollback";
+	status: "started" | "done" | "failed";
+	/** What the update deploys; after a rollback, what it went back to. */
+	current: Deployed;
+	/** What a rollback goes back to: the Release the update replaced; none after a rollback. */
+	previous: Deployed | null;
+	/** The set in ~/recovery-sets taken before the update, which a rollback with data restores. */
+	preUpdateSet: string | null;
+	/** The migrations the action's start applied (gateOutcome); null until read. */
+	migrationsApplied: number | null;
+}
+
+export type StateRead = DeploymentState | "none" | { error: string };
+
+function stateError(state: { error: string }): string {
+	return `the deployment's record ${STATE_FILE} ${state.error}`;
+}
+
+/** The version a pin names: `localhost/songhealth-app:<version>@sha256:<hex>`. */
+export function versionOf(pin: string): string {
+	return pin.slice(pin.indexOf(":") + 1, pin.indexOf("@"));
+}
+
+/** The digest a pin names, `sha256:<hex>`. */
+export function digestOf(pin: string): string {
+	return pin.slice(pin.indexOf("@") + 1);
+}
+
+/** What an update records once it has taken its set, before it stops the application. */
+export function startedUpdate(input: {
+	began: Date;
+	record: ReleaseRecord;
+	/** The image the installed unit pinned, and the checkout's commit, before the update. */
+	running: string;
+	checkout: string;
+	set: string;
+}): DeploymentState {
+	return {
+		time: input.began.toISOString(),
+		action: "update",
+		status: "started",
+		current: {
+			version: input.record.version,
+			image: pinnedImage(input.record),
+			checkout: input.record.deploymentConfigCommit ?? "",
+		},
+		previous: { version: versionOf(input.running), image: input.running, checkout: input.checkout },
+		preUpdateSet: input.set,
+		migrationsApplied: null,
+	};
+}
+
+/**
+ * What a rollback records when it begins changing things: the update's Releases, its set and its
+ * count stay, so that one that fails, recorded `failed`, can be tried again, alone or with data,
+ * and an update is refused until one ends well.
+ */
+export function rollingBack(state: DeploymentState, began: Date): DeploymentState {
+	return { ...state, time: began.toISOString(), action: "rollback", status: "started" };
+}
+
+/**
+ * What a rollback that ended well records: the previous Release is current and none is left to
+ * go back to.
+ */
+export function rolledBack(
+	state: DeploymentState,
+	input: { began: Date; migrationsApplied: number | null },
+): DeploymentState {
+	return {
+		time: input.began.toISOString(),
+		action: "rollback",
+		status: "done",
+		current: state.previous ?? state.current,
+		previous: null,
+		preUpdateSet: null,
+		migrationsApplied: input.migrationsApplied,
+	};
+}
+
+function isDeployed(value: unknown): value is Deployed {
+	const d = value as Deployed | null;
+	return (
+		typeof d === "object" &&
+		d !== null &&
+		typeof d.version === "string" &&
+		typeof d.image === "string" &&
+		typeof d.checkout === "string"
+	);
+}
+
+/** The deployment's record read back: one it wrote, or why not. */
+export function parseState(text: string): DeploymentState | { error: string } {
+	let value: unknown;
+	try {
+		value = JSON.parse(text);
+	} catch {
+		return { error: "is not JSON" };
+	}
+	const s = value as DeploymentState | null;
+	const valid =
+		typeof s === "object" &&
+		s !== null &&
+		typeof s.time === "string" &&
+		(s.action === "update" || s.action === "rollback") &&
+		(s.status === "started" || s.status === "done" || s.status === "failed") &&
+		isDeployed(s.current) &&
+		(s.previous === null || isDeployed(s.previous)) &&
+		(s.preUpdateSet === null || typeof s.preUpdateSet === "string") &&
+		(s.migrationsApplied === null || Number.isSafeInteger(s.migrationsApplied));
+	return valid ? s : { error: "is not a record the deployment wrote" };
+}
+
+/** What a rollback reads before it asks for the Operator's approval. */
+export interface RollbackFacts {
+	state: StateRead;
+	/** Whether the update's set is restored as well (`--restore`). */
+	restore: boolean;
+	/** The image the installed application unit pins, or why it cannot be read. */
+	installedPin: string | { error: string };
+	/** Whether the previous Release's image is in the host's storage, by its digest. */
+	previousImagePresent: boolean;
+	/** The checkout, and whether it holds the previous Release's commit. */
+	checkout: CheckoutFacts;
+	nightRunning: boolean;
+	now: Date;
+	/** The update's set in ~/recovery-sets: its file names, and its manifest's `serves`. */
+	set: { files: readonly string[] | undefined; serves: string | undefined };
+}
+
+/**
+ * Why a rollback refuses before it asks for the approval, one line each: none for one it may ask.
+ */
+export function rollbackRefusals(facts: RollbackFacts): string[] {
+	const { state } = facts;
+	if (state === "none")
+		return [`no deployment is recorded in ${STATE_FILE}: there is nothing to roll back`];
+	if ("error" in state) return [stateError(state)];
+	const { current, previous } = state;
+	if (previous === null)
+		return [
+			`the deployment records no Release before ${current.version}: a rollback goes back once, to the Release an update replaced`,
+		];
+	const refusals: string[] = [];
+	const pin = facts.installedPin;
+	if (typeof pin !== "string") refusals.push(pin.error);
+	else if (pin !== current.image && pin !== previous.image)
+		refusals.push(
+			`the unit pins ${pin}, neither ${current.version}'s nor ${previous.version}'s image the deployment records: it was changed by hand`,
+		);
+	if (!facts.previousImagePresent)
+		refusals.push(
+			`the previous image ${previous.image} is not in the host's storage: load its Release's archive first (production-foundation.md §4.7 step 3)`,
+		);
+	refusals.push(...checkoutRefusals(facts.checkout, previous.checkout));
+	const night = nightRefusal(facts.now, facts.nightRunning, "rollback");
+	if (night !== undefined) refusals.push(night);
+	const withData = "roll back with data (node scripts/deployment.ts rollback --restore)";
+	if (!facts.restore) {
+		// Product Owner, #463 comment 7252236864, decision 2 (a count above 0), and comment
+		// 7253262881 (a count that was not read): the previous image's startup gate refuses a
+		// database with a migration its build does not know (verify-startup.sh S3).
+		if (state.migrationsApplied === null)
+			refusals.push(`no count of the migrations the update's start applied was read: ${withData}`);
+		else if (state.migrationsApplied > 0)
+			refusals.push(
+				`the update's start applied ${state.migrationsApplied} migration${state.migrationsApplied === 1 ? "" : "s"}, which ${previous.version}'s startup gate refuses: ${withData}`,
+			);
+		return refusals;
+	}
+	const set = state.preUpdateSet;
+	if (set === null) refusals.push("the deployment records no Recovery Set taken before the update");
+	else if (!isWholeSet(facts.set.files))
+		refusals.push(
+			`${NIGHT.finished}/${set} does not hold a set's three files: the nightly run keeps seven sets, and an older one has gone`,
+		);
+	else if (facts.set.serves !== previous.image)
+		refusals.push(
+			`${set} was taken while the unit pinned ${facts.set.serves ?? "an unreadable image"}, not ${previous.version}'s ${previous.image}`,
+		);
+	return refusals;
+}

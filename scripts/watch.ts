@@ -39,7 +39,6 @@ import {
 	renameSync,
 	writeFileSync,
 } from "node:fs";
-import { request } from "node:https";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -67,7 +66,6 @@ import {
 	type Finding,
 	http5xxFinding,
 	inCheckOrder,
-	isNotice,
 	type JournalEntry,
 	knownStart,
 	logReadFrom,
@@ -97,11 +95,11 @@ import {
 	weekAfter,
 	weeklyReport,
 } from "./watch/plan.ts";
+import { siteAnswer } from "./watch/site-answer.ts";
 
 const HOME = homedir();
 const NIGHT = nightPaths(HOME);
 const STATE_FILE = join(HOME, ".local/state/songhealth/watch.json");
-const SITE_NAME = "songhealth.moph.go.th";
 /** The containers Quadlet names for the two units (production-foundation.md §4.2). */
 const APP_CONTAINER = "systemd-songhealth-app";
 const DB_CONTAINER = "systemd-songhealth-db";
@@ -257,36 +255,6 @@ function health(container: string): string | undefined {
 	return read.stdout.trim() || undefined;
 }
 
-/** One request to the site's name at the machine's own loopback, through the host's proxy. */
-function siteAnswer(): Promise<{ status: number; notice: boolean } | { error: string }> {
-	return new Promise((resolve) => {
-		const req = request(
-			{
-				host: "127.0.0.1",
-				port: 443,
-				servername: SITE_NAME,
-				path: "/",
-				headers: { host: SITE_NAME, "user-agent": WATCH_AGENT },
-				timeout: 30_000,
-			},
-			(res) => {
-				const header = (name: string) => {
-					const value = res.headers[name];
-					return Array.isArray(value) ? value[0] : value;
-				};
-				const status = res.statusCode ?? 0;
-				const notice = isNotice({ status, retryAfter: header("retry-after"), via: header("via") });
-				res.resume();
-				res.on("end", () => resolve({ status, notice }));
-				res.on("error", () => resolve({ error: "the answer was cut" }));
-			},
-		);
-		req.on("timeout", () => req.destroy(Object.assign(new Error("timeout"), { code: "timeout" })));
-		req.on("error", (error: NodeJS.ErrnoException) => resolve({ error: error.code ?? "error" }));
-		req.end();
-	});
-}
-
 /** The access log's file before the request: its identity and size, or why it cannot be read. */
 function logBefore(
 	path: string,
@@ -425,7 +393,7 @@ async function main(argv: readonly string[]): Promise<number> {
 	// The access log's size before the watch's own request, whose line it then holds.
 	const logPath = config.accessLog;
 	const before = logPath === undefined ? undefined : logBefore(logPath);
-	const answer = await siteAnswer();
+	const answer = await siteAnswer(WATCH_AGENT);
 	const appDown = applicationDown({ unit: app, health: appHealth, nightRunning: night });
 	findings.push(siteFinding({ answer, appDown }));
 	let access: AccessCounts | undefined;
