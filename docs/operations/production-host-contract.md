@@ -31,7 +31,8 @@ Each item gives:
 
 - **Interface:** Caddy runs at the host's level for every system on it. Its configuration imports
   Songhealth's site configuration, a file this repository provides (#456 placed it; #458 added the
-  body limit and the `/_image` rule; #460 adds the notice), from a path the host chooses. That site
+  body limit and the `/_image` rule; #460 adds the notice; #462 the access log), from a path the
+  host chooses. That site
   answers `songhealth.moph.go.th` alone, forwards to
   Songhealth's loopback publication (`127.0.0.1:4321`, `production-foundation.md` §2, §10), passes the
   name to the application as a fixed `Host`, limits the request body to 51 MiB, refuses `/_image`
@@ -39,10 +40,13 @@ Each item gives:
   notice and HTTP 503 while the application is stopped for the night's Recovery Set (§3). Where the
   site must refer to something private, such as which addresses may reach it before the cutover, it
   imports a named snippet the host defines, so no address enters the repository: `songhealth_private`
-  closes the connection for every source outside the allowed network. Caddy reads the
+  closes the connection for every source outside the allowed network, and lets the machine's own
+  loopback through, from which Songhealth's watch sends one request to the site's name at each
+  check (#462). Caddy reads the
   certificate and key for the site's name from files the Operator places, named in a second
-  snippet the host defines, `songhealth_tls` (#456: [`deploy/caddy/songhealth.caddy`](../../deploy/caddy/songhealth.caddy)
-  imports both), and requests no ACME certificate for a name they cover. A request for a host name no system serves is closed at the
+  snippet the host defines, `songhealth_tls`, and writes the site's access log through a third,
+  `songhealth_log` (§5, #462; [`deploy/caddy/songhealth.caddy`](../../deploy/caddy/songhealth.caddy)
+  imports all three), and requests no ACME certificate for a name they cover. A request for a host name no system serves is closed at the
   host's level, and closing it leaves every other system's site as it is: the connection ends with
   no HTTP answer, whether the name arrives in the TLS handshake or only in `Host` under the site's
   certificate. The rehearsal's stand-in does it with a catch-all `https://` site that aborts
@@ -51,7 +55,8 @@ Each item gives:
   configuration or reload it. A change to Songhealth's site configuration is reviewed in this
   repository and installed and reloaded by the Operator. Until the Operator says otherwise, only
   Songhealth's site is restricted to the private network (spec #450, "Access before the cutover").
-- **Status:** Songhealth reads its side through its access log (§5) and its own checks through the
+- **Status:** Songhealth reads its side through its access log (§5), its watch's request at each
+  check (§4), and its own checks through the
   proxy at the site's real name (`scripts/stack-check.ts`, `production-foundation.md` §10). Caddy's own state and the certificate's expiry are the host's to
   watch.
 - **On failure:** if Caddy is down or refuses Songhealth's site, the site is unreachable while the
@@ -124,8 +129,9 @@ Each item gives:
   account can read, from which Songhealth's restore runs.
 - **The account's configuration:** the host names its paths for Songhealth in one file the account
   reads, `~/.config/songhealth/host.env`, one `NAME=/absolute/path` a line:
-  `SONGHEALTH_BACKUP_STATUS` for this status file and `SONGHEALTH_ALERT_COMMAND` for the alert
-  command (§4). The Operator writes it; it holds no secret.
+  `SONGHEALTH_BACKUP_STATUS` for this status file, `SONGHEALTH_ALERT_COMMAND` for the alert
+  command (§4) and `SONGHEALTH_ACCESS_LOG` for the access log (§5, #462). The Operator writes it;
+  it holds no secret.
 - **Permission:** the backup reads the folder of finished sets and never writes or deletes there;
   Songhealth removes its own sets beyond seven, and only its nightly run does. The account reads
   the status file and cannot read the backup's credentials or its encryption key. Bringing a set
@@ -153,8 +159,11 @@ Each item gives:
   input. It sends an email to the recipients the host has set. The nightly run calls it for a night
   that did not keep its set (#460); Songhealth's watch calls it when its
   service fails or restarts in a loop, when its readiness or its container's health fails, when the
-  night's Recovery Set or the copy off the host fails (§3), and when application errors or HTTP 5xx
-  answers appear in its access log (§5); it also sends the weekly health report through it.
+  night's Recovery Set or the copy off the host fails (§3), when application errors appear in its
+  own journal, and when HTTP 5xx answers appear in its access log (§5); it also sends the weekly
+  health report through it. The
+  watch sends one message when a check starts failing or fails in a new way and one when it passes
+  again, and nothing while it stays as it was (#462, `production-foundation.md` §7.11).
 - **Permission:** the account runs it without sudo, chooses neither the recipients nor the sender,
   and cannot read the mail credential. A message never carries a secret, an address of the host or
   a visitor's personal data.
@@ -170,14 +179,19 @@ Each item gives:
 ## 5. Songhealth's access log
 
 - **Interface:** Caddy writes the access log of Songhealth's site, and of no other system, to a file
-  the account can read, at a path the host names, one JSON object a request in Caddy's own log
-  format. The host rotates it.
+  the account can read, one JSON object a request in Caddy's own log format, through the snippet
+  `songhealth_log` the host defines and Songhealth's site file imports (§1). The host names its path
+  in the account's configuration, `SONGHEALTH_ACCESS_LOG` in `~/.config/songhealth/host.env` (§3),
+  and rotates it. The file exists, owned by Caddy's user, before the host's configuration is first
+  validated or reloaded: `caddy validate` run as root opens each log it names and creates a missing
+  one as root's, which Caddy's own user then cannot open, so the reload fails (#462, on Caddy
+  2.11.9).
 - **Permission:** the account reads it and never writes it. It holds visitors' addresses, so it
   stays on the host and out of evidence and issues; Songhealth's watch reports counts, never lines.
   How long it is kept is the host's setting, with the same question of a legal minimum as the
   application's journal (ADR 0005).
-- **Status:** the file itself: Songhealth's watch counts HTTP 5xx answers and errors in it since its
-  last check.
+- **Status:** the file itself: Songhealth's watch counts the HTTP 5xx answers in it since its last
+  check, and finds the line of its own request there (#462).
 - **On failure:** a log that is missing, unreadable or no longer growing while the site serves is
   reported by Songhealth's watch as a failure of the watch itself (§4).
 - **Recovery:** the Operator restores the log's path or permissions; the watch reads it again at its
@@ -212,10 +226,13 @@ states.
 
 Some details here go beyond what spec #450 decided, so that both sides can be built against them,
 and the Product Owner reviews them with this document: the snippet the site imports for the
-private-network rule and the one naming the certificate files (§1), the rename into the folder of
+private-network rule, the one naming the certificate files and the one writing the access log, and
+the private-network rule's loopback for the watch (§1, the last two the Product Owner's on #462
+comment 7221708960), the rename into the folder of
 finished sets and the status file's three keys (§3), the folder's and the configuration file's
 paths, a set's name and that its folder holds its three files and nothing else, and that the central
 backup is not pointed at the folder before the data-governance approval (§3, #460), the alert
-command's arguments (§4), the access log's JSON lines (§5), and the announcement of a Podman upgrade
+command's arguments (§4), the access log's JSON lines and its key in the account's configuration
+(§5), and the announcement of a Podman upgrade
 on the host before it is applied (§2). The tickets that build each side (#456, #458, #460, #462)
 confirm them against the stand-in, and a change goes into this document first.

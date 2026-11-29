@@ -19,6 +19,7 @@ import {
 	parseNightArgs,
 	paths,
 	pruneRemovals,
+	recordedResult,
 	setName,
 	startRefusal,
 	STEPS,
@@ -352,5 +353,33 @@ describe("the night's result and its report", () => {
 		const alert = alertMessage(result);
 		assert.ok(alert?.subject.includes("no Recovery Set tonight"), String(alert?.subject));
 		assert.ok(alert?.body.includes("not running (inactive)"), String(alert?.body));
+	});
+
+	it("records whether the host's command accepted the night's message, for the watch (PO, #462 comment 7221708960, item 2)", () => {
+		const failed = nightResult({
+			startedAt,
+			set: "2026-11-27T200000Z",
+			done: walk(["take"]),
+			appRunning: true,
+			reason: "take went wrong",
+			...timing,
+		});
+		assert.equal(recordedResult(failed, true).alerted, true);
+		assert.equal(recordedResult(failed, false).alerted, false);
+		// No alert command named: nothing could be sent.
+		assert.equal(recordedResult(failed, undefined).alerted, false);
+		const kept = nightResult({
+			startedAt,
+			set: "2026-11-27T200000Z",
+			done: walk([]),
+			appRunning: true,
+			setBytes: 1,
+			...timing,
+		});
+		assert.equal("alerted" in recordedResult(kept, undefined), false);
+		assert.deepEqual(
+			{ ...recordedResult(failed, true), alerted: undefined },
+			{ ...failed, alerted: undefined },
+		);
 	});
 });

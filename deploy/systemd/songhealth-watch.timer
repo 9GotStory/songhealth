@@ -1,0 +1,18 @@
+# When Songhealth's watch checks (#462): every 5 minutes (Product Owner, #462 comment 7221708960,
+# item 3), at minute 3, 8, 13 and so on, so that no check starts with the nightly Recovery Set at
+# 03:00 (songhealth-recovery-set.timer): a check reads whether the night's run has the application
+# stopped before it sends its request through the proxy. Enabled once by the Deployment account:
+# systemctl --user enable --now songhealth-watch.timer.
+[Unit]
+Description=Songhealth watch every 5 minutes
+
+[Timer]
+OnCalendar=*-*-* *:03/5:00
+# A check the machine missed is not caught up: the next one comes within 5 minutes, and the weekly
+# report goes out at the first check after its time.
+Persistent=false
+AccuracySec=1s
+Unit=songhealth-watch.service
+
+[Install]
+WantedBy=timers.target

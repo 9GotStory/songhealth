@@ -1,9 +1,13 @@
 # Songhealth's site configuration for the host's Caddy (Feature 016; production-host-contract.md
-# §1). The host's Caddyfile imports this file from a path the host chooses, and defines the two
-# snippets it imports, so that no address and no certificate path enters this repository:
+# §1). The host's Caddyfile imports this file from a path the host chooses, and defines the three
+# snippets it imports, so that no address and no path of the host's enters this repository:
 #   songhealth_private  who may reach the site before the cutover (spec #450, "Access before the
-#                       cutover"): it closes the connection for every other source
+#                       cutover"): it closes the connection for every other source, and lets the
+#                       machine's own loopback through for Songhealth's watch (#462)
 #   songhealth_tls      the certificate and key for the site's name, from files the Operator places
+#   songhealth_log      the site's access log: Caddy's JSON lines, in a file the Deployment account
+#                       can read, at the path host.env names as SONGHEALTH_ACCESS_LOG (contract §5;
+#                       Product Owner, #462 comment 7221708960, item 4)
 # The site answers songhealth.moph.go.th alone; closing every other name is the host's rule, kept
 # outside this file. It forwards to the application's loopback publication (production-foundation.md
 # §2), passing that name as a fixed Host, so the application never builds a request from a name a
@@ -12,6 +16,7 @@
 # 2.11.9 from Caddy's official repository (10-system-blueprint.md §3.1 item 8).
 songhealth.moph.go.th {
 	import songhealth_tls
+	import songhealth_log
 	# `route` keeps the order written here, where Caddy would otherwise sort the directives
 	# (https://caddyserver.com/docs/caddyfile/directives/route): the source is checked before
 	# anything else answers.
