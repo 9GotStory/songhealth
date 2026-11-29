@@ -741,22 +741,27 @@ export const CHECK_LABELS: Record<CheckName, string> = {
  * What a check that could not finish writes to its journal: the error's code, or its name, and the
  * first three frames of where it was thrown, never its message, which can quote a file's text and
  * run over lines (Node 26.13.0's JSON.parse quotes what it could not read: the tests). The frames
- * are what follows the stack's first lines, `<name>: <message>`; a stack that does not start with
- * them gives none.
+ * are what follows the stack's first lines: `<name>: <message>`, or `<name> [<code>]: <message>`
+ * for Node's own coded errors (Node 26.13.0's `Buffer.alloc(-1)`: the tests). A stack that starts
+ * with neither gives none.
  */
 export function thrownWhere(error: unknown): string {
 	if (!(error instanceof Error)) return "(error)";
 	const code = (error as NodeJS.ErrnoException).code;
-	const header = error.message === "" ? error.name : `${error.name}: ${error.message}`;
+	const name = code === undefined ? [error.name] : [error.name, `${error.name} [${code}]`];
 	const stack = error.stack ?? "";
-	const frames = stack.startsWith(`${header}\n`)
-		? stack
-				.slice(header.length + 1)
-				.split("\n")
-				.map((frame) => frame.trim())
-				.filter((frame) => frame !== "")
-				.slice(0, 3)
-		: [];
+	const header = name
+		.map((n) => (error.message === "" ? n : `${n}: ${error.message}`))
+		.find((h) => stack.startsWith(`${h}\n`));
+	const frames =
+		header === undefined
+			? []
+			: stack
+					.slice(header.length + 1)
+					.split("\n")
+					.map((frame) => frame.trim())
+					.filter((frame) => frame !== "")
+					.slice(0, 3);
 	return `(${code ?? error.name})${frames.length === 0 ? "" : `: ${frames.join("; ")}`}`;
 }
 

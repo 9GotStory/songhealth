@@ -1122,6 +1122,14 @@ describe("what a check that could not finish writes to its journal", () => {
 		assert.doesNotMatch(where, /watch\.json|permission/);
 	});
 
+	it("writes the frames of Node's own coded errors, whose stack names the code beside the name", () => {
+		const error = thrown(() => Buffer.alloc(-1)) as NodeJS.ErrnoException;
+		assert.match(error.stack ?? "", /^RangeError \[ERR_OUT_OF_RANGE\]: /);
+		const where = thrownWhere(error);
+		assert.match(where, /^\(ERR_OUT_OF_RANGE\): at /);
+		assert.doesNotMatch(where, /out of range/);
+	});
+
 	it("writes no frame from a stack that does not start with the error's name and message", () => {
 		const error = new Error("as thrown");
 		error.stack = "a stack someone wrote\n    at a frame (file.ts:1:1)";
