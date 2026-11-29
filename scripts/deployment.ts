@@ -22,7 +22,8 @@
 // scripts/deployment/plan.ts's. Exit status 0: done; 1: refused, not approved or stopped before the
 // application was stopped, which changed nothing that runs; 2: a wrong command line; 3: failed
 // after the application was stopped, when the runtime may be partial and the rollback is the way
-// back; 4: the update's new Release runs and answers, but an older image could not be removed. An
+// back, or when the record could not be written at the end, when it still says "started"; 4: the
+// update's new Release runs and answers, but its images step failed, and an older image stays. An
 // error thrown along the way fails its step, named by its code and frames, never its message. It
 // reads no secret and prints none.
 
@@ -429,13 +430,29 @@ function ending(done: readonly Done[], what: string): number {
 		);
 	else if (status === 4)
 		say(
-			`${what}, but an older image could not be removed: remove it by its digest, podman rmi localhost/songhealth-app@sha256:… (production-foundation.md §7.12); the application is ${app}`,
+			`${what}, but the images step failed, as its line above says: an older image that stays is removed by its digest, podman rmi localhost/songhealth-app@sha256:… (production-foundation.md §7.12); the application is ${app}`,
 		);
 	else
 		say(
 			`FAILED after the application was stopped; the application is ${app}. The way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)`,
 		);
 	return status;
+}
+
+/**
+ * Writes the record's last state: true, or false when it could not be written, which leaves it as
+ * the run left it, "started", and makes the run exit 3 whatever it did.
+ */
+function closeRecord(write: () => void): boolean {
+	try {
+		write();
+		return true;
+	} catch (error) {
+		say(
+			`the record ${STATE_PATH} could not be written at the end ${thrownWhere(error)}: it still says "started"; the lines above say how the run ended (production-foundation.md §7.12)`,
+		);
+		return false;
+	}
 }
 
 async function update(folder: string): Promise<number> {
@@ -522,6 +539,9 @@ async function update(folder: string): Promise<number> {
 			return failures.length > 0 ? failures.join("; ") : undefined;
 		},
 		set: async () => {
+			// The checksum and the load take minutes: the night is asked again before its run by hand.
+			const late = nightRefusal(new Date(), nightRunning(), "update");
+			if (late !== undefined) return late;
 			say(
 				`the night's run by hand (systemctl --user start ${NIGHT_SERVICE}); its lines are in its journal`,
 			);
@@ -562,27 +582,34 @@ async function update(folder: string): Promise<number> {
 			const listed = listedImages();
 			if ("error" in listed) return listed.error;
 			const { kept, remove } = imagePlan(listed, [target, running]);
+			const failed: string[] = [];
 			for (const ref of remove) {
 				const removed = step("podman", ["rmi", ref]);
-				if (removed !== undefined) return removed;
-				say(`removed ${ref}`);
+				if (removed === undefined) say(`removed ${ref}`);
+				else failed.push(`${ref} stays (${removed})`);
 			}
 			for (const image of kept) say(`kept ${image.name}: ${image.bytes} bytes`);
 			say(
 				`the host's images take ${imagesBytes() ?? "an unread number of"} bytes (podman system df)`,
 			);
-			return undefined;
+			return failed.length > 0 ? failed.join("; ") : undefined;
 		},
 	});
 	const status = exitStatus(done);
-	if (state !== undefined) {
-		// A start that never ran applied no migration; a failed removal of an older image leaves
-		// the new Release running, so the update ended well (exit 4).
-		const migrations = done.some(({ step: s }) => s === "start") ? state.migrationsApplied : 0;
-		const ended = status === 0 || status === 4 ? "done" : "failed";
-		save({ ...state, status: ended, migrationsApplied: migrations });
-	}
-	return ending(done, `${record.version} runs`);
+	const last = state;
+	// A start that never ran applied no migration; a failed removal of an older image leaves the
+	// new Release running, so the update ended well (exit 4).
+	const written =
+		last === undefined ||
+		closeRecord(() =>
+			save({
+				...last,
+				status: status === 0 || status === 4 ? "done" : "failed",
+				migrationsApplied: done.some(({ step: s }) => s === "start") ? last.migrationsApplied : 0,
+			}),
+		);
+	const code = ending(done, `${record.version} runs`);
+	return written ? code : 3;
 }
 
 async function rollback(restore: boolean): Promise<number> {
@@ -620,11 +647,15 @@ async function rollback(restore: boolean): Promise<number> {
 	);
 	let migrations: number | null = null;
 	const done = await runSteps(rollbackSteps(restore), {
-		approve: async () =>
-			approval(
+		approve: async () => {
+			const refused = approval(
 				`roll back to ${previous.version}${restore ? ", restoring the set" : ""}?`,
 				"rollback",
-			),
+			);
+			// Recorded before anything changes, so a failed write leaves the runtime as it was.
+			if (refused === undefined) writeState(rollingBack(recorded, began));
+			return refused;
+		},
 		...commonSteps({
 			commit: previous.checkout,
 			pin: previous.image,
@@ -632,10 +663,6 @@ async function rollback(restore: boolean): Promise<number> {
 				migrations = count;
 			},
 		}),
-		stop: async () => {
-			writeState(rollingBack(recorded, began));
-			return step("systemctl", ["--user", "stop", APP_SERVICE]);
-		},
 		restore: async () =>
 			step(process.execPath, [
 				join(CHECKOUT, "scripts/recovery-set.ts"),
@@ -645,9 +672,12 @@ async function rollback(restore: boolean): Promise<number> {
 			]),
 	});
 	const status = exitStatus(done);
-	if (status === 0) writeState(rolledBack(recorded, { began, migrationsApplied: migrations }));
-	else if (status === 3) writeState({ ...rollingBack(recorded, began), status: "failed" });
-	return ending(done, `${previous.version} runs again`);
+	const written = closeRecord(() => {
+		if (status === 0) writeState(rolledBack(recorded, { began, migrationsApplied: migrations }));
+		else if (status === 3) writeState({ ...rollingBack(recorded, began), status: "failed" });
+	});
+	const code = ending(done, `${previous.version} runs again`);
+	return written ? code : 3;
 }
 
 async function main(argv: readonly string[]): Promise<number> {
