@@ -192,11 +192,9 @@ function head(): string | undefined {
 	return "error" in read ? undefined : read.stdout.trim();
 }
 
-/** Whether the nightly Recovery Set runs: its service, or a live process holding its lock. */
 /**
  * A user unit's state as `systemctl --user is-active` prints it, whatever its exit, which is not 0
- * for a unit that is not active; "unknown" when it printed none. Read on exit 0 alone, an inactive
- * application showed as "unknown" (#463 drill 4).
+ * for a unit that is not active (systemctl(1)); "unknown" when it printed none.
  */
 function activeState(unit: string): string {
 	const result = spawnSync("systemctl", ["--user", "is-active", unit], {
@@ -207,6 +205,7 @@ function activeState(unit: string): string {
 	return String(result.stdout ?? "").trim() || "unknown";
 }
 
+/** Whether the nightly Recovery Set runs: its service, or a live process holding its lock. */
 function nightRunning(): boolean {
 	const active = activeState(NIGHT_SERVICE);
 	if (["active", "activating", "deactivating", "reloading"].includes(active)) return true;
@@ -282,13 +281,12 @@ function imagesBytes(): number | undefined {
  * installed copies, and the site file between the checkout's two commits.
  */
 function sayChanges(from: string, to: string): void {
-	const diff = git("diff", "--name-only", from, to, "--", "deploy");
-	const files = unitFiles(to);
-	if ("error" in diff || "error" in files) {
-		const error = "error" in diff ? diff.error : "error" in files ? files.error : "";
+	const unread = (error: string) =>
 		say(`what changes at ${to.slice(0, 7)} could not be read (${error})`);
-		return;
-	}
+	const diff = git("diff", "--name-only", from, to, "--", "deploy");
+	if ("error" in diff) return unread(diff.error);
+	const files = unitFiles(to);
+	if ("error" in files) return unread(files.error);
 	const install = installPlan(files);
 	for (const line of deployChanges({ diff: diff.stdout.split("\n").filter(Boolean), install }))
 		say(line);

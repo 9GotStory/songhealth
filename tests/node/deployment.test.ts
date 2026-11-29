@@ -202,7 +202,7 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 	});
 
 	it("refuses while the application is not running, which the night's run takes no set of (PO, #463 comment 7254662611)", () => {
-		// #463 drill 4: with the application stopped, the update asked, then failed at its set step.
+		// The set step would fail after the checksum and the load: the night's run refuses it.
 		for (const appState of ["inactive", "failed", "unknown"])
 			assert.deepEqual(updateRefusals({ ...READY, appState }), [
 				`the application is not running (${appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9); start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`,

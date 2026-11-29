@@ -201,8 +201,8 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	}
 	const night = nightRefusal(facts.now, facts.nightRunning, "update");
 	if (night !== undefined) refusals.push(night);
-	// Product Owner, #463 comment 7254662611: refused before asking, where #463's drill 4 asked and
-	// then failed at the set step.
+	// Refused before asking, as the set step would fail after the checksum and the load (Product
+	// Owner, #463 comment 7254662611).
 	if (facts.appState !== "active")
 		refusals.push(
 			`the application is not running (${facts.appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9); start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`,
@@ -391,26 +391,23 @@ export function installPlan(files: readonly UnitFile[]): {
  */
 export function deployChanges(input: {
 	diff: readonly string[];
-	install: { copy: readonly string[]; notInstalled: readonly string[] };
+	install: ReturnType<typeof installPlan>;
 }): string[] {
-	const site = [...input.diff]
+	const site = input.diff
 		.filter((path) => path.startsWith("deploy/caddy/"))
-		.sort()
 		.map(
 			(path) =>
 				`${path} changes: the site file is the Operator's, installed as root (production-foundation.md §4.7 step 1), not by this deployment`,
 		);
 	const lines = [
 		...site,
-		...[...input.install.copy]
-			.sort()
-			.map((path) => `${path} differs from its installed copy: this deployment installs it`),
-		...[...input.install.notInstalled]
-			.sort()
-			.map(
-				(path) =>
-					`${path} is not installed here, and stays so: installing it is its own section's step`,
-			),
+		...input.install.copy.map(
+			(path) => `${path} differs from its installed copy: this deployment installs it`,
+		),
+		...input.install.notInstalled.map(
+			(path) =>
+				`${path} is not installed here, and stays so: installing it is its own section's step`,
+		),
 	];
 	return lines.length > 0
 		? lines
