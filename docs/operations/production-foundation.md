@@ -1514,7 +1514,7 @@ the email's sending (contract item 4). The weekly report says so.
   The weekly report by hand, as a drill, runs the command itself from the checkout between two of
   the timer's checks: `cd ~/songhealth-checkout && ~/.local/bin/node scripts/watch.ts --report`.
 - The script exits 0 when every message due went out, 1 when one was refused or could not be sent
-  (the command did not start, failed, or ended before it read the whole message), 2 on a wrong
+  (the command did not start, failed, or broke its input pipe), 2 on a wrong
   command line, and 3 when the check could not write its state or could not finish, when the next
   check announces again what this one sent; the unit is `failed` after a check that exited 1 or 3.
 

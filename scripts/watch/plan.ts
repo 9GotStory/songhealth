@@ -172,8 +172,10 @@ export function serviceFinding(
 /**
  * The user manager's line for each restart systemd makes, "Scheduled restart job, restart counter
  * is at <n>" (`MESSAGE_ID` below, with `N_RESTARTS`), as `journalctl --user USER_UNIT=<unit>`
- * printed it on the rehearsal machine's systemd 259 (#462 probe 8). Its time is journalctl's own
- * `__REALTIME_TIMESTAMP`, in microseconds, which it prints whatever fields are asked for.
+ * printed it on the rehearsal machine's systemd 259 (#462 probe 8); systemd's catalog names it
+ * "Automatic restarting of a unit has been scheduled" (`journalctl --list-catalog` on systemd 259,
+ * #462 probe 10). Its time is journalctl's own `__REALTIME_TIMESTAMP`, in microseconds, which
+ * `--output-fields=` always prints (journalctl(1); on systemd 259, #462 probe 4).
  */
 const RESTART_SCHEDULED_ID = "5eb03494b6584870a536b337290809b3";
 export const RESTART_MATCH = `MESSAGE_ID=${RESTART_SCHEDULED_ID}`;
@@ -651,16 +653,19 @@ export const APP_JOURNAL_FIELDS = [
 ] as const;
 
 /**
- * The user manager's "Started" line, a start job done, as systemd 259 printed it (#462 probe 4).
+ * The user manager's "Started" line, as systemd 259 printed it (#462 probe 4); systemd's catalog
+ * names it "A start job for unit @UNIT@ has finished successfully" (`journalctl --list-catalog` on
+ * systemd 259, #462 probe 10).
  */
 const STARTED_ID = "39f53479d3a045ac8e11786248231fbf";
 
 /**
  * The application's errors in its own journal (AC4): its container's lines of priority `err` or
- * worse (standard error; Podman's journald driver), once its invocation's start has ended. The
- * start's own lines (npm's notices, the startup gate's verdicts) are not errors, and a start that
- * fails is the service's and the readiness checks' to report. `startedInvocation` carries the
- * invocation an earlier check saw start; `cursor` is where the next check reads from.
+ * worse (standard error, which Podman 5.7.0's journald driver writes at priority 3 and standard
+ * output at 6, #462 probe 10), once its invocation's start has ended. The start's own lines (npm's
+ * notices, the startup gate's verdicts) are not errors, and a start that fails is the service's and
+ * the readiness checks' to report. `startedInvocation` carries the invocation an earlier check saw
+ * start; `cursor` is where the next check reads from.
  */
 export function countAppErrors(
 	entries: readonly JournalEntry[],

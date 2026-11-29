@@ -66,8 +66,8 @@ const unitIn = (activeState: string, subState: string, inactiveExitAt?: Date): U
 
 /**
  * `systemctl --user show <units> --timestamp=unix -p
- * Id,ActiveState,SubState,Result,NRestarts,InactiveExitTimestamp,InvocationID`, probe 6, as
- * printed: the watch no longer asks for `NRestarts`, which `parseUnits` leaves out.
+ * Id,ActiveState,SubState,Result,NRestarts,InactiveExitTimestamp,InvocationID`, as probe 6 printed
+ * it; `parseUnits` leaves out the properties it does not read, `NRestarts` among them.
  */
 const SHOW_RUNNING = `Id=songhealth-app.service
 ActiveState=active
@@ -314,6 +314,38 @@ describe("a restart loop (AC1; PO, #462 comment 7221708960, item 3)", () => {
 			NOW,
 		);
 		assert.equal(finding.code, "loop");
+	});
+
+	it("leaves out a line after the check's own time, which journalctl can print as the check runs", () => {
+		const at = (ms: number) => scheduled(3, new Date(ms));
+		const atNow = restartFinding(
+			"app-restarts",
+			[...lines(10, 1), at(NOW.getTime())],
+			LAST_CHECK,
+			NOW,
+		);
+		assert.equal(atNow.finding.code, "loop");
+		assert.equal(atNow.counted, 2);
+		const after = restartFinding(
+			"app-restarts",
+			[...lines(10, 1), at(NOW.getTime() + 1)],
+			LAST_CHECK,
+			NOW,
+		);
+		assert.equal(after.finding.state, "ok");
+		assert.equal(after.counted, 1);
+	});
+
+	it("counts for the week the restarts after the last check, not one at its very time", () => {
+		const at = (ms: number) => [scheduled(1, new Date(ms))];
+		assert.equal(
+			restartFinding("db-restarts", at(LAST_CHECK.getTime()), LAST_CHECK, NOW).counted,
+			0,
+		);
+		assert.equal(
+			restartFinding("db-restarts", at(LAST_CHECK.getTime() + 1), LAST_CHECK, NOW).counted,
+			1,
+		);
 	});
 
 	it("reads the journal from 30 minutes ago, or from the last check when that is earlier", () => {
@@ -1119,30 +1151,43 @@ describe("the week's counts", () => {
 	});
 
 	it("keeps the latest 50 failures and the latest 50 'ok again' of a week", () => {
-		const week = newState(NOW).week;
-		week.opened = Array.from({ length: 50 }, (_, i) => ({
-			check: "site" as const,
-			at: `o${i}`,
-			text: "x",
-		}));
-		week.closed = Array.from({ length: 49 }, (_, i) => ({ check: "site" as const, at: `c${i}` }));
-		const next = weekAfter(week, {
-			result: changes(
-				{ night: { code: "x", since: NOW.toISOString(), text: "x" } },
-				[failing, { check: "night", state: "ok", text: "kept" }],
-				NOW,
-			),
-			accepted: true,
-			restarts: { app: 0, db: 0 },
-			appErrors: 0,
-			access: undefined,
-			now: NOW,
-		});
-		assert.equal(next.opened.length, 50);
-		assert.equal(next.opened[0]?.at, "o1");
-		assert.equal(next.opened.at(-1)?.check, "app-ready");
-		assert.equal(next.closed.length, 50);
-		assert.equal(next.closed[0]?.at, "c0");
+		// One check that announces a failure and an "ok again", after `opened` and `closed` ones.
+		const oneMore = (opened: number, closed: number) => {
+			const week = newState(NOW).week;
+			week.opened = Array.from({ length: opened }, (_, i) => ({
+				check: "site" as const,
+				at: `o${i}`,
+				text: "x",
+			}));
+			week.closed = Array.from({ length: closed }, (_, i) => ({
+				check: "site" as const,
+				at: `c${i}`,
+			}));
+			return weekAfter(week, {
+				result: changes(
+					{ night: { code: "x", since: NOW.toISOString(), text: "x" } },
+					[failing, { check: "night", state: "ok", text: "kept" }],
+					NOW,
+				),
+				accepted: true,
+				restarts: { app: 0, db: 0 },
+				appErrors: 0,
+				access: undefined,
+				now: NOW,
+			});
+		};
+		const fiftyFirstFailure = oneMore(50, 49);
+		assert.equal(fiftyFirstFailure.opened.length, 50);
+		assert.equal(fiftyFirstFailure.opened[0]?.at, "o1");
+		assert.equal(fiftyFirstFailure.opened.at(-1)?.check, "app-ready");
+		assert.equal(fiftyFirstFailure.closed.length, 50);
+		assert.equal(fiftyFirstFailure.closed[0]?.at, "c0");
+		const fiftyFirstPass = oneMore(49, 50);
+		assert.equal(fiftyFirstPass.opened.length, 50);
+		assert.equal(fiftyFirstPass.opened[0]?.at, "o0");
+		assert.equal(fiftyFirstPass.closed.length, 50);
+		assert.equal(fiftyFirstPass.closed[0]?.at, "c1");
+		assert.equal(fiftyFirstPass.closed.at(-1)?.check, "night");
 	});
 
 	it("counts a refused message as refused, and its failures as not yet announced", () => {

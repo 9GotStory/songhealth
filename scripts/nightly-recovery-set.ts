@@ -215,8 +215,8 @@ function finish(
 		say("no alert command is named: this journal is the only report");
 		return 1;
 	}
-	// Its own output goes to this journal. A command that exits 0 before it has read the whole
-	// message (EPIPE) has not taken it, so the watch sends it (CODING_STANDARDS.md "Exposure").
+	// Its own output goes to this journal. Exit 0 with a broken input pipe (EPIPE) is a refusal, so
+	// the watch sends the message (CODING_STANDARDS.md "Exposure", scripts/watch.ts `send`).
 	const sent = spawnSync(alertCommand, [alert.subject], {
 		input: alert.body,
 		env: ENV,
