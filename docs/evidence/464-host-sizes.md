@@ -27,7 +27,8 @@ not the Product Owner's acceptance.
 - **The Product Owner's answers** before the rounds (#464 comment 7256677896): 1, both sizes with 8
   GB; 2, huge pages off then on, with pgbench on a scratch database and the request set; 3, a fixed
   request set through Caddy, which is not a load test; 4, swap assessed from the measured data, with
-  no change to the machine.
+  no change to the machine. After the report, AC9's answer (#464 comment 7264314652): the rehearsal
+  machine is kept, shut down when not in use ("Open questions").
 - **The rounds:** four, one size at a time. A, 4 vCPU, 13:45:54Z to 14:16:39Z; B, 2 vCPU, 14:17:28Z
   to 14:47:24Z; then a second pair, A2 from 14:48:23Z to 15:19:44Z and B2 from 15:19:44Z to
   15:51:13Z, run because round A had more of the workstation's other work than round B. Each ended
@@ -474,14 +475,16 @@ From this report:
 2. Swap on the Production host: the proposal in "Swap: a proposal", which the host's project would
    carry out.
 3. Huge pages on the Production host: the proposal in "PostgreSQL and huge pages".
-4. Whether the rehearsal machine is kept, and for what (AC9; asked with this report). The
-   six-monthly restore rehearsal runs on the Production host, so the machine is not needed for it
-   (Product Owner, #461 comment 7217954182 item 3; #461's note on #464, comment 7219923201). The
-   test authority's trust and the hosts-file entries on the Windows computer are needed while the
-   machine is used from it. They are removed at `windows-client-runbook.md` §6 step 1
-   (`.\client.ps1 -Action RemoveRehearsal`), before #466's hosts entry; the workstation's copy of
-   the authority's certificate goes with `scripts/rehearsal/vm.sh remove`, which deletes the machine
-   and its keys.
+Answered since the report (AC9): the rehearsal machine is kept, and shut down when not in use
+(Product Owner, #464 comment 7264314652). The six-monthly restore rehearsal runs on the Production
+host (#461 comment 7217954182 item 3), so the report had recommended removing the machine once #469
+had passed there. Instead it stays. After Feature 016 the Product Owner will review whether it
+serves as a staging environment; until then it is not adapted for that.
+`scripts/rehearsal/vm.sh remove` is not run, so the workstation keeps its copy of the test
+authority's certificate with the machine. The Windows computer's hosts-file entries and its trust of the test authority are still
+removed at `windows-client-runbook.md` §6 step 1 (`.\client.ps1 -Action RemoveRehearsal`), before
+#466's hosts entry for the same name; `.\client.ps1 -Action AddRehearsal` (§3) puts them back if
+the machine is used from Windows again.
 
 Still open from spec #450 "Open questions", and not changed by this ticket: the Ministry's procedure
 and lead time for the DNS record; the real certificate, key and CA bundle, and their expiry; what

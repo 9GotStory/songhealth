@@ -1802,8 +1802,8 @@ Any other change runs it again, whatever its file is called. Examples:
 It runs on the rehearsal machine before production (Product Owner, #463 comment 7252463337). The
 Release is first deployed there by this section. Then the harness runs there on its validation
 state (§7.8) and passes. Only then is the Release deployed on the Production host. A run there is
-a rehearsal, and writes no T022 evidence. Whether the rehearsal machine is kept after Feature 016,
-or made again when such a Release comes, is open: the Product Owner's to decide.
+a rehearsal, and writes no T022 evidence. The rehearsal machine is kept after Feature 016, shut
+down when not in use (Product Owner, #464 comment 7264314652).
 
 ## 8. Readiness interpretation
 
