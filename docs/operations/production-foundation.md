@@ -1626,8 +1626,9 @@ nothing changed.
 2. **load:** `podman load --input <archive>`, then compares the image's digest with the record's.
    An image whose digest is not the record's is refused. The loaded image is left for the
    Operator to look at, and its removal is named.
-3. **set:** runs the night's run by hand (`systemctl --user start songhealth-recovery-set.service`,
-   §7.9), which takes the Recovery Set before the update. It refuses when that run is refused or
+3. **set:** asks the night again, since the checksum and the load take minutes. Then it runs the
+   night's run by hand (`systemctl --user start songhealth-recovery-set.service`, §7.9), which
+   takes the Recovery Set before the update. It refuses when that run is refused or
    fails, leaves no result newer than the update's start, leaves a set without its three files,
    or took its set while the unit pinned another image. The update's record is written here, and
    from here the rollback is the way back.
@@ -1652,8 +1653,9 @@ nothing changed.
    the proxy, as the watch's (§7.11), with User-Agent `songhealth-deployment`. It must answer 200,
    and not the proxy's notice.
 10. **images:** removes every application image but the new one and the one it replaced, each by
-    its digest (`podman rmi localhost/songhealth-app@sha256:…`) and never by a prune. Then it
-    prints the size of each image kept, and of all images as `podman system df` counts them. It
+    its digest (`podman rmi localhost/songhealth-app@sha256:…`) and never by a prune. A removal
+    that fails is named, and the others go on. Then it prints the size of each image kept, and of
+    all images as `podman system df` counts them. It
     lists the images by the application's name, which holds tagged images only. An image that
     lost its tag to another is not listed, and stays (#463 probe 4, Podman 5.7.0).
     `podman images --format json` lists it, with its `Digest`, and it is removed by that digest
@@ -1666,8 +1668,10 @@ It exits:
 - 1 when it was refused, not approved, or failed before the stop, so nothing that runs changed;
 - 2 on a wrong command line;
 - 3 when it failed after the stop, so the runtime may be partial, and the rollback is the way back;
-- 4 when the new Release runs and answers, but an older image could not be removed. The record
-  says `done`, and the image is removed by its digest by hand.
+  and 3 as well when its record could not be written at the end, which then still says `started`;
+  the lines above it say how the run ended;
+- 4 when the new Release runs and answers, but the images step failed. The record says `done`,
+  and an older image that stays is removed by its digest by hand.
 
 **Its record**, `~/.local/state/songhealth/deployment.json`, holds:
 - the last action, `update` or `rollback`, its UTC time and its status (`started`, `done` or
@@ -1716,7 +1720,7 @@ start, ready and site. With data, the restore comes between the install and the 
 admits the set only while the installed unit pins the image the set was taken with. It asks its own
 two `yes`, and it ends with the integrity check.
 
-The rollback records its start as `started`. One that ends well makes the previous Release
+The rollback records its start as `started` once the `yes` is typed, before anything changes. One that ends well makes the previous Release
 current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
 again, alone or with data. An update is refused until a rollback ends well. The rollback removes
 no image: the next update removes the older one. A unit that the later Release added and the

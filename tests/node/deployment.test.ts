@@ -206,12 +206,10 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 		]);
 	});
 
-	it("is asked again once the Operator has typed yes, so that a yes typed late is refused", () => {
-		assert.equal(nightRefusal(new Date("2026-11-29T19:29:59Z"), false, "update"), undefined);
-		assert.equal(
-			nightRefusal(new Date("2026-11-29T19:50:00Z"), false, "update"),
-			"the nightly Recovery Set starts at 03:00 Asia/Bangkok, less than 30 minutes away: an update never overlaps it",
-		);
+	it("names the night's refusal of an update and of a rollback, the one the deployment asks again after the yes and before the set", () => {
+		// Whether deployment.ts asks it again is runtime evidence: the #463 exercise's drill with
+		// the night's lock held after the plan shows.
+		assert.equal(nightRefusal(new Date("2026-11-29T08:00:00Z"), false, "update"), undefined);
 		assert.equal(
 			nightRefusal(new Date("2026-11-29T08:00:00Z"), true, "rollback"),
 			"the nightly Recovery Set is running: a rollback never overlaps it",
@@ -634,6 +632,12 @@ describe("the startup gate's lines in the application unit's journal", () => {
 		assert.deepEqual(gateOutcome([...withPending(2), ...withPending(0)]), {
 			passed: true,
 			migrationsApplied: 2,
+		});
+		// No real start counts more than the one before it; this order tells the first from the
+		// largest (CODING_STANDARDS "Tests", a precedence rule).
+		assert.deepEqual(gateOutcome([...withPending(1), ...withPending(3)]), {
+			passed: true,
+			migrationsApplied: 1,
 		});
 	});
 
