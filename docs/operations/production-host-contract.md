@@ -203,9 +203,11 @@ Each item gives:
 - **Interface:** the host sets the Deployment account's resource limits (memory, CPU) and the
   machine's swap, per host and outside Songhealth's committed units. The limit leaves room for the
   database, the server and the startup build together: the startup build alone peaked at 2,093 to
-  2,164 MiB on the workstation (`production-foundation.md` §7.1), and the rehearsal records the
-  whole start's figures for each size (#464). Swap of 2 to 4 GB is a starting proposal and never a
-  substitute for memory the system needs (spec #450).
+  2,164 MiB on the workstation (`production-foundation.md` §7.1). On the rehearsal machine, with
+  no limit set, the whole machine's peak was 2,978 to 3,031 MiB used at 4 vCPU and 2,784 to 2,788
+  MiB at 2, both with 8 GB ([`464-host-sizes.md`](../evidence/464-host-sizes.md), #464; rehearsal
+  figures). Swap is never a substitute for memory the system needs (spec #450); the Product Owner
+  chose a 2 GB swap file on the Production host (#464 comment 7264677850).
 - **Permission:** setting a limit or swap is a root step of the Operator's. The account reads its
   limits and cannot change them.
 - **Status:** the account can read its limits where the host applies them, which the host tells
