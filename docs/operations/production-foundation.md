@@ -1060,11 +1060,15 @@ mkdir -p <releases>/<version>/recovery
 git archive <deploymentConfigCommit> docs/operations/production-foundation.md \
   docs/operations/production-host-contract.md docs/operations/runtime-secret-recovery.md \
   docs/operations/administrator-recovery.md | tar -xf - -C <releases>/<version>/recovery
+find <releases>/<version> -printf '%M %10s %P\n' | sort -k3
 ```
 
-The folder then holds the archive, its `.sha256`, `record.json` and
-`recovery/docs/operations/`. It holds no secret, certificate or credential: the Product Owner keeps
-those apart. A release candidate needs no copy.
+The listing shows the archive, its `.sha256`, `record.json` and the four documents under
+`recovery/docs/operations/`. The folder holds no secret, certificate or credential: the Product
+Owner keeps those apart. It holds the instructions, not what they run: following them still needs
+a checkout of the record's `deploymentConfigCommit`, from GitHub or from §7.12's bundle. A release
+candidate needs no copy. #465 ran this block at its pin commit into a scratch folder; 1.0.0's own
+copy is made by the same block once its `pinned` has run.
 
 ### 7.8 Running the lifecycle harness on a host (T022)
 
