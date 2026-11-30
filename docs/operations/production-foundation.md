@@ -286,18 +286,21 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6`,
-  the release candidate that #463's second update deploys over 1.0.0-rc.2, built from `99680bd`
-  like it (its record and archive: §7.7). Before it, 1.0.0-rc.2,
-  `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`,
-  was pinned, and before that the rehearsal's 1.0.0-rc.1,
+- Application: `localhost/songhealth-app:1.0.0@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a`,
+  Release 1.0.0, the first production Release, built from `49823ba` on `main` and tagged
+  `v1.0.0` (#465; its record and archive: §7.7). Before it, the rehearsal's release candidates were
+  pinned: 1.0.0-rc.3,
+  `localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6`,
+  which #463's second update deployed over 1.0.0-rc.2, both built from `99680bd`; 1.0.0-rc.2,
+  `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`;
+  and 1.0.0-rc.1,
   `localhost/songhealth-app:1.0.0-rc.1@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7`,
   built from `38bc570` (#455). Feature 001's accepted artifact,
   `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`,
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
 - The application image's build base is itself digest-pinned inside the Containerfile
-  (official Node 26.13.0 image since #101), on which the release candidates were built; Feature
+  (official Node 26.13.0 image since #101), on which the release candidates and 1.0.0 were built; Feature
   001's 0.0.1 was built on Node 24.21.0.
 
 Podman resolves the digest against local image storage, so any other or rebuilt image fails
@@ -1026,8 +1029,8 @@ A Release's record names its tag, `v<version>`, and the cut makes that annotated
 commit before it writes the record, its message naming the record, the image and digest and the archive's checksum; push it
 with `git push origin v<version>`. A release candidate gets a record and no tag. The files go to
 `<releases>/<version>/`, where `<releases>` is `--releases`, or `$SONGHEALTH_RELEASES`, or
-`~/.local/share/songhealth/releases`; keep that folder off the host as well (spec #450 "Recovery
-Sets, every night").
+`~/.local/share/songhealth/releases`; keep that folder, with a Release's recovery instructions
+(below), off the host as well (spec #450 "Recovery Sets, every night").
 
 The command removes no image. A cut that fails removes its folder and leaves its image, and names
 it: remove that image by its name (`podman rmi localhost/songhealth-app:<version>`) before cutting
@@ -1047,6 +1050,28 @@ or an integration branch (its review merged it), that its unit pins the record's
 startup script are the build commit's; then it adds the commit to the record as
 `deploymentConfigCommit`. The build commit and the pin commit stay apart in the record. The
 update to the Release, and its rollback, are §7.12.
+
+**The recovery instructions**, for a Release, once `pinned` has added its commit (Product Owner,
+#465 comment 7265750015): four documents, as that commit holds them, go into the Release's folder
+beside the archive and the record, from the workstation's clone. The folder alone is then what is
+kept off the host (spec #450 "Recovery Sets, every night"), and it can be read without GitHub or
+the workstation. `<deploymentConfigCommit>` is the commit `pinned` added
+(`grep deploymentConfigCommit <releases>/<version>/record.json`):
+
+```bash
+mkdir -p <releases>/<version>/recovery
+git archive <deploymentConfigCommit> docs/operations/production-foundation.md \
+  docs/operations/production-host-contract.md docs/operations/runtime-secret-recovery.md \
+  docs/operations/administrator-recovery.md | tar -xf - -C <releases>/<version>/recovery
+find <releases>/<version> -printf '%M %10s %P\n' | sort -k3
+```
+
+The listing shows the archive, its `.sha256`, `record.json` and the four documents under
+`recovery/docs/operations/`. The folder holds no secret, certificate or credential: the Product
+Owner keeps those apart. It holds the instructions, not what they run: following them still needs
+a checkout of the record's `deploymentConfigCommit`, from GitHub or from §7.12's bundle. A release
+candidate needs no copy. #465 ran this block at its pin commit into a scratch folder; 1.0.0's own
+copy is made by the same block once its `pinned` has run.
 
 ### 7.8 Running the lifecycle harness on a host (T022)
 
@@ -1578,10 +1603,10 @@ and `watch-journal`). Announce the window first.
 
 1. The Release is cut and pinned, and its `record.json` names its `deploymentConfigCommit` (§7.7).
 2. The Operator approves the deployment of that version.
-3. The Release's folder (`record.json`, the archive and its `.sha256`) goes to the host's
-   `~/releases/<version>/`. A bundle of the branch that holds the pin commit goes with it, into the
-   account's home. Both are copied from the workstation, by `scp` as the account or by the
-   Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
+3. The Release's folder (`record.json`, the archive and its `.sha256`, with a Release's
+   `recovery/` from §7.7) goes to the host's `~/releases/<version>/`. A bundle of the branch that
+   holds the pin commit goes with it, into the account's home. Both are copied from the
+   workstation, by `scp` as the account or by the Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
    `~/.local/share/songhealth/releases`):
 
    ```bash
