@@ -382,13 +382,17 @@ throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
 [`production-host-contract.md`](production-host-contract.md) items 1, 2, 5 and 6, without sudo and
 writing nothing:
 
-- the system, its CPU and memory; Podman and the packages below;
+- the system, its CPU and memory; Podman and the packages below (a Podman other than 5.7 passes
+  with a note: where it comes from is not read, and contract §2 has an upgrade announced and the
+  T016 harness run again);
 - Caddy, and whether the host's Caddyfile imports the sites directory: an import in that directory
-  whose last part matches `songhealth.caddy`, since an import's wildcard never crosses a `/`;
+  whose last part matches `songhealth.caddy`, since an import's wildcard never crosses a `/` (a
+  wildcard in one of the pattern's folders fails the line, though Caddy reads it);
 - the three snippets, each defined before that import, in the Caddyfile or in a file imported
   earlier, a file the same import reads before `songhealth.caddy` included. Caddy reads a snippet
   only once it is defined ("File to import not found" otherwise), and the files one import matches
-  in byte order (Caddy 2.11.9, read with `caddy adapt` on the rehearsal machine, #466);
+  in byte order (Caddy 2.11.9 `caddyconfig/caddyfile/parse.go`, and `caddy adapt` on the rehearsal
+  machine, #466);
 - the file `songhealth_log` names: there, and owned by Caddy's user;
 - `stat`'s records against the database unit's guard, on a directory, a file, an empty file, a
   symbolic link and a missing path, and the same as `/usr/bin/gnustat`'s where the host has it;
@@ -396,7 +400,7 @@ writing nothing:
   `vm.overcommit_memory` and `vm.swappiness` beside it, which no decision fixes.
 
 It prints one PASS or FAIL line an item, and no address, no path of the host's and no snippet's
-contents. It exits 1 when any item fails and 2 on a wrong argument, and its output goes into the
+contents. It exits 1 when any item fails and 2 on a wrong argument or as root, and its output goes into the
 Production host's record. A FAIL is put right before the step it comes before: the host's items by
 the host's project, the account's by `root-setup.sh`. It runs twice:
 
