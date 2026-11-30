@@ -71,11 +71,12 @@ function Write-Lines([string]$Path, [string[]]$Lines) {
     }
 }
 
+function Get-UnmarkedLines([string]$Path, [string]$Tag) {
+    return @(Get-Content $Path | Where-Object { $_ -notmatch [regex]::Escape($Tag) })
+}
+
 function Remove-MarkedLines([string]$Path, [string]$Tag) {
-    if (Test-Path $Path) {
-        $kept = Get-Content $Path | Where-Object { $_ -notmatch [regex]::Escape($Tag) }
-        Write-Lines $Path $kept
-    }
+    if (Test-Path $Path) { Write-Lines $Path (Get-UnmarkedLines $Path $Tag) }
 }
 
 # sshd_config takes no comment after ForceCommand (the rest of the line is the command,
@@ -179,7 +180,7 @@ function Remove-Channel {
 }
 
 function Get-MarkedLineCount([string]$Tag) {
-    return @(Get-Content $HostsFile | Where-Object { $_ -match [regex]::Escape($Tag) }).Count
+    return @(Get-Content $HostsFile).Count - (Get-UnmarkedLines $HostsFile $Tag).Count
 }
 
 function Get-TestCaCount {
@@ -193,9 +194,8 @@ function Add-Rehearsal {
     $certificate = New-Object Security.Cryptography.X509Certificates.X509Certificate2((Resolve-Path $CaFile).Path)
     if ($certificate.Subject -ne $CaSubject) { throw "The file is not the rehearsal's test CA ($($certificate.Subject))" }
     if ($certificate.HasPrivateKey) { throw 'The file holds a private key; only the certificate may come here.' }
-    $kept = @(Get-Content $HostsFile | Where-Object { $_ -notmatch [regex]::Escape($HostsMarker) })
     $lines = $Names | ForEach-Object { "$MachineAddress $_ $HostsMarker" }
-    Write-Lines $HostsFile ($kept + $lines)
+    Write-Lines $HostsFile ((Get-UnmarkedLines $HostsFile $HostsMarker) + $lines)
     Import-Certificate -FilePath $CaFile -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
     ipconfig /flushdns | Out-Null
     Write-Output "Hosts entries added for $($Names -join ', '); test CA trusted until $($certificate.NotAfter.ToString('yyyy-MM-dd'))."
@@ -219,8 +219,7 @@ function Add-Production {
     if ((Get-MarkedLineCount $HostsMarker) -gt 0 -or (Get-TestCaCount) -gt 0) {
         throw 'The rehearsal''s hosts entries or test CA are still here: run RemoveRehearsal first.'
     }
-    $kept = @(Get-Content $HostsFile | Where-Object { $_ -notmatch [regex]::Escape($ProductionMarker) })
-    Write-Lines $HostsFile ($kept + "$($address.ToString()) $($Names[0]) $ProductionMarker")
+    Write-Lines $HostsFile ((Get-UnmarkedLines $HostsFile $ProductionMarker) + "$($address.ToString()) $($Names[0]) $ProductionMarker")
     ipconfig /flushdns | Out-Null
     Write-Output "Production hosts entry added for $($Names[0]); no authority trusted."
 }

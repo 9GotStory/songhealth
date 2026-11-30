@@ -2,8 +2,9 @@
 # Songhealth's host preflight (Feature 016, #466; Product Owner, #466 comment 7266817519): reads an
 # Ubuntu Server 26.04 host against production-host-contract.md and changes nothing. It runs without
 # sudo and refuses root; it writes no file, and its test of `stat` reads paths every such host
-# already has. It prints one PASS or FAIL line an item and no address, no path of the host's and
-# no snippet's contents, and exits 1 when any item fails.
+# already has. The run with --account tries `sudo -n true`, which sudo logs as a refused attempt.
+# It prints one PASS or FAIL line an item and no address, no path of the host's and no snippet's
+# contents, and exits 1 when any item fails, 2 on a wrong argument.
 #
 #   bash preflight.sh --caddy-sites-dir <directory the host's Caddyfile imports> \
 #     [--caddyfile <the host's Caddyfile; default /etc/caddy/Caddyfile>] [--account]
@@ -17,30 +18,35 @@
 #      and what only that account shows: no sudo, its subordinate ranges, lingering, its limits and
 #      the access log readable by it.
 set -euo pipefail
+# Byte order, as Go sorts the files a Caddy import's glob matches; the guard's `stat` reads it too.
+export LC_ALL=C
 
 # What root-setup.sh step 1 installs (contract §2), and the Podman version the units were started
-# on (Ubuntu 26.04's, #456).
+# on (Ubuntu 26.04's, #456): another one passes with a note, since contract §2 asks Podman from the
+# distribution and T022's harness reads the host's.
 PACKAGES=(podman uidmap passt catatonit dbus-user-session aardvark-dns nftables)
 PODMAN_SERIES=5.7
-# The startup build's own peak (contract §6: 2,093 to 2,164 MiB on the workstation). A memory limit
-# under it cannot hold the start; the contract asks room for the database, the server and the build
-# together.
+# A floor, not a size: the startup build's own peak (contract §6: 2,093 to 2,164 MiB on the
+# workstation). A memory limit under it cannot hold the start; the contract asks room for the
+# database, the server and the build together, which this floor does not measure.
 BUILD_PEAK_MIB=2164
-# The Product Owner's 2 GB swap file (#464 comment 7264677850, contract §6), read within 10 %.
+# The Product Owner's 2 GB swap file (#464 comment 7264677850, contract §6). The window, 10 % either
+# side of 2 GiB, is #466's reading of "2 GB"; a larger file fails, as the choice was 2 GB.
 SWAP_MIN_KIB=1887437 SWAP_MAX_KIB=2306867
 
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 2; }
 caddyfile=/etc/caddy/Caddyfile sites_dir='' account=false
 while (($#)); do
   case $1 in
-    --caddy-sites-dir) sites_dir=${2:-}; shift 2 ;;
-    --caddyfile) caddyfile=${2:-}; shift 2 ;;
+    --caddy-sites-dir) (($# >= 2)) || usage; sites_dir=$2; shift 2 ;;
+    --caddyfile) (($# >= 2)) || usage; caddyfile=$2; shift 2 ;;
     --account) account=true; shift ;;
-    *) sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 2 ;;
+    *) usage ;;
   esac
 done
-[[ -n $sites_dir ]] || { sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 2; }
+[[ -n $sites_dir ]] || usage
 [[ $(id -u) != 0 ]] || { echo "preflight: runs without sudo; run it as an account, not root" >&2; exit 2; }
-sites_dir=${sites_dir%/}
+sites_dir=$(realpath -m -- "$sites_dir")
 
 failed=0 passed=0
 pass() { printf 'PASS %s: %s\n' "$1" "$2"; passed=$((passed + 1)); }
@@ -62,18 +68,22 @@ fi
 # --- Podman and the packages (contract §2) ------------------------------------------------------
 installed() { [[ $(dpkg-query -W -f='${Status}' "$1" 2>/dev/null) == "install ok installed" ]]; }
 if installed podman; then
-  podman_version=$(podman --version | awk '{print $3}')
+  podman_version=$(podman --version 2>/dev/null | awk '{print $3}') || podman_version=''
   where="installed"
 else
   podman_version=$(apt-cache policy podman 2>/dev/null | sed -n 's/^ *Candidate: //p') || podman_version=''
   where="the archive's candidate, not installed"
 fi
-if [[ ${podman_version:-} =~ ^([0-9]+:)?${PODMAN_SERIES//./\\.}\. ]]; then
-  pass podman "$podman_version ($where)"
-elif [[ $account == false && $where != installed && ( -z ${podman_version:-} || $podman_version == "(none)" ) ]]; then
+if [[ $account == true && $where != installed ]]; then
+  fail podman "not installed; root-setup.sh step 1 installs it"
+elif [[ $where == installed && -z $podman_version ]]; then
+  fail podman "installed, but \`podman --version\` answers nothing from this account"
+elif [[ -z ${podman_version:-} || $podman_version == "(none)" ]]; then
   pass podman "not installed and no candidate in apt's lists yet; root-setup.sh step 1 updates them and installs it, and the run with --account reads the version"
+elif [[ $podman_version =~ ^([0-9]+:)?${PODMAN_SERIES//./\\.}\. ]]; then
+  pass podman "$podman_version ($where)"
 else
-  fail podman "${podman_version:-none} ($where); the units were started on Podman $PODMAN_SERIES (#456), and another version is the Product Owner's to accept"
+  pass podman "$podman_version ($where): not the $PODMAN_SERIES the units were started on (#456); T022's harness reads the host's Podman (contract §2)"
 fi
 
 have=() missing=()
@@ -95,10 +105,11 @@ else
 fi
 
 # --- Caddy, its include of Songhealth's site and the snippets (contract §1, §5) -----------------
-caddy_user=''
+caddy_user='' # known only while caddy.service runs; its unit's empty User= is root
 if command -v caddy >/dev/null && [[ $(systemctl is-active caddy.service 2>/dev/null) == active ]]; then
   caddy_user=$(systemctl show caddy.service --property=User --value 2>/dev/null)
-  pass caddy "$(caddy version | awk '{print $1}'), active, running as ${caddy_user:-root}"
+  caddy_user=${caddy_user:-root}
+  pass caddy "$(caddy version | awk '{print $1}'), active, running as $caddy_user"
 else
   fail caddy "no active caddy.service; Caddy runs at the host's level for every system (contract §1)"
 fi
@@ -107,12 +118,22 @@ SNIPPETS=(songhealth_private songhealth_tls songhealth_log)
 snippet_line='^[[:space:]]*\((songhealth_private|songhealth_tls|songhealth_log)\)[[:space:]]*\{'
 declare -A defined_in=()
 include_line=''
-target=$sites_dir/songhealth.caddy
+scan_snippets() { # <file>: the snippets it defines, by the file that defines them
+  local name
+  [[ -f $1 && -r $1 ]] || return 0
+  while IFS= read -r name; do
+    defined_in[$name]=$1
+  done < <(grep -oE "$snippet_line" "$1" | grep -oE 'songhealth_[a-z]+')
+}
 if [[ ! -r $caddyfile ]]; then
   fail include "the Caddyfile given cannot be read from this account"
 else
-  # Caddy reads a snippet only once it is defined, so each must come before the import of the
-  # sites directory: in the Caddyfile itself or in a file it imports earlier.
+  # Caddy 2.11.9, read with `caddy adapt` on the rehearsal machine (#466): a snippet imported before
+  # it is defined is "File to import not found", so each must come before the import of the sites
+  # directory, in the Caddyfile itself or in a file imported earlier; an import's wildcard never
+  # crosses a "/", and the files one import matches are read in byte order. So the include is an
+  # import in the sites directory itself whose last part matches songhealth.caddy, and a file that
+  # import reads before songhealth.caddy may define the snippets too.
   number=0 caddy_dir=$(dirname "$caddyfile")
   while IFS= read -r line || [[ -n $line ]]; do
     number=$((number + 1))
@@ -121,18 +142,17 @@ else
     elif [[ $line =~ ^[[:space:]]*import[[:space:]]+([^[:space:]]+) ]]; then
       pattern=${BASH_REMATCH[1]}
       [[ $pattern == /* ]] || pattern=$caddy_dir/$pattern
-      # shellcheck disable=SC2053 # the import's pattern is matched as a glob, as Caddy reads it
-      if [[ $target == $pattern ]]; then
+      last=$(basename "$pattern")
+      # shellcheck disable=SC2053 # the import's last part is matched as the glob it is
+      if [[ $(realpath -m -- "$(dirname "$pattern")") == "$sites_dir" && songhealth.caddy == $last ]]; then
         include_line=$number
-        break
       fi
       # shellcheck disable=SC2086 # expanded as a glob, as Caddy expands an import
       for imported in $pattern; do
-        [[ -f $imported && -r $imported ]] || continue
-        while IFS= read -r name; do
-          defined_in[$name]=$imported
-        done < <(grep -oE "$snippet_line" "$imported" | grep -oE 'songhealth_[a-z]+')
+        [[ -z $include_line || $(basename "$imported") < songhealth.caddy ]] || continue
+        scan_snippets "$imported"
       done
+      [[ -z $include_line ]] || break
     fi
   done <"$caddyfile"
   if [[ -n $include_line ]]; then
@@ -153,7 +173,8 @@ else
 fi
 
 # The file songhealth_log names (contract §5): there, owned by Caddy's user, before the host's
-# configuration is first validated or reloaded (#462).
+# configuration is first validated or reloaded (#462). Its folder may be closed to the account the
+# first run comes from; the run with --account reads it again.
 log=''
 if [[ -n ${defined_in[songhealth_log]:-} ]]; then
   log=$(awk '
@@ -168,12 +189,20 @@ if [[ -z ${defined_in[songhealth_log]:-} ]]; then
   fail log "not read: songhealth_log is not defined before the include"
 elif [[ -z $log ]]; then
   fail log "no \`output file\` found in songhealth_log"
-elif [[ ! -x $(dirname "$log") ]]; then
-  fail log "the file songhealth_log names cannot be seen from this account (its folder is closed to it); run the preflight from an account that can, such as one in the folder's group"
+elif [[ ! -x $(dirname "$(dirname "$log")") ]] || [[ -d $(dirname "$log") && ! -x $(dirname "$log") ]]; then
+  if [[ $account == true ]]; then
+    fail log "the file songhealth_log names cannot be seen from this account (its folder is closed to it); contract §5 has it readable by the account"
+  else
+    fail log "the file songhealth_log names cannot be seen from this account (its folder is closed to it); the run with --account reads it"
+  fi
+elif [[ ! -d $(dirname "$log") ]]; then
+  fail log "the folder of the file songhealth_log names does not exist; the host creates both, the file owned by Caddy's user, before the first validate or reload (contract §5)"
 elif [[ ! -f $log ]]; then
   fail log "the file songhealth_log names does not exist; the host creates it, owned by Caddy's user, before the first validate or reload (contract §5)"
-elif [[ $(stat -c %U "$log") != "${caddy_user:-root}" ]]; then
-  fail log "the file songhealth_log names is owned by $(stat -c %U "$log"), not Caddy's user ${caddy_user:-root} (contract §5)"
+elif [[ -z $caddy_user ]]; then
+  fail log "not read: Caddy's user is known only while caddy.service runs"
+elif [[ $(stat -c %U "$log") != "$caddy_user" ]]; then
+  fail log "the file songhealth_log names is owned by $(stat -c %U "$log"), not Caddy's user $caddy_user (contract §5)"
 elif [[ $account == true && ! -r $log ]]; then
   fail log "owned by Caddy's user, but this account cannot read it (contract §5)"
 elif [[ $account == true ]]; then
@@ -234,7 +263,7 @@ fi
 # --- the Deployment account, as itself (contract §2, §6) ----------------------------------------
 if [[ $account == true ]]; then
   user=$(id -un) uid=$(id -u)
-  sudo_groups=$(id -nG | tr ' ' '\n' | grep -xE 'sudo|admin|wheel' || true)
+  sudo_groups=$(id -nG | tr ' ' '\n' | grep -xE 'sudo|admin|wheel' | paste -sd ' ' -) || sudo_groups=''
   if [[ -n $sudo_groups ]]; then
     fail sudo "in group $sudo_groups; the Deployment account has no sudo"
   elif sudo -n true 2>/dev/null; then
@@ -271,9 +300,9 @@ if [[ $account == true ]]; then
     done
   done
   if [[ -z $low ]]; then
-    pass limits "${limits%; }"
+    pass limits "none under the floor of the startup build's own $BUILD_PEAK_MIB MiB: ${limits%; }"
   else
-    fail limits "under the startup build's own $BUILD_PEAK_MIB MiB:$low (contract §6)"
+    fail limits "under the floor of the startup build's own $BUILD_PEAK_MIB MiB:$low (contract §6)"
   fi
 fi
 
