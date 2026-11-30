@@ -1989,7 +1989,7 @@ node scripts/stack-check.ts --inside <address on the private network> \
 ```
 
 It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
-any check fails. Its outside checks (P1–P3) read the access before the cutover (spec #450): once
+any check fails. Its outside checks (P1–P6) read the access before the cutover (spec #450): once
 the host lets every source reach the site, they no longer apply. The `Host` the application
 receives cannot be read from outside, since no page repeats it; the check reads that every other
 name is closed (H1, H2) and that the site's name in another spelling still reaches the site (H3),

@@ -12,7 +12,8 @@
 // - the request body's limit (B1, B2);
 // - that the homepage and the Admin's sign-in page answer (S1, S2), and the private-network
 //   restriction from both sides (S1 from inside, P1 the same request from outside), with the
-//   redirect and the body limit closed from outside too (P2, P3);
+//   redirect and the body limit closed from outside too (P2, P3), and the first Administrator's
+//   setup routes (P4–P6; docs/operations/windows-client-runbook.md §6 step 4a, #466);
 // - that both development bypasses still answer 403 (D1, D2; #456);
 // - with --stopped, while the application is stopped for the night's Recovery Set (#460): that
 //   each kind of address that reaches the application answers the proxy's Thai notice with 503
@@ -296,6 +297,31 @@ export function plan(options: Options): Check[] {
 			...overLimit,
 			...site,
 			expect: { kind: "closedAfterTls" },
+		},
+		// The first Administrator's setup, before it exists (windows-client-runbook.md §6 step 4a).
+		get(
+			"P4",
+			"the setup's status from outside",
+			"/_emdash/api/setup/status",
+			{ kind: "closedAfterTls" },
+			"outside",
+		),
+		get(
+			"P5",
+			"the setup's page from outside",
+			"/_emdash/admin/setup",
+			{ kind: "closedAfterTls" },
+			"outside",
+		),
+		{
+			...get(
+				"P6",
+				"the setup's Administrator form from outside, with no body",
+				"/_emdash/api/setup/admin",
+				{ kind: "closedAfterTls" },
+				"outside",
+			),
+			method: "POST",
 		},
 		{
 			...get("H1", "another host name under the site's certificate", "/", {
