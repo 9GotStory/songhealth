@@ -3,7 +3,11 @@
 Facts the Songhealth pages and tests rely on, read from the installed package. Add a new fact under
 its topic with its source path, relative to `node_modules/emdash/`. Before writing what a function
 returns, call it with its edge inputs when plain Node can load it (#177 retro: `parseWxrDate`'s
-fact was wrong twice, the first time hiding a crash). Write a Songhealth file with a leading `./`
+fact was wrong twice, the first time hiding a crash). A fact about a set of places ("each route",
+"every thumbnail") names the places it read, found with `grep -n`, and states the exceptions; a
+spec's "Confirmed facts" line is read again at its source before it joins this file (#452 retro:
+"falls back to the original once" left out the picker's selection tray, and "every passkey and
+setup route" took in five routes that read neither function). Write a Songhealth file with a leading `./`
 and another package's file from its package name. When the pinned version changes, re-verify every
 line and rename this file: `./tests/node/package-facts.test.ts` checks that every
 cited file exists and that the name carries the pinned version. The Admin bundle,
@@ -224,6 +228,22 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
     `astro dev`, `/_image?href=/_emdash/api/setup/dev-bypass&w=64` would therefore call that GET
     route, which applies the seed again. The Thai search UAT's proxy refuses every `/_image` whose
     `href` is not a media file (`./scripts/uat-proxy/policy.ts`, #238).
+  - The Admin asks `/_image` for its own thumbnails, as WebP of a local media file's same-origin URL:
+    80 px wide in the Media Library's list rows and its selection tray, 400 in the media browser's
+    items (the library's and the picker's), 1,200 in an item's detail panel
+    (`@emdash-cms/admin/dist/index.js` `getMediaThumbnailUrl`, `MEDIA_THUMBNAIL_WIDTH`,
+    `MEDIA_DETAIL_PREVIEW_WIDTH`; `MediaListItem`, `MediaSelectionTrayItem`, `MediaBrowserItem`). A Media Library page holds 35 items by
+    default (70 or 90 on request, `MEDIA_BROWSER_PAGE_SIZES`), and a picker page 12
+    (`PICKER_PAGE_SIZE`). Where a rendition fails to load, the media browser's items, the list
+    rows and the detail and focal-point previews swap to the original once
+    (`fallbackToOriginalThumbnail`), so a proxy that refuses `/_image` costs each of those pictures
+    one refused request before its original shows. The selection tray's 80 px thumbnail has no
+    such fallback and stays broken (`MediaSelectionTrayItem`). Only a picker that takes several
+    pictures shows the tray: the rich-text editor's gallery block and the gallery's detail panel
+    (`PortableTextEditor`, `GalleryDetailPanel`, `multiple: true`). The tray's broken icon was seen
+    on the development runtime with every `/_image` request answered 403 (#458 comment 7209607314);
+    Songhealth's proxy therefore redirects a thumbnail of the site's own media file to that file
+    instead of refusing it (`./deploy/caddy/songhealth.caddy`).
   - The middleware gives `/_image` its storage with no runtime init and no setup probe, so a
     container with no database and no media volume still has storage: a safe key answers 404 with
     nothing fetched (`src/astro/middleware.ts` `isImageEndpointRequest`, `tryGetStorage`; #183
@@ -290,9 +310,12 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
 - The frontend media-provider loader creates providers with an empty context, and the local provider
   needs a database, so public pages cannot use it (`src/media/provider-loader.ts`,
   `src/media/local-runtime.ts`).
-- An upload larger than the `maxUploadSize` option is refused; the default is 50 MB
-  (`src/api/schemas/media.ts` `DEFAULT_MAX_UPLOAD_SIZE`, `src/astro/routes/api/media.ts`), and
-  `./astro.config.mjs` sets no other.
+- An upload larger than the `maxUploadSize` option is refused; the default is 50 MiB, 52,428,800
+  bytes (`src/api/schemas/media.ts` `DEFAULT_MAX_UPLOAD_SIZE`, `src/astro/routes/api/media.ts`),
+  and `./astro.config.mjs` sets no other. A JSON body whose `Content-Length` is over 10 MiB is
+  refused with 413 `PAYLOAD_TOO_LARGE` before it is read (`src/api/parse.ts` `MAX_BODY_SIZE`,
+  `parseBody`). Songhealth's proxy refuses any body over 51 MiB with its own code,
+  `REQUEST_BODY_TOO_LARGE` (`./deploy/caddy/songhealth.caddy`, #458).
 - An upload whose form gives no usable type takes it from the file name's extension
   (`src/media/mime.ts` `resolveUploadMimeType`).
 - An upload of a file the library already holds answers that item with `deduplicated: true`
@@ -644,7 +667,9 @@ What EmDash records about who changed what, and when (#115; ADR 0005 builds on i
 - In development, with no other email provider, the console email provider writes each email to
   standard output, an invite's link and token included, so they reach the app's journal
   (`src/plugins/email-console.ts`). With no provider configured, the invite route returns the link
-  in its answer instead (`src/astro/routes/api/auth/invite/index.ts`).
+  in its answer instead (`src/astro/routes/api/auth/invite/index.ts`), and the Admin shows it to
+  copy (`@emdash-cms/admin/dist/index.js` `InviteUserModal`). The link is valid for 7 days, and completing it consumes its token, so it works once
+  (`@emdash-cms/auth/src/invite.ts` `TOKEN_EXPIRY_MS`, `completeInvite`).
 - Each media item keeps `author_id` and `created_at` (`src/database/migrations/001_initial.ts`).
   The Admin takes and refreshes an entry's edit lock with `POST …/lock` and releases it with
   `DELETE` (`src/astro/routes/api/content/[collection]/[id]/lock.ts`).
@@ -674,6 +699,90 @@ What EmDash records about who changed what, and when (#115; ADR 0005 builds on i
   `content_publish`, `schema_create_field`, `schema_delete_collection`, and taxonomy and menu
   changes (`src/mcp/server.ts`).
 
+## Authentication and setup
+
+What production sign-in rests on, read for spec #450 on 2026-11-25.
+
+- A passkey's relying party (`rpId`) and its expected origin come from the configured site URL,
+  `EMDASH_SITE_URL` in this repository's units, and from the request's URL only when no site URL is
+  set; the request's `Host` never decides them once it is set (`src/auth/passkey-config.ts`
+  `getPasskeyConfig`, `src/api/public-url.ts` `getPublicOrigin`, read by each route that makes or
+  checks a passkey, the first Administrator's included). Extra accepted origins (`EMDASH_ALLOWED_ORIGINS`) must be the site's own host or a
+  subdomain of it, and an IP-literal site URL takes none (`src/auth/allowed-origins.ts`
+  `validateAllowedOrigins`). So a passkey made under `songhealth.moph.go.th` works only at that
+  name.
+- With no email provider, this repository's production configuration, sign-in is by passkey only,
+  and no supported route recovers a lost one: an Administrator's recovery link answers
+  `EMAIL_NOT_CONFIGURED` (`src/astro/routes/api/admin/users/[id]/send-recovery.ts`). A user renames
+  or deletes only their own passkeys, never their last one, and the Administrator's user routes
+  read, update, disable and enable a user but reset no passkey
+  (`src/astro/routes/api/auth/passkey/[id].ts`, `src/astro/routes/api/admin/users/[id]/index.ts`,
+  `src/astro/routes/api/admin/users/[id]/disable.ts`,
+  `src/astro/routes/api/admin/users/[id]/enable.ts`).
+- The setup routes are public, under `/_emdash/api/setup` (`src/astro/middleware/auth.ts`
+  `PUBLIC_API_PREFIXES`): until the first Administrator exists, anyone who reaches the site can
+  start creating one. `POST …/setup/admin` refuses once a user exists
+  (`src/astro/routes/api/setup/admin.ts`), so the site stays private until the Product Owner has
+  set up the first Administrator.
+- Both development bypasses, `…/auth/dev-bypass` and `…/setup/dev-bypass`, answer
+  `403 FORBIDDEN` outside `astro dev` (`src/astro/routes/api/auth/dev-bypass.ts`,
+  `src/astro/routes/api/setup/dev-bypass.ts`), which is how the production image runs.
+- With no email provider one route still signs a user in without a passkey:
+  `POST /_emdash/api/auth/magic-link/verify`, public under `/_emdash/api/auth/magic-link/`
+  (`src/astro/middleware/auth.ts` `PUBLIC_API_PREFIXES`), consumes a `magic_link` or `recovery` row
+  of the `auth_tokens` table and sets the session to that row's `user_id`; it reads no email setting
+  (`src/astro/routes/api/auth/magic-link/verify.ts`, `@emdash-cms/auth/src/magic-link/index.ts`
+  `verifyMagicLink`). Its `GET` sends the link to the Admin's `/_emdash/admin/login/magic-link`,
+  which asks for a press of Continue ("The link works only once."), so a mail scanner's fetch does not
+  use the link up. The row is deleted as it is read, and refused after its `expires_at`. EmDash writes
+  such a row only through `sendMagicLink`, which needs an email sender and lives 15 minutes
+  (`@emdash-cms/auth/src/magic-link/index.ts`). The Admin's sign-in screen still offers "Sign in
+  with email link"; its route, `POST /_emdash/api/auth/magic-link/send`, answers
+  `503 EMAIL_NOT_CONFIGURED` when no provider is active, after the body's check and its rate limit
+  of three a client in five minutes (past it, a success-shaped `200` whatever the provider), and
+  writes no row (`src/astro/routes/api/auth/magic-link/send.ts`;
+  read on the rehearsal machine, #457). A row stores the token's hash: the SHA-256 of the
+  token's bytes, base64url without padding, the token 32 random bytes in the same encoding
+  (`@emdash-cms/auth/src/tokens.ts` `generateToken`, `hashToken`; `./tests/node/admin-recovery.test.ts`
+  calls `hashToken`). `auth_tokens` holds `hash`, `user_id`, `email`, `type`, `role`, `invited_by`,
+  `expires_at` and `created_at`, the two dates as ISO text (`src/database/migrations/008_auth.ts`).
+  `./scripts/admin-recovery.ts` writes one `recovery` row this way for the day no Administrator can
+  sign in (#457 comment 7184244548).
+- A session whose user is disabled is refused (`src/astro/middleware/auth.ts`), so a recovery row for
+  a disabled account lets nobody in.
+- One account holds several passkeys, each its own row of `credentials`, and signs in with any of
+  them. The Admin's Security Settings (`/_emdash/admin/settings/security`, also "Security Settings"
+  in the user menu) lists them, adds one with "Add Passkey", a name and "Register Passkey", and
+  removes one with "Remove <name>" and a "Remove passkey?" confirmation; the Remove button shows only
+  while more than one is listed (`@emdash-cms/admin/dist/index.js` `PasskeyList`, `PasskeyItem`;
+  `src/astro/routes/api/auth/passkey/index.ts` answers `{ items }`). A removed passkey no longer
+  signs in. Read on the rehearsal machine with two devices' passkeys on one account (#457). Adding
+  one lists the account's passkeys as `excludeCredentials` (`@emdash-cms/auth/src/passkey/register.ts`
+  `generateRegistrationOptions`), so a computer whose Windows Hello already holds one for the account
+  makes no second one there: Edge 158 then saved it in its own password manager (#457).
+- A sign-in is refused when the passkey's signature counter is not above the one stored at its last
+  use, unless both are 0 ("possible cloned authenticator", `@emdash-cms/auth/src/passkey/authenticate.ts`
+  `invalid_signature_counter`); the sign-in screen then stays as it was.
+- The Admin's invitation dialog, with no email provider, says "No email provider configured. Share
+  this link manually." and "This link expires in 7 days and can only be used once." The accept page
+  (`/_emdash/admin/invite/accept?token=…`) shows the invited email, read-only, and the role ("You'll be
+  joining as ADMIN"), takes an optional name and makes the passkey with "Create passkey"; the
+  session is set by `POST …/auth/invite/complete`, and the page then waits on a success step. The
+  same link again shows "Invalid or expired invite link" (`@emdash-cms/admin/dist/index.js`
+  `InviteUserModal`, `RegisterStep`; read on the rehearsal machine, #457). An account's first visit
+  to the Admin opens a "Welcome to EmDash" dialog closed by "Get Started".
+- The user list's detail panel offers "Send Recovery Link", which posts to
+  `…/admin/users/{id}/send-recovery` (`@emdash-cms/admin/dist/index.js`), the route that answers
+  `EMAIL_NOT_CONFIGURED` with no email provider (above).
+- `setup_complete` with no user left is a half-state setup resumes: both admin steps refuse only
+  while a user exists (`ADMIN_EXISTS`, or `SETUP_COMPLETE` once the flag is set), and check the body
+  after that count, before writing the setup state, so an empty body changes nothing
+  (`src/astro/routes/api/setup/admin.ts`, `src/astro/routes/api/setup/admin-verify.ts`). The verify
+  step takes only the browser that started the admin step, by a nonce cookie set then.
+- An API token is checked by its hash alone, with no regard to the request's `Host`, so it
+  works against the application's loopback address whatever name the request carries
+  (`src/astro/middleware/auth.ts` `handleBearerAuth`, `src/api/handlers/api-tokens.ts` `resolveApiToken`).
+
 ## Database migrations and backup
 
 - EmDash records each applied core migration, by name and time, in the `_emdash_migrations` table,
@@ -693,6 +802,22 @@ What EmDash records about who changed what, and when (#115; ADR 0005 builds on i
   and site settings. It leaves out users, sessions, credentials and tokens, secrets and the media
   files. `current/10-system-blueprint.md` §18 rules out such an export as the only backup, so
   `./scripts/recovery-set.ts` takes the whole database and media store instead (#221).
+- A request that finds core migrations pending is answered by EmDash itself with HTTP 503,
+  `Retry-After: 60` and a plain-text body, after a `console.error` line naming them
+  (`src/astro/middleware.ts` `pendingMigrationsResponse`, `migrationRequiredResponse`); in manual
+  migration mode a missing table gets the same answer. Songhealth's watch counts it as a 5xx, which
+  the proxy's own notice (`Retry-After: 300`) is not (#462).
+
+## Scheduled publishing
+
+- On Node the runtime's own timer scheduler (`src/plugins/scheduler/node.ts`
+  `NodeCronScheduler`) wakes at least once a minute (`MAX_INTERVAL_MS`) and runs the scheduled
+  publishing sweep with each wake, with no request (`src/emdash-runtime.ts`, the
+  `setSystemCleanup` callback). A sweep that fails writes `[scheduled-publish] Sweep failed:` with
+  `console.error`, and one collection's failure writes
+  `[scheduled-publish] Sweep failed for "<slug>":` (`src/scheduled-publish.ts`); neither stops the
+  application. Those lines reach the application unit's journal as standard error, where
+  Songhealth's watch counts them (#462).
 
 ## Search and seeding
 
@@ -826,6 +951,32 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
 
 ## Native API for tests
 
+- `POST /_emdash/api/admin/api-tokens` with `{name, scopes, expiresAt?}` answers **201**, the token
+  in `data.token` and shown only then; `GET` lists `data.items` (`id`, `name`, …), and
+  `DELETE …/api-tokens/{id}` revokes one (`src/astro/routes/api/admin/api-tokens/index.ts`
+  `unwrapResult(result, 201)`, `src/astro/routes/api/admin/api-tokens/[id].ts`). A script that
+  makes one revokes its earlier namesakes first (`./scripts/rehearsal-pictures.ts` `token`, #458: a
+  check for 200 left a made token unkept). The route takes an Administrator, signed in or by an
+  `admin`-scoped token, which the `/_emdash/api/admin` rule asks for
+  (`src/astro/routes/api/admin/api-tokens/index.ts` `Role.ADMIN`, `src/astro/middleware/auth.ts`
+  `SCOPE_RULES`), so one `admin` token can make narrower ones (#459). In the Admin the same page is
+  `/_emdash/admin/settings/api-tokens`: each scope is a choice, such as "Settings Read"
+  (`settings:read`), "Settings Manage" (`settings:manage`) and "Media Write" (`media:write`,
+  "Upload and delete media"), and the expiry is "No expiry", "7 days", "30 days", "90 days" or "1
+  year" (`@emdash-cms/admin/dist/index.js` 1.1.0 `API_TOKEN_SCOPE_VALUES`, `EXPIRY_OPTIONS`).
+- `GET /_emdash/api/settings` needs `settings:read` and `POST` needs `settings:manage`, by a token's
+  scope and by the user's permission; the `POST` body takes `tagline` among the site's settings
+  (`src/astro/routes/api/settings.ts`, `src/api/schemas/settings.ts` `settingsUpdateBody`,
+  `src/astro/middleware/auth.ts` `SCOPE_RULES`). `POST /_emdash/api/media` takes a multipart `file`
+  with the `media:write` scope and the `media:upload` permission (`src/astro/routes/api/media.ts`).
+  #459 set T022's validation tagline and uploaded its picture this way on the rehearsal machine; a
+  `settings:read` token's `POST` answered 403.
+- The Media Library, for a browser script (`@emdash-cms/admin/dist/index.js` 1.1.0, its `Tabs` from
+  `@cloudflare/kumo`; read in #458's runs): the grid/list switch is a group "View mode" of **tabs**
+  "Grid view" and "List view", not buttons; each item is a button named by its filename
+  (`"aria-label": item.filename`); an item opens a dialog "Media details" whose tabs are "Details",
+  "Edit image" (the focal point) and "Used in". The gallery block's picker (multiple) shows the
+  selection tray as `section[aria-labelledby="media-picker-selection"]`.
 - A native list answers one page of at most 100 items (`limit`), with `nextCursor` while more remain
   (`src/api/schemas/common.ts` `cursorPaginationQuery`).
 - `POST …/content/{collection}/{id}/publish` accepts `publishedAt` to backdate a publication
@@ -868,7 +1019,8 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   `./playwright.config.ts` sends a `songhealth-unknown-` referrer with every test request, so
   `./scripts/dev-runtime-residue.sh` counts a test's miss as the tests' even where its path cannot
   carry the mark, such as a fiscal year's `/ita/2404`.
-- `GET /_emdash/api/auth/dev-bypass` answers only in development, and signs in one account, the
+- `GET /_emdash/api/auth/dev-bypass` answers only in development (`403` elsewhere, "Authentication
+  and setup"), and signs in one account, the
   Administrator `dev@emdash.local`, which it creates when missing
   (`src/astro/routes/api/auth/dev-bypass.ts` `handleDevBypass`). `./tests/browser/cms.helpers.ts`
   `openDevAdminSession` and `./scripts/capture-admin.ts` sign in through it.

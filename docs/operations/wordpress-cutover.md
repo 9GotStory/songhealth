@@ -109,8 +109,9 @@ All of them stay outside the repository. A record of this run holds counts, chec
       systemctl --user start songhealth-app.service
       ```
 
-      The backup refuses while the app runs. Copy the set off the host over a private channel, and
-      put the totals and the three SHA-256 it prints in the run's record. The set holds no runtime
+      The backup refuses while the app runs. The set stays on the host until the data-governance
+      approval exists (`production-foundation.md` §7.9 "Off the host"); put the totals and the
+      three SHA-256 it prints in the run's record. The set holds no runtime
       secret (`runtime-secret-recovery.md`).
     - **WordPress database and files (Product Owner):** with the WordPress host's own tools, just
       before the freeze. `wp-content.zip` holds no database, so it is not this backup.
@@ -237,7 +238,7 @@ verify 40 to 46 s (`astro dev`, so these are not production's figures).
 | --- | --- | --- |
 | The import stopped before writing | Nothing was written. Fix the cause and repeat from "Cutover" step 6 | Operator |
 | The import stopped during its writes, or verify fails, before the DNS switch | Restore the last Recovery Set of "Before cutover" step 10 with the commands below, then repeat from step 6. WordPress is still what the public sees | Operator |
-| A problem after the DNS switch | Point the record back at WordPress and tell staff to stop publishing on Songhealth. A restore is needed only to redo the import, and it discards what was written on Songhealth since. WordPress's certificate expired on 2026-10-31, so visitors see a certificate error unless it has been renewed | Product Owner, DNS holder, Operator |
+| A problem after the DNS switch | Point the record back at WordPress and tell staff to stop publishing on Songhealth. A restore is needed only to redo the import, and it discards what was written on Songhealth since. WordPress's certificate, read on 2026-11-25, is valid until 2 April 2027; after that date visitors see a certificate error unless it has been renewed | Product Owner, DNS holder, Operator |
 
 The restore, from the set's directory on the host (`production-foundation.md` §7.6):
 

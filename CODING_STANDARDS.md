@@ -2,9 +2,9 @@
 
 Judgement calls for review. The mechanical rules are enforced by the checks that CI runs on every
 pull request: `npm run build:check`, `npm run typecheck`, `npm run test:node`,
-`npm run format:check`, `npm run knip`, `npm run jscpd` and `npm run lint:shell`. `npm run jscpd`
-fails on a new clone of 100 tokens or more over 5 lines; `.jscpd.json` lists the clones that stay
-and why, and `.jscpd-baseline.json` records them.
+`tests/operations/verify-foundation.sh --self-test`, `npm run format:check`, `npm run knip`,
+`npm run jscpd` and `npm run lint:shell`. `npm run jscpd` fails on a new clone of 100 tokens or
+more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd-baseline.json` records them.
 
 ## Comments
 
@@ -31,7 +31,11 @@ and why, and `.jscpd-baseline.json` records them.
   decision (issue and comment) where it departs, so a later change does not "fix" it back.
 - Accepted Feature 001 and 002 files carry long historical headers. Trim them when a change
   touches the file, keeping only the platform claims checked again against the pinned source: an
-  old header can be wrong, as #93 found a 401 that EmDash answers with 403 CSRF_REJECTED.
+  old header can be wrong, as #93 found a 401 that EmDash answers with 403 CSRF_REJECTED. The
+  trim belongs to the ticket that touches the file, and its review reads it as that ticket's scope
+  (Product Owner, #453 comment 7160143292). A ticket whose criteria name the only lines it may
+  change leaves the rest of the file as it is, header and `scripts/lint-shell.sh`'s list
+  included, and its pull request lists them as left as is (#454 comment 7162701597).
 
 ## Public pages
 
@@ -238,6 +242,26 @@ and why, and `.jscpd-baseline.json` records them.
   classes held in a constant, a list or a prop, a component imported under another name (#298
   retro: `tests/node/public-media.test.ts` first read only a tag's own text, so a cropped picture
   whose classes sat in a constant would have passed).
+- An evidence check that passes on a refusal, such as "unreachable from outside", asserts the
+  refusal's own sign, such as the proxy resetting the connection after the TLS handshake with the
+  site's certificate. A probe that never reached the target then fails. A condition the run sets up
+  for itself, such as a device that holds no passkey, is recorded as the starting point, never as a
+  check (#457 retro: P3 passed on any error, and R1 could not fail).
+- A test that reads a committed file reads what the ticket holds fixed, and sets for itself a value
+  the repository's own flow rewrites, such as the image the application unit pins or the package's
+  version (#455 retro: `tests/node/release.test.ts` took the unit's `Image=` line for Feature
+  001's, and the first pin, PR #480, needed a commit to keep it passing).
+- A shim's canned output for a tool's state, such as `podman inspect`, `systemctl show` or
+  `journalctl`, is copied from a run of the real tool at the version the host runs, and the fixture
+  names that run; a form no run has shown is written as untried. #459 retro: the T016 harness's
+  podman shim gave `.ImageName` as the unit's `<repository>:<tag>@sha256:<digest>`, Podman 5.7.0
+  and 6.2.0 report `<repository>@sha256:<digest>`, and C1 could not pass on any host while its
+  self-test passed.
+- A fixture for a tool the script runs with a field list, such as `journalctl --output-fields`,
+  holds only the fields that list asks for, passed through the script's own list (`asPrinted` in
+  `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
+  the script's `--output-fields` did not ask for, so the tests passed and drill D2/D9 on the
+  rehearsal machine counted none of the application's errors.
 - A rule with an edge is tested on both sides of the edge: a count such as "the first eight" or
   "eight or fewer" with eight and nine items, a breakpoint such as "from `lg`" at 1023 and 1024 px,
   and a place where something stops or starts with a fixture that reaches it. The spec's coverage
@@ -303,10 +327,48 @@ review rounds found these one at a time.
 
 A command whose output must carry no row content and no secret writes a failed tool's own text
 whole to an owner-only file beside the data it came from, and prints that file's path and the
-tool's exit status. Only where no such file can be written does it print the tool's text through a
-filter, and that filter names every message shape the tool writes, each with its source. In #221
-a filter of `pg_restore`'s standard error met a new shape in each of four review rounds and still
-lets two through (`scripts/recovery-set/plan.ts` `errorTail`).
+tool's exit status. Where another process reads the data's folder, as the nightly run's prune and
+the host's backup read a Recovery Set's, the file goes into a new private folder under the
+temporary directory instead (`scripts/validation-content.ts`, #461). Only where no such file can be
+written does it print the tool's text through a filter, and that filter names every message shape
+the tool writes, each with its source. In #221 a filter of `pg_restore`'s standard error met a new
+shape in each of four review rounds and still lets two through (`scripts/recovery-set/plan.ts`
+`errorTail`).
+
+Such a command writes an error it did not expect as the error's code, or its name, and its first
+stack frames, never its message. The message can quote what the command read: Node's `JSON.parse`
+quotes the text it could not read, line breaks included, and a file error names its path. The
+stack starts with that message, as `<name>: <message>`, or `<name> [<code>]: <message>` for
+Node's coded errors, so the frames are read after that exact head (`scripts/watch/plan.ts`
+`thrownWhere`). In #462 the first fix wrote the stack's lines 2 to 4, a message over several lines
+filled them, and two more review rounds found the message and then the coded errors' head.
+
+The command's exit status keeps its documented meaning on every failure path: the tool not
+starting, the tool ending before it has read all its input (a broken pipe into it), and the file
+not being written each end in the command's own refusal. In #461 a database container that was not
+running ended `podman exec` first, and the uncaught `EPIPE` exited 1, the code for "validation
+content remains"; the first review read the success path only.
+
+## Operator commands
+
+A command the Operator approves at its prompt, such as `scripts/deployment.ts`, shows its plan and
+its refusals before it asks. Review reads each against the steps that run after the approval:
+
+- Each line of the plan comes from the function its step runs, on the same inputs. In #463 the plan
+  named the units that changed between the two commits, while the install copies each unit whose
+  installed copy differs from the target commit's, and update 1 installed a unit its plan had not
+  named (`scripts/deployment/plan.ts` `deployChanges` takes `installPlan`'s result).
+- Each precondition that a step after the approval refuses on is refused before the ask. In #463
+  an update of a stopped application asked, and after the yes ran its checksum and its load before
+  its Recovery Set step failed, since the night's run takes no set of an application that is not
+  running (`updateRefusals`; Product Owner, #463 comment 7254662611).
+- A command whose exit status is its answer, such as `systemctl --user is-active`,
+  `podman image exists` or `git diff --quiet`, is read as that answer on every exit, never through
+  a helper that takes a non-zero exit for a failure. In #463 such a helper dropped what `is-active`
+  printed for a stopped unit, and the ending said the application was "unknown"
+  (`scripts/deployment.ts` `activeState`).
+
+Three review rounds of #463's code did not find these; the rehearsal machine did.
 
 ## Documents
 
@@ -319,6 +381,10 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   guarantees after §18 became the ITA model. `tests/node/document-versions.test.ts` checks the
   cited versions, and `tests/node/removed-names.test.ts` the name of a component a commit removes,
   so that commit carries its citers' changes (#368 retro).
+- **Decisions.** A change that brings the documents into line with a decision greps each clause of
+  the decision in its own words over `docs/` and `README.md`, beyond the ticket's summary of it. In
+  #452 the ticket said "nothing is built on the host", the decision also said the host "never
+  installs dependencies", and `wordpress-cutover.md`'s `npm ci --include=dev` reached the review.
 - **Owners.** A rule that another section owns is pointed to, or restated with its owner's scope
   and conditions. In #127, `02` §18 widened `03` §11's slug rule, and `05` §7 said search finds a
   file where `08` §8 shows its MOIT.
@@ -376,6 +442,32 @@ redirect counts with an inventory that holds none. A step that creates, removes 
 guard (a store's marker, the window's lock, the database's first-initialization authorization)
 cites the rule that owns the guard and keeps it, in the runbook and in a script's message that
 tells the Operator what to do, and each step's end state is read from the script the step runs.
-In #221 a review fix told dev to create a lost media marker by hand, which
+A step's commands are copied from the script or transcript of the run that showed them, and a
+command that run did not execute is written as untried: #459's §7.8, written again by hand, left
+out the inputs' `export` and the read-back's command, which the run's script had. In #221 a review fix told dev to create a lost media marker by hand, which
 `production-foundation.md` §5.3 forbids, and the corrected steps left out that the installer
 starts the app.
+
+A procedure the Operator may run on its own, days after the steps before it, such as a rollback or
+a restore, carries its own setup: its `export`s, its `cd` and the environment its command needs.
+Each placeholder names the command or the file its value is read from, and a machine reached
+another way, such as the rehearsal machine's port and key, has that way in the step. In #463's run
+from the runbook alone (AC7), the rollback had none of the update's `export` and `cd`,
+`<deploymentConfigCommit>` named no source, and the copy lacked the rehearsal machine's port and
+key.
+
+A runbook or an evidence page in `docs/operations/` that says how a system behaves names the run
+that showed it: the ticket and its check, such as #457's W8. What no run showed is written as
+untried, with the ticket that will try it. A way of working the Product Owner approved as an
+exception to a ticket's criteria is called that exception, with the decision's comment. In #457
+the review found three statements wider than their runs: a passkey working across both browsers
+in both directions, a passkey kept after the test profiles are deleted, and the recovery link
+described as adding no way in.
+
+In a record or a runbook, a claim over every run, such as "none", "each" or "all", is read again
+against each run's output once the last run is in, and a claim about what a check reports cites
+the check's rule and measures what that rule reads. In #463 `production-foundation.md` §7.12 and
+the record said no check of the watch fell in an update's stop. The sentence was written before
+AC7's two runs, and it measured from the stop to the readiness, where under §7.11 only a check
+between the stop and the start reports a failure (`scripts/watch/plan.ts` `appReadyFinding`).
+AC7's update then had a check inside its start.

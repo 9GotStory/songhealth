@@ -60,9 +60,10 @@ The feedback loop for `/implement` and `/tdd` (Node 26.13.0, npm 12.2.1, as `pac
 - the browser suites against the development runtime, through `scripts/dev-runtime-env.sh`
   (`README.md`); the public-read suite runs through `tests/browser/run-cms-public-reads.mjs`.
 
-CI (`.github/workflows/checks.yml`) runs the build, typecheck, node tests, `format:check`, `knip`,
-`jscpd` and `lint:shell` on every pull request; the browser suites stay local to the development
-runtime.
+CI (`.github/workflows/checks.yml`) runs the build, typecheck, node tests, the T016 harness's
+`--self-test`, `format:check`, `knip`, `jscpd`, `lint:shell` and, on a Windows runner, the
+Windows client's self-test (`scripts/windows/ci-selftest.ps1`) on every pull request; the browser
+suites stay local to the development runtime.
 
 `/tdd`'s agreed seams are the public browser suites on the development runtime, node:test on a
 `src/lib` module or a script's planning module without runtime imports, and the runtime's verify
@@ -121,7 +122,9 @@ rules. Product Owner decisions and the current documents rank above both (Author
 3. On the promoted commit: `/impeccable critique` and `audit`, `/web-design-guidelines` on the
    changed files, Playwright MCP on the rendered pages. Done when the pull request's review
    section gives each of the four its result; a tool the ticket would leave unrun is a Product
-   Owner ask before `/code-review` (#313 retro).
+   Owner ask before `/code-review` (#313 retro). For a page the development runtime cannot
+   serve, such as the proxy's notice, that ask comes before the first commit and names the
+   evidence that stands in for each tool (#460 retro).
 4. Sort every finding: a provable defect inside the ticket's scope (accessibility, contrast,
    overflow, a broken interaction) gets its fix and test; a taste suggestion or out-of-scope change
    becomes a pending confirmation for the Product Owner, unless a recorded Product Owner decision

@@ -1,0 +1,735 @@
+// Updating the host to a Release and rolling it back (#463; spec #450 "Releases";
+// production-foundation.md §7.12), run on the host as the Deployment account:
+//
+//   node scripts/deployment.ts update <folder>    the Release's record.json, archive and .sha256
+//   node scripts/deployment.ts rollback           back to the image the update replaced
+//   node scripts/deployment.ts rollback --restore and the update's Recovery Set restored
+//
+// It runs from a checkout of its own, ~/songhealth-deployment at the Release's commit, and moves
+// ~/songhealth-checkout, which the host's units run from (§7.9), to the Release's
+// deploymentConfigCommit, and back on a rollback. Before it changes anything it shows what it will
+// do and waits for the Operator's typed "yes" (spec #450, step 5). Then an update checks the
+// archive against the record and its .sha256 file, loads it and compares the image's digest with
+// the record's, takes the Recovery Set before the update by the nightly run by hand (§7.9; T028's
+// precedent, §7.10 step 2), stops the application, moves the checkout, installs the units that
+// changed, starts the application and reads the startup gate's verdict and the migrations it
+// applied, then readiness and the site through the host's proxy, and removes every application
+// image but the current and the previous one by its digest. A rollback goes back once: the
+// checkout, the units and the image the update replaced, and with --restore the update's set,
+// through recovery-set.ts restore, which asks for its own two "yes". An image-only rollback after
+// an update that applied a migration is refused (Product Owner, #463 comment 7252236864, decision
+// 2). Its record is ~/.local/state/songhealth/deployment.json. The rules are
+// scripts/deployment/plan.ts's. Exit status 0: done; 1: refused, not approved or stopped before the
+// application was stopped, which changed nothing that runs; 2: a wrong command line; 3: failed
+// after the application was stopped, when the runtime may be partial and the rollback is the way
+// back, or when the record could not be written at the end, when it still says "started"; 4: the
+// update's new Release runs and answers, but its images step failed, so an older image may stay. An
+// error thrown along the way fails its step, named by its code and frames, never its message. It
+// reads no secret and prints none.
+
+import { spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+	copyFileSync,
+	createReadStream,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	readSync,
+	renameSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+
+import {
+	approved,
+	checksumFailures,
+	deployChanges,
+	type DeploymentState,
+	digestFailures,
+	digestOf,
+	type Done,
+	exitStatus,
+	gateOutcome,
+	imagePlan,
+	installPlan,
+	type ListedImage,
+	nextStep,
+	nightRefusal,
+	parseArgs,
+	parseState,
+	pinnedOf,
+	preUpdateSet,
+	rolledBack,
+	rollbackRefusals,
+	rollbackSteps,
+	rollingBack,
+	type StateRead,
+	type Step,
+	startedUpdate,
+	type UnitFile,
+	UPDATE_STEPS,
+	updateRefusals,
+	versionOf,
+} from "./deployment/plan.ts";
+import { paths as nightPaths } from "./nightly-recovery-set/plan.ts";
+import { MANIFEST_FILE } from "./recovery-set/plan.ts";
+import { pinnedImage, type ReleaseRecord } from "./release/plan.ts";
+import { siteAnswer } from "./watch/site-answer.ts";
+import { thrownWhere } from "./watch/plan.ts";
+
+const HOME = homedir();
+const CHECKOUT = join(HOME, "songhealth-checkout");
+const QUADLET_DIR = join(HOME, ".config/containers/systemd");
+const SYSTEMD_DIR = join(HOME, ".config/systemd/user");
+const STATE_PATH = join(HOME, ".local/state/songhealth/deployment.json");
+const NIGHT = nightPaths(HOME);
+const APP_SERVICE = "songhealth-app.service";
+const NIGHT_SERVICE = "songhealth-recovery-set.service";
+const APP_CONTAINER = "systemd-songhealth-app";
+const AGENT = "songhealth-deployment";
+const ENV = { ...process.env, LC_ALL: "C" };
+
+function say(line: string): void {
+	process.stdout.write(`deployment: ${line}\n`);
+}
+
+/** Runs a tool: its output, or how it ended; its own errors go to the terminal. */
+function run(
+	file: string,
+	args: readonly string[],
+	options: SpawnSyncOptions = {},
+): { stdout: string } | { error: string } {
+	const result = spawnSync(file, args, {
+		encoding: "utf8",
+		env: ENV,
+		stdio: ["ignore", "pipe", "inherit"],
+		maxBuffer: 64 * 1024 * 1024,
+		...options,
+	});
+	if (result.status === 0) return { stdout: String(result.stdout ?? "") };
+	const ended =
+		result.error !== undefined
+			? `could not run (${(result.error as NodeJS.ErrnoException).code ?? "error"})`
+			: result.signal !== null
+				? `was ended by ${result.signal}`
+				: `exited ${result.status}`;
+	const verb = args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-C");
+	return { error: `${file} ${verb ?? ""} ${ended}` };
+}
+
+/** A tool whose own output goes to the terminal: undefined when it passed, or how it ended. */
+function step(file: string, args: readonly string[]): string | undefined {
+	const done = run(file, args, { stdio: ["inherit", "inherit", "inherit"] });
+	return "error" in done ? done.error : undefined;
+}
+
+function git(...args: string[]): { stdout: string } | { error: string } {
+	return run("git", ["-C", CHECKOUT, ...args]);
+}
+
+function readText(path: string): string | undefined {
+	try {
+		return readFileSync(path, "utf8");
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The Operator's answer, read from standard input a byte at a time, so that what follows the line
+ * stays for the restore, which reads its own two answers (recovery-set.ts).
+ */
+function answer(question: string): string | undefined {
+	process.stdout.write(`deployment: ${question} [type yes]: `);
+	const byte = Buffer.alloc(1);
+	let line = "";
+	for (;;) {
+		let read: number;
+		try {
+			read = readSync(0, byte, 0, 1, null);
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "EAGAIN") return undefined;
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+			continue;
+		}
+		if (read === 0) return line === "" ? undefined : line;
+		const char = byte.toString("utf8");
+		if (char === "\n") return line;
+		line += char;
+	}
+}
+
+function installedPin(): string | { error: string } {
+	const unit = readText(join(QUADLET_DIR, "songhealth-app.container"));
+	if (unit === undefined) return { error: `no application unit is installed in ${QUADLET_DIR}` };
+	return pinnedOf(unit);
+}
+
+/** The checkout's uncommitted changes, and whether it holds a commit (none for an empty name). */
+function checkoutFacts(commit: string): { changes: string[]; hasCommit: boolean } {
+	const status = git("status", "--porcelain");
+	const holds =
+		commit !== "" &&
+		"stdout" in
+			run("git", ["-C", CHECKOUT, "cat-file", "-e", `${commit}^{commit}`], {
+				stdio: ["ignore", "pipe", "ignore"],
+			});
+	return {
+		changes:
+			"error" in status
+				? [`(git status: ${status.error})`]
+				: status.stdout.split("\n").filter((line) => line !== ""),
+		hasCommit: holds,
+	};
+}
+
+function head(): string | undefined {
+	const read = git("rev-parse", "HEAD");
+	return "error" in read ? undefined : read.stdout.trim();
+}
+
+/**
+ * A user unit's state as `systemctl --user is-active` prints it, whatever its exit, which is not 0
+ * for a unit that is not active (systemctl(1)); "unknown" when it printed none.
+ */
+function activeState(unit: string): string {
+	const result = spawnSync("systemctl", ["--user", "is-active", unit], {
+		encoding: "utf8",
+		env: ENV,
+		stdio: ["ignore", "pipe", "ignore"],
+	});
+	return String(result.stdout ?? "").trim() || "unknown";
+}
+
+/** Whether the nightly Recovery Set runs: its service, or a live process holding its lock. */
+function nightRunning(): boolean {
+	const active = activeState(NIGHT_SERVICE);
+	if (["active", "activating", "deactivating", "reloading"].includes(active)) return true;
+	const pid = Number(readText(NIGHT.lock));
+	if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+function readState(): StateRead {
+	const text = readText(STATE_PATH);
+	if (text === undefined) return existsSync(STATE_PATH) ? { error: "cannot be read" } : "none";
+	return parseState(text);
+}
+
+/** Writes the deployment's record by a rename, so a reader never sees half of it. */
+function writeState(state: DeploymentState): void {
+	mkdirSync(dirname(STATE_PATH), { recursive: true, mode: 0o700 });
+	writeFileSync(`${STATE_PATH}.partial`, `${JSON.stringify(state, null, "\t")}\n`, { mode: 0o600 });
+	renameSync(`${STATE_PATH}.partial`, STATE_PATH);
+}
+
+/** A set in ~/recovery-sets: its file names, and its manifest's `serves`. */
+function setFacts(set: string): { files: string[] | undefined; serves: string | undefined } {
+	const folder = join(NIGHT.finished, set);
+	let files: string[] | undefined;
+	try {
+		files = readdirSync(folder);
+	} catch {
+		files = undefined;
+	}
+	let serves: string | undefined;
+	try {
+		const value = (
+			JSON.parse(readFileSync(join(folder, MANIFEST_FILE), "utf8")) as { serves?: unknown }
+		).serves;
+		serves = typeof value === "string" ? value : undefined;
+	} catch {
+		serves = undefined;
+	}
+	return { files, serves };
+}
+
+function listedImages(): ListedImage[] | { error: string } {
+	const listed = run("podman", ["images", "--format", "json", "localhost/songhealth-app"]);
+	if ("error" in listed) return listed;
+	try {
+		return JSON.parse(listed.stdout) as ListedImage[];
+	} catch {
+		return { error: "podman images printed no JSON" };
+	}
+}
+
+/** All images' bytes as `podman system df` counts them, or undefined when it cannot be read. */
+function imagesBytes(): number | undefined {
+	const df = run("podman", ["system", "df", "--format", "json"]);
+	if ("error" in df) return undefined;
+	try {
+		const rows = JSON.parse(df.stdout) as { Type?: unknown; RawSize?: unknown }[];
+		const bytes = rows.find((row) => row.Type === "Images")?.RawSize;
+		return typeof bytes === "number" ? bytes : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * The plan's lines for what the deployment changes: the units of the target commit against their
+ * installed copies, and the site file between the checkout's two commits.
+ */
+function sayChanges(from: string, to: string): void {
+	const unread = (error: string) =>
+		say(`what changes at ${to.slice(0, 7)} could not be read (${error})`);
+	const diff = git("diff", "--name-only", from, to, "--", "deploy");
+	if ("error" in diff) return unread(diff.error);
+	const files = unitFiles(to);
+	if ("error" in files) return unread(files.error);
+	const install = installPlan(files);
+	for (const line of deployChanges({ diff: diff.stdout.split("\n").filter(Boolean), install }))
+		say(line);
+}
+
+/** Where a unit of the checkout is installed: Quadlet's folder (§4.1) or the user manager's. */
+function installedPath(path: string): string {
+	return join(path.startsWith("deploy/quadlet/") ? QUADLET_DIR : SYSTEMD_DIR, basename(path));
+}
+
+/**
+ * The units the checkout holds, beside their installed copies: in its working tree, or at a commit
+ * it holds, which the plan reads before the checkout moves.
+ */
+function unitFiles(commit?: string): UnitFile[] | { error: string } {
+	const listed =
+		commit === undefined
+			? git("ls-files", "deploy/quadlet", "deploy/systemd")
+			: git("ls-tree", "-r", "--name-only", commit, "--", "deploy/quadlet", "deploy/systemd");
+	if ("error" in listed) return listed;
+	const files: UnitFile[] = [];
+	for (const path of listed.stdout.split("\n").filter((name) => name !== "")) {
+		const shown = commit === undefined ? undefined : git("show", `${commit}:${path}`);
+		if (shown !== undefined && "error" in shown) return shown;
+		files.push({
+			path,
+			kind: path.startsWith("deploy/quadlet/") ? "quadlet" : "systemd",
+			source: shown?.stdout ?? readFileSync(join(CHECKOUT, path), "utf8"),
+			installed: readText(installedPath(path)),
+		});
+	}
+	return files;
+}
+
+async function fileSha256(path: string): Promise<string> {
+	const hash = createHash("sha256");
+	for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+	return hash.digest("hex");
+}
+
+/** The steps both an update and a rollback end with: the checkout, the units, the start. */
+function commonSteps(input: {
+	commit: string;
+	pin: string;
+	onStart: (migrations: number | null) => void;
+}): Pick<
+	Record<Step, () => Promise<string | undefined>>,
+	"stop" | "checkout" | "install" | "start" | "ready" | "site"
+> {
+	return {
+		stop: async () => step("systemctl", ["--user", "stop", APP_SERVICE]),
+		checkout: async () => {
+			const moved = step("git", ["-C", CHECKOUT, "checkout", "--quiet", "--detach", input.commit]);
+			if (moved !== undefined) return moved;
+			const at = head();
+			say(`the checkout is at ${at?.slice(0, 7) ?? "an unreadable commit"}`);
+			return at === input.commit ? undefined : `the checkout is not at ${input.commit.slice(0, 7)}`;
+		},
+		install: async () => {
+			const files = unitFiles();
+			if ("error" in files) return files.error;
+			const { copy, notInstalled } = installPlan(files);
+			for (const path of copy) {
+				const target = installedPath(path);
+				copyFileSync(join(CHECKOUT, path), target);
+				say(`installed ${path} as ${target}`);
+			}
+			for (const path of notInstalled)
+				say(`${path} is not installed here, and stays so: installing it is its own section's step`);
+			if (copy.length === 0) say("every unit is installed as the checkout holds it");
+			else {
+				const reloaded = step("systemctl", ["--user", "daemon-reload"]);
+				if (reloaded !== undefined) return reloaded;
+			}
+			const pin = installedPin();
+			if (typeof pin !== "string") return pin.error;
+			return pin === input.pin ? undefined : `the installed unit pins ${pin}, not ${input.pin}`;
+		},
+		start: async () => {
+			const since = Math.floor(Date.now() / 1000);
+			const started = step("systemctl", ["--user", "start", APP_SERVICE]);
+			const journal = run("journalctl", [
+				"--user",
+				"-u",
+				APP_SERVICE,
+				"-o",
+				"cat",
+				"--no-pager",
+				`--since=@${since}`,
+			]);
+			const gate = gateOutcome("error" in journal ? undefined : journal.stdout.split("\n"));
+			input.onStart(gate.migrationsApplied);
+			say(
+				`the startup gate ${gate.passed ? "passed" : "did not pass"}; migrations applied by the start: ${gate.migrationsApplied ?? "not read"}`,
+			);
+			if (started !== undefined) return started;
+			return gate.passed
+				? undefined
+				: "the journal shows no PASS of the startup gate since the start";
+		},
+		ready: async () => {
+			const ready = run("podman", ["exec", APP_CONTAINER, "node", "scripts/verify-readiness.mjs"]);
+			if ("error" in ready) return ready.error;
+			say(ready.stdout.trim().split("\n")[0] ?? "");
+			return ready.stdout.includes("songhealth readiness: ready")
+				? undefined
+				: "readiness is not ready";
+		},
+		site: async () => {
+			const site = await siteAnswer(AGENT);
+			if ("error" in site) return `the site through the proxy gave no answer (${site.error})`;
+			say(
+				`the site through the proxy answers ${site.status}${site.notice ? ", the proxy's notice" : ""}`,
+			);
+			return site.status === 200 && !site.notice
+				? undefined
+				: "the site through the proxy does not answer 200";
+		},
+	};
+}
+
+/** Whether a run reached its stop step: an error thrown outside the steps then exits 3, else 1. */
+let stopBegan = false;
+
+/**
+ * Runs the steps in their order; each says its time, and a failed one ends the run. An error a
+ * step throws fails that step, named by its code and frames (thrownWhere), so the run still
+ * records how it ended.
+ */
+async function runSteps(
+	steps: readonly Step[],
+	work: Partial<Record<Step, () => Promise<string | undefined>>>,
+): Promise<Done[]> {
+	const done: Done[] = [];
+	for (let next = nextStep(steps, done); next !== undefined; next = nextStep(steps, done)) {
+		say(`${next}: ${new Date().toISOString()}`);
+		if (next === "stop") stopBegan = true;
+		let failed: string | undefined;
+		try {
+			failed = await work[next]!();
+		} catch (error) {
+			failed = `an unexpected error ${thrownWhere(error)}`;
+		}
+		if (failed !== undefined) say(`${next} FAILED: ${failed}`);
+		done.push({ step: next, ok: failed === undefined });
+	}
+	return done;
+}
+
+/** The Operator's yes, then the night asked again: a yes typed late is refused. */
+function approval(question: string, action: "update" | "rollback"): string | undefined {
+	if (!approved(answer(question))) return "not approved: nothing was changed";
+	return nightRefusal(new Date(), nightRunning(), action);
+}
+
+function ending(done: readonly Done[], what: string): number {
+	const status = exitStatus(done);
+	const app = activeState(APP_SERVICE);
+	if (status === 0) say(`done: ${what}; the application is ${app}`);
+	else if (status === 1)
+		say(
+			`stopped before the application was stopped: nothing that runs changed; the application is ${app}`,
+		);
+	else if (status === 4)
+		say(
+			`${what}, but the images step failed, as its line above says: an older image that stays is removed by its digest, podman rmi localhost/songhealth-app@sha256:… (production-foundation.md §7.12); the application is ${app}`,
+		);
+	else
+		say(
+			`FAILED after the application was stopped; the application is ${app}. The way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)`,
+		);
+	return status;
+}
+
+/**
+ * Writes the record's last state: true, or false when it could not be written, which leaves it as
+ * the run left it, "started", and makes the run exit 3 whatever it did.
+ */
+function closeRecord(write: () => void): boolean {
+	try {
+		write();
+		return true;
+	} catch (error) {
+		say(
+			`the record ${STATE_PATH} could not be written at the end ${thrownWhere(error)}: it still says "started"; the line above says how the run ended (production-foundation.md §7.12)`,
+		);
+		return false;
+	}
+}
+
+async function update(folder: string): Promise<number> {
+	const began = new Date();
+	const recordText = readText(join(folder, "record.json"));
+	if (recordText === undefined) {
+		say(`REFUSED: ${join(folder, "record.json")} cannot be read`);
+		return 1;
+	}
+	let record: ReleaseRecord;
+	try {
+		record = JSON.parse(recordText) as ReleaseRecord;
+	} catch {
+		say(`REFUSED: ${join(folder, "record.json")} is not JSON`);
+		return 1;
+	}
+	const commit = record.deploymentConfigCommit ?? "";
+	const checkout = checkoutFacts(commit);
+	const running = installedPin();
+	const targetUnit = checkout.hasCommit
+		? git("show", `${commit}:deploy/quadlet/songhealth-app.container`)
+		: undefined;
+	const refusals = updateRefusals({
+		record,
+		folderFiles: existsSync(folder) ? readdirSync(folder) : [],
+		installedPin: running,
+		targetPin:
+			targetUnit === undefined
+				? undefined
+				: "error" in targetUnit
+					? { error: `the checkout holds no application unit at ${commit.slice(0, 7)}` }
+					: pinnedOf(targetUnit.stdout),
+		checkout,
+		nightRunning: nightRunning(),
+		appState: activeState(APP_SERVICE),
+		now: began,
+		state: readState(),
+	});
+	if (refusals.length > 0 || typeof running !== "string") {
+		for (const refusal of refusals) say(`REFUSED: ${refusal}`);
+		return 1;
+	}
+	const before = head() ?? "";
+	const target = pinnedImage(record);
+	const images = listedImages();
+	say(`update from ${running}, the checkout at ${before.slice(0, 7)},`);
+	say(`        to ${target}, the checkout at ${commit.slice(0, 7)}`);
+	sayChanges(before, commit);
+	if ("error" in images)
+		say(`the images to remove after the update could not be listed (${images.error})`);
+	else
+		for (const ref of imagePlan(images, [target, running]).remove)
+			say(`after the update the image ${ref} is removed by its digest`);
+	say(
+		"the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile",
+	);
+
+	// The record as last written: undefined until a write succeeds, so the end writes only over a
+	// record this run wrote. The start's count is kept apart, whether or not its write succeeded.
+	let state: DeploymentState | undefined;
+	let count: number | null = null;
+	const save = (next: DeploymentState) => {
+		writeState(next);
+		state = next;
+	};
+	const archive = join(folder, record.archive.file);
+	const done = await runSteps(UPDATE_STEPS, {
+		approve: async () => approval(`deploy ${record.version} over ${versionOf(running)}?`, "update"),
+		checksum: async () => {
+			const failures = checksumFailures({
+				record,
+				sumsFile: readText(`${archive}.sha256`) ?? "",
+				actual: { sha256: await fileSha256(archive), bytes: statSync(archive).size },
+			});
+			if (failures.length === 0) say(`${record.archive.file}: OK, the record's SHA-256 and size`);
+			return failures.length > 0 ? failures.join("; ") : undefined;
+		},
+		load: async () => {
+			const loaded = run("podman", ["load", "--quiet", "--input", archive]);
+			if ("error" in loaded) return loaded.error;
+			const digest = run("podman", ["image", "inspect", record.image, "--format", "{{.Digest}}"]);
+			const failures = digestFailures(record, "error" in digest ? undefined : digest.stdout.trim());
+			if (failures.length === 0) say(`${record.image} reads ${record.digest}, the record's digest`);
+			else
+				say(
+					`the loaded image stays for the Operator to look at: remove it with podman rmi ${record.image}`,
+				);
+			return failures.length > 0 ? failures.join("; ") : undefined;
+		},
+		set: async () => {
+			// The checksum and the load take minutes: the night is asked again before its run by hand.
+			const late = nightRefusal(new Date(), nightRunning(), "update");
+			if (late !== undefined) return late;
+			say(
+				`the night's run by hand (systemctl --user start ${NIGHT_SERVICE}); its lines are in its journal`,
+			);
+			const night = step("systemctl", ["--user", "start", NIGHT_SERVICE]);
+			if (night !== undefined) say(`the night's run: ${night}`);
+			const resultText = readText(NIGHT.result);
+			let result: unknown = { error: "missing" };
+			try {
+				if (resultText !== undefined) result = JSON.parse(resultText);
+			} catch {
+				result = { error: "unreadable" };
+			}
+			const set =
+				typeof (result as { set?: unknown })?.set === "string"
+					? (result as { set: string }).set
+					: "";
+			const facts = setFacts(set);
+			const taken = preUpdateSet({
+				began,
+				result,
+				setFiles: facts.files,
+				serves: facts.serves,
+				running,
+			});
+			if ("refusal" in taken) return taken.refusal;
+			say(`the Recovery Set before the update: ${join(NIGHT.finished, taken.set)}`);
+			save(startedUpdate({ began, record, running, checkout: before, set: taken.set }));
+			return undefined;
+		},
+		...commonSteps({
+			commit,
+			pin: target,
+			onStart: (migrations) => {
+				count = migrations;
+				if (state !== undefined) save({ ...state, migrationsApplied: migrations });
+			},
+		}),
+		images: async () => {
+			const listed = listedImages();
+			if ("error" in listed) {
+				say(
+					`the host's images take ${imagesBytes() ?? "an unread number of"} bytes (podman system df)`,
+				);
+				return listed.error;
+			}
+			const { kept, remove } = imagePlan(listed, [target, running]);
+			const failed: string[] = [];
+			for (const ref of remove) {
+				const removed = step("podman", ["rmi", ref]);
+				if (removed === undefined) say(`removed ${ref}`);
+				else failed.push(`${ref} stays (${removed})`);
+			}
+			for (const image of kept) say(`kept ${image.name}: ${image.bytes} bytes`);
+			say(
+				`the host's images take ${imagesBytes() ?? "an unread number of"} bytes (podman system df)`,
+			);
+			return failed.length > 0 ? failed.join("; ") : undefined;
+		},
+	});
+	const status = exitStatus(done);
+	const code = ending(done, `${record.version} runs`);
+	const last = state;
+	// A start that never ran applied no migration; a failed images step leaves the new Release
+	// running, so the update ended well (exit 4).
+	const written =
+		last === undefined ||
+		closeRecord(() =>
+			save({
+				...last,
+				status: status === 0 || status === 4 ? "done" : "failed",
+				migrationsApplied: done.some(({ step: s }) => s === "start") ? count : 0,
+			}),
+		);
+	return written ? code : 3;
+}
+
+async function rollback(restore: boolean): Promise<number> {
+	const began = new Date();
+	const state = readState();
+	const recorded = typeof state === "object" && !("error" in state) ? state : undefined;
+	const previous = recorded?.previous ?? undefined;
+	const set = recorded?.preUpdateSet ?? undefined;
+	const refusals = rollbackRefusals({
+		state,
+		restore,
+		installedPin: installedPin(),
+		previousImagePresent:
+			previous !== undefined &&
+			"stdout" in
+				run("podman", ["image", "exists", `localhost/songhealth-app@${digestOf(previous.image)}`]),
+		checkout: checkoutFacts(previous?.checkout ?? ""),
+		nightRunning: nightRunning(),
+		now: began,
+		set: set === undefined ? { files: undefined, serves: undefined } : setFacts(set),
+	});
+	if (refusals.length > 0 || recorded === undefined || previous === undefined) {
+		for (const refusal of refusals) say(`REFUSED: ${refusal}`);
+		return 1;
+	}
+	say(`rollback from ${recorded.current.image}`);
+	say(`          to ${previous.image}, the checkout at ${previous.checkout.slice(0, 7)}`);
+	if (restore && set !== undefined)
+		say(
+			`with the Recovery Set ${join(NIGHT.finished, set)} restored: what was written after it was taken is lost`,
+		);
+	sayChanges(head() ?? "", previous.checkout);
+	say(
+		"the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile",
+	);
+	let migrations: number | null = null;
+	const done = await runSteps(rollbackSteps(restore), {
+		approve: async () => {
+			const refused = approval(
+				`roll back to ${previous.version}${restore ? ", restoring the set" : ""}?`,
+				"rollback",
+			);
+			// Recorded before anything changes, so a failed write leaves the runtime as it was.
+			if (refused === undefined) writeState(rollingBack(recorded, began));
+			return refused;
+		},
+		...commonSteps({
+			commit: previous.checkout,
+			pin: previous.image,
+			onStart: (count) => {
+				migrations = count;
+			},
+		}),
+		restore: async () =>
+			step(process.execPath, [
+				join(CHECKOUT, "scripts/recovery-set.ts"),
+				"restore",
+				"production",
+				join(NIGHT.finished, set ?? ""),
+			]),
+	});
+	const status = exitStatus(done);
+	const code = ending(done, `${previous.version} runs again`);
+	const written = closeRecord(() => {
+		if (status === 0) writeState(rolledBack(recorded, { began, migrationsApplied: migrations }));
+		else if (status === 3) writeState({ ...rollingBack(recorded, began), status: "failed" });
+	});
+	return written ? code : 3;
+}
+
+async function main(argv: readonly string[]): Promise<number> {
+	const args = parseArgs(argv);
+	if ("error" in args) {
+		process.stderr.write(`${args.error}\n`);
+		return 2;
+	}
+	try {
+		return args.command === "update"
+			? await update(resolve(args.folder))
+			: await rollback(args.restore);
+	} catch (error) {
+		// Thrown outside a step: before the stop nothing that runs changed (exit 1); after it, the
+		// record may still say "started" and the runtime may be partial (exit 3).
+		say(`FAILED: an unexpected error ${thrownWhere(error)}`);
+		if (!stopBegan) return 1;
+		say("the way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)");
+		return 3;
+	}
+}
+
+process.exitCode = await main(process.argv.slice(2));

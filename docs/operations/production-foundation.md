@@ -34,19 +34,31 @@ T028, waits for T022. See §11.
 ## 1. Scope, authority, and verification status
 
 In scope here: installation, one-time provisioning, startup, start/stop/restart/recreation,
-the Recovery Set's backup and restore (§7.6), readiness interpretation, the private database
-boundary, and the external HTTPS/reverse-proxy boundary of the Feature 001 production baseline.
+the Recovery Set's backup and restore (§7.6), cutting a Release (§7.7, Feature 016), the nightly
+Recovery Set (§7.9, Feature 016), Songhealth's watch (§7.11, Feature 016), readiness
+interpretation, the private database boundary, and the external HTTPS/reverse-proxy boundary of the
+Feature 001 production baseline.
 
-Out of scope, unchanged: selecting a reverse-proxy or monitoring product (Feature 001 explicitly
+Out of scope of Feature 001's baseline: selecting a reverse-proxy or monitoring product (Feature 001 explicitly
 excludes both; §10 states the required boundary only), scheduled backups and keeping several
 Recovery Sets (#221), any second production stack (Docker/Compose and Kubernetes are not
 baselines), and any boot-time or scheduling policy the committed units do not define (§4.6).
+
+Feature 016 (spec #450) settles three of these for the Production host, which Songhealth shares
+with the office's other systems (`docs/adr/0009`): the proxy is Caddy at the host's level, a
+Recovery Set is taken every night and kept off the host, and monitoring is split between
+Songhealth's watch and the host's (`10` §3.1, §17, §18).
+[`production-host-contract.md`](production-host-contract.md) states what Songhealth needs from the
+host for each. §2 and §10 already name the proxy's place and the split watch; §7.6 describes the
+Recovery Set's commands and §7.9 the nightly run that takes one every night (#460), §7.11 the
+watch (#462), and each
+Feature 016 ticket brings this document to what it builds.
 
 ## 2. Production topology
 
 ```text
 Internet
-  -> external HTTPS/reverse-proxy boundary (product not selected; §10)
+  -> external HTTPS/reverse-proxy boundary (the host's proxy, Feature 016; §10)
   -> host loopback 127.0.0.1:4321  (the ONLY publication — application port)
   -> systemd-songhealth-app  (Astro SSR + EmDash, non-root `node` user)
        -> private Podman network "songhealth"  (songhealth-network.service)
@@ -68,10 +80,16 @@ own startup sequence performs every gate before the server process starts (§6.2
   `.container`/`.network`/`.volume`, health, and secret behaviors this deployment uses
   (verified against the v6.1.3 release-tag documentation in the T001 evidence). Record the exact
   host versions in runtime evidence — they are not pinned by this document.
-- **GNU coreutils `/usr/bin/stat`** at that absolute path: the database unit's existing-store
-  guard relies on its exact output contract (§6.1). Its availability, version, and behavior on
+- **Podman's init binary** at its default path `/usr/libexec/podman/catatonit`: the application
+  unit runs it first in the container (`RunInit=true`, §7.1). Ubuntu 26.04's `podman` 5.7.0
+  recommends the `catatonit` package, which installs that path (packages.ubuntu.com, read on
+  2026-11-25 for #453); a host installed without recommends needs it installed by name.
+- **A `/usr/bin/stat` that prints GNU coreutils' records** at that absolute path: the database
+  unit's existing-store guard relies on that exact output contract (§6.1). Its availability, version, and behavior on
   the target host are **mandatory pre-adoption runtime evidence** — verify and record them
-  before adopting a host (T022 records them; they are unverified until then).
+  before adopting a host (T022 records them; they are unverified until then). On Ubuntu 26.04
+  that path is the uutils `stat` 0.10.0, which printed the guard's exact records on the rehearsal
+  machine; the unit keeps `/usr/bin/stat` (§4.7).
 - A non-root user account that will own the deployment, with the Quadlet units, environment
   files, and Podman objects created under that account (§4).
 - The **accepted application image artifact** available in that user's rootless Podman storage
@@ -268,27 +286,41 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`
+- Application: `localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6`,
+  the release candidate that #463's second update deploys over 1.0.0-rc.2, built from `99680bd`
+  like it (its record and archive: §7.7). Before it, 1.0.0-rc.2,
+  `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`,
+  was pinned, and before that the rehearsal's 1.0.0-rc.1,
+  `localhost/songhealth-app:1.0.0-rc.1@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7`,
+  built from `38bc570` (#455). Feature 001's accepted artifact,
+  `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`,
+  was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
 - The application image's build base is itself digest-pinned inside the Containerfile
-  (official Node 26.13.0 image since #101). The accepted artifact above was built on Node 24.21.0
-  and stays pinned until a reviewed re-pin replaces it.
+  (official Node 26.13.0 image since #101), on which the release candidates were built; Feature
+  001's 0.0.1 was built on Node 24.21.0.
 
 Podman resolves the digest against local image storage, so any other or rebuilt image fails
 container creation closed. Two consequences for operators:
 
-1. **The accepted application artifact must be present** in the deployment user's rootless
-   Podman storage (inspectable as `localhost/songhealth-app@sha256:4cfccf41…`). A fresh
+1. **The pinned application image must be present** in the deployment user's rootless Podman
+   storage (inspectable as `localhost/songhealth-app@<the digest the unit pins>`). A fresh
    `podman build -f deploy/Containerfile …` does **not** satisfy the pinned identity: default
    image builds are not bit-reproducible across build times, so a rebuilt image has a different
-   digest by construction. Never rebuild onto a deployment host expecting it to match.
-   - **Where the artifact is.** As of 2026-10-29 (Feature 002 T037) the accepted artifact is
-     held in the rootless Podman storage of `thanakorn` (UID 1000). Its build account, UID 1001,
+   digest by construction. A Release's image is built on the workstation only and moved to the
+   host as an archive (`10` §3.1, "Two builds"): never build an image on the Production host.
+   That is not the startup build, the application's own build that the startup gate runs inside
+   the container at every start (§6.2), which stays.
+   - **Where Feature 001's artifact is.** As of 2026-10-29 (Feature 002 T037) it is held in the rootless Podman storage of `thanakorn` (UID 1000). Its build account, UID 1001,
      was retired.
    - **Moving it.** Move it between accounts or hosts with
      `podman save --format oci-archive --uncompressed` and `podman load`, which keep the
-     manifest digest. The default `oci-archive`, `docker-archive` and `docker-dir` formats
-     rewrite the manifest and change the digest.
+     manifest digest of an image whose manifest lists uncompressed layers, as Feature 001's
+     0.0.1 does. Podman 6.2.0's `podman build` compresses the layers its manifest lists unless
+     given `--disable-compression=true`, and such an image saved `--uncompressed` loads with
+     another digest (#455, measured on the workstation, 2026-11-25); `docker-archive` changes
+     the digest of either. A Release's image is therefore built uncompressed, and its cut loads
+     the archive into an empty store to read the digest back (§7.7).
 2. **Changing the accepted build is a review-gated change to the pinned identity** in the
    committed unit — never an automatic re-pin, and never a fallback to a bare mutable tag or
    `latest`. (The PostgreSQL image is an upstream registry reference and is pulled by digest if
@@ -332,6 +364,99 @@ boot-time enablement policy** of their own:
   application unit already pulls the database unit in via its dependency edge.) Enabling a unit
   does not start it now — combine with §7.1, and note both decisions are deployment choices this
   baseline documents but does not prescribe.
+
+### 4.7 An Ubuntu Server 26.04 host (Feature 016)
+
+What an Ubuntu Server 26.04 host needs, as it was done on the rehearsal machine (#456: Ubuntu
+26.04.1 LTS from the official cloud image, kernel 7.0.0-43, Podman 5.7.0, 4 vCPU and 6 GB;
+rehearsal evidence only, spec #450 "The rehearsal"). The host's own part (Caddy, the private
+network, the certificate files and the two snippets Songhealth's site imports) is the host's
+project ([`production-host-contract.md`](production-host-contract.md)); the rehearsal used a
+throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
+
+1. **Root steps, by the Operator.** From a checkout at the Release record's
+   `deploymentConfigCommit` (§7.7), with Songhealth's site file and the public key Claude Code
+   will use copied to the host (the Operator's own copy, by their own means):
+
+   ```bash
+   sudo bash root-setup.sh --account <deployment account> --authorized-key <public key file> \
+     --site-config songhealth.caddy --caddy-sites-dir <directory the host's Caddyfile imports> \
+     [--caddyfile <the host's Caddyfile, when not /etc/caddy/Caddyfile>]
+   ```
+
+   [`scripts/host/root-setup.sh`](../../scripts/host/root-setup.sh) explains each step and waits
+   for a yes: the packages below, the account without sudo and its subordinate ranges, lingering
+   (§4.6), the account's SSH key, the secrets and both environment files (§4.3, §4.4) with a
+   root-only recovery copy the Operator moves to their protected store
+   ([`runtime-secret-recovery.md`](runtime-secret-recovery.md) §5), and the site file placed and
+   Caddy reloaded; a site file Caddy refuses is taken out again before any reload. It prints no
+   secret and replaces none that exists.
+   From here on Claude Code works as the account over SSH, and copies `install-node.sh`,
+   `provision-stores.sh`, the Release's folder and the units from the same checkout to the
+   account's home with `scp`.
+2. **Node, as the account.** `bash install-node.sh <version>` with the version `package.json`
+   pins (`engines.node`): [`scripts/host/install-node.sh`](../../scripts/host/install-node.sh)
+   downloads the official Linux x64 archive, checks it against the release's `SHASUMS256.txt`
+   and unpacks it under `~/.local/opt`, then removes the `npm`, `npx`, `corepack` and C headers
+   the archive carries, so `node` alone stays. Nothing else is installed: no package, dependency
+   or toolchain.
+3. **The Release's image, as the account.** Copy the Release's folder (§7.7) to the host, then
+   `sha256sum -c songhealth-app-<version>.oci.tar.sha256`,
+   `podman load --input songhealth-app-<version>.oci.tar`, and compare
+   `podman image inspect localhost/songhealth-app:<version> --format '{{.Digest}}'` with the
+   record's `digest`. Nothing is built on the host; the startup build runs inside the
+   application's container at every start (§6.2).
+4. **The units.** Copy the five files of `deploy/quadlet/` at `deploymentConfigCommit` into
+   `~/.config/containers/systemd/` (§4.1), add the boot drop-in for the application unit (§4.6) and
+   run `systemctl --user daemon-reload`.
+5. **The stores, once.** `bash provision-stores.sh`
+   ([`scripts/host/provision-stores.sh`](../../scripts/host/provision-stores.sh)): Phase A (§5.1),
+   the application role (§5.2) and the media store with its marker (§5.3). It refuses a store
+   that is not empty.
+6. **Start.** `systemctl --user start songhealth-app.service` returns once the container is
+   healthy (§6.2); `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
+   `ready`. Then run the deployed-stack check through the proxy (§10, `scripts/stack-check.ts`),
+   which asks the site from an allowed device and from a source outside the allowed network, which
+   gets no page.
+
+**Where Ubuntu differs** (each seen on the rehearsal machine; Product Owner, #456 comments
+7164993353 and 7166769976):
+
+| Difference | Seen | Done |
+|---|---|---|
+| Podman 5.7.0, where the units were written on Fedora's 6.x | The generator produced the five services; every key the units use started as written, `Notify=healthy`, `HealthCmd`, `Secret` and `PublishPort` included | Nothing changed |
+| Packages Podman only recommends | The cloud image has no `uidmap`; without recommends there is no `catatonit`, and `netavark` lacks `aardvark-dns`, so the application's gate failed with `EAI_AGAIN` resolving the database's name | `root-setup.sh` installs `podman uidmap passt catatonit dbus-user-session aardvark-dns nftables` by name, without recommends. A database started before `aardvark-dns` existed must be restarted once |
+| `/usr/bin/stat` is uutils 0.10.0 (GNU's is `/usr/bin/gnustat`) | The guard's command under `podman unshare` printed the same records as GNU's on the real store, and matched on an empty file, a symbolic link and a missing path; only standard error differs | The unit keeps `/usr/bin/stat`; T022 records it again |
+| The uutils `install` 0.10.0 reads no pipe through `/dev/stdin` (#462 retro) | #460's line that wrote `host.env` through `install` from `/dev/stdin` failed on the rehearsal machine | The host scripts copy a temporary file instead, as `install_stdin` in `scripts/rehearsal/stand-in.sh` does, and `npm run lint:shell` refuses `install` with `/dev/stdin` |
+| AppArmor and `pasta` (Launchpad 2154379) | Each stop logs one denial: profile `pasta` refuses `SIGTERM` from `podman`. The rootless network's teardown still completed in three stop/start cycles | No safeguard changed; the denial is recorded as known |
+| The same denial, on the database unit (#459) | When the database, the last container on the rootless network, stops, its `ExecStop` (`podman rm`) exits 125 on `rootless netns: kill network process: permission denied`, so `songhealth-db.service` ends a planned stop `failed`, result `exit-code`: nine stops of nine in the T016 run. No `pasta` is left running, and the next start leaves the unit `active`, result `success`. A Recovery Set's commands (§7.6) stop the application alone, and the nightly run (§7.9) left `songhealth-db.service` `active` through each of its runs on the rehearsal machine (#460) | No safeguard and no unit changed (Product Owner, #459 comment 7213181563). The watch is to raise no alert for it after a planned stop, which #462 builds and tries; the Production host is read again in #466 and #467 |
+| PostgreSQL under Linux 7.0 (release notes, known issues) | `huge_pages` is `try`, its status `off`: the host reserves no huge pages. #464 measured both ways, 75 pages of 2 MiB reserved and none, with pgbench at four clients and the site's pages at 4 and 2 vCPU: no difference its rounds could separate from the workstation's other work ([`464-host-sizes.md`](../evidence/464-host-sizes.md)) | Nothing changed; the Product Owner keeps it so (#464 comment 7264677850) |
+| `sudo` is sudo-rs | The Deployment account is refused | Nothing changed |
+
+**Measured on the rehearsal machine** (4 vCPU, 6 GB, no swap used): the first start, with 90
+migrations applied, 35.7 s from `systemctl --user start` to healthy; later starts 34 to 42 s; the
+application healthy 68 s after boot with nobody logged in. The application service's peak memory
+2,469 MiB and the whole machine's 2,549 MiB used during the first start.
+
+**The two host sizes** (#464, 2026-11-29, 1.0.0-rc.3; record
+[`docs/evidence/464-host-sizes.md`](../evidence/464-host-sizes.md); rehearsal figures, not a
+benchmark of any provider's host, and no size approved): 4 vCPU and 2 vCPU, both with 8 GB, two
+rounds each. With no huge pages reserved, the whole machine's peak was 2,978 to 3,031 MiB used at
+4 vCPU and 2,784 to 2,788 MiB at 2, with no swap and no memory pressure; the application unit's
+start 22.6 to 35.6 s at either size; the machine's boot to the application healthy 56.1 and 65.4 s
+at 4 vCPU, 76.1 and 89.1 s at 2. The request set, one request at a time and then four at once,
+used about half of 4 vCPU and four fifths of 2. The record keeps the measured results, the
+calculated estimates (12 GB among them), the assumptions and the limitations apart.
+
+**Measured over the T016 harness's run** (#459, 2026-11-27, 1.0.0-rc.1, the same machine; record
+[`docs/evidence/459-t022-rehearsal.md`](../evidence/459-t022-rehearsal.md)), from the user
+journal's `Starting`/`Started` and `Stopping`/`Stopped` lines: the whole run 323.3 s; the
+application unit's start, with the database already healthy, 22.5 to 24.2 s (ten starts); the
+database's start 6.0 to 6.5 s (nine); the application's stop 0.36 to 0.53 s, ending `inactive`
+(ten); the database's stop 0.51 to 0.63 s (nine, each ending `failed`, above). The application
+service's peak memory, read from its cgroup's `memory.peak` every second, 2,526 MiB (2.4G for each
+invocation by systemd's own count); the database service's, 87 to 89 MiB for each invocation by
+systemd's count; and the whole machine's, at most 3,023 MiB used of 5,919 MiB.
 
 ## 5. One-time store provisioning
 
@@ -428,8 +553,9 @@ administrator). Required end state, exactly:
   `SELECT`/`USAGE`/`UPDATE`), and ownership or inherited ownership of the EmDash objects it
   creates.
 
-Provisioning commands and their evidence are disposable operator material and are intentionally
-not committed. The application unit enforces this end state itself **before every start**, before
+The commands are [`scripts/host/provision-stores.sh`](../../scripts/host/provision-stores.sh), run
+once as the Deployment account with §5.1 and §5.3 (Feature 016, #456; Product Owner, #456 comment
+7166769976); their evidence stays out of the repository. The application unit enforces this end state itself **before every start**, before
 any migration mutation, by connecting exactly as the configured `PG*` identity through the
 application's pinned `pg` client and verifying every condition above, plus the **public-only
 schema contract on both connection paths** (the `PG*` application connection and the migration
@@ -602,6 +728,32 @@ restarted, and systemd's built-in start-rate limiting bounds any retry loop, so 
 failing startup gate can only retry within those bounds or stay down — it never escalates to
 healthy.
 
+**How the application stops** (#453; Product Owner, #453 comment 7158951848). Podman's init runs
+first in the application container (`RunInit=true`) and passes the stop signal to the server, which
+ends at once: as the container's first process it would ignore SIGTERM and be killed when Podman's
+10 s stop timeout ran out (#67). The server exits 143 (128 + SIGTERM), which the unit counts a
+success (`SuccessExitStatus=143`), so after `systemctl --user stop` the unit is `inactive`, not
+`failed`. A request in flight when the stop arrives is cut, and the client keeps the part of the
+response it has received. The startup gate does not change.
+
+Workstation figures (#453, 2026-11-25; 8 CPUs, 15 GiB, Podman 6.2.0, shared with other work): three
+runs of `scripts/production-image-check.sh`, on the images built at `2906e45`, `d0c04e5` and
+`8658970`, give each range. They are no sizing for a host: the rehearsal and the Production host record their own (spec
+#450).
+
+| What | Figure |
+|---|---|
+| The startup gate's build (S2), as the runtime user, no network | 12.4 to 19.4 s; peak memory 2,093 to 2,164 MiB |
+| The server, from the container's start to serving `/` (no startup gate) | 2.48 to 3.82 s |
+| The server's peak memory while serving the check's requests | 123 to 150 MiB |
+| `podman stop`, with Podman's init | 0.35 to 1.41 s, exit 143, no kill |
+| `systemctl --user stop` of a throwaway Quadlet unit with `RunInit=true` and `SuccessExitStatus=143` on the `d0c04e5` image | 1.43 s, `inactive`, result `success` |
+| `podman stop` with Feature 001's unit (no init), on this Containerfile's image | 10.41 s, exit 137 after SIGKILL |
+| `systemctl --user stop` of the same throwaway unit without either key | 11.21 s, `failed`, status 137 |
+
+The whole start also holds the role prerequisite and the gate's migration steps and media probe,
+which need the production stack and are measured on the rehearsal machine.
+
 ### 7.2 Container recreation retaining both named volumes
 
 Recreation is native to the generated units' stop/start lifecycle — **no manual `podman rm` step
@@ -617,7 +769,8 @@ killed-conmon stop), per the reference v6.1.3 generator. Consequences:
   clears any same-name leftover from an abnormal shutdown);
 - both named volumes — `songhealth-db-data` and `songhealth-media`, with their identities and
   contents — are never deleted or recreated by any lifecycle operation: stop/start/recreate
-  touches only the ephemeral container.
+  touches only the ephemeral container. The recovery drill (§7.10) is no lifecycle operation: on
+  the Operator's approval it removes both volumes and recreates them before a restore.
 
 **Application-only recreation** (the database unit is never stopped and stays active/healthy):
 
@@ -673,7 +826,10 @@ Deliberately absent, and not to be improvised as "maintenance":
   stores' content is the Recovery Set's restore (§7.6): it runs only while the application is
   stopped, only from a set of this runtime taken while it served the same image, and only after
   the Operator types `yes` for the database and again for the media. It keeps the volumes, the
-  cluster, the roles and the media store's marker.
+  cluster, the roles and the media store's marker. The one `podman volume rm` is the recovery
+  drill's (§7.10): on the Operator's approval it removes both volumes, recreates them with
+  `provision-stores.sh` and restores a set brought back from off the host; a drill, never
+  maintenance.
 - **No automatic repair.** Neither unit repairs, grants, initializes, or provisions anything.
 - **No broad cleanup procedures.** This document intentionally documents none; ordinary
   lifecycle creates no residue to clean (the media probe removes its own file with a no-residue
@@ -686,10 +842,15 @@ Deliberately absent, and not to be improvised as "maintenance":
 
 EmDash applies `seed/seed.json` only when it sets up a fresh database. A database set up from an
 earlier seed gets a later content model from the model-update step, `scripts/model-update.mjs`
-(`10` §4). The step uses only EmDash's native schema, taxonomy and menu APIs:
+(`10` §4). A fresh database needs it too, before any content: setup leaves the seed's taxonomy
+terms out unless it installs sample content, and keeps the core Categories and Tags. On the
+rehearsal machine the check found 10 changes pending, and the first entry written was refused with
+`400 VALIDATION_ERROR` until the step ran (#458). The step uses only EmDash's native schema,
+taxonomy and menu APIs:
 
 1. Take a Recovery Set of the database and its media (`10` §18; §7.6): stop the application,
-   back up, and start it again before step 2, which needs it serving.
+   back up, and start it again before step 2, which needs it serving. A fresh database with no
+   content has nothing to back up, and starts at step 2.
 2. Use a checkout at the deployed commit, the Node its `package.json` engines pins, and an API
    token of an Administrator with the `schema:read`, `schema:write`, `content:read`,
    `taxonomies:manage` and `menus:manage` scopes (emdash 1.1.0 `src/astro/middleware/auth.ts`).
@@ -767,8 +928,11 @@ The manifest records the runtime, the image `songhealth-app.container` pins, the
 `pg_dump`, server and EmDash versions, both archives' sizes and SHA-256, every table's row count
 and the SHA-256 of its rows in primary-key order, EmDash's applied migrations, and every media
 file's path, size and SHA-256. It prints the totals and the three files' SHA-256 for the
-Operator's record. Then copy the set off the host over a private channel, since a set on the host
-dies with the host; keeping several sets and a schedule are not part of this baseline.
+Operator's record. A set on the host dies with the host, and none leaves it before the
+data-governance approval exists (§7.9 "Off the host"). Besides such a set, the nightly run takes
+one every night, keeps seven on the host and leaves them to the host's backup, which takes them off
+it once that approval exists (§7.9; `production-host-contract.md` item 3); a set taken by hand
+stays outside that folder.
 
 The database's name and its administrator's come from the database container's own
 `POSTGRES_DB` and `POSTGRES_USER` (`songhealth-db.env`), and the application role from the
@@ -798,6 +962,848 @@ provisioned, with the marker in place, which is how T028 drills a recreated runt
 
 `node scripts/recovery-set.ts check production "$SET"` runs the integrity check on its own; while
 the application runs, the tables it writes differ.
+
+### 7.7 Cutting a Release
+
+A Release (`GLOSSARY.md`) is an image built on the workstation from a commit, identified by its
+version, that commit and its digest, and moved to the host as an archive (spec #450 "Releases").
+Versions follow SemVer: `1.0.0` is a Release, and a version with a pre-release part, such as
+`1.0.0-rc.1`, is a release candidate for the rehearsal. **Cutting a Release deploys nothing and
+needs no approval.** The Operator's approval sits before a deployment, after the pin below has been
+reviewed, and every deployment needs its own; a version is not that approval, and it is not
+go-live.
+
+**Before a cut**, the build commit passes the repository's checks as they exist:
+
+| Check | How | Where it runs |
+|---|---|---|
+| Types and `astro check` | `npm run typecheck` | CI and the workstation |
+| The build check | `npm run build:check` | CI and the workstation |
+| The node tests | `npm run test:node` | CI and the workstation |
+| The lifecycle harness's self-test | `tests/operations/verify-foundation.sh --self-test` | CI |
+| Formatting | `npm run format:check` | CI and the workstation |
+| Knip | `npm run knip` | CI and the workstation |
+| jscpd | `npm run jscpd` | CI and the workstation |
+| The shell lint | `npm run lint:shell` | CI and the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them; they run against the development runtime (`README.md`) | the workstation |
+| CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
+
+The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
+followed up in #471, not a check a Release passes.
+
+**The cut.** From a clean checkout, on the Node `package.json` pins (26.13.0), with `gh` signed in
+and the development runtime running (the image check uses its network and database):
+
+```bash
+node scripts/release.ts cut 1.0.0-rc.1 --sha <commit>     # or no --sha: the checkout's HEAD
+```
+
+It refuses a checkout with uncommitted changes, a commit whose GitHub check runs have not all
+passed, and a version that already has a record, a tag or an image. A Release (no pre-release part)
+also needs `package.json` to read its version at the commit, and the commit to be on `origin/main`
+(Product Owner, #455 comment 7163433918). Then, in order, each step stopping the cut on a failure:
+
+1. builds `deploy/Containerfile` from a `git archive` of the commit as
+   `localhost/songhealth-app:<version>`, with `--disable-compression=true` (§4.5) and the OCI
+   labels `org.opencontainers.image.version` and `org.opencontainers.image.revision`;
+2. runs the image check on that image,
+   `scripts/production-image-check.sh --sha <commit> --image localhost/songhealth-app:<version>`
+   (#453: the native pieces, the startup gate's build as the image's user, a run against the
+   development database and a stop as the commit's unit stops it), which leaves the image in place;
+3. checks that the image's `/app/package.json` and `/app/tests/operations/verify-startup.sh` equal
+   the commit's byte for byte, which the lifecycle harness requires of the deployed checkout;
+4. saves the image with `podman save --format oci-archive --uncompressed` as
+   `songhealth-app-<version>.oci.tar`, beside its SHA-256 in `songhealth-app-<version>.oci.tar.sha256`
+   (`sha256sum -c` reads it on the host);
+5. loads the archive into an empty, temporary Podman store and checks that the image reads the same
+   digest there, then removes that store;
+6. checks that no image left the workstation's storage and that Feature 001's
+   `localhost/songhealth-app:0.0.1@sha256:4cfccf41…` is still there;
+7. writes `record.json`: the version, the build commit, the image, its digest, the archive's name,
+   SHA-256 and size, the tag, the UTC time, and `deploymentConfigCommit`, null until the pin.
+
+A Release's record names its tag, `v<version>`, and the cut makes that annotated tag on the build
+commit before it writes the record, its message naming the record, the image and digest and the archive's checksum; push it
+with `git push origin v<version>`. A release candidate gets a record and no tag. The files go to
+`<releases>/<version>/`, where `<releases>` is `--releases`, or `$SONGHEALTH_RELEASES`, or
+`~/.local/share/songhealth/releases`; keep that folder off the host as well (spec #450 "Recovery
+Sets, every night").
+
+The command removes no image. A cut that fails removes its folder and leaves its image, and names
+it: remove that image by its name (`podman rmi localhost/songhealth-app:<version>`) before cutting
+the version again, or cut the next version.
+
+**The pin**, a second commit reviewed on its own, so that the image is never rebuilt because only
+the pin changed:
+
+```bash
+node scripts/release.ts pin 1.0.0-rc.1      # rewrites songhealth-app.container's Image= line
+# commit that line, with §4.5 naming the new image, alone; review and merge it
+node scripts/release.ts pinned 1.0.0-rc.1 <the merged pin commit>
+```
+
+`pinned` checks that the commit is not the build commit, descends from it and is on `origin/main`
+or an integration branch (its review merged it), that its unit pins the record's image and digest, and that its `package.json` and
+startup script are the build commit's; then it adds the commit to the record as
+`deploymentConfigCommit`. The build commit and the pin commit stay apart in the record. The
+update to the Release, and its rollback, are §7.12.
+
+### 7.8 Running the lifecycle harness on a host (T022)
+
+T022 is the T016 harness,
+[`tests/operations/verify-foundation.sh`](../../tests/operations/verify-foundation.sh), run on the
+Production host on the validation state, before any real content (spec #450 "T022,
+T028 and the validation fixture"); its evidence goes to
+`specs/001-platform-foundation/evidence/T022-us2-production-durability.md` (#467). The same run on
+the rehearsal machine is a rehearsal and writes no T022 evidence: its record is
+[`docs/evidence/459-t022-rehearsal.md`](../evidence/459-t022-rehearsal.md) (#459), and the steps
+below are the ones run there.
+
+**What the Operator prepares.**
+
+1. **Two API tokens**, made by an Administrator on the Admin's API Tokens page
+   (`/_emdash/admin/settings/api-tokens`), each with the shortest expiry the page offers, "7
+   days", and revoked there after the run:
+   - *the validation setup token*: "Settings Manage" (`settings:manage`) and "Media Write"
+     (`media:write`), to set the tagline and upload the picture;
+   - *the harness token*: "Settings Read" (`settings:read`) alone. The harness reads the tagline
+     with it; it cannot write (a `POST` with it answers 403).
+
+   The page's scopes and expiries were read in EmDash's Admin (`docs/agents/emdash-1.1.0.md`,
+   "Native API for tests"); the page itself was not used, since the rehearsal made the same two
+   tokens through the API with an Administrator's token.
+
+   The Operator writes each value into its own file on the host, as the Deployment account, with
+   `umask 077` (for example `~/.config/songhealth-t016/setup-token` and `harness-token`, mode
+   0600), never into a chat, a command line or evidence, and removes both files after the run.
+2. **The window.** Both units are stopped, started, restarted and recreated three times, and the
+   application is refused once on purpose without its media volume, so the site does not answer
+   for most of the run: on the rehearsal machine the application served no request for
+   301.0 s of the 323.3 s run, at most 31.8 s at a time. Nobody may rely on
+   the site during the run; while the application is down the proxy answers the nightly set's
+   notice with 503 (§10, #460).
+3. **The checkout**: a git checkout at the Release record's `buildCommit` (§7.7) in the account's
+   home, made from a bundle Claude Code copies over SSH, so that the host needs no access to
+   GitHub (`git bundle create <file> <branch>` on the workstation; on the host
+   `git clone --no-checkout <file> <dir>` and `git -C <dir> checkout --detach <buildCommit>`).
+   The transcript's last lines name its commit by `git rev-parse HEAD`; a tree without `.git`
+   reads "unknown". The harness binds that checkout to the running image by
+   `tests/operations/verify-startup.sh` and `package.json`, which must be byte-equal to the
+   image's (§7.7, step 3).
+
+**The validation state**, set through the setup token, as the account on the host (the token
+reaches `curl` through a file descriptor, never its command line):
+
+```bash
+auth() { printf 'Authorization: Bearer %s\n' "$(cat ~/.config/songhealth-t016/"$1")"; }
+curl -sS -H @<(auth setup-token) -H 'Content-Type: application/json' -X POST \
+  --data '{"tagline":"Songhealth Feature 001 foundation validation"}' \
+  http://127.0.0.1:4321/_emdash/api/settings
+curl -sS -H @<(auth setup-token) \
+  -F 'file=@<checkout>/tests/operations/fixtures/validation-picture.png;type=image/png' \
+  http://127.0.0.1:4321/_emdash/api/media      # its data.item.url is the picture's path
+```
+
+The picture is the committed fixture, unchanged (SHA-256 `2c7b5116…f396`, #454); its
+`/_emdash/api/media/file/<key>` is the harness's media path: the upload answers
+`{ data: { item } }`, the item with its `url` (EmDash's `src/api/handlers/media.ts` and
+`src/astro/routes/api/media.ts`). Before the run, read the tagline back with the harness token and
+the picture without one, and compare each with its value and SHA-256:
+
+```bash
+curl -sS -H @<(auth harness-token) http://127.0.0.1:4321/_emdash/api/settings |
+  node -e 'let s = ""; process.stdin.on("data", (c) => (s += c)).on("end", () => {
+    const t = JSON.parse(s).data.tagline;
+    console.log(JSON.stringify(t), require("crypto").createHash("sha256").update(t).digest("hex"));
+  })'   # "Songhealth Feature 001 foundation validation" 84753035…4415
+curl -sS http://127.0.0.1:4321/_emdash/api/media/file/<key> | sha256sum   # 2c7b5116…f396
+```
+
+**The inputs**, each exported (`export`) in the shell that runs the harness:
+
+| Input | Value |
+|---|---|
+| `PATH` | Node first, `~/.local/opt/node-v<version>-linux-x64/bin` (§4.7 step 2): the harness needs `node`, `podman`, `systemctl`, `journalctl`, `sha256sum`, `timeout` and `mktemp` |
+| `XDG_RUNTIME_DIR` | `/run/user/<the account's UID>`, for `systemctl --user` over SSH |
+| `SONGHEALTH_APP_ORIGIN` | `http://127.0.0.1:4321`, the application's loopback publication |
+| `SONGHEALTH_VALIDATION_TOKEN` | the harness token, read from its file inside the shell, `SONGHEALTH_VALIDATION_TOKEN=$(cat …)` then `export SONGHEALTH_VALIDATION_TOKEN`, never typed on a command line |
+| `SONGHEALTH_VALIDATION_MEDIA_PATH` | `/_emdash/api/media/file/<key>` of the uploaded picture |
+| `SONGHEALTH_APP_IMAGE` | `localhost/songhealth-app:<version>`, without the digest: the harness reads the pin from the unit's `Image=` line and requires the running image to carry this tag |
+
+Both units are active before the run. The run takes some minutes and must outlive the SSH
+session, so it runs as a transient user unit, its output kept in a file:
+
+```bash
+systemd-run --user --unit=t016-run --collect bash <script that sets the inputs above, then runs>
+#   cd <checkout> && bash tests/operations/verify-foundation.sh > <transcript> 2>&1
+```
+
+It passes with exit 0 and every stage's `PASS` (P0, R1, C1–C4, the baseline, three cycles, C7 and
+C8). Its `--self-test` does not run on the host: the host has `node` alone (§4.7 step 2), and the
+self-test's npm case needs an npm. It runs on the workstation and in CI at the build commit
+(Product Owner, #459 comment 7213181563).
+
+**Seen on the rehearsal machine** (#459), and to be read again on the Production host (#467):
+
+- `songhealth-db.service` ends each stop `failed`, result `exit-code`: the database is the last
+  container on the rootless network, and its `ExecStop`'s `podman rm` exits 125 on
+  `rootless netns: kill network process: permission denied`, AppArmor's `pasta` denial (§4.7,
+  "Where Ubuntu differs"). The next start leaves it `active`, result `success`.
+- At each cycle's restart step the application unit logs `Failed with result 'signal'` once: the
+  database's restart restarts the application through its dependency, and the harness's own
+  restart of the application then replaces that start job, which systemd ends with SIGTERM. The
+  restart that follows completes.
+- In the missing-volume case the application's start fails on purpose (`Failed to start …`),
+  which is the case's STARTUP REFUSAL evidence (§8.4).
+
+**After the run**: revoke both tokens on the API Tokens page and remove their files. The validation
+tagline and picture stay for T028 (§7.6; #469 on the Production host, #461 on the rehearsal
+machine) and are removed after it (#470).
+
+### 7.9 The nightly Recovery Set (Feature 016)
+
+Every night at 03:00 Asia/Bangkok the Deployment account's user manager, which lingers (§4.6),
+starts `songhealth-recovery-set.service` from `songhealth-recovery-set.timer`
+([`deploy/systemd/`](../../deploy/systemd/)), with nobody logged in. A night the machine or the
+user manager missed is not caught up, so the site is never stopped in office hours by a late run
+(Product Owner, #460 comment 7214747287). The service runs
+[`scripts/nightly-recovery-set.ts`](../../scripts/nightly-recovery-set.ts), whose rules are in its
+planning module, in this order:
+
+1. **Before it stops anything**, it refuses when another run holds its lock, when the host's
+   `~/.config/songhealth/host.env` names no alert command (`production-host-contract.md` items 3
+   and 4), or when the application is not running: someone stopped it, for a restore perhaps, or it
+   failed. That night has no set, the application is left as it was, and the refusal is reported
+   (a lock held by another run is only written to the journal).
+2. **stop:** `systemctl --user stop songhealth-app.service`. The database stays up; from here the
+   proxy answers every address that reaches the application with its notice (§10).
+3. **take:** `recovery-set.ts backup production` (§7.6) into
+   `~/.local/share/songhealth/recovery-staging/<UTC time>`, where the host's backup cannot see it.
+4. **check:** `recovery-set.ts check production` of that set against the stopped runtime.
+5. **start:** `systemctl --user start songhealth-app.service`, as soon as the check passes; it
+   returns once the application is healthy (§6.2). The run waits for no copy off the host.
+6. **prune:** the oldest complete sets in `~/recovery-sets` beyond the newest six are removed. Only
+   a plain directory with a set's name and exactly its three files counts or goes; anything else in
+   the folder is left as it is and named in the journal.
+7. **publish:** the night's set is renamed into `~/recovery-sets/<UTC time>`, which makes seven.
+
+A failure at stop, take or check still leads to the start, which is tried once. A failure at any
+step keeps nothing of the night: its set is removed and never reaches `~/recovery-sets`, so the
+host's backup never sees it, and the earlier sets stay; a failure at the publication comes after
+the prune has made room, so at most six then remain. Every night that does not keep its set
+sends one message through the host's alert command, `<command> "<subject>"` with the body on
+standard input (contract item 4), which says which step failed, how it ended, and whether the
+application is running; a failed command's own errors are only in the journal, since the message
+leaves the host. A hung run is stopped by the unit after 30 minutes; the stop's signal ends the
+step it is in, which counts as a failure, so the run still starts the application and reports (on
+the rehearsal machine a `systemctl --user stop` of the unit during the take did so, #460). The run
+copies nothing off the host: taking the sets off it is the host's backup's (contract item 3).
+
+**Installing it**, once, as the account, after §4.7:
+
+1. The checkout the unit runs, at `~/songhealth-checkout`, at the Release record's
+   `deploymentConfigCommit` (§7.7), from a bundle copied over SSH as §7.8 step 3 does
+   (`git bundle create <file> <branch>` on the workstation), and moved to the new record's commit
+   by each update and back by a rollback (§7.12). Node is `~/.local/bin/node` (§4.7 step 2).
+
+   ```bash
+   git clone --no-checkout <bundle> ~/songhealth-checkout          # the first time
+   git -C ~/songhealth-checkout fetch <bundle> <branch>              # before an update (§7.12)
+   git -C ~/songhealth-checkout checkout --detach <deploymentConfigCommit>   # the first time
+   git -C ~/songhealth-checkout rev-parse HEAD                       # names that commit
+   ```
+2. The host's `~/.config/songhealth/host.env`, which the Operator writes (contract item 3): the
+   alert command, the backup's status file and the access log (§7.11), one `NAME=/absolute/path`
+   a line.
+3. The units, then the timer:
+
+   ```bash
+   install -d -m 0700 ~/.config/systemd/user
+   cp ~/songhealth-checkout/deploy/systemd/songhealth-recovery-set.{service,timer} ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now songhealth-recovery-set.timer
+   systemctl --user list-timers songhealth-recovery-set.timer    # NEXT names the coming 03:00
+   ```
+
+**Reading a night's result**, as the account:
+
+- `cat ~/.local/state/songhealth/nightly-recovery-set.json`: the night's `time` (UTC), its `set`,
+  `result` (`ok`, `failed` or `refused`), `complete` (whether the set reached `~/recovery-sets`),
+  `failedStep` and `reason` when it did not, `appRunning` at the end, on a kept night
+  `downtimeSeconds` (from the stop to the application healthy again) and `setBytes`, and on a night
+  that did not keep its set `alerted`: whether the host's command accepted its message, written
+  once it was tried and `false` as well when the host names no command, so the watch announces that
+  night again only when it was not accepted (§7.11; Product Owner, #462 comment 7221708960,
+  item 2).
+- `journalctl --user -u songhealth-recovery-set.service -t node -o short-iso`: the run's own
+  lines, one a step with its time, then `ok: the set <name> is kept …` or `failed: …` with the
+  message sent; the unit is `failed` after a night that did not keep its set
+  (`systemctl --user status songhealth-recovery-set.service`).
+- `ls ~/recovery-sets`: up to seven sets, newest last.
+- The host's backup's status, at the path `SONGHEALTH_BACKUP_STATUS` names: its last run's `time`,
+  `result` and `newestSet`, which the night's set reaches after the backup's own next run.
+
+**Running it by hand**: `systemctl --user start songhealth-recovery-set.service` runs the same
+night, with the same lock, and returns when it ends; it stops the site for its length, so it is
+announced first. Its set is one of the seven, so it pushes the oldest night's set out. A drill of
+a failure runs the command itself from the checkout,
+`cd ~/songhealth-checkout && ~/.local/bin/node scripts/nightly-recovery-set.ts --fail-at <step>`,
+where `<step>` is `stop`, `take`, `check`, `start`, `prune` or `publish`: the step does its work and
+then counts as failed, so the night's set is not kept and the alert is sent. The publication fails
+before its rename, so the drill's set never enters `~/recovery-sets`, where the host's backup could
+take a set the run then removed (contract item 3): the Product Owner's exception to their answer
+that each step does its work first (#460 comments 7214747287 and 7216031111). The timer's unit
+never passes it.
+
+**Off the host.** No production set leaves the host before the data-governance approval exists:
+the office's rules for keeping a set, which holds staff email addresses and passkey records, off
+the host, even encrypted (spec #450, contract item 3). That approval is also a dependency of T028
+on the Production host, which restores from the off-site copy.
+
+**On the rehearsal machine** (#460), the host's side is the stand-in's
+(`scripts/rehearsal/stand-in.sh`): `alert` relays each message to a mail sink on the machine
+instead of sending an email (§7.11, #462), `backup` keeps a throwaway Restic repository on the
+machine and writes the status file, `host-env` writes the account's `host.env`. No production data and no off-site
+store are involved.
+
+**Measured on the rehearsal machine** (#460; rehearsal figures, not the Production host's): the demo
+dataset with 201 synthetic pictures of about 5 MB each, a media volume of 1,005,087,179 bytes. Three
+whole runs: by hand 53.7 s, by the unit 44.0 s, and started by the timer with nobody logged in
+42.7 s, from the stop to the application healthy again. The stop took under a second, the take
+about 15 s, the check about 4 s, and the start about 23–34 s, most of the downtime. Each set held
+about 1,005,672,750 bytes: a `database.dump` of 389,568 bytes and a `media.tar` of 1,005,230,080.
+Seven such sets keep about 7 GB in `~/recovery-sets`.
+
+### 7.10 The recovery drill (T028) and the restore rehearsal every six months
+
+T028 is Feature 001's recovery drill (`specs/001-platform-foundation/tasks.md` T028): on the
+Production host, on the validation state, after T022 and before any real content (#469), with its
+evidence in `specs/001-platform-foundation/evidence/T028-us3-recovery.md`. The same procedure, on
+the real content, is the restore rehearsal the Production host repeats at least every six months
+(spec #450 "Recovery Sets, every night"; `production-host-contract.md` item 3), in an announced
+window and each time on the Operator's approval (Product Owner, #461 comment 7217954182 item 3).
+It takes a fresh set first, so nothing written before the window is lost, and that set stays on
+the host as the way back if the drill fails. It restores the set brought back from the off-site
+copy, so that copy is proven, not assumed (spec #450, user story 21). The rehearsal machine ran it
+first (#461); its record is [`docs/evidence/461-t028-rehearsal.md`](../evidence/461-t028-rehearsal.md),
+which writes no T028 evidence.
+
+**Before the window.**
+
+1. The Operator's approval for this drill: it removes both of the host's volumes.
+2. The window is announced: the site does not answer from the first step to the last (on the
+   rehearsal machine, see "Measured" below). It ends well before 03:00 Asia/Bangkok: the nightly
+   run refuses while the application is stopped and reports the night as refused (§7.9).
+3. The runtime-secret recovery copy is available (`runtime-secret-recovery.md` §8.1, stage A), and
+   the host's backup can take a set off the host on demand and bring it back (contract item 3). On
+   the Production host both the backup and T028 wait for the data-governance approval (§7.9 "Off
+   the host").
+4. The checkout of §7.9 step 1 is at the Release record's `deploymentConfigCommit`: the drill runs
+   its `scripts/recovery-set.ts` and `scripts/host/provision-stores.sh`.
+
+**The drill**, as the Deployment account from `~/songhealth-checkout` unless a step names root, each
+step noting its UTC time (`date -u +%FT%TZ`):
+
+1. **What the set must hold.** For T028, the validation tagline and picture, read back as §7.8
+   reads them; for a six-monthly rehearsal, nothing beyond the set's own manifest.
+2. **A Recovery Set, the application stopped.** The nightly run by hand, which stops the
+   application, takes the set, checks it, starts the application and publishes the set where the
+   host's backup takes it (§7.9; a set taken by §7.6 alone stays outside that folder). Then stop
+   the application at once. The run starts it again after the set, so what is written between
+   that start and this stop is not in the set: the announced window (item 2 above) already holds,
+   and on the rehearsal machine the gap was 23 s at most (the run's start at 12:36:58, the stop at
+   12:37:21, #461):
+
+   ```bash
+   systemctl --user start songhealth-recovery-set.service
+   cat ~/.local/state/songhealth/nightly-recovery-set.json   # result "ok", complete true, its set
+   systemctl --user stop songhealth-app.service
+   ```
+3. **Off the host.** The Operator runs the host's backup by hand (contract item 3, "Recovery"); its
+   status file names the set as `newestSet`. On the rehearsal machine:
+   `sudo bash /usr/local/sbin/songhealth-stand-in.sh backup-run`, which prints `took <set>`.
+4. **The stores gone.** Both units stopped, both volumes removed; the time of `podman volume ls`
+   without them is when the stores are gone:
+
+   ```bash
+   systemctl --user stop songhealth-app.service songhealth-db.service
+   podman volume rm songhealth-db-data songhealth-media
+   podman volume ls; date -u +%FT%TZ
+   ```
+5. **The set brought back** from the off-site copy into a folder the account owns, mode 0700,
+   outside both volumes: a root step of the Operator's (contract item 3). On the rehearsal
+   machine, from the stand-in's Restic repository, whose snapshot of the set is tagged
+   `set=<set>`. The rehearsal ran these lines as root, as one script under `set -euo pipefail`
+   (`sudo bash -s <set>`), which also refused when no single snapshot carried the tag, when the
+   restored folder lacked the set and when the set was already fetched:
+
+   ```bash
+   export RESTIC_REPOSITORY=/root/songhealth-backup-stand-in/repo
+   export RESTIC_PASSWORD_FILE=/root/songhealth-backup-stand-in/password
+   export RESTIC_CACHE_DIR=/root/songhealth-backup-stand-in/cache
+   name=<set>
+   snap=$(restic snapshots --json --tag "set=$name" | jq -r 'if length == 1 then .[0].short_id else empty end')
+   target=$(mktemp -d /root/t028-fetch.XXXXXX)
+   restic restore "$snap" --target "$target"
+   install -d -m 0700 -o songhealth -g songhealth /home/songhealth/recovery-fetched
+   mv "$target/$name" "/home/songhealth/recovery-fetched/$name"
+   rmdir "$target"
+   chown -R songhealth:songhealth "/home/songhealth/recovery-fetched/$name"
+   chmod 0700 "/home/songhealth/recovery-fetched/$name"
+   chmod 0600 "/home/songhealth/recovery-fetched/$name"/*
+   ```
+
+   Then the account compares each file's SHA-256 with the set's on the host (`sha256sum` of both
+   folders' three files; the record's transcript part `run-4-fetch`).
+6. **The stores recreated and provisioned**: `bash scripts/host/provision-stores.sh`, which creates
+   both volumes, runs Phase A, makes the application role and marks the media store (§5.1–§5.3),
+   and leaves the database running. T028's "let Quadlet recreate them" is done through it: it
+   refuses a media volume that already exists, so a store is never marked twice, and Quadlet's
+   `.volume` units carry no option beyond `VolumeName=`, so the volumes are the ones Quadlet would
+   make (Product Owner, #461 comment 7218322292 item 6).
+7. **The runtime secrets recovered** by `runtime-secret-recovery.md`: stage A (§8.1), then §6.2
+   steps 1 to 4 (staged, K1 and K2 and the bootstrap credential's single line checked before
+   anything is replaced, the three Podman secrets replaced, `PGPASSWORD` written back). Step 5
+   runs in T028's order: the database is still empty here, and an application started on it would
+   run its migrations there and open EmDash's setup to whoever reaches the site, so the database
+   starts alone, its new container mounting the replaced secret, and the bootstrap credential's
+   probe (§8.3.4) runs against it (Product Owner, #461 comment 7218322292 item 5):
+
+   ```bash
+   systemctl --user stop songhealth-app.service songhealth-db.service
+   systemctl --user start songhealth-db.service
+   ```
+8. **The restore** of the set brought back, which asks for "yes" twice (§7.6); its last line is
+   `PASS: restored the production runtime from <folder>, and the integrity check passed: …`, and a
+   difference would name its table or file:
+
+   ```bash
+   node scripts/recovery-set.ts restore production ~/recovery-fetched/<set>
+   ```
+9. **The application started and ready.** `systemctl --user start songhealth-app.service`
+   returns once the application is healthy (§6.2); the time of the readiness answer below is
+   "ready". The rest of stage C (`runtime-secret-recovery.md` §8.3) reads the restored state: the
+   gates' S1–S6 in the unit's journal, K3 for the encryption key, readiness, then §6.2 step 7
+   removes the staging files.
+
+   ```bash
+   podman exec systemd-songhealth-app node scripts/verify-readiness.mjs; date -u +%FT%TZ
+   ```
+10. **The Administrators sign in** with the passkeys they had, each in their own browser.
+11. **The record**: the set's totals and the three files' SHA-256, the pg_dump, server and EmDash
+    versions, the admission, the restore's result and zero differences, the secrets' result per
+    entry with no value (`runtime-secret-recovery.md` §10), and the time from "stores gone" to
+    "ready" against the target of one hour on the same host (spec #450). Then remove
+    `~/recovery-fetched/<set>`: the set stays on the host and off it.
+
+**After T028 only**, the validation content goes; on the Production host in #469, right after the
+drill (Product Owner, #461 comment 7219369742). The tagline takes a value without the validation
+state: on the Production host the site's real tagline (spec #450: "…T028; the real tagline set and
+the validation picture removed"), on the rehearsal machine `""`, its value before #459 (Product
+Owner, #461 comment 7217954182 item 4). EmDash's settings take a string, so the API can empty the
+tagline but not unset it (`src/api/schemas/settings.ts`). The picture is deleted by its media id,
+which the T022 record names from its upload (#459's: `01M8DZSZFGZ5AJA48G71QDRD9A`), once a read of
+that item shows the picture's key as its `storageKey`; the delete answers
+`{"deleted":true,"storageDeleted":true}`, and the item and its file then answer 404. One token does
+it, made and revoked as §7.8's tokens are, with "Settings Read", "Settings Manage", "Media Read"
+and "Media Write"; once revoked, its read answers 401. The rehearsal sent these requests from the
+workstation through `scripts/rehearsal/vm.sh tunnel`, with a script kept outside the repository
+whose output is the record's transcript part `run-10-remove`. The `curl` form below follows §7.8's
+and is untried for these requests: #469 tries it.
+
+```bash
+auth() { printf 'Authorization: Bearer %s\n' "$(cat ~/.config/songhealth-t028/removal-token)"; }
+curl -sS -H @<(auth) http://127.0.0.1:4321/_emdash/api/media/<id>   # its storageKey is <key>
+curl -sS -H @<(auth) -H 'Content-Type: application/json' -X POST \
+  --data '{"tagline":"<the real tagline>"}' http://127.0.0.1:4321/_emdash/api/settings
+curl -sS -H @<(auth) -X DELETE http://127.0.0.1:4321/_emdash/api/media/<id>
+```
+
+The next Recovery Set is then checked: on the Production host the night's, with no extra stop,
+and #469 closes after that night (#461 comment 7219369742); on the rehearsal machine a run of the
+nightly set by hand (#461 comment 7217954182 item 4):
+
+```bash
+node scripts/validation-content.ts ~/recovery-sets/<that set> /_emdash/api/media/file/<key>
+```
+
+It searches every row of the set's database for the validation tagline and the picture's key,
+and its media files for the picture's SHA-256 and key, naming each finding's table or file and
+never a row's content; it exits 0 with `PASS: no validation content and no validation media
+remain …`, 1 when some remains, and 2 when it could not read the set; when pg_restore fails, it
+prints only the path of a new owner-only file under the temporary folder that holds pg_restore's
+own text (CODING_STANDARDS "Exposure") (Product Owner, #461 comment
+7217954182 item 4).
+
+**Measured on the rehearsal machine** (#461; a rehearsal measurement, not the Production host's):
+the demo dataset and 247 media files of about 1 GB. **108 s from "stores gone" to "ready"**,
+against the target of one hour on the same host: the set brought back 23 s, provisioning 14 s, the
+secrets 8 s, the restore with its check 15 s, the start to ready 23 s, and the pauses between
+commands sent over SSH. The site did not answer for 10 min 10 s from the stop after the set to
+"ready", 8 min 22 s of it before the stores were removed (the stand-in's upload and the wait for
+the approval), after the nightly run's own stop of 48.9 s. The integrity check found zero
+differences, and both Administrators signed in with the passkeys they had: the virtual one, and
+the Product Owner's Windows Hello passkey from their Windows computer.
+
+### 7.11 Songhealth's watch (Feature 016)
+
+Every 5 minutes the Deployment account's user manager, which lingers (§4.6), starts
+`songhealth-watch.service` from `songhealth-watch.timer` ([`deploy/systemd/`](../../deploy/systemd/)),
+with nobody logged in and the workstation off. The service runs
+[`scripts/watch.ts`](../../scripts/watch.ts) from the checkout of §7.9, whose rules are in its
+planning module, `scripts/watch/plan.ts` (#462). It watches only what is Songhealth's own and sends
+each message through the host's alert command (`production-host-contract.md` items 4 and 5). No
+monitoring stack is added: one Node script, a timer and the host's command (`10` §17). The timer
+fires at minute 3, 8, 13 and so on, so no check starts with the nightly run at 03:00.
+
+**What it checks** at each check, and when each fails, with the Product Owner's figures (#462
+comment 7221708960, item 3). A message names each check as the first column does.
+
+| Check | Fails when | Read from |
+|---|---|---|
+| the application's service, the database's service | the unit is `failed`. The database's planned stop, which ends `failed` on Ubuntu (§4.7, #459), is not a failure: the user manager's journal shows that result came during a stop job | `systemctl --user show`; `journalctl --user USER_UNIT=…` when a unit is `failed` |
+| the application's restarts, the database's restarts | the user manager scheduled 3 or more restarts of the unit within the last 30 minutes; fewer go into the weekly report | the user manager's "Scheduled restart job" lines in `journalctl --user USER_UNIT=…` (systemd's catalog `MESSAGE_ID=5eb03494b6584870a536b337290809b3`), from 30 minutes back or the last check, whichever is earlier |
+| the application's readiness | it is running and its container is not `healthy` (the health check reads the database and the media store, §8); its start is still going 10 minutes after it began; or it is not running. Not judged while the nightly run has it stopped | the unit; `podman container inspect` |
+| the database container's health | it is running and its container is not `healthy` | the same |
+| the site through the proxy | one request to `https://songhealth.moph.go.th/` at the machine's own loopback, through the host's Caddy, gets no answer, an answer other than 200, or the proxy's 503 notice while the application reports ready. The notice while the application is down is expected (§10) | the request, with User-Agent `songhealth-watch` |
+| Songhealth's access log | the host names no `SONGHEALTH_ACCESS_LOG`, the file is missing or unreadable, or it holds no line of the watch's own request after the site answered it | the file, from where the last check stopped |
+| HTTP 5xx answers | 5 or more answers 5xx since the last check. The proxy's notice (503 with `Retry-After: 300` and no `Via`) is not counted; EmDash's own 503 is | the access log's JSON lines |
+| the application's errors | 5 or more lines of priority `err` from the application's container since the last check, once its start has ended: the start's own lines (npm's notices, the startup gate's verdicts) are not counted | `journalctl --user -u songhealth-app.service`, from the last check's cursor |
+| the night's Recovery Set | the night's result says it failed or was refused and its own message was refused or could not be sent; its result is missing or unreadable; or no result of the 03:00 run exists at 04:00 Asia/Bangkok | `~/.local/state/songhealth/nightly-recovery-set.json` (§7.9) |
+| the copy off the host | the backup's status is unreadable, says `"failed"`, is older than 26 hours, or its `newestSet` is older than the newest set in `~/recovery-sets` that was published more than 30 minutes before the status's time. Not judged where the host names no `SONGHEALTH_BACKUP_STATUS` | the status file (contract item 3); `~/recovery-sets` |
+
+**When a message goes out.** One failure, one message: a check that starts failing, or fails in a
+new way, is announced once, and nothing more is sent while it stays as it was; when it passes again
+one "ok again" message goes out. A check not judged at a check keeps what was said of it. A night
+whose own message the command accepted is not announced again (the night's result records
+`alerted`, §7.9). A message the command refuses, or one that cannot go out because the host names no
+command, is written to the journal and tried again at the next check. A message names each check,
+its state and why, and points at this section; it carries counts and states only, never a line of
+a log, an address or a tool's own error text, which stay in the journal. Planned work has no pause:
+T022, a restore or a Release's update sends its alerts and its "ok again" like any other failure.
+
+**The weekly health report** goes out through the same command on Monday at 08:00 Asia/Bangkok, or
+at the first check after it when the machine was off. It lists every check and its state at that
+check, then the week's counts: checks, messages sent and refused, failures announced and passed
+again, restarts by systemd, the application's error lines, requests through the proxy (the
+watch's own among them), 5xx answers and the proxy's notices, and the Recovery Sets kept that week.
+No other message in a week means no check failed; the report shows that the watch and the alert
+command still work.
+
+**What the host watches instead:** CPU, memory, disk, the certificate's expiry, Caddy itself and
+the email's sending (contract item 4). The weekly report says so.
+
+**`10` §17's minimum list, and what watches each item** (#462, AC9):
+
+| `10` §17 item | What watches it |
+|---|---|
+| application/container health, restart and start failures | the application's service, restarts and readiness (a container not `healthy`, a start beyond 10 minutes); the database's service, restarts and container health |
+| Quadlet/systemd unit failures | each service `failed`, the database's planned stop excepted, and restart loops; an application that is not running at all fails its readiness, and a database that is not running fails the application's readiness, whose health check reads it (the database container's health is judged only while it runs) |
+| database/storage failures | the database's service, restarts and container health; the application's readiness, whose health check reads the database and the media store; the night's Recovery Set and the copy off the host. The disk is the host's |
+| scheduled publishing problems | the application's errors: on Node, EmDash's scheduler sweeps at least once a minute and writes an error line for each failed sweep (`docs/agents/emdash-1.1.0.md` "Scheduled publishing"), so a sweep that keeps failing reaches 5 in one check |
+| migration failures | at a start, the startup gate fails (§6.2), so the application's service fails, restarts or never becomes ready; at a request, EmDash answers its own 503 with an error line, counted in HTTP 5xx answers and the application's errors |
+| public rendering/search errors | HTTP 5xx answers in the access log, the application's errors, and the site through the proxy |
+
+**Installing it**, once, as the account, after §7.9's checkout and host configuration:
+
+1. The host's `~/.config/songhealth/host.env` names the access log as well,
+   `SONGHEALTH_ACCESS_LOG=/absolute/path` (contract items 3 and 5).
+2. The units, then the timer:
+
+   ```bash
+   cp ~/songhealth-checkout/deploy/systemd/songhealth-watch.{service,timer} ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now songhealth-watch.timer
+   systemctl --user list-timers songhealth-watch.timer    # NEXT within 5 minutes
+   ```
+
+**Reading it**, as the account:
+
+- `journalctl --user -u songhealth-watch.service -t node -o short-iso`: one line a check,
+  `watch: checked: <n> ok, <n> failing (…), <n> not judged (…); message …`, each message sent or
+  refused with its subject, and what a tool that failed said.
+- `~/.local/state/songhealth/watch.json`: what stands announced and since when, the week's counts so
+  far and where the next check reads the journal and the access log from. Removing it starts the
+  watch again from its next check, which announces again whatever is failing then.
+- `systemctl --user start songhealth-watch.service` runs one check now and returns when it ends.
+  The weekly report by hand, as a drill, runs the command itself from the checkout between two of
+  the timer's checks: `cd ~/songhealth-checkout && ~/.local/bin/node scripts/watch.ts --report`.
+- The script exits 0 when every message due went out, 1 when one was refused or could not be sent
+  (the command did not start, failed, or broke its input pipe), 2 on a wrong
+  command line, and 3 when the check could not write its state or could not finish, when the next
+  check announces again what this one sent; the unit is `failed` after a check that exited 1 or 3.
+
+**On the rehearsal machine** (#462), the host's side is the stand-in's
+(`scripts/rehearsal/stand-in.sh`): `alert` installs `songhealth-alert`, which hands each message to
+Postfix's `sendmail`, which relays it with a login only root can read to a mail sink on the
+machine's loopback that requires that login and keeps each message (`mail-list`, `mail-show`);
+`host-env` names the access log and gives the watch's unit the Internal Test CA, which the
+Production host's certificate does not need (a run of `scripts/watch.ts` by hand there sets
+`NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` itself); the Caddyfile defines
+`songhealth_log`. Nothing leaves the machine.
+
+### 7.12 Updating to a Release, and rolling it back (Feature 016)
+
+An update replaces the Release that runs on the host with a later one, in the order of a Release
+(spec #450 "Releases"). A rollback goes back once, to the Release the update replaced: with its
+image alone, or with the Recovery Set the update took first restored as well. Both run on the host
+as the Deployment account through [`scripts/deployment.ts`](../../scripts/deployment.ts), whose
+rules are in its planning module, `scripts/deployment/plan.ts` (#463). Neither needs Claude Code:
+a person in a terminal on the host runs every step below. **Each update and each rollback needs
+the Operator's approval**, given for that version before its archive moves (spec #450, step 5) and
+typed as `yes` once the command has shown what it will do. A version, a cut or a pin is not that
+approval (§7.7).
+
+**Run on the rehearsal machine** (#463, 2026-11-29): five updates (1.0.0-rc.2 over rc.1, then
+rc.3 over rc.2 four times), three rollbacks (one of them with data), and five drills. Each drill
+ended with exit 1, and the unit, the checkout and the record as before. The record is
+[`docs/evidence/463-update-rollback-rehearsal.md`](../evidence/463-update-rollback-rehearsal.md).
+Two rules below are newer than that run: the plan's list of the units the install will copy, and
+the refusal while the application is not running. node:test holds them. Untried on a host: no
+ticket yet runs an update after #463.
+
+**When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
+start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
+neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
+update takes by hand (about a minute on the rehearsal machine, §7.9), and from the update's stop
+until its start ends (§4.7 measures the start). The proxy shows its notice meanwhile (§10), and
+the watch announces the application's readiness failing and then "ok again" only when one of its
+five-minute checks falls between the stop and the start. Its readiness is not judged during the
+set, and it counts as starting during the start (§7.11). On the rehearsal machine, that gap lasted
+0.7 to 1.7 s for an update or a rollback of the image alone. For the rollback with data, whose
+restore runs in it, it lasted 41.6 s. No check fell in one (#463's record, parts `stop-to-start`
+and `watch-journal`). Announce the window first.
+
+**Before an update.**
+
+1. The Release is cut and pinned, and its `record.json` names its `deploymentConfigCommit` (§7.7).
+2. The Operator approves the deployment of that version.
+3. The Release's folder (`record.json`, the archive and its `.sha256`) goes to the host's
+   `~/releases/<version>/`. A bundle of the branch that holds the pin commit goes with it, into the
+   account's home. Both are copied from the workstation, by `scp` as the account or by the
+   Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
+   `~/.local/share/songhealth/releases`):
+
+   ```bash
+   git bundle create songhealth-<version>.bundle <branch>
+   ssh <account>@<host> 'mkdir -p -m 0700 ~/releases'
+   scp -r <releases>/<version> <account>@<host>:releases/
+   scp songhealth-<version>.bundle <account>@<host>:
+   ```
+
+   On the rehearsal machine, `<account>@<host>` is `songhealth@127.0.0.1` through the forward of
+   `scripts/rehearsal/vm.sh`, with its key and its known hosts. Add
+   `-i ~/.local/state/songhealth-rehearsal/deploy-key -o UserKnownHostsFile=~/.local/share/songhealth/rehearsal-vm/known_hosts`
+   to each command, with `-p 2222` for `ssh` and `-P 2222` for `scp` (#463).
+4. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
+   the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
+   the command runs from, moved to the record's commit. It is a checkout of its own because a
+   rollback can take `~/songhealth-checkout` back to a commit that has no `scripts/deployment.ts`,
+   as the rehearsal machine's first checkout had none (#463).
+
+   ```bash
+   bundle=~/songhealth-<version>.bundle
+   git -C ~/songhealth-checkout fetch "$bundle" <branch>        # the command moves it
+   git clone --no-checkout "$bundle" ~/songhealth-deployment    # the first time
+   git -C ~/songhealth-deployment fetch "$bundle" <branch>      # later
+   git -C ~/songhealth-deployment checkout --detach <deploymentConfigCommit>
+   ```
+
+   `<deploymentConfigCommit>` is the record's
+   (`grep deploymentConfigCommit ~/releases/<version>/record.json`). The first clone prints git's
+   hint on the default branch's name, which the detached checkout makes moot.
+
+**The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
+`~/.local/bin/node`, §4.7 step 2):
+
+```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd ~/songhealth-deployment
+~/.local/bin/node scripts/deployment.ts update ~/releases/<version>
+```
+
+On the rehearsal machine, put `NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` before
+`~/.local/bin/node`. The request through the proxy then trusts the Internal Test CA, as the
+watch's does there (§7.11).
+
+**Before it asks**, it refuses, with exit 1 and nothing changed:
+- a record that fails its own checks (`release.ts`'s), or one that names no
+  `deploymentConfigCommit`;
+- a folder without the archive or its `.sha256`;
+- an installed unit that already pins the version, or whose pin cannot be read;
+- a commit whose application unit does not pin the record's image;
+- a `~/songhealth-checkout` with uncommitted changes, or without the commit;
+- the night's run running, or less than 30 minutes away (asked again once the `yes` is typed);
+- the application not running: the update's first step that changes anything is a Recovery Set,
+  which the night's run takes of a running application only (§7.9). Start it, or roll back when
+  its start fails ("When a start fails" below);
+- a last update or rollback that did not end well (finish it with a rollback first), or a record of
+  the deployment it cannot read.
+
+Then it shows:
+- what runs now and what will run, each by its image and the checkout's commit;
+- each unit the install will copy, whose installed copy differs from the target commit's, and each
+  timer's unit that stays uninstalled;
+- the site file, when it changes between the two commits;
+- each image it will remove afterwards;
+- the stop.
+
+Then it asks `deploy <version> over <version>? [type yes]`. Any other answer stops it, with
+nothing changed.
+
+**Its steps.** Each one prints `deployment: <step>: <UTC time>`, and a failed one ends the run:
+
+1. **checksum:** compares the archive's SHA-256 and size with the record, and its `.sha256` file
+   (in `sha256sum -c` form) with the record. A copy that differs is refused.
+2. **load:** `podman load --input <archive>`, then compares the image's digest with the record's.
+   An image whose digest is not the record's is refused. The loaded image is left for the
+   Operator to look at, and its removal is named.
+3. **set:** asks the night again, since the checksum and the load take minutes. Then it runs the
+   night's run by hand (`systemctl --user start songhealth-recovery-set.service`, §7.9), which
+   takes the Recovery Set before the update. It refuses when that run is refused or
+   fails, leaves no result newer than the update's start, leaves a set without its three files,
+   or took its set while the unit pinned another image. The update's record is written here, and
+   from here the rollback is the way back.
+4. **stop:** `systemctl --user stop songhealth-app.service`.
+5. **checkout:** moves `~/songhealth-checkout` to the record's `deploymentConfigCommit`.
+6. **install:** copies each Quadlet unit that differs from the checkout's (§4.1). It does the same
+   for the timers' units already installed (§7.9, §7.11). When it copied any, it runs
+   `systemctl --user daemon-reload`. Then it checks that the installed application unit pins the
+   record's image. A timer's unit that is not installed stays so, since installing it is its own
+   section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
+   file is root's: a change to it is named in the plan, and the Operator installs it as root
+   (§4.7 step 1). Untried: 1.0.0-rc.2 and rc.3 change no site file (#463), and no ticket yet
+   tries it.
+7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
+   is healthy (§6.2). The unit's journal since that start must hold the startup gate's
+   `T013 startup acceptance gate: PASS`. Its S3 line,
+   `migration state before apply: applied=… pending=… unknown=…`, gives the migrations the start
+   applied (its `pending` count), and the update records them for a rollback.
+8. **ready:** `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
+   `ready`.
+9. **site:** sends one request to `https://songhealth.moph.go.th/` at the host's loopback, through
+   the proxy, as the watch's (§7.11), with User-Agent `songhealth-deployment`. It must answer 200,
+   and not the proxy's notice.
+10. **images:** removes every application image but the new one and the one it replaced, each by
+    its digest (`podman rmi localhost/songhealth-app@sha256:…`) and never by a prune. A removal
+    that fails is named, and the others go on. Then it prints the size of each image kept, and of
+    all images as `podman system df` counts them. It
+    lists the images by the application's name, which holds tagged images only. An image that
+    lost its tag to another is not listed, and stays (#463 probe 4, Podman 5.7.0).
+    `podman images --format json` lists it, with its `Digest`, and it is removed by that digest
+    by hand.
+
+An error that a step throws fails that step, and it is named by its code and frames.
+
+It exits:
+- 0 when done;
+- 1 when it was refused, not approved, or failed before the stop, so nothing that runs changed;
+- 2 on a wrong command line;
+- 3 when it failed after the stop, so the runtime may be partial, and the rollback is the way back;
+  and 3 as well when its record could not be written at the end, which then still says `started`;
+  the lines above it say how the run ended;
+- 4 when the new Release runs and answers, but the images step failed. The record says `done`,
+  and an older image that stays is removed by its digest by hand.
+
+**Its record**, `~/.local/state/songhealth/deployment.json`, holds:
+- the last action, `update` or `rollback`, its UTC time and its status (`started`, `done` or
+  `failed`);
+- the Release that is current and the previous one, each by version, image and checkout commit;
+- the set taken before the update;
+- the migrations the update's start applied.
+
+**The rollback**, as the account, from the same checkout, with `NODE_EXTRA_CA_CERTS` before
+`~/.local/bin/node` on the rehearsal machine as above:
+
+```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd ~/songhealth-deployment
+~/.local/bin/node scripts/deployment.ts rollback             # the previous image alone
+~/.local/bin/node scripts/deployment.ts rollback --restore   # and the update's set restored
+```
+
+- **The image alone** when the update's start applied no migration. The data stays as it is, with
+  everything written since the update.
+- **With data** when the start applied a migration, or its count was not read. The previous
+  image's startup gate refuses a database that holds a migration its build does not know (§6.2,
+  S3), so the image alone is refused, and the refusal names `--restore` (Product Owner, #463
+  comment 7252236864, decision 2; a count that was not read, comment 7253262881). The restore
+  loses everything written since the set was taken, just before
+  the update. That is a restore that can lose data, and it needs the Operator's approval each
+  time (spec #450).
+
+Before it asks, it refuses, with exit 1 and nothing changed:
+- no record of a deployment, or one it cannot read;
+- a record with no Release to go back to (a rollback goes back once);
+- an installed unit that pins neither image the record names, which means it was changed by hand;
+- a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3);
+- a checkout with uncommitted changes, or without the previous commit;
+- the night's run running, or less than 30 minutes away;
+- the image alone after a migration;
+- with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
+  are kept, so the update's set is gone seven nights later), or the set was taken under another
+  image.
+
+Before it asks, it shows:
+- what runs now and what will run;
+- the set it restores, when it is given `--restore`;
+- each unit the install will copy, whose installed copy differs from the target commit's, and each
+  timer's unit that stays uninstalled;
+- the site file, when it changes between the two commits;
+- the stop.
+
+Its steps are approve, stop, checkout (back to the commit the update moved it from), install,
+start, ready and site. With data, the restore comes between the install and the start:
+`recovery-set.ts restore production ~/recovery-sets/<set>` (§7.6), run from that checkout. It
+admits the set only while the installed unit pins the image the set was taken with. It asks its own
+two `yes`, and it ends with the integrity check.
+
+The rollback records its start as `started` once the `yes` is typed, before anything changes. One that ends well makes the previous Release
+current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
+again, alone or with data. An update is refused until a rollback ends well. The rollback removes
+no image: the next update removes the older one. A unit that the later Release added and the
+earlier one lacks stays installed. Untried: rc.2 and rc.3 add no unit (#463), and no ticket yet
+tries it.
+
+**When a start fails**, the way back is the rollback. A start that fails part-way can leave the
+rootless network's leftovers behind: a reference count on its namespace, and a `pasta` process
+still running (#456). The next start may meet them, and a reboot of the host clears them.
+
+**When the lifecycle harness must run again.** "The T016 harness runs again whenever a change
+touches what its lifecycle, persistence or recovery criteria cover, whatever the changed files are
+called" (spec #450 "Releases"). What it covers are the stages of
+[`tests/operations/verify-foundation.sh`](../../tests/operations/verify-foundation.sh):
+- the Quadlet units, and the containers, network and volumes they resolve to;
+- the application unit's startup gate and readiness;
+- the private network, and the database port left unpublished;
+- the volumes' mounts;
+- the start, stop, restart and recreation of both units, with the data kept;
+- the refusal when the media volume is missing.
+
+The image's own code can change what these stages cover, as a graceful stop (#67) or an
+upgrade of EmDash does. So **every Release runs it again**, except a Release that changes only
+what the site shows (Product Owner, #463 comment 7252743546):
+- the pages, components, layouts and styles (`src/pages`, `src/components`, `src/layouts`,
+  `src/styles`);
+- their static files (`src/assets`);
+- the seed content (`seed/`).
+
+Any other change runs it again, whatever its file is called. Examples:
+- the dependencies (EmDash, Astro, the PostgreSQL driver);
+- `deploy/Containerfile`;
+- the startup gate (`tests/operations/verify-startup.sh`) and readiness
+  (`scripts/verify-readiness.mjs`);
+- the stop path;
+- `deploy/quadlet/`;
+- the database image's pin;
+- the media store's guard (§5.3, §6.1);
+- the host's Podman, systemd or kernel, which is no Release, but the same rule holds.
+
+It runs on the rehearsal machine before production (Product Owner, #463 comment 7252463337). The
+Release is first deployed there by this section. Then the harness runs there on its validation
+state (§7.8) and passes. Only then is the Release deployed on the Production host. A run there is
+a rehearsal, and writes no T022 evidence. The rehearsal machine is kept after Feature 016, shut
+down when not in use (Product Owner, #464 comment 7264314652).
 
 ## 8. Readiness interpretation
 
@@ -899,7 +1905,9 @@ this deployment: readiness is private (§8.2) by Product decision.
 
 The deployment publishes the application on `127.0.0.1:4321` and nothing else; everything beyond
 that is the **external HTTPS/reverse-proxy boundary**, which Feature 001 explicitly does not
-select a product for. The proxy's responsibilities at this boundary:
+select a product for. Feature 016 places Caddy there, at the host's level, with Songhealth's own
+site configuration (`10` §3.1 item 8; [`production-host-contract.md`](production-host-contract.md)
+item 1). The proxy's responsibilities at this boundary:
 
 - terminate **HTTPS** on the public origin and forward to the application's loopback publication
   (`127.0.0.1:4321`) on the same host;
@@ -908,6 +1916,62 @@ select a product for. The proxy's responsibilities at this boundary:
   database and all operational surfaces are private);
 - serve the public origin that `EMDASH_SITE_URL` must exactly equal (absolute HTTPS origin,
   matching the proxy boundary).
+
+Songhealth's site configuration, [`deploy/caddy/songhealth.caddy`](../../deploy/caddy/songhealth.caddy),
+closes #218's two findings (#458; rehearsal evidence on #218, and the Production host's record is
+#466's):
+
+- **The name.** The site answers `songhealth.moph.go.th` alone and passes that name to the
+  application as a fixed `Host`, so a server-side request is never built from a name a client sent.
+  The host closes every other name (`production-host-contract.md` item 1).
+- **`/_image`.** Production pages never ask for a rendition (ADR 0003), and the endpoint would make
+  one at any size a request names, or fetch what the request points at. The proxy refuses it with
+  403, in every spelling Astro routes to it. The one exception is a thumbnail the Admin asks for,
+  whose `href` is one of the site's own media files: it is redirected to that original file, so no
+  rendition is made and every Admin thumbnail shows the original (Product Owner, #458 comment
+  7209607314). The gallery picker's selection tray has no fallback of its own, and showed broken
+  thumbnails under a plain refusal.
+- **The request body.** At most 51 MiB: the Admin's largest upload, 50 MiB (EmDash 1.1.0's default
+  `maxUploadSize`, which `astro.config.mjs` keeps), with 1 MiB for a multipart form's framing. A
+  larger body is refused with 413 and EmDash's own error shape, code `REQUEST_BODY_TOO_LARGE`,
+  before it reaches the application. Under the limit, EmDash's own limits answer.
+- **The order.** The private-network snippet runs first, so a source outside the allowed network
+  gets no answer of any kind, a redirect or a 413 included.
+- **The notice.** While the application is stopped for the night's Recovery Set (§7.9),
+  `reverse_proxy` cannot connect and raises a 502 error; the site answers it with one static Thai
+  notice (`handle_errors 502`), HTTP 503, `Retry-After: 300` and `Cache-Control: no-store`, at
+  every address that reaches the application. The notice needs nothing the stopped application
+  serves. A response the application writes, a 502 included, never reaches the error routes
+  (Caddy's `handle_errors` documentation; the rehearsal machine's `stack-check --stopped` read the
+  notice on Caddy 2.11.9, #460);
+  `/_image` keeps its 403 and its redirect, and a source outside still gets no answer (Product
+  Owner, #460 comment 7214747287). No maintenance mode or switch is added: the notice answers
+  whenever the application does not, a failed start included.
+
+The deployed-stack check reads all of it from outside, through the proxy at the site's real name,
+on the rehearsal machine and on the Production host alike:
+
+```bash
+node scripts/stack-check.ts --inside <address on the private network> \
+  --outside <address a source outside it reaches> [--ca <the authority's certificate, when not public>] \
+  [--other-site <another system's site on the same proxy>] [--stopped]
+```
+
+It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
+any check fails. Its outside checks (P1–P3) read the access before the cutover (spec #450): once
+the host lets every source reach the site, they no longer apply. The `Host` the application
+receives cannot be read from outside, since no page repeats it; the check reads that every other
+name is closed (H1, H2) and that the site's name in another spelling still reaches the site (H3),
+and the rehearsal machine's loopback showed the fixed name on every request that reached the
+application (#458). On the rehearsal machine `--outside` is the workstation's loopback forward
+(`scripts/rehearsal/vm.sh`), `--ca` the Internal Test CA's certificate and `--other-site` the
+stand-in's `other-system.invalid`; `scripts/rehearsal/vm.sh stack-check [option...]` passes the
+first two with the machine's tailnet address as `--inside`, read there and never printed. With `--stopped`, run while the application is stopped, it
+reads the notice instead (N1–N6: the homepage, a public list, the Admin's sign-in page, an API
+address, a media file and an upload) with `/_image`'s refusal and redirect (I1, R1) and the
+outside's refusal (P1). The pictures themselves, in the Admin and on the public pages
+at phone and desktop widths, are read by `scripts/rehearsal-pictures.ts` on the rehearsal machine
+only.
 
 Native Admin and passkey availability: the CMS administration capability is the native EmDash
 Admin at `/_emdash/admin/` on the same application — no separate admin surface is deployed. The
@@ -920,7 +1984,9 @@ signal.
 No monitoring product is selected or required by this baseline: the observable operational
 surface is user systemd and the containers themselves — unit state and results, the journal
 (startup-gate verdicts, refusal diagnostics), container health, and the on-demand readiness
-helper (§8). Selecting a monitoring stack remains a later, separately authorized decision.
+helper (§8). Feature 016 adds no monitoring stack: Songhealth's own watch reads these and
+reports through the host's alert command, and the host watches the machine (`10` §17;
+[`production-host-contract.md`](production-host-contract.md) items 4 and 5).
 
 ## 11. Runtime evidence status and deferred work
 
@@ -930,13 +1996,15 @@ What remains **pending runtime evidence**, under the separately authorized T022 
 production-capable verification host: executing the T016 harness — startup gates, private-network
 access, no published PostgreSQL port, expected volume attachments, three lifecycle cycles,
 missing-attachment not-ready behavior, and exact `tagline`/media persistence-integrity
-comparison. Every runtime-shaped claim in this document (host `stat` behavior, rootless
-port-forwarding behavior, actual startup durations vs the §6.3 ceiling, isolation probes) is
-as-built design recorded in the units, not yet runtime-proven on the production host; T022
+comparison. The harness has run through once on the Ubuntu rehearsal machine (#459, §7.8): a
+rehearsal, which writes no T022 evidence. Every runtime-shaped claim in this document (host `stat`
+behavior, rootless port-forwarding behavior, actual startup durations vs the §6.3 ceiling,
+isolation probes) is as-built design recorded in the units, not yet runtime-proven on the production host; T022
 records the exact host versions alongside it. Runtime-secret recovery is
 `runtime-secret-recovery.md` (T023), and the Recovery Set's backup and restore are §7.6 (#221,
 which replaced T024–T027). The recovery drill, T028, runs them on the production host after T022
-and is pending. This document claims no runtime acceptance and integrates nothing into the canonical
+and is pending; it has run once on the rehearsal machine (#461, §7.10): a rehearsal, which writes
+no T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
 branch.
 
 ## Appendix A. T021 element traceability
