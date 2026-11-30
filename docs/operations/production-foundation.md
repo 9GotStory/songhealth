@@ -976,6 +976,12 @@ needs no approval.** The Operator's approval sits before a deployment, after the
 reviewed, and every deployment needs its own; a version is not that approval, and it is not
 go-live.
 
+**A Release's version** is its own commit, on `main` before the cut: it sets `version` in
+`package.json` and the two root `version` fields of `package-lock.json`, edited by hand as #465's
+`bfc71c2` was, and reaches `main` by a pull request. #465 cut 1.0.0 from that pull request's merge
+commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate keeps the version
+`package.json` reads.
+
 **Before a cut**, the build commit passes the repository's checks as they exist:
 
 | Check | How | Where it runs |
@@ -988,7 +994,7 @@ go-live.
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them; they run against the development runtime (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.0.0` for the next one; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
