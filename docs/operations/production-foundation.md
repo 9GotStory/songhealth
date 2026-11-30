@@ -383,18 +383,22 @@ throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
 writing nothing:
 
 - the system, its CPU and memory; Podman and the packages below;
-- Caddy, and whether the host's Caddyfile imports the sites directory;
-- the three snippets, each defined before that import, since Caddy reads a snippet only once it is
-  defined ("File to import not found" otherwise, Caddy 2.11.9 on the rehearsal machine);
+- Caddy, and whether the host's Caddyfile imports the sites directory: an import in that directory
+  whose last part matches `songhealth.caddy`, since an import's wildcard never crosses a `/`;
+- the three snippets, each defined before that import, in the Caddyfile or in a file imported
+  earlier, a file the same import reads before `songhealth.caddy` included. Caddy reads a snippet
+  only once it is defined ("File to import not found" otherwise), and the files one import matches
+  in byte order (Caddy 2.11.9, read with `caddy adapt` on the rehearsal machine, #466);
 - the file `songhealth_log` names: there, and owned by Caddy's user;
 - `stat`'s records against the database unit's guard, on a directory, a file, an empty file, a
-  symbolic link and a missing path, beside `/usr/bin/gnustat`'s;
-- the 2 GB swap file, and `vm.nr_hugepages` 0, with `vm.overcommit_memory` and `vm.swappiness`
-  beside it.
+  symbolic link and a missing path, and the same as `/usr/bin/gnustat`'s where the host has it;
+- the 2 GB swap file (read as 10 % either side of 2 GiB), and `vm.nr_hugepages` 0, with
+  `vm.overcommit_memory` and `vm.swappiness` beside it, which no decision fixes.
 
 It prints one PASS or FAIL line an item, and no address, no path of the host's and no snippet's
-contents. It exits 1 when any item fails, and its output goes into the Production host's record.
-It runs twice:
+contents. It exits 1 when any item fails and 2 on a wrong argument, and its output goes into the
+Production host's record. A FAIL is put right before the step it comes before: the host's items by
+the host's project, the account's by `root-setup.sh`. It runs twice:
 
 ```bash
 bash preflight.sh --caddy-sites-dir <directory the host's Caddyfile imports> \
@@ -403,14 +407,16 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
 ```
 
 - **Before step 1,** by the Operator, from any account but root. A package that step 1 installs may
-  still be missing. A log folder closed to that account fails the `log` line with that reason.
+  still be missing. A log folder closed to that account fails the `log` line with that reason, and
+  the second run reads it.
 - **As the Deployment account,** with `--account`, once step 4 has authorized Claude Code's key and
   before step 6 installs the site file. It reads the same items, with every package installed, and
   what only the account shows:
-  - no sudo group, and `sudo -n true` refused;
+  - no sudo group, and `sudo -n true` refused (sudo logs the refused attempt);
   - its subordinate ranges, and lingering with its user manager running;
-  - the limits of `user.slice`, its own slice and its user manager, none under the startup build's
-    own 2,164 MiB (contract §6);
+  - the limits of `user.slice`, its own slice and its user manager, none under the floor of the
+    startup build's own peak (contract §6), which leaves the database and the server unmeasured.
+    A limit the host sets elsewhere is read where the host says it applies;
   - the access log readable by it.
 
   So the Operator answers no at step 6's question the first time, and the script stops there. Once

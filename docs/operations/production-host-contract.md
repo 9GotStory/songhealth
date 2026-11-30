@@ -14,9 +14,10 @@ sudo that owns Songhealth's runtime.
 **What this repository holds of it:** Songhealth's side only. No address of the host, no
 private-network configuration, no key, certificate or credential, and nothing about another system
 appears here, in Songhealth's units or in its runbooks. Where Songhealth needs one of those, the
-host names it in the account's own configuration, outside the repository. Before the root steps,
+host names it in the account's own configuration, outside the repository.
 [`scripts/host/preflight.sh`](../../scripts/host/preflight.sh) reads the host against items 1, 2, 5
-and 6 and changes nothing (`production-foundation.md` §4.7, #466).
+and 6 and changes nothing: before the root steps, and again as the Deployment account before the
+site file is installed (`production-foundation.md` §4.7, #466).
 
 Each item gives:
 

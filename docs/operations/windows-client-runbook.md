@@ -113,7 +113,8 @@ refuse.
 
 It refuses a file that is not the rehearsal's authority or that holds a private key, adds both
 hosts lines tagged `# songhealth-rehearsal`, trusts the authority in the computer's Trusted Root
-store, and empties the DNS cache.
+store, and empties the DNS cache. While the Production host's entry is there (§6 step 3), it
+refuses: that entry is for the same name, so `RemoveProduction` goes first.
 
 **Check that it took effect:**
 
