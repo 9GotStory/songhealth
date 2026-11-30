@@ -111,13 +111,66 @@ Assert ($status -match 'account songhealth-test: present') 'Status: account pres
 Assert ($status -match 'hosts entries: 2') 'Status: two hosts entries after AddRehearsal ran twice'
 Assert ($status -match 'test CA in Trusted Root: 1') 'Status: the test CA trusted once'
 
-Step 'RemoveRehearsal and RemoveChannel'
+# The Production host's entry is for the same name, so it never stands beside the rehearsal's
+# (windows-client-runbook.md §6 steps 1 and 3, #466).
+Step 'AddProduction waits for RemoveRehearsal'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses while the rehearsal''s entries and test CA are there'
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'production hosts-file entry: 0') 'Status: no production entry was written'
+
+Step 'RemoveRehearsal'
 Invoke-Client @('-Action', 'RemoveRehearsal') | Out-Null
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'hosts entries: 0') 'Status: hosts entries removed'
+Assert ($status -match 'test CA in Trusted Root: 0') 'Status: test CA removed'
+
+Step 'AddProduction waits for the test CA too'
+Import-Certificate -FilePath $ca -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses while the test CA alone is still trusted'
+Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq $CaSubject } | Remove-Item
+
+Step 'AddProduction and RemoveProduction'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', 'songhealth.moph.go.th') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses a name where the address goes'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses no -MachineAddress'
+# The hosts file down to one other line, which neither action may touch: a file of one line is
+# where PowerShell would hand back a lone string, and the entry would join it.
+$original = @(Get-Content $hosts)
+$other = '127.0.0.9 other-entry.invalid # not songhealth''s'
+[IO.File]::WriteAllLines($hosts, [string[]]@($other), [Text.Encoding]::ASCII)
+$out = Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1')
+Assert ($out -match 'Production hosts entry added') 'AddProduction reports the entry added'
+Assert ($out -notmatch '127\.0\.0\.1') 'AddProduction prints no address'
+Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.2') | Out-Null
+$lines = @(Get-Content $hosts | Where-Object { $_ -match 'songhealth\.moph|songhealth-' })
+Assert ($lines.Count -eq 1 -and $lines[0] -eq '127.0.0.2 songhealth.moph.go.th # songhealth-production') 'a second AddProduction replaces the entry: one line, the site''s name alone, tagged'
+$content = @(Get-Content $hosts)
+Assert ($content.Count -eq 2 -and $content[0] -eq $other) 'AddProduction keeps the other line, a line of its own'
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'production hosts-file entry: 1') 'Status: the production entry once'
+Assert ($status -match 'test CA in Trusted Root: 0') 'Status: AddProduction trusts no authority'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddRehearsal', '-MachineAddress', '127.0.0.1', '-CaFile', $ca) | Out-Null } catch { $refused = $true }
+Assert $refused 'AddRehearsal refuses while the production entry is there'
+Invoke-Client @('-Action', 'RemoveProduction') | Out-Null
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'production hosts-file entry: 0') 'Status: production entry removed'
+Assert (@(Get-Content $hosts | Where-Object { $_ -match 'songhealth\.moph|songhealth-' }).Count -eq 0) 'the hosts file holds no songhealth line'
+$content = @(Get-Content $hosts)
+Assert ($content.Count -eq 1 -and $content[0] -eq $other) 'RemoveProduction keeps the other line'
+[IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII)
+
+Step 'RemoveChannel'
 Invoke-Client @('-Action', 'RemoveChannel') | Out-Null
 $status = Invoke-Client @('-Action', 'Status')
 Assert ($status -match 'account songhealth-test: absent') 'Status: account removed'
-Assert ($status -match 'hosts entries: 0') 'Status: hosts entries removed'
-Assert ($status -match 'test CA in Trusted Root: 0') 'Status: test CA removed'
 $config = Get-Content (Join-Path $env:ProgramData 'ssh\sshd_config')
 Assert (@($config | Where-Object { $_ -match 'songhealth-test' }).Count -eq 0) 'sshd_config holds none of the channel lines'
 Assert (-not (Test-Path (Join-Path $env:ProgramData 'ssh\songhealth-check-tls.ps1'))) 'the check''s copy removed'

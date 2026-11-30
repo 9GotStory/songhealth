@@ -373,9 +373,60 @@ boot-time enablement policy** of their own:
 What an Ubuntu Server 26.04 host needs, as it was done on the rehearsal machine (#456: Ubuntu
 26.04.1 LTS from the official cloud image, kernel 7.0.0-43, Podman 5.7.0, 4 vCPU and 6 GB;
 rehearsal evidence only, spec #450 "The rehearsal"). The host's own part (Caddy, the private
-network, the certificate files and the two snippets Songhealth's site imports) is the host's
+network, the certificate files and the three snippets Songhealth's site imports) is the host's
 project ([`production-host-contract.md`](production-host-contract.md)); the rehearsal used a
 throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
+
+**The preflight, which changes nothing** (#466; Product Owner, #466 comment 7266817519).
+[`scripts/host/preflight.sh`](../../scripts/host/preflight.sh) reads the host against
+[`production-host-contract.md`](production-host-contract.md) items 1, 2, 5 and 6, without sudo and
+writing nothing:
+
+- the system, its CPU and memory; Podman and the packages below (a Podman other than 5.7 passes
+  with a note: where it comes from is not read, and contract §2 has an upgrade announced and the
+  T016 harness run again);
+- Caddy, and whether the host's Caddyfile imports the sites directory: an import in that directory
+  whose last part matches `songhealth.caddy`, since an import's wildcard never crosses a `/` (a
+  wildcard in one of the pattern's folders fails the line, though Caddy reads it);
+- the three snippets, each defined before that import, in the Caddyfile or in a file imported
+  earlier, a file the same import reads before `songhealth.caddy` included. Caddy reads a snippet
+  only once it is defined ("File to import not found" otherwise), and the files one import matches
+  in byte order (Caddy 2.11.9 `caddyconfig/caddyfile/parse.go`, and `caddy adapt` on the rehearsal
+  machine, #466);
+- the file `songhealth_log` names: there, and owned by Caddy's user;
+- `stat`'s records against the database unit's guard, on a directory, a file, an empty file, a
+  symbolic link and a missing path, and the same as `/usr/bin/gnustat`'s where the host has it;
+- the 2 GB swap file (read as 10 % either side of 2 GiB), and `vm.nr_hugepages` 0, with
+  `vm.overcommit_memory` and `vm.swappiness` beside it, which no decision fixes.
+
+It prints one PASS or FAIL line an item, and no address, no path of the host's and no snippet's
+contents. It exits 1 when any item fails and 2 on a wrong argument or as root, and its output goes into the
+Production host's record. A FAIL is put right before the step it comes before: the host's items by
+the host's project, the account's by `root-setup.sh`. It runs twice:
+
+```bash
+bash preflight.sh --caddy-sites-dir <directory the host's Caddyfile imports> \
+  [--caddyfile <the host's Caddyfile, when not /etc/caddy/Caddyfile>]
+bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --account
+```
+
+- **Before step 1,** by the Operator, from any account but root. A package that step 1 installs may
+  still be missing. A log folder closed to that account fails the `log` line with that reason, and
+  the second run reads it.
+- **As the Deployment account,** with `--account`, once step 4 has authorized Claude Code's key and
+  before step 6 installs the site file. It reads the same items, with every package installed, and
+  what only the account shows:
+  - no sudo group, and `sudo -n true` refused (sudo logs the refused attempt);
+  - its subordinate ranges, and lingering with its user manager running;
+  - the limits of `user.slice`, its own slice and its user manager, none under the floor of the
+    startup build's own peak (contract §6), which leaves the database and the server unmeasured.
+    A limit the host sets elsewhere is read where the host says it applies;
+  - the access log readable by it.
+
+  So the Operator answers no at step 6's question the first time, and the script stops there. Once
+  this run passes, the Operator runs the script again: steps 2 to 5 find their work done, and step 1
+  lets apt confirm the packages again. A log missing at step 6 is what #462 met: `caddy validate`,
+  run as root, creates it as root's, and the reload then fails.
 
 1. **Root steps, by the Operator.** From a checkout at the Release record's
    `deploymentConfigCommit` (§7.7), with Songhealth's site file and the public key Claude Code
@@ -429,7 +480,7 @@ throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
 |---|---|---|
 | Podman 5.7.0, where the units were written on Fedora's 6.x | The generator produced the five services; every key the units use started as written, `Notify=healthy`, `HealthCmd`, `Secret` and `PublishPort` included | Nothing changed |
 | Packages Podman only recommends | The cloud image has no `uidmap`; without recommends there is no `catatonit`, and `netavark` lacks `aardvark-dns`, so the application's gate failed with `EAI_AGAIN` resolving the database's name | `root-setup.sh` installs `podman uidmap passt catatonit dbus-user-session aardvark-dns nftables` by name, without recommends. A database started before `aardvark-dns` existed must be restarted once |
-| `/usr/bin/stat` is uutils 0.10.0 (GNU's is `/usr/bin/gnustat`) | The guard's command under `podman unshare` printed the same records as GNU's on the real store, and matched on an empty file, a symbolic link and a missing path; only standard error differs | The unit keeps `/usr/bin/stat`; T022 records it again |
+| `/usr/bin/stat` is uutils 0.10.0 (GNU's is `/usr/bin/gnustat`) | The guard's command under `podman unshare` printed the same records as GNU's on the real store, and matched on an empty file, a symbolic link and a missing path; only standard error differs | The unit keeps `/usr/bin/stat`; the preflight reads it before the root steps (#466), and T022 records it again |
 | The uutils `install` 0.10.0 reads no pipe through `/dev/stdin` (#462 retro) | #460's line that wrote `host.env` through `install` from `/dev/stdin` failed on the rehearsal machine | The host scripts copy a temporary file instead, as `install_stdin` in `scripts/rehearsal/stand-in.sh` does, and `npm run lint:shell` refuses `install` with `/dev/stdin` |
 | AppArmor and `pasta` (Launchpad 2154379) | Each stop logs one denial: profile `pasta` refuses `SIGTERM` from `podman`. The rootless network's teardown still completed in three stop/start cycles | No safeguard changed; the denial is recorded as known |
 | The same denial, on the database unit (#459) | When the database, the last container on the rootless network, stops, its `ExecStop` (`podman rm`) exits 125 on `rootless netns: kill network process: permission denied`, so `songhealth-db.service` ends a planned stop `failed`, result `exit-code`: nine stops of nine in the T016 run. No `pasta` is left running, and the next start leaves the unit `active`, result `success`. A Recovery Set's commands (§7.6) stop the application alone, and the nightly run (§7.9) left `songhealth-db.service` `active` through each of its runs on the rehearsal machine (#460) | No safeguard and no unit changed (Product Owner, #459 comment 7213181563). The watch is to raise no alert for it after a planned stop, which #462 builds and tries; the Production host is read again in #466 and #467 |
@@ -1989,7 +2040,8 @@ node scripts/stack-check.ts --inside <address on the private network> \
 ```
 
 It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
-any check fails. Its outside checks (P1–P3) read the access before the cutover (spec #450): once
+any check fails. Its outside checks (P1–P6, P4 to P6 the first Administrator's setup routes,
+`windows-client-runbook.md` §6 step 4a) read the access before the cutover (spec #450): once
 the host lets every source reach the site, they no longer apply. The `Host` the application
 receives cannot be read from outside, since no page repeats it; the check reads that every other
 name is closed (H1, H2) and that the site's name in another spelling still reaches the site (H3),

@@ -139,7 +139,7 @@ async function preflight(address: string, ca: string): Promise<void> {
 	];
 	for (const [method, path, body] of routes) {
 		const outside = await ask(OUTSIDE, ca, method, path, body);
-		// The site's own refusal, as the deployed-stack check reads its P1–P3.
+		// The site's own refusal, as the deployed-stack check reads its P1–P6.
 		record(
 			closedAfterHandshake(outside),
 			"P3",

@@ -137,6 +137,30 @@ describe("the requests the check sends", () => {
 		assert.deepEqual(body.expect, { kind: "closedAfterTls" });
 	});
 
+	// windows-client-runbook.md §6 step 4a: until the first Administrator exists, the setup's routes
+	// give a source outside the private network no answer (#457's note on #466: the rehearsal's
+	// evidence script reads them there, and refuses the Production host's certificate).
+	it("closes the first Administrator's setup from outside: its status, its page and its form", () => {
+		assert.deepEqual(
+			["P4", "P5", "P6"].map((id) => {
+				const { from, method, path, contentLength, expect } = byId(checks, id);
+				return { id, from, method, path, contentLength, expect };
+			}),
+			[
+				["P4", "GET", "/_emdash/api/setup/status"],
+				["P5", "GET", "/_emdash/admin/setup"],
+				["P6", "POST", "/_emdash/api/setup/admin"],
+			].map(([id, method, path]) => ({
+				id,
+				from: "outside",
+				method,
+				path,
+				contentLength: undefined,
+				expect: { kind: "closedAfterTls" },
+			})),
+		);
+	});
+
 	it("closes another host name, under the site's certificate or under its own name", () => {
 		const forged = byId(checks, "H1");
 		assert.deepEqual(
