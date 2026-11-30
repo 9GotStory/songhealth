@@ -71,8 +71,9 @@ function Write-Lines([string]$Path, [string[]]$Lines) {
     }
 }
 
+# The comma keeps one line an array: PowerShell unrolls what a function returns.
 function Get-UnmarkedLines([string]$Path, [string]$Tag) {
-    return @(Get-Content $Path | Where-Object { $_ -notmatch [regex]::Escape($Tag) })
+    return , @(Get-Content $Path | Where-Object { $_ -notmatch [regex]::Escape($Tag) })
 }
 
 function Remove-MarkedLines([string]$Path, [string]$Tag) {

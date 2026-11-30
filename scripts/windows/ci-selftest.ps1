@@ -140,16 +140,19 @@ Assert $refused 'AddProduction refuses a name where the address goes'
 $refused = $false
 try { Invoke-Client @('-Action', 'AddProduction') | Out-Null } catch { $refused = $true }
 Assert $refused 'AddProduction refuses no -MachineAddress'
-# Another line of the hosts file, which neither action may touch.
+# The hosts file down to one other line, which neither action may touch: a file of one line is
+# where PowerShell would hand back a lone string, and the entry would join it.
+$original = @(Get-Content $hosts)
 $other = '127.0.0.9 other-entry.invalid # not songhealth''s'
-[IO.File]::WriteAllLines($hosts, [string[]]@(@(Get-Content $hosts) + $other), [Text.Encoding]::ASCII)
+[IO.File]::WriteAllLines($hosts, [string[]]@($other), [Text.Encoding]::ASCII)
 $out = Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1')
 Assert ($out -match 'Production hosts entry added') 'AddProduction reports the entry added'
 Assert ($out -notmatch '127\.0\.0\.1') 'AddProduction prints no address'
 Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.2') | Out-Null
 $lines = @(Get-Content $hosts | Where-Object { $_ -match 'songhealth\.moph|songhealth-' })
 Assert ($lines.Count -eq 1 -and $lines[0] -eq '127.0.0.2 songhealth.moph.go.th # songhealth-production') 'a second AddProduction replaces the entry: one line, the site''s name alone, tagged'
-Assert (@(Get-Content $hosts | Where-Object { $_ -eq $other }).Count -eq 1) 'AddProduction keeps the other line'
+$content = @(Get-Content $hosts)
+Assert ($content.Count -eq 2 -and $content[0] -eq $other) 'AddProduction keeps the other line, a line of its own'
 $status = Invoke-Client @('-Action', 'Status')
 Assert ($status -match 'production hosts-file entry: 1') 'Status: the production entry once'
 Assert ($status -match 'test CA in Trusted Root: 0') 'Status: AddProduction trusts no authority'
@@ -160,8 +163,9 @@ Invoke-Client @('-Action', 'RemoveProduction') | Out-Null
 $status = Invoke-Client @('-Action', 'Status')
 Assert ($status -match 'production hosts-file entry: 0') 'Status: production entry removed'
 Assert (@(Get-Content $hosts | Where-Object { $_ -match 'songhealth\.moph|songhealth-' }).Count -eq 0) 'the hosts file holds no songhealth line'
-Assert (@(Get-Content $hosts | Where-Object { $_ -eq $other }).Count -eq 1) 'RemoveProduction keeps the other line'
-[IO.File]::WriteAllLines($hosts, [string[]]@(Get-Content $hosts | Where-Object { $_ -ne $other }), [Text.Encoding]::ASCII)
+$content = @(Get-Content $hosts)
+Assert ($content.Count -eq 1 -and $content[0] -eq $other) 'RemoveProduction keeps the other line'
+[IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII)
 
 Step 'RemoveChannel'
 Invoke-Client @('-Action', 'RemoveChannel') | Out-Null

@@ -4,7 +4,7 @@
 # sudo and refuses root; it writes no file, and its test of `stat` reads paths every such host
 # already has. The run with --account tries `sudo -n true`, which sudo logs as a refused attempt.
 # It prints one PASS or FAIL line an item and no address, no path of the host's and no snippet's
-# contents, and exits 1 when any item fails, 2 on a wrong argument.
+# contents, and exits 1 when any item fails, 2 on a wrong argument or when run as root.
 #
 #   bash preflight.sh --caddy-sites-dir <directory the host's Caddyfile imports> \
 #     [--caddyfile <the host's Caddyfile; default /etc/caddy/Caddyfile>] [--account]
@@ -18,12 +18,15 @@
 #      and what only that account shows: no sudo, its subordinate ranges, lingering, its limits and
 #      the access log readable by it.
 set -euo pipefail
-# Byte order, as Go sorts the files a Caddy import's glob matches; the guard's `stat` reads it too.
+# Byte order: Caddy 2.11.9 caddyconfig/caddyfile/parse.go expands an import with Go's filepath.Glob,
+# which reads each folder's names sorted (path/filepath/match.go, read at go1.25.0); the guard's
+# `stat` runs under it too.
 export LC_ALL=C
 
 # What root-setup.sh step 1 installs (contract §2), and the Podman version the units were started
 # on (Ubuntu 26.04's, #456): another one passes with a note, since contract §2 asks Podman from the
-# distribution and T022's harness reads the host's.
+# distribution, where it comes from is not read here, and an upgrade is announced before it is
+# applied and the T016 harness runs again (§2 Recovery).
 PACKAGES=(podman uidmap passt catatonit dbus-user-session aardvark-dns nftables)
 PODMAN_SERIES=5.7
 # A floor, not a size: the startup build's own peak (contract §6: 2,093 to 2,164 MiB on the
@@ -83,7 +86,7 @@ elif [[ -z ${podman_version:-} || $podman_version == "(none)" ]]; then
 elif [[ $podman_version =~ ^([0-9]+:)?${PODMAN_SERIES//./\\.}\. ]]; then
   pass podman "$podman_version ($where)"
 else
-  pass podman "$podman_version ($where): not the $PODMAN_SERIES the units were started on (#456); T022's harness reads the host's Podman (contract §2)"
+  pass podman "$podman_version ($where): not the $PODMAN_SERIES the units were started on (#456), and where it comes from is not read; contract §2 asks Podman from the distribution, announced to Songhealth before an upgrade, and the T016 harness runs again (§2 Recovery)"
 fi
 
 have=() missing=()
@@ -105,7 +108,9 @@ else
 fi
 
 # --- Caddy, its include of Songhealth's site and the snippets (contract §1, §5) -----------------
-caddy_user='' # known only while caddy.service runs; its unit's empty User= is root
+# Known only while caddy.service runs. An empty User= is root: for a system service "the default is
+# "root"" (systemd.exec(5) User=, read at systemd 262).
+caddy_user=''
 if command -v caddy >/dev/null && [[ $(systemctl is-active caddy.service 2>/dev/null) == active ]]; then
   caddy_user=$(systemctl show caddy.service --property=User --value 2>/dev/null)
   caddy_user=${caddy_user:-root}
@@ -128,12 +133,14 @@ scan_snippets() { # <file>: the snippets it defines, by the file that defines th
 if [[ ! -r $caddyfile ]]; then
   fail include "the Caddyfile given cannot be read from this account"
 else
-  # Caddy 2.11.9, read with `caddy adapt` on the rehearsal machine (#466): a snippet imported before
-  # it is defined is "File to import not found", so each must come before the import of the sites
-  # directory, in the Caddyfile itself or in a file imported earlier; an import's wildcard never
-  # crosses a "/", and the files one import matches are read in byte order. So the include is an
-  # import in the sites directory itself whose last part matches songhealth.caddy, and a file that
-  # import reads before songhealth.caddy may define the snippets too.
+  # Caddy 2.11.9 caddyconfig/caddyfile/parse.go (doImport), also read with `caddy adapt` on the
+  # rehearsal machine (#466): an import of a name no snippet defined yet is read as a file, "File to
+  # import not found", so each snippet comes before the import of the sites directory, in the
+  # Caddyfile itself or in a file imported earlier; the files one import matches are read in
+  # filepath.Glob's order, whose `*` never matches a "/". So the include is an import of the
+  # directory root-setup.sh installs into ("the directory the host's Caddyfile imports") whose last
+  # part matches songhealth.caddy, and a file that import reads first may define the snippets. A
+  # wildcard in a folder of the pattern, which Caddy also reads, fails this item.
   number=0 caddy_dir=$(dirname "$caddyfile")
   while IFS= read -r line || [[ -n $line ]]; do
     number=$((number + 1))
@@ -185,17 +192,24 @@ if [[ -n ${defined_in[songhealth_log]:-} ]]; then
       if (depth <= 0) exit
     }' "${defined_in[songhealth_log]}")
 fi
+log_dir='' reach=''
+if [[ -n $log ]]; then
+  # The nearest folder on the log's path this account can see: the log's own, or the one that
+  # closes or lacks it.
+  log_dir=$(dirname "$log") reach=$log_dir
+  until [[ -e $reach ]]; do reach=$(dirname "$reach"); done
+fi
 if [[ -z ${defined_in[songhealth_log]:-} ]]; then
   fail log "not read: songhealth_log is not defined before the include"
 elif [[ -z $log ]]; then
   fail log "no \`output file\` found in songhealth_log"
-elif [[ ! -x $(dirname "$(dirname "$log")") ]] || [[ -d $(dirname "$log") && ! -x $(dirname "$log") ]]; then
+elif [[ ! -x $reach ]]; then
   if [[ $account == true ]]; then
     fail log "the file songhealth_log names cannot be seen from this account (its folder is closed to it); contract §5 has it readable by the account"
   else
     fail log "the file songhealth_log names cannot be seen from this account (its folder is closed to it); the run with --account reads it"
   fi
-elif [[ ! -d $(dirname "$log") ]]; then
+elif [[ $reach != "$log_dir" ]]; then
   fail log "the folder of the file songhealth_log names does not exist; the host creates both, the file owned by Caddy's user, before the first validate or reload (contract §5)"
 elif [[ ! -f $log ]]; then
   fail log "the file songhealth_log names does not exist; the host creates it, owned by Caddy's user, before the first validate or reload (contract §5)"
