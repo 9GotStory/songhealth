@@ -370,6 +370,13 @@ its refusals before it asks. Review reads each against the steps that run after 
 
 Three review rounds of #463's code did not find these; the rehearsal machine did.
 
+A file a host step runs exists in the checkout that step names. A change that adds or edits one
+after its Release's pin says where the host gets it. In #466, `scripts/host/preflight.sh` was
+missing from 1.0.0's `deploymentConfigCommit` (`12bbece`), the checkout `production-foundation.md`
+§4.7 step 1 runs from. `pinned` refuses a second commit (`scripts/release/plan.ts`), and the gap
+reached `/pr` after two review rounds (#466 comment 7267709354). Review reads the path with
+`git ls-tree <deploymentConfigCommit> -- <path>`.
+
 ## Documents
 
 The current documents (`docs/website-modernization-docs/current/`) and `docs/design/` each give
