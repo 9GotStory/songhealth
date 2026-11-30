@@ -1026,8 +1026,8 @@ A Release's record names its tag, `v<version>`, and the cut makes that annotated
 commit before it writes the record, its message naming the record, the image and digest and the archive's checksum; push it
 with `git push origin v<version>`. A release candidate gets a record and no tag. The files go to
 `<releases>/<version>/`, where `<releases>` is `--releases`, or `$SONGHEALTH_RELEASES`, or
-`~/.local/share/songhealth/releases`; keep that folder off the host as well (spec #450 "Recovery
-Sets, every night").
+`~/.local/share/songhealth/releases`; keep that folder, with a Release's recovery instructions
+(below), off the host as well (spec #450 "Recovery Sets, every night").
 
 The command removes no image. A cut that fails removes its folder and leaves its image, and names
 it: remove that image by its name (`podman rmi localhost/songhealth-app:<version>`) before cutting
@@ -1047,6 +1047,24 @@ or an integration branch (its review merged it), that its unit pins the record's
 startup script are the build commit's; then it adds the commit to the record as
 `deploymentConfigCommit`. The build commit and the pin commit stay apart in the record. The
 update to the Release, and its rollback, are §7.12.
+
+**The recovery instructions**, for a Release, once `pinned` has added its commit (Product Owner,
+#465 comment 7265750015): four documents, as that commit holds them, go into the Release's folder
+beside the archive and the record, from the workstation's clone. The folder alone is then what is
+kept off the host (spec #450 "Recovery Sets, every night"), and it can be read without GitHub or
+the workstation. `<deploymentConfigCommit>` is the commit `pinned` added
+(`grep deploymentConfigCommit <releases>/<version>/record.json`):
+
+```bash
+mkdir -p <releases>/<version>/recovery
+git archive <deploymentConfigCommit> docs/operations/production-foundation.md \
+  docs/operations/production-host-contract.md docs/operations/runtime-secret-recovery.md \
+  docs/operations/administrator-recovery.md | tar -xf - -C <releases>/<version>/recovery
+```
+
+The folder then holds the archive, its `.sha256`, `record.json` and
+`recovery/docs/operations/`. It holds no secret, certificate or credential: the Product Owner keeps
+those apart. A release candidate needs no copy.
 
 ### 7.8 Running the lifecycle harness on a host (T022)
 
@@ -1578,10 +1596,10 @@ and `watch-journal`). Announce the window first.
 
 1. The Release is cut and pinned, and its `record.json` names its `deploymentConfigCommit` (§7.7).
 2. The Operator approves the deployment of that version.
-3. The Release's folder (`record.json`, the archive and its `.sha256`) goes to the host's
-   `~/releases/<version>/`. A bundle of the branch that holds the pin commit goes with it, into the
-   account's home. Both are copied from the workstation, by `scp` as the account or by the
-   Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
+3. The Release's folder (`record.json`, the archive and its `.sha256`, with a Release's
+   `recovery/` from §7.7) goes to the host's `~/releases/<version>/`. A bundle of the branch that
+   holds the pin commit goes with it, into the account's home. Both are copied from the
+   workstation, by `scp` as the account or by the Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
    `~/.local/share/songhealth/releases`):
 
    ```bash
