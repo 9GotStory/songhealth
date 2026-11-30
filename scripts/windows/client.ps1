@@ -14,12 +14,17 @@
 #   .\client.ps1 -Action AddRehearsal -MachineAddress <address> -CaFile <ca.crt>
 #       the hosts-file entries for the rehearsal machine and trust in its Internal Test CA
 #   .\client.ps1 -Action RemoveRehearsal        removes both again
+#   .\client.ps1 -Action AddProduction -MachineAddress <address>
+#       the hosts-file entry for the Production host, once the rehearsal's are removed; no
+#       authority is trusted, since the site shows the Ministry's certificate (#466)
+#   .\client.ps1 -Action RemoveProduction       removes it again
 #   .\client.ps1 -Action Status                 what of the above is in place
 #
 # No address, key or certificate is written into the repository: each is a parameter.
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('OpenChannel', 'CloseChannel', 'RemoveChannel', 'AddRehearsal', 'RemoveRehearsal', 'Status')]
+    [ValidateSet('OpenChannel', 'CloseChannel', 'RemoveChannel', 'AddRehearsal', 'RemoveRehearsal',
+        'AddProduction', 'RemoveProduction', 'Status')]
     [string]$Action,
     [string]$PublicKey,
     [string]$WorkstationAddress,
@@ -38,6 +43,7 @@ $HostsFile = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $HostsMarker = '# songhealth-rehearsal'
 $CaSubject = 'CN=Songhealth Rehearsal Internal Test CA (not for production)'
 $Names = @('songhealth.moph.go.th', 'name-check.invalid')
+$ProductionMarker = '# songhealth-production'
 
 function Assert-Administrator {
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -172,8 +178,17 @@ function Remove-Channel {
     Write-Output 'To uninstall it too: Remove-WindowsCapability -Online -Name (Get-WindowsCapability -Online -Name OpenSSH.Server*).Name'
 }
 
+function Get-MarkedLineCount([string]$Tag) {
+    return @(Get-Content $HostsFile | Where-Object { $_ -match [regex]::Escape($Tag) }).Count
+}
+
+function Get-TestCaCount {
+    return @(Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq $CaSubject }).Count
+}
+
 function Add-Rehearsal {
     if (-not $MachineAddress) { throw '-MachineAddress needs the rehearsal machine''s private-network address' }
+    if ((Get-MarkedLineCount $ProductionMarker) -gt 0) { throw 'The Production host''s entry is for the same name: run RemoveProduction first.' }
     if (-not $CaFile -or -not (Test-Path $CaFile)) { throw '-CaFile needs the Internal Test CA certificate file' }
     $certificate = New-Object Security.Cryptography.X509Certificates.X509Certificate2((Resolve-Path $CaFile).Path)
     if ($certificate.Subject -ne $CaSubject) { throw "The file is not the rehearsal's test CA ($($certificate.Subject))" }
@@ -193,12 +208,36 @@ function Remove-Rehearsal {
     Write-Output 'Rehearsal hosts entries and test CA removed.'
 }
 
+# The Production host's entry is for the same name as the rehearsal's, so the rehearsal's go first
+# (windows-client-runbook.md §6 steps 1 and 3). The site shows the Ministry's certificate, which
+# Windows already trusts: no authority is added, and name-check.invalid has no use here.
+function Add-Production {
+    $address = $null
+    if (-not $MachineAddress -or -not [System.Net.IPAddress]::TryParse($MachineAddress, [ref]$address)) {
+        throw '-MachineAddress needs the Production host''s private-network address (an IP address)'
+    }
+    if ((Get-MarkedLineCount $HostsMarker) -gt 0 -or (Get-TestCaCount) -gt 0) {
+        throw 'The rehearsal''s hosts entries or test CA are still here: run RemoveRehearsal first.'
+    }
+    $kept = @(Get-Content $HostsFile | Where-Object { $_ -notmatch [regex]::Escape($ProductionMarker) })
+    Write-Lines $HostsFile ($kept + "$($address.ToString()) $($Names[0]) $ProductionMarker")
+    ipconfig /flushdns | Out-Null
+    Write-Output "Production hosts entry added for $($Names[0]); no authority trusted."
+}
+
+function Remove-Production {
+    Remove-MarkedLines $HostsFile $ProductionMarker
+    ipconfig /flushdns | Out-Null
+    Write-Output 'Production hosts entry removed.'
+}
+
 function Show-Status {
     $service = Get-Service sshd -ErrorAction SilentlyContinue
     Write-Output ("sshd: " + $(if ($service) { $service.Status } else { 'not installed' }))
     Write-Output ("account ${Account}: " + $(if (Get-LocalUser -Name $Account -ErrorAction SilentlyContinue) { 'present' } else { 'absent' }))
-    Write-Output ("hosts entries: " + @(Get-Content $HostsFile | Where-Object { $_ -match [regex]::Escape($HostsMarker) }).Count)
-    Write-Output ("test CA in Trusted Root: " + @(Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq $CaSubject }).Count)
+    Write-Output ("hosts entries: " + (Get-MarkedLineCount $HostsMarker))
+    Write-Output ("test CA in Trusted Root: " + (Get-TestCaCount))
+    Write-Output ("production hosts-file entry: " + (Get-MarkedLineCount $ProductionMarker))
 }
 
 switch ($Action) {
@@ -207,5 +246,7 @@ switch ($Action) {
     'RemoveChannel' { Assert-Administrator; Remove-Channel }
     'AddRehearsal' { Assert-Administrator; Add-Rehearsal }
     'RemoveRehearsal' { Assert-Administrator; Remove-Rehearsal }
+    'AddProduction' { Assert-Administrator; Add-Production }
+    'RemoveProduction' { Assert-Administrator; Remove-Production }
     'Status' { Show-Status }
 }

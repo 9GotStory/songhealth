@@ -230,9 +230,9 @@ production, and the rehearsal's evidence scripts refuse the Production host's ce
 |---|---|---|
 | 1 | Remove the rehearsal's hosts entries and test authority (`.\client.ps1 -Action RemoveRehearsal`, §3) | **PO** (administrator prompt) |
 | 2 | Remove the rehearsal's passkeys (§5, "Removing the rehearsal's passkeys") | **PO** |
-| 3 | The hosts-file entry for `songhealth.moph.go.th` pointing at `<Production host address>`, tagged like the rehearsal's (#466 gives the action); no test authority: the site shows the Ministry's certificate | **PO** (administrator prompt) |
+| 3 | The hosts-file entry for `songhealth.moph.go.th` pointing at `<Production host address>`: `.\client.ps1 -Action AddProduction -MachineAddress <Production host address>`, which refuses while the rehearsal's entries or test authority are still there, writes one line tagged `# songhealth-production` and trusts no authority, since the site shows the Ministry's certificate. `Status` then shows `production hosts-file entry: 1`, and `RemoveProduction` takes it out again | **PO** (administrator prompt) |
 | 4 | Check that it took effect: `Resolve-DnsName songhealth.moph.go.th` answers the Production host's address, and the site and the Admin open in Chrome and Edge with the Ministry's certificate and no warning (W3, W4 with the Ministry's issuer) | Claude Code |
-| 4a | Before the setup, the site is private: from outside the private network, the site and its setup routes give no answer (#466) | Claude Code |
+| 4a | Before the setup, the site is private: from outside the private network, the site and its setup routes give no answer (`scripts/stack-check.ts` P1–P6, `production-foundation.md` §10) | Claude Code |
 | 5 | The setup: the site title, then the first Administrator's name and email as the Product Owner gives them | Claude Code drives; **PO** gives the details |
 | 6 | The setup's "Create passkey", with the setup screen and Windows Hello's prompt captured for the Ministry (`docs/operations/admin-sign-in-evidence/`) | **PO** (Windows Hello, Win+Shift+S) |
 | 7 | Sign in, sign out and sign in again in Chrome and in Edge (W7, W8), and the passkey in Windows' list (W9) | Claude Code drives; **PO** (Windows Hello, each sign-in) |
