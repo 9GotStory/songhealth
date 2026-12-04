@@ -77,6 +77,13 @@ type Expect =
 	/** The site's own refusal of a source: the connection closed after a handshake with the site's
 	 * certificate. A forward that is down or a TLS failure is no such proof. */
 	| { kind: "closedAfterTls" }
+	/** Closed to a source outside the private network: the site's own refusal after a handshake, as
+	 * where the outside source reaches the proxy (the rehearsal machine), or no answer before any
+	 * handshake, as on a host whose proxy listens on no public address and whose firewall drops the
+	 * port. No answer proves nothing alone, so that verdict names the host's listener read
+	 * (production-foundation.md §10), the refusal's own sign there (CODING_STANDARDS "Tests"; the
+	 * Product Owner's option A, amended, #466 comment 7382609343). */
+	| { kind: "outsideClosed" }
 	| { kind: "imageRefused" }
 	| { kind: "redirect"; location: string }
 	| { kind: "bodyRefused" }
@@ -126,6 +133,32 @@ type Ending = Pick<Answer, "status" | "error" | "secured">;
 export function closedAfterHandshake(answer: Ending): boolean {
 	return answer.status === undefined && answer.secured === true && answer.error === "ECONNRESET";
 }
+
+/** The endings before any TLS handshake that the Product Owner's option A, amended, counts as no
+ * answer (#466 comment 7382609343): timed out (this script's own timeout, or the system's),
+ * refused, reset, or unreachable. A peer that accepts the connection and then stays silent or
+ * resets it ends the same way, so only the host's listener read tells it apart. A TLS alert
+ * (EPROTO) or a certificate error means something answered, and is not among them. */
+const NO_ANSWER_BEFORE_TLS = new Set([
+	"TIMEOUT",
+	"ETIMEDOUT",
+	"ECONNREFUSED",
+	"ECONNRESET",
+	"EHOSTUNREACH",
+	"ENETUNREACH",
+]);
+
+function noAnswerBeforeTls(answer: Ending): boolean {
+	return (
+		answer.status === undefined &&
+		answer.secured !== true &&
+		NO_ANSWER_BEFORE_TLS.has(answer.error ?? "")
+	);
+}
+
+/** What an outside check that passed on no answer still needs: the host's own sign. */
+const LISTENER_READ =
+	"the host's listener read must show none on its public address (production-foundation.md §10)";
 
 /**
  * The proxy's abort of a name it does not serve: no HTTP answer, and the handshake refused with an
@@ -242,11 +275,11 @@ export function plan(options: Options): Check[] {
 		kind: "redirect",
 		location: STACK_CHECK_FILE,
 	});
-	const outsideClosed = get(
+	const homeFromOutside = get(
 		"P1",
 		"the homepage from outside the private network",
 		"/",
-		{ kind: "closedAfterTls" },
+		{ kind: "outsideClosed" },
 		"outside",
 	);
 
@@ -275,42 +308,36 @@ export function plan(options: Options): Check[] {
 			},
 			get("I1", "/_image with no query while it is stopped", "/_image", { kind: "imageRefused" }),
 			thumbnailRedirect,
-			outsideClosed,
+			homeFromOutside,
 		];
 	}
 
 	return [
 		get("S1", "the homepage from inside the private network", "/", home),
 		get("S2", "the Admin's sign-in page", "/_emdash/admin/login", { kind: "status", status: 200 }),
-		outsideClosed,
-		get(
-			"P2",
-			"a picture's redirect from outside",
-			thumbnail,
-			{ kind: "closedAfterTls" },
-			"outside",
-		),
+		homeFromOutside,
+		get("P2", "a picture's redirect from outside", thumbnail, { kind: "outsideClosed" }, "outside"),
 		{
 			id: "P3",
 			what: "a body over the limit from outside",
 			from: "outside",
 			...overLimit,
 			...site,
-			expect: { kind: "closedAfterTls" },
+			expect: { kind: "outsideClosed" },
 		},
 		// The first Administrator's setup, before it exists (windows-client-runbook.md §6 step 4a).
 		get(
 			"P4",
 			"the setup's status from outside",
 			"/_emdash/api/setup/status",
-			{ kind: "closedAfterTls" },
+			{ kind: "outsideClosed" },
 			"outside",
 		),
 		get(
 			"P5",
 			"the setup's page from outside",
 			"/_emdash/admin/setup",
-			{ kind: "closedAfterTls" },
+			{ kind: "outsideClosed" },
 			"outside",
 		),
 		{
@@ -318,7 +345,7 @@ export function plan(options: Options): Check[] {
 				"P6",
 				"the setup's Administrator form from outside, with no body",
 				"/_emdash/api/setup/admin",
-				{ kind: "closedAfterTls" },
+				{ kind: "outsideClosed" },
 				"outside",
 			),
 			method: "POST",
@@ -417,6 +444,12 @@ export function judge(check: Check, answer: Answer): { pass: boolean; evidence: 
 			pass = closedName(answer);
 			break;
 		case "closedAfterTls":
+			pass = closedAfterHandshake(answer);
+			break;
+		case "outsideClosed":
+			if (noAnswerBeforeTls(answer)) {
+				return { pass: true, evidence: `${shown(answer)}; ${LISTENER_READ}` };
+			}
 			pass = closedAfterHandshake(answer);
 			break;
 		case "imageRefused":

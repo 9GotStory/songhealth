@@ -2042,7 +2042,24 @@ node scripts/stack-check.ts --inside <address on the private network> \
 It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
 any check fails. Its outside checks (P1–P6, P4 to P6 the first Administrator's setup routes,
 `windows-client-runbook.md` §6 step 4a) read the access before the cutover (spec #450): once
-the host lets every source reach the site, they no longer apply. The `Host` the application
+the host lets every source reach the site, they no longer apply. Each passes on one of two signs.
+The first is the site's own refusal after a TLS handshake, where the outside source reaches the
+proxy, as on the rehearsal machine. The second is no answer before any handshake: the connection
+timed out, was refused, was reset or was unreachable. That is the Production host's case. There
+the proxy listens on no public address and the host's firewall admits the site's port only on
+the private network (#466). The second proves nothing alone, since a wrong `--outside` address
+gives it too, so its line names the host's own sign, which the Deployment account then reads on
+the host (CODING_STANDARDS "Tests"; the Product Owner, #466 comment 7382609343):
+
+```bash
+ss -ltnH '( sport = :443 or sport = :80 )'
+```
+
+That read passes when no line shows the host's public address or a wildcard (`0.0.0.0`, `*`,
+`[::]`): only the loopback and the private network's addresses. Any HTTP answer, TLS alert or
+certificate from the outside address fails the check, since something answered there.
+
+The `Host` the application
 receives cannot be read from outside, since no page repeats it; the check reads that every other
 name is closed (H1, H2) and that the site's name in another spelling still reaches the site (H3),
 and the rehearsal machine's loopback showed the fixed name on every request that reached the

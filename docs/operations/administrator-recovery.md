@@ -83,8 +83,10 @@ that layout.
 6. **Sign out** (the user menu, "Log out") and **sign in** with the new passkey.
 7. **Delete the link file.** It is used up; an unused link expires on its own after 15 minutes.
 
-Then add a second passkey on another device, as each Administrator has one (spec #450), and invite
-another Administrator if only one is left.
+Then add a second passkey on another device, as the account holds two: the site has one
+Administrator, the Product Owner, with a Windows Hello passkey and one on their Android phone,
+made from the computer's browser through its sign-in with a phone (#466 comment 7377830281;
+`windows-client-runbook.md` §6 step 8).
 
 ## When it refuses
 

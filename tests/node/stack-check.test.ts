@@ -114,7 +114,7 @@ describe("the requests the check sends", () => {
 		);
 	});
 
-	it("sends the homepage's request from outside the allowed network, where the site closes it after the TLS handshake", () => {
+	it("sends the homepage's request from outside the allowed network, which the site closes or never answers", () => {
 		const outside = byId(checks, "P1");
 		const inside = byId(checks, "S1");
 		assert.deepEqual(
@@ -122,19 +122,19 @@ describe("the requests the check sends", () => {
 			inside,
 		);
 		assert.equal(outside.from, "outside");
-		assert.deepEqual(outside.expect, { kind: "closedAfterTls" });
+		assert.deepEqual(outside.expect, { kind: "outsideClosed" });
 	});
 
 	it("closes before anything else from outside: a picture's redirect and an oversized body are closed too", () => {
 		const redirect = byId(checks, "P2");
 		assert.equal(redirect.from, "outside");
 		assert.equal(redirect.path, byId(checks, "R1").path);
-		assert.deepEqual(redirect.expect, { kind: "closedAfterTls" });
+		assert.deepEqual(redirect.expect, { kind: "outsideClosed" });
 		const body = byId(checks, "P3");
 		assert.equal(body.path, byId(checks, "B1").path);
 		assert.equal(body.from, "outside");
 		assert.equal(body.contentLength, BODY_LIMIT_BYTES + 1);
-		assert.deepEqual(body.expect, { kind: "closedAfterTls" });
+		assert.deepEqual(body.expect, { kind: "outsideClosed" });
 	});
 
 	// windows-client-runbook.md §6 step 4a: until the first Administrator exists, the setup's routes
@@ -156,7 +156,7 @@ describe("the requests the check sends", () => {
 				method,
 				path,
 				contentLength: undefined,
-				expect: { kind: "closedAfterTls" },
+				expect: { kind: "outsideClosed" },
 			})),
 		);
 	});
@@ -347,6 +347,42 @@ describe("each answer's verdict", () => {
 		assert.equal(pass({ kind: "closedAfterTls" }, { status: 403, body: "", secured: true }), false);
 	});
 
+	// The Product Owner's option A, amended (#466 comment 7382609343): on the Production host a
+	// source outside the private network never reaches the proxy, so the outside checks also pass on
+	// no answer before any handshake; that verdict names the host's listener read, which is the
+	// refusal's own sign there.
+	it("closed from outside: the site's refusal after the handshake, or no answer before any handshake with the host's listener read named", () => {
+		const verdict = (answer: Answer) => judge(at({ kind: "outsideClosed" }), answer);
+		assert.deepEqual(verdict({ error: "ECONNRESET", secured: true }), {
+			pass: true,
+			evidence: "no answer (ECONNRESET, after the TLS handshake)",
+		});
+		for (const error of [
+			"TIMEOUT",
+			"ECONNREFUSED",
+			"ECONNRESET",
+			"EHOSTUNREACH",
+			"ENETUNREACH",
+			"ETIMEDOUT",
+		]) {
+			assert.deepEqual(
+				verdict({ error, secured: false }),
+				{
+					pass: true,
+					evidence: `no answer (${error}, no TLS handshake); the host's listener read must show none on its public address (production-foundation.md §10)`,
+				},
+				error,
+			);
+		}
+		// Something answered at the outside address: an HTTP answer, a TLS alert, a certificate.
+		assert.equal(verdict({ status: 200, body: "", secured: true }).pass, false);
+		assert.equal(verdict({ status: 403, body: "", secured: true }).pass, false);
+		assert.equal(verdict({ error: "EPROTO", secured: false }).pass, false);
+		assert.equal(verdict({ error: "DEPTH_ZERO_SELF_SIGNED_CERT", secured: false }).pass, false);
+		assert.equal(verdict({ error: "CERT_HAS_EXPIRED", secured: false }).pass, false);
+		assert.equal(verdict({ error: "TIMEOUT", secured: true }).pass, false);
+	});
+
 	it("the picture refusal: 403 with the proxy's own words, never the application's 403", () => {
 		assert.equal(
 			pass({ kind: "imageRefused" }, { status: 403, body: IMAGE_REFUSAL_MARK, secured: true }),
@@ -469,7 +505,7 @@ describe("while the application is stopped for the night's Recovery Set (#460)",
 			kind: "redirect",
 			location: `${MEDIA}stack-check.png`,
 		});
-		assert.deepEqual(byId(stopped, "P1").expect, { kind: "closedAfterTls" });
+		assert.deepEqual(byId(stopped, "P1").expect, { kind: "outsideClosed" });
 		assert.equal(byId(stopped, "P1").from, "outside");
 	});
 

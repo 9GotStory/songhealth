@@ -244,7 +244,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   whose classes sat in a constant would have passed).
 - An evidence check that passes on a refusal, such as "unreachable from outside", asserts the
   refusal's own sign, such as the proxy resetting the connection after the TLS handshake with the
-  site's certificate. A probe that never reached the target then fails. A condition the run sets up
+  site's certificate. A probe that never reached the target then fails. Where the target's refusal
+  gives no sign the probe can read, such as a host whose proxy listens on no public address, the
+  check's line names the sign to read on the target itself, and the procedure reads it there
+  (`production-foundation.md` §10, the host's listeners; #466 comment 7382609343). A condition the run sets up
   for itself, such as a device that holds no passkey, is recorded as the starting point, never as a
   check (#457 retro: P3 passed on any error, and R1 could not fail).
 - A test that reads a committed file reads what the ticket holds fixed, and sets for itself a value
