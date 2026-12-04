@@ -47,8 +47,10 @@ The account's timers, read before the run, were Podman's two health checks and
   deployment configuration `12bbece4c618f8154e9c653c1e6dbad393633455`, as the host's
   `~/releases/1.0.0/record.json` gives them.
 - **The redacted unit.** The five Quadlet units on the host are byte-equal to `12bbece`'s
-  `deploy/quadlet/`. They were read before the run and again after it, and were the same both
-  times:
+  `deploy/quadlet/`, so the application's unit text is
+  [`deploy/quadlet/songhealth-app.container` at `12bbece`](https://github.com/9GotStory/songhealth/blob/12bbece4c618f8154e9c653c1e6dbad393633455/deploy/quadlet/songhealth-app.container).
+  It names its variables and secrets and holds none of their values, so its redaction removes
+  nothing. The units were read before the run and again after it, and were the same both times:
 
   | Unit | SHA-256 |
   | --- | --- |
@@ -93,12 +95,14 @@ The account's timers, read before the run, were Podman's two health checks and
 
 ## The validation state
 
-The Administrator made two tokens on the Admin's API Tokens page, each for 7 days:
+The Administrator made two tokens on the Admin's API Tokens page, as the plan's T1 asked (#467
+comment 7400185257): the names, scopes and 7-day expiry below. The run showed each token's scopes
+by what it was allowed to do. The expiry was not read.
 
-| Token | Scopes | Used for |
+| Token | Scopes asked | What the run showed |
 | --- | --- | --- |
-| "T022 validation setup (#467)" | Settings Manage, Media Write | the tagline and the picture |
-| "T022 harness read (#467)" | Settings Read | the read-back and the harness |
+| "T022 validation setup (#467)" | Settings Manage, Media Write | settings write 200, media upload 201; settings read 403 (03:56:00Z) |
+| "T022 harness read (#467)" | Settings Read | settings read 200 (the read-back and every harness checkpoint); settings write 403 |
 
 The tokens reached the host as the Product Owner chose (#467 comment 7400240325, answer 2):
 
@@ -129,13 +133,14 @@ The harness ran as the transient user unit `t016-run-467`, with §7.8's inputs:
 `SONGHEALTH_VALIDATION_TOKEN`.
 
 - **Times.** From 2026-12-04T03:44:28.752Z to 03:52:53.013Z: **504.3 s, exit 0**. The times are the
-  run script's one clock (`date +%s.%N`). systemd counted "8min 27.361s wall clock time" for the
-  unit, which includes the script's sampler and its last 3 s.
+  run script's epoch readings (`date +%s.%N`). Its text lines came from a second reading of the
+  clock and are not used. systemd counted "8min 27.361s wall clock time" for the unit, which
+  includes the script's sampler and its last 3 s.
 - **The transcript:**
   [`T022-us2-production-durability-transcript.txt`](T022-us2-production-durability-transcript.txt),
   96 lines (SHA-256 `26cfdb0d…c4d4`; the host's file before the mask `789a926a…b547`).
-  - It holds the banner `T016 production foundation verification: PASS` and 43 stage lines `PASS`,
-    and no `FAIL`.
+  - It holds the banner `T016 production foundation verification: PASS` and 42 stage verdicts
+    `PASS` (`grep -c '^t016: \[[^]]*\] PASS'`), and no `FAIL`.
   - Its `PASS` lines name the same stages in the same order as #459's transcript.
   - Its two other lines are C7's `Job for songhealth-app.service failed …`, the refusal C7 asks
     for.
@@ -219,12 +224,17 @@ item 3).
   - `Control process exited, code=exited, status=125/n/a`;
   - `Failed with result 'exit-code'`.
 
-  The sampler read `systemctl --user show songhealth-db.service -p ActiveState,Result` every second
-  or so. It read `failed/exit-code` after four of the stops. The other five were followed by the
-  next start before a sample fell between them. Every next start reached `active/success`, and the
-  unit ended the run `active`, result `success`. This is AppArmor's `pasta` denial #456 recorded
-  (Launchpad 2154379; `production-foundation.md` §4.7, "Where Ubuntu differs"). No unit and no
-  safeguard was changed.
+  The harness makes the stops itself, so the read after each stop was the sampler the approved plan
+  named (#467 comment 7400185257, T5). It read `systemctl --user show songhealth-db.service -p
+  ActiveState,Result` every second or so:
+  - during the first stop, `deactivating/exit-code`;
+  - after four others, `failed/exit-code`;
+  - the remaining four were followed by the next start before a sample fell between them.
+
+  Every next start reached `active/success`, and the unit ended the run `active`, result
+  `success`. The message is the one #456 traced to AppArmor's `pasta` denial (Launchpad 2154379;
+  `production-foundation.md` §4.7, "Where Ubuntu differs"); this run read the journal, not the
+  kernel's audit log. No unit and no safeguard was changed.
 - **At each cycle's restart step the application logs `Failed with result 'signal'` once,** as
   on the rehearsal machine: at 10:44:36, 10:47:15 and 10:49:45 (+07). The database's restart
   restarts the application through its dependency, and the harness's own restart replaces that

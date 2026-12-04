@@ -1167,12 +1167,16 @@ below are the ones run there.
    The session then writes it on the host from standard input:
 
    ```bash
-   # on the workstation, the Operator (and the same for the harness token)
+   # on the workstation, the Operator (and the same for the harness token). Untried as written:
+   # #467 gave the Operator this line, and the run read only the files' mode and size (600, 50 bytes)
    ( umask 077; read -rsp 'setup token: ' t; printf '%s' "$t" > <setup token file>; unset t; echo )
-   # then, for each file
+   # then the account's session, for each file
+   stat -c %a <setup token file>   # must print 600; stop otherwise
    ssh <account>@<host> \
      'umask 077; mkdir -p -m 0700 ~/.config/songhealth-t016 && cat > ~/.config/songhealth-t016/setup-token' \
      < <setup token file>
+   # the read-back: 700 for the folder, 600 and the token's size for each file
+   ssh <account>@<host> 'stat -c "%a %s %n" ~/.config/songhealth-t016 ~/.config/songhealth-t016/*-token'
    ```
 
    After the run, the session removes the host's files. The Operator revokes both tokens and then
@@ -1213,9 +1217,12 @@ below are the ones run there.
    git ls-tree -r -z --name-only <buildCommit> | while IFS= read -r -d '' p; do
      printf '%s  %s\n' "$(git cat-file blob "<buildCommit>:$p" | sha256sum | cut -c1-64)" "$p"
    done > <tree>.files.sha256
-   # on the host, both files copied into the account's home
-   mkdir -m 0700 <dir> && tar -x -C <dir> -f <tree>.tar
-   cd <dir> && sha256sum -c --quiet ~/<tree>.files.sha256 && find . -type f | wc -l   # the list's count
+   sha256sum <tree>.tar <tree>.files.sha256
+   # both files copied into the account's home (scp), then on the host
+   sha256sum ~/<tree>.tar ~/<tree>.files.sha256   # the workstation's two values
+   test ! -e <dir> && mkdir -m 0700 <dir> && tar -x -C <dir> -f ~/<tree>.tar
+   cd <dir> && sha256sum -c --quiet ~/<tree>.files.sha256 && echo "every file matches the list"
+   echo "$(find . -type f | wc -l) files; list $(wc -l < ~/<tree>.files.sha256)"   # equal
    ```
 
    The transcript's last line then reads `tested tree: unknown (git unavailable)`. The record
@@ -2148,10 +2155,13 @@ and exact `tagline`/media persistence-integrity comparison. Its evidence, with t
 versions, `stat`, startup and stop times and peak memory, is
 [`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md).
 It is a self-run record; the Product Owner's acceptance is separate. The harness had run on the
-Ubuntu rehearsal machine before (#459, §7.8): a rehearsal, which writes no T022 evidence. The
-other runtime-shaped claims in this document are as-built design recorded in the units, unless a
-record shows them on the production host. Those claims are host `stat` behavior, rootless
-port-forwarding behavior, actual startup durations vs the §6.3 ceiling and isolation probes.
+Ubuntu rehearsal machine before (#459, §7.8): a rehearsal, which writes no T022 evidence. The T022
+record shows three of this document's runtime-shaped claims on the production host: host `stat`
+behavior (the database store guard's nine starts under uutils `stat`), actual startup durations
+against the §6.3 ceiling (at most 45.86 s), and the isolation probes (C2, C3). Of rootless
+port forwarding it shows that the loopback publication answered at every checkpoint (the
+harness's reads through `127.0.0.1:4321`). Why the in-container bind must be `0.0.0.0` (§4.3)
+stays as-built design recorded in the units.
 Runtime-secret recovery is
 `runtime-secret-recovery.md` (T023), and the Recovery Set's backup and restore are §7.6 (#221,
 which replaced T024–T027). The recovery drill, T028, runs them on the production host after T022
