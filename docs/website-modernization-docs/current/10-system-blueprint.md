@@ -370,7 +370,7 @@ Runtime monitoringขั้นต่ำต้องเห็น:
 
 ไม่ Freeze monitoring stack.
 
-**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors จาก journal ของตนเอง และ HTTP 5xx จาก access log ของตนเอง. Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และเป็นผู้ส่ง email. Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
+**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors จาก journal ของตนเอง และ HTTP 5xx จาก access log ของตนเอง. Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และส่งการแจ้งเตือนผ่านช่องทางแจ้งเตือนของ host เอง แทน email (Product Owner, 2026-12-04, #468 comment 7403308859). Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
 
 ---
 
@@ -512,7 +512,7 @@ Version 1 ไม่มี baseline requirement สำหรับ:
 - Production host: **Ubuntu Server LTS shared with the office's other systems; Songhealth in its own Deployment account (`docs/adr/0009`)**
 - Reverse proxy: **Caddy at the host's level; Songhealth owns its site configuration**
 - Release build: **on the workstation only; the startup build inside the container stays**
-- Monitoring: **split: Songhealth's own watch and the host's; email through the host's alert command; no monitoring stack**
+- Monitoring: **split: Songhealth's own watch and the host's; the host's alert channel through its alert command (#468 comment 7403308859); no monitoring stack**
 - Recovery Set: **every night, the application stopped; kept on the host and off it**
 - Private app/database container network: **YES; no public PostgreSQL port**
 - Docker/Docker Compose parallel production baseline: **NO**

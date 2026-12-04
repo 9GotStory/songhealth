@@ -1401,7 +1401,7 @@ on the Production host, which restores from the off-site copy.
 
 **On the rehearsal machine** (#460), the host's side is the stand-in's
 (`scripts/rehearsal/stand-in.sh`): `alert` relays each message to a mail sink on the machine
-instead of sending an email (§7.11, #462), `backup` keeps a throwaway Restic repository on the
+instead of the host's alert channel (§7.11, #462), `backup` keeps a throwaway Restic repository on the
 machine and writes the status file, `host-env` writes the account's `host.env`. No production data and no off-site
 store are involved.
 
@@ -1630,7 +1630,8 @@ No other message in a week means no check failed; the report shows that the watc
 command still work.
 
 **What the host watches instead:** CPU, memory, disk, the certificate's expiry, Caddy itself and
-the email's sending (contract item 4). The weekly report says so.
+its alert channel's sending (contract item 4). The weekly report says so, and names that channel
+"the email" until the next change to the watch (Product Owner, #468 comment 7403550757).
 
 **`10` §17's minimum list, and what watches each item** (#462, AC9):
 
