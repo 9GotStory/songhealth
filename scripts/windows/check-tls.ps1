@@ -5,8 +5,11 @@
 #   ssh songhealth-test@<computer>
 # For each name it resolves the name as this computer does (the hosts file included), opens TLS with
 # that name, and builds the chain with Windows' chain engine (X509Chain, the machine's trust
-# stores). It prints the issuer, the validity and Windows' verdict, never an address. The
-# certificate only passes through memory: nothing is saved on this computer.
+# stores). Whether the certificate names the site is Windows' own name check, the one the TLS
+# handshake makes (SslPolicyErrors' RemoteCertificateNameMismatch), which matches a wildcard such as
+# the Ministry's `*.moph.go.th` as browsers do; comparing the certificate's first name with the
+# site's refused it (#466). It prints the issuer, the validity and Windows' verdict, never an
+# address. The certificate only passes through memory: nothing is saved on this computer.
 $ErrorActionPreference = 'Stop'
 foreach ($name in @('songhealth.moph.go.th', 'name-check.invalid')) {
     try {
@@ -16,6 +19,7 @@ foreach ($name in @('songhealth.moph.go.th', 'name-check.invalid')) {
         $callback = [System.Net.Security.RemoteCertificateValidationCallback] {
             param($sender, $certificate, $chain, $errors)
             $script:presented = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($certificate)
+            $script:nameMismatch = ($errors -band [System.Net.Security.SslPolicyErrors]::RemoteCertificateNameMismatch) -ne 0
             return $true
         }
         $stream = New-Object System.Net.Security.SslStream($client.GetStream(), $false, $callback)
@@ -26,8 +30,8 @@ foreach ($name in @('songhealth.moph.go.th', 'name-check.invalid')) {
         $chain.ChainPolicy.RevocationMode = 'NoCheck'
         $valid = $chain.Build($presented)
         $status = ($chain.ChainStatus | ForEach-Object { $_.Status }) -join ','
-        $sanMatch = $presented.GetNameInfo('DnsName', $false) -eq $name
-        $verdict = if ($valid -and $sanMatch) { 'TRUSTED' } else { 'REFUSED' }
+        $verdict = if ($valid -and -not $script:nameMismatch) { 'TRUSTED' } else { 'REFUSED' }
+        if ($script:nameMismatch) { $status = (@($status, 'NameMismatch') | Where-Object { $_ }) -join ',' }
         Write-Output ("{0}: {1}; issuer '{2}'; valid to {3:yyyy-MM-dd}; Windows chain: {4} {5}" -f `
                 $name, $resolved, $presented.Issuer, $presented.NotAfter, $verdict, $(if ($status) { "($status)" } else { '' }))
     }

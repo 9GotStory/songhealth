@@ -167,6 +167,63 @@ $content = @(Get-Content $hosts)
 Assert ($content.Count -eq 1 -and $content[0] -eq $other) 'RemoveProduction keeps the other line'
 [IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII)
 
+# The Ministry's certificate names `*.moph.go.th`: check-tls.ps1 must take a wildcard as the TLS
+# handshake does, and still refuse a certificate for other names (#466: it compared the first name,
+# and refused the Production host's).
+function Invoke-CheckTlsAgainst([string[]]$DnsNames) {
+    $certificate = New-SelfSignedCertificate -DnsName $DnsNames -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(2)
+    $file = Join-Path $Work 'check-tls-site.crt'
+    Export-Certificate -Cert $certificate -FilePath $file -Type CERT | Out-Null
+    Import-Certificate -FilePath $file -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+    $server = Start-Job -ArgumentList $certificate.Thumbprint -ScriptBlock {
+        param($thumbprint)
+        $certificate = Get-Item "Cert:\LocalMachine\My\$thumbprint"
+        $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 443)
+        $listener.Start()
+        try {
+            $client = $listener.AcceptTcpClient()
+            $stream = New-Object System.Net.Security.SslStream($client.GetStream(), $false)
+            # TLS 1.2 named: Windows PowerShell 5.1's default can be older than the runner allows.
+            try { $stream.AuthenticateAsServer($certificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false) } catch { }
+            Start-Sleep -Milliseconds 500
+            $stream.Dispose(); $client.Dispose()
+        }
+        finally { $listener.Stop() }
+    }
+    try {
+        $deadline = (Get-Date).AddSeconds(30)
+        while (-not (Get-NetTCPConnection -LocalPort 443 -State Listen -ErrorAction SilentlyContinue)) {
+            if ((Get-Date) -gt $deadline) { throw "the test site did not listen: $(Receive-Job $server | Out-String)" }
+            Start-Sleep -Milliseconds 200
+        }
+        $ErrorActionPreference = 'Continue'
+        $output = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-tls.ps1') 2>&1 | ForEach-Object { "$_" } | Out-String
+        $ErrorActionPreference = 'Stop'
+        $output -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "   $_" }
+        return $output
+    }
+    finally {
+        Wait-Job $server -Timeout 30 | Out-Null
+        Remove-Job $server -Force
+        Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Thumbprint -eq $certificate.Thumbprint } | Remove-Item
+        Remove-Item "Cert:\LocalMachine\My\$($certificate.Thumbprint)" -DeleteKey
+    }
+}
+
+Step 'check-tls.ps1 takes a wildcard certificate and refuses another name'
+$original = @(Get-Content $hosts)
+Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1') | Out-Null
+try {
+    $answer = Invoke-CheckTlsAgainst @('*.moph.go.th', 'moph.go.th')
+    Assert ($answer -match "songhealth\.moph\.go\.th: resolves; issuer 'CN=\*\.moph\.go\.th'; valid to [0-9-]+; Windows chain: TRUSTED") 'a certificate for *.moph.go.th is TRUSTED for the site'
+    $answer = Invoke-CheckTlsAgainst @('*.example.invalid')
+    Assert ($answer -match 'songhealth\.moph\.go\.th: resolves; .*Windows chain: REFUSED \(NameMismatch\)') 'a certificate for another name is REFUSED, and says why'
+}
+finally {
+    Invoke-Client @('-Action', 'RemoveProduction') | Out-Null
+    [IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII)
+}
+
 Step 'RemoveChannel'
 Invoke-Client @('-Action', 'RemoveChannel') | Out-Null
 $status = Invoke-Client @('-Action', 'Status')
