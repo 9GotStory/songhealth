@@ -5,12 +5,29 @@ is protected at least as strongly as two-factor authentication. Signing in takes
 exists only on the Administrator's own computer (something they have), unlocked by Windows Hello
 with their PIN (something they know). There is no password to steal or guess.
 
-**Where they come from.** The rehearsal machine, on 2026-11-26 (#457): the site's fresh copy under
-its real name, `https://songhealth.moph.go.th`, reached from the Product Owner's Windows 11
-computer through the hosts file, with a test certificate. #466 takes the same set again on the
-Production host, under the Ministry's certificate. The names shown are the rehearsal's made-up ones
-(`…@songhealth.invalid`; #457 comment 7184244548), not a real person's. Asked for in #457 comment
-7182035030.
+**Where they come from.** Two sets, both of the site under its real name,
+`https://songhealth.moph.go.th`, reached from the Product Owner's Windows 11 computer through the
+hosts file. Asked for in #457 comment 7182035030.
+
+- **The Production host, 2026-12-03 (#466)**, under the Ministry's certificate: the first
+  Administrator made through the Admin's own setup, then signed in. The Administrator's display
+  name, at the top right of image P4, is blanked: the repository is public.
+- **The rehearsal machine, 2026-11-26 (#457)**, with a test certificate. The names shown are the
+  rehearsal's made-up ones (`…@songhealth.invalid`; #457 comment 7184244548), not a real person's.
+
+### The Production host (#466)
+
+| # | Image | What it shows | Source for the claim |
+|---|---|---|---|
+| P1 | [`production-1-setup-passkey-step.png`](production-1-setup-passkey-step.png) | The setup's last step, "Secure your account", on the Production host: the account gets a passkey, and the setup offers no password. "Next, the Windows passkey prompt will open"; "EmDash never receives your PIN, password, or biometric information." | Windows run W6 (`docs/operations/windows-client-runbook.md` §4, §6 step 6) |
+| P1b | [`production-1b-passkey-created.png`](production-1b-passkey-created.png) | After Windows Hello: "Passkey created", stored by the authenticator the Administrator chose in Windows' prompt. The Admin then listed one passkey, made on this computer and kept on it (`deviceType` singleDevice, not backed up). | W6; runbook §6 step 6 |
+| P2 | [`production-2-sign-in-screen.png`](production-2-sign-in-screen.png) | The Production host's sign-in screen: "Sign in with Passkey", and no password field. | as image 2 below |
+| P4 | [`production-4-signed-in.png`](production-4-signed-in.png) | After Windows Hello's PIN: the Administrator is in the Admin, whose Dashboard counts one user. Taken before the content model's update step (`production-foundation.md` §7.4), so the sidebar still shows EmDash's own Categories and Tags, which that step removed. | Windows run W7 |
+
+The account also holds a second passkey, made on the Administrator's phone through the browser's
+cross-device sign-in and used for a real sign-in (runbook §6 step 8; #466 comment 7377830281).
+
+### The rehearsal machine (#457)
 
 | # | Image | What it shows | Source for the claim |
 |---|---|---|---|
@@ -37,9 +54,9 @@ itself, by someone signed in there over the private network, and only with the O
 7184244548).
 
 **Not shown yet.** Windows Hello's prompt while the passkey is being made, during the setup (#457
-comment 7182035030, image 1's second half). On the rehearsal machine Windows asked for the PIN
-straight away, and the moment was not captured. #466 captures it when the Production host's first
-Administrator is made.
+comment 7182035030, image 1's second half), and its prompt at a Production sign-in (the
+counterpart of image 3). The Product Owner captured both on the Production host; they join this
+folder once read for names (#466 comment 7382609343).
 
 The repository is public: no image here shows a Windows account name, a real email address, a
 private-network address, a tailnet name or a key.
