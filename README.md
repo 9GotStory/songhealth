@@ -6,8 +6,8 @@
 integrated CMS/Admin, backed by PostgreSQL 18.6.
 - **Feature 001 `platform-foundation`:** delivered the canonical platform. Its production deployment
   sources (rootless Podman + Quadlet) and recovery sources are committed and reviewed. Its runtime
-  gate T022 (production durability) ran on the Production host and passed (#467), awaiting the
-  Product Owner's acceptance; T028 (recovery drill) remains open (see §11 of
+  gate T022 (production durability) ran on the Production host and passed (#467), and the Product
+  Owner accepted it (#467 comment 7402852229); T028 (recovery drill) remains open (see §11 of
   [docs/operations/production-foundation.md](docs/operations/production-foundation.md)).
 - **Feature 002 `cms-content-model`:** complete. The Product Owner gave it Final Acceptance on
   2026-10-29, and it was merged into `main`. For T032, the Product Owner waived the staff session
