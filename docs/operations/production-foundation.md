@@ -1296,7 +1296,8 @@ nine and three restarts of three):
 
 **After the run**: revoke both tokens on the API Tokens page and remove their files. The validation
 tagline and picture stay for T028 (§7.6; #469 on the Production host, #461 on the rehearsal
-machine) and are removed after it (#470).
+machine) and are removed after it (on the Production host by #469: Product Owner, #461 comment
+7219369742).
 
 ### 7.9 The nightly Recovery Set (Feature 016)
 

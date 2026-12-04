@@ -123,7 +123,9 @@ Set as the Deployment account against `http://127.0.0.1:4321` at 2026-12-04T03:4
 
 The media id is kept for T028's removal of the picture (#461's note, §7.10). The tagline the site
 had before, `"กระทรวงสาธารณสุข"`, is not restored here. The real tagline is set after T028 (spec
-#450's order; #470).
+#450's order), by #469: "The validation tagline and picture are removed, and the check reports
+that no validation content and no validation media remain" (Product Owner, #461 comment
+7219369742: "#469 does both").
 
 ## The run
 
@@ -265,7 +267,8 @@ item 3).
 ## What stays, and what is not covered
 
 - **What stays.** The validation tagline and the validation picture stay for T028 (§7.8 "After
-  the run"; #469). After T028 they are removed, and a check shows that none remains (#470).
+  the run"; #469). After T028 #469 removes them, and a check shows that none remains (#461
+  comment 7219369742).
 - **Not covered:**
   - swap during the run;
   - the CPU's steal during the run;
