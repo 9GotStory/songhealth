@@ -30,7 +30,7 @@ baseline. Production runtime/durability evidence (executing the T016 harness on 
 production-capable verification host) is the T022 task. It ran on the Production host on
 2026-12-04 and passed (#467,
 [`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md)),
-and its acceptance is the Product Owner's. The Recovery Set's backup and restore are §7.6 (#221,
+and the Product Owner accepted it (#467 comment 7402852229). The Recovery Set's backup and restore are §7.6 (#221,
 which replaced T024–T027). Their drill, T028, comes next. See §11.
 
 ## 1. Scope, authority, and verification status
@@ -2155,7 +2155,7 @@ port, expected volume attachments, three lifecycle cycles, missing-attachment no
 and exact `tagline`/media persistence-integrity comparison. Its evidence, with the host's exact
 versions, `stat`, startup and stop times and peak memory, is
 [`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md).
-It is a self-run record; the Product Owner's acceptance is separate. The harness had run on the
+It is a self-run record, which the Product Owner accepted (#467 comment 7402852229). The harness had run on the
 Ubuntu rehearsal machine before (#459, §7.8): a rehearsal, which writes no T022 evidence. The T022
 record shows three of this document's runtime-shaped claims on the production host: host `stat`
 behavior (the database store guard's nine starts under uutils `stat`), actual startup durations
