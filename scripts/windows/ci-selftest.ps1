@@ -168,29 +168,30 @@ Assert ($content.Count -eq 1 -and $content[0] -eq $other) 'RemoveProduction keep
 [IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII)
 
 # The Ministry's certificate names `*.moph.go.th`: check-tls.ps1 must take a wildcard as the TLS
-# handshake does, and still refuse a certificate for other names (#466: it compared the first name,
-# and refused the Production host's).
+# handshake does, and still refuse a certificate for other names.
 function Invoke-CheckTlsAgainst([string[]]$DnsNames) {
     $certificate = New-SelfSignedCertificate -DnsName $DnsNames -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(2)
-    $file = Join-Path $Work 'check-tls-site.crt'
-    Export-Certificate -Cert $certificate -FilePath $file -Type CERT | Out-Null
-    Import-Certificate -FilePath $file -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-    $server = Start-Job -ArgumentList $certificate.Thumbprint -ScriptBlock {
-        param($thumbprint)
-        $certificate = Get-Item "Cert:\LocalMachine\My\$thumbprint"
-        $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 443)
-        $listener.Start()
-        try {
-            $client = $listener.AcceptTcpClient()
-            $stream = New-Object System.Net.Security.SslStream($client.GetStream(), $false)
-            # TLS 1.2 named: Windows PowerShell 5.1's default can be older than the runner allows.
-            try { $stream.AuthenticateAsServer($certificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false) } catch { }
-            Start-Sleep -Milliseconds 500
-            $stream.Dispose(); $client.Dispose()
-        }
-        finally { $listener.Stop() }
-    }
+    $server = $null
     try {
+        $file = Join-Path $Work 'check-tls-site.crt'
+        Export-Certificate -Cert $certificate -FilePath $file -Type CERT | Out-Null
+        Import-Certificate -FilePath $file -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+        $server = Start-Job -ArgumentList $certificate.Thumbprint -ScriptBlock {
+            param($thumbprint)
+            $certificate = Get-Item "Cert:\LocalMachine\My\$thumbprint"
+            $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 443)
+            $listener.Start()
+            try {
+                $client = $listener.AcceptTcpClient()
+                $stream = New-Object System.Net.Security.SslStream($client.GetStream(), $false)
+                # TLS 1.2 named: Windows PowerShell 5.1's default can be older than the runner
+                # allows.
+                try { $stream.AuthenticateAsServer($certificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false) } catch { }
+                Start-Sleep -Milliseconds 500
+                $stream.Dispose(); $client.Dispose()
+            }
+            finally { $listener.Stop() }
+        }
         $deadline = (Get-Date).AddSeconds(30)
         while (-not (Get-NetTCPConnection -LocalPort 443 -State Listen -ErrorAction SilentlyContinue)) {
             if ((Get-Date) -gt $deadline) { throw "the test site did not listen: $(Receive-Job $server | Out-String)" }
@@ -203,8 +204,10 @@ function Invoke-CheckTlsAgainst([string[]]$DnsNames) {
         return $output
     }
     finally {
-        Wait-Job $server -Timeout 30 | Out-Null
-        Remove-Job $server -Force
+        if ($server) {
+            Wait-Job $server -Timeout 30 | Out-Null
+            Remove-Job $server -Force
+        }
         Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Thumbprint -eq $certificate.Thumbprint } | Remove-Item
         Remove-Item "Cert:\LocalMachine\My\$($certificate.Thumbprint)" -DeleteKey
     }
@@ -220,8 +223,8 @@ try {
     Assert ($answer -match 'songhealth\.moph\.go\.th: resolves; .*Windows chain: REFUSED \(NameMismatch\)') 'a certificate for another name is REFUSED, and says why'
 }
 finally {
-    Invoke-Client @('-Action', 'RemoveProduction') | Out-Null
-    [IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII)
+    try { Invoke-Client @('-Action', 'RemoveProduction') | Out-Null }
+    finally { [IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII) }
 }
 
 Step 'RemoveChannel'

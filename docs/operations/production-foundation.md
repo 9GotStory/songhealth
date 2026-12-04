@@ -2057,7 +2057,9 @@ ss -ltnH '( sport = :443 or sport = :80 )'
 
 That read passes when no line shows the host's public address or a wildcard (`0.0.0.0`, `*`,
 `[::]`): only the loopback and the private network's addresses. Any HTTP answer, TLS alert or
-certificate from the outside address fails the check, since something answered there. The `Host` the application
+certificate from the outside address fails the check, since something answered there.
+
+The `Host` the application
 receives cannot be read from outside, since no page repeats it; the check reads that every other
 name is closed (H1, H2) and that the site's name in another spelling still reaches the site (H3),
 and the rehearsal machine's loopback showed the fixed name on every request that reached the

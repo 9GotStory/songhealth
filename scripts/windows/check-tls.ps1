@@ -6,10 +6,10 @@
 # For each name it resolves the name as this computer does (the hosts file included), opens TLS with
 # that name, and builds the chain with Windows' chain engine (X509Chain, the machine's trust
 # stores). Whether the certificate names the site is Windows' own name check, the one the TLS
-# handshake makes (SslPolicyErrors' RemoteCertificateNameMismatch), which matches a wildcard such as
-# the Ministry's `*.moph.go.th` as browsers do; comparing the certificate's first name with the
-# site's refused it (#466). It prints the issuer, the validity and Windows' verdict, never an
-# address. The certificate only passes through memory: nothing is saved on this computer.
+# handshake makes (SslPolicyErrors' RemoteCertificateNameMismatch), so a wildcard such as the
+# Ministry's `*.moph.go.th` passes; ci-selftest.ps1 checks a wildcard and another name's
+# certificate. It prints the issuer, the validity and Windows' verdict, never an address. The
+# certificate only passes through memory: nothing is saved on this computer.
 $ErrorActionPreference = 'Stop'
 foreach ($name in @('songhealth.moph.go.th', 'name-check.invalid')) {
     try {

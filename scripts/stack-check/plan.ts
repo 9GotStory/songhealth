@@ -134,9 +134,11 @@ export function closedAfterHandshake(answer: Ending): boolean {
 	return answer.status === undefined && answer.secured === true && answer.error === "ECONNRESET";
 }
 
-/** The ways a connection ends before any TLS handshake when nothing listens or a firewall stops it:
- * timed out (this script's own timeout, or the system's), refused, reset, or unreachable. A TLS
- * alert (EPROTO) or a certificate error means something answered, and is not among them. */
+/** The endings before any TLS handshake that the Product Owner's option A, amended, counts as no
+ * answer (#466 comment 7382609343): timed out (this script's own timeout, or the system's),
+ * refused, reset, or unreachable. A peer that accepts the connection and then stays silent or
+ * resets it ends the same way, so only the host's listener read tells it apart. A TLS alert
+ * (EPROTO) or a certificate error means something answered, and is not among them. */
 const NO_ANSWER_BEFORE_TLS = new Set([
 	"TIMEOUT",
 	"ETIMEDOUT",
@@ -273,7 +275,7 @@ export function plan(options: Options): Check[] {
 		kind: "redirect",
 		location: STACK_CHECK_FILE,
 	});
-	const outsideClosed = get(
+	const homeFromOutside = get(
 		"P1",
 		"the homepage from outside the private network",
 		"/",
@@ -306,14 +308,14 @@ export function plan(options: Options): Check[] {
 			},
 			get("I1", "/_image with no query while it is stopped", "/_image", { kind: "imageRefused" }),
 			thumbnailRedirect,
-			outsideClosed,
+			homeFromOutside,
 		];
 	}
 
 	return [
 		get("S1", "the homepage from inside the private network", "/", home),
 		get("S2", "the Admin's sign-in page", "/_emdash/admin/login", { kind: "status", status: 200 }),
-		outsideClosed,
+		homeFromOutside,
 		get("P2", "a picture's redirect from outside", thumbnail, { kind: "outsideClosed" }, "outside"),
 		{
 			id: "P3",

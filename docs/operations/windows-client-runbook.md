@@ -230,7 +230,9 @@ authenticator never reaches this computer, so it left nothing here.
 
 ## 6. Production (#466)
 
-The steps on the Production host before the DNS switch, in order, as #466 ran them on 2026-12-03.
+The steps on the Production host before the DNS switch, in the order #466 followed on 2026-12-03.
+Steps 1, 3 and 4a ran otherwise there, as the record's Deviations say
+(`docs/evidence/466-production-host.md`); the steps below are as they are to be run.
 **PO** marks the Product Owner's own steps: Windows' administrator prompt, Windows Hello, and a
 real sign-in. Claude Code drives the browsers through the control channel and records each check;
 nothing automates a passkey on production, and the rehearsal's evidence scripts refuse the
@@ -259,9 +261,9 @@ two things:
 | 5 | The setup: the site title, then the first Administrator's name and email as the Product Owner gives them | Claude Code drives; **PO** gives the details |
 | 6 | The setup's "Create passkey", with the setup screen and Windows Hello's prompt captured for the Ministry (`docs/operations/admin-sign-in-evidence/`). On the Production host the setup ended on "Passkey created" with "Open the dashboard", then the sign-in (W6); the account's passkey is listed as device-bound, which Windows Hello's is and a synced password manager's is not | **PO** (Windows Hello, Win+Shift+S) |
 | 7 | Sign in, sign out and sign in again in Chrome and in Edge (W7, W8), and the passkey in Windows' list (W9) | Claude Code drives; **PO** (Windows Hello, each sign-in) |
-| 8 | The second passkey, on the Product Owner's Android phone, made from the Windows computer's browser so the phone never opens the site: signed in, Security Settings, "Add Passkey", a name, "Register Passkey"; in Windows' prompt "iPhone, iPad, or Android device", and the phone scans the QR and approves (Bluetooth on at both; EmDash allows 60 seconds). Then "Log out", and "Sign in with Passkey" with the phone through the QR, not Windows Hello. The account lists two passkeys, and the second one's last use moves | **PO** (the phone's own approval, a real sign-in) |
+| 8 | The second passkey, on the Product Owner's Android phone, made from the Windows computer's browser so the phone never opens the site: signed in, Security Settings, "Add Passkey", a name, "Register Passkey"; in Windows' prompt "iPhone, iPad, or Android device" (the prompt image P1c shows), and the phone scans the QR and approves (EmDash allows 60 seconds). Then "Log out", and "Sign in with Passkey" with the phone through the QR, not Windows Hello. The account lists two passkeys, and the second one's last use moves | **PO** (the phone's own approval, a real sign-in) |
 | 9, 10 | Not run: the site has one Administrator (#466 comment 7377830281). Another Administrator is invited later through Users, "Invite User", role Admin, "Send Invite", with the link handed over privately, never in an issue or chat | — |
-| 11 | Sign out of the Admin in both test browsers, close them, delete `%LOCALAPPDATA%\songhealth-test`; then check that Settings > Accounts > Passkeys still lists the Administrator's passkey. A test browser can keep running after its window closes, which holds the folder: stop only the processes whose command line names `songhealth-test` first (`Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" \| Where-Object { $_.CommandLine -like '*songhealth-test*' } \| ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`) | Claude Code signs out; **PO** closes, deletes and looks |
+| 11 | Sign out of the Admin in both test browsers, close them, delete `%LOCALAPPDATA%\songhealth-test`; then check that Settings > Accounts > Passkeys still lists the Administrator's passkey. A test browser can keep running after its window closes, which holds the folder: stop only the processes whose command line names `songhealth-test` first (`Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" \| Where-Object { $_.CommandLine -like '*songhealth-test*' } \| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`) | Claude Code signs out; **PO** closes, deletes and looks |
 | 12 | Remove the control channel: `.\client.ps1 -Action RemoveChannel` (§2). If it reports the account's profile still in use, delete it after the computer's next restart: `Get-CimInstance Win32_UserProfile \| Where-Object { $_.LocalPath -eq 'C:\Users\songhealth-test' } \| Remove-CimInstance` | **PO** (administrator prompt) |
 
 The emergency procedure for the day no Administrator can sign in is

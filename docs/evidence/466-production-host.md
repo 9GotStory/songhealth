@@ -9,8 +9,9 @@ and not the Product Owner's acceptance. The procedures it followed are
 [`production-foundation.md`](../operations/production-foundation.md) §4.7, §7.4 and §10 and
 [`windows-client-runbook.md`](../operations/windows-client-runbook.md) §6.
 
-**Class level.** The repository is public (spec #450). This record names no address, account name,
-provider, size or configuration of the host, and no detail of the private network. Each step's whole
+**Class level.** The repository is public (spec #450). This record names no address, account name
+or provider of the host, no size the host contract does not already state, and no detail of the
+private network. Each step's whole
 output is kept outside the repository, because it holds those. The comments on #466 cited below give
 each step at the same level as here.
 
@@ -23,7 +24,8 @@ each step at the same level as here.
   - one Administrator with two passkeys, its limitation accepted (P6, comment 7377830281);
   - the deployment approved once P6 was confirmed (P8, comment 7378107714);
   - the outside checks (comments 7380477125 and 7382609343);
-  - the model-update step and #459's planned stop (below).
+  - the model-update step and #459's planned stop (below);
+  - the checklist certified PASS, with criterion 5's order accepted as a deviation (comment 7398282737).
 - **Who did what:**
   - The Operator ran the root steps, kept the secrets' recovery copy and renewed the host project's
     configuration backup.
@@ -46,7 +48,7 @@ each step at the same level as here.
 | S8 the install                                     | Claude Code                   | started in 47.1 s, gate passed, `ready`                                                                    | 7380088449           |
 | S9 the deployed-stack check                        | Claude Code                   | 27 of 31 at first; the outside checks' verdict put to the Product Owner                                    | 7380477125           |
 | S10 the Windows computer                           | the Product Owner, Claude Code | W3, W4, W6–W9, step 4a and step 8 passed; W1's script wrong on the wildcard                                                              | 7381539890           |
-| S11 the model update and the final check           | Claude Code                   | 10 changes applied; all 34 checks passed                                                                   | the S11 comment      |
+| S11 the model update and the final check           | Claude Code                   | 10 changes applied; all 34 checks passed                                                                   | 7398282737 |
 
 ## Criterion 1: the preflight
 
@@ -96,7 +98,8 @@ Claude Code followed §4.7 steps 2 to 6 as the Deployment account (S8, 2026-12-0
   The startup gate T013 passed S1 to S5: it applied 90 migrations to the empty database, with
   nothing pending or unknown after. `verify-readiness.mjs` reported `ready`, with no restart.
 
-**Peak memory during the start**, one-second samples:
+**Peak memory during the start.** Each service's is its unit's `MemoryPeak`. The machine's and the
+swap's are the highest of one-second samples.
 
 | What                       | Peak      |
 | -------------------------- | --------- |
@@ -109,7 +112,7 @@ Claude Code followed §4.7 steps 2 to 6 as the Deployment account (S8, 2026-12-0
 
 - PostgreSQL's `huge_pages` is `try` and its `huge_pages_status` `off`, so no huge pages are
   reserved (#464 comment 7264677850).
-- Swap was still unused on 2026-12-03 22:14, hours after the start.
+- Swap was still unused at 2026-12-03 22:14 ICT, 1 h 40 min after the start (`swapon --show`).
 - The CPU's steal since the host's boot is 0.013 % of its time. The steal during the first start
   was not sampled (Deviations).
 - The CPU and its count are in the private log, as the host's size stays out of public text.
@@ -133,8 +136,9 @@ model-update step before any content. The step needs an Administrator's API toke
 
 `node scripts/stack-check.ts --inside <the host on the private network>:443 --outside <the host's
 public address>:443` ran from the workstation. It used no `--ca`, so the Ministry's certificate was
-checked against the system's trust store. It ran at commit `93141ec` (this pull request's
-stack-check change) on 2026-12-04 08:11 ICT: **34 passed, 0 failed**, exit 0.
+checked against Node 26.13.0's own CA certificates, its default. It ran from this branch at
+`f9f6a5b`, whose stack-check files equal `93141ec`'s (this pull request's stack-check change), on
+2026-12-04 08:11 ICT: **34 passed, 0 failed**, exit 0.
 
 - **Inside:**
   - S1: the homepage answered 200.
@@ -176,10 +180,12 @@ Internal Test CA still trusted** (`test CA in Trusted Root: 1`).
 - **The production tests were not affected.** Every certificate they read was the Ministry's
   (W1 in Windows' chain, W3 in both browsers), so the test CA took no part in them. The
   rehearsal's passkey belongs to the rehearsal machine's database, which the Production host does
-  not hold, and every sign-in used the Production account's passkeys (their last-use times moved).
+  not hold. So every sign-in that `auth/me` read as the Administrator used one of the Production
+  account's two passkeys.
 - **The guard it bypassed.** `AddProduction` refuses while the test CA is still trusted. Step 3 used
   a line Claude Code wrote instead (Deviations), so nothing stopped there.
-- **Removed.** The Product Owner ran `RemoveRehearsal` again as administrator, and `Status` then
+- **Removed.** On 2026-12-04 the Product Owner ran `RemoveRehearsal` as administrator, in Windows
+  PowerShell 5.1 with `016-production-ready`'s `client.ps1`, and `Status` then
   read `hosts entries: 0`, `test CA in Trusted Root: 0` and `production hosts-file entry: 1`. Runbook
   §6 step 1 now ends with that `Status` read.
 
@@ -193,8 +199,9 @@ recorded.
 Also read:
 
 - `name-check.invalid`, one of the rehearsal's entries, no longer resolves (W1).
-- Nothing else on the computer was touched. The script removes only its tagged lines and the test
-  CA's subject.
+- `RemoveRehearsal` touches only its tagged lines and the test CA's subject. The tests' other
+  changes to the computer are the hosts-file line (criterion 6) and the channel's firewall rule,
+  now disabled (criterion 8, Deviations).
 
 ## Criterion 6: Chrome and Edge open the site and the Admin
 
@@ -209,10 +216,11 @@ Tailscale, through the runbook's control channel. Each browser's remote address 
 | W3: `/` with the Ministry's certificate, no warning | PASS: 200, `*.moph.go.th`, Sectigo DV R36, TLS 1.3, valid to 2027-04-02 | PASS: the same |
 | W4: the EmDash Admin | PASS: `/_emdash/admin` led to the setup, 200, the same certificate | PASS: the same |
 
-**W1** ran `check-tls.ps1` over the channel. Windows built the chain with no error. The script's
-verdict was REFUSED because its own name test compared the wildcard's first name exactly. This pull
-request fixes the script (Deviations), and the Windows CI self-test checks a wildcard and another
-name.
+**W1: FAIL of the script, not of the host.** `check-tls.ps1` ran over the channel. Windows built the
+chain with no error, but the script's verdict was REFUSED, because its own name test compared the
+wildcard's first name exactly. W3's browsers and `openssl -verify_hostname` accepted the name. This
+pull request fixes the script (Deviations), and the Windows CI self-test checks a wildcard and
+another name. The fixed script has not run against the Production host.
 
 **Step 4a:** before the setup, the site, the setup's page and its status got no answer from outside
 (three GETs; Deviations).
@@ -225,9 +233,8 @@ name.
 - **W7, Chrome:** the Administrator signed in with Windows Hello (`/_emdash/api/auth/me` 200, role
   50, Administrator). After a sign-out (401), they signed in again.
 - **W8, Edge:** the same, with the passkey Chrome made.
-- **Step 8, the phone:** the Product Owner added a passkey in Edge's Security Settings. Windows'
-  prompt offered a phone through its QR code, which the browser's cross-device sign-in carries over
-  Bluetooth.
+- **Step 8, the phone:** the Product Owner added a passkey in Edge's Security Settings, made on the
+  phone through Windows' QR code (the browser's cross-device sign-in).
   - EmDash 1.1.0's registration names no `authenticatorAttachment`, so a phone may answer
     (`@emdash-cms/auth`, timeout 60 s).
   - The account then listed **two passkeys**.
@@ -235,15 +242,15 @@ name.
     passkey's last use moved to that sign-in, and the first's did not.
 - **The phone's access:** the phone never reached the site. In the cross-device sign-in only the
   computer's browser talks to the site. The phone was also an old, offline device of the private
-  network. The Product Owner removed it (comment 7382609343), and on 2026-12-04 the workstation's
-  `tailscale status` listed no Android device.
+  network. The Product Owner removed it on 2026-12-04, as comment 7382609343 said they would, and
+  the workstation's `tailscale status` then listed no Android device (comment 7398282737).
 - Steps 9 and 10, a second Administrator, were not run: there is one Administrator (P6).
 
 ## Criterion 8: the checklist, the session and the profile
 
 | Check | Result |
 | --- | --- |
-| W1 | Windows' chain trusted the Ministry's certificate; the script's verdict was wrong on the wildcard (fixed here) |
+| W1 | FAIL of the script: REFUSED on the wildcard (fixed here). Windows' chain trusted the Ministry's certificate, and W3 the name (criterion 6) |
 | W3, W4 | PASS in Chrome and in Edge (criterion 6) |
 | W6, W7, W8 | PASS (criterion 7) |
 | W9 | PASS: Windows' list holds one passkey for the site, the Production account's, after the test profiles were deleted |
@@ -254,23 +261,24 @@ name.
   `POST /_emdash/api/auth/logout`. `auth/me` then answered 401 in each.
 - **The profile deleted:** the Product Owner stopped only the test browsers' processes and removed
   the test profile's folder (`Test-Path` False).
-- **The channel removed (step 12):** the account, its key and the firewall rules are gone, and
-  OpenSSH Server is stopped. The account's profile was removed after a restart (`Test-Path` False).
-- **Certification:** the Product Owner certifies the final result on #466.
+- **The channel removed (step 12):** the account and its key are gone, the firewall rule is
+  disabled, and OpenSSH Server is stopped. The account's profile was removed after a restart (`Test-Path` False).
+- **Certified PASS** by the Product Owner on 2026-12-04, with W1 as above and criterion 5's order
+  accepted as a recorded deviation (comment 7398282737).
 
 ## Criteria 9 and 10: #218's findings on this stack
 
 - **Another `Host` (finding 1):**
   - H1, another name under the site's certificate: closed after the handshake with no HTTP answer.
-  - H2, another name under its own name: closed during the handshake, with no certificate and no
-    HTTP answer.
+  - H2, another name under its own name: closed during the handshake (EPROTO), with no HTTP answer.
   - H3, the site's name in capitals: answered 200.
 - **`/_image` (finding 2):** I1 to I16 answered 403. R1 to R3, a thumbnail of the site's media,
   redirected to the file.
 - **Also:** B1, a body over the limit, answered 413. B2, the Admin's largest upload with no
   `X-EmDash-Request`, answered 403 CSRF. D1 and D2, the development bypasses, answered 403.
 
-The result goes on #218 with the commit and the site file's SHA-256, at class level.
+The result is on #218 with the commit and the site file's SHA-256, at class level (#218 comment
+7398274747).
 
 ## Criterion 11: the certificate's expiry
 
@@ -279,18 +287,20 @@ the host's monitoring (the Product Owner's answer, comment 7382609343).
 
 ## Criterion 12: nothing private in the evidence
 
-- This record and the images were read before the commit, and the repository's leak check ran over
-  them (`node scripts/migration.ts leak-check`).
+- This record and the images' README were read before the commit, and the repository's leak check
+  (`node scripts/migration.ts leak-check`) ran over both at the final commit. The images were read
+  by eye.
 - The hosts-file line appears above with a placeholder for the address.
 - The images in [`admin-sign-in-evidence/`](../operations/admin-sign-in-evidence/README.md) show no
   address. The Administrator's display name (P4, P4b) and the account's email address (P3) are
-  blanked, and each image was re-encoded so that it keeps no metadata.
-- Each comment on #466 was leak-checked before it was posted, and read back after.
+  blanked. Each of the seven holds only its IHDR, IDAT and IEND chunks, so it keeps no metadata.
+- Each comment on #466 was leak-checked and read back. Three were posted after a text search only
+  and checked late (Deviations).
 
 ## The other notes this ticket received
 
 - **#459:** does a planned stop end `songhealth-db.service` `failed` on Ubuntu? Not read here. The
-  Product Owner gave it to #467, whose T022 stops and starts the stack (S11 answer).
+  Product Owner gave it to #467, whose T022 stops and starts the stack (#467 comment 7398278357).
 - **#458:**
   - the model-update step ran (criterion 3);
   - the check ran without `--ca` (criterion 4);
@@ -311,10 +321,14 @@ the host's monitoring (the Product Owner's answer, comment 7382609343).
     leftover CA at step 3.
   - Step 4a was read with three GETs from outside instead of the plan's P4 to P6, so P6's POST was
     not sent before the setup. P4 to P6 pass in the final run.
-  - The Product Owner's computer holds `main`'s `client.ps1`, which has no `RemoveProduction`. The
-    DNS switch needs the version that has it.
-  - Comment 7381539890 says `client.ps1` lacks the production action. That is wrong, and the S11
-    comment corrects it.
+  - The Product Owner's computer held `main`'s `client.ps1`, which has no `RemoveProduction`. On
+    2026-12-04 the Product Owner ran `016-production-ready`'s, whose `Status` prints the production
+    line only that version has. The DNS switch needs it.
+  - Comment 7381539890 says `client.ps1` lacks the production action. That is wrong, and comment
+    7398282737 corrects it.
+- **Criterion 5's order.** The rehearsal's test CA and passkey went after the production tests, not
+  before. The Product Owner accepted it as a recorded deviation with the certification (comment
+  7398282737).
 - **Root step 6 answered before the second preflight.** The Operator answered yes at step 6 by
   mistake.
   - The order guards against #462's missing access log. That log already existed, owned by Caddy's
@@ -324,7 +338,8 @@ the host's monitoring (the Product Owner's answer, comment 7382609343).
   `record.json`. The four `recovery/` documents followed on 2026-12-03 22:14, with equal SHA-256.
 - **W3 and W4's first run was void.** Both browsers reached the current public site, because the
   hosts-file line was not yet in effect. This was found by their remote address, a server header and
-  a cookie Songhealth never sets. The Product Owner ran step 3 again, and W1, W3 and W4 then ran
+  a cookie Songhealth never sets. The Product Owner ran step 3's line again. It stopped, because the
+  hosts file held the line by then; when the line was added is not known. W1, W3 and W4 then ran
   against the Production host.
 - **`check-tls.ps1` refused the Ministry's wildcard certificate.** The rehearsal's certificate named
   the site exactly, so the defect showed only here. This pull request fixes it.
@@ -342,5 +357,4 @@ the host's monitoring (the Product Owner's answer, comment 7382609343).
 - The DNS switch, and the hosts-file line's removal at it (#470's hand-off).
 - Windows Hello's PIN entry on the Production host was not captured. The Product Owner's captures
   show the Windows prompts before it (P1c, P3).
-- #218's comment, which follows this record.
 - #459's planned stop (#467).
