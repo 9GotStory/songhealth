@@ -27,9 +27,11 @@ evidence for every behavior claimed below, the committed deployment definitions 
 **Verification status**: this document is a documentation-only deliverable (T021). T015 (US1) is
 accepted with runtime evidence; T019 and T020 have independent static review PASS at this
 baseline. Production runtime/durability evidence (executing the T016 harness on a
-production-capable verification host) is the separately authorized T022 task and is **pending**;
-the Recovery Set's backup and restore are §7.6 (#221, which replaced T024–T027), and their drill,
-T028, waits for T022. See §11.
+production-capable verification host) is the T022 task. It ran on the Production host on
+2026-12-04 and passed (#467,
+[`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md)),
+and its acceptance is the Product Owner's. The Recovery Set's backup and restore are §7.6 (#221,
+which replaced T024–T027). Their drill, T028, comes next. See §11.
 
 ## 1. Scope, authority, and verification status
 
@@ -1158,10 +1160,36 @@ below are the ones run there.
    The Operator writes each value into its own file on the host, as the Deployment account, with
    `umask 077` (for example `~/.config/songhealth-t016/setup-token` and `harness-token`, mode
    0600), never into a chat, a command line or evidence, and removes both files after the run.
+
+   On the Production host only Claude Code's key logs in as the Deployment account, so each value
+   reaches the host through that session (Product Owner, #467 comment 7400240325). The Operator
+   writes it into a 0600 file on the workstation, pasting it at a prompt in their own terminal.
+   The session then writes it on the host from standard input:
+
+   ```bash
+   # on the workstation, the Operator (and the same for the harness token)
+   ( umask 077; read -rsp 'setup token: ' t; printf '%s' "$t" > <setup token file>; unset t; echo )
+   # then, for each file
+   ssh <account>@<host> \
+     'umask 077; mkdir -p -m 0700 ~/.config/songhealth-t016 && cat > ~/.config/songhealth-t016/setup-token' \
+     < <setup token file>
+   ```
+
+   After the run, the session removes the host's files. The Operator revokes both tokens and then
+   deletes the workstation's files. Before that deletion, each file's value can still show that
+   its token is revoked: sent on standard input as a header, a revoked token's `GET
+   /_emdash/api/settings` answers 401.
+
+   ```bash
+   { printf 'Authorization: Bearer '; cat <setup token file>; printf '\n'; } |
+     ssh <account>@<host> \
+       'curl -sS -o /dev/null -w "%{http_code}" -H @- http://127.0.0.1:4321/_emdash/api/settings'
+   ```
 2. **The window.** Both units are stopped, started, restarted and recreated three times, and the
    application is refused once on purpose without its media volume, so the site does not answer
    for most of the run: on the rehearsal machine the application served no request for
-   301.0 s of the 323.3 s run, at most 31.8 s at a time. Nobody may rely on
+   301.0 s of the 323.3 s run, at most 31.8 s at a time, and on the Production host for 480.2 s
+   of the 504.3 s run, at most 53.5 s at a time (#467). Nobody may rely on
    the site during the run; while the application is down the proxy answers the nightly set's
    notice with 503 (§10, #460).
 3. **The checkout**: a git checkout at the Release record's `buildCommit` (§7.7) in the account's
@@ -1172,6 +1200,26 @@ below are the ones run there.
    reads "unknown". The harness binds that checkout to the running image by
    `tests/operations/verify-startup.sh` and `package.json`, which must be byte-equal to the
    image's (§7.7, step 3).
+
+   A host without `git`, such as the Production host, takes a `git archive` of the build commit
+   instead (Product Owner, #467 comment 7400240325). Beside it goes a list of every file's
+   SHA-256. The list is made from git's objects, not from the archive, so that the host's check
+   binds the tree to the commit:
+
+   ```bash
+   # on the workstation
+   git archive --format=tar <buildCommit> > <tree>.tar
+   git get-tar-commit-id < <tree>.tar   # prints <buildCommit>
+   git ls-tree -r -z --name-only <buildCommit> | while IFS= read -r -d '' p; do
+     printf '%s  %s\n' "$(git cat-file blob "<buildCommit>:$p" | sha256sum | cut -c1-64)" "$p"
+   done > <tree>.files.sha256
+   # on the host, both files copied into the account's home
+   mkdir -m 0700 <dir> && tar -x -C <dir> -f <tree>.tar
+   cd <dir> && sha256sum -c --quiet ~/<tree>.files.sha256 && find . -type f | wc -l   # the list's count
+   ```
+
+   The transcript's last line then reads `tested tree: unknown (git unavailable)`. The record
+   names the tree by the archive's commit id and the list's check instead.
 
 **The validation state**, set through the setup token, as the account on the host (the token
 reaches `curl` through a file descriptor, never its command line):
@@ -1225,7 +1273,8 @@ C8). Its `--self-test` does not run on the host: the host has `node` alone (§4.
 self-test's npm case needs an npm. It runs on the workstation and in CI at the build commit
 (Product Owner, #459 comment 7213181563).
 
-**Seen on the rehearsal machine** (#459), and to be read again on the Production host (#467):
+**Seen on the rehearsal machine** (#459), and again on the Production host (#467, at nine stops of
+nine and three restarts of three):
 
 - `songhealth-db.service` ends each stop `failed`, result `exit-code`: the database is the last
   container on the rootless network, and its `ExecStop`'s `podman rm` exits 125 on
@@ -2092,18 +2141,21 @@ reports through the host's alert command, and the host watches the machine (`10`
 
 What is accepted **now** is the source-level deployment: T015 (US1) with full runtime evidence
 on the development path, and independent static review PASS for T019 and T020 at this baseline.
-What remains **pending runtime evidence**, under the separately authorized T022 task on a
-production-capable verification host: executing the T016 harness — startup gates, private-network
-access, no published PostgreSQL port, expected volume attachments, three lifecycle cycles,
-missing-attachment not-ready behavior, and exact `tagline`/media persistence-integrity
-comparison. The harness has run through once on the Ubuntu rehearsal machine (#459, §7.8): a
-rehearsal, which writes no T022 evidence. Every runtime-shaped claim in this document (host `stat`
-behavior, rootless port-forwarding behavior, actual startup durations vs the §6.3 ceiling,
-isolation probes) is as-built design recorded in the units, not yet runtime-proven on the production host; T022
-records the exact host versions alongside it. Runtime-secret recovery is
+T022 ran on the Production host on 2026-12-04 (#467): the T016 harness on Release 1.0.0 and the
+validation state. Its stages passed: startup gates, private-network access, no published PostgreSQL
+port, expected volume attachments, three lifecycle cycles, missing-attachment not-ready behavior,
+and exact `tagline`/media persistence-integrity comparison. Its evidence, with the host's exact
+versions, `stat`, startup and stop times and peak memory, is
+[`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md).
+It is a self-run record; the Product Owner's acceptance is separate. The harness had run on the
+Ubuntu rehearsal machine before (#459, §7.8): a rehearsal, which writes no T022 evidence. The
+other runtime-shaped claims in this document are as-built design recorded in the units, unless a
+record shows them on the production host. Those claims are host `stat` behavior, rootless
+port-forwarding behavior, actual startup durations vs the §6.3 ceiling and isolation probes.
+Runtime-secret recovery is
 `runtime-secret-recovery.md` (T023), and the Recovery Set's backup and restore are §7.6 (#221,
 which replaced T024–T027). The recovery drill, T028, runs them on the production host after T022
-and is pending; it has run once on the rehearsal machine (#461, §7.10): a rehearsal, which writes
+and is pending. It has run once on the rehearsal machine (#461, §7.10): a rehearsal, which writes
 no T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
 branch.
 
