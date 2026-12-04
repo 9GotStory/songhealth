@@ -158,8 +158,8 @@ its tests, §10 and `CODING_STANDARDS.md`.
 
 ## Criterion 5: the rehearsal removed from the Windows computer
 
-**The criterion asks for the test CA's removal before the production tests; it was removed after
-them.** Before the tests, the Product Owner reported runbook §6 steps 1 and 2 done:
+**The criterion asks for the rehearsal's test CA and passkeys to go before the production tests;
+both went after them.** Before the tests, the Product Owner reported runbook §6 steps 1 and 2 done:
 
 - step 1, `client.ps1 -Action RemoveRehearsal`, which removes the Internal Test CA and the
   rehearsal's hosts-file entries;
@@ -174,18 +174,25 @@ Internal Test CA still trusted** (`test CA in Trusted Root: 1`).
   and removes the CA in the Windows CI self-test. Whether it ran on 2026-12-03, and how, was not
   recorded.
 - **The production tests were not affected.** Every certificate they read was the Ministry's
-  (W1 in Windows' chain, W3 in both browsers), so the test CA took no part in them.
+  (W1 in Windows' chain, W3 in both browsers), so the test CA took no part in them. The
+  rehearsal's passkey belongs to the rehearsal machine's database, which the Production host does
+  not hold, and every sign-in used the Production account's passkeys (their last-use times moved).
 - **The guard it bypassed.** `AddProduction` refuses while the test CA is still trusted. Step 3 used
   a line Claude Code wrote instead (Deviations), so nothing stopped there.
 - **Removed.** The Product Owner ran `RemoveRehearsal` again as administrator, and `Status` then
   read `hosts entries: 0`, `test CA in Trusted Root: 0` and `production hosts-file entry: 1`. Runbook
   §6 step 1 now ends with that `Status` read.
 
+**The rehearsal's passkey.** At the first production sign-in (2026-12-03 21:11 ICT), Windows'
+"Choose a passkey" still listed the rehearsal's made-up account `po-rehearsal@songhealth.invalid`
+beside the Administrator's (image P3, the Product Owner's capture). The Product Owner chose the
+Administrator's. By W9, at the end of the checks, Windows' list held one entry for
+`songhealth.moph.go.th`, the Production account's. When the rehearsal's passkey went was not
+recorded.
+
 Also read:
 
 - `name-check.invalid`, one of the rehearsal's entries, no longer resolves (W1).
-- Windows' passkey list held one entry for `songhealth.moph.go.th`: the Production account's, made
-  later (W9). No rehearsal account was left.
 - Nothing else on the computer was touched. The script removes only its tagged lines and the test
   CA's subject.
 
@@ -227,9 +234,9 @@ name.
   - After a sign-out, a real sign-in with the phone gave `auth/me` 200, role 50. The second
     passkey's last use moved to that sign-in, and the first's did not.
 - **The phone's access:** the phone never reached the site. In the cross-device sign-in only the
-  computer's browser talks to the site. The phone was also an old, offline device in the private
-  network. The Product Owner removes it from the network (comment 7382609343), and this criterion is
-  recorded as passed once that removal is read.
+  computer's browser talks to the site. The phone was also an old, offline device of the private
+  network. The Product Owner removed it (comment 7382609343), and on 2026-12-04 the workstation's
+  `tailscale status` listed no Android device.
 - Steps 9 and 10, a second Administrator, were not run: there is one Administrator (P6).
 
 ## Criterion 8: the checklist, the session and the profile
@@ -276,7 +283,8 @@ the host's monitoring (the Product Owner's answer, comment 7382609343).
   them (`node scripts/migration.ts leak-check`).
 - The hosts-file line appears above with a placeholder for the address.
 - The images in [`admin-sign-in-evidence/`](../operations/admin-sign-in-evidence/README.md) show no
-  address, account name or email, and the Administrator's display name is blanked.
+  address. The Administrator's display name (P4, P4b) and the account's email address (P3) are
+  blanked, and each image was re-encoded so that it keeps no metadata.
 - Each comment on #466 was leak-checked before it was posted, and read back after.
 
 ## The other notes this ticket received
@@ -332,8 +340,7 @@ the host's monitoring (the Product Owner's answer, comment 7382609343).
 ## Not covered here
 
 - The DNS switch, and the hosts-file line's removal at it (#470's hand-off).
-- The Windows Hello prompts' own images, which the Product Owner captured. They join the Ministry's
-  set once read.
-- Removing the phone from the private network, which is the Product Owner's step for criterion 7.
+- Windows Hello's PIN entry on the Production host was not captured. The Product Owner's captures
+  show the Windows prompts before it (P1c, P3).
 - #218's comment, which follows this record.
 - #459's planned stop (#467).
