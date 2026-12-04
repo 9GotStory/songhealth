@@ -86,6 +86,13 @@ the firewall rule for port 22 to the workstation, and starts the server.
    (#457, 2026-11-27). When `probe` reports no answer, the Product Owner wakes it, reopens the test
    browsers (step 2) and Claude Code opens the tunnel again.
 
+   When the computer is online in the private network and sshd runs, but the workstation's
+   connection to port 22 times out, check the firewall rule. In #466 it answered only after the
+   Product Owner set it to every profile, still limited to the private network's interface and to
+   the workstation (administrator prompt):
+   `Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -Profile Any -InterfaceAlias 'Tailscale' -RemoteAddress <workstation address> -Enabled True`.
+   The cause was not isolated. `RemoveChannel` disables the rule.
+
 4. At the end, close the test browsers and close the channel: `.\client.ps1 -Action CloseChannel`.
 
 **Remove** (after #466, or whenever the Product Owner decides): `.\client.ps1 -Action RemoveChannel`
@@ -205,8 +212,9 @@ Windows Hello passkey was made in Chrome; it is the same store either way. Signi
 menu's "Log out".
 
 **Where Windows keeps them.** Settings > Accounts > Passkeys lists each passkey with its site and
-account; the rehearsal's first Administrator's passkey was listed there (#457, W9). That it stays
-after the browsers' test profiles are deleted is checked at #466 (§6, step 11).
+account; the rehearsal's first Administrator's passkey was listed there (#457, W9). It stays after
+the browsers' test profiles are deleted: on the Production host, the list still held the
+Administrator's one entry afterwards (#466, §6 step 11).
 
 ### Removing the rehearsal's passkeys
 
@@ -222,26 +230,39 @@ authenticator never reaches this computer, so it left nothing here.
 
 ## 6. Production (#466)
 
-The steps on the Production host before the DNS switch, in order. **PO** marks the Product Owner's
-own steps: Windows' administrator prompt, Windows Hello, and a real sign-in. Claude Code drives the
-browsers through the control channel and records each check; nothing automates a passkey on
-production, and the rehearsal's evidence scripts refuse the Production host's certificate.
+The steps on the Production host before the DNS switch, in order, as #466 ran them on 2026-12-03.
+**PO** marks the Product Owner's own steps: Windows' administrator prompt, Windows Hello, and a
+real sign-in. Claude Code drives the browsers through the control channel and records each check;
+nothing automates a passkey on production, and the rehearsal's evidence scripts refuse the
+Production host's certificate. The site has one Administrator, the Product Owner, whose account
+holds two passkeys: Windows Hello's and one on their Android phone (Product Owner, #466 comment
+7377830281). The scripts on the computer are this commit's: check each one's `Get-FileHash`
+against the repository's before a session, since #466 found an older `client.ps1` there.
+
+**Where the site's name leads.** The site and the Production host show the same Ministry
+certificate (`*.moph.go.th`), so a browser that still reaches the current public site passes
+every certificate check. In #466 it did until the hosts entry was in place. So step 4 also reads
+two things:
+
+- each browser's own remote address, which must be the Production host's (Playwright's
+  `response.serverAddr()`, compared and never printed);
+- the Admin's answer, the setup screen or the sign-in. The public site answers it with a
+  "Page not found".
 
 | # | Step | Who |
 |---|---|---|
 | 1 | Remove the rehearsal's hosts entries and test authority (`.\client.ps1 -Action RemoveRehearsal`, §3) | **PO** (administrator prompt) |
 | 2 | Remove the rehearsal's passkeys (§5, "Removing the rehearsal's passkeys") | **PO** |
 | 3 | The hosts-file entry for `songhealth.moph.go.th` pointing at `<Production host address>`: `.\client.ps1 -Action AddProduction -MachineAddress <Production host address>`, which refuses while the rehearsal's entries or test authority are still there, writes one line tagged `# songhealth-production` and trusts no authority, since the site shows the Ministry's certificate. `Status` then shows `production hosts-file entry: 1`, and `RemoveProduction` takes it out again | **PO** (administrator prompt) |
-| 4 | Check that it took effect: `Resolve-DnsName songhealth.moph.go.th` answers the Production host's address, and the site and the Admin open in Chrome and Edge with the Ministry's certificate and no warning (W3, W4 with the Ministry's issuer) | Claude Code |
+| 4 | Check that it took effect: `Resolve-DnsName songhealth.moph.go.th` answers the Production host's address; `check-tls.ps1` reports the site `TRUSTED` with the Ministry's issuer (W1); the site and the Admin open in Chrome and Edge with the Ministry's certificate and no warning (W3, W4 with the Ministry's issuer), each from the Production host ("Where the site's name leads", above) | Claude Code |
 | 4a | Before the setup, the site is private: from outside the private network, the site and its setup routes give no answer (`scripts/stack-check.ts` P1–P6, `production-foundation.md` §10) | Claude Code |
 | 5 | The setup: the site title, then the first Administrator's name and email as the Product Owner gives them | Claude Code drives; **PO** gives the details |
-| 6 | The setup's "Create passkey", with the setup screen and Windows Hello's prompt captured for the Ministry (`docs/operations/admin-sign-in-evidence/`) | **PO** (Windows Hello, Win+Shift+S) |
+| 6 | The setup's "Create passkey", with the setup screen and Windows Hello's prompt captured for the Ministry (`docs/operations/admin-sign-in-evidence/`). On the Production host the setup ended on "Passkey created" with "Open the dashboard", then the sign-in (W6); the account's passkey is listed as device-bound, which Windows Hello's is and a synced password manager's is not | **PO** (Windows Hello, Win+Shift+S) |
 | 7 | Sign in, sign out and sign in again in Chrome and in Edge (W7, W8), and the passkey in Windows' list (W9) | Claude Code drives; **PO** (Windows Hello, each sign-in) |
-| 8 | The second passkey, on another device the Product Owner names: on that device, signed in, Security Settings, "Add Passkey" | **PO** (a real sign-in, that device's own approval) |
-| 9 | The invitation: Users, "Invite User", the second Administrator's email, role Admin, "Send Invite"; the link is copied from the dialog (7 days, once) and handed to that person privately, never in an issue or chat | Claude Code drives; **PO** hands the link over |
-| 10 | The second Administrator opens the link on their own computer, makes their passkey, and adds a second one on another device (step 8) | **the second Administrator** (their own Windows Hello, a real sign-in) |
-| 11 | Sign out of the Admin in both test browsers, close them, delete `%LOCALAPPDATA%\songhealth-test`; then check that Settings > Accounts > Passkeys still lists the Administrator's passkey | Claude Code signs out; **PO** closes, deletes and looks |
-| 12 | Remove the control channel: `.\client.ps1 -Action RemoveChannel` (§2) | **PO** (administrator prompt) |
+| 8 | The second passkey, on the Product Owner's Android phone, made from the Windows computer's browser so the phone never opens the site: signed in, Security Settings, "Add Passkey", a name, "Register Passkey"; in Windows' prompt "iPhone, iPad, or Android device", and the phone scans the QR and approves (Bluetooth on at both; EmDash allows 60 seconds). Then "Log out", and "Sign in with Passkey" with the phone through the QR, not Windows Hello. The account lists two passkeys, and the second one's last use moves | **PO** (the phone's own approval, a real sign-in) |
+| 9, 10 | Not run: the site has one Administrator (#466 comment 7377830281). Another Administrator is invited later through Users, "Invite User", role Admin, "Send Invite", with the link handed over privately, never in an issue or chat | — |
+| 11 | Sign out of the Admin in both test browsers, close them, delete `%LOCALAPPDATA%\songhealth-test`; then check that Settings > Accounts > Passkeys still lists the Administrator's passkey. A test browser can keep running after its window closes, which holds the folder: stop only the processes whose command line names `songhealth-test` first (`Get-CimInstance Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" \| Where-Object { $_.CommandLine -like '*songhealth-test*' } \| ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`) | Claude Code signs out; **PO** closes, deletes and looks |
+| 12 | Remove the control channel: `.\client.ps1 -Action RemoveChannel` (§2). If it reports the account's profile still in use, delete it after the computer's next restart: `Get-CimInstance Win32_UserProfile \| Where-Object { $_.LocalPath -eq 'C:\Users\songhealth-test' } \| Remove-CimInstance` | **PO** (administrator prompt) |
 
 The emergency procedure for the day no Administrator can sign in is
 [`administrator-recovery.md`](administrator-recovery.md); on production it is never run without the
