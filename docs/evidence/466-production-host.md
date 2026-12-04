@@ -158,16 +158,30 @@ its tests, §10 and `CODING_STANDARDS.md`.
 
 ## Criterion 5: the rehearsal removed from the Windows computer
 
-Before the production tests, the Product Owner ran runbook §6 steps 1 and 2 and reported them done:
+**The criterion asks for the test CA's removal before the production tests; it was removed after
+them.** Before the tests, the Product Owner reported runbook §6 steps 1 and 2 done:
 
-- `client.ps1 -Action RemoveRehearsal`, which removes the Internal Test CA and the rehearsal's
-  hosts-file entries;
-- the rehearsal's passkeys removed from Windows' list.
+- step 1, `client.ps1 -Action RemoveRehearsal`, which removes the Internal Test CA and the
+  rehearsal's hosts-file entries;
+- step 2, the rehearsal's passkeys removed from Windows' list.
 
-What was read afterwards:
+Step 1 has no read of its own, and Claude Code did not ask for one. On 2026-12-04 the Product Owner
+ran `client.ps1 -Action Status` (from `016-production-ready`; it prints counts only). It showed the
+rehearsal's hosts entries at 0, the control channel gone and the production entry there, but **the
+Internal Test CA still trusted** (`test CA in Trusted Root: 1`).
 
-- `client.ps1 -Action Status`, run by the Product Owner on 2026-12-04: to be added once read. It
-  prints counts only.
+- **The cause is not known.** `RemoveRehearsal` stops on any error, needs the administrator prompt,
+  and removes the CA in the Windows CI self-test. Whether it ran on 2026-12-03, and how, was not
+  recorded.
+- **The production tests were not affected.** Every certificate they read was the Ministry's
+  (W1 in Windows' chain, W3 in both browsers), so the test CA took no part in them.
+- **The guard it bypassed.** `AddProduction` refuses while the test CA is still trusted. Step 3 used
+  a line Claude Code wrote instead (Deviations), so nothing stopped there.
+- **Removed.** The Product Owner ran `RemoveRehearsal` again as administrator, and `Status` then
+  read `hosts entries: 0`, `test CA in Trusted Root: 0` and `production hosts-file entry: 1`. Runbook
+  §6 step 1 now ends with that `Status` read.
+
+Also read:
 
 - `name-check.invalid`, one of the rehearsal's entries, no longer resolves (W1).
 - Windows' passkey list held one entry for `songhealth.moph.go.th`: the Production account's, made
@@ -284,7 +298,9 @@ the host's monitoring (the Product Owner's answer, comment 7382609343).
 - **The wrong branch's runbook (Claude Code's).** S9 and S10 read the runbook and scripts on `main`
   (`49823ba`), not on `016-production-ready`, where #466's preparation had changed them. As a result:
   - Step 3 used a PowerShell line Claude Code wrote instead of `client.ps1 -Action AddProduction`.
-    The line has `AddProduction`'s form and tag, so `RemoveProduction` will find it.
+    The line has `AddProduction`'s form and tag, so `RemoveProduction` will find it. But it lacks
+    `AddProduction`'s refusal while the test CA is trusted, which would have caught criterion 5's
+    leftover CA at step 3.
   - Step 4a was read with three GETs from outside instead of the plan's P4 to P6, so P6's POST was
     not sent before the setup. P4 to P6 pass in the final run.
   - The Product Owner's computer holds `main`'s `client.ps1`, which has no `RemoveProduction`. The

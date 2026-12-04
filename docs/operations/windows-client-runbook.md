@@ -251,7 +251,7 @@ two things:
 
 | # | Step | Who |
 |---|---|---|
-| 1 | Remove the rehearsal's hosts entries and test authority (`.\client.ps1 -Action RemoveRehearsal`, §3) | **PO** (administrator prompt) |
+| 1 | Remove the rehearsal's hosts entries and test authority (`.\client.ps1 -Action RemoveRehearsal`, §3), then read `.\client.ps1 -Action Status`: `hosts entries: 0` and `test CA in Trusted Root: 0` before step 3. On 2026-12-03 step 1 was taken as done on the Product Owner's word, and `Status` showed the test authority still trusted the next day (#466) | **PO** (administrator prompt) |
 | 2 | Remove the rehearsal's passkeys (§5, "Removing the rehearsal's passkeys") | **PO** |
 | 3 | The hosts-file entry for `songhealth.moph.go.th` pointing at `<Production host address>`: `.\client.ps1 -Action AddProduction -MachineAddress <Production host address>`, which refuses while the rehearsal's entries or test authority are still there, writes one line tagged `# songhealth-production` and trusts no authority, since the site shows the Ministry's certificate. `Status` then shows `production hosts-file entry: 1`, and `RemoveProduction` takes it out again | **PO** (administrator prompt) |
 | 4 | Check that it took effect: `Resolve-DnsName songhealth.moph.go.th` answers the Production host's address; `check-tls.ps1` reports the site `TRUSTED` with the Ministry's issuer (W1); the site and the Admin open in Chrome and Edge with the Ministry's certificate and no warning (W3, W4 with the Ministry's issuer), each from the Production host ("Where the site's name leads", above) | Claude Code |
