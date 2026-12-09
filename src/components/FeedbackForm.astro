@@ -10,9 +10,11 @@
 // privacy notice and the button. The type picker is a fieldset of four radios whose tiles are their
 // labels, one column below `sm` and two from `sm`; each radio is a real input no one sees, laid
 // over its whole tile, so the tile takes the pointer, and draws the chosen state and the keyboard's
-// ring through `has-checked` and `has-focus-visible` without a script. The browser checks nothing
-// (`novalidate`): the server refuses, and a refused field takes `aria-invalid` with its message in
-// `status-error` under it, linked by `aria-describedby`.
+// ring through `has-checked` and `has-focus-visible` without a script. The radio is hidden by
+// `appearance: none` with the preflight's transparent fill and no border, never by opacity, which
+// the pages' "shown whole" reading counts as held back; its own ring gives way to the tile's. The
+// browser checks nothing (`novalidate`): the server refuses, and a refused field takes
+// `aria-invalid` with its message in `status-error` under it, linked by `aria-describedby`.
 import CircleAlert from "@lucide/astro/icons/circle-alert";
 import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
 import Info from "@lucide/astro/icons/info";
@@ -125,7 +127,7 @@ const contactFields = [
 							value={value}
 							checked={values.type === value}
 							required
-							class="peer absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
+							class="peer absolute inset-0 size-full cursor-pointer appearance-none focus-visible:outline-none"
 							{...refusedBy("type")}
 						/>
 						<span

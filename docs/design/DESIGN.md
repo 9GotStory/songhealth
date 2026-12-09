@@ -2766,7 +2766,8 @@ form with several fields; its pattern below is the one a later form follows.
   `thumbs-up`, `lightbulb`), then the type's name, semibold. The chosen tile has a `brand-primary`
   edge on `surface-soft`, its square `brand-primary` with a white icon, and a 20 px
   `circle-check-big` at its end; under the pointer a tile's edge is `brand-primary`. Each radio is
-  a real input laid over its whole tile at no opacity, with the tile as its label, so the tile
+  a real input laid over its whole tile, drawn as nothing (`appearance: none` with no fill or
+  border, never opacity), with the tile as its label, so the tile
   takes the pointer and the keyboard (Tab to the group, the arrows between tiles), and the tile
   draws the chosen state and the keyboard's 3 px `brand-primary` ring 2 px outside it from the
   input's state (`has-checked`, `has-focus-visible`), with no script.

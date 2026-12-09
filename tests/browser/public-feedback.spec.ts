@@ -362,12 +362,30 @@ test("the type picker is a fieldset named ประเภทเรื่อง, 
 		TYPES.map(([name]) =>
 			parts.picker.getByRole("radio", { name, exact: true }).evaluate((radio) => ({
 				required: (radio as HTMLInputElement).required,
-				shown: getComputedStyle(radio).opacity,
+				// Drawn as nothing, at full opacity, over its whole tile.
+				drawn: (({ appearance, backgroundColor, borderTopWidth, opacity }) => [
+					appearance,
+					backgroundColor,
+					borderTopWidth,
+					opacity,
+				])(getComputedStyle(radio)),
+				overTile: (() => {
+					const own = radio.getBoundingClientRect();
+					const tile = radio.closest("label")!.getBoundingClientRect();
+					const inside = (side: "left" | "right" | "top" | "bottom") =>
+						Math.abs(own[side] - tile[side]) <= 2;
+					return inside("left") && inside("right") && inside("top") && inside("bottom");
+				})(),
 				inTile: radio.closest("label")?.textContent?.trim(),
 			})),
 		),
 	);
-	expected.names = TYPES.map(([name]) => ({ required: true, shown: "0", inTile: name }));
+	expected.names = TYPES.map(([name]) => ({
+		required: true,
+		drawn: ["none", "rgba(0, 0, 0, 0)", "0px", "1"],
+		overTile: true,
+		inTile: name,
+	}));
 	seen.mark = await parts.picker
 		.locator("legend [aria-hidden=true]")
 		.evaluate((mark) => [mark.textContent, getComputedStyle(mark).color]);
@@ -452,22 +470,29 @@ test("a tile is chosen by the pointer or by the keyboard: the chosen one has a b
 					mark:
 						mark && getComputedStyle(mark).display !== "none"
 							? (() => {
+									// At the tile's end: its right edge on the content box's, within half a pixel
+									// of a fractional edge.
 									const { width, height, right } = mark.getBoundingClientRect();
-									const end = tile.getBoundingClientRect().right - right;
-									return [width, height, Math.round(end * 2) / 2];
+									const end =
+										tile.getBoundingClientRect().right -
+										Number.parseFloat(style.borderRightWidth) -
+										Number.parseFloat(style.paddingRight) -
+										right;
+									return [width, height, Math.abs(end) <= 0.5];
 								})()
 							: null,
-					ring: [style.outlineStyle, style.outlineWidth],
+					// Chromium computes an outline's width as `medium` while its style is none.
+					ring: style.outlineStyle === "none" ? "none" : [style.outlineStyle, style.outlineWidth],
 				};
 			}),
 		);
-	const resting = { edge, fill: white, square: [soft, primary], mark: null, ring: ["none", "0px"] };
+	const resting = { edge, fill: white, square: [soft, primary], mark: null, ring: "none" };
 	const chosen = (ring: boolean) => ({
 		edge: primary,
 		fill: soft,
 		square: [primary, white],
-		mark: [20, 20, 17.5],
-		ring: ring ? ["solid", "3px"] : ["none", "0px"],
+		mark: [20, 20, true],
+		ring: ring ? ["solid", "3px"] : "none",
 	});
 	const seen: Record<string, unknown> = {};
 	const expected: Record<string, unknown> = {};
