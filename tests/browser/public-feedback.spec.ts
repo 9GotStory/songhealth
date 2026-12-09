@@ -4,7 +4,8 @@
 // A citizen opens /contact/feedback from /contact, picks one of the four Feedback types, writes
 // the details, may give a name, telephone and email, and sends. The page answers on its own
 // address, with or without JavaScript: the sent state with a Reference number, or the refused
-// state with each refused field marked and every value kept. The failed state needs a sender that
+// state with a summary first in the card, each refused field marked and every value kept (Product
+// Owner, #513 comment 7568283528). The failed state needs a sender that
 // fails, which the development runtime does not have (its JSON transport builds the email and
 // sends nothing): tests/node/feedback.test.ts drives it.
 //
@@ -68,6 +69,7 @@ const REPLY_SENTENCE =
 	"หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้ แต่ยังติดตามเรื่องด้วยเลขอ้างอิงได้";
 const PRIVACY_NOTICE =
 	"ข้อมูลที่กรอกส่งถึงผู้รับผิดชอบงานร้องเรียนของสำนักงานทางอีเมลเท่านั้น เว็บไซต์ไม่เก็บข้อมูลนี้ไว้ นโยบายความเป็นส่วนตัว";
+const REFUSED_SUMMARY = ["ส่งเรื่องไม่ได้", "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง"];
 const KEEP_SENTENCE = "จดหรือถ่ายภาพหน้าจอเก็บไว้ ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า";
 const REFUSALS = {
 	type: "เลือกประเภทเรื่อง",
@@ -211,6 +213,10 @@ test("the handling sentence lies 16 px under the lead in a pill of surface-base 
 		};
 	}
 	seen.places = places;
+	// "1 วันทำการ" stays on one line: a no-break space joins its two words (#513 comment
+	// 7568283528, item 2).
+	seen.oneDay = (await parts.pill.textContent())?.endsWith("1\u00a0วันทำการ");
+	expected.oneDay = true;
 	expected.places = {
 		1440: { underLead: 16, wordsInside: true },
 		375: { underLead: 16, wordsInside: true },
@@ -334,6 +340,16 @@ test("the card holds, 32 px apart, the type picker, the corruption note, the det
 				]),
 			),
 	};
+	seen.call = await parts.note
+		.getByRole("link")
+		.evaluateAll((links) =>
+			links.map((link) => [
+				link.textContent,
+				link.getAttribute("href"),
+				getComputedStyle(link).color,
+			]),
+		);
+	expected.call = [["1567", "tel:1567", await tokenColor(page, "brand-primary")]];
 	expected.note = {
 		look: [soft, "16px", "13px"],
 		icon: [20, 20],
@@ -693,7 +709,7 @@ test("ติดต่อทางอื่น follows the card with Office Conta
 	expect(seen, "ติดต่อทางอื่น").toEqual(expected);
 });
 
-test("a refused Feedback answers on the page with each refused field marked aria-invalid, its message in status-error under it and linked by aria-describedby, and every value kept: no type, whitespace-only details and an email that is no address; then 3,001 characters", async ({
+test("a refused Feedback answers on the page with ส่งเรื่องไม่ได้ first in the card in the failed alert's look, the title แก้ไขข้อมูล – before the page's, each refused field marked aria-invalid with its edge and message in status-error, the message under it and linked by aria-describedby, and every value kept: no type, whitespace-only details and an email that is no address; then 3,001 characters", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -723,6 +739,30 @@ test("a refused Feedback answers on the page with each refused field marked aria
 		});
 	const refused = (message: string) => ({ invalid: "true", message, colour: error, under: true });
 	const accepted = { invalid: null, message: null, colour: null, under: null };
+	const [input, soft, plainEdge] = await Promise.all([
+		tokenColor(page, "border-input"),
+		tokenColor(page, "status-error-soft"),
+		tokenColor(page, "border-default"),
+	]);
+	const edgeOf = (part: Locator) =>
+		part.evaluate((element) => getComputedStyle(element).borderTopColor);
+	// The refused state's signal (#513 comment 7568283528, item 1): the summary first in the card,
+	// in the failed alert's look, the refused fields' edges in status-error, and the title.
+	const signal = async () => {
+		const summary = parts.card.getByRole("alert");
+		return {
+			title: await page.title(),
+			summary: await summary.evaluate((element) => {
+				const style = getComputedStyle(element);
+				return {
+					first: element.parentElement?.firstElementChild === element,
+					look: [style.borderTopColor, style.borderTopWidth, style.backgroundColor],
+					icon: element.querySelector("svg.lucide-circle-alert") !== null,
+				};
+			}),
+			words: await summary.locator("p").allTextContents(),
+		};
+	};
 
 	await parts.details.fill("   ");
 	await parts.name.fill("ชื่อสังเคราะห์");
@@ -745,6 +785,18 @@ test("a refused Feedback answers on the page with each refused field marked aria
 			await parts.email.inputValue(),
 		],
 		sent: await parts.sent.count(),
+		signal: await signal(),
+		edges: {
+			tiles: await Promise.all(TYPES.map((_, index) => edgeOf(parts.tiles.nth(index)))),
+			details: await edgeOf(parts.details),
+			email: await edgeOf(parts.email),
+			name: await edgeOf(parts.name),
+		},
+	};
+	const refusedSignal = {
+		title: expect.stringMatching(new RegExp(`^แก้ไขข้อมูล – ${TITLE} `)),
+		summary: { first: true, look: [error, "1.5px", soft], icon: true },
+		words: REFUSED_SUMMARY,
 	};
 	expected.first = {
 		url: PATH,
@@ -754,6 +806,8 @@ test("a refused Feedback answers on the page with each refused field marked aria
 		name: accepted,
 		values: ["   ", "ชื่อสังเคราะห์", "000 000 0000", "no-address"],
 		sent: 0,
+		signal: refusedSignal,
+		edges: { tiles: TYPES.map(() => error), details: error, email: error, name: input },
 	};
 
 	await parts.tiles.nth(3).click();
@@ -772,6 +826,12 @@ test("a refused Feedback answers on the page with each refused field marked aria
 		),
 		kept: (await parts.details.inputValue()) === long,
 		email: await parts.email.inputValue(),
+		signal: await signal(),
+		edges: {
+			tiles: await Promise.all(TYPES.map((_, index) => edgeOf(parts.tiles.nth(index)))),
+			details: await edgeOf(parts.details),
+			email: await edgeOf(parts.email),
+		},
 	};
 	expected.second = {
 		details: refused(REFUSALS.long),
@@ -779,6 +839,12 @@ test("a refused Feedback answers on the page with each refused field marked aria
 		checked: [false, false, false, true],
 		kept: true,
 		email: "name@example.com",
+		signal: refusedSignal,
+		edges: {
+			tiles: [plainEdge, plainEdge, plainEdge, await tokenColor(page, "brand-primary")],
+			details: error,
+			email: input,
+		},
 	};
 	expect(seen, "the refused states").toEqual(expected);
 });

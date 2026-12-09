@@ -14,7 +14,11 @@
 // `appearance: none` with the preflight's transparent fill and no border, never by opacity, which
 // the pages' "shown whole" reading counts as held back; its own ring gives way to the tile's. The
 // browser checks nothing (`novalidate`): the server refuses, and a refused field takes
-// `aria-invalid` with its message in `status-error` under it, linked by `aria-describedby`.
+// `aria-invalid`, its edge and its message in `status-error`, the message under it and linked by
+// `aria-describedby`. A refused or failed answer opens the card with an alert in one look, the
+// `status-error` edge on `status-error-soft`: "ส่งเรื่องไม่ได้" over the summary sentence, or
+// "ส่งเรื่องไม่สำเร็จ" over the failed send's sentence (Product Owner, #513 comment 7568283528,
+// item 1; spec #512).
 import CircleAlert from "@lucide/astro/icons/circle-alert";
 import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
 import Info from "@lucide/astro/icons/info";
@@ -43,6 +47,7 @@ interface Props {
 }
 
 const { values, refusals, failed } = Astro.props;
+const refused = Object.keys(refusals).length > 0;
 
 const ICONS = {
 	service: MessageSquareWarning,
@@ -62,7 +67,7 @@ const refusedBy = (field: keyof FeedbackRefusals, describedBy: string[] = []) =>
 
 const labelClass = "text-label font-semibold text-text-primary";
 const fieldClass =
-	"block min-h-13 w-full rounded-14 border-[1.5px] border-border-input bg-surface-base px-4 text-body text-text-primary";
+	"block min-h-13 w-full rounded-14 border-[1.5px] border-border-input bg-surface-base px-4 text-body text-text-primary aria-invalid:border-status-error";
 const refusalClass = "text-small text-status-error";
 const dividedClass = "flex flex-col border-t border-divider";
 
@@ -80,17 +85,19 @@ const contactFields = [
 	data-testid="feedback-card"
 	class="flex max-w-3xl flex-col gap-8 rounded-24 bg-surface-base p-5 text-text-primary shadow-deep sm:p-8"
 >
-	{failed && (
+	{(failed || refused) && (
 		<div
 			role="alert"
 			class="flex items-start gap-3 rounded-16 border-[1.5px] border-status-error bg-status-error-soft p-4"
 		>
 			<CircleAlert class="mt-0.5 shrink-0 text-status-error" size={20} />
 			<div class="flex min-w-0 flex-col gap-1">
-				<p class="font-semibold text-status-error">ส่งเรื่องไม่สำเร็จ</p>
+				<p class="font-semibold text-status-error">
+					{failed ? "ส่งเรื่องไม่สำเร็จ" : "ส่งเรื่องไม่ได้"}
+				</p>
 				<p class="text-small wrap-anywhere text-text-primary">
-					{failed.before}
-					{"telephone" in failed && (
+					{failed ? failed.before : "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง"}
+					{failed && "telephone" in failed && (
 						<>
 							{failed.telephone.href ? (
 								<a
@@ -120,7 +127,7 @@ const contactFields = [
 			{FEEDBACK_TYPES.map(({ value, label }) => {
 				const Icon = ICONS[value];
 				return (
-					<label class="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-16 border-[1.5px] border-border-default bg-surface-base p-4 hover:border-brand-primary has-checked:border-brand-primary has-checked:bg-surface-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-primary">
+					<label class="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-16 border-[1.5px] border-border-default bg-surface-base p-4 hover:border-brand-primary has-checked:border-brand-primary has-aria-invalid:border-status-error has-checked:bg-surface-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-primary">
 						<input
 							type="radio"
 							name="type"
@@ -156,7 +163,12 @@ const contactFields = [
 		<p>
 			เรื่องทุจริต หากไม่สะดวกแจ้งผ่านสำนักงาน แจ้งได้ที่{" "}
 			<b class="font-semibold text-text-primary">สำนักงานสาธารณสุขจังหวัดแพร่</b> หรือ{" "}
-			<b class="font-semibold text-text-primary">ศูนย์ดำรงธรรม โทร 1567</b>
+			<b class="font-semibold text-text-primary">
+				ศูนย์ดำรงธรรม โทร{" "}
+				<a class="text-brand-primary underline underline-offset-4" href="tel:1567">
+					1567
+				</a>
+			</b>
 		</p>
 	</div>
 	<div class="flex flex-col gap-2">

@@ -471,8 +471,8 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 27 words in `src/lib/thai-title.ts`: spec #144's 26 and "ร้องเรียน" (spec #190
-  "Thai-title word").
+- **The list:** 28 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+  "Thai-title word") and "เสนอแนะ" (#513 comment 7568283528, item 2).
 - **Matching:**
   - the longest listed word wins at each place ("ความดันโลหิตสูง" over "ความดันโลหิต");
   - every occurrence is kept;
@@ -2760,7 +2760,8 @@ form with several fields; its pattern below is the one a later form follows.
   ชมเชย และเสนอแนะ, the label "ติดต่อ", the H1 "ร้องเรียน ชมเชย และเสนอแนะ" with the `accent-warm`
   tile and the 24 px `message-square`, the lead, and 16 px under the lead the handling sentence
   "สำนักงานตรวจสอบเรื่องทุกวันทำการ และรับเรื่องเพื่อประสานแก้ไขภายใน 1 วันทำการ" (the office's
-  complaint manual, section 10) in a pill of `hero-chip` (`surface-base` at 12 %) with a 16 px
+  complaint manual, section 10; a no-break space keeps "1 วันทำการ" on one line, #513 comment
+  7568283528, item 2) in a pill of `hero-chip` (`surface-base` at 12 %) with a 16 px
   `clock`, at label size, semibold and white; its words wrap inside it at 375 and 320 px
   (`ListHeading`'s `under-lead` slot). The sent state has no pill on the field.
 - **The card** (`FeedbackForm`) lies over the field's edge as `/contact`'s details card does: 64 px
@@ -2784,13 +2785,14 @@ form with several fields; its pattern below is the one a later form follows.
 - **The corruption note**: `surface-soft`, radius 16, 16 px inside, a 20 px `shield-alert` in
   `brand-primary`, at small size in `text-secondary-on-soft`: "เรื่องทุจริต หากไม่สะดวกแจ้งผ่าน
   สำนักงาน แจ้งได้ที่ **สำนักงานสาธารณสุขจังหวัดแพร่** หรือ **ศูนย์ดำรงธรรม โทร 1567**", the two
-  channels semibold in `text-primary` (Product Owner, #513 comment 7557846433, item 1).
+  channels semibold in `text-primary` (Product Owner, #513 comment 7557846433, item 1); "1567" is a
+  `tel:1567` link, underlined in `brand-primary` (#513 comment 7568283528, item 2).
 - **Fields**: a label at label size, semibold, in `text-primary`, 8 px over its field; a required
   field's label ends with `*` in `status-error`, hidden from assistive technology (the field is
   `required`), and an optional one's with "(ไม่บังคับ)" in `text-secondary` at normal weight. A
   field is 52 px high (the details 7 rows), radius 14, a 1.5 px `border-input` edge on white, 16 px
   inside, its words at body size; the page's own focus ring. Each takes its `autocomplete` and
-  input type (`name`; `tel`; `email`). Under the details, at their end, "ไม่เกิน 3,000 ตัวอักษร"
+  input type (`name`; `tel`; `email`). A refused field's edge is `status-error`. Under the details, at their end, "ไม่เกิน 3,000 ตัวอักษร"
   in `text-secondary` at small size, static (#512 comment 7557355131, item 3; the field's
   `maxlength` is 3,000). The three optional fields run in two columns from `sm`, 20 px apart, one
   below; under them, with a 16 px `info`, "หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้
@@ -2801,8 +2803,11 @@ form with several fields; its pattern below is the one a later form follows.
   with a 20 px `send`, a `brand-primary` pill 52 px high, its words white at body size, semibold,
   32 px inside, `brand-dark` under the pointer, the card's width below `sm`.
 - **A refused field** (no type, empty or whitespace-only details, details over 3,000 characters,
-  an email that is no address): the server answers the form again with every value kept; each
-  refused field has `aria-invalid` and, under it, its message at small size in `status-error`,
+  an email that is no address): the server answers the form again with every value kept, under
+  the title "แก้ไขข้อมูล – ร้องเรียน ชมเชย และเสนอแนะ", and first in the card the summary in the
+  failed send's alert's look: "ส่งเรื่องไม่ได้" over "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง" (#513
+  comment 7568283528, item 1). Each refused field has `aria-invalid`, its edge in `status-error`
+  (a tile's too), and, under it, its message at small size in `status-error`,
   named by its `aria-describedby` (the details' after the hint): "เลือกประเภทเรื่อง" under the tiles,
   each radio pointing to it; "กรอกรายละเอียดของเรื่อง" or "รายละเอียดยาวเกิน 3,000 ตัวอักษร"; "อีเมล
   ไม่ถูกต้อง เช่น name@example.com" (#513 comment 7557846433, item 2). The browser's own checks are
@@ -4137,9 +4142,11 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - **v1.11 the Feedback page (2026-12-09, Feature 018 #513):** §9.12 records `/contact/feedback`,
   the site's first form with several fields, and its pattern: the radio tiles, the fields and their
   marks, the refusals under their fields, the failed send's alert and the sent card with the
-  Reference number. §3.1 gains `status-error` and `status-error-soft` (spec #512, P2), and the
+  Reference number; after the review, the refused state's summary, title and `status-error` edges,
+  "เสนอแนะ" in §4.1's list, "1 วันทำการ" kept together and 1567 as a link (#513 comment
+  7568283528). §3.1 gains `status-error` and `status-error-soft` (spec #512, P2), and the
   `hero-chip` row the handling pill; §3.2 their contrast, and the alert colour in place of "There is
   no alert colour". §7.1 names `FeedbackForm`, `FeedbackSent`, `ListHeading`'s `under-lead` slot and
   `OfficeContactDetails`' `other` rows. §9.10's first route card leads to the Feedback page with its
   new sentence and button (#512 comment 7557355131, item 1). Authority: spec #512, #512 comment
-  7557355131 and #513 comment 7557846433.
+  7557355131 and #513 comments 7557846433 and 7568283528.
