@@ -82,6 +82,16 @@ _Avoid_: Rank, executive rank
 The office-wide address, telephone, opening hours and official channels that citizens use to reach the office.
 _Avoid_: Contact entity, contact record
 
+## Feedback
+
+**Feedback** (เรื่องร้องเรียน ชมเชย และเสนอแนะ):
+A complaint about a service, a complaint of corruption, a compliment or a suggestion that a citizen sends the office through the website. It goes to the office's complaints officer by email; the website keeps none of it.
+_Avoid_: Complaint (alone: it leaves out compliments and suggestions), case, ticket, submission
+
+**Reference number** (เลขอ้างอิง):
+The code a citizen receives for one **Feedback** when it is sent, and that the office's copy carries too, so that either side can name the Feedback without a name.
+_Avoid_: Ticket number, tracking ID, case number
+
 ## ITA
 
 **ITA** (การประเมินคุณธรรมและความโปร่งใส):
