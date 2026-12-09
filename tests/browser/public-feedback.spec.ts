@@ -551,14 +551,16 @@ test("the fields: the details 7 rows with the static ไม่เกิน 3,000
 				(element as HTMLInputElement).required,
 				element.getAttribute("maxlength"),
 				element.getAttribute("rows"),
+				element.getAttribute("spellcheck"),
 			]),
 		),
 	);
 	expected.attributes = [
-		["textarea", null, null, true, "3000", "7"],
-		["input", "text", "name", false, null, null],
-		["input", "tel", "tel", false, null, null],
-		["input", "email", "email", false, null, null],
+		["textarea", null, null, true, "3000", "7", null],
+		["input", "text", "name", false, null, null, null],
+		["input", "tel", "tel", false, null, null, null],
+		// An address is no word to check (Web Interface Guidelines, #513's gate).
+		["input", "email", "email", false, null, null, "false"],
 	];
 	seen.optional = await parts.card
 		.getByText("(ไม่บังคับ)", { exact: true })
@@ -815,7 +817,7 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		other: await parts.other.count(),
 		number: await number.evaluate((element) => {
 			const style = getComputedStyle(element);
-			return [style.fontWeight, style.color];
+			return [style.fontWeight, style.color, element.getAttribute("translate")];
 		}),
 	};
 	expected.parts = {
@@ -830,7 +832,8 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		form: 0,
 		fieldPill: 0,
 		other: 0,
-		number: ["700", dark],
+		// A browser's translation leaves the number as it is (#513's gate).
+		number: ["700", dark, "no"],
 	};
 	await expect(heading.locator("xpath=..").locator("svg.lucide-circle-check-big")).toHaveCSS(
 		"color",

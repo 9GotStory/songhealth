@@ -32,7 +32,10 @@ const { referenceNumber } = Astro.props;
 	</div>
 	<div class="flex flex-col gap-2">
 		<p class="text-label text-text-secondary">เลขอ้างอิงของคุณ</p>
-		<p class="text-h3 font-bold tracking-[0.06em] whitespace-nowrap text-brand-dark tabular-nums sm:text-h2">
+		<p
+			translate="no"
+			class="text-h3 font-bold tracking-[0.06em] whitespace-nowrap text-brand-dark tabular-nums sm:text-h2"
+		>
 			{referenceNumber}
 		</p>
 		<p class="text-small text-text-secondary">

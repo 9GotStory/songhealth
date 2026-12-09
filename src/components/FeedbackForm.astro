@@ -203,7 +203,7 @@ const contactFields = [
 						autocomplete={field.autocomplete}
 						value={values[field.name]}
 						class={fieldClass}
-						{...(field.name === "email" ? refusedBy("email") : {})}
+						{...(field.name === "email" ? { spellcheck: "false", ...refusedBy("email") } : {})}
 					/>
 					{field.name === "email" && refusals.email && (
 						<p id="feedback-email-error" data-refusal class={refusalClass}>
