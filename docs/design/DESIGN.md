@@ -436,7 +436,7 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `accent-warm` focus ring of the search pill around its field, on the deep field (§8.1; the Homepage, `/search` and the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more, but on the Homepage at 1,440 and 1,024 px, where the pill lies at a fractional height, a few blended pixels of its white edge down to 2.13:1, 1 % or less of the ring's neighbours; its button's `brand-primary` ring 6.45:1 under it |
 | `accent-warm` (the counts' numbers, large text) on the band's gradient, over its glow: measured (§8.9) | 3.22:1 or more |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
-| `status-error` (a refusal's message, the required mark) on `surface-base`; on `bg-page` | 6.57:1; 6.20:1 |
+| `status-error` (a refusal's message, the required mark, a refused field's edge) on `surface-base`; on `bg-page` | 6.57:1; 6.20:1 |
 | `status-error` ("ส่งเรื่องไม่สำเร็จ") and `text-primary` (its sentence) on `status-error-soft`; `brand-primary` (the telephone's link) there | 6.05:1 and 15.22:1; 5.93:1 |
 
 One alert colour, `status-error`, marks the Feedback page's refused fields and its failed send
@@ -2792,7 +2792,7 @@ form with several fields; its pattern below is the one a later form follows.
   `required`), and an optional one's with "(ไม่บังคับ)" in `text-secondary` at normal weight. A
   field is 52 px high (the details 7 rows), radius 14, a 1.5 px `border-input` edge on white, 16 px
   inside, its words at body size; the page's own focus ring. Each takes its `autocomplete` and
-  input type (`name`; `tel`; `email`). A refused field's edge is `status-error`. Under the details, at their end, "ไม่เกิน 3,000 ตัวอักษร"
+  input type (`name`; `tel`; `email`). Under the details, at their end, "ไม่เกิน 3,000 ตัวอักษร"
   in `text-secondary` at small size, static (#512 comment 7557355131, item 3; the field's
   `maxlength` is 3,000). The three optional fields run in two columns from `sm`, 20 px apart, one
   below; under them, with a 16 px `info`, "หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้
@@ -2804,13 +2804,14 @@ form with several fields; its pattern below is the one a later form follows.
   32 px inside, `brand-dark` under the pointer, the card's width below `sm`.
 - **A refused field** (no type, empty or whitespace-only details, details over 3,000 characters,
   an email that is no address): the server answers the form again with every value kept, under
-  the title "แก้ไขข้อมูล – ร้องเรียน ชมเชย และเสนอแนะ", and first in the card the summary in the
-  failed send's alert's look: "ส่งเรื่องไม่ได้" over "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง" (#513
-  comment 7568283528, item 1). Each refused field has `aria-invalid`, its edge in `status-error`
-  (a tile's too), and, under it, its message at small size in `status-error`,
-  named by its `aria-describedby` (the details' after the hint): "เลือกประเภทเรื่อง" under the tiles,
-  each radio pointing to it; "กรอกรายละเอียดของเรื่อง" or "รายละเอียดยาวเกิน 3,000 ตัวอักษร"; "อีเมล
-  ไม่ถูกต้อง เช่น name@example.com" (#513 comment 7557846433, item 2). The browser's own checks are
+  the title "แก้ไขข้อมูล – ร้องเรียน ชมเชย และเสนอแนะ", and first in the card the summary, an alert
+  (`role="alert"`) in the failed send's alert's look: "ส่งเรื่องไม่ได้" over
+  "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง" (#513 comment 7568283528, item 1). Each refused field has
+  `aria-invalid`, its edge in `status-error` (a tile's too), and, under it, its message at small
+  size in `status-error`, named by its `aria-describedby` (the details' after the hint):
+  "เลือกประเภทเรื่อง" under the tiles, each radio pointing to it; "กรอกรายละเอียดของเรื่อง" or
+  "รายละเอียดยาวเกิน 3,000 ตัวอักษร"; "อีเมลไม่ถูกต้อง เช่น name@example.com" (#513 comment
+  7557846433, item 2). The browser's own checks are
   off (`novalidate`), so the words are the page's.
 - **A failed send**, first in the card: an alert (`role="alert"`), a 1.5 px `status-error` edge on
   `status-error-soft`, radius 16, 16 px inside, a 20 px `circle-alert` and "ส่งเรื่องไม่สำเร็จ" in
@@ -2824,14 +2825,16 @@ form with several fields; its pattern below is the one a later form follows.
   `brand-dark` with 0.06 em letter spacing and tabular figures, at H3 size below `sm` and H2 from
   `sm`, never broken across lines (#512 comment 7557355131, item 4); "จดหรือถ่ายภาพหน้าจอเก็บไว้
   ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า" at small size in `text-secondary`; the handling sentence in a
-  `surface-soft` pill with the 16 px `clock`, at label size, semibold in `brand-dark`; and
+  `surface-soft` pill with the 16 px `clock`, at label size, semibold in `brand-dark`, "1 วันทำการ"
+  kept together as on the field; and
   "กลับหน้าติดต่อเรา" (`ActionLink` with `arrow`, outlined) to `/contact`. The copy button joins
   with [F018-03] #515.
 - **"ติดต่อทางอื่น"** 48 px under the card: the H2 at H3 size, 16 px over `/contact`'s rows
   (`OfficeContactDetails` `other`, §9.10) without their card, in the order โทรศัพท์, เวลาทำการ, the
   address under "ยื่นเรื่องที่สำนักงาน" with "เปิดแผนที่", อีเมล, in one column below `sm` and two
   from `sm`, each only while its detail is set; no section when none is, and none in the sent
-  state, as the prototype's sent page has it (variant A; #513 comment 7557846433, item 4, for the rows).
+  state, as the prototype's sent page has it (variant A; #513 comment 7557846433, item 4, for the
+  rows).
 - **Motion** (§8.12): the heading's block and its lead rise in as the page opens, as on `/contact`;
   the breadcrumb, the handling pill, the card and "ติดต่อทางอื่น" show at once.
 - The page works without JavaScript and adds no script: the form posts to the page itself through

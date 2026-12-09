@@ -69,6 +69,7 @@ const REPLY_SENTENCE =
 	"หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้ แต่ยังติดตามเรื่องด้วยเลขอ้างอิงได้";
 const PRIVACY_NOTICE =
 	"ข้อมูลที่กรอกส่งถึงผู้รับผิดชอบงานร้องเรียนของสำนักงานทางอีเมลเท่านั้น เว็บไซต์ไม่เก็บข้อมูลนี้ไว้ นโยบายความเป็นส่วนตัว";
+const REFUSED_TITLE = `แก้ไขข้อมูล – ${TITLE} `;
 const REFUSED_SUMMARY = ["ส่งเรื่องไม่ได้", "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง"];
 const KEEP_SENTENCE = "จดหรือถ่ายภาพหน้าจอเก็บไว้ ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า";
 const REFUSALS = {
@@ -168,7 +169,7 @@ testHeadingOnField({
 	icon: "message-square",
 });
 
-test("the handling sentence lies 16 px under the lead in a pill of surface-base at 12 %, with the 16 px clock, at label size, semibold and white; its words wrap inside it at 375 and 320 px; the page's title is its H1", async ({
+test("the handling sentence lies 16 px under the lead in a pill of surface-base at 12 %, with the 16 px clock, at label size, semibold and white; its words wrap inside it at 375 and 320 px, 1 วันทำการ joined by a no-break space; the page's title is its H1", async ({
 	page,
 }) => {
 	const response = await page.goto(PATH);
@@ -279,7 +280,7 @@ test("the form lies in one white card over the field's edge, 64 px above it belo
 	});
 });
 
-test("the card holds, 32 px apart, the type picker, the corruption note, the details, ข้อมูลติดต่อกลับ with its three fields 32 px under a divider, and the privacy notice and the button 24 px under another; the corruption note is surface-soft, radius 16, with the 20 px shield-alert and its channels semibold in text-primary", async ({
+test("the card holds, 32 px apart, the type picker, the corruption note, the details, ข้อมูลติดต่อกลับ with its three fields 32 px under a divider, and the privacy notice and the button 24 px under another; the corruption note is surface-soft, radius 16, with the 20 px shield-alert and its channels semibold in text-primary, 1567 a tel: link in brand-primary", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -340,16 +341,12 @@ test("the card holds, 32 px apart, the type picker, the corruption note, the det
 				]),
 			),
 	};
-	seen.call = await parts.note
-		.getByRole("link")
-		.evaluateAll((links) =>
-			links.map((link) => [
-				link.textContent,
-				link.getAttribute("href"),
-				getComputedStyle(link).color,
-			]),
-		);
-	expected.call = [["1567", "tel:1567", await tokenColor(page, "brand-primary")]];
+	const call = parts.note.getByRole("link", { name: "1567", exact: true });
+	seen.call = {
+		links: await parts.note.getByRole("link").count(),
+		look: await call.evaluate((link) => [link.getAttribute("href"), getComputedStyle(link).color]),
+	};
+	expected.call = { links: 1, look: ["tel:1567", await tokenColor(page, "brand-primary")] };
 	expected.note = {
 		look: [soft, "16px", "13px"],
 		icon: [20, 20],
@@ -751,7 +748,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	const signal = async () => {
 		const summary = parts.card.getByRole("alert");
 		return {
-			titled: (await page.title()).startsWith(`แก้ไขข้อมูล – ${TITLE} `),
+			title: (await page.title()).slice(0, REFUSED_TITLE.length),
 			summary: await summary.evaluate((element) => {
 				const style = getComputedStyle(element);
 				return {
@@ -795,7 +792,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 		},
 	};
 	const refusedSignal = {
-		titled: true,
+		title: REFUSED_TITLE,
 		summary: { first: true, look: [error, soft], icon: true },
 		edgeWidth: "1.5px",
 		words: REFUSED_SUMMARY,
@@ -851,7 +848,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	expect(seen, "the refused states").toEqual(expected);
 });
 
-test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill and กลับหน้าติดต่อเรา to /contact; no copy button, no form, no pill on the field", async ({
+test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill, 1 วันทำการ joined, and กลับหน้าติดต่อเรา to /contact; no copy button, no form, no pill on the field", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -877,7 +874,10 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		pill: await parts.sent
 			.getByText(HANDLING, { exact: true })
 			.locator("xpath=..")
-			.evaluate((pill) => getComputedStyle(pill).backgroundColor),
+			.evaluate((pill) => [
+				getComputedStyle(pill).backgroundColor,
+				pill.textContent?.trim().endsWith("1\u00a0วันทำการ"),
+			]),
 		back: [await back.getAttribute("href"), await sizeOf(back.locator("svg.lucide-arrow-right"))],
 		copy: await page.getByRole("button", { name: /คัดลอก/ }).count(),
 		form: await parts.card.count(),
@@ -894,7 +894,7 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		check: [24, 24],
 		caption: secondary,
 		keep: 1,
-		pill: soft,
+		pill: [soft, true],
 		back: ["/contact", [16, 16]],
 		copy: 0,
 		form: 0,

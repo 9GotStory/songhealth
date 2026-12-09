@@ -39,12 +39,14 @@ const TITLE = "ร้องเรียน ชมเชย และเสนอ
 const EMPTY: FeedbackValues = { type: "", details: "", name: "", telephone: "", email: "" };
 
 const result = Astro.getActionResult(actions.feedback);
-// The Action always answers with an outcome. Astro answers an error of its own before the handler
-// runs only for a body that is no form data or is over `security.actionBodySizeLimit`, 1 MiB by
-// default (astro 7.3.5 dist/actions/runtime/server.js `parseRequestBody`: UNSUPPORTED_MEDIA_TYPE,
-// CONTENT_TOO_LARGE; dist/core/config/schemas/defaults.js), which this form, its details at most
-// 3,000 characters, never sends. Such a post is a send that did not happen, with no values to
-// keep; its code is logged, and nothing it carried.
+// The Action answers with an outcome while its handler returns. Astro answers an error of its own
+// for a body over `security.actionBodySizeLimit`, 1 MiB by default (CONTENT_TOO_LARGE:
+// `parseRequestBody`; dist/core/config/schemas/defaults.js), a body that is no form data
+// (UNSUPPORTED_MEDIA_TYPE: the caller of `parseRequestBody` and `getFormServerHandler`), and a
+// handler that throws, such as a sender that cannot be built (INTERNAL_SERVER_ERROR: `callSafely`)
+// (astro 7.3.5 dist/actions/runtime/server.js). This form, its details at most 3,000 characters,
+// sends none of the first two. Each is a send that did not happen, with no values to keep; its
+// code is logged, and nothing the post carried.
 if (result?.error) console.error(`feedback: the Action answered ${result.error.code}`);
 const outcome: FeedbackOutcome | undefined =
 	result?.data ?? (result?.error ? { state: "failed", values: EMPTY } : undefined);
