@@ -68,8 +68,7 @@
 	/*
 	 * Feature 018's colours, from the prototype the Product Owner chose (spec #512, P2): a refusal's
 	 * message under its field, the required mark, and the failed send's alert, whose edge, icon and
-	 * heading take status-error on status-error-soft (6.57:1 on surface-base, 6.05:1 on
-	 * status-error-soft).
+	 * heading take status-error on status-error-soft (contrast in DESIGN.md §3.2).
 	 */
 	--color-status-error: #b42318;
 	--color-status-error-soft: #fef3f2;

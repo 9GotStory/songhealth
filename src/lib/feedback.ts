@@ -24,12 +24,16 @@
 // time, the details, and the name, telephone and email only where given. No address of the
 // sender's machine and no browser details reach it.
 //
-// Sending is nodemailer (spec #512 "Mechanism"; pinned exactly in package.json), never an EmDash
-// email provider, which would also turn on EmDash's magic-link sign-in. The runtime settings choose
-// the transport: FEEDBACK_TRANSPORT `json` (the development runtime: nodemailer's JSON transport
-// builds the message and sends nothing) or `smtp` with the secret connection string
-// FEEDBACK_SMTP_URL (`smtp://` with STARTTLS required, or `smtps://`; certificates are verified),
-// and FEEDBACK_MAIL_FROM and FEEDBACK_MAIL_TO. Without them there is no sender.
+// Sending is nodemailer 10.6.1 (spec #512 "Mechanism"), never an EmDash email provider: an active
+// provider turns on EmDash's magic-link sign-in, recovery and sign-up emails
+// (docs/agents/emdash-1.1.0.md, the magic-link facts; emdash 1.1.0
+// src/astro/routes/api/auth/magic-link/send.ts). The runtime settings choose the transport:
+// FEEDBACK_TRANSPORT `json` (the development runtime: the JSON transport composes the message and
+// hands it back as JSON, sending nothing; nodemailer 10.6.1 dist/esm/json-transport/index.js) or
+// `smtp` with the secret connection string FEEDBACK_SMTP_URL (`smtp://` with STARTTLS required, or
+// `smtps://`), and FEEDBACK_MAIL_FROM and FEEDBACK_MAIL_TO. Without them there is no sender. TLS
+// keeps Node's certificate check: nothing here or in nodemailer 10.6.1's
+// dist/esm/smtp-connection/index.js sets `rejectUnauthorized`.
 
 import { z } from "astro/zod";
 import nodemailer from "nodemailer";
@@ -258,21 +262,23 @@ export function feedbackSender(settings: FeedbackSettings): FeedbackSender | und
 	return (mail) => transport.sendMail({ from, to, subject: mail.subject, text: mail.text });
 }
 
+/** The failed alert's sentence, in parts the page renders side by side. */
+export type FailedSentence =
+	| { before: string; telephone: { text: string; href: string | undefined }; after: string }
+	| { before: string };
+
 /**
  * The failed alert's sentence after "ส่งเรื่องไม่สำเร็จ": with Office Contact's telephone, the
  * number between its words, a link while it is one number (spec #512); without one, the office in
  * its place (Product Owner, #513 comment 7557846433, item 3).
  */
-export function failedSentence(
-	telephone: string | undefined,
-):
-	| { before: string; telephone: { text: string; href: string | undefined }; after: string }
-	| { before: string } {
+export function failedSentence(telephone: string | undefined): FailedSentence {
 	const retry = "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง";
 	if (!telephone) return { before: `${retry} หรือติดต่อสำนักงานในเวลาทำการ` };
 	return {
-		// The spaces around the number belong to the parts: Astro drops the line breaks between the
-		// alert's expressions, which would join the number to its words.
+		// The spaces around the number belong to the parts: the page renders them as adjacent
+		// expressions, and the production image's failed state at f44375c read "หรือโทร054 000 000ใน
+		// เวลาทำการ" with the spaces outside them (#513).
 		before: `${retry} หรือโทร `,
 		telephone: { text: telephone, href: telephoneHref(telephone) },
 		after: " ในเวลาทำการ",

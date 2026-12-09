@@ -31,7 +31,7 @@ import {
 	FEEDBACK_TYPES,
 	type FeedbackRefusals,
 	type FeedbackValues,
-	failedSentence,
+	type FailedSentence,
 } from "../lib/feedback";
 import ThaiTitle from "./ThaiTitle.astro";
 
@@ -39,7 +39,7 @@ interface Props {
 	values: FeedbackValues;
 	refusals: FeedbackRefusals;
 	/** The failed send's sentence: the alert shows while it is given. */
-	failed?: ReturnType<typeof failedSentence>;
+	failed?: FailedSentence;
 }
 
 const { values, refusals, failed } = Astro.props;
@@ -166,6 +166,8 @@ const contactFields = [
 				*
 			</span>
 		</label>
+		{/* The HTML parser drops a textarea's first line break, so one leads the value and details
+			that open with a line break keep it (HTML Standard, "The textarea element"). */}
 		<textarea
 			id="feedback-details"
 			name="details"

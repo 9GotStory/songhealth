@@ -20,7 +20,8 @@
 > and the 404 page, the last two public pages in the earlier look, follows spec #432, implemented
 > by #433–#436, and was accepted on #432 (Product Owner, 2026-11-25: #432 comment 7151135270);
 > with it every public page has the new design. Feature 016, the production track (spec #450),
-> changes no page; v1.10 records the blueprint's new version (#452).
+> changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
+> follows spec #512, built by #513 to #516.
 > **Updated:** 2026-12-09 (#513); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
@@ -158,6 +159,16 @@
 > result's row, #435 the 404 page and #436 the documents, the measures and the limits, each with
 > its own decisions in §13's change history; #436 also moves the pill's focus ring from its field
 > to the whole pill, as the Product Owner asked in its walkthrough.
+
+> **Feature 018 decision (Product Owner, 2026-12-09; spec #512, #512 comment 7557355131):** the
+> Feedback page, `/contact/feedback`, joins the Contact page: a citizen sends the office a
+> complaint about a service, a complaint of corruption, a compliment or a suggestion and gets a
+> Reference number, built in the look the Product Owner picked from a prototype (variant A, P1):
+> `/contact`'s field and heading, and the form in one white card over the field's edge, the site's
+> first form with several fields, whose pattern later forms follow (§9.12). Two colours join the
+> tokens, `status-error` and `status-error-soft` (P2), for a refused field and a failed send.
+> `/contact`'s first route card leads to the page. #513 builds the page and its three answers, with
+> its decisions in §13's change history.
 
 ## 1. Scope, authority and status
 
@@ -2595,10 +2606,9 @@ takes a list's field and heading (§7.8), though it lists nothing.
   (`ActionLink` with `arrow`), semibold with a 16 px `arrow-right` as the prototype draws it
   (Product Owner, 2026-11-20: #369 comment 7034812318, item 1), 44 px high: "แจ้งเรื่องออนไลน์"
   filled to the Feedback page (§9.12), "ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง" outlined to the Health
-  Service Directory. Since Feature 018 #513 the first card's sentence is "ส่งเรื่องร้องเรียน ชมเชย
-  หรือเสนอแนะถึงสำนักงานทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม" and its button "แจ้งเรื่องออนไลน์", in
-  place of the Service catalog's "ดูบริการประชาชน" (#512 comment 7557355131, item 1); the page
-  lives in `src/pages/contact/index.astro` at the same address. A label that wraps, as the second does in the narrow card at 320 and 640 px, keeps
+  Service Directory. The first card's sentence is "ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึงสำนักงาน
+  ทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม" (#512 comment 7557355131, item 1); the page lives in
+  `src/pages/contact/index.astro`. A label that wraps, as the second does in the narrow card at 320 and 640 px, keeps
   its lines centred 8 px inside the pill, as a download's (§7.3).
 - No map is embedded, as before (approved Q3 of Feature 003).
 - **Motion** (§8.12): the heading's block and its lead rise in as the page opens; the breadcrumb,
@@ -2816,7 +2826,7 @@ form with several fields; its pattern below is the one a later form follows.
   (`OfficeContactDetails` `other`, §9.10) without their card, in the order โทรศัพท์, เวลาทำการ, the
   address under "ยื่นเรื่องที่สำนักงาน" with "เปิดแผนที่", อีเมล, in one column below `sm` and two
   from `sm`, each only while its detail is set; no section when none is, and none in the sent
-  state (#513 comment 7557846433, item 4).
+  state, as the prototype's sent page has it (variant A; #513 comment 7557846433, item 4, for the rows).
 - **Motion** (§8.12): the heading's block and its lead rise in as the page opens, as on `/contact`;
   the breadcrumb, the handling pill, the card and "ติดต่อทางอื่น" show at once.
 - The page works without JavaScript and adds no script: the form posts to the page itself through

@@ -144,10 +144,10 @@ export async function expectVisibleFocusOnEveryStop(page: Page, label: string): 
 			// beside a short last line. The first line box always holds the element.
 			const rect = element.getClientRects()[0] ?? element.getBoundingClientRect();
 			// A field taller than what is left of the window, such as the Feedback page's 7-row details
-			// (#513), takes focus partly below its edge, and the browser does not scroll it further:
-			// its middle lies past the window. The part inside the window is hit-tested, so a field
-			// that shows its start passes (WCAG 2.2 SC 2.4.11: not entirely hidden), and one the
-			// sticky header covers still fails.
+			// (#513), takes focus partly below its edge, and Playwright 1.63.0's Chromium left it there
+			// at 1440 × 900 (scrollY 0, the field at 826 to 1,034 px): its middle lay past the window.
+			// The part inside the window is hit-tested, so a field that shows its start passes (WCAG 2.2
+			// SC 2.4.11: not entirely hidden), and one the sticky header covers still fails.
 			const left = Math.max(rect.left, 0);
 			const top = Math.max(rect.top, 0);
 			const right = Math.min(rect.right, window.innerWidth);
