@@ -38,8 +38,13 @@ const TITLE = "ร้องเรียน ชมเชย และเสนอ
 const EMPTY: FeedbackValues = { type: "", details: "", name: "", telephone: "", email: "" };
 
 const result = Astro.getActionResult(actions.feedback);
-// The Action always answers with an outcome; an error of Astro's own, such as a body over its
-// limit, is a send that did not happen.
+// The Action always answers with an outcome. Astro answers an error of its own before the handler
+// runs only for a body that is no form data or is over `security.actionBodySizeLimit`, 1 MiB by
+// default (astro 7.3.5 dist/actions/runtime/server.js `parseRequestBody`: UNSUPPORTED_MEDIA_TYPE,
+// CONTENT_TOO_LARGE; dist/core/config/schemas/defaults.js), which this form, its details at most
+// 3,000 characters, never sends. Such a post is a send that did not happen, with no values to
+// keep; its code is logged, and nothing it carried.
+if (result?.error) console.error(`feedback: the Action answered ${result.error.code}`);
 const outcome: FeedbackOutcome | undefined =
 	result?.data ?? (result?.error ? { state: "failed", values: EMPTY } : undefined);
 const { contact } = await readOfficeContact();
