@@ -375,16 +375,27 @@ describe("sending", () => {
 });
 
 describe("the failed alert", () => {
+	it("reads as one sentence with the telephone between spaces: the page renders the parts side by side", () => {
+		// Astro drops the line breaks between the alert's expressions (#513: the failed state read
+		// "หรือโทร054 000 000ในเวลาทำการ"), so the spaces belong to the parts.
+		const sentence = failedSentence("054 591 234");
+		assert.ok("telephone" in sentence);
+		assert.equal(
+			`${sentence.before}${sentence.telephone.text}${sentence.after}`,
+			"ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง หรือโทร 054 591 234 ในเวลาทำการ",
+		);
+	});
+
 	it("gives Office Contact's telephone, a link while it is one number, and the office without one", () => {
 		assert.deepEqual(failedSentence("054 591 234"), {
-			before: "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง หรือโทร",
+			before: "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง หรือโทร ",
 			telephone: { text: "054 591 234", href: "tel:054591234" },
-			after: "ในเวลาทำการ",
+			after: " ในเวลาทำการ",
 		});
 		assert.deepEqual(failedSentence("054 591 234 ต่อ 12"), {
-			before: "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง หรือโทร",
+			before: "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง หรือโทร ",
 			telephone: { text: "054 591 234 ต่อ 12", href: undefined },
-			after: "ในเวลาทำการ",
+			after: " ในเวลาทำการ",
 		});
 		assert.deepEqual(failedSentence(undefined), {
 			before: "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง หรือติดต่อสำนักงานในเวลาทำการ",

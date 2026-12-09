@@ -271,8 +271,10 @@ export function failedSentence(
 	const retry = "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง";
 	if (!telephone) return { before: `${retry} หรือติดต่อสำนักงานในเวลาทำการ` };
 	return {
-		before: `${retry} หรือโทร`,
+		// The spaces around the number belong to the parts: Astro drops the line breaks between the
+		// alert's expressions, which would join the number to its words.
+		before: `${retry} หรือโทร `,
 		telephone: { text: telephone, href: telephoneHref(telephone) },
-		after: "ในเวลาทำการ",
+		after: " ในเวลาทำการ",
 	};
 }
