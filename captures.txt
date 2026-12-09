@@ -1,0 +1,28 @@
+after-contact-1024.png	/contact@1024
+after-contact-320-menu.png	/contact@320 menu open
+after-contact-320.png	/contact@320
+after-contact-375-menu.png	/contact@375 menu open
+after-contact-375.png	/contact@375
+after-contact-768.png	/contact@768
+after-contact-desktop.png	/contact@1440
+after-feedback-1024.png	/contact/feedback@1024
+after-feedback-320.png	/contact/feedback@320
+after-feedback-375.png	/contact/feedback@375
+after-feedback-768.png	/contact/feedback@768
+after-feedback-desktop.png	/contact/feedback@1440
+after-feedback-failed-320	/contact/feedback@320 (sent: failed)
+after-feedback-failed-375	/contact/feedback@375 (sent: failed)
+after-feedback-failed-desktop	/contact/feedback@1440 (sent: failed)
+after-feedback-refused-320	/contact/feedback@320 (sent: refused)
+after-feedback-refused-375	/contact/feedback@375 (sent: refused)
+after-feedback-refused-desktop	/contact/feedback@1440 (sent: refused)
+after-feedback-sent-320	/contact/feedback@320 (sent: sent)
+after-feedback-sent-375	/contact/feedback@375 (sent: sent)
+after-feedback-sent-desktop	/contact/feedback@1440 (sent: sent)
+before-contact-1024.png	/contact@1024
+before-contact-320-menu.png	/contact@320 menu open
+before-contact-320.png	/contact@320
+before-contact-375-menu.png	/contact@375 menu open
+before-contact-375.png	/contact@375
+before-contact-768.png	/contact@768
+before-contact-desktop.png	/contact@1440
