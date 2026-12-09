@@ -751,15 +751,16 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	const signal = async () => {
 		const summary = parts.card.getByRole("alert");
 		return {
-			title: await page.title(),
+			titled: (await page.title()).startsWith(`แก้ไขข้อมูล – ${TITLE} `),
 			summary: await summary.evaluate((element) => {
 				const style = getComputedStyle(element);
 				return {
 					first: element.parentElement?.firstElementChild === element,
-					look: [style.borderTopColor, style.borderTopWidth, style.backgroundColor],
+					look: [style.borderTopColor, style.backgroundColor],
 					icon: element.querySelector("svg.lucide-circle-alert") !== null,
 				};
 			}),
+			edgeWidth: await declaredBorderWidth(summary),
 			words: await summary.locator("p").allTextContents(),
 		};
 	};
@@ -794,8 +795,9 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 		},
 	};
 	const refusedSignal = {
-		title: expect.stringMatching(new RegExp(`^แก้ไขข้อมูล – ${TITLE} `)),
-		summary: { first: true, look: [error, "1.5px", soft], icon: true },
+		titled: true,
+		summary: { first: true, look: [error, soft], icon: true },
+		edgeWidth: "1.5px",
 		words: REFUSED_SUMMARY,
 	};
 	expected.first = {
