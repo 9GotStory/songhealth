@@ -3338,7 +3338,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   and 48 px, from the heading's own top margin, as on a News or Health Content post; #380 takes it
   up outside Feature 012 (#368 comment 7028435491, item 1; the note from #371).
 - **Under forced colours** (Windows High Contrast) the Homepage's Quick Access tile, and
-  `/contact`'s route cards and its filled "ดูบริการประชาชน" pill, lose their outlines, while their
+  `/contact`'s route cards and its filled "แจ้งเรื่องออนไลน์" pill, lose their outlines, while their
   labels and arrows stay links; #383 takes them up outside Feature 012 (#371 comment 7031308188;
   #369 comment 7037025716, C1). `/health`'s and `/about`'s cards behave as `/services`' since
   Feature 014 (#420; spec #417 "Accessibility").
