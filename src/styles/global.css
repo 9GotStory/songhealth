@@ -65,6 +65,14 @@
 	--color-procurement-text: #1d4f91; /* The procurement Announcement badge's text, on topic-blue */
 	--color-procurement-border: #c9dbf3; /* and its border */
 	--color-status-closed: #e7ecea; /* A closed Announcement status label's fill */
+	/*
+	 * Feature 018's colours, from the prototype the Product Owner chose (spec #512, P2): a refusal's
+	 * message under its field, the required mark, and the failed send's alert, whose edge, icon and
+	 * heading take status-error on status-error-soft (6.57:1 on surface-base, 6.05:1 on
+	 * status-error-soft).
+	 */
+	--color-status-error: #b42318;
+	--color-status-error-soft: #fef3f2;
 	--color-deep-highlight: #0f8a70; /* The highlight in the deep green field's gradient */
 	--color-plain-visual-to: #d6ece2; /* The plain visual's second stop, after surface-soft */
 

@@ -3939,6 +3939,29 @@ export function fieldParts(page: Page) {
 	};
 }
 
+/**
+ * The border width the stylesheet gives `part`, as written: Chromium draws a border in whole pixels
+ * and reports a 1.5 px one as 1 px in its computed style, at one or two device pixels to the CSS
+ * pixel alike (Playwright 1.63.0's Chromium), so the drawn width cannot tell 1.5 px from 1 px.
+ */
+export function declaredBorderWidth(part: Locator) {
+	return part.evaluate((element) => {
+		const widths: string[] = [];
+		const read = (rules: CSSRuleList) => {
+			for (const rule of rules) {
+				if (rule instanceof CSSStyleRule && element.matches(rule.selectorText)) {
+					const width = rule.style.getPropertyValue("border-top-width");
+					if (width) widths.push(width);
+				} else if ("cssRules" in rule) {
+					read((rule as CSSGroupingRule).cssRules);
+				}
+			}
+		};
+		for (const sheet of document.styleSheets) read(sheet.cssRules);
+		return widths.at(-1) ?? "none";
+	});
+}
+
 /** Where the field's lower edge lies in the window, as the page is laid out now. */
 export async function fieldEdge(field: Locator, label: string): Promise<number> {
 	const box = await boxOf(field, `${label}: the field`);

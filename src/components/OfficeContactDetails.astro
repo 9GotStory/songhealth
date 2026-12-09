@@ -17,6 +17,10 @@
 // number is at H3 size and semibold: a link in `brand-primary`, underlined, and plain text in
 // `text-primary` without the underline, so it does not read as a link (Product Owner, 2026-11-20:
 // #369 comment 7034812318, item 2).
+//
+// The Feedback page lists the same rows under "ติดต่อทางอื่น" (Feature 018 #513; spec #512; Product
+// Owner, #513 comment 7557846433, item 4), `other`: no card of their own, in the order โทรศัพท์,
+// เวลาทำการ, the address under "ยื่นเรื่องที่สำนักงาน", อีเมล, and the same columns and gaps.
 import Clock from "@lucide/astro/icons/clock";
 import Mail from "@lucide/astro/icons/mail";
 import MapPin from "@lucide/astro/icons/map-pin";
@@ -28,9 +32,14 @@ import MapLink from "./MapLink.astro";
 
 interface Props {
 	contact: OfficeContact;
+	/** The Feedback page's "ติดต่อทางอื่น" rows, in their own order and without the card. */
+	other?: boolean;
 }
 
-const { contact } = Astro.props;
+const { contact, other = false } = Astro.props;
+const order = other
+	? (["telephone", "openingHours", "address", "email"] as const)
+	: (["address", "telephone", "email", "openingHours"] as const);
 const email = contact.email;
 const hasMap = mapHref(contact.latitude, contact.longitude) !== undefined;
 const telephoneLink = contact.telephone && telephoneHref(contact.telephone);
@@ -45,70 +54,78 @@ const linkClass =
 ---
 
 <dl
-	data-testid="office-contact-card"
-	class="grid max-w-5xl gap-6 rounded-24 bg-surface-base p-5 text-text-primary shadow-deep sm:grid-cols-2 sm:gap-x-10 sm:p-8"
+	data-testid={other ? undefined : "office-contact-card"}
+	class:list={[
+		"grid gap-6 text-text-primary sm:grid-cols-2 sm:gap-x-10",
+		!other && "max-w-5xl rounded-24 bg-surface-base p-5 shadow-deep sm:p-8",
+	]}
 >
-	{(contact.address || hasMap) && (
-		<div class={rowClass}>
-			<dt class={termClass}>
-				<span aria-hidden="true" class={tileClass}>
-					<MapPin class="shrink-0" size={20} />
-				</span>
-				ที่ตั้ง
-			</dt>
-			<dd class="flex flex-col items-start gap-3 wrap-anywhere">
-				{contact.address && <p class="whitespace-pre-line">{contact.address}</p>}
-				<MapLink latitude={contact.latitude} longitude={contact.longitude} />
-			</dd>
-		</div>
-	)}
-	{contact.telephone && (
-		<div class={rowClass}>
-			<dt class={termClass}>
-				<span aria-hidden="true" class={tileClass}>
-					<Phone class="shrink-0" size={20} />
-				</span>
-				โทรศัพท์
-			</dt>
-			<dd class="text-h3 wrap-anywhere">
-				{telephoneLink ? (
-					<a class={linkClass} href={telephoneLink}>
-						{contact.telephone}
-					</a>
-				) : (
-					contact.telephone
-				)}
-			</dd>
-		</div>
-	)}
-	{email && (
-		<div class={rowClass}>
-			<dt class={termClass}>
-				<span aria-hidden="true" class={tileClass}>
-					<Mail class="shrink-0" size={20} />
-				</span>
-				อีเมล
-			</dt>
-			<dd class="wrap-anywhere">
-				{emailLink ? (
-					<a class={linkClass} href={emailLink}>
-						{email}
-					</a>
-				) : (
-					email
-				)}
-			</dd>
-		</div>
-	)}
-	{contact.openingHours && (
-		<div class={rowClass}>
-			<dt class={termClass}>
-				<span aria-hidden="true" class={tileClass}>
-					<Clock class="shrink-0" size={20} />
-				</span>
-				เวลาทำการ
-			</dt>
-			<dd class="whitespace-pre-line wrap-anywhere">{contact.openingHours}</dd>
-		</div>
+	{order.map((row) =>
+		row === "address"
+			? (contact.address || hasMap) && (
+					<div class={rowClass}>
+						<dt class={termClass}>
+							<span aria-hidden="true" class={tileClass}>
+								<MapPin class="shrink-0" size={20} />
+							</span>
+							{other ? "ยื่นเรื่องที่สำนักงาน" : "ที่ตั้ง"}
+						</dt>
+						<dd class="flex flex-col items-start gap-3 wrap-anywhere">
+							{contact.address && <p class="whitespace-pre-line">{contact.address}</p>}
+							<MapLink latitude={contact.latitude} longitude={contact.longitude} />
+						</dd>
+					</div>
+				)
+			: row === "telephone"
+				? contact.telephone && (
+						<div class={rowClass}>
+							<dt class={termClass}>
+								<span aria-hidden="true" class={tileClass}>
+									<Phone class="shrink-0" size={20} />
+								</span>
+								โทรศัพท์
+							</dt>
+							<dd class="text-h3 wrap-anywhere">
+								{telephoneLink ? (
+									<a class={linkClass} href={telephoneLink}>
+										{contact.telephone}
+									</a>
+								) : (
+									contact.telephone
+								)}
+							</dd>
+						</div>
+					)
+				: row === "email"
+					? email && (
+							<div class={rowClass}>
+								<dt class={termClass}>
+									<span aria-hidden="true" class={tileClass}>
+										<Mail class="shrink-0" size={20} />
+									</span>
+									อีเมล
+								</dt>
+								<dd class="wrap-anywhere">
+									{emailLink ? (
+										<a class={linkClass} href={emailLink}>
+											{email}
+										</a>
+									) : (
+										email
+									)}
+								</dd>
+							</div>
+						)
+					: contact.openingHours && (
+							<div class={rowClass}>
+								<dt class={termClass}>
+									<span aria-hidden="true" class={tileClass}>
+										<Clock class="shrink-0" size={20} />
+									</span>
+									เวลาทำการ
+								</dt>
+								<dd class="whitespace-pre-line wrap-anywhere">{contact.openingHours}</dd>
+							</div>
+						),
 	)}
 </dl>
