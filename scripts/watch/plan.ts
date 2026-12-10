@@ -74,7 +74,7 @@ export interface Finding {
 	detail?: string;
 	/**
 	 * An event rather than a state: each check that finds it failing announces it, and a check
-	 * that finds it passing says nothing, no "ok again" (Product Owner, #516: the Feedback form).
+	 * that finds it passing says nothing, no "ok again" (Product Owner, #516 comment 7586818832).
 	 */
 	event?: true;
 }
@@ -742,28 +742,69 @@ export function appErrorsFinding(read: { errors: number } | { error: string }): 
  * line goes in `detail`, so the weekly report keeps to counts. Read from `APP_JOURNAL_FIELDS`,
  * which carry `MESSAGE` for it alone. An event: each check with lines sends a message with its
  * own count and first line, and a quiet check sends nothing, since a quiet check does not show that
- * mail works again (Product Owner, #516 review).
+ * mail works again (Product Owner, #516 comment 7586818832).
  */
-export function feedbackFinding(read: readonly JournalEntry[] | { error: string }): Finding {
+export function feedbackFinding(
+	read: readonly JournalEntry[] | { error: string },
+	pending?: FeedbackPending,
+): Finding {
 	const check = "feedback";
-	// A journal it cannot read is the application's errors' to report (`appErrorsFinding`).
+	// A journal it cannot read is the application's errors' to report (`appErrorsFinding`); what
+	// is pending goes out at the next check that reads it.
 	if ("error" in read) return { check, state: "skipped", text: "the journal cannot be read" };
-	const lines = read
-		.filter((entry) => entry.CONTAINER_NAME !== undefined)
-		.map((entry) => entry.MESSAGE)
-		.filter((message): message is string => typeof message === "string")
-		.filter((message) => message.startsWith("feedback: "));
-	if (lines.length === 0) return { check, state: "ok", text: "no line from the Feedback form" };
+	const lines = feedbackLines(read);
+	const count = (pending?.lines ?? 0) + lines.length;
+	const first = pending?.first ?? lines[0];
+	if (first === undefined) return { check, state: "ok", text: "no line from the Feedback form" };
 	return {
 		check,
 		state: "failing",
 		event: true,
 		code: "logged",
-		text: `${lines.length} line${lines.length === 1 ? "" : "s"} from the Feedback form since the last check`,
-		detail: `the first: ${lines[0]}`,
+		text: `${count} line${count === 1 ? "" : "s"} from the Feedback form since ${pending?.since ?? "the last check"}`,
+		detail: `the first: ${first}`,
 	};
 }
 
+/** The `feedback: ` lines of the application's container, as logged. */
+function feedbackLines(read: readonly JournalEntry[]): string[] {
+	return read
+		.filter((entry) => entry.CONTAINER_NAME !== undefined)
+		.map((entry) => entry.MESSAGE)
+		.filter((message): message is string => typeof message === "string")
+		.filter((message) => message.startsWith("feedback: "));
+}
+
+/**
+ * Feedback lines whose message the alert command refused, which no later line repeats: kept in
+ * the watch's state, with the first as logged, until a message that carries them is accepted
+ * (§7.11 "tried again at the next check", #516 comment 7586818832). Nothing else is kept: the
+ * journal's cursor moves on, so the application's errors count each line once.
+ */
+export interface FeedbackPending {
+	lines: number;
+	first: string;
+	since: string;
+}
+
+/** What stays pending after a check whose message the command accepted, refused or never had. */
+export function feedbackPendingAfter(
+	read: readonly JournalEntry[] | { error: string },
+	pending: FeedbackPending | undefined,
+	now: Date,
+	accepted: boolean | undefined,
+): FeedbackPending | undefined {
+	if ("error" in read) return pending;
+	if (accepted !== false) return undefined;
+	const lines = feedbackLines(read);
+	const first = pending?.first ?? lines[0];
+	if (first === undefined) return undefined;
+	return {
+		lines: (pending?.lines ?? 0) + lines.length,
+		first,
+		since: pending?.since ?? now.toISOString(),
+	};
+}
 /** Each check's name in a message, in the order the messages list them. */
 export const CHECK_LABELS: Record<CheckName, string> = {
 	"app-service": "the application's service",
@@ -887,21 +928,6 @@ export function changes(announced: AnnouncedMap, findings: readonly Finding[], n
 }
 
 /**
- * The application's journal state the next check reads from. When the alert command refused this
- * check's message, the same lines are read again, so that a failure found in them, a Feedback's
- * above all, which no later line repeats, is tried again (§7.11 "tried again at the next check",
- * #516 review). A journal it could not read keeps the cursor dropped, which journalctl may have
- * refused.
- */
-export function journalAfter(
-	before: WatchState["journal"],
-	read: WatchState["journal"],
-	facts: { accepted: boolean | undefined; unreadable: boolean },
-): WatchState["journal"] {
-	return facts.accepted === false && !facts.unreadable ? before : read;
-}
-
-/**
  * What stands announced after a check: its changes, unless the alert command refused the message,
  * when only what needed no message is kept, so the next check finds the rest again and tries
  * again (contract §4). `accepted` is undefined when no message was due.
@@ -977,6 +1003,8 @@ export interface WatchState {
 	/** The last check's time: the restarts since it go into the week. */
 	lastCheckAt?: string;
 	journal: { cursor?: string; startedInvocation?: string };
+	/** Feedback lines a refused message carried (#516). */
+	feedback?: FeedbackPending;
 	accessLog?: { ino: number; offset: number };
 	week: Week;
 }
@@ -1078,6 +1106,10 @@ export function parseState(text: string): WatchState | { error: string } {
 		(state.lastCheckAt === undefined || iso(state.lastCheckAt)) &&
 		typeof state.journal === "object" &&
 		state.journal !== null &&
+		(state.feedback === undefined ||
+			(typeof state.feedback.lines === "number" &&
+				typeof state.feedback.first === "string" &&
+				iso(state.feedback.since))) &&
 		iso(state.week?.since);
 	return ok ? (state as WatchState) : { error: "the watch's state is not one it writes" };
 }

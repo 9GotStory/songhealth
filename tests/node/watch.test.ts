@@ -27,7 +27,7 @@ import {
 	weeklyReport,
 	appErrorsFinding,
 	feedbackFinding,
-	journalAfter,
+	feedbackPendingAfter,
 	appReadyFinding,
 	countAccess,
 	countAppErrors,
@@ -969,15 +969,37 @@ describe("a Feedback that did not reach the office (#516)", () => {
 		assert.equal(alertMessage(quiet, NOW), undefined);
 	});
 
-	it("reads the same lines again at the next check when the alert command refused the message", () => {
-		const before = { cursor: "c1", startedInvocation: "e0f996664d23453c9f0c6cf8befd8788" };
-		const read = { cursor: "c9", startedInvocation: "e0f996664d23453c9f0c6cf8befd8788" };
-		assert.deepEqual(journalAfter(before, read, { accepted: false, unreadable: false }), before);
-		assert.deepEqual(journalAfter(before, read, { accepted: true, unreadable: false }), read);
-		assert.deepEqual(journalAfter(before, read, { accepted: undefined, unreadable: false }), read);
-		// A journal it could not read drops the cursor journalctl may have refused, as before.
-		const dropped = { startedInvocation: before.startedInvocation };
-		assert.deepEqual(journalAfter(before, dropped, { accepted: false, unreadable: true }), dropped);
+	it("keeps a refused Feedback message's lines until a message carrying them is accepted, and counts them since then", () => {
+		const SINCE = "2026-11-30T05:00:00.000Z";
+		const failed = [appLine("feedback: sending failed for SH-ABCD-EFGH (ETIMEDOUT)", "c1")];
+		const kept = feedbackPendingAfter(failed, undefined, new Date(SINCE), false);
+		assert.deepEqual(kept, {
+			lines: 1,
+			first: "feedback: sending failed for SH-ABCD-EFGH (ETIMEDOUT)",
+			since: SINCE,
+		});
+		const later = [appLine("feedback: no mail transport is set", "c2")];
+		assert.deepEqual(feedbackFinding(later, kept), {
+			check: "feedback",
+			state: "failing",
+			event: true,
+			code: "logged",
+			text: `2 lines from the Feedback form since ${SINCE}`,
+			detail: "the first: feedback: sending failed for SH-ABCD-EFGH (ETIMEDOUT)",
+		});
+		assert.equal(feedbackFinding([], kept).state, "failing", "a quiet check sends it again");
+		assert.deepEqual(feedbackPendingAfter(later, kept, NOW, false), { ...kept, lines: 2 });
+		assert.equal(feedbackPendingAfter(later, kept, NOW, true), undefined, "accepted");
+		assert.equal(
+			feedbackPendingAfter([], undefined, NOW, false),
+			undefined,
+			"another check's message",
+		);
+		assert.deepEqual(
+			feedbackPendingAfter({ error: "journalctl exited 1" }, kept, NOW, false),
+			kept,
+			"a journal it cannot read keeps what is pending",
+		);
 	});
 });
 
@@ -1384,6 +1406,11 @@ describe("the watch's own state", () => {
 	it("reads back what it wrote, and refuses a file that is not its state", () => {
 		const state = newState(NOW);
 		assert.deepEqual(parseState(JSON.stringify(state)), state);
+		const pending = {
+			...state,
+			feedback: { lines: 1, first: "feedback: no mail transport is set", since: NOW.toISOString() },
+		};
+		assert.deepEqual(parseState(JSON.stringify(pending)), pending);
 		for (const text of [
 			"",
 			"{}",
@@ -1391,6 +1418,7 @@ describe("the watch's own state", () => {
 			'{"since":"x"}',
 			JSON.stringify({ ...newState(NOW), announced: null }),
 			JSON.stringify({ ...newState(NOW), lastCheckAt: "x" }),
+			JSON.stringify({ ...newState(NOW), feedback: { lines: "1", first: "x", since: "x" } }),
 		]) {
 			assert.ok("error" in parseState(text), text);
 		}
