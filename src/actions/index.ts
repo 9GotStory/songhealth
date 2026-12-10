@@ -9,10 +9,13 @@
 // always answers with an outcome, so a refusal or a failed send renders as the page's own state.
 //
 // The limits (#514) live in src/lib/feedback.ts too. The Action hands it the post's `Origin` and
-// the site's own origins, the request's and EMDASH_SITE_URL's: EmDash 1.1.0 turns Astro's origin
-// check off (emdash src/astro/integration/index.ts, `checkOrigin: false`) and accepts these two in
-// its own (src/api/csrf.ts `checkPublicCsrf`). The hourly cap is this module's one object, made
-// when the server starts, so a restart empties it.
+// the site's own origins, the request's and the configured EMDASH_SITE_URL's (site-identity's
+// `configuredOrigin`): EmDash 1.1.0 turns Astro's origin check off (emdash
+// src/astro/integration/index.ts, `checkOrigin: false`). Its own check (src/api/csrf.ts
+// `checkPublicCsrf`) takes the request's origin and the public one, which src/api/public-url.ts
+// `getPublicOrigin` resolves from the integration's `siteUrl`, then EMDASH_SITE_URL or SITE_URL;
+// this site sets neither `siteUrl` nor SITE_URL, so the two sets agree here. The hourly cap is this
+// module's one object, made when the server starts, so a restart empties it.
 
 import { randomBytes } from "node:crypto";
 

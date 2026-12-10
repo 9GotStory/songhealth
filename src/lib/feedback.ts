@@ -15,14 +15,20 @@
 //
 // The limits (#514; Product Owner, #514 comment 7574802648) come before validation and store
 // nothing about a sender. A post whose `Origin` is not the site's own, or that has none, answers
-// "failed" with every value kept, as Astro's own origin check would refuse it (EmDash 1.1.0 turns
-// that check off: docs/agents/emdash-1.1.0.md). A filled honeypot answers "sent" with a Reference
-// number and sends nothing. After validation, a site-wide cap of 20 sent Feedback in any 60
-// minutes (FEEDBACK_HOURLY_CAP) answers "failed" past it, and logs one line while it stays full,
-// which the Production host's watch takes by its `feedback: ` prefix. Neither the honeypot nor the
-// origin refusal logs anything, so a flood does not become a flood of alerts. Each answers through
-// the outcome, never by throwing: a thrown error reaches the page as an Action error, which
-// empties the values (#514 comment 7574188833).
+// "failed" with every value kept, as Astro 7.3.5's own origin check would refuse a form post
+// without the request's origin (astro dist/core/app/origin-check.js
+// `isForbiddenCrossOriginRequest`), which EmDash 1.1.0 turns off (docs/agents/emdash-1.1.0.md, the
+// origin check). A filled honeypot answers "sent" with a Reference number and sends nothing. After
+// validation, a site-wide cap of 20 sent Feedback in any 60 minutes (FEEDBACK_HOURLY_CAP) answers
+// "failed" past it, and logs one line on the first Feedback it turns away, then at most one an hour
+// while it stays full (#514 comment 7575334985), which the Production host's watch takes by its
+// `feedback: ` prefix. EmDash's own limiter does not serve here: `checkRateLimit` counts per IP in
+// a database table, sets no limit without the client's IP, which this site does not pass, and is
+// not among the package's exports (emdash 1.1.0 src/auth/rate-limit.ts;
+// docs/agents/emdash-1.1.0.md, the magic-link route's rate limit; package.json "exports"). Neither
+// the honeypot nor the origin refusal logs anything, so a flood does not become a flood of alerts.
+// Each answers through the outcome, never by throwing: a thrown error reaches the page as an Action
+// error, which empties the values (#514 comment 7574188833).
 //
 // Validation: the type is one of the four; the details are required and hold at most 3,000
 // characters, counted as the field's maxlength counts them, a line break as one; the name and the

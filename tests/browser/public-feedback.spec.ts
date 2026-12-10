@@ -93,6 +93,9 @@ const OTHER_ROWS = ["โทรศัพท์", "เวลาทำการ", "
 /** The widths the heading and the card are read at (#513 AC14). */
 const WIDTHS = [320, 375, 639, 640, 768, 1023, 1024, 1440] as const;
 
+/** The honeypot field's name, which only a robot fills (#514). */
+const HONEYPOT = "website";
+
 const REFERENCE_NUMBER = /^SH-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
 
 let admin: CmsActor;
@@ -640,7 +643,9 @@ test("the fields: the details 7 rows with the static ไม่เกิน 3,000
 		const inside = width >= 640 ? 32 : 20;
 		layout[width] = {
 			// The honeypot (#514) is an input no one sees, outside the grid.
-			perRow: await itemsPerRow(parts.card.locator("input:not([type=radio]):not([name=website])")),
+			perRow: await itemsPerRow(
+				parts.card.locator(`input:not([type=radio]):not([name=${HONEYPOT}])`),
+			),
 			buttonFull:
 				Math.round((await boxOf(parts.submit, "ส่งเรื่อง")).width) ===
 				Math.round(card.width - 2 * inside),
@@ -968,7 +973,7 @@ test("the honeypot lies in the form out of sight, out of the tab order and hidde
 }) => {
 	await page.goto(PATH);
 	const parts = feedbackParts(page);
-	const honeypot = parts.card.locator('input[name="website"]');
+	const honeypot = parts.card.locator(`input[name="${HONEYPOT}"]`);
 	const seen: Record<string, unknown> = {};
 	const expected: Record<string, unknown> = {};
 	seen.count = await honeypot.count();
@@ -1012,7 +1017,7 @@ test("the honeypot lies in the form out of sight, out of the tab order and hidde
 		stops.push(stop);
 		if (await parts.submit.evaluate((button) => button === document.activeElement)) break;
 	}
-	seen.tabStops = { reachesButton: stops.length < 80, reachesHoneypot: stops.includes("website") };
+	seen.tabStops = { reachesButton: stops.length < 80, reachesHoneypot: stops.includes(HONEYPOT) };
 	expected.tabStops = { reachesButton: true, reachesHoneypot: false };
 	if (seen.count === 1) {
 		await honeypot.evaluate((input: HTMLInputElement) => {
