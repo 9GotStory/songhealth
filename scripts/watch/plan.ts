@@ -55,7 +55,8 @@ export type CheckName =
 	| "site"
 	| "access-log"
 	| "http-5xx"
-	| "app-errors";
+	| "app-errors"
+	| "feedback";
 
 export interface Finding {
 	check: CheckName;
@@ -66,6 +67,11 @@ export interface Finding {
 	text: string;
 	/** A failure someone else's message already reported: the night's own alert (#460). */
 	reported?: boolean;
+	/**
+	 * What only the message that announces the failure adds after `text`: a logged line, which
+	 * the watch's state and the weekly report, counts only, never carry (#516).
+	 */
+	detail?: string;
 }
 
 /** A unit as `systemctl --user show` reports it. */
@@ -646,6 +652,7 @@ export function siteFinding(facts: {
 export const MANAGER_FIELDS = ["JOB_TYPE", "JOB_RESULT", "UNIT_RESULT"] as const;
 export const APP_JOURNAL_FIELDS = [
 	"PRIORITY",
+	"MESSAGE",
 	"CONTAINER_NAME",
 	"MESSAGE_ID",
 	"USER_INVOCATION_ID",
@@ -721,12 +728,40 @@ export function appErrorsFinding(read: { errors: number } | { error: string }): 
 		: { check, state: "ok", text };
 }
 
+/**
+ * A Feedback that did not reach the office (#516): the application logs each such case as one
+ * `feedback: ` line, which holds a Reference number, an error's class or the hourly cap, never what
+ * the sender typed (#513 and #514's notes on #516). One line fails the check; the message gives
+ * their count and the first as logged (Product Owner, #516 comment 7584670357, item 3); the first
+ * line goes in `detail`, so the weekly report keeps to counts. Read from `APP_JOURNAL_FIELDS`,
+ * which carry `MESSAGE` for it alone.
+ */
+export function feedbackFinding(read: readonly JournalEntry[] | { error: string }): Finding {
+	const check = "feedback";
+	// A journal it cannot read is the application's errors' to report (`appErrorsFinding`).
+	if ("error" in read) return { check, state: "skipped", text: "the journal cannot be read" };
+	const lines = read
+		.filter((entry) => entry.CONTAINER_NAME !== undefined)
+		.map((entry) => entry.MESSAGE)
+		.filter((message): message is string => typeof message === "string")
+		.filter((message) => message.startsWith("feedback: "));
+	if (lines.length === 0) return { check, state: "ok", text: "no line from the Feedback form" };
+	return {
+		check,
+		state: "failing",
+		code: "logged",
+		text: `${lines.length} line${lines.length === 1 ? "" : "s"} from the Feedback form since the last check`,
+		detail: `the first: ${lines[0]}`,
+	};
+}
+
 /** Each check's name in a message, in the order the messages list them. */
 export const CHECK_LABELS: Record<CheckName, string> = {
 	"app-service": "the application's service",
 	"app-restarts": "the application's restarts",
 	"app-ready": "the application's readiness",
 	"app-errors": "the application's errors",
+	feedback: "the Feedback form",
 	"db-service": "the database's service",
 	"db-restarts": "the database's restarts",
 	"db-health": "the database container's health",
@@ -863,7 +898,13 @@ export function alertMessage(
 			: `Songhealth: ok again: ${result.closed.map(({ check }) => label(check)).join(", ")}`;
 	const lines = [`Songhealth's watch, the check of ${now.toISOString()} (UTC).`, ""];
 	if (result.opened.length > 0) {
-		lines.push("Failing now:", ...result.opened.map((f) => `- ${label(f.check)}: ${f.text}`), "");
+		lines.push(
+			"Failing now:",
+			...result.opened.map(
+				(f) => `- ${label(f.check)}: ${f.text}${f.detail === undefined ? "" : `; ${f.detail}`}`,
+			),
+			"",
+		);
 	}
 	if (result.closed.length > 0) {
 		lines.push(

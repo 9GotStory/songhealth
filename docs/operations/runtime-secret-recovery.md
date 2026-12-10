@@ -100,6 +100,7 @@ is meaningless without their identity agreement (§6.4).
 | 2 | the password embedded in `EMDASH_MIGRATION_DATABASE_URL` (the URL's identity components — host, port, database, user — are non-secret) | application migration | Podman secret `songhealth-migration-database-url`, mounted read-only at `/run/secrets/`, read by the startup command and exported only into the application process environment | `songhealth-app.container` — startup command; the T013 gate's native migration status/apply/check calls |
 | 3 | `EMDASH_ENCRYPTION_KEY` | application encryption key | Podman secret `songhealth-encryption-key`, same read-only mount and process-environment-only export | `songhealth-app.container` — startup command; the application process (§7) |
 | 4 | `songhealth-db-password` — the **bootstrap administrator** credential | bootstrap (initialization only) | Podman secret `songhealth-db-password`, mounted at `/run/secrets/` and consumed through the official image's native `POSTGRES_PASSWORD_FILE` input | `songhealth-db.container` — cluster initialization (Phase A) only |
+| 5 | `FEEDBACK_SMTP_URL` — the Feedback form's SMTP connection string, whose user and password belong to the sending account the Product Owner chose (Feature 018, #516) | application mail | Podman secret `songhealth-feedback-smtp-url`, given to the container as the environment variable `FEEDBACK_SMTP_URL` (`type=env`), which leaves the accepted startup payload unchanged; created with its recovery copy by [`scripts/host/feedback-setup.sh`](../../scripts/host/feedback-setup.sh) | `songhealth-app.container` — `Secret=songhealth-feedback-smtp-url,type=env,target=FEEDBACK_SMTP_URL`; the Feedback form's sending (`src/lib/feedback.ts`) |
 
 Why entry 4 is **not** an application credential: the official PostgreSQL image initializes
 `POSTGRES_USER` as the cluster bootstrap administrator *with superuser privileges*. That
@@ -124,7 +125,20 @@ inputs are non-secret, and no secret value is committed anywhere.
 `POSTGRES_USER`, `POSTGRES_DB` (in `songhealth-db.env`) are non-secret identity and boundary
 inputs. Restoring them is ordinary configuration restore outside this document's scope — but the
 recovered platform cannot start or authenticate without them, and the identity ones participate
-in the agreement checks of §6.4. Secret recovery covers exactly entries 1–4.
+in the agreement checks of §6.4. `FEEDBACK_MAIL_FROM` and `FEEDBACK_MAIL_TO` (in
+`songhealth-app.env`, Feature 018) are non-secret too: the sending account's and the complaints
+officer's addresses, kept outside the repository; without them the application unit is skipped.
+Secret recovery covers exactly entries 1–5.
+
+Entry 5 differs from the others in two ways. Its value comes from outside the host (the mail
+provider's account), so `root-setup.sh` does not generate it: `feedback-setup.sh` asks for it and
+writes it to the recovery copy as `5-songhealth-feedback-smtp-url` before it creates the secret.
+And, given as an environment variable, it **is** in the container's environment: an environment
+listing inside the container (`podman exec … env`) shows it, while `podman inspect` shows only
+the secret's name (Podman 6.2.1; the Production host's 5.7.0 is read in #516's host part). That
+listing is the Deployment account's alone, which can already read every secret with
+`podman secret inspect --showsecret`; treat its output as secret-bearing, as §4.3 of
+`production-foundation.md` treats `PGPASSWORD`.
 
 ## 4. Ownership and access responsibility
 
@@ -194,7 +208,7 @@ carries no value and no access credential). Two rules keep the association hones
 ## 6. Restore into the external runtime boundary
 
 Restoration targets the accepted external input mechanism of the deployment being recovered —
-the same three Podman secret names and the same environment-file key set consumed by the as-built
+the same four Podman secret names and the same environment-file key set consumed by the as-built
 units ([`production-foundation.md`](production-foundation.md) §4.3–§4.4) — never a new mechanism,
 and never the units themselves. All examples use placeholders; no real value appears in any
 command, argument, or output in this document.
@@ -225,14 +239,19 @@ values are never displayed.
    boundary untouched. K3 (injection) and the stage-C usability checks run later, against the
    retained staging files (step 6).
 
-3. **Recreate the three Podman secrets from the staging files.** The command line carries only
+3. **Recreate the four Podman secrets from the staging files.** The command line carries only
    the path; `--replace` updates an existing secret of the same name:
 
    ```bash
    podman secret create --replace songhealth-db-password <protected-staging-file>
    podman secret create --replace songhealth-migration-database-url <protected-staging-file>
    podman secret create --replace songhealth-encryption-key <protected-staging-file>
+   podman secret create --replace songhealth-feedback-smtp-url <protected-staging-file>
    ```
+
+   The Feedback form's staging file holds the connection string with no newline: Podman gives a
+   `type=env` secret's bytes to the variable as they are, a trailing newline included (Podman
+   6.2.1, #516), so write it with `printf '%s'`, as `feedback-setup.sh` does.
 
    Replaced secrets reach **newly created containers only** — an existing container keeps the old
    value until it is recreated (verified Podman behavior, Appendix B) — so step 5 is not
@@ -381,7 +400,7 @@ A `fail` at any point stops before stage B; nothing is staged.
 ### 8.2 Stage B — restoration and installation (per §6)
 
 Stage the applicable versions, verify the staged material before replacing anything, recreate
-the three Podman secrets from staging files, restore `PGPASSWORD` into the environment file in
+the four Podman secrets from staging files, restore `PGPASSWORD` into the environment file in
 an exact-byte representation, and recreate the containers (§6.2). The staging files are
 **retained** through stage C — the injection and usability checks consume them (§8.3.3 K3,
 §8.3.4) — and are removed only afterwards (§6.2 step 7). The restore result per entry is the
@@ -765,6 +784,16 @@ If applicability is unexercised or unproven — on either target — this entry'
 **`pending`** (or `fail` on a completed negative verdict) — never inferred from existence,
 installation, Phase A identity checks, database health, or application markers.
 
+#### 8.3.5 Entry 5 — the Feedback form's SMTP connection string
+
+The application starts without exercising it: the connection string is read only when a Feedback
+is sent. Usability is one Feedback sent from the public page that reaches the complaints
+officer's mailbox with the Reference number the page showed, the Product Owner's test text in it
+(#516). A wrong value answers the sender "ส่งเรื่องไม่สำเร็จ" and logs
+`feedback: sending failed for <Reference number> (<error class>)`, which the watch's "the Feedback
+form" check turns into the Operator's alert (`production-foundation.md` §7.11). Until such a
+Feedback has arrived, this entry's usability stays **`pending`**.
+
 ### 8.4 Relationship to the Recovery Set and later integrity verification
 
 These stages prove secret recovery only. Recovery Set validity (archive readability, checksums,
@@ -805,6 +834,11 @@ bounded as follows:
   cluster's bootstrap credential is whatever Phase A established. Rotating it meaningfully means
   a native cluster-level credential change through the administrative boundary — not replacing
   the Podman secret, which Phase B never applies to an existing store.
+- **The Feedback form's SMTP connection string (entry 5).** Rotation is the mail provider's
+  password change for the sending account, then the secret replaced from a staging file
+  (`podman secret create --replace songhealth-feedback-smtp-url <protected-staging-file>`), the
+  application restarted, the recovery copy updated under a new opaque reference, and §8.3.5's
+  Feedback sent again.
 
 ### 9.2 Escalation
 

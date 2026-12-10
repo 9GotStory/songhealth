@@ -56,6 +56,7 @@ import {
 	APP_JOURNAL_FIELDS,
 	APP_SERVICE,
 	appErrorsFinding,
+	feedbackFinding,
 	appReadyFinding,
 	applicationDown,
 	changes,
@@ -427,7 +428,7 @@ async function main(argv: readonly string[]): Promise<number> {
 	let journalState = state.journal;
 	if ("error" in journal) {
 		say(`the application's journal: ${journal.error}`);
-		findings.push(appErrorsFinding({ error: journal.error }));
+		findings.push(appErrorsFinding({ error: journal.error }), feedbackFinding(journal));
 		// A cursor journalctl refused is dropped: the next check reads the last minutes.
 		journalState = { ...state.journal, cursor: undefined };
 	} else {
@@ -437,7 +438,7 @@ async function main(argv: readonly string[]): Promise<number> {
 			cursor: counted.cursor ?? state.journal.cursor,
 			startedInvocation: counted.startedInvocation,
 		};
-		findings.push(appErrorsFinding({ errors: counted.errors }));
+		findings.push(appErrorsFinding({ errors: counted.errors }), feedbackFinding(journal));
 	}
 
 	const sets = finishedSets();
