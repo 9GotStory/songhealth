@@ -79,6 +79,11 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   text, summaries and labels render as they are.
   `tests/node/public-titles.test.ts` checks the headings, and review checks the titles that are no
   heading, such as a Homepage Quick Link's label.
+- A sentence built from inline expressions, such as words around a link, keeps its spaces inside
+  the strings: Astro drops the whitespace between expressions written on separate lines. #513's
+  failed alert read "หรือโทร054 000 000ในเวลาทำการ" with the spaces left to the markup's line
+  breaks, and only the production image's screenshot showed it, since the development runtime
+  cannot reach that state (#513 retro).
 - An effect that holds a part back or moves it, such as an entrance or a reveal, follows
   `docs/design/DESIGN.md` §8.12: it runs only on a screen without a reduced-motion preference; it
   ends by itself within five seconds unless the visitor's scrolling drives it (WCAG 2.2 SC 2.2.2);
@@ -210,6 +215,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   must open nothing goes through `pressInside` (`tests/browser/public.helpers.ts`), which fails
   when the point lies beside its target (#315 retro: two reads on the heading and a press outside
   a row's rounded corner passed whatever the row did).
+- A border width with a fraction, such as a field's 1.5 px edge, is read as the stylesheet
+  declares it with `declaredBorderWidth` (`tests/browser/public.helpers.ts`): Chromium reports a
+  1.5 px border as 1 px in its computed style (#513 retro: a new test read the computed width and
+  failed on a correct page).
 - A test that changes shared runtime state (site settings, menus, plugin settings) saves it first
   and restores it in `finally`, and says what the native API cannot restore.
 - A test whose fixtures lead an ordered list (newest first, a page boundary) dates them after
