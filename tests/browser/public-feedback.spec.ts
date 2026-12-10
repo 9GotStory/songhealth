@@ -1043,7 +1043,7 @@ test.describe("the copy button", () => {
 		return { sent, button, number, read, settled };
 	}
 
-	test("it is the outlined pill of กลับหน้าติดต่อเรา: white, a border-input edge, brand-primary words, semibold, 44 px high at least, surface-soft under the pointer, the 16 px copy before คัดลอก; the keyboard's focus rings it", async ({
+	test("it is the outlined pill of กลับหน้าติดต่อเรา: white, a border-input edge, brand-primary words, semibold, 44 px high at least, surface-soft under the pointer, the 20 px copy before คัดลอก; the keyboard's focus rings it", async ({
 		page,
 	}) => {
 		const { sent, button } = await sentWithCopy(page);
@@ -1095,7 +1095,7 @@ test.describe("the copy button", () => {
 					),
 			),
 		);
-		expected.parts = ["svg 16", "คัดลอก"];
+		expected.parts = ["svg 20", "คัดลอก"];
 		await quietly(button.hover(SHORT));
 		seen.hover = (await looks(button)).map((look) => look.fill);
 		expected.hover = [soft];
@@ -1120,7 +1120,7 @@ test.describe("the copy button", () => {
 		expect(seen, "the copy button's look").toEqual(expected);
 	});
 
-	test("a press by pointer, Enter or Space puts exactly the Reference number on the clipboard, says คัดลอกแล้ว with the 16 px check until the next press, and announces คัดลอกเลขอ้างอิงแล้ว; the button keeps its width", async ({
+	test("a press by pointer, Enter or Space puts exactly the Reference number on the clipboard, says คัดลอกแล้ว with the 20 px check until the next press, and announces คัดลอกเลขอ้างอิงแล้ว; the button keeps its width", async ({
 		page,
 	}) => {
 		const { button, number, read, settled } = await sentWithCopy(page);
@@ -1131,7 +1131,7 @@ test.describe("the copy button", () => {
 		const copied = {
 			named: { คัดลอก: 0, [COPY.copied.label]: 1, [COPY.failed.label]: 0 },
 			words: [COPY.copied.label],
-			icons: [["lucide-check", 16]],
+			icons: [["lucide-check", 20]],
 			width,
 			status: [COPY.copied.status],
 			clipboard: reference,
@@ -1146,7 +1146,7 @@ test.describe("the copy button", () => {
 			...copied,
 			named: { คัดลอก: 1, [COPY.copied.label]: 0, [COPY.failed.label]: 0 },
 			words: ["คัดลอก"],
-			icons: [["lucide-copy", 16]],
+			icons: [["lucide-copy", 20]],
 			status: [""],
 			clipboard: "",
 		};
@@ -1185,7 +1185,7 @@ test.describe("the copy button", () => {
 			refused: {
 				named: { คัดลอก: 0, [COPY.copied.label]: 0, [COPY.failed.label]: 1 },
 				words: [COPY.failed.label],
-				icons: [["lucide-copy", 16]],
+				icons: [["lucide-copy", 20]],
 				width,
 				status: [COPY.failed.status],
 				// The refused write leaves the clipboard as it was.
