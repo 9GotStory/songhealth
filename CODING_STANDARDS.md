@@ -136,10 +136,14 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   `text-secondary` lines; §3.2; spec #417 decisions 12 and 13; spec #432 decision 10), which
   holds no `accent-warm`.
 - Pages work without client JavaScript. Something that opens without JavaScript, like the
-  mobile menu, opens in the flow of the page. The site's one script is the Homepage's submit
-  state, which a form does not need (spec #239 "Motion and loading"; `docs/design/DESIGN.md`
-  §8.9): the same search pill on `/search` and the 404 page has no submit state, and those pages
-  no script (spec #432 "The search pill").
+  mobile menu, opens in the flow of the page. The site has two scripts, each inline and each an
+  addition to what works without it. The Homepage's is its submit state, which a form does not
+  need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.9): the same search pill on
+  `/search` and the 404 page has no submit state, and those pages no script (spec #432 "The search
+  pill"). The Feedback page's is the copy button, on its sent state alone, shown only where the
+  browser has the Clipboard API; without it the Reference number stays selectable text, and the
+  form and the refused state have no script (spec #512 "Mechanism"; Feature 018 #515; §9.12).
+  `tests/browser/public-shell.spec.ts` reads both.
 - A list or detail page reuses the shared pieces in `src/components/` and follows the shape of
   `src/pages/news/`. That shape covers reads through EmDash's query functions, `?page=` and GET
   filters, `Astro.rewrite("/404")` for anything not visible, and the SiteLayout head props. A

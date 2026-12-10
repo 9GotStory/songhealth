@@ -22,7 +22,7 @@
 > with it every public page has the new design. Feature 016, the production track (spec #450),
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
 > follows spec #512, built by #513 to #516.
-> **Updated:** 2026-12-09 (#513); first drafted 2026-10-30
+> **Updated:** 2026-12-10 (#515); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -620,7 +620,7 @@ this document names:
 | Homepage | `HomeHero`; `SearchPill`, the site's white search pill, the hero's, `/search`'s and the 404 page's, each with its own placeholder, the Homepage's alone with its submit state (§7.8, §8.1, §8.9; Feature 015 #433, #435) |
 | Fields | `DeepField`: the deep green field under the Homepage's hero and Services (§8.1, §8.4), a list's heading (§7.8), a Post page's header (§9.1), an Announcement's (§9.4), a Document's (§9.5), a Health Report's (§9.6), a Service's (§9.7), a Health Service's (§9.8), a Basic Page's (§9.9), and `/about`'s, a list's field under a Basic Page's header (§9.9), and a MOIT's page, its body over the field's edge in `ListBody` (§9.11) |
 | Posts | `PostHeader`, `PostColumns`, `PostBody` with `TopicPills`, `ActivityPhotos`, `RichText`; `CardOverField`, an Announcement's, a Document's, a Health Report's, a Service's and a Health Service's page under a Post page's header (§9.4 to §9.8), with `FileBlock`, the file first in the card of a Document's and a Health Report's page (§9.5, §9.6); `BasicPageContent`, a Basic Page on `/pages/{slug}` and `/about/organization`, its header in `PostColumns` without a picture, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9), and a MOIT's page, on its own `DeepField` with `ListBody` after it, with "MOIT n" opening its H1 and the H1 no larger than H2 size (§9.11) |
-| Forms | `FeedbackForm`, the Feedback page's form in its card over the field's edge, with the type picker's radio tiles, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state (§9.12; Feature 018 #513) |
+| Forms | `FeedbackForm`, the Feedback page's form in its card over the field's edge, with the type picker's radio tiles, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515) |
 | Chips | `TopicChip`: a Health Topic chip, on the Homepage's Health Information (§8.8) and a post's Health Topics (§9.1) |
 | Links | `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10, and the Feedback page's "กลับหน้าติดต่อเรา", §9.12), `ArrowLink` (onward links), `Pagination`, `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under `/services`' lead and under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, the footer's official channels and `/contact`'s pills (§9.10) |
 | Lists | `FilterForm`; `DocumentDownloadRow`, the Document row on `/documents`, on the About Document pages and in an Announcement's, a Service's and a Basic Page's related Documents (§7.3, §7.8, §9.4, §9.7, §9.9), with `FileTile` and `FileDownloadLink`, which a Document's and a Health Report's page share through `FileBlock` (§9.5, §9.6); `HealthServiceMapRow`, the Health Service row on `/health-services` and under a Service's "หน่วยบริการสุขภาพที่ให้บริการนี้", with `MapLink`'s row pill (§7.3, §9.7); `HealthReportRow`, the Health Report row on `/health/reports`, the Announcement row's look without its badge (§7.3); `SearchResultRow`, a search result's row on `/search`, the Health Report row's with a result's content (§7.3, §7.8; Feature 015 #434); `LinkRow`, the row that is one link with its round arrow, which `AnnouncementRow`, `HealthReportRow` and `SearchResultRow` share, each with its own tile and text (§7.3, §8.7; #434); `ItaMoitRow`, a MOIT's row on a fiscal year's page (§8.3); `RequirementCard`, a MOIT's Requirement card, and `MoitNeighbours`, the links to the MOITs before and after it, on a MOIT's page (§8.3, §9.11); `RowTile`, the light row tile of 68 px and 92 px from `sm` on flat `surface-soft`, which `FileTile`, `ItaMoitRow`, `HealthReportRow`, `HealthServiceMapRow`, `AnnouncementRow` and `SearchResultRow` share, each with its own lines (Feature 014 #418, #419; Feature 015 #434), read aloud on an Announcement's row and white with an edge on a closed one's (§8.7); `RelatedDocuments` |
@@ -1879,8 +1879,8 @@ ring in the button's text colour with one quarter open, and a further submit is 
 page changes (item 3). The mark is taken off when the page is shown again from history, as after
 the browser's back button, and after ten seconds, so a result that never opens in the window (a
 stopped load, one opened in another tab) does not leave the form shut. The spinner turns only under `prefers-reduced-motion: no-preference`.
-This is the site's one script, inline at the end of the Homepage; without JavaScript both forms
-submit as plain forms. The search pill on `/search` and on the 404 page, the hero's pill, has no
+This is the Homepage's one script, inline at its end, and one of the site's two (the other is the
+Feedback page's copy button, §9.12); without JavaScript both forms submit as plain forms. The search pill on `/search` and on the 404 page, the hero's pill, has no
 submit state, and neither page has a script (spec #432 "The search pill"; Feature 015 #433, #435).
 
 ### 8.10 Activities
@@ -2827,8 +2827,23 @@ form with several fields; its pattern below is the one a later form follows.
   ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า" at small size in `text-secondary`; the handling sentence in a
   `surface-soft` pill with the 16 px `clock`, at label size, semibold in `brand-dark`, "1 วันทำการ"
   kept together as on the field; and
-  "กลับหน้าติดต่อเรา" (`ActionLink` with `arrow`, outlined) to `/contact`. The copy button joins
-  with [F018-03] #515.
+  "กลับหน้าติดต่อเรา" (`ActionLink` with `arrow`, outlined) to `/contact`.
+- **The copy button** (Feature 018 #515; Product Owner, #515 comment 7577911855): "คัดลอก" with
+  the 16 px `copy` in a wrapping row 12 px from the Reference number, beside it where the line holds
+  both and under it, at its start, where not (read at `fbbfb25` for one number: under up to
+  426 px, beside from 427 px, a few pixels either way with the letters' widths; the button 137 px
+  wide). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px `border-input` edge, `brand-primary`
+  words at label size, semibold, 44 px high at least, `surface-soft` under the pointer, and the
+  page's focus ring. A press, by pointer, Enter or Space, puts exactly the Reference number on the
+  clipboard; the label becomes "คัดลอกแล้ว" with the 16 px `check` in place of `copy` until the
+  next press, and a visually hidden status (`role="status"`) says "คัดลอกเลขอ้างอิงแล้ว". Where the
+  browser refuses the copy, the label becomes "คัดลอกไม่ได้", the number is selected for a copy by
+  hand, and the status says "คัดลอกไม่ได้ เลือกเลขอ้างอิงไว้ให้คัดลอกเองแล้ว". The three labels
+  share one place, so the button keeps the width of the longest and a press never moves it. The
+  button is the site's second client script, inline at the end of `FeedbackSent`, and a
+  progressive enhancement: it is `hidden` in the HTML and shown only where the browser has the
+  Clipboard API, so without JavaScript, or without that API, there is no button and the number
+  stays selectable text.
 - **"ติดต่อทางอื่น"** 48 px under the card: the H2 at H3 size, 16 px over `/contact`'s rows
   (`OfficeContactDetails` `other`, §9.10) without their card, in the order โทรศัพท์, เวลาทำการ, the
   address under "ยื่นเรื่องที่สำนักงาน" with "เปิดแผนที่", อีเมล, in one column below `sm` and two
@@ -2837,14 +2852,19 @@ form with several fields; its pattern below is the one a later form follows.
   rows).
 - **Motion** (§8.12): the heading's block and its lead rise in as the page opens, as on `/contact`;
   the breadcrumb, the handling pill, the card and "ติดต่อทางอื่น" show at once.
-- The page works without JavaScript and adds no script: the form posts to the page itself through
-  the Astro Action `feedback`, which answers the sent, refused or failed state on the same address.
+- The page works without JavaScript: the form posts to the page itself through the Astro Action
+  `feedback`, which answers the sent, refused or failed state on the same address. Its one script,
+  the copy button's, comes with the sent state alone; the form and the refused state have none.
 - `tests/browser/public-feedback.spec.ts` reads the heading at the list heading's widths
   (`testHeadingOnField`), the pill, the card's place and look at 320, 375, 639, 640, 768, 1,023,
   1,024 and 1,440 px and its focus rings, its parts and their gaps, the tiles' layout, look and
   chosen state by pointer and keyboard, the fields, the button, "ติดต่อทางอื่น" with and without
-  Office Contact, the refused and the sent states, the motion, the page without JavaScript, and
-  axe, focus and reflow at 1,440, 375 and 320 px in each state it can reach. The failed state is
+  Office Contact, the refused and the sent states, the copy button's place, look, focus ring,
+  clipboard, labels and status (and, with the browser's write refused or its Clipboard API
+  missing, the refused label and the selection, or no button), the motion, the page without
+  JavaScript with no copy button and the number selectable, and axe, focus and reflow at 1,440,
+  375 and 320 px in each state it can reach; `public-shell.spec.ts` reads the copy button's script
+  on the sent answer alone. The failed state is
   `tests/node/feedback.test.ts`' (the development runtime's JSON transport never fails), with the
   module's validation, Reference number, email and send order.
 
@@ -3371,8 +3391,10 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - Every link and button shows its focus: a 3 px `brand-primary` ring, `accent-warm` on dark
   surfaces. No keyboard trap.
 - Pages work without client JavaScript. The mobile menu, the MOIT page's Requirements and an
-  Activity's folded photos are native disclosures that name their state. The one script, the
-  Homepage's submit state, adds to forms that submit without it (§8.9).
+  Activity's folded photos are native disclosures that name their state. The site's two scripts
+  add to what works without them: the Homepage's submit state to forms that submit without it
+  (§8.9), and the Feedback page's copy button to a Reference number that stays selectable text
+  (§9.12).
 - Touch targets of about 44×44 CSS px, with room between them. On the Homepage every link and control
   in view is 24 px high or more (spec #239 "Accessibility"; read on the runtime at `94b8621` at 1,440,
   1,024, 768, 375 and 320 px, `docs/evidence/250-homepage-redesign-evidence-round.md`), and the
@@ -4153,3 +4175,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `OfficeContactDetails`' `other` rows. §9.10's first route card leads to the Feedback page with its
   new sentence and button (#512 comment 7557355131, item 1). Authority: spec #512, #512 comment
   7557355131 and #513 comments 7557846433 and 7568283528.
+- **v1.11 the Reference number's copy button (2026-12-10, Feature 018 #515):** §9.12 records the
+  copy button on the sent state, its place beside or under the number, its look as "กลับหน้าติดต่อเรา",
+  its copied and refused labels and status, and that it is the site's second client script, absent
+  without JavaScript or the Clipboard API; §8.9 and §11 count the site's two scripts, and §7.1's
+  `FeedbackSent` holds the button. Authority: spec #512 "Mechanism" and #515 comment 7577911855.

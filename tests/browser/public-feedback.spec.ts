@@ -1021,13 +1021,15 @@ test.describe("the copy button", () => {
 			clipboard: await page.evaluate(() => navigator.clipboard.readText()),
 			selection: await page.evaluate(() => getSelection()?.toString().trim() ?? ""),
 		});
-		return { sent, button, number, read };
+		/** The press's answer is written once the clipboard answers: wait for the status's words. */
+		const settled = () => quietly(expect(sent.getByRole("status")).toHaveText(/\S/, SHORT));
+		return { sent, button, number, read, settled };
 	}
 
 	test("it is the outlined pill of กลับหน้าติดต่อเรา: white, a border-input edge, brand-primary words, semibold, 44 px high at least, surface-soft under the pointer, the 16 px copy before คัดลอก; the keyboard's focus rings it", async ({
 		page,
 	}) => {
-		const { sent, button, number } = await sentWithCopy(page);
+		const { sent, button } = await sentWithCopy(page);
 		const back = sent.getByRole("link", { name: "กลับหน้าติดต่อเรา" });
 		const [white, soft, primary, input] = await Promise.all(
 			["surface-base", "surface-soft", "brand-primary", "border-input"].map((name) =>
@@ -1080,9 +1082,10 @@ test.describe("the copy button", () => {
 		seen.hover = (await looks(button)).map((look) => look.fill);
 		expected.hover = [soft];
 		await page.mouse.move(0, 0);
-		// The keyboard reaches the button from the number before it.
-		await number.click();
-		await page.keyboard.press("Tab");
+		// The keyboard reaches the button from the back link after it (a click in the card focuses
+		// `main`, the skip link's target, so Tab would start from the page's top).
+		await back.focus();
+		await page.keyboard.press("Shift+Tab");
 		seen.ring = await button.evaluateAll((elements) =>
 			elements.map((element) => {
 				const style = getComputedStyle(element);
@@ -1102,7 +1105,7 @@ test.describe("the copy button", () => {
 	test("a press by pointer, Enter or Space puts exactly the Reference number on the clipboard, says คัดลอกแล้ว with the 16 px check until the next press, and announces คัดลอกเลขอ้างอิงแล้ว; the button keeps its width", async ({
 		page,
 	}) => {
-		const { button, number, read } = await sentWithCopy(page);
+		const { button, number, read, settled } = await sentWithCopy(page);
 		const reference = (await number.textContent())?.trim();
 		const width = await button.evaluateAll((elements) =>
 			elements.map((element) => Math.round(element.getBoundingClientRect().width)),
@@ -1130,12 +1133,14 @@ test.describe("the copy button", () => {
 			clipboard: "",
 		};
 		await quietly(button.click(SHORT));
+		await settled();
 		seen.pointer = await read();
 		expected.pointer = copied;
 		for (const key of ["Enter", "Space"]) {
 			await empty();
 			await quietly(button.focus(SHORT));
 			await page.keyboard.press(key);
+			await settled();
 			seen[key] = await read();
 			expected[key] = copied;
 		}
@@ -1149,13 +1154,14 @@ test.describe("the copy button", () => {
 			Clipboard.prototype.writeText = () =>
 				Promise.reject(new DOMException("Write permission denied.", "NotAllowedError"));
 		});
-		const { button, number, read } = await sentWithCopy(page);
+		const { button, number, read, settled } = await sentWithCopy(page);
 		const reference = (await number.textContent())?.trim();
 		const width = await button.evaluateAll((elements) =>
 			elements.map((element) => Math.round(element.getBoundingClientRect().width)),
 		);
 		await page.evaluate(() => getSelection()?.removeAllRanges());
 		await quietly(button.click(SHORT));
+		await settled();
 		const seen: Record<string, unknown> = { refused: await read() };
 		const expected: Record<string, unknown> = {
 			refused: {
