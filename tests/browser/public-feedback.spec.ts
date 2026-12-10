@@ -42,6 +42,7 @@ import {
 	expectStacked,
 	expectVisibleFocusOnEveryStop,
 	fieldEdge,
+	fillValidFeedback,
 	fieldParts,
 	itemsPerRow,
 	pillStyle,
@@ -150,12 +151,9 @@ const sizeOf = (part: Locator) =>
 	});
 
 /** Fill the form with a valid Feedback of the second type and send it. */
-async function sendValid(page: Page, details = "รายละเอียดสังเคราะห์ของเรื่องที่แจ้ง") {
-	const parts = feedbackParts(page);
-	await parts.tiles.nth(1).click();
-	await parts.details.fill(details);
-	await parts.telephone.fill("000 000 0000");
-	await parts.submit.click();
+async function sendValid(page: Page, details?: string) {
+	await fillValidFeedback(page, details);
+	await feedbackParts(page).submit.click();
 	await page.waitForLoadState("load");
 }
 
@@ -926,7 +924,7 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		// Beside: the button starts on the number's line, 12 px after it; under: 12 px below it, at
 		// its start. It is beside where the card's line holds the number, the 12 px and the button,
 		// and under where not (Product Owner, #515 comment 7577911855, item 4): a random number's
-		// letters move that width, so at 375 px the narrowest numbers fit (eight J's from 354 px).
+		// letters move that width, so at 375 px the narrowest numbers fit (DESIGN.md §9.12).
 		const room = await parts.sent.evaluate((card) => {
 			const style = getComputedStyle(card);
 			return (
@@ -960,6 +958,39 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		};
 	}
 	seen.sizes = sizes;
+	// The fit with the narrowest and the widest letters of the number's alphabet in its place,
+	// eight J's and eight W's: under at 320 px for both, beside at 639 px for both, and at 375 px
+	// the two sides of the edge, J's beside and W's under.
+	const placeOf = async (letter: string) => {
+		const numberBox = await number.evaluate(
+			(element, text) => {
+				element.textContent = text;
+				const { x, y, width, height } = element.getBoundingClientRect();
+				return { x, y, width, height };
+			},
+			`SH-${letter.repeat(4)}-${letter.repeat(4)}`,
+		);
+		return parts.sent
+			.locator("button")
+			.evaluateAll(
+				(buttons, box) =>
+					buttons.map((button) =>
+						button.getBoundingClientRect().top < box.y + box.height ? "beside" : "under",
+					),
+				numberBox,
+			);
+	};
+	const letters: Record<number, unknown> = {};
+	for (const width of [320, 375, 639]) {
+		await page.setViewportSize({ width, height: 900 });
+		letters[width] = { J: await placeOf("J"), W: await placeOf("W") };
+	}
+	seen.letters = letters;
+	expected.letters = {
+		320: { J: ["under"], W: ["under"] },
+		375: { J: ["beside"], W: ["under"] },
+		639: { J: ["beside"], W: ["beside"] },
+	};
 	const under = { fits: false, place: ["under", 12, 0] };
 	const beside = { fits: true, place: ["beside", 12] };
 	// At 375 px only the narrowest numbers fit beside; every number fits at 639 px and up, none at
@@ -986,6 +1017,12 @@ const COPY = {
 
 test.describe("the copy button", () => {
 	test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+	/** Each button's width, rounded. */
+	const widthsOf = (button: Locator) =>
+		button.evaluateAll((elements) =>
+			elements.map((element) => Math.round(element.getBoundingClientRect().width)),
+		);
 
 	/** A press or a move the red run's old page has no button for gives up quietly. */
 	const quietly = (action: Promise<unknown>) => action.catch(() => undefined);
@@ -1029,9 +1066,7 @@ test.describe("the copy button", () => {
 						]),
 				),
 			),
-			width: await button.evaluateAll((elements) =>
-				elements.map((element) => Math.round(element.getBoundingClientRect().width)),
-			),
+			width: await widthsOf(button),
 			status: await sent
 				.getByRole("status")
 				.evaluateAll((elements) => elements.map((element) => element.textContent?.trim())),
@@ -1123,44 +1158,47 @@ test.describe("the copy button", () => {
 	test("a press by pointer, Enter or Space puts exactly the Reference number on the clipboard, says คัดลอกแล้ว with the 20 px check until the next press, and announces คัดลอกเลขอ้างอิงแล้ว; the button keeps its width", async ({
 		page,
 	}) => {
-		const { button, number, read, settled } = await sentWithCopy(page);
-		const reference = (await number.textContent())?.trim();
-		const width = await button.evaluateAll((elements) =>
-			elements.map((element) => Math.round(element.getBoundingClientRect().width)),
-		);
-		const copied = {
-			named: { คัดลอก: 0, [COPY.copied.label]: 1, [COPY.failed.label]: 0 },
-			words: [COPY.copied.label],
-			icons: [["lucide-check", 20]],
-			width,
-			status: [COPY.copied.status],
-			clipboard: reference,
-			selection: "",
-		};
+		// The page's clock, so a minute passes after a press without waiting for it.
+		await page.clock.install();
 		const seen: Record<string, unknown> = {};
 		const expected: Record<string, unknown> = {};
-		const empty = () => page.evaluate(() => navigator.clipboard.writeText(""));
-		await empty();
-		seen.resting = await read();
-		expected.resting = {
-			...copied,
-			named: { คัดลอก: 1, [COPY.copied.label]: 0, [COPY.failed.label]: 0 },
-			words: ["คัดลอก"],
-			icons: [["lucide-copy", 20]],
-			status: [""],
-			clipboard: "",
-		};
-		await quietly(button.click(SHORT));
-		await settled();
-		seen.pointer = await read();
-		expected.pointer = copied;
-		for (const key of ["Enter", "Space"]) {
-			await empty();
-			await quietly(button.focus(SHORT));
-			await page.keyboard.press(key);
+		// Each press starts from a sent state of its own, so a key that did nothing cannot pass on
+		// the state the one before it left.
+		for (const press of ["pointer", "Enter", "Space"]) {
+			const { button, number, read, settled } = await sentWithCopy(page);
+			const reference = (await number.textContent())?.trim();
+			const copied = {
+				named: { คัดลอก: 0, [COPY.copied.label]: 1, [COPY.failed.label]: 0 },
+				words: [COPY.copied.label],
+				icons: [["lucide-check", 20]],
+				width: await widthsOf(button),
+				status: [COPY.copied.status],
+				clipboard: reference,
+				selection: "",
+			};
+			await page.evaluate(() => navigator.clipboard.writeText(""));
+			seen[`${press} resting`] = await read();
+			expected[`${press} resting`] = {
+				...copied,
+				named: { คัดลอก: 1, [COPY.copied.label]: 0, [COPY.failed.label]: 0 },
+				words: ["คัดลอก"],
+				icons: [["lucide-copy", 20]],
+				status: [""],
+				clipboard: "",
+			};
+			if (press === "pointer") await quietly(button.click(SHORT));
+			else {
+				await quietly(button.focus(SHORT));
+				await page.keyboard.press(press);
+			}
 			await settled();
-			seen[key] = await read();
-			expected[key] = copied;
+			seen[press] = await read();
+			expected[press] = copied;
+			// Until the next press: a minute later nothing has changed by itself (Product Owner, #515
+			// comment 7577911855, item 1).
+			await page.clock.runFor(60_000);
+			seen[`${press} a minute later`] = await read();
+			expected[`${press} a minute later`] = copied;
 		}
 		expect(seen, "the copy button pressed").toEqual(expected);
 	});
@@ -1174,9 +1212,7 @@ test.describe("the copy button", () => {
 		});
 		const { button, number, read, settled } = await sentWithCopy(page);
 		const reference = (await number.textContent())?.trim();
-		const width = await button.evaluateAll((elements) =>
-			elements.map((element) => Math.round(element.getBoundingClientRect().width)),
-		);
+		const width = await widthsOf(button);
 		await page.evaluate(() => getSelection()?.removeAllRanges());
 		await quietly(button.click(SHORT));
 		await settled();

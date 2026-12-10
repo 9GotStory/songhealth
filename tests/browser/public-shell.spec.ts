@@ -38,6 +38,7 @@ import {
 	expectNoHorizontalScroll,
 	expectFieldLinks,
 	expectVisibleFocusOnEveryStop,
+	fillValidFeedback,
 	LIST_FIELD_LOOK,
 	listHeading,
 	NOT_FOUND_CONTENT,
@@ -1013,8 +1014,7 @@ test("the shell adds no client JavaScript; the Homepage carries one inline scrip
 	// 018 #515; spec #512 "Mechanism"): the refused answer has none.
 	await page.goto("/contact/feedback");
 	expect(await postedScripts(page), "the refused answer must not run page JavaScript").toEqual([]);
-	await page.locator("label:has(> input[type=radio])").nth(1).click();
-	await page.getByRole("textbox", { name: /^รายละเอียด/ }).fill("รายละเอียดสังเคราะห์");
+	await fillValidFeedback(page);
 	expect(await postedScripts(page), "the sent answer runs one inline script").toEqual(["<script>"]);
 });
 

@@ -32,7 +32,7 @@ interface Props {
 
 const { referenceNumber } = Astro.props;
 /** Each of the button's three labels, its icon and words, in the one cell they share. */
-const LABEL = "inline-flex items-center justify-center gap-2 [grid-area:1/1]";
+const LABEL_CELL = "inline-flex items-center justify-center gap-2 [grid-area:1/1]";
 ---
 
 <section
@@ -62,15 +62,15 @@ const LABEL = "inline-flex items-center justify-center gap-2 [grid-area:1/1]";
 				data-copy-reference
 				class="group inline-grid min-h-11 cursor-pointer items-center rounded-pill border border-border-input bg-surface-base px-5 py-2 text-label font-semibold text-brand-primary hover:bg-surface-soft"
 			>
-				<span class={`${LABEL} group-data-[copy]:invisible`}>
+				<span class={`${LABEL_CELL} group-data-[copy]:invisible`}>
 					<Copy class="shrink-0" size={20} />
 					<span>คัดลอก</span>
 				</span>
-				<span class={`${LABEL} invisible group-data-[copy=copied]:visible`}>
+				<span class={`${LABEL_CELL} invisible group-data-[copy=copied]:visible`}>
 					<Check class="shrink-0" size={20} />
 					<span>คัดลอกแล้ว</span>
 				</span>
-				<span class={`${LABEL} invisible group-data-[copy=failed]:visible`}>
+				<span class={`${LABEL_CELL} invisible group-data-[copy=failed]:visible`}>
 					<Copy class="shrink-0" size={20} />
 					<span>คัดลอกไม่ได้</span>
 				</span>

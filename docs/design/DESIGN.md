@@ -2831,15 +2831,15 @@ form with several fields; its pattern below is the one a later form follows.
 - **The copy button** (Feature 018 #515; Product Owner, #515 comments 7577911855 and
   7578700272): "คัดลอก" with the 20 px `copy` in a wrapping row 12 px from the Reference number,
   beside it where the line holds both and under it, at its start, where not. A random number's
-  letters move where that is (read at `ba648f6`, the button 141 px wide: eight J's, 128 px at H3
-  size, fit beside from 354 px, eight W's, 248 px, from 474 px), so the button is under the number
-  at 320 px for every number, under it at 375 px for all but the narrowest, and beside it from
-  474 px for every number. It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px
+  letters move where that is: with the narrowest letters (eight J's) and the widest (eight W's),
+  the button is under both at 320 px, beside both at 639 px, and at 375 px beside the J's and under
+  the W's (`public-feedback.spec.ts` "a sent Feedback answers with its Reference number…",
+  `letters`, at `ba648f6`). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px
   `border-input` edge, `brand-primary` words at label size, semibold, 44 px high at least,
-  `surface-soft` under the pointer, and the page's focus ring. A press, by pointer, Enter or Space, puts exactly the Reference number on the
-  clipboard; the label becomes "คัดลอกแล้ว" with the 20 px `check` in place of `copy` until the
-  next press, and a visually hidden status (`role="status"`) says "คัดลอกเลขอ้างอิงแล้ว". Where the
-  browser refuses the copy, the label becomes "คัดลอกไม่ได้", the number is selected for a copy by
+  `surface-soft` under the pointer, and the page's focus ring. A press, by pointer, Enter or
+  Space, puts exactly the Reference number on the clipboard; the label becomes "คัดลอกแล้ว" with
+  the 20 px `check` in place of `copy` until the next press, and a visually hidden status
+  (`role="status"`) says "คัดลอกเลขอ้างอิงแล้ว". Where the browser refuses the copy, the label becomes "คัดลอกไม่ได้", the number is selected for a copy by
   hand, and the status says "คัดลอกไม่ได้ เลือกเลขอ้างอิงไว้ให้คัดลอกเองแล้ว". The three labels
   share one place, so the button keeps the width of the longest and a press never moves it. The
   button is the site's second client script, inline at the end of `FeedbackSent`, and a
