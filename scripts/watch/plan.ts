@@ -72,6 +72,11 @@ export interface Finding {
 	 * the watch's state and the weekly report, counts only, never carry (#516).
 	 */
 	detail?: string;
+	/**
+	 * An event rather than a state: each check that finds it failing announces it, and a check
+	 * that finds it passing says nothing, no "ok again" (Product Owner, #516: the Feedback form).
+	 */
+	event?: true;
 }
 
 /** A unit as `systemctl --user show` reports it. */
@@ -646,8 +651,9 @@ export function siteFinding(facts: {
 /**
  * The fields the watch asks `journalctl -o json --output-fields=` for, which prints those alone
  * (and its own `__CURSOR` and the like): the user manager's lines about a unit, which `plannedStop`
- * reads, and the application's journal, which `countAppErrors` reads. A container's line names its
- * invocation in `_SYSTEMD_INVOCATION_ID`, the manager's in `USER_INVOCATION_ID`.
+ * reads, and the application's journal, which `countAppErrors` and `feedbackFinding` read. A
+ * container's line names its invocation in `_SYSTEMD_INVOCATION_ID`, the manager's in
+ * `USER_INVOCATION_ID`.
  */
 export const MANAGER_FIELDS = ["JOB_TYPE", "JOB_RESULT", "UNIT_RESULT"] as const;
 export const APP_JOURNAL_FIELDS = [
@@ -734,7 +740,9 @@ export function appErrorsFinding(read: { errors: number } | { error: string }): 
  * the sender typed (#513 and #514's notes on #516). One line fails the check; the message gives
  * their count and the first as logged (Product Owner, #516 comment 7584670357, item 3); the first
  * line goes in `detail`, so the weekly report keeps to counts. Read from `APP_JOURNAL_FIELDS`,
- * which carry `MESSAGE` for it alone.
+ * which carry `MESSAGE` for it alone. An event: each check with lines sends a message with its
+ * own count and first line, and a quiet check sends nothing, since a quiet check does not show that
+ * mail works again (Product Owner, #516 review).
  */
 export function feedbackFinding(read: readonly JournalEntry[] | { error: string }): Finding {
 	const check = "feedback";
@@ -749,6 +757,7 @@ export function feedbackFinding(read: readonly JournalEntry[] | { error: string 
 	return {
 		check,
 		state: "failing",
+		event: true,
 		code: "logged",
 		text: `${lines.length} line${lines.length === 1 ? "" : "s"} from the Feedback form since the last check`,
 		detail: `the first: ${lines[0]}`,
@@ -834,11 +843,16 @@ export interface Changes {
  * in a new way, is announced once; while it stays so nothing is sent; when it passes again one "ok
  * again" goes out (Product Owner, #462 comment 7221708960, item 4). A check not judged at this
  * check keeps what was said of it. A failure whose own message already went out, the night's
- * (`reported`), stands announced without one (item 2).
+ * (`reported`), stands announced without one (item 2). An `event` is announced at each check that
+ * finds it, and never stands announced.
  */
 export function changes(announced: AnnouncedMap, findings: readonly Finding[], now: Date): Changes {
 	const result: Changes = { opened: [], closed: [], still: [], next: {}, ifRefused: {} };
 	for (const finding of findings) {
+		if (finding.event === true) {
+			if (finding.state === "failing") result.opened.push(finding);
+			continue;
+		}
 		const before = announced[finding.check];
 		if (finding.state === "skipped") {
 			if (before !== undefined) {
@@ -870,6 +884,21 @@ export function changes(announced: AnnouncedMap, findings: readonly Finding[], n
 		}
 	}
 	return result;
+}
+
+/**
+ * The application's journal state the next check reads from. When the alert command refused this
+ * check's message, the same lines are read again, so that a failure found in them, a Feedback's
+ * above all, which no later line repeats, is tried again (§7.11 "tried again at the next check",
+ * #516 review). A journal it could not read keeps the cursor dropped, which journalctl may have
+ * refused.
+ */
+export function journalAfter(
+	before: WatchState["journal"],
+	read: WatchState["journal"],
+	facts: { accepted: boolean | undefined; unreadable: boolean },
+): WatchState["journal"] {
+	return facts.accepted === false && !facts.unreadable ? before : read;
 }
 
 /**

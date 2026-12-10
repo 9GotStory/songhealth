@@ -27,6 +27,7 @@ import {
 	weeklyReport,
 	appErrorsFinding,
 	feedbackFinding,
+	journalAfter,
 	appReadyFinding,
 	countAccess,
 	countAppErrors,
@@ -884,6 +885,7 @@ describe("a Feedback that did not reach the office (#516)", () => {
 		assert.deepEqual(feedbackFinding(entries), {
 			check: "feedback",
 			state: "failing",
+			event: true,
 			code: "logged",
 			text: "1 line from the Feedback form since the last check",
 			detail: "the first: feedback: sending failed for SH-ABCD-EFGH (ETIMEDOUT)",
@@ -947,6 +949,35 @@ describe("a Feedback that did not reach the office (#516)", () => {
 		const { body } = weeklyReport({ week, findings: [finding], sets: [], now: NOW });
 		assert.doesNotMatch(body, /SH-ABCD-EFGH|feedback: /);
 		assert.ok(body.includes("1 line from the Feedback form since the last check"), body);
+	});
+
+	it("sends a message at each check that finds lines, and nothing, not even ok again, at a quiet check (Product Owner, #516)", () => {
+		const first = changes(
+			{},
+			[feedbackFinding([appLine("feedback: sending failed for SH-ABCD-EFGH (ETIMEDOUT)", "c1")])],
+			NOW,
+		);
+		assert.equal(first.opened.length, 1);
+		const next = changes(
+			announcedAfter(first, true),
+			[feedbackFinding([appLine("feedback: sending failed for SH-JKLM-NPQR (ETIMEDOUT)", "c2")])],
+			NOW,
+		);
+		assert.match(alertMessage(next, NOW)?.body ?? "", /SH-JKLM-NPQR/);
+		const quiet = changes(announcedAfter(next, true), [feedbackFinding([])], NOW);
+		assert.deepEqual(quiet.closed, []);
+		assert.equal(alertMessage(quiet, NOW), undefined);
+	});
+
+	it("reads the same lines again at the next check when the alert command refused the message", () => {
+		const before = { cursor: "c1", startedInvocation: "e0f996664d23453c9f0c6cf8befd8788" };
+		const read = { cursor: "c9", startedInvocation: "e0f996664d23453c9f0c6cf8befd8788" };
+		assert.deepEqual(journalAfter(before, read, { accepted: false, unreadable: false }), before);
+		assert.deepEqual(journalAfter(before, read, { accepted: true, unreadable: false }), read);
+		assert.deepEqual(journalAfter(before, read, { accepted: undefined, unreadable: false }), read);
+		// A journal it could not read drops the cursor journalctl may have refused, as before.
+		const dropped = { startedInvocation: before.startedInvocation };
+		assert.deepEqual(journalAfter(before, dropped, { accepted: false, unreadable: true }), dropped);
 	});
 });
 

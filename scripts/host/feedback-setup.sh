@@ -55,17 +55,21 @@ echo "The Feedback form's settings (runtime-secret-recovery.md §3, entry 5). No
 read -r -s -p "SMTP connection string (smtps://user:password@host:465, or smtp://… with STARTTLS): " url
 echo
 [[ $url =~ ^smtps?://[^[:space:]]+$ ]] || fail "the connection string must begin smtps:// or smtp:// and hold no space"
+# An address, with no quote or backslash, which systemd's EnvironmentFile parser reads as quoting
+# or an escape (production-foundation.md §4.3).
 address='^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+is_address() { [[ $1 =~ $address && $1 != *[\"\'\\]* ]]; }
 read -r -p "Sender's address (the sending account): " from
-[[ $from =~ $address ]] || fail "the sender's address is not an address"
+is_address "$from" || fail "the sender's address is not an address"
 read -r -p "Recipient's address (the complaints officer's mailbox): " to
-[[ $to =~ $address ]] || fail "the recipient's address is not an address"
+is_address "$to" || fail "the recipient's address is not an address"
 
 # The recovery copy first, so that no secret can exist without one if a later command fails.
 umask 077
 recovery="/root/songhealth-recovery-copy/$(date -u +%Y%m%dT%H%M%SZ)"
 install -d -m 0700 "$recovery"
-# No newline: a type=env secret keeps one in the variable (runtime-secret-recovery.md §6.2 step 3).
+# No newline: a type=env secret keeps one in the variable (Podman 6.2.1, #516 comment 7586703790
+# probe 2; runtime-secret-recovery.md §6.2 step 3).
 printf '%s' "$url" >"$recovery/5-songhealth-feedback-smtp-url"
 echo "Recovery copy: $recovery (root only). Move it to your protected store, then delete it here."
 printf '%s' "$url" | as_account podman secret create "$SECRET" - >/dev/null
