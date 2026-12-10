@@ -7,21 +7,32 @@
 // no session). The Action is thin: src/lib/feedback.ts validates the form with zod, makes the
 // Reference number, builds the email and sends it through the sender the runtime settings give. It
 // always answers with an outcome, so a refusal or a failed send renders as the page's own state.
+//
+// The limits (#514) live in src/lib/feedback.ts too. The Action hands it the post's `Origin` and
+// the site's own origins, the request's and EMDASH_SITE_URL's: EmDash 1.1.0 turns Astro's origin
+// check off (emdash src/astro/integration/index.ts, `checkOrigin: false`) and accepts these two in
+// its own (src/api/csrf.ts `checkPublicCsrf`). The hourly cap is this module's one object, made
+// when the server starts, so a restart empties it.
 
 import { randomBytes } from "node:crypto";
 
 import { defineAction } from "astro:actions";
 
-import { feedbackSender, submitFeedback } from "../lib/feedback";
+import { feedbackCap, feedbackSender, submitFeedback } from "../lib/feedback";
+
+const cap = feedbackCap(process.env);
 
 export const server = {
 	feedback: defineAction({
 		accept: "form",
-		handler: (form) =>
+		handler: (form, { request, url }) =>
 			submitFeedback(form, {
 				send: feedbackSender(process.env),
 				now: () => new Date(),
 				randomBytes,
+				origin: request.headers.get("origin"),
+				ownOrigins: [url.origin, process.env.EMDASH_SITE_URL],
+				cap,
 			}),
 	}),
 };

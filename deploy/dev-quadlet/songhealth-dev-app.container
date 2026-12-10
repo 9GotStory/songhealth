@@ -11,6 +11,8 @@
 # 78, not restarted) on missing dependencies, an unpromoted checkout or a missing media store.
 # The Feedback page (Feature 018 #513) sends through nodemailer's JSON transport here, which
 # builds each email and sends nothing; its addresses are placeholders (src/lib/feedback.ts).
+# Its hourly cap is 1000 here, not Production's 20: the browser suites send about seven
+# Feedback a run (#514).
 # Contract: docs/operations/development-quadlet.md.
 [Unit]
 Description=Songhealth dev Astro + EmDash app (http://127.0.0.1:4324)
@@ -38,6 +40,7 @@ Environment=ASTRO_TELEMETRY_DISABLED=1
 Environment=FEEDBACK_TRANSPORT=json
 Environment=FEEDBACK_MAIL_FROM=website@example.invalid
 Environment=FEEDBACK_MAIL_TO=complaints@example.invalid
+Environment=FEEDBACK_HOURLY_CAP=1000
 Secret=songhealth-qdev-app-password
 Secret=songhealth-qdev-migration-database-url
 Secret=songhealth-qdev-encryption-key

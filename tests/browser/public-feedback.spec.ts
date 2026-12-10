@@ -639,7 +639,8 @@ test("the fields: the details 7 rows with the static ไม่เกิน 3,000
 		const card = await boxOf(parts.card, "the card");
 		const inside = width >= 640 ? 32 : 20;
 		layout[width] = {
-			perRow: await itemsPerRow(parts.card.locator("input:not([type=radio])")),
+			// The honeypot (#514) is an input no one sees, outside the grid.
+			perRow: await itemsPerRow(parts.card.locator("input:not([type=radio]):not([name=website])")),
 			buttonFull:
 				Math.round((await boxOf(parts.submit, "ส่งเรื่อง")).width) ===
 				Math.round(card.width - 2 * inside),
@@ -959,6 +960,93 @@ test("/contact/feedback moves only when motion is allowed: the heading block and
 			false,
 		);
 		expect(seen, "the motion, and nothing moving without it").toEqual(expected);
+	});
+});
+
+test("the honeypot lies in the form out of sight, out of the tab order and hidden from assistive technology; filled, the page answers the sent state with a Reference number", async ({
+	page,
+}) => {
+	await page.goto(PATH);
+	const parts = feedbackParts(page);
+	const honeypot = parts.card.locator('input[name="website"]');
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	seen.count = await honeypot.count();
+	expected.count = 1;
+	seen.honeypot =
+		seen.count === 1
+			? await honeypot.evaluate((input) => {
+					const hidden = input.closest('[aria-hidden="true"]');
+					const box = hidden?.getBoundingClientRect();
+					return {
+						hiddenFromAssistiveTechnology: hidden !== null,
+						outOfSight:
+							box !== undefined &&
+							box.width * box.height <= 1 &&
+							getComputedStyle(hidden!).overflow === "hidden",
+						tabIndex: input.tabIndex,
+						autocomplete: input.getAttribute("autocomplete"),
+					};
+				})
+			: undefined;
+	expected.honeypot = {
+		hiddenFromAssistiveTechnology: true,
+		outOfSight: true,
+		tabIndex: -1,
+		autocomplete: "off",
+	};
+	// Every Tab stop from the page's start to the button, by name.
+	const stops: string[] = [];
+	for (let step = 0; step < 80; step += 1) {
+		await page.keyboard.press("Tab");
+		const stop = await page.evaluate(() => document.activeElement?.getAttribute("name") ?? "");
+		stops.push(stop);
+		if (await parts.submit.evaluate((button) => button === document.activeElement)) break;
+	}
+	seen.tabStops = { reachesButton: stops.length < 80, reachesHoneypot: stops.includes("website") };
+	expected.tabStops = { reachesButton: true, reachesHoneypot: false };
+	if (seen.count === 1) {
+		await honeypot.evaluate((input: HTMLInputElement) => {
+			input.value = "https://spam.invalid";
+		});
+	}
+	await sendValid(page);
+	seen.sent = await parts.sent.getByText(REFERENCE_NUMBER).count();
+	expected.sent = 1;
+	expect(seen, "the honeypot").toEqual(expected);
+});
+
+test("a post from another site, or with no Origin, answers the failed state with the values kept and no Reference number; one with the site's own Origin is sent", async ({
+	page,
+	baseURL,
+}) => {
+	const details = `รายละเอียดสังเคราะห์ ${crypto.randomUUID().slice(0, 8)}`;
+	const answer = async (origin: string | undefined) => {
+		const response = await page.request.post(`${PATH}?_action=feedback`, {
+			form: { type: "service", details, name: "", telephone: "", email: "" },
+			headers: origin === undefined ? {} : { origin },
+		});
+		const html = await response.text();
+		return {
+			status: response.status(),
+			failed: html.includes("ส่งเรื่องไม่สำเร็จ"),
+			sent: html.includes("ส่งเรื่องเรียบร้อยแล้ว"),
+			number: /SH-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}/.test(html),
+			kept: html.includes(details),
+		};
+	};
+	const refused = { status: 200, failed: true, sent: false, number: false, kept: true };
+	const seen = {
+		otherSite: await answer("https://other-site.invalid"),
+		otherPort: await answer(`${new URL(baseURL!).protocol}//${new URL(baseURL!).hostname}:1`),
+		none: await answer(undefined),
+		own: await answer(new URL(baseURL!).origin),
+	};
+	expect(seen, "the answers by Origin").toEqual({
+		otherSite: refused,
+		otherPort: refused,
+		none: refused,
+		own: { status: 200, failed: false, sent: true, number: true, kept: false },
 	});
 });
 
