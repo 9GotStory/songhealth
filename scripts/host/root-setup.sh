@@ -15,7 +15,9 @@
 #   3. lingering for the account, so its units run with nobody logged in and start at boot
 #   4. the account's SSH key (Claude Code's own, which the Operator can revoke)
 #   5. Songhealth's secrets and environment files, created on the host; the recovery copy goes to
-#      a root-only folder the Operator moves to their protected store and then deletes
+#      a root-only folder the Operator moves to their protected store and then deletes. The
+#      Feedback form's secret and addresses, which come from the mail provider's account, are
+#      asked for by feedback-setup.sh beside this script (#516)
 #   6. Songhealth's site configuration placed where the host's Caddy imports it, and Caddy reloaded
 #
 # What it never does: install Node, an image, the units or any dependency (the account does those,
@@ -161,6 +163,7 @@ else
   printf '%s' "$encryption_key" | as_account podman secret create songhealth-encryption-key - >/dev/null
   unset db_password app_password encryption_key migration_url
 fi
+bash "$(dirname "${BASH_SOURCE[0]}")/feedback-setup.sh" --account "$account"
 as_account podman secret ls --format '{{.Name}}'
 
 say "6. Songhealth's site configuration in the host's Caddy"

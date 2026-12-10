@@ -56,6 +56,8 @@ import {
 	APP_JOURNAL_FIELDS,
 	APP_SERVICE,
 	appErrorsFinding,
+	feedbackFinding,
+	feedbackPendingAfter,
 	appReadyFinding,
 	applicationDown,
 	changes,
@@ -439,6 +441,7 @@ async function main(argv: readonly string[]): Promise<number> {
 		};
 		findings.push(appErrorsFinding({ errors: counted.errors }));
 	}
+	findings.push(feedbackFinding(journal, state.feedback));
 
 	const sets = finishedSets();
 	findings.push(
@@ -467,6 +470,12 @@ async function main(argv: readonly string[]): Promise<number> {
 		announced: announcedAfter(result, accepted),
 		lastCheckAt: now.toISOString(),
 		journal: journalState,
+		feedback: feedbackPendingAfter(
+			journal,
+			state.feedback,
+			state.lastCheckAt === undefined ? now : new Date(state.lastCheckAt),
+			accepted,
+		),
 		...(position === undefined ? {} : { accessLog: position }),
 		week: weekAfter(state.week, {
 			result,

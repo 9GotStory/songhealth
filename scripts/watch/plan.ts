@@ -55,7 +55,8 @@ export type CheckName =
 	| "site"
 	| "access-log"
 	| "http-5xx"
-	| "app-errors";
+	| "app-errors"
+	| "feedback";
 
 export interface Finding {
 	check: CheckName;
@@ -66,6 +67,16 @@ export interface Finding {
 	text: string;
 	/** A failure someone else's message already reported: the night's own alert (#460). */
 	reported?: boolean;
+	/**
+	 * What only the message that announces the failure adds after `text`: a logged line, which
+	 * the watch's state and the weekly report, counts only, never carry (#516).
+	 */
+	detail?: string;
+	/**
+	 * An event rather than a state: each check that finds it failing announces it, and a check
+	 * that finds it passing says nothing, no "ok again" (Product Owner, #516 comment 7586818832).
+	 */
+	event?: true;
 }
 
 /** A unit as `systemctl --user show` reports it. */
@@ -640,12 +651,14 @@ export function siteFinding(facts: {
 /**
  * The fields the watch asks `journalctl -o json --output-fields=` for, which prints those alone
  * (and its own `__CURSOR` and the like): the user manager's lines about a unit, which `plannedStop`
- * reads, and the application's journal, which `countAppErrors` reads. A container's line names its
- * invocation in `_SYSTEMD_INVOCATION_ID`, the manager's in `USER_INVOCATION_ID`.
+ * reads, and the application's journal, which `countAppErrors` and `feedbackFinding` read. A
+ * container's line names its invocation in `_SYSTEMD_INVOCATION_ID`, the manager's in
+ * `USER_INVOCATION_ID`.
  */
 export const MANAGER_FIELDS = ["JOB_TYPE", "JOB_RESULT", "UNIT_RESULT"] as const;
 export const APP_JOURNAL_FIELDS = [
 	"PRIORITY",
+	"MESSAGE",
 	"CONTAINER_NAME",
 	"MESSAGE_ID",
 	"USER_INVOCATION_ID",
@@ -721,12 +734,90 @@ export function appErrorsFinding(read: { errors: number } | { error: string }): 
 		: { check, state: "ok", text };
 }
 
+/**
+ * A Feedback that did not reach the office (#516): the application logs each such case as one
+ * `feedback: ` line, which holds a Reference number, an error's class or the hourly cap, never what
+ * the sender typed (#513 and #514's notes on #516). One line fails the check; the message gives
+ * their count and the first as logged (Product Owner, #516 comment 7584670357, item 3); the first
+ * line goes in `detail`, so the weekly report keeps to counts. Read from `APP_JOURNAL_FIELDS`,
+ * which carry `MESSAGE` for it alone. An event: each check with lines sends a message with its
+ * own count and first line, and a quiet check sends nothing, since a quiet check does not show that
+ * mail works again (Product Owner, #516 comment 7586818832).
+ */
+export function feedbackFinding(
+	read: readonly JournalEntry[] | { error: string },
+	pending?: FeedbackPending,
+): Finding {
+	const check = "feedback";
+	// A journal it cannot read is the application's errors' to report (`appErrorsFinding`); what
+	// is pending goes out at the next check that reads it.
+	if ("error" in read) return { check, state: "skipped", text: "the journal cannot be read" };
+	const lines = feedbackLines(read);
+	const count = (pending?.lines ?? 0) + lines.length;
+	const first = pending?.first ?? lines[0];
+	if (first === undefined) return { check, state: "ok", text: "no line from the Feedback form" };
+	return {
+		check,
+		state: "failing",
+		event: true,
+		code: "logged",
+		text: `${count} line${count === 1 ? "" : "s"} from the Feedback form since ${pending?.since ?? "the last check"}`,
+		detail: `the first: ${first}`,
+	};
+}
+
+/** The `feedback: ` lines of the application's container, as logged. */
+function feedbackLines(read: readonly JournalEntry[]): string[] {
+	return read
+		.filter((entry) => entry.CONTAINER_NAME !== undefined)
+		.map((entry) => entry.MESSAGE)
+		.filter((message): message is string => typeof message === "string")
+		.filter((message) => message.startsWith("feedback: "));
+}
+
+/**
+ * Feedback lines whose message the alert command refused, which no later line repeats: kept in
+ * the watch's state, with the first as logged, until a message that carries them is accepted
+ * (§7.11 "tried again at the next check", #516 comment 7586818832). Nothing else is kept: the
+ * journal's cursor moves on, so the application's errors count each line once.
+ */
+export interface FeedbackPending {
+	lines: number;
+	first: string;
+	since: string;
+}
+
+/**
+ * What stays pending after a check whose message the command accepted, refused or never had.
+ * `from` is when the check's lines began: the check before it. No message due (`accepted`
+ * undefined) clears it too: whatever is pending, or any line, makes `feedbackFinding` fail, so a
+ * message was due whenever there was something to keep.
+ */
+export function feedbackPendingAfter(
+	read: readonly JournalEntry[] | { error: string },
+	pending: FeedbackPending | undefined,
+	from: Date,
+	accepted: boolean | undefined,
+): FeedbackPending | undefined {
+	if ("error" in read) return pending;
+	if (accepted !== false) return undefined;
+	const lines = feedbackLines(read);
+	const first = pending?.first ?? lines[0];
+	if (first === undefined) return undefined;
+	return {
+		lines: (pending?.lines ?? 0) + lines.length,
+		first,
+		since: pending?.since ?? from.toISOString(),
+	};
+}
+
 /** Each check's name in a message, in the order the messages list them. */
 export const CHECK_LABELS: Record<CheckName, string> = {
 	"app-service": "the application's service",
 	"app-restarts": "the application's restarts",
 	"app-ready": "the application's readiness",
 	"app-errors": "the application's errors",
+	feedback: "the Feedback form",
 	"db-service": "the database's service",
 	"db-restarts": "the database's restarts",
 	"db-health": "the database container's health",
@@ -799,11 +890,16 @@ export interface Changes {
  * in a new way, is announced once; while it stays so nothing is sent; when it passes again one "ok
  * again" goes out (Product Owner, #462 comment 7221708960, item 4). A check not judged at this
  * check keeps what was said of it. A failure whose own message already went out, the night's
- * (`reported`), stands announced without one (item 2).
+ * (`reported`), stands announced without one (item 2). An `event` is announced at each check that
+ * finds it, and never stands announced.
  */
 export function changes(announced: AnnouncedMap, findings: readonly Finding[], now: Date): Changes {
 	const result: Changes = { opened: [], closed: [], still: [], next: {}, ifRefused: {} };
 	for (const finding of findings) {
+		if (finding.event === true) {
+			if (finding.state === "failing") result.opened.push(finding);
+			continue;
+		}
 		const before = announced[finding.check];
 		if (finding.state === "skipped") {
 			if (before !== undefined) {
@@ -863,7 +959,13 @@ export function alertMessage(
 			: `Songhealth: ok again: ${result.closed.map(({ check }) => label(check)).join(", ")}`;
 	const lines = [`Songhealth's watch, the check of ${now.toISOString()} (UTC).`, ""];
 	if (result.opened.length > 0) {
-		lines.push("Failing now:", ...result.opened.map((f) => `- ${label(f.check)}: ${f.text}`), "");
+		lines.push(
+			"Failing now:",
+			...result.opened.map(
+				(f) => `- ${label(f.check)}: ${f.text}${f.detail === undefined ? "" : `; ${f.detail}`}`,
+			),
+			"",
+		);
 	}
 	if (result.closed.length > 0) {
 		lines.push(
@@ -907,6 +1009,8 @@ export interface WatchState {
 	/** The last check's time: the restarts since it go into the week. */
 	lastCheckAt?: string;
 	journal: { cursor?: string; startedInvocation?: string };
+	/** Feedback lines a refused message carried (#516). */
+	feedback?: FeedbackPending;
 	accessLog?: { ino: number; offset: number };
 	week: Week;
 }
@@ -1008,6 +1112,12 @@ export function parseState(text: string): WatchState | { error: string } {
 		(state.lastCheckAt === undefined || iso(state.lastCheckAt)) &&
 		typeof state.journal === "object" &&
 		state.journal !== null &&
+		(state.feedback === undefined ||
+			(typeof state.feedback === "object" &&
+				state.feedback !== null &&
+				typeof state.feedback.lines === "number" &&
+				typeof state.feedback.first === "string" &&
+				iso(state.feedback.since))) &&
 		iso(state.week?.since);
 	return ok ? (state as WatchState) : { error: "the watch's state is not one it writes" };
 }

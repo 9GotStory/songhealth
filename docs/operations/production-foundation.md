@@ -173,7 +173,7 @@ the application identity (§5.2). Only these two named variables are forwarded i
 container — no other key in the file reaches it.
 
 **`~/.config/containers/systemd/songhealth-app.env`** — the application runtime inputs, exactly
-eight keys:
+ten keys:
 
 ```ini
 # PGPASSWORD is SECRET-BEARING (see the notes below): the application role credential.
@@ -185,10 +185,17 @@ PGDATABASE=<target application database>
 PGUSER=<least-privilege application role — enforced by the unit's startup prerequisites>
 PGPASSWORD=<application role credential>
 EMDASH_SITE_URL=<absolute production HTTPS origin>
+FEEDBACK_MAIL_FROM=<the Feedback form's sending account's address>
+FEEDBACK_MAIL_TO=<the complaints officer's mailbox>
 ```
 
-Only these eight named variables are forwarded into the application container (bare-name
-`Environment=` forwarding); no other key in the file reaches it. `systemd` does not expose
+Only these ten named variables are forwarded into the application container (bare-name
+`Environment=` forwarding); no other key in the file reaches it. The unit itself sets
+`FEEDBACK_TRANSPORT=smtp` and leaves `FEEDBACK_HOURLY_CAP` unset, 20 an hour (`.env.example`). The
+two Feedback addresses (Feature 018, #516) are not secret but stay out of the repository;
+[`scripts/host/feedback-setup.sh`](../../scripts/host/feedback-setup.sh) adds them, and the unit
+tests them in the shell's own environment, as it tests `PGPASSWORD`, so no status line prints
+them. `systemd` does not expose
 `EnvironmentFile` values in unit definitions, `systemctl show`, or the journal.
 
 **EnvironmentFile comment/quoting rules — the credential must survive parsing exactly.**
@@ -254,24 +261,33 @@ is created, no secret is read, and the healthy notification cannot fire.
 
 ### 4.4 Protected secret inputs
 
-Three Podman secrets, created once by the operator and never committed. Create each from a
+Four Podman secrets, created once by the operator and never committed. Create each from a
 protected file (mode `0600`, outside Git), never from a value on the command line:
 
 ```bash
 podman secret create songhealth-db-password <path-to-protected-file>
 podman secret create songhealth-migration-database-url <path-to-protected-file>
 podman secret create songhealth-encryption-key <path-to-protected-file>
+podman secret create songhealth-feedback-smtp-url <path-to-protected-file>
 ```
+
+On a host, `root-setup.sh` creates the first three and calls `feedback-setup.sh`, which asks for
+the fourth (§4.7).
 
 | Secret name | Consumed by | Purpose |
 |---|---|---|
 | `songhealth-db-password` | `songhealth-db.container` via the image's native `POSTGRES_PASSWORD_FILE=/run/secrets/songhealth-db-password` | bootstrap administrator credential (initialization only) |
 | `songhealth-migration-database-url` | `songhealth-app.container` startup command (read from `/run/secrets/`, exported only into the application process environment) | `EMDASH_MIGRATION_DATABASE_URL` — the migration connection URL, whose embedded password is part of the secret |
 | `songhealth-encryption-key` | `songhealth-app.container` startup command (same mechanism) | `EMDASH_ENCRYPTION_KEY` — required at runtime, exists only in the runtime environment, with an independently protected recovery copy |
+| `songhealth-feedback-smtp-url` | `songhealth-app.container`, `Secret=…,type=env,target=FEEDBACK_SMTP_URL` | `FEEDBACK_SMTP_URL` — the Feedback form's SMTP connection string (`smtps://`, or `smtp://` with STARTTLS), whose user and password are the sending account's (Feature 018, #516) |
 
 The two application secrets are mounted read-only as files and are **not** part of the
 container's configured environment, so `podman inspect` cannot leak them; anything that dumps
-the *application process* environment can. Missing secrets fail container creation. Keep an
+the *application process* environment can. The Feedback form's secret is given as an environment
+variable, which leaves the accepted startup payload unchanged (Product Owner, #516 comment
+7584670357, item 2): `podman inspect` shows its name only, while an environment listing inside the
+container shows its value, so treat such output as secret-bearing, as `PGPASSWORD`'s (§4.3).
+Missing secrets fail container creation. Keep an
 independently protected recovery copy of every required runtime secret
 (`runtime-secret-recovery.md`).
 
@@ -388,8 +404,11 @@ throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
    for a yes: the packages below, the account without sudo and its subordinate ranges, lingering
    (§4.6), the account's SSH key, the secrets and both environment files (§4.3, §4.4) with a
    root-only recovery copy the Operator moves to their protected store
-   ([`runtime-secret-recovery.md`](runtime-secret-recovery.md) §5), and the site file placed and
-   Caddy reloaded; a site file Caddy refuses is taken out again before any reload. It prints no
+   ([`runtime-secret-recovery.md`](runtime-secret-recovery.md) §5), then the Feedback form's
+   connection string and addresses, which
+   [`scripts/host/feedback-setup.sh`](../../scripts/host/feedback-setup.sh) asks for (the
+   connection string not echoed) from the mail provider's account (§4.4), and the site file placed
+   and Caddy reloaded; a site file Caddy refuses is taken out again before any reload. It prints no
    secret and replaces none that exists.
    From here on Claude Code works as the account over SSH, and copies `install-node.sh`,
    `provision-stores.sh`, the Release's folder and the units from the same checkout to the
@@ -1363,7 +1382,7 @@ step noting its UTC time (`date -u +%FT%TZ`):
    make (Product Owner, #461 comment 7218322292 item 6).
 7. **The runtime secrets recovered** by `runtime-secret-recovery.md`: stage A (§8.1), then §6.2
    steps 1 to 4 (staged, K1 and K2 and the bootstrap credential's single line checked before
-   anything is replaced, the three Podman secrets replaced, `PGPASSWORD` written back). Step 5
+   anything is replaced, the Podman secrets replaced, `PGPASSWORD` written back). Step 5
    runs in T028's order: the database is still empty here, and an application started on it would
    run its migrations there and open EmDash's setup to whoever reaches the site, so the database
    starts alone, its new container mounting the replaced secret, and the bootstrap credential's
@@ -1469,6 +1488,7 @@ comment 7221708960, item 3). A message names each check as the first column does
 | Songhealth's access log | the host names no `SONGHEALTH_ACCESS_LOG`, the file is missing or unreadable, or it holds no line of the watch's own request after the site answered it | the file, from where the last check stopped |
 | HTTP 5xx answers | 5 or more answers 5xx since the last check. The proxy's notice (503 with `Retry-After: 300` and no `Via`) is not counted; EmDash's own 503 is | the access log's JSON lines |
 | the application's errors | 5 or more lines of priority `err` from the application's container since the last check, once its start has ended: the start's own lines (npm's notices, the startup gate's verdicts) are not counted | `journalctl --user -u songhealth-app.service`, from the last check's cursor |
+| the Feedback form | one or more lines from the application's container since the last check that begin `feedback: `: each is a Feedback that did not reach the office (a send that failed, no mail transport set, the Action's refusal, or the hourly cap reached, #516). An event, not a state: each check that finds such lines sends a message, and a check that finds none sends nothing, no "ok again", since a quiet check does not show that mail works again (Product Owner, #516 comment 7586818832). Not judged when the journal cannot be read, which the application's errors report | the same journal |
 | the night's Recovery Set | the night's result says it failed or was refused and its own message was refused or could not be sent; its result is missing or unreadable; or no result of the 03:00 run exists at 04:00 Asia/Bangkok | `~/.local/state/songhealth/nightly-recovery-set.json` (§7.9) |
 | the copy off the host | the backup's status is unreadable, says `"failed"`, is older than 26 hours, or its `newestSet` is older than the newest set in `~/recovery-sets` that was published more than 30 minutes before the status's time. Not judged where the host names no `SONGHEALTH_BACKUP_STATUS` | the status file (contract item 3); `~/recovery-sets` |
 
@@ -1477,9 +1497,16 @@ new way, is announced once, and nothing more is sent while it stays as it was; w
 one "ok again" message goes out. A check not judged at a check keeps what was said of it. A night
 whose own message the command accepted is not announced again (the night's result records
 `alerted`, §7.9). A message the command refuses, or one that cannot go out because the host names no
-command, is written to the journal and tried again at the next check. A message names each check,
+command, is written to the journal and tried again at the next check. The Feedback form's lines,
+which no later line repeats, stay in the watch's state, with the first as logged, until a message
+that carries them is accepted: the next message counts them from the check before the refused one,
+after which they were logged. A message names each check,
 its state and why, and points at this section; it carries counts and states only, never a line of
-a log, an address or a tool's own error text, which stay in the journal. Planned work has no pause:
+a log, an address or a tool's own error text, which stay in the journal. One exception: the
+message that announces the Feedback form failing adds the first `feedback: ` line as logged, a
+Reference number and an error's class or the cap, which holds nothing the sender typed (Product
+Owner, #516 comment 7584670357, item 3); the weekly report keeps to its count, and the watch's
+state holds that line only while a refused message waits to go out again. Planned work has no pause:
 T022, a restore or a Release's update sends its alerts and its "ok again" like any other failure.
 
 **The weekly health report** goes out through the same command on Monday at 08:00 Asia/Bangkok, or
@@ -1612,6 +1639,17 @@ and `watch-journal`). Announce the window first.
    `<deploymentConfigCommit>` is the record's
    (`grep deploymentConfigCommit ~/releases/<version>/record.json`). The first clone prints git's
    hint on the default branch's name, which the detached checkout makes moot.
+5. Once, before the update to the first Release that carries Feature 018: the Feedback form's
+   secret and addresses, which its unit does not start without (§4.3, §4.4). The Operator runs, as
+   root, the script from the checkout step 4 moved, and types the three values it asks for:
+
+   ```bash
+   sudo bash /home/<account>/songhealth-deployment/scripts/host/feedback-setup.sh --account <account>
+   ```
+
+   It writes the recovery copy's entry 5 first (`runtime-secret-recovery.md` §3), and says so when
+   they are already in place. Without them, the update's start fails, and the way back is the
+   rollback below.
 
 **The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
 `~/.local/bin/node`, §4.7 step 2):
