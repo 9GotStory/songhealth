@@ -231,15 +231,10 @@ const contactFields = [
 		{/* The honeypot (#514): out of sight, out of the tab order and hidden from assistive
 			technology, so only a robot fills it; the server then answers "sent" and sends nothing. */}
 		<div aria-hidden="true" class="sr-only">
-			<label for="feedback-website">เว็บไซต์</label>
-			<input
-				id="feedback-website"
-				name={HONEYPOT_FIELD}
-				type="text"
-				tabindex="-1"
-				autocomplete="off"
-				value=""
-			/>
+			<label>
+				เว็บไซต์
+				<input name={HONEYPOT_FIELD} type="text" tabindex="-1" autocomplete="off" value="" />
+			</label>
 		</div>
 		<p class="flex items-start gap-2 text-small text-text-secondary">
 			<Info class="mt-0.5 shrink-0" size={16} />
