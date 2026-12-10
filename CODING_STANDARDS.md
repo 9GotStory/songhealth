@@ -72,7 +72,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   with 20 px icons and its telephone number with a 24 px one, as `docs/design/DESIGN.md` §5
   lists. Its colour is a token, through `currentColor`.
   `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>`, and
-  each icon from its own module, sized 16, 20 or 24 px, with `shrink-0`.
+  each icon from its own module, sized 16, 20 or 24 px, with `shrink-0`, and every icon inside a
+  `<button>` at 20 px (#515 retro). A spec or ticket that names an icon size from a prototype is
+  read against these roles before the build, and a size that departs from them is a pending
+  confirmation.
 - A title renders through `src/components/ThaiTitle.astro`, which keeps the Thai compound words of
   `src/lib/thai-title.ts` on one line (spec #144): every page's H1, every section heading, every
   card and row title, the Featured title, and the site title in the header and the footer. Body
@@ -233,6 +236,12 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - A test of a precedence rule, such as the longest listed word first or the newest entry first,
   gives its input in an order the rule must overturn, so the test fails without the rule (#145
   retro: a list already sorted longest first passed with the sort removed).
+- Cases that read the same state one after another, such as a press by pointer, Enter and Space,
+  each start from a state of their own, so a case that did nothing cannot pass on what the case
+  before it left. A state that lasts until an event ("until the next press") is read again after
+  time passes on the page's clock (`page.clock`), so a timer that ends it fails the test (#515
+  retro: the review found Enter and Space read on the pointer's copied label, and the label read
+  only at once).
 - A test of code that reads two sources, such as a commit's staged lines and the tracked files,
   gives each source a case that only it holds, so the test fails when either reading is left out.
   A title that makes two claims has a failing run for each (#289 retro: a file both staged and in
