@@ -1488,7 +1488,7 @@ comment 7221708960, item 3). A message names each check as the first column does
 | Songhealth's access log | the host names no `SONGHEALTH_ACCESS_LOG`, the file is missing or unreadable, or it holds no line of the watch's own request after the site answered it | the file, from where the last check stopped |
 | HTTP 5xx answers | 5 or more answers 5xx since the last check. The proxy's notice (503 with `Retry-After: 300` and no `Via`) is not counted; EmDash's own 503 is | the access log's JSON lines |
 | the application's errors | 5 or more lines of priority `err` from the application's container since the last check, once its start has ended: the start's own lines (npm's notices, the startup gate's verdicts) are not counted | `journalctl --user -u songhealth-app.service`, from the last check's cursor |
-| the Feedback form | one or more lines from the application's container since the last check that begin `feedback: `: each is a Feedback that did not reach the office (a send that failed, no mail transport set, the Action's refusal, or the hourly cap reached, #516). An event, not a state: each check that finds such lines sends a message, and a check that finds none sends nothing, no "ok again", since a quiet check does not show that mail works again (Product Owner, #516 review). Not judged when the journal cannot be read, which the application's errors report | the same journal |
+| the Feedback form | one or more lines from the application's container since the last check that begin `feedback: `: each is a Feedback that did not reach the office (a send that failed, no mail transport set, the Action's refusal, or the hourly cap reached, #516). An event, not a state: each check that finds such lines sends a message, and a check that finds none sends nothing, no "ok again", since a quiet check does not show that mail works again (Product Owner, #516 comment 7586818832). Not judged when the journal cannot be read, which the application's errors report | the same journal |
 | the night's Recovery Set | the night's result says it failed or was refused and its own message was refused or could not be sent; its result is missing or unreadable; or no result of the 03:00 run exists at 04:00 Asia/Bangkok | `~/.local/state/songhealth/nightly-recovery-set.json` (§7.9) |
 | the copy off the host | the backup's status is unreadable, says `"failed"`, is older than 26 hours, or its `newestSet` is older than the newest set in `~/recovery-sets` that was published more than 30 minutes before the status's time. Not judged where the host names no `SONGHEALTH_BACKUP_STATUS` | the status file (contract item 3); `~/recovery-sets` |
 
@@ -1497,14 +1497,15 @@ new way, is announced once, and nothing more is sent while it stays as it was; w
 one "ok again" message goes out. A check not judged at a check keeps what was said of it. A night
 whose own message the command accepted is not announced again (the night's result records
 `alerted`, §7.9). A message the command refuses, or one that cannot go out because the host names no
-command, is written to the journal and tried again at the next check; the next check then reads
-the application's journal again from where the refused one started, so that its lines are found
-again (and counted again in the week). A message names each check,
+command, is written to the journal and tried again at the next check. The Feedback form's lines,
+which no later line repeats, stay in the watch's state, with the first as logged, until a message
+that carries them is accepted: the next message counts them since the refused check. A message names each check,
 its state and why, and points at this section; it carries counts and states only, never a line of
 a log, an address or a tool's own error text, which stay in the journal. One exception: the
 message that announces the Feedback form failing adds the first `feedback: ` line as logged, a
 Reference number and an error's class or the cap, which holds nothing the sender typed (Product
-Owner, #516 comment 7584670357, item 3); the watch's state and the weekly report keep to its count. Planned work has no pause:
+Owner, #516 comment 7584670357, item 3); the weekly report keeps to its count, and the watch's
+state holds that line only while a refused message waits to go out again. Planned work has no pause:
 T022, a restore or a Release's update sends its alerts and its "ok again" like any other failure.
 
 **The weekly health report** goes out through the same command on Monday at 08:00 Asia/Bangkok, or
