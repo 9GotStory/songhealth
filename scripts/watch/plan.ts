@@ -787,11 +787,16 @@ export interface FeedbackPending {
 	since: string;
 }
 
-/** What stays pending after a check whose message the command accepted, refused or never had. */
+/**
+ * What stays pending after a check whose message the command accepted, refused or never had.
+ * `from` is when the check's lines began: the check before it. No message due (`accepted`
+ * undefined) clears it too: whatever is pending, or any line, makes `feedbackFinding` fail, so a
+ * message was due whenever there was something to keep.
+ */
 export function feedbackPendingAfter(
 	read: readonly JournalEntry[] | { error: string },
 	pending: FeedbackPending | undefined,
-	now: Date,
+	from: Date,
 	accepted: boolean | undefined,
 ): FeedbackPending | undefined {
 	if ("error" in read) return pending;
@@ -802,9 +807,10 @@ export function feedbackPendingAfter(
 	return {
 		lines: (pending?.lines ?? 0) + lines.length,
 		first,
-		since: pending?.since ?? now.toISOString(),
+		since: pending?.since ?? from.toISOString(),
 	};
 }
+
 /** Each check's name in a message, in the order the messages list them. */
 export const CHECK_LABELS: Record<CheckName, string> = {
 	"app-service": "the application's service",
@@ -1107,7 +1113,9 @@ export function parseState(text: string): WatchState | { error: string } {
 		typeof state.journal === "object" &&
 		state.journal !== null &&
 		(state.feedback === undefined ||
-			(typeof state.feedback.lines === "number" &&
+			(typeof state.feedback === "object" &&
+				state.feedback !== null &&
+				typeof state.feedback.lines === "number" &&
 				typeof state.feedback.first === "string" &&
 				iso(state.feedback.since))) &&
 		iso(state.week?.since);

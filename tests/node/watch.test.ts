@@ -988,7 +988,11 @@ describe("a Feedback that did not reach the office (#516)", () => {
 			detail: "the first: feedback: sending failed for SH-ABCD-EFGH (ETIMEDOUT)",
 		});
 		assert.equal(feedbackFinding([], kept).state, "failing", "a quiet check sends it again");
-		assert.deepEqual(feedbackPendingAfter(later, kept, NOW, false), { ...kept, lines: 2 });
+		assert.deepEqual(feedbackPendingAfter(later, kept, NOW, false), {
+			lines: 2,
+			first: "feedback: sending failed for SH-ABCD-EFGH (ETIMEDOUT)",
+			since: SINCE,
+		});
 		assert.equal(feedbackPendingAfter(later, kept, NOW, true), undefined, "accepted");
 		assert.equal(
 			feedbackPendingAfter([], undefined, NOW, false),
@@ -1419,6 +1423,7 @@ describe("the watch's own state", () => {
 			JSON.stringify({ ...newState(NOW), announced: null }),
 			JSON.stringify({ ...newState(NOW), lastCheckAt: "x" }),
 			JSON.stringify({ ...newState(NOW), feedback: { lines: "1", first: "x", since: "x" } }),
+			JSON.stringify({ ...newState(NOW), feedback: null }),
 		]) {
 			assert.ok("error" in parseState(text), text);
 		}

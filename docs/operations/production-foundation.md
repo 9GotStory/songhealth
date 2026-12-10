@@ -1499,7 +1499,8 @@ whose own message the command accepted is not announced again (the night's resul
 `alerted`, §7.9). A message the command refuses, or one that cannot go out because the host names no
 command, is written to the journal and tried again at the next check. The Feedback form's lines,
 which no later line repeats, stay in the watch's state, with the first as logged, until a message
-that carries them is accepted: the next message counts them since the refused check. A message names each check,
+that carries them is accepted: the next message counts them from the check before the refused one,
+after which they were logged. A message names each check,
 its state and why, and points at this section; it carries counts and states only, never a line of
 a log, an address or a tool's own error text, which stay in the journal. One exception: the
 message that announces the Feedback form failing adds the first `feedback: ` line as logged, a

@@ -470,7 +470,12 @@ async function main(argv: readonly string[]): Promise<number> {
 		announced: announcedAfter(result, accepted),
 		lastCheckAt: now.toISOString(),
 		journal: journalState,
-		feedback: feedbackPendingAfter(journal, state.feedback, now, accepted),
+		feedback: feedbackPendingAfter(
+			journal,
+			state.feedback,
+			state.lastCheckAt === undefined ? now : new Date(state.lastCheckAt),
+			accepted,
+		),
 		...(position === undefined ? {} : { accessLog: position }),
 		week: weekAfter(state.week, {
 			result,
