@@ -4,10 +4,23 @@
 // 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, the Reference number under เลขอ้างอิงของคุณ,
 // the sentence on keeping it, the handling sentence in a surface-soft pill and the way back to
 // /contact. The number is bold in brand-dark, at H3 size below `sm` and H2 from `sm`, and never
-// breaks across lines (the prototype's H2 size broke it at 320 px). The copy button joins with
-// [F018-03] #515.
+// breaks across lines (the prototype's H2 size broke it at 320 px).
+//
+// "คัดลอก" copies the number (Feature 018 #515; spec #512 "Mechanism": the site's second client
+// script; Product Owner, #515 comment 7577911855). It is a progressive enhancement: the button is
+// `hidden` in the HTML, and the inline script at the end shows it only where the browser has the
+// Clipboard API, so without JavaScript, or without that API, there is no button and the number
+// stays selectable text. In a wrapping row 12 px from the number, it sits beside it where the line
+// holds both and under it where not. It is the outlined pill of "กลับหน้าติดต่อเรา" with the 16 px
+// `copy`. A press puts exactly the number on the clipboard; the label becomes "คัดลอกแล้ว" with the
+// 16 px `check` until the next press, and the visually hidden status announces it. Where the
+// browser refuses, the label becomes "คัดลอกไม่ได้" and the number is selected for a copy by hand. The
+// three labels share one grid cell, so the button keeps the width of the longest and a press never
+// moves it; the hidden ones are `invisible`, out of its accessible name.
+import Check from "@lucide/astro/icons/check";
 import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
 import Clock from "@lucide/astro/icons/clock";
+import Copy from "@lucide/astro/icons/copy";
 import { FEEDBACK_HANDLING } from "../lib/feedback";
 import ActionLink from "./ActionLink.astro";
 import ThaiTitle from "./ThaiTitle.astro";
@@ -32,12 +45,38 @@ const { referenceNumber } = Astro.props;
 	</div>
 	<div class="flex flex-col gap-2">
 		<p class="text-label text-text-secondary">เลขอ้างอิงของคุณ</p>
+		<div class="flex flex-wrap items-center gap-3">
+			<p
+				translate="no"
+				data-reference-number
+				class="text-h3 font-bold tracking-[0.06em] whitespace-nowrap text-brand-dark tabular-nums sm:text-h2"
+			>
+				{referenceNumber}
+			</p>
+			<button
+				type="button"
+				hidden
+				data-copy-reference
+				class="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-border-input bg-surface-base px-5 py-2 text-label font-semibold text-brand-primary hover:bg-surface-soft"
+			>
+				<Copy class="shrink-0 group-data-[copy=copied]:hidden" size={16} />
+				<Check class="hidden shrink-0 group-data-[copy=copied]:block" size={16} />
+				<span class="grid">
+					<span class="[grid-area:1/1] group-data-[copy]:invisible">คัดลอก</span>
+					<span class="invisible [grid-area:1/1] group-data-[copy=copied]:visible">คัดลอกแล้ว</span>
+					<span class="invisible [grid-area:1/1] group-data-[copy=failed]:visible">
+						คัดลอกไม่ได้
+					</span>
+				</span>
+			</button>
+		</div>
 		<p
-			translate="no"
-			class="text-h3 font-bold tracking-[0.06em] whitespace-nowrap text-brand-dark tabular-nums sm:text-h2"
-		>
-			{referenceNumber}
-		</p>
+			role="status"
+			data-copy-status
+			data-copied="คัดลอกเลขอ้างอิงแล้ว"
+			data-failed="คัดลอกไม่ได้ เลือกเลขอ้างอิงไว้ให้คัดลอกเองแล้ว"
+			class="sr-only"
+		></p>
 		<p class="text-small text-text-secondary">
 			จดหรือถ่ายภาพหน้าจอเก็บไว้ ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า
 		</p>
@@ -50,3 +89,25 @@ const { referenceNumber } = Astro.props;
 		กลับหน้าติดต่อเรา
 	</ActionLink>
 </section>
+
+<script is:inline>
+	{
+		const button = document.querySelector("[data-copy-reference]");
+		const number = document.querySelector("[data-reference-number]");
+		const status = document.querySelector("[data-copy-status]");
+		if (button && number && status && navigator.clipboard?.writeText) {
+			button.hidden = false;
+			button.addEventListener("click", async () => {
+				status.textContent = "";
+				try {
+					await navigator.clipboard.writeText(number.textContent.trim());
+					button.dataset.copy = "copied";
+				} catch {
+					getSelection()?.selectAllChildren(number);
+					button.dataset.copy = "failed";
+				}
+				status.textContent = status.dataset[button.dataset.copy];
+			});
+		}
+	}
+</script>

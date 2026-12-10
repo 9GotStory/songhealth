@@ -973,10 +973,8 @@ test("Noto Sans Thai comes from the site's own origin, in four weights, with fon
  */
 const DEV_SERVER_SCRIPT_SRC = /^\/@vite\/client$|\.css(\?url)?$/;
 
-/** The script tags of the page at `path` that run JavaScript, the development server's aside. */
-async function pageScripts(page: Page, path: string): Promise<string[]> {
-	const response = await page.goto(path);
-	const html = (await response?.text()) ?? "";
+/** The script tags in a page's HTML that run JavaScript, the development server's aside. */
+function scriptsIn(html: string): string[] {
 	return [...html.matchAll(/<script\b[^>]*>/gi)]
 		.map((match) => match[0])
 		.filter((tag) => {
@@ -988,14 +986,36 @@ async function pageScripts(page: Page, path: string): Promise<string[]> {
 		});
 }
 
-test("the shell adds no client JavaScript, and the Homepage carries its one inline script, the submit state", async ({
+/** The script tags of the page at `path` that run JavaScript. */
+async function pageScripts(page: Page, path: string): Promise<string[]> {
+	const response = await page.goto(path);
+	return scriptsIn((await response?.text()) ?? "");
+}
+
+/** The script tags of the page the Feedback form's post answers with. */
+async function postedScripts(page: Page): Promise<string[]> {
+	const [response] = await Promise.all([
+		page.waitForResponse((answer) => answer.request().method() === "POST"),
+		page.getByRole("button", { name: "ส่งเรื่อง", exact: true }).click(),
+	]);
+	return scriptsIn(await response.text());
+}
+
+test("the shell adds no client JavaScript; the Homepage carries one inline script, the submit state, and the Feedback page's sent state the other, the copy button", async ({
 	page,
 }) => {
-	for (const path of ["/contact", unknownPath()]) {
+	for (const path of ["/contact", "/contact/feedback", unknownPath()]) {
 		expect(await pageScripts(page, path), `${path} must not run page JavaScript`).toEqual([]);
 	}
 	// The Homepage's own script (Feature 008 #246; spec #239 "Motion and loading").
 	expect(await pageScripts(page, "/"), "/ runs one inline script").toEqual(["<script>"]);
+	// The site's second script, the copy button's, on the Feedback page's sent state alone (Feature
+	// 018 #515; spec #512 "Mechanism"): the refused answer has none.
+	await page.goto("/contact/feedback");
+	expect(await postedScripts(page), "the refused answer must not run page JavaScript").toEqual([]);
+	await page.locator("label:has(> input[type=radio])").nth(1).click();
+	await page.getByRole("textbox", { name: /^รายละเอียด/ }).fill("รายละเอียดสังเคราะห์");
+	expect(await postedScripts(page), "the sent answer runs one inline script").toEqual(["<script>"]);
 });
 
 test.describe("site identity from the native site settings", () => {
