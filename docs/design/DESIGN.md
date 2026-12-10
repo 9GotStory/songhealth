@@ -2830,10 +2830,12 @@ form with several fields; its pattern below is the one a later form follows.
   "กลับหน้าติดต่อเรา" (`ActionLink` with `arrow`, outlined) to `/contact`.
 - **The copy button** (Feature 018 #515; Product Owner, #515 comment 7577911855): "คัดลอก" with
   the 16 px `copy` in a wrapping row 12 px from the Reference number, beside it where the line holds
-  both and under it, at its start, where not (read at `fbbfb25` for one number: under up to
-  426 px, beside from 427 px, a few pixels either way with the letters' widths; the button 137 px
-  wide). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px `border-input` edge, `brand-primary`
-  words at label size, semibold, 44 px high at least, `surface-soft` under the pointer, and the
+  both and under it, at its start, where not. A random number's letters move where that is (read
+  at `4e3958e`, the button 137 px wide: eight J's, 128 px at H3 size, fit beside from 350 px, eight
+  W's, 248 px, from 470 px), so the button is under the number at 320 px for every number, under it
+  at 375 px for all but the narrowest, and beside it from 470 px for every number. It is the
+  outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px `border-input` edge, `brand-primary` words at
+  label size, semibold, 44 px high at least, `surface-soft` under the pointer, and the
   page's focus ring. A press, by pointer, Enter or Space, puts exactly the Reference number on the
   clipboard; the label becomes "คัดลอกแล้ว" with the 16 px `check` in place of `copy` until the
   next press, and a visually hidden status (`role="status"`) says "คัดลอกเลขอ้างอิงแล้ว". Where the

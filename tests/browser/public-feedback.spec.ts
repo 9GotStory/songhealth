@@ -854,7 +854,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	expect(seen, "the refused states").toEqual(expected);
 });
 
-test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill, 1 วันทำการ joined, and กลับหน้าติดต่อเรา to /contact; the copy button beside the number where the line holds both and under it at 375 and 320 px; no form, no pill on the field", async ({
+test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill, 1 วันทำการ joined, and กลับหน้าติดต่อเรา to /contact; the copy button beside the number where the line holds both and under it where not, at 320 px for every number; no form, no pill on the field", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -924,19 +924,31 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		});
 		const box = await boxOf(number, `the Reference number at ${width} px`);
 		// Beside: the button starts on the number's line, 12 px after it; under: 12 px below it, at
-		// its start (Product Owner, #515 comment 7577911855, item 4).
+		// its start. It is beside where the card's line holds the number, the 12 px and the button,
+		// and under where not (Product Owner, #515 comment 7577911855, item 4): a random number's
+		// letters move that width, so at 375 px the narrowest numbers fit (eight J's from 350 px).
+		const room = await parts.sent.evaluate((card) => {
+			const style = getComputedStyle(card);
+			return (
+				card.clientWidth -
+				Number.parseFloat(style.paddingLeft) -
+				Number.parseFloat(style.paddingRight)
+			);
+		});
 		const copy = (
 			await parts.sent.getByRole("button", { name: "คัดลอก", exact: true }).evaluateAll((buttons) =>
 				buttons.map((button) => {
-					const { x, y } = button.getBoundingClientRect();
-					return { x, y };
+					const { x, y, width } = button.getBoundingClientRect();
+					return { x, y, width };
 				}),
 			)
-		).map(({ x, y }) =>
-			y < bottomOf(box)
-				? ["beside", Math.round(x - (box.x + box.width))]
-				: ["under", Math.round(y - bottomOf(box)), Math.round(x - box.x)],
-		);
+		).map(({ x, y, width: buttonWidth }) => ({
+			fits: box.width + 12 + buttonWidth <= room,
+			place:
+				y < bottomOf(box)
+					? ["beside", Math.round(x - (box.x + box.width))]
+					: ["under", Math.round(y - bottomOf(box)), Math.round(x - box.x)],
+		}));
 		sizes[width] = {
 			size: style.size,
 			lines,
@@ -948,12 +960,17 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		};
 	}
 	seen.sizes = sizes;
+	const under = { fits: false, place: ["under", 12, 0] };
+	const beside = { fits: true, place: ["beside", 12] };
+	// At 375 px only the narrowest numbers fit beside; every number fits at 639 px and up, none at
+	// 320.
+	const at375 = (sizes[375] as { copy: { fits: boolean }[] }).copy[0]?.fits ? beside : under;
 	expected.sizes = {
-		320: { size: 24, lines: 1, copy: [["under", 12, 0]], edge: 64 },
-		375: { size: 24, lines: 1, copy: [["under", 12, 0]], edge: 64 },
-		639: { size: 24, lines: 1, copy: [["beside", 12]], edge: 64 },
-		640: { size: 34, lines: 1, copy: [["beside", 12]], edge: 88 },
-		1440: { size: 34, lines: 1, copy: [["beside", 12]], edge: 88 },
+		320: { size: 24, lines: 1, copy: [under], edge: 64 },
+		375: { size: 24, lines: 1, copy: [at375], edge: 64 },
+		639: { size: 24, lines: 1, copy: [beside], edge: 64 },
+		640: { size: 34, lines: 1, copy: [beside], edge: 88 },
+		1440: { size: 34, lines: 1, copy: [beside], edge: 88 },
 	};
 	expect(seen, "the sent state").toEqual(expected);
 });
