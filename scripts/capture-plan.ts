@@ -9,6 +9,43 @@ const WIDTHS = [
 	{ name: "320", viewport: { width: 320, height: 640 } },
 ];
 
+/**
+ * A form to fill and send before a capture: each field's selector and value, the radio to check by
+ * its name, and the submit button's name. A state only a POST reaches is captured this way, on the
+ * runtime's origin, so the page loads its web font, which a saved page opened from file:// does
+ * not (#513 retro).
+ */
+export type FormFilling = {
+	radio?: string;
+	fields: [selector: string, value: string][];
+	submit: string;
+};
+
+/**
+ * The fillings a target names after its path with "~name". The Feedback page's complete form
+ * answers the sent state on the development runtime and the failed one on a server with no
+ * Feedback transport, such as scripts/production-image-check.sh's.
+ */
+export const FORM_FILLINGS: Record<string, FormFilling> = {
+	"feedback-refused": {
+		fields: [
+			["#feedback-details", "   "],
+			["#feedback-email", "ไม่ใช่อีเมล"],
+		],
+		submit: "ส่งเรื่อง",
+	},
+	"feedback-complete": {
+		radio: "เสนอแนะ",
+		fields: [
+			["#feedback-details", "[ตัวอย่าง] ข้อความทดสอบสำหรับภาพหลักฐาน"],
+			["#feedback-name", "ผู้ทดสอบ ตัวอย่าง"],
+			["#feedback-telephone", "080-000-0000"],
+			["#feedback-email", "tester@example.invalid"],
+		],
+		submit: "ส่งเรื่อง",
+	},
+};
+
 /** A file-name stem for a path: "/" is "home", "/news/x" is "news-x". Thai letters stay. */
 function stem(path: string): string {
 	const trimmed = path.replace(/^\/+|\/+$/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-");
@@ -18,7 +55,7 @@ function stem(path: string): string {
 /**
  * A target as its file-name base, its path, the one width and element it names, if any, and the
  * text of what to click first, if any: "name=/path" names it, a bare "/path" names itself,
- * "@width>selector" follows the path, and "!text" ends the target.
+ * "~filling" follows the path, then "@width>selector", and "!text" ends the target.
  */
 function parseTarget(target: string) {
 	const split = target.startsWith("/") ? -1 : target.indexOf("=");
@@ -27,8 +64,16 @@ function parseTarget(target: string) {
 	const bang = unnamed.indexOf("!");
 	const rest = bang === -1 ? unnamed : unnamed.slice(0, bang);
 	const one = /^(?<path>.*?)@(?<width>\d+)(?:>(?<selector>.+))?$/.exec(rest)?.groups;
-	const path = one?.path ?? rest;
+	const [path = "", filling] = (one?.path ?? rest).split("~", 2);
+	const form = filling === undefined ? undefined : FORM_FILLINGS[filling];
+	if (filling !== undefined && form === undefined) {
+		throw new Error(
+			`capture-plan: no form filling named ${filling}; there are ${Object.keys(FORM_FILLINGS).join(", ")}`,
+		);
+	}
 	return {
+		filled: filling === undefined ? "" : `~${filling}`,
+		form,
 		base: name ?? (one ? `${stem(path)}-${one.width}` : stem(path)),
 		path,
 		width: one === undefined ? undefined : Number(one.width),
@@ -46,6 +91,8 @@ export type Shot = Written & {
 	viewport: { width: number; height: number };
 	selector?: string | undefined;
 	click?: string | undefined;
+	/** The form to fill and send before the capture. */
+	form?: FormFilling | undefined;
 	/** The same page with the menu open, at the first target's mobile widths. */
 	menu?: Written | undefined;
 };
@@ -57,30 +104,33 @@ export type Shot = Written & {
  * the mobile widths, also takes `menu`, the same page with the menu open.
  */
 export function planShots(targets: string[]): Shot[] {
-	return targets.map(parseTarget).flatMap(({ base, path, width, selector, click }, index) => {
-		const clicked = click === undefined ? "" : `!${click}`;
-		if (width !== undefined) {
-			const closeUp = selector === undefined ? "" : `>${selector}`;
-			return [
-				{
-					file: `${base}.png`,
-					target: `${path}@${width}${closeUp}${clicked}`,
-					path,
-					viewport: { width, height: 900 },
-					selector,
-					click,
-				},
-			];
-		}
-		return WIDTHS.map(({ name, viewport }): Shot => {
-			const target = `${path}@${viewport.width}${clicked}`;
-			const menu =
-				index === 0 && name !== "desktop"
-					? { file: `${base}-${name}-menu.png`, target: `${target} menu open` }
-					: undefined;
-			return { file: `${base}-${name}.png`, target, path, viewport, click, menu };
+	return targets
+		.map(parseTarget)
+		.flatMap(({ base, path, width, selector, click, filled, form }, index) => {
+			const clicked = click === undefined ? "" : `!${click}`;
+			if (width !== undefined) {
+				const closeUp = selector === undefined ? "" : `>${selector}`;
+				return [
+					{
+						file: `${base}.png`,
+						target: `${path}${filled}@${width}${closeUp}${clicked}`,
+						path,
+						viewport: { width, height: 900 },
+						selector,
+						click,
+						form,
+					},
+				];
+			}
+			return WIDTHS.map(({ name, viewport }): Shot => {
+				const target = `${path}${filled}@${viewport.width}${clicked}`;
+				const menu =
+					index === 0 && name !== "desktop"
+						? { file: `${base}-${name}-menu.png`, target: `${target} menu open` }
+						: undefined;
+				return { file: `${base}-${name}.png`, target, path, viewport, click, form, menu };
+			});
 		});
-	});
 }
 
 /**
