@@ -3,6 +3,14 @@
 // when it does not repeat, and what the weekly health report says. Nothing here runs a command or
 // touches a file, so node:test covers it (tests/node/watch.test.ts).
 //
+// Each check is one of two kinds, and a new one names its kind before it is built (#516 retro):
+// - a state (most checks): announced once when it starts failing, silent while it stays so, "ok
+//   again" when it passes (`changes`); a refused message finds it failing again at the next check;
+// - an event (`Finding.event`, "the Feedback form"): announced at every check that finds it, never
+//   "ok again", since a quiet check does not show it is mended; a refused message's lines stay in
+//   the state (`WatchState.feedback`) until a message carrying them is accepted, because no later
+//   check finds them again (Product Owner, #516 comment 7586818832).
+//
 // Decisions: spec #450 "Monitoring and alerts"; the host contract's §3, §4 and §5
 // (docs/operations/production-host-contract.md); the notes on #462 from #452, #456, #459 and #460;
 // the Product Owner's answers before the build (#462 comment 7221708960).
