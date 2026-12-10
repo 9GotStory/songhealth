@@ -984,11 +984,10 @@ The manifest records the runtime, the image `songhealth-app.container` pins, the
 `pg_dump`, server and EmDash versions, both archives' sizes and SHA-256, every table's row count
 and the SHA-256 of its rows in primary-key order, EmDash's applied migrations, and every media
 file's path, size and SHA-256. It prints the totals and the three files' SHA-256 for the
-Operator's record. A set on the host dies with the host, and none leaves it before the
-data-governance approval exists (§7.9 "Off the host"). Besides such a set, the nightly run takes
+Operator's record. A set on the host dies with the host. Besides such a set, the nightly run takes
 one every night, keeps seven on the host and leaves them to the host's backup, which takes them off
-it once that approval exists (§7.9; `production-host-contract.md` item 3); a set taken by hand
-stays outside that folder.
+it since the data-governance approval (§7.9 "Off the host"; `production-host-contract.md` item 3);
+a set taken by hand stays outside that folder, and so on the host only.
 
 The database's name and its administrator's come from the database container's own
 `POSTGRES_DB` and `POSTGRES_USER` (`songhealth-db.env`), and the application role from the
@@ -1396,8 +1395,12 @@ never passes it.
 
 **Off the host.** No production set leaves the host before the data-governance approval exists:
 the office's rules for keeping a set, which holds staff email addresses and passkey records, off
-the host, even encrypted (spec #450, contract item 3). That approval is also a dependency of T028
-on the Production host, which restores from the off-site copy.
+the host, even encrypted (spec #450, contract item 3). The Product Owner recorded it on 2026-12-09
+(#450 comment 7550347033), and the host's backup has taken the folder of finished sets since that
+day (#468). Its own timer runs at 04:15 Asia/Bangkok, after the night's set, so a set is off the
+host about 1 h 15 min after it is taken. It keeps 30 daily and 12 monthly sets off the host, which
+the Product Owner kept with the measured figures (#468 comment 7589583537). The approval is also a
+dependency of T028 on the Production host, which restores from the off-site copy.
 
 **On the rehearsal machine** (#460), the host's side is the stand-in's
 (`scripts/rehearsal/stand-in.sh`): `alert` relays each message to a mail sink on the machine
@@ -1412,6 +1415,12 @@ whole runs: by hand 53.7 s, by the unit 44.0 s, and started by the timer with no
 about 15 s, the check about 4 s, and the start about 23–34 s, most of the downtime. Each set held
 about 1,005,672,750 bytes: a `database.dump` of 389,568 bytes and a `media.tar` of 1,005,230,080.
 Seven such sets keep about 7 GB in `~/recovery-sets`.
+
+**Measured on the Production host** (#468, record
+[`docs/evidence/468-nightly-production.md`](../evidence/468-nightly-production.md)): the five nights
+the timer started after the WordPress import, 2026-12-06 to 2026-12-10, kept sets of 677,959,794
+to 685,112,451 bytes and stopped the application for 53.8 to 80.1 s. Seven such sets hold 3.9 GB
+in `~/recovery-sets`. The host's backup took a night's set off the host in about 65 s.
 
 ### 7.10 The recovery drill (T028) and the restore rehearsal every six months
 
@@ -1435,8 +1444,8 @@ which writes no T028 evidence.
    run refuses while the application is stopped and reports the night as refused (§7.9).
 3. The runtime-secret recovery copy is available (`runtime-secret-recovery.md` §8.1, stage A), and
    the host's backup can take a set off the host on demand and bring it back (contract item 3). On
-   the Production host both the backup and T028 wait for the data-governance approval (§7.9 "Off
-   the host").
+   the Production host both rest on the data-governance approval, recorded on 2026-12-09 (§7.9
+   "Off the host").
 4. The checkout of §7.9 step 1 is at the Release record's `deploymentConfigCommit`: the drill runs
    its `scripts/recovery-set.ts` and `scripts/host/provision-stores.sh`.
 

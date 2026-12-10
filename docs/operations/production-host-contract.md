@@ -124,8 +124,9 @@ Each item gives:
   to the second (`2026-11-27T200000Z`), holding `database.dump`, `media.tar` and `manifest.json`
   and nothing else (`production-foundation.md` §7.6). The central backup takes each complete set
   from that folder, encrypts it and keeps it off the host. How long it keeps them is the central
-  backup's own setting, which the host sets and Songhealth does not: 30 daily and 12 monthly to
-  start (spec #450, "Recovery Sets, every night"). It writes its status to a file the account can
+  backup's own setting, which the host sets and Songhealth does not: 30 daily and 12 monthly (spec
+  #450, "Recovery Sets, every night"), kept by the Product Owner with the measured figures (#468
+  comment 7589583537). It writes its status to a file the account can
   read, at a path the host names: a JSON object with the time of its last run (`"time"`, UTC), its
   result (`"result"`, `"ok"` or `"failed"`) and the name of the newest set it holds off the host
   (`"newestSet"`). Bringing a set back from off the host places its three files in a folder the
@@ -142,7 +143,9 @@ Each item gives:
   approval each time. **No production set leaves the host before the data-governance approval**
   exists: the office's rules for keeping a set, which holds staff email addresses and passkey
   records, in the off-site store, even encrypted (spec #450, "Open questions"). Until then the
-  central backup is not pointed at the Production host's folder.
+  central backup is not pointed at the Production host's folder. The Product Owner recorded the
+  approval on 2026-12-09 (#450 comment 7550347033), and the central backup has taken the folder
+  since that day (#468).
 - **Status:** the status file. Songhealth's watch reads it and reports a run that failed, and a
   newest set off the host older than the night's (§4).
 - **On failure:** a failed upload leaves the sets on the host as they are, and the status says
