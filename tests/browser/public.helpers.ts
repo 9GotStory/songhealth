@@ -4655,3 +4655,17 @@ export class LeadingEntries {
 		expect(refused, "every leading entry unpublished").toEqual([]);
 	}
 }
+
+/**
+ * Fill the Feedback page's form with a valid Feedback of its second type, ready to send: the
+ * Feedback suite sends it, and the shell suite reads the scripts of the page its post answers with
+ * (Feature 018 #513, #515).
+ */
+export async function fillValidFeedback(
+	page: Page,
+	details = "รายละเอียดสังเคราะห์ของเรื่องที่แจ้ง",
+): Promise<void> {
+	await page.locator("label:has(> input[type=radio])").nth(1).click();
+	await page.getByRole("textbox", { name: /^รายละเอียด/ }).fill(details);
+	await page.getByRole("textbox", { name: /^เบอร์โทรศัพท์/ }).fill("000 000 0000");
+}

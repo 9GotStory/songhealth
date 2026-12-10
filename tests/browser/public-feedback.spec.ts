@@ -42,6 +42,7 @@ import {
 	expectStacked,
 	expectVisibleFocusOnEveryStop,
 	fieldEdge,
+	fillValidFeedback,
 	fieldParts,
 	itemsPerRow,
 	pillStyle,
@@ -150,12 +151,9 @@ const sizeOf = (part: Locator) =>
 	});
 
 /** Fill the form with a valid Feedback of the second type and send it. */
-async function sendValid(page: Page, details = "รายละเอียดสังเคราะห์ของเรื่องที่แจ้ง") {
-	const parts = feedbackParts(page);
-	await parts.tiles.nth(1).click();
-	await parts.details.fill(details);
-	await parts.telephone.fill("000 000 0000");
-	await parts.submit.click();
+async function sendValid(page: Page, details?: string) {
+	await fillValidFeedback(page, details);
+	await feedbackParts(page).submit.click();
 	await page.waitForLoadState("load");
 }
 
@@ -854,7 +852,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	expect(seen, "the refused states").toEqual(expected);
 });
 
-test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill, 1 วันทำการ joined, and กลับหน้าติดต่อเรา to /contact; no copy button, no form, no pill on the field", async ({
+test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill, 1 วันทำการ joined, and กลับหน้าติดต่อเรา to /contact; the copy button beside the number where the line holds both and under it where not, at 320 px for every number; no form, no pill on the field", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -885,7 +883,7 @@ test("a sent Feedback answers with its Reference number in a card over the field
 				pill.textContent?.trim().endsWith("1\u00a0วันทำการ"),
 			]),
 		back: [await back.getAttribute("href"), await sizeOf(back.locator("svg.lucide-arrow-right"))],
-		copy: await page.getByRole("button", { name: /คัดลอก/ }).count(),
+		copy: await parts.sent.getByRole("button", { name: "คัดลอก", exact: true }).count(),
 		form: await parts.card.count(),
 		fieldPill: await parts.pill.count(),
 		other: await parts.other.count(),
@@ -902,7 +900,7 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		keep: 1,
 		pill: [soft, true],
 		back: ["/contact", [16, 16]],
-		copy: 0,
+		copy: 1,
 		form: 0,
 		fieldPill: 0,
 		other: 0,
@@ -922,9 +920,37 @@ test("a sent Feedback answers with its Reference number in a card over the field
 			range.selectNodeContents(element);
 			return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
 		});
+		const box = await boxOf(number, `the Reference number at ${width} px`);
+		// Beside: the button starts on the number's line, 12 px after it; under: 12 px below it, at
+		// its start. It is beside where the card's line holds the number, the 12 px and the button,
+		// and under where not (Product Owner, #515 comment 7577911855, item 4): a random number's
+		// letters move that width, so at 375 px the narrowest numbers fit (DESIGN.md §9.12).
+		const room = await parts.sent.evaluate((card) => {
+			const style = getComputedStyle(card);
+			return (
+				card.clientWidth -
+				Number.parseFloat(style.paddingLeft) -
+				Number.parseFloat(style.paddingRight)
+			);
+		});
+		const copy = (
+			await parts.sent.getByRole("button", { name: "คัดลอก", exact: true }).evaluateAll((buttons) =>
+				buttons.map((button) => {
+					const { x, y, width } = button.getBoundingClientRect();
+					return { x, y, width };
+				}),
+			)
+		).map(({ x, y, width: buttonWidth }) => ({
+			fits: box.width + 12 + buttonWidth <= room,
+			place:
+				y < bottomOf(box)
+					? ["beside", Math.round(x - (box.x + box.width))]
+					: ["under", Math.round(y - bottomOf(box)), Math.round(x - box.x)],
+		}));
 		sizes[width] = {
 			size: style.size,
 			lines,
+			copy,
 			edge: Math.round(
 				(await fieldEdge(parts.field, `at ${width} px`)) -
 					(await boxOf(parts.sent, `the sent card at ${width} px`)).y,
@@ -932,14 +958,292 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		};
 	}
 	seen.sizes = sizes;
+	// The fit with the narrowest and the widest letters of the number's alphabet in its place,
+	// eight J's and eight W's: under at 320 px for both, beside at 639 px for both, and at 375 px
+	// the two sides of the edge, J's beside and W's under.
+	const placeOf = async (letter: string) => {
+		const numberBox = await number.evaluate(
+			(element, text) => {
+				element.textContent = text;
+				const { x, y, width, height } = element.getBoundingClientRect();
+				return { x, y, width, height };
+			},
+			`SH-${letter.repeat(4)}-${letter.repeat(4)}`,
+		);
+		return parts.sent
+			.locator("button")
+			.evaluateAll(
+				(buttons, box) =>
+					buttons.map((button) =>
+						button.getBoundingClientRect().top < box.y + box.height ? "beside" : "under",
+					),
+				numberBox,
+			);
+	};
+	const letters: Record<number, unknown> = {};
+	for (const width of [320, 375, 639]) {
+		await page.setViewportSize({ width, height: 900 });
+		letters[width] = { J: await placeOf("J"), W: await placeOf("W") };
+	}
+	seen.letters = letters;
+	expected.letters = {
+		320: { J: ["under"], W: ["under"] },
+		375: { J: ["beside"], W: ["under"] },
+		639: { J: ["beside"], W: ["beside"] },
+	};
+	const under = { fits: false, place: ["under", 12, 0] };
+	const beside = { fits: true, place: ["beside", 12] };
+	// At 375 px only the narrowest numbers fit beside; every number fits at 639 px and up, none at
+	// 320.
+	const at375 = (sizes[375] as { copy: { fits: boolean }[] }).copy[0]?.fits ? beside : under;
 	expected.sizes = {
-		320: { size: 24, lines: 1, edge: 64 },
-		375: { size: 24, lines: 1, edge: 64 },
-		639: { size: 24, lines: 1, edge: 64 },
-		640: { size: 34, lines: 1, edge: 88 },
-		1440: { size: 34, lines: 1, edge: 88 },
+		320: { size: 24, lines: 1, copy: [under], edge: 64 },
+		375: { size: 24, lines: 1, copy: [at375], edge: 64 },
+		639: { size: 24, lines: 1, copy: [beside], edge: 64 },
+		640: { size: 34, lines: 1, copy: [beside], edge: 88 },
+		1440: { size: 34, lines: 1, copy: [beside], edge: 88 },
 	};
 	expect(seen, "the sent state").toEqual(expected);
+});
+
+/**
+ * The copy button's label and what it announces in each answer (Product Owner, #515 comment
+ * 7577911855).
+ */
+const COPY = {
+	copied: { label: "คัดลอกแล้ว", status: "คัดลอกเลขอ้างอิงแล้ว" },
+	failed: { label: "คัดลอกไม่ได้", status: "คัดลอกไม่ได้ เลือกเลขอ้างอิงไว้ให้คัดลอกเองแล้ว" },
+} as const;
+
+test.describe("the copy button", () => {
+	test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+	/** Each button's width, rounded. */
+	const widthsOf = (button: Locator) =>
+		button.evaluateAll((elements) =>
+			elements.map((element) => Math.round(element.getBoundingClientRect().width)),
+		);
+
+	/** A press or a move the red run's old page has no button for gives up quietly. */
+	const quietly = (action: Promise<unknown>) => action.catch(() => undefined);
+	const SHORT = { timeout: 5_000 };
+
+	/** Send a valid Feedback and return the sent state's number, copy button and status. */
+	async function sentWithCopy(page: Page) {
+		await page.goto(PATH);
+		await sendValid(page);
+		const { sent } = feedbackParts(page);
+		const button = sent.locator("button");
+		const number = sent.getByText(REFERENCE_NUMBER);
+		/** The labels the button answers to by its accessible name. */
+		const named = async () =>
+			Object.fromEntries(
+				await Promise.all(
+					["คัดลอก", COPY.copied.label, COPY.failed.label].map(
+						async (name) =>
+							[name, await sent.getByRole("button", { name, exact: true }).count()] as const,
+					),
+				),
+			);
+		/** What the button shows and says, what the status says, the clipboard and the selection. */
+		const read = async () => ({
+			named: await named(),
+			words: await button.evaluateAll((elements) =>
+				elements.flatMap((element) =>
+					[...element.querySelectorAll("span")]
+						.filter((span) => span.children.length === 0)
+						.filter((span) => getComputedStyle(span).visibility === "visible")
+						.map((span) => span.textContent?.trim()),
+				),
+			),
+			icons: await button.evaluateAll((elements) =>
+				elements.flatMap((element) =>
+					[...element.querySelectorAll("svg")]
+						.filter((svg) => getComputedStyle(svg).visibility === "visible")
+						.map((svg) => [
+							[...svg.classList].find((name) => /^lucide-(?!icon$)/.test(name)),
+							Math.round(svg.getBoundingClientRect().width),
+						]),
+				),
+			),
+			width: await widthsOf(button),
+			status: await sent
+				.getByRole("status")
+				.evaluateAll((elements) => elements.map((element) => element.textContent?.trim())),
+			clipboard: await page.evaluate(() => navigator.clipboard.readText()),
+			selection: await page.evaluate(() => getSelection()?.toString().trim() ?? ""),
+		});
+		/** The press's answer is written once the clipboard answers: wait for the status's words. */
+		const settled = () => quietly(expect(sent.getByRole("status")).toHaveText(/\S/, SHORT));
+		return { sent, button, number, read, settled };
+	}
+
+	test("it is the outlined pill of กลับหน้าติดต่อเรา: white, a border-input edge, brand-primary words, semibold, 44 px high at least, surface-soft under the pointer, the 20 px copy before คัดลอก; the keyboard's focus rings it", async ({
+		page,
+	}) => {
+		const { sent, button } = await sentWithCopy(page);
+		const back = sent.getByRole("link", { name: "กลับหน้าติดต่อเรา" });
+		const [white, soft, primary, input] = await Promise.all(
+			["surface-base", "surface-soft", "brand-primary", "border-input"].map((name) =>
+				tokenColor(page, name),
+			),
+		);
+		const looks = (part: Locator) =>
+			part.evaluateAll((elements) =>
+				elements.map((element) => {
+					const style = getComputedStyle(element);
+					return {
+						fill: style.backgroundColor,
+						edge: [style.borderTopWidth, style.borderTopColor],
+						words: [style.color, style.fontWeight, style.fontSize],
+						radius: style.borderTopLeftRadius,
+						tall: element.getBoundingClientRect().height >= 44,
+					};
+				}),
+			);
+		const [backLook] = await looks(back);
+		const seen: Record<string, unknown> = {};
+		const expected: Record<string, unknown> = {};
+		seen.look = await looks(button);
+		expected.look = [
+			{
+				fill: white,
+				edge: ["1px", input],
+				words: [primary, "600", backLook?.words[2]],
+				radius: "999px",
+				tall: true,
+			},
+		];
+		// The back link beside it in the card has the same look (Product Owner, #515 comment
+		// 7577911855, item 3).
+		seen.back = [backLook];
+		expected.back = expected.look;
+		// What shows: the label's icon and words, the hidden labels left out.
+		seen.parts = await button.evaluateAll((elements) =>
+			elements.flatMap((element) =>
+				[...element.querySelectorAll("svg, span:not(:has(*))")]
+					.filter((part) => getComputedStyle(part).visibility === "visible")
+					.map((part) =>
+						part.tagName === "svg"
+							? `svg ${Math.round(part.getBoundingClientRect().width)}`
+							: part.textContent?.trim(),
+					),
+			),
+		);
+		expected.parts = ["svg 20", "คัดลอก"];
+		await quietly(button.hover(SHORT));
+		seen.hover = (await looks(button)).map((look) => look.fill);
+		expected.hover = [soft];
+		await page.mouse.move(0, 0);
+		// The keyboard reaches the button from the back link after it (a click in the card focuses
+		// `main`, the skip link's target, so Tab would start from the page's top).
+		await back.focus();
+		await page.keyboard.press("Shift+Tab");
+		seen.ring = await button.evaluateAll((elements) =>
+			elements.map((element) => {
+				const style = getComputedStyle(element);
+				return [
+					element === document.activeElement,
+					style.outlineStyle,
+					style.outlineWidth,
+					style.outlineColor,
+					style.outlineOffset,
+				];
+			}),
+		);
+		expected.ring = [[true, "solid", "3px", primary, "2px"]];
+		expect(seen, "the copy button's look").toEqual(expected);
+	});
+
+	test("a press by pointer, Enter or Space puts exactly the Reference number on the clipboard, says คัดลอกแล้ว with the 20 px check until the next press, and announces คัดลอกเลขอ้างอิงแล้ว; the button keeps its width", async ({
+		page,
+	}) => {
+		// The page's clock, so a minute passes after a press without waiting for it.
+		await page.clock.install();
+		const seen: Record<string, unknown> = {};
+		const expected: Record<string, unknown> = {};
+		// Each press starts from a sent state of its own, so a key that did nothing cannot pass on
+		// the state the one before it left.
+		for (const press of ["pointer", "Enter", "Space"]) {
+			const { button, number, read, settled } = await sentWithCopy(page);
+			const reference = (await number.textContent())?.trim();
+			const copied = {
+				named: { คัดลอก: 0, [COPY.copied.label]: 1, [COPY.failed.label]: 0 },
+				words: [COPY.copied.label],
+				icons: [["lucide-check", 20]],
+				width: await widthsOf(button),
+				status: [COPY.copied.status],
+				clipboard: reference,
+				selection: "",
+			};
+			await page.evaluate(() => navigator.clipboard.writeText(""));
+			seen[`${press} resting`] = await read();
+			expected[`${press} resting`] = {
+				...copied,
+				named: { คัดลอก: 1, [COPY.copied.label]: 0, [COPY.failed.label]: 0 },
+				words: ["คัดลอก"],
+				icons: [["lucide-copy", 20]],
+				status: [""],
+				clipboard: "",
+			};
+			if (press === "pointer") await quietly(button.click(SHORT));
+			else {
+				await quietly(button.focus(SHORT));
+				await page.keyboard.press(press);
+			}
+			await settled();
+			seen[press] = await read();
+			expected[press] = copied;
+			// Until the next press: a minute later nothing has changed by itself (Product Owner, #515
+			// comment 7577911855, item 1).
+			await page.clock.runFor(60_000);
+			seen[`${press} a minute later`] = await read();
+			expected[`${press} a minute later`] = copied;
+		}
+		expect(seen, "the copy button pressed").toEqual(expected);
+	});
+
+	test("when the browser refuses the copy, the button says คัดลอกไม่ได้, the Reference number is selected for a copy by hand and the status says so; a browser without the Clipboard API shows no button", async ({
+		page,
+	}) => {
+		await page.addInitScript(() => {
+			Clipboard.prototype.writeText = () =>
+				Promise.reject(new DOMException("Write permission denied.", "NotAllowedError"));
+		});
+		const { button, number, read, settled } = await sentWithCopy(page);
+		const reference = (await number.textContent())?.trim();
+		const width = await widthsOf(button);
+		await page.evaluate(() => getSelection()?.removeAllRanges());
+		await quietly(button.click(SHORT));
+		await settled();
+		const seen: Record<string, unknown> = { refused: await read() };
+		const expected: Record<string, unknown> = {
+			refused: {
+				named: { คัดลอก: 0, [COPY.copied.label]: 0, [COPY.failed.label]: 1 },
+				words: [COPY.failed.label],
+				icons: [["lucide-copy", 20]],
+				width,
+				status: [COPY.failed.status],
+				// The refused write leaves the clipboard as it was.
+				clipboard: expect.any(String),
+				selection: reference,
+			},
+		};
+
+		const without = await page.context().newPage();
+		await without.addInitScript(() => {
+			Object.defineProperty(Navigator.prototype, "clipboard", { get: () => undefined });
+		});
+		await without.goto(PATH);
+		await sendValid(without);
+		const sent = feedbackParts(without).sent;
+		seen.withoutApi = {
+			number: await sent.getByText(REFERENCE_NUMBER).count(),
+			button: await sent.getByRole("button").count(),
+		};
+		expected.withoutApi = { number: 1, button: 0 };
+		expect(seen, "the copy refused").toEqual(expected);
+	});
 });
 
 test("/contact/feedback moves only when motion is allowed: the heading block and then the lead rise in while the breadcrumb, the handling pill, the card and ติดต่อทางอื่น show at once; with reduced motion preferred, and on paper, nothing moves", async ({
@@ -1067,7 +1371,7 @@ test("a post from another site, or with no Origin, answers the failed state with
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("the page shows whole, a tile is chosen, and a Feedback is sent to its Reference number, on one line at 320 px", async ({
+	test("the page shows whole, a tile is chosen, and a Feedback is sent to its Reference number, on one line at 320 px, as selectable text with no copy button", async ({
 		page,
 	}) => {
 		await withOfficeContact(admin, syntheticOfficeContact(), {}, async () => {
@@ -1091,6 +1395,23 @@ test.describe("without JavaScript", () => {
 				(await textStyle(number)).size * 2,
 			);
 			expect(new URL(page.url()).pathname).toBe(PATH);
+			// A progressive enhancement: without the script the button stays out of sight and out of
+			// the accessibility tree, and the number is text a person selects (#515).
+			await number.click({ clickCount: 3 });
+			const seen = {
+				buttons: await parts.sent.getByRole("button").count(),
+				hidden: await parts.sent
+					.locator("button")
+					.evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).display)),
+				userSelect: await number.evaluate((element) => getComputedStyle(element).userSelect),
+				selection: await page.evaluate(() => getSelection()?.toString().trim()),
+			};
+			expect(seen, "the sent state without JavaScript").toEqual({
+				buttons: 0,
+				hidden: ["none"],
+				userSelect: "auto",
+				selection: (await number.textContent())?.trim(),
+			});
 		});
 	});
 });
