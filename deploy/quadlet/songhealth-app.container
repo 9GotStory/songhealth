@@ -16,7 +16,8 @@
 #   FEEDBACK_MAIL_TO in songhealth-app.env, and the Podman secret songhealth-feedback-smtp-url,
 #   given as the environment variable FEEDBACK_SMTP_URL (type=env), which leaves the startup payload
 #   the T016 harness holds byte for byte unchanged; `podman inspect` shows its name, not its value
-#   (Podman 6.2.1, Product Owner, #516 comment 7584670357, item 2). FEEDBACK_TRANSPORT is smtp
+#   (Podman 6.2.1, #516 comment 7586703790 probe 1; Product Owner, #516 comment 7584670357,
+#   item 2). FEEDBACK_TRANSPORT is smtp
 #   here, and FEEDBACK_HOURLY_CAP stays unset: 20 an hour (.env.example).
 # - the marker .songhealth-media-store at the root of the media volume, which the Operator creates
 #   once when provisioning the store. Podman creates a missing named volume empty (the

@@ -135,7 +135,8 @@ provider's account), so `root-setup.sh` does not generate it: `feedback-setup.sh
 writes it to the recovery copy as `5-songhealth-feedback-smtp-url` before it creates the secret.
 And, given as an environment variable, it **is** in the container's environment: an environment
 listing inside the container (`podman exec … env`) shows it, while `podman inspect` shows only
-the secret's name (Podman 6.2.1; the Production host's 5.7.0 is read in #516's host part). That
+the secret's name (Podman 6.2.1, #516 comment 7586703790 probe 1; the Production host's 5.7.0 is
+read in #516's host part). That
 listing is the Deployment account's alone, which can already read every secret with
 `podman secret inspect --showsecret`; treat its output as secret-bearing, as §4.3 of
 `production-foundation.md` treats `PGPASSWORD`.
@@ -251,7 +252,8 @@ values are never displayed.
 
    The Feedback form's staging file holds the connection string with no newline: Podman gives a
    `type=env` secret's bytes to the variable as they are, a trailing newline included (Podman
-   6.2.1, #516), so write it with `printf '%s'`, as `feedback-setup.sh` does.
+   6.2.1, #516 comment 7586703790 probe 2), so write it with `printf '%s'`, as
+   `feedback-setup.sh` does.
 
    Replaced secrets reach **newly created containers only** — an existing container keeps the old
    value until it is recreated (verified Podman behavior, Appendix B) — so step 5 is not
@@ -422,7 +424,7 @@ entry. For two entries the accepted production gates already do exactly that —
 the recovered credential and fail closed on a wrong one (§8.3.2). For the encryption key and the
 bootstrap credential the generic gates do **not** exercise the entry — presence is checked, the
 value is not — so §8.3.3 and §8.3.4 define entry-specific, secret-safe operator verification
-instead. No plugin, seeded encrypted setting, custom verifier, code change, or new committed
+instead; the Feedback form's connection string is read only when a Feedback is sent (§8.3.5). No plugin, seeded encrypted setting, custom verifier, code change, or new committed
 gate is added: the checks below are documented operator procedures using standard tools, with
 file paths (never values) in command arguments and no value in any output.
 
@@ -869,7 +871,7 @@ Nothing else. Values, access credentials, full connection URLs, raw `podman insp
 environment dumps, and shell traces are prohibited in evidence; only named fields, non-secret
 identity components, and pass/fail/pending results appear. Acceptable observables are the
 secret-scrubbed gate markers and redacted helper output of §8.3.1, the name-only secret listings
-of §8.2 (installation evidence), and the entry-specific operator checks of §8.3.3–§8.3.4.
+of §8.2 (installation evidence), and the entry-specific operator checks of §8.3.3–§8.3.5.
 
 This document ships the template with **every result `pending`** — it is documentation, not
 runtime evidence, and no result may be pre-filled or fabricated. The template is populated only
@@ -882,6 +884,7 @@ by the authorized recovery drill, whose evidence lands in the T028 deliverable
 | password in `EMDASH_MIGRATION_DATABASE_URL` — Podman secret `songhealth-migration-database-url` | *record at drill* | pending | pending | pending |
 | `EMDASH_ENCRYPTION_KEY` (applicable key list) — Podman secret `songhealth-encryption-key` | *record at drill* | pending | pending | pending |
 | bootstrap administrator credential — Podman secret `songhealth-db-password` | *record at drill* | pending | pending | pending |
+| `FEEDBACK_SMTP_URL` — Podman secret `songhealth-feedback-smtp-url` (from the first Release that carries Feature 018) | *record at drill* | pending | pending | pending |
 
 Recording rules: `pass` requires the cited stage's observable actually observed for that entry —
 and for the **usability** column, the entry-specific evidence defined in §8.3:
@@ -895,7 +898,10 @@ and for the **usability** column, the entry-specific evidence defined in §8.3:
   private-network probe of §8.3.4, **on both clean and already-initialized recovery targets**
   (after authorized provisioning/start of the target) — Phase A final-server identity evidence
   is provisioning evidence only and can never mark usability `pass`; neither can name-only
-  listing, container creation, database health, or application gate markers.
+  listing, container creation, database health, or application gate markers;
+- entry 5 (the Feedback form's SMTP connection string): admissible only with the Feedback of
+  §8.3.5 arrived in the complaints officer's mailbox with its Reference number — the application's
+  start and readiness never read it.
 
 `fail` records the named refusal, failed check, or missing dependency; an inconclusive probe
 result is recorded as such, not as `pass`. `pending` means not exercised under authorization —
