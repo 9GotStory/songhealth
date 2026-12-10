@@ -68,6 +68,7 @@ export const SITE_PAGES: ReadonlySet<string> = new Set([
 	"/activities",
 	"/announcements",
 	"/contact",
+	"/contact/feedback",
 	"/documents",
 	"/health",
 	"/health/content",

@@ -1,0 +1,258 @@
+---
+// The Feedback page's form, in one white card over the field's edge (Feature 018 #513; spec #512
+// "The page as built from variant A"; Product Owner, #513 comment 7557846433). It posts to the page
+// itself through the `feedback` Action (src/actions/index.ts), so it works without JavaScript, and
+// shows the values and refusals the Action gave back, or the failed send's alert first in the card.
+//
+// The card is /contact's details card: radius 24, the `deep` shadow, 20 px inside and 32 px from
+// `sm`, 48 rem wide at most. Its parts lie 32 px apart: the type picker; the corruption note; the
+// details; under a divider, ข้อมูลติดต่อกลับ with the three optional fields; under another, the
+// privacy notice and the button. The type picker is a fieldset of four radios whose tiles are their
+// labels, one column below `sm` and two from `sm`; each radio is a real input no one sees, laid
+// over its whole tile, so the tile takes the pointer, and draws the chosen state and the keyboard's
+// ring through `has-checked` and `has-focus-visible` without a script. The radio is hidden by
+// `appearance: none` with the preflight's transparent fill and no border, never by opacity, which
+// the pages' "shown whole" reading counts as held back; its own ring gives way to the tile's. The
+// browser checks nothing (`novalidate`): the server refuses, and a refused field takes
+// `aria-invalid`, its edge and its message in `status-error`, the message under it and linked by
+// `aria-describedby`. A refused or failed answer opens the card with an alert in one look, the
+// `status-error` edge on `status-error-soft`: "ส่งเรื่องไม่ได้" over the summary sentence, or
+// "ส่งเรื่องไม่สำเร็จ" over the failed send's sentence (Product Owner, #513 comment 7568283528,
+// item 1; spec #512).
+import CircleAlert from "@lucide/astro/icons/circle-alert";
+import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
+import Info from "@lucide/astro/icons/info";
+import Lightbulb from "@lucide/astro/icons/lightbulb";
+import Lock from "@lucide/astro/icons/lock";
+import MessageSquareWarning from "@lucide/astro/icons/message-square-warning";
+import Send from "@lucide/astro/icons/send";
+import ShieldAlert from "@lucide/astro/icons/shield-alert";
+import ThumbsUp from "@lucide/astro/icons/thumbs-up";
+import { actions } from "astro:actions";
+import { basicPagePath } from "../lib/basic-pages";
+import {
+	DETAILS_MAX_LENGTH,
+	FEEDBACK_TYPES,
+	type FeedbackRefusals,
+	type FeedbackValues,
+	type FailedSentence,
+} from "../lib/feedback";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	values: FeedbackValues;
+	refusals: FeedbackRefusals;
+	/** The failed send's sentence: the alert shows while it is given. */
+	failed?: FailedSentence;
+}
+
+const { values, refusals, failed } = Astro.props;
+const refused = Object.keys(refusals).length > 0;
+
+const ICONS = {
+	service: MessageSquareWarning,
+	corruption: ShieldAlert,
+	compliment: ThumbsUp,
+	suggestion: Lightbulb,
+} as const;
+
+/** A refused field's attributes: invalid, and described by its message after `describedBy`. */
+const refusedBy = (field: keyof FeedbackRefusals, describedBy: string[] = []) => {
+	const ids = [...describedBy, ...(refusals[field] ? [`feedback-${field}-error`] : [])];
+	return {
+		"aria-invalid": refusals[field] ? ("true" as const) : undefined,
+		"aria-describedby": ids.length > 0 ? ids.join(" ") : undefined,
+	};
+};
+
+const labelClass = "text-label font-semibold text-text-primary";
+const fieldClass =
+	"block min-h-13 w-full rounded-14 border-[1.5px] border-border-input bg-surface-base px-4 text-body text-text-primary aria-invalid:border-status-error";
+const refusalClass = "text-small text-status-error";
+const dividedClass = "flex flex-col border-t border-divider";
+
+const contactFields = [
+	{ name: "name", label: "ชื่อ–นามสกุล", type: "text", autocomplete: "name" },
+	{ name: "telephone", label: "เบอร์โทรศัพท์", type: "tel", autocomplete: "tel" },
+	{ name: "email", label: "อีเมล", type: "email", autocomplete: "email" },
+] as const;
+---
+
+<form
+	method="post"
+	action={actions.feedback}
+	novalidate
+	data-testid="feedback-card"
+	class="flex max-w-3xl flex-col gap-8 rounded-24 bg-surface-base p-5 text-text-primary shadow-deep sm:p-8"
+>
+	{(failed || refused) && (
+		<div
+			role="alert"
+			class="flex items-start gap-3 rounded-16 border-[1.5px] border-status-error bg-status-error-soft p-4"
+		>
+			<CircleAlert class="mt-0.5 shrink-0 text-status-error" size={20} />
+			<div class="flex min-w-0 flex-col gap-1">
+				<p class="font-semibold text-status-error">
+					{failed ? "ส่งเรื่องไม่สำเร็จ" : "ส่งเรื่องไม่ได้"}
+				</p>
+				<p class="text-small wrap-anywhere text-text-primary">
+					{failed ? failed.before : "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง"}
+					{failed && "telephone" in failed && (
+						<>
+							{failed.telephone.href ? (
+								<a
+									class="font-semibold text-brand-primary underline underline-offset-4"
+									href={failed.telephone.href}
+								>
+									{failed.telephone.text}
+								</a>
+							) : (
+								<span class="font-semibold">{failed.telephone.text}</span>
+							)}
+							{failed.after}
+						</>
+					)}
+				</p>
+			</div>
+		</div>
+	)}
+	<fieldset class="flex flex-col gap-3">
+		<legend class:list={[labelClass, "mb-3"]}>
+			ประเภทเรื่อง{" "}
+			<span aria-hidden="true" class="text-status-error">
+				*
+			</span>
+		</legend>
+		<div class="grid gap-3 sm:grid-cols-2">
+			{FEEDBACK_TYPES.map(({ value, label }) => {
+				const Icon = ICONS[value];
+				return (
+					<label class="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-16 border-[1.5px] border-border-default bg-surface-base p-4 hover:border-brand-primary has-checked:border-brand-primary has-aria-invalid:border-status-error has-checked:bg-surface-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-primary">
+						<input
+							type="radio"
+							name="type"
+							value={value}
+							checked={values.type === value}
+							required
+							class="peer absolute inset-0 size-full cursor-pointer appearance-none focus-visible:outline-none"
+							{...refusedBy("type")}
+						/>
+						<span
+							aria-hidden="true"
+							class="flex size-11 shrink-0 items-center justify-center rounded-14 bg-surface-soft text-brand-primary peer-checked:bg-brand-primary peer-checked:text-surface-base"
+						>
+							<Icon class="shrink-0" size={20} />
+						</span>
+						<span class="min-w-0 font-semibold text-text-primary">{label}</span>
+						<CircleCheckBig
+							class="ml-auto hidden shrink-0 text-brand-primary peer-checked:block"
+							size={20}
+						/>
+					</label>
+				);
+			})}
+		</div>
+		{refusals.type && (
+			<p id="feedback-type-error" data-refusal class={refusalClass}>
+				{refusals.type}
+			</p>
+		)}
+	</fieldset>
+	<div class="flex items-start gap-3 rounded-16 bg-surface-soft p-4 text-small text-text-secondary-on-soft">
+		<ShieldAlert class="mt-0.5 shrink-0 text-brand-primary" size={20} />
+		<p>
+			เรื่องทุจริต หากไม่สะดวกแจ้งผ่านสำนักงาน แจ้งได้ที่{" "}
+			<b class="font-semibold text-text-primary">สำนักงานสาธารณสุขจังหวัดแพร่</b> หรือ{" "}
+			<b class="font-semibold text-text-primary">
+				ศูนย์ดำรงธรรม โทร{" "}
+				<a class="text-brand-primary underline underline-offset-4" href="tel:1567">
+					1567
+				</a>
+			</b>
+		</p>
+	</div>
+	<div class="flex flex-col gap-2">
+		<label for="feedback-details" class={labelClass}>
+			รายละเอียด{" "}
+			<span aria-hidden="true" class="text-status-error">
+				*
+			</span>
+		</label>
+		{/* The HTML parser drops a textarea's first line break, so one leads the value and details
+			that open with a line break keep it (HTML Standard, "The textarea element"). */}
+		<textarea
+			id="feedback-details"
+			name="details"
+			rows="7"
+			maxlength={DETAILS_MAX_LENGTH}
+			required
+			class:list={[fieldClass, "py-3"]}
+			{...refusedBy("details", ["feedback-details-hint"])}
+		>{`\n${values.details}`}</textarea>
+		<div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
+			{refusals.details && (
+				<p id="feedback-details-error" data-refusal class={refusalClass}>
+					{refusals.details}
+				</p>
+			)}
+			<p id="feedback-details-hint" class="ml-auto text-small text-text-secondary">
+				ไม่เกิน 3,000 ตัวอักษร
+			</p>
+		</div>
+	</div>
+	<div class:list={[dividedClass, "gap-4 pt-8"]}>
+		<h2 class="text-h3 text-text-primary">
+			<ThaiTitle text="ข้อมูลติดต่อกลับ" />
+		</h2>
+		<div class="grid gap-5 sm:grid-cols-2">
+			{contactFields.map((field) => (
+				<div class="flex min-w-0 flex-col gap-2">
+					<label for={`feedback-${field.name}`} class={labelClass}>
+						{field.label} <span class="font-normal text-text-secondary">(ไม่บังคับ)</span>
+					</label>
+					<input
+						id={`feedback-${field.name}`}
+						name={field.name}
+						type={field.type}
+						autocomplete={field.autocomplete}
+						value={values[field.name]}
+						class={fieldClass}
+						{...(field.name === "email" ? { spellcheck: "false", ...refusedBy("email") } : {})}
+					/>
+					{field.name === "email" && refusals.email && (
+						<p id="feedback-email-error" data-refusal class={refusalClass}>
+							{refusals.email}
+						</p>
+					)}
+				</div>
+			))}
+		</div>
+		<p class="flex items-start gap-2 text-small text-text-secondary">
+			<Info class="mt-0.5 shrink-0" size={16} />
+			<span>
+				หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้ แต่ยังติดตามเรื่องด้วยเลขอ้างอิงได้
+			</span>
+		</p>
+	</div>
+	<div class:list={[dividedClass, "gap-4 pt-6"]}>
+		<p class="flex items-start gap-2 text-small text-text-secondary">
+			<Lock class="mt-0.5 shrink-0" size={16} />
+			<span>
+				ข้อมูลที่กรอกส่งถึงผู้รับผิดชอบงานร้องเรียนของสำนักงานทางอีเมลเท่านั้น
+				เว็บไซต์ไม่เก็บข้อมูลนี้ไว้{" "}
+				<a class="text-brand-primary underline underline-offset-4" href={basicPagePath("privacy")}>
+					นโยบายความเป็นส่วนตัว
+				</a>
+			</span>
+		</p>
+		<div>
+			<button
+				type="submit"
+				class="inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-pill bg-brand-primary px-8 text-body font-semibold text-surface-base hover:bg-brand-dark motion-safe:transition-colors sm:w-auto"
+			>
+				<Send class="shrink-0" size={20} />
+				ส่งเรื่อง
+			</button>
+		</div>
+	</div>
+</form>

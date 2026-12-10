@@ -741,7 +741,13 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
   `503 EMAIL_NOT_CONFIGURED` when no provider is active, after the body's check and its rate limit
   of three a client in five minutes (past it, a success-shaped `200` whatever the provider), and
   writes no row (`src/astro/routes/api/auth/magic-link/send.ts`;
-  read on the rehearsal machine, #457). A row stores the token's hash: the SHA-256 of the
+  read on the rehearsal machine, #457). Under `astro dev`, and so on the development runtime, an
+  email provider is always active: EmDash registers its console provider, which logs each email and
+  keeps the last 100 in memory, whenever `import.meta.env.DEV` holds and no other provider is
+  selected (`src/emdash-runtime.ts`, `src/plugins/email-console.ts`). There the route answers a
+  success-shaped `200`, and the rate limit does not apply while no trusted proxy header gives the
+  client's IP (`src/auth/rate-limit.ts` `checkRateLimit`: no IP, no limit). `EMAIL_NOT_CONFIGURED`
+  is read on the production build (#513). A row stores the token's hash: the SHA-256 of the
   token's bytes, base64url without padding, the token 32 random bytes in the same encoding
   (`@emdash-cms/auth/src/tokens.ts` `generateToken`, `hashToken`; `./tests/node/admin-recovery.test.ts`
   calls `hashToken`). `auth_tokens` holds `hash`, `user_id`, `email`, `type`, `role`, `invited_by`,

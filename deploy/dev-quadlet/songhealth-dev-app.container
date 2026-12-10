@@ -9,6 +9,8 @@
 # with deploy/dev-quadlet/astro.dev.config.mjs (canonical configuration plus the
 # development-only T021 fixture route; T037). The entrypoint also refuses to start (exit
 # 78, not restarted) on missing dependencies, an unpromoted checkout or a missing media store.
+# The Feedback page (Feature 018 #513) sends through nodemailer's JSON transport here, which
+# builds each email and sends nothing; its addresses are placeholders (src/lib/feedback.ts).
 # Contract: docs/operations/development-quadlet.md.
 [Unit]
 Description=Songhealth dev Astro + EmDash app (http://127.0.0.1:4324)
@@ -33,6 +35,9 @@ Environment=PGPORT=5432
 Environment=PGDATABASE=songhealth_qdev
 Environment=PGUSER=songhealth_qdev_app
 Environment=ASTRO_TELEMETRY_DISABLED=1
+Environment=FEEDBACK_TRANSPORT=json
+Environment=FEEDBACK_MAIL_FROM=website@example.invalid
+Environment=FEEDBACK_MAIL_TO=complaints@example.invalid
 Secret=songhealth-qdev-app-password
 Secret=songhealth-qdev-migration-database-url
 Secret=songhealth-qdev-encryption-key

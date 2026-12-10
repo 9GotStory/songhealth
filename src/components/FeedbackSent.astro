@@ -1,0 +1,52 @@
+---
+// The Feedback page's sent state (Feature 018 #513; spec #512 "The page as built from variant A";
+// #512 comment 7557355131, item 4): one white card over the field's edge, as the form's, with the
+// 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, the Reference number under เลขอ้างอิงของคุณ,
+// the sentence on keeping it, the handling sentence in a surface-soft pill and the way back to
+// /contact. The number is bold in brand-dark, at H3 size below `sm` and H2 from `sm`, and never
+// breaks across lines (the prototype's H2 size broke it at 320 px). The copy button joins with
+// [F018-03] #515.
+import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
+import Clock from "@lucide/astro/icons/clock";
+import { FEEDBACK_HANDLING } from "../lib/feedback";
+import ActionLink from "./ActionLink.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	referenceNumber: string;
+}
+
+const { referenceNumber } = Astro.props;
+---
+
+<section
+	aria-labelledby="feedback-sent"
+	data-testid="feedback-sent"
+	class="flex max-w-3xl flex-col items-start gap-6 rounded-24 bg-surface-base p-5 text-text-primary shadow-deep sm:p-8"
+>
+	<div class="flex items-center gap-3">
+		<CircleCheckBig class="shrink-0 text-brand-primary" size={24} />
+		<h2 id="feedback-sent" class="text-h2 font-bold text-text-primary">
+			<ThaiTitle text="ส่งเรื่องเรียบร้อยแล้ว" />
+		</h2>
+	</div>
+	<div class="flex flex-col gap-2">
+		<p class="text-label text-text-secondary">เลขอ้างอิงของคุณ</p>
+		<p
+			translate="no"
+			class="text-h3 font-bold tracking-[0.06em] whitespace-nowrap text-brand-dark tabular-nums sm:text-h2"
+		>
+			{referenceNumber}
+		</p>
+		<p class="text-small text-text-secondary">
+			จดหรือถ่ายภาพหน้าจอเก็บไว้ ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า
+		</p>
+	</div>
+	<p class="inline-flex items-center gap-2 rounded-pill bg-surface-soft px-4 py-2 text-label font-semibold text-brand-dark">
+		<Clock class="shrink-0" size={16} />
+		<span>{FEEDBACK_HANDLING}</span>
+	</p>
+	<ActionLink arrow href="/contact">
+		กลับหน้าติดต่อเรา
+	</ActionLink>
+</section>
