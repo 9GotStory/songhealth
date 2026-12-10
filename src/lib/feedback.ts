@@ -126,9 +126,9 @@ export interface FeedbackSubmission {
 }
 
 /**
- * The site-wide cap on sent Feedback: at most `limit` in any 60 minutes. It keeps the times of the
- * sends alone, in the application's memory, so a restart empties it, and when it last logged that
- * it was full.
+ * The site-wide cap on sent Feedback: at most `limit` in any 60 minutes. It keeps two kinds of
+ * time and nothing of a sender: when each send went, and when it last logged that it was full. Both
+ * live in the application's memory, so a restart empties them.
  */
 export interface FeedbackCap {
 	readonly limit: number;
