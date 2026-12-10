@@ -110,7 +110,8 @@ All of them stay outside the repository. A record of this run holds counts, chec
       ```
 
       The backup refuses while the app runs. The set stays on the host: the host's backup takes
-      only the nightly run's sets (`production-foundation.md` §7.6, §7.9 "Off the host"); put the totals and the
+      only the sets in `~/recovery-sets`, where this command does not write (`production-foundation.md`
+      §7.6, §7.9 "Off the host"); put the totals and the
       three SHA-256 it prints in the run's record. The set holds no runtime
       secret (`runtime-secret-recovery.md`).
     - **WordPress database and files (Product Owner):** with the WordPress host's own tools, just

@@ -76,16 +76,19 @@ complete.
 - **The downtime,** from the stop to the application healthy again: 52.8 s before the import, then
   53.8 to 80.1 s. The rehearsal machine's sets by hand stopped it for 45.8 to 61.6 s with about 1 GB
   of synthetic pictures (#464). As there, the start step takes most of it.
-- **The prune.** From the night of 2026-12-09 each run removed the oldest set beyond seven. Seven sets
-  hold 3.9 GB, and the disk is 21% used.
+- **The prune.** From the night of 2026-12-09 each run removed the oldest set beyond seven. The
+  seven kept on 2026-12-10, two of them the go-live's smaller sets below, hold 3.9 GiB (`du`), and
+  the disk is 21% used.
 - **Runs by hand.** On 2026-12-05 the same unit ran by hand three times for the go-live (#450): T028's
-  set, and the sets before and after the import, 39.9 to 53.4 s. They count among the seven.
+  set, and the sets before and after the import, 39.9 to 53.4 s. Their sets went into
+  `~/recovery-sets` with the nights' (§7.9 "Running it by hand"), and the host's backup took them
+  too; the prune removed the first of them on 2026-12-10.
 - **The notice.**
   - D1 stopped the application by hand on 2026-12-04. `node scripts/stack-check.ts --stopped`
     ran from the workstation at a commit whose stack-check files equal `12bbece`'s. N1 to N6
     answered 503 with the proxy's notice, I1 403 and R1 302, and P1 got no answer from outside the
     private network: all passed.
-  - On the night of 2026-12-10, the timer's own stop answered 11 visitors' requests with 503
+  - On the night of 2026-12-10, the timer's own stop answered 11 requests with 503
     between 20:00:05Z and 20:00:55Z, inside its stop from 20:00:02Z. This was read from the access
     log, by status and time only. No request reached the five earlier nights' stops.
 
@@ -128,8 +131,9 @@ channel.
   host failing"; with the drop-in removed and the job run again, "ok again: the copy off the host".
 - **Arrival:** the Product Owner read all six messages of stage 1, "ได้รับครบ 6 ข้อความ", and D4's
   messages on 2026-12-09.
-- **No credential.** On 2026-12-04 and again on 2026-12-10, the account could read none of the
-  channel's credential, the repository's password and the store's configuration. A search for lines
+- **No credential.** On 2026-12-04 the account could not read the channel's credential. On
+  2026-12-10, with the central backup's job installed, it could read none of the channel's
+  credential, the repository's password and the store's configuration. A search for lines
   shaped like a credential found none in the account's journal since 2026-12-04, its state and
   configuration files, the status file, the relay's journal (the Operator's read) and the
   workstation's outputs.
@@ -142,7 +146,8 @@ check after 08:00. The Product Owner read it in the channel. D3 had sent one by 
 ## Criterion 6: Release 1.0.0's folder off the host
 
 Decision 4: the workstation's folder, `~/.local/share/songhealth/releases/1.0.0/`, is one copy off
-the host. The Product Owner chose one of the Operator's other computers for the second, and its
+the host. The Product Owner chose one of the Operator's other computers for the second, when no
+existing backup space came to hand: "เครื่อง Windows (แนะนำ)" (comment 7429140766, Deviations). Its
 place is not recorded. Each copy's seven files were read back against one list, 7 of 7 OK on each:
 
 | SHA-256 | File |
@@ -178,8 +183,10 @@ Put to the Product Owner on 2026-12-10 with the figures of criterion 1 and these
 The answers (comment 7589583537):
 - **Retention:** 30 daily and 12 monthly off the host, as contract item 3 started them, and seven
   sets on the host.
-- **Recovery targets:** kept. The copy off the host's extra hour is accepted. Recovery within 1 h
-  on the same host and 1 working day on a new one stay targets until #469's drill proves them.
+- **Recovery targets:** kept. The copy off the host's extra hour is accepted. The recovery times
+  stay targets: #469's drill measures the one on the same host against its 1 h. No ticket yet
+  drills the 1 working day on a new host; the comment's "the two recovery times … until #469's
+  drill" said more than #469 holds (corrected in comment 7589874747).
 
 ## The other notes this ticket received
 
@@ -207,6 +214,9 @@ The answers (comment 7589583537):
 - **D1's outside address was read on the host,** not given by the Operator as the plan said. It
   was passed on the command line and never printed.
 - **AC7's night moved twice** (Criterion 7).
+- **The Release folder's second copy is on a computer, not in a backup space.** Decision 4 named
+  an existing backup space of the Operator's choice; none came to hand, and the Product Owner chose
+  the Windows computer (Criterion 6).
 - **The first copy of the host's configuration backup failed to start twice** in stage 1: a line
   pasted from the chat broke, and the step's heredoc was lost. Nothing was captured either time,
   and the block passed once it went as a file.
