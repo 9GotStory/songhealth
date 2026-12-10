@@ -15,8 +15,9 @@
 // `copy`. A press puts exactly the number on the clipboard; the label becomes "คัดลอกแล้ว" with the
 // 16 px `check` until the next press, and the visually hidden status announces it. Where the
 // browser refuses, the label becomes "คัดลอกไม่ได้" and the number is selected for a copy by hand. The
-// three labels share one grid cell, so the button keeps the width of the longest and a press never
-// moves it; the hidden ones are `invisible`, out of its accessible name.
+// three labels, each its icon and words centred, share one grid cell, so the button keeps the width
+// of the longest and a press never moves it; the hidden ones are `invisible`, out of its accessible
+// name.
 import Check from "@lucide/astro/icons/check";
 import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
 import Clock from "@lucide/astro/icons/clock";
@@ -30,6 +31,8 @@ interface Props {
 }
 
 const { referenceNumber } = Astro.props;
+/** Each of the button's three labels, its icon and words, in the one cell they share. */
+const LABEL = "inline-flex items-center justify-center gap-2 [grid-area:1/1]";
 ---
 
 <section
@@ -57,16 +60,19 @@ const { referenceNumber } = Astro.props;
 				type="button"
 				hidden
 				data-copy-reference
-				class="group inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-border-input bg-surface-base px-5 py-2 text-label font-semibold text-brand-primary hover:bg-surface-soft"
+				class="group inline-grid min-h-11 cursor-pointer items-center rounded-pill border border-border-input bg-surface-base px-5 py-2 text-label font-semibold text-brand-primary hover:bg-surface-soft"
 			>
-				<Copy class="shrink-0 group-data-[copy=copied]:hidden" size={16} />
-				<Check class="hidden shrink-0 group-data-[copy=copied]:block" size={16} />
-				<span class="grid">
-					<span class="[grid-area:1/1] group-data-[copy]:invisible">คัดลอก</span>
-					<span class="invisible [grid-area:1/1] group-data-[copy=copied]:visible">คัดลอกแล้ว</span>
-					<span class="invisible [grid-area:1/1] group-data-[copy=failed]:visible">
-						คัดลอกไม่ได้
-					</span>
+				<span class={`${LABEL} group-data-[copy]:invisible`}>
+					<Copy class="shrink-0" size={16} />
+					<span>คัดลอก</span>
+				</span>
+				<span class={`${LABEL} invisible group-data-[copy=copied]:visible`}>
+					<Check class="shrink-0" size={16} />
+					<span>คัดลอกแล้ว</span>
+				</span>
+				<span class={`${LABEL} invisible group-data-[copy=failed]:visible`}>
+					<Copy class="shrink-0" size={16} />
+					<span>คัดลอกไม่ได้</span>
 				</span>
 			</button>
 		</div>

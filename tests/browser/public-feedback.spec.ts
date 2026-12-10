@@ -1005,7 +1005,7 @@ test.describe("the copy button", () => {
 			icons: await button.evaluateAll((elements) =>
 				elements.flatMap((element) =>
 					[...element.querySelectorAll("svg")]
-						.filter((svg) => getComputedStyle(svg).display !== "none")
+						.filter((svg) => getComputedStyle(svg).visibility === "visible")
 						.map((svg) => [
 							[...svg.classList].find((name) => /^lucide-(?!icon$)/.test(name)),
 							Math.round(svg.getBoundingClientRect().width),
@@ -1066,14 +1066,15 @@ test.describe("the copy button", () => {
 		// 7577911855, item 3).
 		seen.back = [backLook];
 		expected.back = expected.look;
+		// What shows: the label's icon and words, the hidden labels left out.
 		seen.parts = await button.evaluateAll((elements) =>
 			elements.flatMap((element) =>
-				[...element.children]
-					.filter((child) => getComputedStyle(child).display !== "none")
-					.map((child) =>
-						child.tagName === "svg"
-							? `svg ${Math.round(child.getBoundingClientRect().width)}`
-							: (child as HTMLElement).innerText.trim(),
+				[...element.querySelectorAll("svg, span:not(:has(*))")]
+					.filter((part) => getComputedStyle(part).visibility === "visible")
+					.map((part) =>
+						part.tagName === "svg"
+							? `svg ${Math.round(part.getBoundingClientRect().width)}`
+							: part.textContent?.trim(),
 					),
 			),
 		);
