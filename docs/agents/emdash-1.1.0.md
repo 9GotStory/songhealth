@@ -1036,6 +1036,15 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   on 2026-10-30. A request with a Bearer token skips that header check, since a token is not an
   ambient credential (same file, `handleBearerAuth`). Public API routes check CSRF by `Origin` instead (`src/api/csrf.ts`
   `checkPublicCsrf`). `./tests/browser/cms.helpers.ts` `anonymousRequest` sends no such header.
+- EmDash turns Astro's own origin check off (`security.checkOrigin: false`,
+  `src/astro/integration/index.ts`), so nothing outside `/_emdash` checks a post's `Origin`: the
+  only calls of `checkPublicCsrf` are the public API routes' and the public plugin routes'
+  (`src/astro/middleware/auth.ts:202` and `:227`, `grep -rn 'checkPublicCsrf(' src`).
+  `checkPublicCsrf` accepts the request's origin or the public one (`getPublicOrigin`: the
+  integration's `siteUrl`, then `EMDASH_SITE_URL` or `SITE_URL`), and lets a post with no `Origin`
+  through; Astro 7.3.5's check refuses a form post without one (`astro/dist/core/app/origin-check.js`
+  `isForbiddenCrossOriginRequest`). `./src/lib/feedback.ts` checks the Feedback Action's posts
+  itself, with the request's origin and `EMDASH_SITE_URL`, and refuses a missing `Origin` (#514).
 - A create takes `references: { field: [id] }` and `taxonomies: { name: [slug] }`. Terms are created
   and deleted at `/_emdash/api/taxonomies/{name}/terms[/{slug}]`. `./tests/browser/cms.helpers.ts`
   wraps all of these. A selection names entries outside the trash, whatever their status, by ID or

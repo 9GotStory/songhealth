@@ -18,7 +18,7 @@
 // `aria-describedby`. A refused or failed answer opens the card with an alert in one look, the
 // `status-error` edge on `status-error-soft`: "ส่งเรื่องไม่ได้" over the summary sentence, or
 // "ส่งเรื่องไม่สำเร็จ" over the failed send's sentence (Product Owner, #513 comment 7568283528,
-// item 1; spec #512).
+// item 1; spec #512). Under ข้อมูลติดต่อกลับ lies a honeypot field no person sees or reaches (#514).
 import CircleAlert from "@lucide/astro/icons/circle-alert";
 import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
 import Info from "@lucide/astro/icons/info";
@@ -36,6 +36,7 @@ import {
 	type FeedbackRefusals,
 	type FeedbackValues,
 	type FailedSentence,
+	HONEYPOT_FIELD,
 } from "../lib/feedback";
 import ThaiTitle from "./ThaiTitle.astro";
 
@@ -226,6 +227,26 @@ const contactFields = [
 					)}
 				</div>
 			))}
+		</div>
+		{/* The honeypot (#514): out of sight, out of the tab order and hidden from assistive
+			technology, so only a robot fills it; the server then answers "sent" and sends nothing. */}
+		<div aria-hidden="true" class="sr-only">
+			<label>
+				เว็บไซต์
+				{/* Password managers that ignore autocomplete="off" skip it too, so none fills it for a
+					person (Product Owner, #514 comment 7575334985, item 2). */}
+				<input
+					name={HONEYPOT_FIELD}
+					type="text"
+					tabindex="-1"
+					autocomplete="off"
+					value=""
+					data-1p-ignore
+					data-lpignore="true"
+					data-bwignore
+					data-form-type="other"
+				/>
+			</label>
 		</div>
 		<p class="flex items-start gap-2 text-small text-text-secondary">
 			<Info class="mt-0.5 shrink-0" size={16} />

@@ -10,7 +10,25 @@
 // host's watch turns into the Operator's alert (#512 comment 7557355131, item 5).
 //
 // The module has no runtime import: node:test loads it with plain Node, and the Action
-// (src/actions/index.ts) passes it the form, the sender, the clock and the random source.
+// (src/actions/index.ts) passes it the form, the sender, the clock, the random source, the post's
+// Origin with the site's own origins, and the application's hourly cap.
+//
+// The limits (#514; Product Owner, #514 comment 7574802648) come before validation and store
+// nothing about a sender. A post whose `Origin` is not the site's own, or that has none, answers
+// "failed" with every value kept, as Astro 7.3.5's own origin check would refuse a form post
+// without the request's origin (astro dist/core/app/origin-check.js
+// `isForbiddenCrossOriginRequest`), which EmDash 1.1.0 turns off (docs/agents/emdash-1.1.0.md, the
+// origin check). A filled honeypot answers "sent" with a Reference number and sends nothing. After
+// validation, a site-wide cap of 20 sent Feedback in any 60 minutes (FEEDBACK_HOURLY_CAP) answers
+// "failed" past it, and logs one line on the first Feedback it turns away, then at most one an hour
+// while it stays full (#514 comment 7575334985), which the Production host's watch takes by its
+// `feedback: ` prefix. EmDash's own limiter does not serve here: `checkRateLimit` counts per IP in
+// a database table, sets no limit without the client's IP, which this site does not pass, and is
+// not among the package's exports (emdash 1.1.0 src/auth/rate-limit.ts;
+// docs/agents/emdash-1.1.0.md, the magic-link route's rate limit; package.json "exports"). Neither
+// the honeypot nor the origin refusal logs anything, so a flood does not become a flood of alerts.
+// Each answers through the outcome, never by throwing: a thrown error reaches the page as an Action
+// error, which empties the values (#514 comment 7574188833).
 //
 // Validation: the type is one of the four; the details are required and hold at most 3,000
 // characters, counted as the field's maxlength counts them, a line break as one; the name and the
@@ -96,9 +114,85 @@ export interface FeedbackSubmission {
 	/** A cryptographic source of random bytes, such as node:crypto's randomBytes. */
 	randomBytes: (size: number) => Uint8Array;
 	log?: (line: string) => void;
+	/** The post's `Origin` header, null when it has none. */
+	origin: string | null;
+	/**
+	 * The site's own origins: the request's, and the configured public one (EMDASH_SITE_URL), which
+	 * differs behind the TLS-terminating proxy. One left undefined is skipped.
+	 */
+	ownOrigins: readonly (string | undefined)[];
+	/** The application's one hourly cap (feedbackCap). */
+	cap: FeedbackCap;
+}
+
+/**
+ * The site-wide cap on sent Feedback: at most `limit` in any 60 minutes. It keeps two kinds of
+ * time and nothing of a sender: when each send went, and when it last logged that it was full. Both
+ * live in the application's memory, so a restart empties them.
+ */
+export interface FeedbackCap {
+	readonly limit: number;
+	sentAt: number[];
+	loggedAt: number | undefined;
+}
+
+/** The cap when FEEDBACK_HOURLY_CAP is unset or no positive whole number (spec #512). */
+const HOURLY_CAP = 20;
+const HOUR = 60 * 60 * 1000;
+
+/**
+ * A new, empty cap, at FEEDBACK_HOURLY_CAP or 20 (Product Owner, #514 comment 7574802648, item 2).
+ */
+export function feedbackCap(settings: FeedbackSettings): FeedbackCap {
+	const setting = settings.FEEDBACK_HOURLY_CAP?.trim() ?? "";
+	const limit = /^[1-9][0-9]*$/.test(setting) ? Number(setting) : HOURLY_CAP;
+	return { limit, sentAt: [], loggedAt: undefined };
+}
+
+/**
+ * Takes a slot for a send at `time`, or answers false when the last 60 minutes hold `limit` sends
+ * already. A send leaves the count 60 minutes after it. The slot is taken before the email goes, so
+ * two Feedback at once cannot both pass the last slot; a send that fails gives it back.
+ */
+function takeSlot(cap: FeedbackCap, time: number): boolean {
+	while (cap.sentAt.length > 0 && cap.sentAt[0]! <= time - HOUR) cap.sentAt.shift();
+	if (cap.sentAt.length >= cap.limit) return false;
+	cap.sentAt.push(time);
+	return true;
+}
+
+/**
+ * Logs that the cap is full: on the first Feedback it turns away, then at most once every 60
+ * minutes while it keeps turning them away, so a steady flood gives the Operator one alert an hour
+ * (Product Owner, #514 comment 7575334985, item 1). The line holds nothing of the sender.
+ */
+function logFull(cap: FeedbackCap, time: number, log: (line: string) => void): void {
+	if (cap.loggedAt !== undefined && time - cap.loggedAt < HOUR) return;
+	cap.loggedAt = time;
+	log(`feedback: the hourly cap of ${cap.limit} is reached`);
+}
+
+function giveBackSlot(cap: FeedbackCap, time: number): void {
+	const index = cap.sentAt.lastIndexOf(time);
+	if (index >= 0) cap.sentAt.splice(index, 1);
+}
+
+/** Whether a post's Origin is one of the site's own; none, "null" or no URL is not. */
+function isOwnOrigin(origin: string | null, ownOrigins: readonly (string | undefined)[]): boolean {
+	if (!origin || !URL.canParse(origin)) return false;
+	const posted = new URL(origin).origin;
+	return ownOrigins.some(
+		(own) => own !== undefined && URL.canParse(own) && new URL(own).origin === posted,
+	);
 }
 
 const FIELDS = ["type", "details", "name", "telephone", "email"] as const;
+
+/**
+ * The honeypot's field: no person sees it or reaches it, so any value in it is a robot's, which
+ * the submission answers "sent" with a Reference number while sending nothing (#514).
+ */
+export const HONEYPOT_FIELD = "website";
 
 // C0 controls and DEL and C1 controls; the details keep LF and TAB (CR LF is read as LF first).
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
@@ -198,11 +292,16 @@ function errorClass(error: unknown): string {
 /** Runs one submission of the Feedback form. */
 export async function submitFeedback(
 	form: FormData,
-	{ send, now, randomBytes, log = console.error }: FeedbackSubmission,
+	{ send, now, randomBytes, log = console.error, origin, ownOrigins, cap }: FeedbackSubmission,
 ): Promise<FeedbackOutcome> {
 	const values = Object.fromEntries(
 		FIELDS.map((field) => [field, fieldValue(form, field)]),
 	) as unknown as FeedbackValues;
+	if (!isOwnOrigin(origin, ownOrigins)) return { state: "failed", values };
+	const honeypot = form.get(HONEYPOT_FIELD);
+	if (typeof honeypot === "string" && honeypot !== "") {
+		return { state: "sent", referenceNumber: referenceNumber(randomBytes) };
+	}
 	const parsed = feedbackInput.safeParse(values);
 	if (!parsed.success) {
 		const refusals: FeedbackRefusals = {};
@@ -218,10 +317,16 @@ export async function submitFeedback(
 		log("feedback: no mail transport is set");
 		return { state: "failed", values };
 	}
+	const receivedAt = now();
+	if (!takeSlot(cap, receivedAt.getTime())) {
+		logFull(cap, receivedAt.getTime(), log);
+		return { state: "failed", values };
+	}
 	const number = referenceNumber(randomBytes);
 	try {
-		await send(feedbackMail(parsed.data, number, now()));
+		await send(feedbackMail(parsed.data, number, receivedAt));
 	} catch (error) {
+		giveBackSlot(cap, receivedAt.getTime());
 		log(`feedback: sending failed for ${number} (${errorClass(error)})`);
 		return { state: "failed", values };
 	}
@@ -231,7 +336,11 @@ export async function submitFeedback(
 /** The runtime settings a sender reads (process.env on the server). */
 export type FeedbackSettings = Partial<
 	Record<
-		"FEEDBACK_TRANSPORT" | "FEEDBACK_SMTP_URL" | "FEEDBACK_MAIL_FROM" | "FEEDBACK_MAIL_TO",
+		| "FEEDBACK_TRANSPORT"
+		| "FEEDBACK_SMTP_URL"
+		| "FEEDBACK_MAIL_FROM"
+		| "FEEDBACK_MAIL_TO"
+		| "FEEDBACK_HOURLY_CAP",
 		string | undefined
 	>
 >;
