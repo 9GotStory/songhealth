@@ -926,7 +926,7 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		// Beside: the button starts on the number's line, 12 px after it; under: 12 px below it, at
 		// its start. It is beside where the card's line holds the number, the 12 px and the button,
 		// and under where not (Product Owner, #515 comment 7577911855, item 4): a random number's
-		// letters move that width, so at 375 px the narrowest numbers fit (eight J's from 350 px).
+		// letters move that width, so at 375 px the narrowest numbers fit (eight J's from 354 px).
 		const room = await parts.sent.evaluate((card) => {
 			const style = getComputedStyle(card);
 			return (
