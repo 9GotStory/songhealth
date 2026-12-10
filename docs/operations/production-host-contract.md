@@ -124,8 +124,9 @@ Each item gives:
   to the second (`2026-11-27T200000Z`), holding `database.dump`, `media.tar` and `manifest.json`
   and nothing else (`production-foundation.md` §7.6). The central backup takes each complete set
   from that folder, encrypts it and keeps it off the host. How long it keeps them is the central
-  backup's own setting, which the host sets and Songhealth does not: 30 daily and 12 monthly to
-  start (spec #450, "Recovery Sets, every night"). It writes its status to a file the account can
+  backup's own setting, which the host sets and Songhealth does not: 30 daily and 12 monthly (spec
+  #450, "Recovery Sets, every night"), kept by the Product Owner with the measured figures (#468
+  comment 7589583537). It writes its status to a file the account can
   read, at a path the host names: a JSON object with the time of its last run (`"time"`, UTC), its
   result (`"result"`, `"ok"` or `"failed"`) and the name of the newest set it holds off the host
   (`"newestSet"`). Bringing a set back from off the host places its three files in a folder the
@@ -142,7 +143,9 @@ Each item gives:
   approval each time. **No production set leaves the host before the data-governance approval**
   exists: the office's rules for keeping a set, which holds staff email addresses and passkey
   records, in the off-site store, even encrypted (spec #450, "Open questions"). Until then the
-  central backup is not pointed at the Production host's folder.
+  central backup is not pointed at the Production host's folder. The Product Owner recorded the
+  approval on 2026-12-09 (#450 comment 7550347033), and the central backup has taken the folder
+  since that day (#468).
 - **Status:** the status file. Songhealth's watch reads it and reports a run that failed, and a
   newest set off the host older than the night's (§4).
 - **On failure:** a failed upload leaves the sets on the host as they are, and the status says
@@ -159,8 +162,11 @@ Each item gives:
 - **Interface:** one command the account can run, at an absolute path the host names in the
   account's configuration (`SONGHEALTH_ALERT_COMMAND` in `~/.config/songhealth/host.env`, §3), as
   `<alert command> <subject>` with the message's body on standard
-  input. It sends an email to the recipients the host has set. The nightly run calls it for a night
-  that did not keep its set (#460); Songhealth's watch calls it when its
+  input. It sends the message through the host's own alert channel to the recipients the host has
+  set: the host's existing channel, in place of an email (Product Owner, #468 comment 7403308859).
+  A message longer than the channel takes in one piece, such as the weekly report (4,377
+  characters on the rehearsal machine), arrives whole, split into parts or attached (#468). The
+  nightly run calls it for a night that did not keep its set (#460); Songhealth's watch calls it when its
   service fails or restarts in a loop, when its readiness or its container's health fails, when the
   night's Recovery Set or the copy off the host fails (§3), when application errors appear in its
   own journal, and when HTTP 5xx answers appear in its access log (§5); it also sends the weekly
@@ -168,16 +174,17 @@ Each item gives:
   watch sends one message when a check starts failing or fails in a new way and one when it passes
   again, and nothing while it stays as it was (#462, `production-foundation.md` §7.11).
 - **Permission:** the account runs it without sudo, chooses neither the recipients nor the sender,
-  and cannot read the mail credential. A message never carries a secret, an address of the host or
-  a visitor's personal data.
+  and cannot read the channel's credential. A message never carries a secret, an address of the
+  host or a visitor's personal data.
 - **Status:** exit status 0 when the message is accepted for sending; any other status when it is
-  not. That an email really arrives is checked by a drill (spec #450, "Monitoring and alerts").
+  not. That a message really arrives in the host's channel is checked by a drill (spec #450,
+  "Monitoring and alerts").
 - **On failure:** Songhealth records the refusal in its own journal and tries again at its next
   check. The host watches its own sending.
 - **Recovery:** the host's project restores sending; the next check's message, or the weekly
   report, shows it works again.
-- **Owner:** the host owns the command, the email and its recipients, and watches CPU, memory, disk
-  and the certificate's expiry itself. Songhealth owns what it watches and when it calls.
+- **Owner:** the host owns the command, its channel and its recipients, and watches CPU, memory,
+  disk and the certificate's expiry itself. Songhealth owns what it watches and when it calls.
 
 ## 5. Songhealth's access log
 
@@ -225,7 +232,7 @@ Each item gives:
 ## What this contract does not fix
 
 How the host installs Caddy and loads the certificate, which network software makes the private
-network, how the central backup encrypts, transfers and stores, which mail service sends the email,
+network, how the central backup encrypts, transfers and stores, which service carries the alerts,
 and how limits are applied are the host's. Songhealth relies only on what each item's interface
 states.
 

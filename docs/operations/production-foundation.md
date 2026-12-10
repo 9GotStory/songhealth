@@ -984,11 +984,10 @@ The manifest records the runtime, the image `songhealth-app.container` pins, the
 `pg_dump`, server and EmDash versions, both archives' sizes and SHA-256, every table's row count
 and the SHA-256 of its rows in primary-key order, EmDash's applied migrations, and every media
 file's path, size and SHA-256. It prints the totals and the three files' SHA-256 for the
-Operator's record. A set on the host dies with the host, and none leaves it before the
-data-governance approval exists (§7.9 "Off the host"). Besides such a set, the nightly run takes
+Operator's record. A set on the host dies with the host. Besides such a set, the nightly run takes
 one every night, keeps seven on the host and leaves them to the host's backup, which takes them off
-it once that approval exists (§7.9; `production-host-contract.md` item 3); a set taken by hand
-stays outside that folder.
+it since the data-governance approval (§7.9 "Off the host"; `production-host-contract.md` item 3);
+a set taken with the commands above stays outside that folder, and so on the host only.
 
 The database's name and its administrator's come from the database container's own
 `POSTGRES_DB` and `POSTGRES_USER` (`songhealth-db.env`), and the application role from the
@@ -1396,12 +1395,16 @@ never passes it.
 
 **Off the host.** No production set leaves the host before the data-governance approval exists:
 the office's rules for keeping a set, which holds staff email addresses and passkey records, off
-the host, even encrypted (spec #450, contract item 3). That approval is also a dependency of T028
-on the Production host, which restores from the off-site copy.
+the host, even encrypted (spec #450, contract item 3). The Product Owner recorded it on 2026-12-09
+(#450 comment 7550347033), and the host's backup has taken the folder of finished sets since that
+day (#468). Its own timer runs at 04:15 Asia/Bangkok, after the night's set, so a set is off the
+host about 1 h 15 min after it is taken. It keeps 30 daily and 12 monthly sets off the host, which
+the Product Owner kept with the measured figures (#468 comment 7589583537). The approval is also a
+dependency of T028 on the Production host, which restores from the off-site copy.
 
 **On the rehearsal machine** (#460), the host's side is the stand-in's
 (`scripts/rehearsal/stand-in.sh`): `alert` relays each message to a mail sink on the machine
-instead of sending an email (§7.11, #462), `backup` keeps a throwaway Restic repository on the
+instead of the host's alert channel (§7.11, #462), `backup` keeps a throwaway Restic repository on the
 machine and writes the status file, `host-env` writes the account's `host.env`. No production data and no off-site
 store are involved.
 
@@ -1435,8 +1438,8 @@ which writes no T028 evidence.
    run refuses while the application is stopped and reports the night as refused (§7.9).
 3. The runtime-secret recovery copy is available (`runtime-secret-recovery.md` §8.1, stage A), and
    the host's backup can take a set off the host on demand and bring it back (contract item 3). On
-   the Production host both the backup and T028 wait for the data-governance approval (§7.9 "Off
-   the host").
+   the Production host both rest on the data-governance approval, recorded on 2026-12-09 (§7.9
+   "Off the host").
 4. The checkout of §7.9 step 1 is at the Release record's `deploymentConfigCommit`: the drill runs
    its `scripts/recovery-set.ts` and `scripts/host/provision-stores.sh`.
 
@@ -1630,7 +1633,8 @@ No other message in a week means no check failed; the report shows that the watc
 command still work.
 
 **What the host watches instead:** CPU, memory, disk, the certificate's expiry, Caddy itself and
-the email's sending (contract item 4). The weekly report says so.
+its alert channel's sending (contract item 4). The weekly report says so, and names that channel
+"the email" until the next change to the watch (Product Owner, #468 comment 7403550757).
 
 **`10` §17's minimum list, and what watches each item** (#462, AC9):
 
