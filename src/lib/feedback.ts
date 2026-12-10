@@ -121,13 +121,13 @@ export interface FeedbackSubmission {
 
 /**
  * The site-wide cap on sent Feedback: at most `limit` in any 60 minutes. It keeps the times of the
- * sends alone, in the application's memory, so a restart empties it. `announced` is set while a
- * full cap has logged its line.
+ * sends alone, in the application's memory, so a restart empties it, and when it last logged that
+ * it was full.
  */
 export interface FeedbackCap {
 	readonly limit: number;
-	readonly sentAt: number[];
-	announced: boolean;
+	sentAt: number[];
+	loggedAt: number | undefined;
 }
 
 /** The cap when FEEDBACK_HOURLY_CAP is unset or no positive whole number (spec #512). */
@@ -140,7 +140,7 @@ const HOUR = 60 * 60 * 1000;
 export function feedbackCap(settings: FeedbackSettings): FeedbackCap {
 	const setting = settings.FEEDBACK_HOURLY_CAP?.trim() ?? "";
 	const limit = /^[1-9][0-9]*$/.test(setting) ? Number(setting) : HOURLY_CAP;
-	return { limit, sentAt: [], announced: false };
+	return { limit, sentAt: [], loggedAt: undefined };
 }
 
 /**
@@ -152,8 +152,18 @@ function takeSlot(cap: FeedbackCap, time: number): boolean {
 	while (cap.sentAt.length > 0 && cap.sentAt[0]! <= time - HOUR) cap.sentAt.shift();
 	if (cap.sentAt.length >= cap.limit) return false;
 	cap.sentAt.push(time);
-	cap.announced = false;
 	return true;
+}
+
+/**
+ * Logs that the cap is full: on the first Feedback it turns away, then at most once every 60
+ * minutes while it keeps turning them away, so a steady flood gives the Operator one alert an hour
+ * (Product Owner, #514 comment 7575334985, item 1). The line holds nothing of the sender.
+ */
+function logFull(cap: FeedbackCap, time: number, log: (line: string) => void): void {
+	if (cap.loggedAt !== undefined && time - cap.loggedAt < HOUR) return;
+	cap.loggedAt = time;
+	log(`feedback: the hourly cap of ${cap.limit} is reached`);
 }
 
 function giveBackSlot(cap: FeedbackCap, time: number): void {
@@ -303,8 +313,7 @@ export async function submitFeedback(
 	}
 	const receivedAt = now();
 	if (!takeSlot(cap, receivedAt.getTime())) {
-		if (!cap.announced) log(`feedback: the hourly cap of ${cap.limit} is reached`);
-		cap.announced = true;
+		logFull(cap, receivedAt.getTime(), log);
 		return { state: "failed", values };
 	}
 	const number = referenceNumber(randomBytes);

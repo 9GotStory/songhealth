@@ -603,31 +603,54 @@ describe("the hourly cap", () => {
 		assert.deepEqual(await sendMany(feedbackCap({ FEEDBACK_HOURLY_CAP: "1" }), 1), ["sent"]);
 	});
 
-	it("logs one line, with no sender data, the first time a full cap turns a Feedback away, and again only after it frees and fills once more", async () => {
+	it("logs one line, with no sender data, the first time a full cap turns a Feedback away, then at most one more every 60 minutes while a steady flood keeps it full", async () => {
+		// Product Owner, #514 comment 7575334985, item 1: a slot that frees and fills again within
+		// the hour logs nothing more, so a flood gives one alert an hour, not one per refill.
 		const cap = feedbackCap({ FEEDBACK_HOURLY_CAP: "2" });
-		const logged: string[] = [];
-		const run = async (minutes: number) => {
+		const run = async (time: Date) => {
 			const result = await submit(
 				{ name: "ชื่อสังเคราะห์", details: "รายละเอียดสังเคราะห์" },
 				undefined,
-				{ cap, at: at(minutes) },
+				{ cap, at: time },
 			);
-			logged.push(...result.logged);
-			return result.outcome.state;
+			return [result.outcome.state, ...result.logged];
 		};
-		const states = [await run(0), await run(1), await run(2), await run(3), await run(59)];
-		const freed = [await run(60), await run(61), await run(62), await run(63)];
-		assert.deepEqual(
-			{ states, freed, logged },
-			{
-				states: ["sent", "sent", "failed", "failed", "failed"],
-				freed: ["sent", "sent", "failed", "failed"],
-				logged: [
-					"feedback: the hourly cap of 2 is reached",
-					"feedback: the hourly cap of 2 is reached",
-				],
-			},
-		);
+		const seen: Record<string, unknown[]> = {};
+		for (const [label, time] of [
+			["0", at(0)],
+			["1", at(1)],
+			["2 full", at(2)],
+			["3", at(3)],
+			["60 refill", at(60)],
+			["60.5", at(60.5)],
+			["61 refill", at(61)],
+			["61.5", at(61.5)],
+			["62 less 1 ms", new Date(at(62).getTime() - 1)],
+			["62", at(62)],
+			["63", at(63)],
+			["200 quiet", at(200)],
+			["201", at(201)],
+			["202 full again", at(202)],
+		] as const) {
+			seen[label] = await run(time);
+		}
+		const line = "feedback: the hourly cap of 2 is reached";
+		assert.deepEqual(seen, {
+			"0": ["sent"],
+			"1": ["sent"],
+			"2 full": ["failed", line],
+			"3": ["failed"],
+			"60 refill": ["sent"],
+			"60.5": ["failed"],
+			"61 refill": ["sent"],
+			"61.5": ["failed"],
+			"62 less 1 ms": ["failed"],
+			"62": ["failed", line],
+			"63": ["failed"],
+			"200 quiet": ["sent"],
+			"201": ["sent"],
+			"202 full again": ["failed", line],
+		});
 	});
 
 	it("keeps nothing of a sender: after Feedback from two origins, the cap holds no typed value and no origin", async () => {

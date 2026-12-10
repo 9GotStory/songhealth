@@ -986,6 +986,14 @@ test("the honeypot lies in the form out of sight, out of the tab order and hidde
 							getComputedStyle(hidden!).overflow === "hidden",
 						tabIndex: input.tabIndex,
 						autocomplete: input.getAttribute("autocomplete"),
+						// Password managers that ignore autocomplete="off" skip it (Product Owner, #514
+						// comment 7575334985, item 2).
+						passwordManagers: [
+							"data-1p-ignore",
+							"data-lpignore",
+							"data-bwignore",
+							"data-form-type",
+						].map((name) => input.getAttribute(name)),
 					};
 				})
 			: undefined;
@@ -994,6 +1002,7 @@ test("the honeypot lies in the form out of sight, out of the tab order and hidde
 		outOfSight: true,
 		tabIndex: -1,
 		autocomplete: "off",
+		passwordManagers: ["", "true", "", "other"],
 	};
 	// Every Tab stop from the page's start to the button, by name.
 	const stops: string[] = [];

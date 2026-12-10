@@ -19,6 +19,7 @@ import { randomBytes } from "node:crypto";
 import { defineAction } from "astro:actions";
 
 import { feedbackCap, feedbackSender, submitFeedback } from "../lib/feedback";
+import { configuredOrigin } from "../lib/site-identity";
 
 const cap = feedbackCap(process.env);
 
@@ -31,7 +32,7 @@ export const server = {
 				now: () => new Date(),
 				randomBytes,
 				origin: request.headers.get("origin"),
-				ownOrigins: [url.origin, process.env.EMDASH_SITE_URL],
+				ownOrigins: [url.origin, configuredOrigin()],
 				cap,
 			}),
 	}),
