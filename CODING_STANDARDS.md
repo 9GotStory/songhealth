@@ -417,7 +417,10 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   after the earlier ones: "Feature N decision (Product Owner, date)", as Feature 003 (`c2ac189`)
   and Feature 004 (#127) did, or "<subject> decision (Product Owner, date; #<ticket> comment
   <id>)", as #169 did. It bumps the version once: a later change in the same feature, before the
-  feature reaches `main`, keeps that version and that one banner (#128). The banner states the
+  feature reaches `main`, keeps that version and that one banner (#128). A Release's merge of the
+  integration branch into `main` before the feature's acceptance (#465) does not end the feature:
+  its one version and banner stand until the merge that follows the Product Owner's acceptance
+  (#468 comment 7604774579, item 4). The banner states the
   feature's direction and the decisions that amend the document's rules, such as a model change in
   `02`. In `docs/design/DESIGN.md` a ticket's own decisions go into §13's change history, one
   entry per ticket with its authority, and the banner stays as it is (#248 retro: #242 to #248
