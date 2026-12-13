@@ -140,8 +140,8 @@ provider's account), so `root-setup.sh` does not generate it: `feedback-setup.sh
 writes it to the recovery copy as `5-songhealth-feedback-smtp-url` before it creates the secret.
 And, given as an environment variable, it **is** in the container's environment: an environment
 listing inside the container (`podman exec … env`) shows it, while `podman inspect` shows only
-the secret's name (Podman 6.2.1, #516 comment 7586703790 probe 1; Podman 5.7.0 on the rehearsal
-machine and the Production host alike, #516 comment 7682318234). That
+the secret's name (Podman 6.2.1, #516 comment 7586703790 probe 1; `podman inspect` likewise on
+Podman 5.7.0, on the rehearsal machine and the Production host, #516 comment 7682318234). That
 listing is the Deployment account's alone, which can already read every secret with
 `podman secret inspect --showsecret`; treat its output as secret-bearing, as §4.3 of
 `production-foundation.md` treats `PGPASSWORD`.
