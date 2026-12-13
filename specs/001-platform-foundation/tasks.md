@@ -20,10 +20,9 @@ description: "Actionable task graph for the Songhealth Platform Foundation"
   - T001–T015 (US1 accepted with runtime evidence: `evidence/T001`, `T006` and `T015`);
   - the production deployment sources T016–T021 and the recovery sources T023–T027 (committed and independently reviewed; status in `docs/operations/production-foundation.md` §11);
   - the T029 canonical-extension evidence (`evidence/T029`).
-- **Still open:**
-  - T022 and T028, the runtime gates. They need a production-capable host; the earlier UID-1001 production-foundation stack was deleted in Feature 002 T037, and the accepted production image is preserved on UID 1000.
-  - T030, which joins T028 PASS.
-  - T031 and T032, which follow T030.
+- **Closed since, in Feature 016 (spec #450):**
+  - T022 and T028, the runtime gates, run on the Production host (#467, #469; `evidence/T022`, `T028`);
+  - T030, T031 and T032 (#470; `evidence/T030`, `T031` and the index `evidence/README.md`). The Product Owner accepted Feature 001 on that index (#470 comment 7673701845).
 - **What a marker means.** It records completion only; Product Owner acceptance stays a separate state per artifact.
 
 ## Format: `[ID] [P?] [Story] Description`
@@ -146,7 +145,7 @@ description: "Actionable task graph for the Songhealth Platform Foundation"
 **Sequencing (Development-First, bounded Product Owner decision of 2026-10-13)**: T029 may be authored as sources and independently reviewed after accepted T027 source integration, which presupposes Codex-accepted sources for all of T023–T027; T028 runtime PASS is not a prerequisite for that source work, which still requires separate bounded Product Owner authorization. Source review does not establish runtime acceptance, complete US3/US4, waive any failed gate, or satisfy final feature acceptance: T022 and T028 remain mandatory runtime gates, T028 may execute only after both T022 PASS and Codex-accepted sources for all of T023–T027, and T030 may execute only after both T028 PASS and Codex-accepted T029 sources.
 
 - [x] T029 [US4] Prepare feature-scoped review evidence in `specs/001-platform-foundation/evidence/T029-canonical-extension-seams.md` that maps the currently planned downstream capability groups to the canonical foundation, identifies the existing native extension seams they rely on, references the owning authority for each boundary, explicitly states that the artifact is review evidence rather than architecture authority, and demonstrates that no second backend/platform foundation or speculative abstraction is needed; under Development-First Sequencing it may be authored and reviewed after accepted T027 sources before T022/T028 runtime PASS, with separate bounded Product Owner authorization, and any evidence prepared at that stage must identify the pending runtime evidence—T022/T028 as applicable—and make no US3/US4 completion or final acceptance claim
-- [ ] T030 [US4] Independently review T029's canonical-extension evidence against the owning authority and record PASS/REWORK traceability for content models, public pages, publishing behavior, and other bounded Product features, including explicit confirmation that no Product collection, competing foundation, or speculative abstraction was delivered, in `specs/001-platform-foundation/evidence/T030-us4-extension-review.md`
+- [x] T030 [US4] Independently review T029's canonical-extension evidence against the owning authority and record PASS/REWORK traceability for content models, public pages, publishing behavior, and other bounded Product features, including explicit confirmation that no Product collection, competing foundation, or speculative abstraction was delivered, in `specs/001-platform-foundation/evidence/T030-us4-extension-review.md`
 
 **Checkpoint**: All four user stories are independently satisfied without expanding Feature 001 scope.
 
@@ -156,8 +155,8 @@ description: "Actionable task graph for the Songhealth Platform Foundation"
 
 **Purpose**: Run the approved end-to-end contract and assemble a bounded, secret-free handoff for independent acceptance review.
 
-- [ ] T031 Execute every applicable step in `specs/001-platform-foundation/quickstart.md` against the completed foundation, including exact-build migration-manifest identity, native status/apply/check sequencing with target-fingerprint safety, canonical native site `tagline` lifecycle/recovery comparison, type/tests/build, and rootless Podman/Quadlet smoke; record a redacted pass/fail matrix with exact versions and no undocumented checks in `specs/001-platform-foundation/evidence/T031-full-foundation-validation.md`
-- [ ] T032 Assemble the evidence index linking T001, T006, T015, T022, T028, T030, and T031 results; confirm secret values and confidential data are absent, every explicit out-of-scope capability remains absent, and unresolved items are visible for ChatGPT Independent Review in `specs/001-platform-foundation/evidence/README.md`
+- [x] T031 Execute every applicable step in `specs/001-platform-foundation/quickstart.md` against the completed foundation, including exact-build migration-manifest identity, native status/apply/check sequencing with target-fingerprint safety, canonical native site `tagline` lifecycle/recovery comparison, type/tests/build, and rootless Podman/Quadlet smoke; record a redacted pass/fail matrix with exact versions and no undocumented checks in `specs/001-platform-foundation/evidence/T031-full-foundation-validation.md`
+- [x] T032 Assemble the evidence index linking T001, T006, T015, T022, T028, T030, and T031 results; confirm secret values and confidential data are absent, every explicit out-of-scope capability remains absent, and unresolved items are visible for ChatGPT Independent Review in `specs/001-platform-foundation/evidence/README.md`
 
 **Final checkpoint**: Stop for Tasks Review and later bounded human authorization. Task generation itself grants no implementation authorization.
 
