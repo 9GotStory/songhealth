@@ -1449,6 +1449,13 @@ which writes no T028 evidence.
    "Off the host").
 4. The checkout of §7.9 step 1 is at the Release record's `deploymentConfigCommit`: the drill runs
    its `scripts/recovery-set.ts` and `scripts/host/provision-stores.sh`.
+5. Within the day before the window is announced, so that a fault is mended before the site stops:
+   - the Operator decrypts the runtime-secret recovery copy (stage A alone, nothing staged on the
+     host);
+   - each Administrator signs in with each of their passkeys, each on its own device.
+
+   In #469 the first passphrase entry failed at the staging step, and the Android passkey was
+   found missing from its phone only at step 10, after the stores were gone (Product Owner, #469 comment 7671154341 item 1).
 
 **The drill**, as the Deployment account from `~/songhealth-checkout` unless a step names root, each
 step noting its UTC time (`date -u +%FT%TZ`):
