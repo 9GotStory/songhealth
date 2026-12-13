@@ -3,9 +3,48 @@
 How the Legacy site's content moves into production and the domain moves to Songhealth, as the trial
 on the development runtime proved it (`docs/evidence/184-trial-import.md`).
 
-**Status: NOT AUTHORIZED.** `09` §18 keeps the production import, the final cutover and WordPress's
-retirement NOT AUTHORIZED. The production track runs this runbook under its own authorization
-(spec #174). Nothing here has run in production, and the script has run only against `astro dev`.
+**Status: run at the go-live of 2026-12-05** (Feature 016; #450 comments 7429292308, 7429490055 and 7430064962). The
+Product Owner authorized the production import and the cutover when the Legacy site's hosting
+expired, and `09` §18 records both as done. WordPress's retirement stays NOT AUTHORIZED. The run
+differed from this runbook in three ways, each the Product Owner's answer:
+- the import, its model-update step and its verify ran from the workstation, through one SSH
+  session that forwarded only the host's `127.0.0.1:4321`, not on the host;
+- the pre-freeze export of 2026-12-03 was the final one: the Legacy Admin no longer answered, so
+  there was no freeze and no fresh export;
+- T028's set came back from the workstation's copy, before the copy off the host existed.
+
+The steps stay as written, for an import run again after a rollback ("Rollback").
+
+## What Feature 016 showed, and what stays open
+
+- **The Admin before the DNS switch (step 2, #218).** The Product Owner's Windows computer reached
+  it over the private network. One hosts-file line gave the site's name the host's private
+  address (`client.ps1 -Action AddProduction`, tagged `# songhealth-production`;
+  `windows-client-runbook.md`), and the host's proxy served the Ministry's `*.moph.go.th`
+  certificate (#466, `docs/evidence/466-production-host.md`). The Administrator's passkeys were made
+  there before the switch, bound to the real name in `EMDASH_SITE_URL`. Windows Hello signed in
+  after the switch too, in T028's drill on 2026-12-13
+  (`specs/001-platform-foundation/evidence/T028-us3-recovery.md`, "The Administrator"). Since the
+  switch the whole site, the Admin included, answers the public, with EmDash's passkey-only sign-in
+  (#450 comment 7429490055, answer 1).
+- **The switch.** The Ministry's ICT centre changed the public name's record after the go-live,
+  and the Product Owner removed the hosts-file line (`client.ps1 -Action RemoveProduction`; #470 comment 7671914182,
+  answer 3). On
+  2026-12-13 the public name reached Release 1.0.0 on the Production host: `stack-check --public`
+  passed its 28 checks, the homepage with its marker among them (#470). `/history/` and `/role/`,
+  the two redirects verify left waiting, answered 301 to `/about/organization`, which answered 200.
+- **Open:**
+  - `check-tls.ps1`'s fixed name test, which accepts the Ministry's wildcard, has not run against
+    the Production host (#466);
+  - the import token: the Product Owner keeps it for content fixes, so "After cutover" step 2
+    stays open until they revoke it (#468 comment 7608435465);
+  - WordPress's retirement and the tooling's removal ("After cutover" step 4).
+- **What the next spec decides.** Spec #506 (Feature 017, the lifecycle standard after 1.0.0)
+  decides Staging, the site's name as each environment's setting, Releases, maintenance and the
+  agents' access; it is approved and waits for the Product Owner's word. None of the open items
+  above is in it. It was written before the go-live and places the final import and the switch
+  after its tickets C to E ("Out of Scope"); both have run, so that line is the Product Owner's to
+  restate before its tickets (#470). WordPress's retirement needs its own authorization (`09` §18).
 
 **Authority:** `docs/website-modernization-docs/current/09-migration-plan.md`,
 `docs/adr/0008-wordpress-migration-through-a-songhealth-script.md` and spec #174. Where this file
@@ -44,8 +83,9 @@ All of them stay outside the repository. A record of this run holds counts, chec
    `/_image`.
 2. **The production Admin's address (Operator, Product Owner).** Passkeys are bound to the origin in
    `EMDASH_SITE_URL` (`production-foundation.md` §10), and the domain still points at WordPress until
-   the DNS switch. **Open (#218):** the production track decides how staff reach the Admin at that
-   origin before then, and names it here.
+   the DNS switch. Before then the Admin is reached from the private network with one hosts-file line
+   (`windows-client-runbook.md`, `client.ps1 -Action AddProduction`), as Feature 016 did ("What Feature
+   016 showed").
 3. **The token (Administrator).** Admin → ตั้งค่า → API Tokens (`/_emdash/admin/settings/api-tokens`),
    signed in as the Administrator who will own the migrated items. Create a token with the `admin`
    scope, which the redirect routes need (`docs/agents/emdash-1.1.0.md` "Native API for tests"), and
@@ -109,8 +149,9 @@ All of them stay outside the repository. A record of this run holds counts, chec
       systemctl --user start songhealth-app.service
       ```
 
-      The backup refuses while the app runs. The set stays on the host until the data-governance
-      approval exists (`production-foundation.md` §7.9 "Off the host"); put the totals and the
+      The backup refuses while the app runs. The set stays on the host: the host's backup takes
+      only the sets in `~/recovery-sets`, where this command does not write (`production-foundation.md`
+      §7.6, §7.9 "Off the host"); put the totals and the
       three SHA-256 it prints in the run's record. The set holds no runtime
       secret (`runtime-secret-recovery.md`).
     - **WordPress database and files (Product Owner):** with the WordPress host's own tools, just
@@ -225,7 +266,9 @@ verify 40 to 46 s (`astro dev`, so these are not production's figures).
    ```
 
 3. **Keep the rollback ready (Product Owner, Operator).** The Product Owner sets the window's end.
-   WordPress stays up, with its backups, until then.
+   WordPress stays up, with its backups, until then. At the go-live of 2026-12-05 the Legacy site no
+   longer answered, so the rollback was the last Recovery Set restored and the import run again
+   (#450 comment 7429490055).
 4. **WordPress's retirement (Product Owner).** `09` §18 keeps it NOT AUTHORIZED. Once it is authorized
    and done, the temporary tooling leaves the repository in one change: `scripts/migration.ts`,
    `scripts/migration/`, `tests/node/migration*`, the leak check in `.githooks/pre-commit`,
@@ -238,7 +281,7 @@ verify 40 to 46 s (`astro dev`, so these are not production's figures).
 | --- | --- | --- |
 | The import stopped before writing | Nothing was written. Fix the cause and repeat from "Cutover" step 6 | Operator |
 | The import stopped during its writes, or verify fails, before the DNS switch | Restore the last Recovery Set of "Before cutover" step 10 with the commands below, then repeat from step 6. WordPress is still what the public sees | Operator |
-| A problem after the DNS switch | Point the record back at WordPress and tell staff to stop publishing on Songhealth. A restore is needed only to redo the import, and it discards what was written on Songhealth since. WordPress's certificate, read on 2026-11-25, is valid until 2 April 2027; after that date visitors see a certificate error unless it has been renewed | Product Owner, DNS holder, Operator |
+| A problem after the DNS switch | The Legacy site no longer answers, so pointing the record back at it is no way back. Restore the last Recovery Set (`production-foundation.md` §7.10) and run the import again from step 6; the restore discards what was written on Songhealth since that set (#450 comment 7429490055) | Product Owner, Operator |
 
 The restore, from the set's directory on the host (`production-foundation.md` §7.6):
 

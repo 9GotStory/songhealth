@@ -111,13 +111,126 @@ Assert ($status -match 'account songhealth-test: present') 'Status: account pres
 Assert ($status -match 'hosts entries: 2') 'Status: two hosts entries after AddRehearsal ran twice'
 Assert ($status -match 'test CA in Trusted Root: 1') 'Status: the test CA trusted once'
 
-Step 'RemoveRehearsal and RemoveChannel'
+# The Production host's entry is for the same name, so it never stands beside the rehearsal's
+# (windows-client-runbook.md §6 steps 1 and 3, #466).
+Step 'AddProduction waits for RemoveRehearsal'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses while the rehearsal''s entries and test CA are there'
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'production hosts-file entry: 0') 'Status: no production entry was written'
+
+Step 'RemoveRehearsal'
 Invoke-Client @('-Action', 'RemoveRehearsal') | Out-Null
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'hosts entries: 0') 'Status: hosts entries removed'
+Assert ($status -match 'test CA in Trusted Root: 0') 'Status: test CA removed'
+
+Step 'AddProduction waits for the test CA too'
+Import-Certificate -FilePath $ca -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses while the test CA alone is still trusted'
+Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Subject -eq $CaSubject } | Remove-Item
+
+Step 'AddProduction and RemoveProduction'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', 'songhealth.moph.go.th') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses a name where the address goes'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddProduction') | Out-Null } catch { $refused = $true }
+Assert $refused 'AddProduction refuses no -MachineAddress'
+# The hosts file down to one other line, which neither action may touch: a file of one line is
+# where PowerShell would hand back a lone string, and the entry would join it.
+$original = @(Get-Content $hosts)
+$other = '127.0.0.9 other-entry.invalid # not songhealth''s'
+[IO.File]::WriteAllLines($hosts, [string[]]@($other), [Text.Encoding]::ASCII)
+$out = Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1')
+Assert ($out -match 'Production hosts entry added') 'AddProduction reports the entry added'
+Assert ($out -notmatch '127\.0\.0\.1') 'AddProduction prints no address'
+Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.2') | Out-Null
+$lines = @(Get-Content $hosts | Where-Object { $_ -match 'songhealth\.moph|songhealth-' })
+Assert ($lines.Count -eq 1 -and $lines[0] -eq '127.0.0.2 songhealth.moph.go.th # songhealth-production') 'a second AddProduction replaces the entry: one line, the site''s name alone, tagged'
+$content = @(Get-Content $hosts)
+Assert ($content.Count -eq 2 -and $content[0] -eq $other) 'AddProduction keeps the other line, a line of its own'
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'production hosts-file entry: 1') 'Status: the production entry once'
+Assert ($status -match 'test CA in Trusted Root: 0') 'Status: AddProduction trusts no authority'
+$refused = $false
+try { Invoke-Client @('-Action', 'AddRehearsal', '-MachineAddress', '127.0.0.1', '-CaFile', $ca) | Out-Null } catch { $refused = $true }
+Assert $refused 'AddRehearsal refuses while the production entry is there'
+Invoke-Client @('-Action', 'RemoveProduction') | Out-Null
+$status = Invoke-Client @('-Action', 'Status')
+Assert ($status -match 'production hosts-file entry: 0') 'Status: production entry removed'
+Assert (@(Get-Content $hosts | Where-Object { $_ -match 'songhealth\.moph|songhealth-' }).Count -eq 0) 'the hosts file holds no songhealth line'
+$content = @(Get-Content $hosts)
+Assert ($content.Count -eq 1 -and $content[0] -eq $other) 'RemoveProduction keeps the other line'
+[IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII)
+
+# The Ministry's certificate names `*.moph.go.th`: check-tls.ps1 must take a wildcard as the TLS
+# handshake does, and still refuse a certificate for other names.
+function Invoke-CheckTlsAgainst([string[]]$DnsNames) {
+    $certificate = New-SelfSignedCertificate -DnsName $DnsNames -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(2)
+    $server = $null
+    try {
+        $file = Join-Path $Work 'check-tls-site.crt'
+        Export-Certificate -Cert $certificate -FilePath $file -Type CERT | Out-Null
+        Import-Certificate -FilePath $file -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+        $server = Start-Job -ArgumentList $certificate.Thumbprint -ScriptBlock {
+            param($thumbprint)
+            $certificate = Get-Item "Cert:\LocalMachine\My\$thumbprint"
+            $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 443)
+            $listener.Start()
+            try {
+                $client = $listener.AcceptTcpClient()
+                $stream = New-Object System.Net.Security.SslStream($client.GetStream(), $false)
+                # TLS 1.2 named: Windows PowerShell 5.1's default can be older than the runner
+                # allows.
+                try { $stream.AuthenticateAsServer($certificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false) } catch { }
+                Start-Sleep -Milliseconds 500
+                $stream.Dispose(); $client.Dispose()
+            }
+            finally { $listener.Stop() }
+        }
+        $deadline = (Get-Date).AddSeconds(30)
+        while (-not (Get-NetTCPConnection -LocalPort 443 -State Listen -ErrorAction SilentlyContinue)) {
+            if ((Get-Date) -gt $deadline) { throw "the test site did not listen: $(Receive-Job $server | Out-String)" }
+            Start-Sleep -Milliseconds 200
+        }
+        $ErrorActionPreference = 'Continue'
+        $output = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'check-tls.ps1') 2>&1 | ForEach-Object { "$_" } | Out-String
+        $ErrorActionPreference = 'Stop'
+        $output -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Write-Host "   $_" }
+        return $output
+    }
+    finally {
+        if ($server) {
+            Wait-Job $server -Timeout 30 | Out-Null
+            Remove-Job $server -Force
+        }
+        Get-ChildItem Cert:\LocalMachine\Root | Where-Object { $_.Thumbprint -eq $certificate.Thumbprint } | Remove-Item
+        Remove-Item "Cert:\LocalMachine\My\$($certificate.Thumbprint)" -DeleteKey
+    }
+}
+
+Step 'check-tls.ps1 takes a wildcard certificate and refuses another name'
+$original = @(Get-Content $hosts)
+Invoke-Client @('-Action', 'AddProduction', '-MachineAddress', '127.0.0.1') | Out-Null
+try {
+    $answer = Invoke-CheckTlsAgainst @('*.moph.go.th', 'moph.go.th')
+    Assert ($answer -match "songhealth\.moph\.go\.th: resolves; issuer 'CN=\*\.moph\.go\.th'; valid to [0-9-]+; Windows chain: TRUSTED") 'a certificate for *.moph.go.th is TRUSTED for the site'
+    $answer = Invoke-CheckTlsAgainst @('*.example.invalid')
+    Assert ($answer -match 'songhealth\.moph\.go\.th: resolves; .*Windows chain: REFUSED \(NameMismatch\)') 'a certificate for another name is REFUSED, and says why'
+}
+finally {
+    try { Invoke-Client @('-Action', 'RemoveProduction') | Out-Null }
+    finally { [IO.File]::WriteAllLines($hosts, [string[]]$original, [Text.Encoding]::ASCII) }
+}
+
+Step 'RemoveChannel'
 Invoke-Client @('-Action', 'RemoveChannel') | Out-Null
 $status = Invoke-Client @('-Action', 'Status')
 Assert ($status -match 'account songhealth-test: absent') 'Status: account removed'
-Assert ($status -match 'hosts entries: 0') 'Status: hosts entries removed'
-Assert ($status -match 'test CA in Trusted Root: 0') 'Status: test CA removed'
 $config = Get-Content (Join-Path $env:ProgramData 'ssh\sshd_config')
 Assert (@($config | Where-Object { $_ -match 'songhealth-test' }).Count -eq 0) 'sshd_config holds none of the channel lines'
 Assert (-not (Test-Path (Join-Path $env:ProgramData 'ssh\songhealth-check-tls.ps1'))) 'the check''s copy removed'

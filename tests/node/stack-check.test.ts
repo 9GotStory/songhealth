@@ -114,7 +114,7 @@ describe("the requests the check sends", () => {
 		);
 	});
 
-	it("sends the homepage's request from outside the allowed network, where the site closes it after the TLS handshake", () => {
+	it("sends the homepage's request from outside the allowed network, which the site closes or never answers", () => {
 		const outside = byId(checks, "P1");
 		const inside = byId(checks, "S1");
 		assert.deepEqual(
@@ -122,19 +122,43 @@ describe("the requests the check sends", () => {
 			inside,
 		);
 		assert.equal(outside.from, "outside");
-		assert.deepEqual(outside.expect, { kind: "closedAfterTls" });
+		assert.deepEqual(outside.expect, { kind: "outsideClosed" });
 	});
 
 	it("closes before anything else from outside: a picture's redirect and an oversized body are closed too", () => {
 		const redirect = byId(checks, "P2");
 		assert.equal(redirect.from, "outside");
 		assert.equal(redirect.path, byId(checks, "R1").path);
-		assert.deepEqual(redirect.expect, { kind: "closedAfterTls" });
+		assert.deepEqual(redirect.expect, { kind: "outsideClosed" });
 		const body = byId(checks, "P3");
 		assert.equal(body.path, byId(checks, "B1").path);
 		assert.equal(body.from, "outside");
 		assert.equal(body.contentLength, BODY_LIMIT_BYTES + 1);
-		assert.deepEqual(body.expect, { kind: "closedAfterTls" });
+		assert.deepEqual(body.expect, { kind: "outsideClosed" });
+	});
+
+	// windows-client-runbook.md §6 step 4a: until the first Administrator exists, the setup's routes
+	// give a source outside the private network no answer (#457's note on #466: the rehearsal's
+	// evidence script reads them there, and refuses the Production host's certificate).
+	it("closes the first Administrator's setup from outside: its status, its page and its form", () => {
+		assert.deepEqual(
+			["P4", "P5", "P6"].map((id) => {
+				const { from, method, path, contentLength, expect } = byId(checks, id);
+				return { id, from, method, path, contentLength, expect };
+			}),
+			[
+				["P4", "GET", "/_emdash/api/setup/status"],
+				["P5", "GET", "/_emdash/admin/setup"],
+				["P6", "POST", "/_emdash/api/setup/admin"],
+			].map(([id, method, path]) => ({
+				id,
+				from: "outside",
+				method,
+				path,
+				contentLength: undefined,
+				expect: { kind: "outsideClosed" },
+			})),
+		);
 	});
 
 	it("closes another host name, under the site's certificate or under its own name", () => {
@@ -323,6 +347,42 @@ describe("each answer's verdict", () => {
 		assert.equal(pass({ kind: "closedAfterTls" }, { status: 403, body: "", secured: true }), false);
 	});
 
+	// The Product Owner's option A, amended (#466 comment 7382609343): on the Production host a
+	// source outside the private network never reaches the proxy, so the outside checks also pass on
+	// no answer before any handshake; that verdict names the host's listener read, which is the
+	// refusal's own sign there.
+	it("closed from outside: the site's refusal after the handshake, or no answer before any handshake with the host's listener read named", () => {
+		const verdict = (answer: Answer) => judge(at({ kind: "outsideClosed" }), answer);
+		assert.deepEqual(verdict({ error: "ECONNRESET", secured: true }), {
+			pass: true,
+			evidence: "no answer (ECONNRESET, after the TLS handshake)",
+		});
+		for (const error of [
+			"TIMEOUT",
+			"ECONNREFUSED",
+			"ECONNRESET",
+			"EHOSTUNREACH",
+			"ENETUNREACH",
+			"ETIMEDOUT",
+		]) {
+			assert.deepEqual(
+				verdict({ error, secured: false }),
+				{
+					pass: true,
+					evidence: `no answer (${error}, no TLS handshake); the host's listener read must show none on its public address (production-foundation.md §10)`,
+				},
+				error,
+			);
+		}
+		// Something answered at the outside address: an HTTP answer, a TLS alert, a certificate.
+		assert.equal(verdict({ status: 200, body: "", secured: true }).pass, false);
+		assert.equal(verdict({ status: 403, body: "", secured: true }).pass, false);
+		assert.equal(verdict({ error: "EPROTO", secured: false }).pass, false);
+		assert.equal(verdict({ error: "DEPTH_ZERO_SELF_SIGNED_CERT", secured: false }).pass, false);
+		assert.equal(verdict({ error: "CERT_HAS_EXPIRED", secured: false }).pass, false);
+		assert.equal(verdict({ error: "TIMEOUT", secured: true }).pass, false);
+	});
+
 	it("the picture refusal: 403 with the proxy's own words, never the application's 403", () => {
 		assert.equal(
 			pass({ kind: "imageRefused" }, { status: 403, body: IMAGE_REFUSAL_MARK, secured: true }),
@@ -445,7 +505,7 @@ describe("while the application is stopped for the night's Recovery Set (#460)",
 			kind: "redirect",
 			location: `${MEDIA}stack-check.png`,
 		});
-		assert.deepEqual(byId(stopped, "P1").expect, { kind: "closedAfterTls" });
+		assert.deepEqual(byId(stopped, "P1").expect, { kind: "outsideClosed" });
 		assert.equal(byId(stopped, "P1").from, "outside");
 	});
 
@@ -491,6 +551,54 @@ describe("while the application is stopped for the night's Recovery Set (#460)",
 		assert.match(
 			site,
 			/handle_errors 413 \{\n\t\theader Content-Type "application\/json; charset=utf-8"\n\t\trespond `\{"success":false,"error":\{"code":"REQUEST_BODY_TOO_LARGE"/,
+		);
+	});
+});
+
+describe("on a public site, after the go-live (#470; #450 comment 7430064962)", () => {
+	const PUBLIC = { inside: { address: "203.0.113.7", port: 443 } };
+	const publicChecks = plan(PUBLIC);
+	const privateChecks = plan(OPTIONS);
+
+	it("takes --public in place of --inside and --outside, beside the other options", () => {
+		assert.deepEqual(parseOptions(["--public", "203.0.113.7"]), PUBLIC);
+		assert.deepEqual(
+			parseOptions(["--public", "203.0.113.7:8443", "--stopped", "--other-site", "other.example"]),
+			{ inside: { address: "203.0.113.7", port: 8443 }, otherSite: "other.example", stopped: true },
+		);
+	});
+
+	it("refuses --public beside an inside or outside address, or with no address", () => {
+		for (const argv of [
+			["--public", "a", "--inside", "b"],
+			["--public", "a", "--outside", "b"],
+			["--public", "a", "--inside", "b", "--outside", "c"],
+			["--public"],
+			["--public", "a:0"],
+		]) {
+			const options = parseOptions(argv);
+			assert.ok("error" in options, `accepted ${argv.join(" ")}`);
+			assert.match(options.error, /--public/);
+		}
+	});
+
+	it("sends no check from outside: none of P1 to P6, and every other check as before", () => {
+		assert.ok(publicChecks.every((each) => each.from === "inside"));
+		assert.deepEqual(
+			publicChecks,
+			privateChecks.filter((each) => !/^P[1-6]$/.test(each.id)),
+		);
+		assert.deepEqual(
+			privateChecks.filter((each) => each.from === "outside").map(({ id }) => id),
+			["P1", "P2", "P3", "P4", "P5", "P6"],
+		);
+	});
+
+	it("while the application is stopped, reads the notice without the outside's P1", () => {
+		const stopped = plan({ ...PUBLIC, stopped: true });
+		assert.deepEqual(
+			stopped.map(({ id }) => id),
+			["N1", "N2", "N3", "N4", "N5", "N6", "I1", "R1"],
 		);
 	});
 });
