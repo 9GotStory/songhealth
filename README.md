@@ -7,7 +7,8 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
 - **Feature 001 `platform-foundation`:** delivered the canonical platform. Its production deployment
   sources (rootless Podman + Quadlet) and recovery sources are committed and reviewed. Its runtime
   gate T022 (production durability) ran on the Production host and passed (#467), and the Product
-  Owner accepted it (#467 comment 7402852229); T028 (recovery drill) remains open (see §11 of
+  Owner accepted it (#467 comment 7402852229). T028 (recovery drill) ran there on 2026-12-13 and
+  passed (#469), its acceptance the Product Owner's (see §11 of
   [docs/operations/production-foundation.md](docs/operations/production-foundation.md)).
 - **Feature 002 `cms-content-model`:** complete. The Product Owner gave it Final Acceptance on
   2026-10-29, and it was merged into `main`. For T032, the Product Owner waived the staff session
@@ -182,7 +183,7 @@ and their workflow:
   `--replace` in [the promotion steps](docs/operations/development-quadlet.md#promote-a-new-commit).
 - **Production:** rootless Podman + systemd Quadlet
   ([docs/operations/production-foundation.md](docs/operations/production-foundation.md)). Feature
-  001's runtime gate T022 ran on the Production host (#467); T028 is still open.
+  001's runtime gates T022 (#467) and T028 (#469) ran on the Production host.
 
 ### Prototype workspace
 
@@ -481,8 +482,8 @@ terms, bylines, redirects, menu items, Office Contact values and social handles
 
 Production prerequisites, deployment and recovery live in
 [docs/operations/production-foundation.md](docs/operations/production-foundation.md) and are
-unchanged by the development-runtime decision; T022 ran on the Production host (#467), and T028
-remains PENDING. The WordPress migration's
+unchanged by the development-runtime decision; T022 (#467) and T028 (#469) ran on the Production
+host. The WordPress migration's
 production import and cutover follow
 [docs/operations/wordpress-cutover.md](docs/operations/wordpress-cutover.md), NOT AUTHORIZED until
 the production track asks (`09` §18).
