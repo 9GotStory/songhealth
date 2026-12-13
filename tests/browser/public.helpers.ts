@@ -143,7 +143,19 @@ export async function expectVisibleFocusOnEveryStop(page: Page, label: string): 
 			// A link that wraps has one box per line, and the middle of its bounding box can fall
 			// beside a short last line. The first line box always holds the element.
 			const rect = element.getClientRects()[0] ?? element.getBoundingClientRect();
-			const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+			// A field taller than what is left of the window, such as the Feedback page's 7-row details
+			// (#513), takes focus partly below its edge, and Playwright 1.63.0's Chromium left it there
+			// at 1440 × 900 (scrollY 0, the field at 826 to 1,034 px): its middle lay past the window.
+			// The part inside the window is hit-tested, so a field that shows its start passes (WCAG 2.2
+			// SC 2.4.11: not entirely hidden), and one the sticky header covers still fails.
+			const left = Math.max(rect.left, 0);
+			const top = Math.max(rect.top, 0);
+			const right = Math.min(rect.right, window.innerWidth);
+			const bottom = Math.min(rect.bottom, window.innerHeight);
+			const hit =
+				right > left && bottom > top
+					? document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+					: null;
 			// The search pill's field shows no ring of its own: the whole pill around it takes the
 			// ring (Product Owner, 2026-11-24: #436 comment 7135305142), so an ancestor's ring counts.
 			let around: Element | null = element.parentElement;
@@ -3939,6 +3951,29 @@ export function fieldParts(page: Page) {
 	};
 }
 
+/**
+ * The border width the stylesheet gives `part`, as written: Chromium draws a border in whole pixels
+ * and reports a 1.5 px one as 1 px in its computed style, at one or two device pixels to the CSS
+ * pixel alike (Playwright 1.63.0's Chromium), so the drawn width cannot tell 1.5 px from 1 px.
+ */
+export function declaredBorderWidth(part: Locator) {
+	return part.evaluate((element) => {
+		const widths: string[] = [];
+		const read = (rules: CSSRuleList) => {
+			for (const rule of rules) {
+				if (rule instanceof CSSStyleRule && element.matches(rule.selectorText)) {
+					const width = rule.style.getPropertyValue("border-top-width");
+					if (width) widths.push(width);
+				} else if ("cssRules" in rule) {
+					read((rule as CSSGroupingRule).cssRules);
+				}
+			}
+		};
+		for (const sheet of document.styleSheets) read(sheet.cssRules);
+		return widths.at(-1) ?? "none";
+	});
+}
+
 /** Where the field's lower edge lies in the window, as the page is laid out now. */
 export async function fieldEdge(field: Locator, label: string): Promise<number> {
 	const box = await boxOf(field, `${label}: the field`);
@@ -4619,4 +4654,18 @@ export class LeadingEntries {
 		}
 		expect(refused, "every leading entry unpublished").toEqual([]);
 	}
+}
+
+/**
+ * Fill the Feedback page's form with a valid Feedback of its second type, ready to send: the
+ * Feedback suite sends it, and the shell suite reads the scripts of the page its post answers with
+ * (Feature 018 #513, #515).
+ */
+export async function fillValidFeedback(
+	page: Page,
+	details = "รายละเอียดสังเคราะห์ของเรื่องที่แจ้ง",
+): Promise<void> {
+	await page.locator("label:has(> input[type=radio])").nth(1).click();
+	await page.getByRole("textbox", { name: /^รายละเอียด/ }).fill(details);
+	await page.getByRole("textbox", { name: /^เบอร์โทรศัพท์/ }).fill("000 000 0000");
 }

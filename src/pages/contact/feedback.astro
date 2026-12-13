@@ -1,0 +1,98 @@
+---
+// The Feedback page, /contact/feedback (Feature 018 #513; spec #512; ADR 0010; GLOSSARY.md
+// "Feedback"). A citizen sends the office a complaint about a service, a complaint of corruption, a
+// compliment or a suggestion, with or without their name, and gets a Reference number; the office's
+// complaints officer gets it by email, and the website keeps nothing of it.
+//
+// The page opens on /contact's deep field and heading (§7.8, §9.10) with this page's breadcrumb,
+// label, H1, message-square and lead, and the handling sentence in a pill 16 px under the lead, as
+// the office's complaint manual states it (spec #512). The form posts to this page through the
+// `feedback` Action (src/actions/index.ts), which answers with one of three states:
+// - sent: the card over the field's edge holds the Reference number (FeedbackSent), and the field
+//   no pill;
+// - refused: the form again under the title "แก้ไขข้อมูล – …", the summary first in the card, each
+//   refused field marked and every value kept (Product Owner, #513 comment 7568283528, item 1);
+// - failed: the form again with the alert first in the card, every value kept, no number.
+// "ติดต่อทางอื่น" follows the form with Office Contact's rows, each while it is set, and is left out
+// when none is (OfficeContactDetails `other`). Only the heading moves, as on /contact.
+import Clock from "@lucide/astro/icons/clock";
+import MessageSquare from "@lucide/astro/icons/message-square";
+import { actions } from "astro:actions";
+import FeedbackForm from "../../components/FeedbackForm.astro";
+import FeedbackSent from "../../components/FeedbackSent.astro";
+import ListHeading from "../../components/ListHeading.astro";
+import OfficeContactDetails from "../../components/OfficeContactDetails.astro";
+import ThaiTitle from "../../components/ThaiTitle.astro";
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import {
+	FEEDBACK_HANDLING,
+	FEEDBACK_PATH,
+	type FeedbackOutcome,
+	type FeedbackValues,
+	failedSentence,
+} from "../../lib/feedback";
+import { readOfficeContact } from "../../lib/office-contact";
+import { officeContactShown } from "../../lib/office-contact-settings";
+import { OFFICE_NAME } from "../../lib/site-identity";
+
+const TITLE = "ร้องเรียน ชมเชย และเสนอแนะ";
+const EMPTY: FeedbackValues = { type: "", details: "", name: "", telephone: "", email: "" };
+
+const result = Astro.getActionResult(actions.feedback);
+// The Action answers with an outcome while its handler returns. Astro answers an error of its own
+// for a body over `security.actionBodySizeLimit`, 1 MiB by default (CONTENT_TOO_LARGE:
+// `parseRequestBody`; dist/core/config/schemas/defaults.js), a body that is no form data
+// (UNSUPPORTED_MEDIA_TYPE: the caller of `parseRequestBody` and `getFormServerHandler`), and a
+// handler that throws, such as a sender that cannot be built (INTERNAL_SERVER_ERROR: `callSafely`)
+// (astro 7.3.5 dist/actions/runtime/server.js). This form, its details at most 3,000 characters,
+// sends none of the first two. Each is a send that did not happen, with no values to keep; its
+// code is logged, and nothing the post carried.
+if (result?.error) console.error(`feedback: the Action answered ${result.error.code}`);
+const outcome: FeedbackOutcome | undefined =
+	result?.data ?? (result?.error ? { state: "failed", values: EMPTY } : undefined);
+const { contact } = await readOfficeContact();
+const sent = outcome?.state === "sent";
+---
+
+<SiteLayout
+	title={outcome?.state === "refused" ? `แก้ไขข้อมูล – ${TITLE}` : TITLE}
+	description={`ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึง${OFFICE_NAME}ทางออนไลน์ ได้เลขอ้างอิงไว้ติดตามเรื่อง`}
+	canonical={FEEDBACK_PATH}
+>
+	<ListHeading
+		crumbs={[{ label: "ติดต่อเรา", href: "/contact" }, { label: TITLE }]}
+		label="ติดต่อ"
+		title={TITLE}
+		lead="แจ้งเรื่องถึงสำนักงานสาธารณสุขอำเภอสองได้ที่นี่ ไม่ต้องระบุชื่อก็ได้ ส่งแล้วได้เลขอ้างอิงไว้ติดตามเรื่อง"
+	>
+		<MessageSquare slot="icon" class="shrink-0" size={24} />
+		{!sent && (
+			<p
+				slot="under-lead"
+				class="inline-flex items-center gap-2 self-start rounded-pill bg-hero-chip px-4 py-2 text-label font-semibold text-surface-base"
+			>
+				<Clock class="shrink-0" size={16} />
+				<span>{FEEDBACK_HANDLING}</span>
+			</p>
+		)}
+	</ListHeading>
+	<div class="page-container relative -mt-16 flex flex-col gap-12 pb-16 sm:-mt-22 lg:pb-20">
+		{outcome?.state === "sent" ? (
+			<FeedbackSent referenceNumber={outcome.referenceNumber} />
+		) : (
+			<FeedbackForm
+				values={outcome?.values ?? EMPTY}
+				refusals={outcome?.state === "refused" ? outcome.refusals : {}}
+				failed={outcome?.state === "failed" ? failedSentence(contact.telephone) : undefined}
+			/>
+		)}
+		{!sent && officeContactShown(contact) && (
+			<section aria-labelledby="feedback-other" class="flex max-w-3xl flex-col gap-4">
+				<h2 id="feedback-other" class="text-h3 text-text-primary">
+					<ThaiTitle text="ติดต่อทางอื่น" />
+				</h2>
+				<OfficeContactDetails contact={contact} other />
+			</section>
+		)}
+	</div>
+</SiteLayout>

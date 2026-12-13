@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clashes, onlyNamed, planShots } from "../../scripts/capture-plan.ts";
+import { FORM_FILLINGS, clashes, onlyNamed, planShots } from "../../scripts/capture-plan.ts";
 
 const files = (targets: string[]) => planShots(targets).map(({ file, target }) => [file, target]);
 
@@ -34,6 +34,59 @@ describe("the screenshots a target takes", () => {
 
 	it("records a click after the path, and names a bare path at one width by its stem and width", () => {
 		assert.deepEqual(files(["/ita@375!ปี 2569"]), [["ita-375.png", "/ita@375!ปี 2569"]]);
+	});
+});
+
+describe("a form sent before the capture", () => {
+	// A state only a POST reaches, such as the Feedback page's refused and sent states, is captured
+	// by filling and sending the real form on the runtime's origin: a saved page opened from file://
+	// loads no web font (#513 retro).
+	it("reads ~name after the path as a named filling, kept in the target, at one width and at three", () => {
+		const [one] = planShots(["sent=/contact/feedback~feedback-complete@375"]);
+		assert.deepEqual(
+			[one!.file, one!.target, one!.path, one!.form],
+			[
+				"sent.png",
+				"/contact/feedback~feedback-complete@375",
+				"/contact/feedback",
+				FORM_FILLINGS["feedback-complete"],
+			],
+		);
+		assert.deepEqual(files(["refused=/contact/feedback~feedback-refused"]), [
+			["refused-desktop.png", "/contact/feedback~feedback-refused@1440"],
+			["refused-375.png", "/contact/feedback~feedback-refused@375"],
+			["refused-320.png", "/contact/feedback~feedback-refused@320"],
+		]);
+		assert.equal(planShots(["/contact/feedback"])[0]!.form, undefined);
+	});
+
+	it("refuses a filling it does not know, naming the ones it has", () => {
+		assert.throws(() => planShots(["x=/contact/feedback~nothing@375"]), {
+			message:
+				"capture-plan: no form filling named nothing; there are feedback-refused, feedback-complete",
+		});
+	});
+
+	it("fills the Feedback form refused, and complete with synthetic values", () => {
+		assert.deepEqual(FORM_FILLINGS, {
+			"feedback-refused": {
+				fields: [
+					["#feedback-details", "   "],
+					["#feedback-email", "ไม่ใช่อีเมล"],
+				],
+				submit: "ส่งเรื่อง",
+			},
+			"feedback-complete": {
+				radio: "เสนอแนะ",
+				fields: [
+					["#feedback-details", "[ตัวอย่าง] ข้อความทดสอบสำหรับภาพหลักฐาน"],
+					["#feedback-name", "ผู้ทดสอบ ตัวอย่าง"],
+					["#feedback-telephone", "080-000-0000"],
+					["#feedback-email", "tester@example.invalid"],
+				],
+				submit: "ส่งเรื่อง",
+			},
+		});
 	});
 });
 

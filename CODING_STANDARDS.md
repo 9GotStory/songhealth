@@ -72,13 +72,21 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   with 20 px icons and its telephone number with a 24 px one, as `docs/design/DESIGN.md` §5
   lists. Its colour is a token, through `currentColor`.
   `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>`, and
-  each icon from its own module, sized 16, 20 or 24 px, with `shrink-0`.
+  each icon from its own module, sized 16, 20 or 24 px, with `shrink-0`, and every icon inside a
+  `<button>` at 20 px (#515 retro). A spec or ticket that names an icon size from a prototype is
+  read against these roles before the build, and a size that departs from them is a pending
+  confirmation.
 - A title renders through `src/components/ThaiTitle.astro`, which keeps the Thai compound words of
   `src/lib/thai-title.ts` on one line (spec #144): every page's H1, every section heading, every
   card and row title, the Featured title, and the site title in the header and the footer. Body
   text, summaries and labels render as they are.
   `tests/node/public-titles.test.ts` checks the headings, and review checks the titles that are no
   heading, such as a Homepage Quick Link's label.
+- A sentence built from inline expressions, such as words around a link, keeps its spaces inside
+  the strings: Astro drops the whitespace between expressions written on separate lines. #513's
+  failed alert read "หรือโทร054 000 000ในเวลาทำการ" with the spaces left to the markup's line
+  breaks, and only the production image's screenshot showed it, since the development runtime
+  cannot reach that state (#513 retro).
 - An effect that holds a part back or moves it, such as an entrance or a reveal, follows
   `docs/design/DESIGN.md` §8.12: it runs only on a screen without a reduced-motion preference; it
   ends by itself within five seconds unless the visitor's scrolling drives it (WCAG 2.2 SC 2.2.2);
@@ -131,10 +139,14 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   `text-secondary` lines; §3.2; spec #417 decisions 12 and 13; spec #432 decision 10), which
   holds no `accent-warm`.
 - Pages work without client JavaScript. Something that opens without JavaScript, like the
-  mobile menu, opens in the flow of the page. The site's one script is the Homepage's submit
-  state, which a form does not need (spec #239 "Motion and loading"; `docs/design/DESIGN.md`
-  §8.9): the same search pill on `/search` and the 404 page has no submit state, and those pages
-  no script (spec #432 "The search pill").
+  mobile menu, opens in the flow of the page. The site has two scripts, each inline and each an
+  addition to what works without it. The Homepage's is its submit state, which a form does not
+  need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.9): the same search pill on
+  `/search` and the 404 page has no submit state, and those pages no script (spec #432 "The search
+  pill"). The Feedback page's is the copy button, on its sent state alone, shown only where the
+  browser has the Clipboard API; without it the Reference number stays selectable text, and the
+  form and the refused state have no script (spec #512 "Mechanism"; Feature 018 #515; §9.12).
+  `tests/browser/public-shell.spec.ts` reads both.
 - A list or detail page reuses the shared pieces in `src/components/` and follows the shape of
   `src/pages/news/`. That shape covers reads through EmDash's query functions, `?page=` and GET
   filters, `Astro.rewrite("/404")` for anything not visible, and the SiteLayout head props. A
@@ -210,6 +222,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   must open nothing goes through `pressInside` (`tests/browser/public.helpers.ts`), which fails
   when the point lies beside its target (#315 retro: two reads on the heading and a press outside
   a row's rounded corner passed whatever the row did).
+- A border width with a fraction, such as a field's 1.5 px edge, is read as the stylesheet
+  declares it with `declaredBorderWidth` (`tests/browser/public.helpers.ts`): Chromium reports a
+  1.5 px border as 1 px in its computed style (#513 retro: a new test read the computed width and
+  failed on a correct page).
 - A test that changes shared runtime state (site settings, menus, plugin settings) saves it first
   and restores it in `finally`, and says what the native API cannot restore.
 - A test whose fixtures lead an ordered list (newest first, a page boundary) dates them after
@@ -220,6 +236,12 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - A test of a precedence rule, such as the longest listed word first or the newest entry first,
   gives its input in an order the rule must overturn, so the test fails without the rule (#145
   retro: a list already sorted longest first passed with the sort removed).
+- Cases that read the same state one after another, such as a press by pointer, Enter and Space,
+  each start from a state of their own, so a case that did nothing cannot pass on what the case
+  before it left. A state that lasts until an event ("until the next press") is read again after
+  time passes on the page's clock (`page.clock`), so a timer that ends it fails the test (#515
+  retro: the review found Enter and Space read on the pointer's copied label, and the label read
+  only at once).
 - A test of code that reads two sources, such as a commit's staged lines and the tracked files,
   gives each source a case that only it holds, so the test fails when either reading is left out.
   A title that makes two claims has a failing run for each (#289 retro: a file both staged and in

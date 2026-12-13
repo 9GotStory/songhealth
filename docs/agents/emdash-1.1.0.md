@@ -741,7 +741,13 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
   `503 EMAIL_NOT_CONFIGURED` when no provider is active, after the body's check and its rate limit
   of three a client in five minutes (past it, a success-shaped `200` whatever the provider), and
   writes no row (`src/astro/routes/api/auth/magic-link/send.ts`;
-  read on the rehearsal machine, #457). A row stores the token's hash: the SHA-256 of the
+  read on the rehearsal machine, #457). Under `astro dev`, and so on the development runtime, an
+  email provider is always active: EmDash registers its console provider, which logs each email and
+  keeps the last 100 in memory, whenever `import.meta.env.DEV` holds and no other provider is
+  selected (`src/emdash-runtime.ts`, `src/plugins/email-console.ts`). There the route answers a
+  success-shaped `200`, and the rate limit does not apply while no trusted proxy header gives the
+  client's IP (`src/auth/rate-limit.ts` `checkRateLimit`: no IP, no limit). `EMAIL_NOT_CONFIGURED`
+  is read on the production build (#513). A row stores the token's hash: the SHA-256 of the
   token's bytes, base64url without padding, the token 32 random bytes in the same encoding
   (`@emdash-cms/auth/src/tokens.ts` `generateToken`, `hashToken`; `./tests/node/admin-recovery.test.ts`
   calls `hashToken`). `auth_tokens` holds `hash`, `user_id`, `email`, `type`, `role`, `invited_by`,
@@ -1030,6 +1036,15 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   on 2026-10-30. A request with a Bearer token skips that header check, since a token is not an
   ambient credential (same file, `handleBearerAuth`). Public API routes check CSRF by `Origin` instead (`src/api/csrf.ts`
   `checkPublicCsrf`). `./tests/browser/cms.helpers.ts` `anonymousRequest` sends no such header.
+- EmDash turns Astro's own origin check off (`security.checkOrigin: false`,
+  `src/astro/integration/index.ts`), so nothing outside `/_emdash` checks a post's `Origin`: the
+  only calls of `checkPublicCsrf` are the public API routes' and the public plugin routes'
+  (`src/astro/middleware/auth.ts:202` and `:227`, `grep -rn 'checkPublicCsrf(' src`).
+  `checkPublicCsrf` accepts the request's origin or the public one (`getPublicOrigin`: the
+  integration's `siteUrl`, then `EMDASH_SITE_URL` or `SITE_URL`), and lets a post with no `Origin`
+  through; Astro 7.3.5's check refuses a form post without one (`astro/dist/core/app/origin-check.js`
+  `isForbiddenCrossOriginRequest`). `./src/lib/feedback.ts` checks the Feedback Action's posts
+  itself, with the request's origin and `EMDASH_SITE_URL`, and refuses a missing `Origin` (#514).
 - A create takes `references: { field: [id] }` and `taxonomies: { name: [slug] }`. Terms are created
   and deleted at `/_emdash/api/taxonomies/{name}/terms[/{slug}]`. `./tests/browser/cms.helpers.ts`
   wraps all of these. A selection names entries outside the trash, whatever their status, by ID or

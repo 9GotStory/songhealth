@@ -50,7 +50,7 @@ export interface SiteIdentity {
 }
 
 /** The configured EMDASH_SITE_URL as an origin, or undefined when unset or not http(s). */
-function configuredOrigin(): string | undefined {
+export function configuredOrigin(): string | undefined {
 	const configured = process.env.EMDASH_SITE_URL;
 	if (!configured || !URL.canParse(configured)) return undefined;
 	const url = new URL(configured);

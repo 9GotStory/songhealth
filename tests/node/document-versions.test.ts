@@ -105,6 +105,19 @@ function versionMissingFor(design: string, feature: string): string[] {
 }
 
 /**
+ * What DESIGN.md lacks for `feature`'s version entries: the feature's decision banner. A feature
+ * that amends DESIGN.md gives it one banner with its first version (CODING_STANDARDS "Documents",
+ * Amendments; #513 retro).
+ */
+function bannerMissingFor(design: string, feature: string): string[] {
+	const entries = design.match(/^- \*\*v\d+\.\d+\b.*$/gm) ?? [];
+	const versioned = entries.some((entry) => entry.includes(`Feature ${feature} `));
+	return versioned && bannerOf(design, feature) === undefined
+		? [`a Feature ${feature} decision banner for its version entry`]
+		: [];
+}
+
+/**
  * What DESIGN.md lacks for `ticket`: its Updated line naming it, a change-history entry naming it.
  */
 function missingFor(design: string, ticket: string): string[] {
@@ -132,7 +145,12 @@ describe("DESIGN.md amended on a ticket's branch", () => {
 		const design = await readFile(new URL("docs/design/DESIGN.md", ROOT), "utf8");
 		const feature = featureOfBranch(branch);
 		assert.deepEqual(
-			[...missingFor(design, ticket), ...(feature ? versionMissingFor(design, feature) : [])],
+			[
+				...missingFor(design, ticket),
+				...(feature
+					? [...versionMissingFor(design, feature), ...bannerMissingFor(design, feature)]
+					: []),
+			],
 			[],
 		);
 	});
@@ -168,6 +186,22 @@ describe("DESIGN.md's version on a feature's ticket branch", () => {
 		assert.equal(featureOfBranch("feat/010-312-list-heading"), "010");
 		assert.equal(featureOfBranch("feat/298-focal-point"), undefined);
 		assert.equal(featureOfBranch("chore/010-retro-312"), undefined);
+	});
+
+	it("finds a feature's version entry without the feature's decision banner (#513 retro)", () => {
+		// #513 gave DESIGN.md v1.11 for Feature 018 with no "Feature 018 decision" banner, and the
+		// review found it (CODING_STANDARDS "Documents", Amendments).
+		const entry = "- **v1.11 the Feedback page (2026-12-09, Feature 018 #513):** x\n";
+		const banner =
+			"> **Feature 018 decision (Product Owner, 2026-12-09; spec #512):** the\n> page.\n\n";
+		assert.deepEqual(bannerMissingFor(`> **Status:** v1.11\n\n${entry}`, "018"), [
+			"a Feature 018 decision banner for its version entry",
+		]);
+		assert.deepEqual(bannerMissingFor(`> **Status:** v1.11\n\n${banner}${entry}`, "018"), []);
+		assert.deepEqual(
+			bannerMissingFor(`> **Status:** v1.10\n\n- **v1.10 y (#452):** z\n`, "018"),
+			[],
+		);
 	});
 
 	it("finds a Status version that another feature's entry carries", () => {

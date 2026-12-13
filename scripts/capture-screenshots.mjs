@@ -12,7 +12,11 @@
 // `article:has(h3:has-text("x"))` picks a card by its title. A close-up shows each select in it as
 // the list of all its options, since a screenshot leaves out the pop-up an open select draws
 // (#176). A target that ends in `!text` is captured after a click on the element whose whole text
-// is `text`, such as a control that opens part of the page (#148). The origin is
+// is `text`, such as a control that opens part of the page (#148). A path followed by `~filling`,
+// such as "/contact/feedback~feedback-refused", is captured after the form it names in
+// scripts/capture-plan.ts FORM_FILLINGS is filled and sent, for a state only a POST reaches: the
+// page then loads its web font, which a saved page opened from file:// does not (#513 retro). The
+// origin is
 // PLAYWRIGHT_BASE_URL, else http://127.0.0.1:4324. Pages are read anonymously, with no credential,
 // and each request carries the suites' synthetic referrer (playwright.config.ts), so a capture of a
 // missing page, such as the 404 page's, counts as the tests' miss in EmDash's 404 log
@@ -129,10 +133,10 @@ async function pngSize(file) {
 }
 
 /**
- * `path` opened at `viewport`, with every picture loaded and decoded, after a click on the element
- * whose whole text is `click`, when given.
+ * `path` opened at `viewport`, its form filled and sent when `form` is given, with every picture
+ * loaded and decoded, after a click on the element whose whole text is `click`, when given.
  */
-async function openPage(path, viewport, click) {
+async function openPage(path, viewport, click, form) {
 	// With reduced motion preferred a page stands still and whole: the Homepage's reveal holds back
 	// what lies below the window, where a full-page screenshot never scrolls (#249).
 	const page = await browser.newPage({
@@ -141,6 +145,14 @@ async function openPage(path, viewport, click) {
 		extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
 	});
 	await page.goto(new URL(path, origin).href);
+	if (form !== undefined) {
+		if (form.radio !== undefined) {
+			await page.getByRole("radio", { name: form.radio, exact: true }).check();
+		}
+		for (const [selector, value] of form.fields) await page.locator(selector).fill(value);
+		await page.getByRole("button", { name: form.submit, exact: true }).click();
+		await page.waitForLoadState("load");
+	}
 	// A full-page screenshot does not scroll, so lazy pictures below the fold would never load.
 	// Load and decode every picture first, as a reader scrolling down would see it, including those
 	// the click shows.
@@ -154,8 +166,8 @@ async function openPage(path, viewport, click) {
 }
 
 try {
-	for (const { file: name, target, path, viewport, selector, click, menu } of shots) {
-		const page = await openPage(path, viewport, click);
+	for (const { file: name, target, path, viewport, selector, click, form, menu } of shots) {
+		const page = await openPage(path, viewport, click, form);
 		const file = join(outDir, name);
 		if (selector === undefined) await page.screenshot({ path: file, fullPage: true });
 		else {

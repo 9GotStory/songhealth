@@ -9,7 +9,9 @@
 // comes from its own module and has a size of 16, 20 or 24 px and shrink-0 (CODING_STANDARDS
 // "Public pages"; #105 retro: four components missed shrink-0 until review). A component that
 // picks one of its icons when it renders, as ServiceIcon does (#248), names the pick `Icon`, and
-// that element is held to the same size and shrink-0.
+// that element is held to the same size and shrink-0. An icon inside a <button> shows the
+// button's action and is 20 px (CODING_STANDARDS "Public pages"; #515 retro: the copy button was
+// built with the spec's 16 px, and the size reached the Product Owner after the build).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -72,10 +74,35 @@ async function matchesInSources(
 async function iconTags(): Promise<Array<{ at: string; tag: string }>> {
 	const tags: Array<{ at: string; tag: string }> = [];
 	for (const { file, source } of await publicSources()) {
-		const imported = [...source.matchAll(ICON_IMPORT)].map(([, name]) => name);
-		for (const name of imported.length > 0 ? [...imported, "Icon"] : []) {
-			for (const match of source.matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))) {
-				tags.push({ at: `${file}:${lineAt(source, match.index)}`, tag: match[0] });
+		for (const [index, tag] of iconsIn(source)) {
+			tags.push({ at: `${file}:${lineAt(source, index)}`, tag });
+		}
+	}
+	return tags;
+}
+
+/**
+ * Each Lucide icon element in one file's source, as its index and start tag: an element of an
+ * imported icon, or `Icon`, the icon a file that imports icons picks at render.
+ */
+function iconsIn(source: string, from = 0, to = source.length): Array<[number, string]> {
+	const imported = [...source.matchAll(ICON_IMPORT)].map(([, name]) => name);
+	const icons: Array<[number, string]> = [];
+	for (const name of imported.length > 0 ? [...imported, "Icon"] : []) {
+		for (const match of source.slice(from, to).matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))) {
+			icons.push([from + match.index, match[0]]);
+		}
+	}
+	return icons;
+}
+
+/** Each Lucide icon element inside a <button> in the public pages' source, as in iconTags. */
+async function buttonIconTags(): Promise<Array<{ at: string; tag: string }>> {
+	const tags: Array<{ at: string; tag: string }> = [];
+	for (const { file, source } of await publicSources()) {
+		for (const button of source.matchAll(/<button\b[\s\S]*?<\/button>/g)) {
+			for (const [index, tag] of iconsIn(source, button.index, button.index + button[0].length)) {
+				tags.push({ at: `${file}:${lineAt(source, index)}`, tag });
 			}
 		}
 	}
@@ -111,6 +138,15 @@ describe("public pages", () => {
 		assert.ok(tags.length > 0, "the icons are found");
 		const off = tags
 			.filter(({ tag }) => !SLOT_SIZE.test(tag) || !SHRINK_0.test(tag))
+			.map(({ at, tag }) => `${at} ${tag}`);
+		assert.deepEqual(off, []);
+	});
+
+	it("draw each icon inside a <button> at 20 px, the size of an icon that shows the action", async () => {
+		const tags = await buttonIconTags();
+		assert.ok(tags.length > 0, "the buttons' icons are found");
+		const off = tags
+			.filter(({ tag }) => !/\bsize=\{20\}/.test(tag))
 			.map(({ at, tag }) => `${at} ${tag}`);
 		assert.deepEqual(off, []);
 	});

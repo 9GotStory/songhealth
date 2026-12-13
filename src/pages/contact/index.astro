@@ -7,8 +7,10 @@
 // the address with the "เปิดแผนที่" link, the telephone number, the email address and the opening
 // hours, each line only when it is set, and none at all while nothing is; the page still answers.
 // The official channels follow: the native `social` settings and LINE, each a link to another
-// website. Complaints and feedback go through the Service catalog, and the Health Services keep
-// their own contacts in the Health Service Directory (`03` §12). No map is embedded (approved
+// website. Complaints, compliments and suggestions go to the Feedback page, /contact/feedback
+// (Feature 018 #513; #512 comment 7557355131, item 1), and the Health Services keep their own
+// contacts in the Health Service Directory (`03` §12). The page lives in its folder's index so the
+// Feedback page sits under its address. No map is embedded (approved
 // Q3). The page belongs to no main-navigation section: the footer links here.
 //
 // The page opens on the list's deep field with the list heading (Feature 012 #369; spec #365
@@ -27,18 +29,18 @@ import Headset from "@lucide/astro/icons/headset";
 import Hospital from "@lucide/astro/icons/hospital";
 import MessageSquare from "@lucide/astro/icons/message-square";
 import Share2 from "@lucide/astro/icons/share-2";
-import ActionLink from "../components/ActionLink.astro";
-import ContentLink from "../components/ContentLink.astro";
-import ListHeading from "../components/ListHeading.astro";
-import OfficeContactDetails from "../components/OfficeContactDetails.astro";
-import SectionHeading from "../components/SectionHeading.astro";
-import ThaiTitle from "../components/ThaiTitle.astro";
-import SiteLayout from "../layouts/SiteLayout.astro";
-import { directoryPath } from "../lib/health-service-directory";
-import { readOfficeContact } from "../lib/office-contact";
-import { officeContactShown } from "../lib/office-contact-settings";
-import { servicesPath } from "../lib/service-catalog";
-import { OFFICE_NAME } from "../lib/site-identity";
+import ActionLink from "../../components/ActionLink.astro";
+import ContentLink from "../../components/ContentLink.astro";
+import ListHeading from "../../components/ListHeading.astro";
+import OfficeContactDetails from "../../components/OfficeContactDetails.astro";
+import SectionHeading from "../../components/SectionHeading.astro";
+import ThaiTitle from "../../components/ThaiTitle.astro";
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import { FEEDBACK_PATH } from "../../lib/feedback";
+import { directoryPath } from "../../lib/health-service-directory";
+import { readOfficeContact } from "../../lib/office-contact";
+import { officeContactShown } from "../../lib/office-contact-settings";
+import { OFFICE_NAME } from "../../lib/site-identity";
 
 const TITLE = "ติดต่อเรา";
 
@@ -50,9 +52,9 @@ const routes = [
 		id: "complaints",
 		icon: MessageSquare,
 		heading: "ร้องเรียนและเสนอแนะ",
-		text: "ขั้นตอนและช่องทางการร้องเรียน แจ้งเรื่อง หรือเสนอแนะ อยู่ในบริการประชาชน",
-		button: "ดูบริการประชาชน",
-		href: servicesPath(),
+		text: "ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึงสำนักงานทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม",
+		button: "แจ้งเรื่องออนไลน์",
+		href: FEEDBACK_PATH,
 		variant: "primary",
 	},
 	{

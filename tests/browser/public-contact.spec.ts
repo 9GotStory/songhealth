@@ -4,10 +4,11 @@
 // A citizen reaches the office from /contact: the Office Contact staff saved in the Office Contact
 // plugin's settings (address with an "เปิดแผนที่" link built from the coordinates, telephone,
 // email, opening hours), the official channels (the native `social` settings and LINE), a
-// complaint and feedback call to action that leads to the Service catalog, and a pointer to the
-// Health Service Directory for facility contacts. Every page's footer shows the official channels
-// that are set. An empty value leaves its line out, and /contact still answers with nothing set.
-// No map is embedded: the map link opens a new tab with rel="noopener".
+// complaint and feedback call to action that leads to the Feedback page (Feature 018 #513; #512
+// comment 7557355131, item 1), and a pointer to the Health Service Directory for facility contacts.
+// Every page's footer shows the official channels that are set. An empty value leaves its line out,
+// and /contact still answers with nothing set. No map is embedded: the map link opens a new tab
+// with rel="noopener".
 //
 // The page opens on the list's deep field with the list heading, and the details lie in a white
 // card over the field's lower edge, a row per detail with its icon; the channels follow as pills
@@ -37,6 +38,7 @@ import {
 	PHONE_VIEWPORT,
 	VIEWPORTS,
 	boxOf,
+	declaredBorderWidth,
 	detailOf,
 	expect,
 	expectBreadcrumb,
@@ -71,9 +73,9 @@ const CHANNELS_HEADING = "ช่องทางทางการ";
 const ROUTES = [
 	{
 		heading: "ร้องเรียนและเสนอแนะ",
-		sentence: "ขั้นตอนและช่องทางการร้องเรียน แจ้งเรื่อง หรือเสนอแนะ อยู่ในบริการประชาชน",
-		button: "ดูบริการประชาชน",
-		href: "/services",
+		sentence: "ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึงสำนักงานทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม",
+		button: "แจ้งเรื่องออนไลน์",
+		href: "/contact/feedback",
 		icon: "message-square",
 		filled: true,
 	},
@@ -144,29 +146,6 @@ function contactParts(page: Page) {
 		pills: channelLinks(page, "main"),
 		routes: ROUTES.map(({ heading }) => main.getByRole("region", { name: heading })),
 	};
-}
-
-/**
- * The border width the stylesheet gives `part`, as written: Chromium draws a border in whole pixels
- * and reports a 1.5 px one as 1 px in its computed style, at one or two device pixels to the CSS
- * pixel alike (Playwright 1.63.0's Chromium), so the drawn width cannot tell 1.5 px from 1 px.
- */
-function declaredBorderWidth(part: Locator) {
-	return part.evaluate((element) => {
-		const widths: string[] = [];
-		const read = (rules: CSSRuleList) => {
-			for (const rule of rules) {
-				if (rule instanceof CSSStyleRule && element.matches(rule.selectorText)) {
-					const width = rule.style.getPropertyValue("border-top-width");
-					if (width) widths.push(width);
-				} else if ("cssRules" in rule) {
-					read((rule as CSSGroupingRule).cssRules);
-				}
-			}
-		};
-		for (const sheet of document.styleSheets) read(sheet.cssRules);
-		return widths.at(-1) ?? "none";
-	});
 }
 
 /** Where a part's box ends in the window. */
@@ -430,7 +409,7 @@ test("an empty value leaves its line out, and /contact still answers with no Off
 		await expect(page.getByRole("main").getByRole("term")).toHaveCount(0);
 		await expect(page.getByRole("heading", { name: CHANNELS_HEADING })).toHaveCount(0);
 		await expect(page.getByRole("list", { name: CHANNELS_HEADING })).toHaveCount(0);
-		await expect(page.getByRole("link", { name: "ดูบริการประชาชน" })).toBeVisible();
+		await expect(page.getByRole("link", { name: "แจ้งเรื่องออนไลน์" })).toBeVisible();
 	});
 });
 
@@ -661,7 +640,7 @@ test("ช่องทางทางการ follows 48 px under the card with 
 	});
 });
 
-test("the two routes follow 48 px under the channels, or under the card without a channel: white cards with the card shadow and radius 24, side by side from 640 px and stacked below, 16 px apart and 20 px from 640 px; each with its 52 px gradient tile and 24 px icon, its H2 at H3 size, its sentence in text-secondary and its button with the 16 px arrow-right, semibold: ดูบริการประชาชน filled to the Service catalog, ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง outlined to the Health Service Directory", async ({
+test("the two routes follow 48 px under the channels, or under the card without a channel: white cards with the card shadow and radius 24, side by side from 640 px and stacked below, 16 px apart and 20 px from 640 px; each with its 52 px gradient tile and 24 px icon, its H2 at H3 size, its sentence in text-secondary and its button with the 16 px arrow-right, semibold: แจ้งเรื่องออนไลน์ filled to the Feedback page, ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง outlined to the Health Service Directory", async ({
 	page,
 }) => {
 	const { values, social } = syntheticContact();
@@ -797,22 +776,22 @@ test("the two routes follow 48 px under the channels, or under the card without 
 	expect(seen, "the two routes").toEqual(expected);
 });
 
-test("the complaint and feedback call to action leads to the Service catalog, and facility contacts to the Health Service Directory", async ({
+test("the complaint and feedback call to action leads to the Feedback page, and facility contacts to the Health Service Directory", async ({
 	page,
 }) => {
 	await page.goto("/contact");
 	const complaints = page.getByRole("region", { name: "ร้องเรียนและเสนอแนะ" });
-	await expect(complaints.getByRole("link", { name: "ดูบริการประชาชน" })).toHaveAttribute(
+	await expect(complaints.getByRole("link", { name: "แจ้งเรื่องออนไลน์" })).toHaveAttribute(
 		"href",
-		"/services",
+		"/contact/feedback",
 	);
 	const facilities = page.getByRole("region", { name: "ติดต่อหน่วยบริการสุขภาพ" });
 	await expect(
 		facilities.getByRole("link", { name: "ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง" }),
 	).toHaveAttribute("href", "/health-services");
 
-	await complaints.getByRole("link", { name: "ดูบริการประชาชน" }).click();
-	await expect(page).toHaveURL("/services");
+	await complaints.getByRole("link", { name: "แจ้งเรื่องออนไลน์" }).click();
+	await expect(page).toHaveURL("/contact/feedback");
 });
 
 test("/contact moves only when motion is allowed: the heading block and then the lead rise in as the page opens while the breadcrumb, the card, the channels and the routes show at once; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({

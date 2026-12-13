@@ -63,6 +63,14 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps เสนอแนะ, the Feedback page's title's last word, whole (#513 comment 7568283528, item 2)", () => {
+		assert.deepEqual(titleRuns("ร้องเรียน ชมเชย และเสนอแนะ"), [
+			kept("ร้องเรียน"),
+			plain(" ชมเชย และ"),
+			kept("เสนอแนะ"),
+		]);
+	});
+
 	it("leaves ร้อง and เรียน plain when they are not that word", () => {
 		assert.deepEqual(titleRuns("แบบคำร้อง เรียนเชิญ"), [plain("แบบคำร้อง เรียนเชิญ")]);
 		assert.deepEqual(titleRuns("ร้อง เรียน"), [plain("ร้อง เรียน")]);
