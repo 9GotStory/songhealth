@@ -292,10 +292,12 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:1.0.0@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a`,
-  Release 1.0.0, the first production Release, built from `49823ba` on `main` and tagged
-  `v1.0.0` (#465; its record and archive: §7.7). Before it, the rehearsal's release candidates were
-  pinned: 1.0.0-rc.3,
+- Application: `localhost/songhealth-app:1.0.1@sha256:21476df28b1d760767669dc9840824d37af70b6f202a82ee44d2df0f04005905`,
+  Release 1.0.1, built from `0f02bbf` on `main` and tagged `v1.0.1` (#470; its record and archive:
+  §7.7), for #470's update and rollback on the Production host (§7.12). Before it, Release 1.0.0,
+  `localhost/songhealth-app:1.0.0@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a`,
+  the first production Release, built from `49823ba` on `main` and tagged `v1.0.0` (#465), was
+  pinned. The rehearsal's release candidates came earlier: 1.0.0-rc.3,
   `localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6`,
   which #463's second update deployed over 1.0.0-rc.2, both built from `99680bd`; 1.0.0-rc.2,
   `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`;
@@ -306,7 +308,7 @@ Every production image is pinned by explicit version **and** immutable digest:
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
 - The application image's build base is itself digest-pinned inside the Containerfile
-  (official Node 26.13.0 image since #101), on which the release candidates and 1.0.0 were built; Feature
+  (official Node 26.13.0 image since #101), on which the release candidates, 1.0.0 and 1.0.1 were built; Feature
   001's 0.0.1 was built on Node 24.21.0.
 
 Podman resolves the digest against local image storage, so any other or rebuilt image fails
