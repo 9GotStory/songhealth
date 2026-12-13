@@ -31,9 +31,10 @@ production-capable verification host) is the T022 task. It ran on the Production
 2026-12-04 and passed (#467,
 [`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md)),
 and the Product Owner accepted it (#467 comment 7402852229). The Recovery Set's backup and restore are §7.6 (#221,
-which replaced T024–T027). Their drill, T028, ran on the Production host on 2026-12-13 and passed
-(#469, [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md)),
-its acceptance the Product Owner's. See §11.
+which replaced T024–T027). Their drill, T028, ran on the Production host on 2026-12-13 (#469,
+[`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md)): the
+integrity check passed, and the record and its one deviation wait for the Product Owner's
+acceptance. See §11.
 
 ## 1. Scope, authority, and verification status
 
@@ -1504,10 +1505,11 @@ step noting its UTC time (`date -u +%FT%TZ`):
    ```
 
    On the Production host the Operator ran the same steps with the host's own repository (#469):
-   Restic ran as the backup's account with its unit's own environment, so that rclone, which can
-   rewrite its configuration file, never does so as root; it restored into a temporary folder of
-   that account's, and root then moved the set into the Deployment account's folder. The commands stay with
-   the host project, which holds the repository's configuration.
+   Restic ran as the backup's account with its unit's own environment, so that the store's
+   configuration stays that account's own (the reason for the design, not a run's reading); it
+   restored into a temporary folder of that account's, and root then moved the set into the
+   Deployment account's folder. The commands stay with the host's private operations repository,
+   which holds the store's configuration (`production-host-contract.md` item 3).
 
    Then the account compares each file's SHA-256 with the set's on the host (`sha256sum` of both
    folders' three files; the record's transcript part `run-4-fetch`, and `run-5-compare` in
@@ -1595,7 +1597,7 @@ own text (CODING_STANDARDS "Exposure") (Product Owner, #461 comment
 
 **Measured on the Production host** (#469, 2026-12-13, the real content: a set of 685,120,899
 bytes, 995 media files): **312 s from "stores gone" to "ready"**, against the target of one hour on
-the same host. The set came back from Google Drive in 55 s (Restic's restore of 653 MiB, 32 s),
+the same host. The set came back from the copy off the host in 55 s (Restic's restore of 653 MiB, 32 s),
 after 144 s of hand-off to the Operator; the compare took 12 s, provisioning 6 s, the secrets 8 s,
 the restore with its check 14 s, and the start to ready 37 s. The site did not answer for about
 10 min 10 s, from the nightly run's stop to "ready". The integrity check found zero differences.
@@ -2196,10 +2198,11 @@ stays as-built design recorded in the units.
 Runtime-secret recovery is
 `runtime-secret-recovery.md` (T023), and the Recovery Set's backup and restore are §7.6 (#221,
 which replaced T024–T027). The recovery drill, T028, ran them on the Production host on
-2026-12-13 and passed (#469): its record, with the set, the integrity check's zero differences, the
+2026-12-13 (#469): its record, with the set, the integrity check's zero differences, the
 runtime secrets' result per entry and 312 s from "stores gone" to "ready", is
 [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md). It
-is a self-run record; the Product Owner's acceptance is separate. The drill had run on the
+is a self-run record with one deviation (the Android passkey); the Product Owner's acceptance is
+separate. The drill had run on the
 rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
 T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
 branch.

@@ -7,16 +7,17 @@ and the validation fixture"). Ticket #469 of Feature 016.
 **Run**: 2026-12-13 (UTC), on the Production host, as the Deployment account, with the Operator's
 two root steps. The host was serving the real content imported at the go-live of 2026-12-05. The
 drill ran in a window the Product Owner chose. The window was set for about 21:00 Asia/Bangkok
-(#469 comments 7608828337 and 7665704039); the Product Owner then started it at 17:15 ("พร้อม
-เริ่มได้เลย"), so it ran from 17:24 to 17:35. Run and
+(#469 comments 7608828337 and 7665704039). The Product Owner then started it at 17:15 ("พร้อม
+เริ่มได้เลย"). The site was down from about 17:25 to 17:35, and the last step ended at 17:47. Run and
 recorded by Claude Code. This is a self-run record, not an independent review, and not the Product
 Owner's acceptance, which is separate. The procedure is
 [`production-foundation.md`](../../../docs/operations/production-foundation.md) §7.10.
 
-**Result: PASS.** The Recovery Set that was restored came back from the copy off the host. The
-restore's integrity check found **zero differences**, the application started and was ready, and
-the time from "stores gone" to "ready" was **312 s** against the target of one hour on the same
-host.
+**Result: PASS, with one deviation for the Product Owner** (AC3, the Android passkey: "The
+Administrator" below). The Recovery Set that was restored came back from the copy off the host.
+The restore's integrity check found **zero differences**, the application started and was ready,
+and the time from "stores gone" to "ready" was **312 s** against the target of one hour on the
+same host.
 
 **Class level.** The repository is public. This record names no address, account name, provider,
 repository or size of the host. The transcript beside it,
@@ -36,8 +37,7 @@ The ticket was written for the validation state, before any real content. The go
 (#469 comment 7608828337, the Product Owner's answers):
 
 - **The drill runs on the Production host as it serves now,** in an announced window. Its set is
-  brought back from the copy off the host, the Google Drive copy approved on 2026-12-09 (#450
-  comment 7550347033). This run is also the first six-monthly restore rehearsal on real content
+  brought back from the copy off the host, approved on 2026-12-09 (#450 comment 7550347033). This run is also the first six-monthly restore rehearsal on real content
   (`production-host-contract.md` item 3).
 - **The validation content** was removed at the go-live: the tagline set to "กระทรวงสาธารณสุข", and
   the picture's `DELETE` answered `{"deleted":true,"storageDeleted":true}` (#450 comment
@@ -69,7 +69,7 @@ Its outputs stay in the go-live's private log; this file does not repeat them.
     equal the files at the Release's `deploymentConfigCommit` `12bbece` and at `016-production-ready`'s
     `41e5f9f`. Read on 2026-12-11.
 - **The copy off the host:** the host's backup job (`production-host-contract.md` item 3; #468).
-  - It holds each set as a Restic snapshot tagged with the set's name, in the Google Drive store,
+  - It holds each set as a Restic snapshot tagged with the set's name, in the store off the host,
     encrypted on the host.
   - Its status before the drill was `ok`, with newestSet `2026-12-12T200005Z`.
 
@@ -83,7 +83,7 @@ In T028's order. Times are UTC, from the transcript; each step names its part.
 | 1 | The stack before the window (`run-1-before`) | both containers healthy, on the image and the database above; the Homepage 200; readiness `ready` (10:24:59) |
 | 2 | A Recovery Set, the application stopped: the nightly run by hand, then the application stopped at once (`run-1-before`) | set `2026-12-13T102459Z`, `result` ok, `complete` true, 685,120,899 bytes; the run stopped the application for 53.5 s; then `inactive` from 10:25:53 |
 | 3 | Off the host: the host's backup by hand, by the Operator (`run-3-offsite`) | `took 2026-12-13T102459Z`; status `ok`, newestSet `2026-12-13T102459Z` (10:29:07); 1 min 18 s |
-| 4 | Both units stopped, both volumes removed (`run-4-gone`) | `podman volume rm songhealth-db-data songhealth-media`, exit 0; no volume left: **stores gone 10:29:58Z**. The database unit read `failed` after its stop, as at the go-live and on the rehearsal machine |
+| 4 | Both units stopped, both volumes removed (`run-4-gone`) | `podman volume rm songhealth-db-data songhealth-media`, exit 0; no volume left: **stores gone 10:29:58Z**. The database unit read `failed` after its stop, as at the go-live and on the rehearsal machine (#461) |
 | 5 | The set brought back from the copy off the host, by the Operator (`run-5-fetch`, `run-5-compare`) | the one snapshot tagged with the set (`3750627b`) restored 653.382 MiB in 32 s (10:32:22 to 10:33:17); moved to `~/recovery-fetched/2026-12-13T102459Z`, the account's, 0700 with files 0600; the three files' SHA-256 equal the set's on the host (10:34:03) |
 | 6 | The stores recreated and provisioned: `scripts/host/provision-stores.sh` (`run-6-provision`) | both volumes created; Phase A on the empty store, the final server ready, identity `songhealth` / `songhealth_admin`; the role `songhealth_app` without superuser, CREATEDB or CREATEROLE; the media store marked; exit 0 (10:34:04 to 10:34:10) |
 | 7 | The runtime secrets recovered (`run-7-secrets`) | see "The runtime secrets" below: every entry passed (10:34:11 to 10:34:19) |
@@ -146,7 +146,7 @@ passkey and an Android passkey (#466 comment 7377830281, P6).
 | Passkey | Result |
 | --- | --- |
 | Windows Hello ("Setup passkey", made 2026-12-03) | **PASS.** The Product Owner signed in from their Windows computer in Edge after the restore: `passkey/options` at 10:37:42Z, then `passkey/verify` 200 at 10:37:54Z. The passkey's last use reads 10:37:54Z |
-| Android ("S26 Ultra", made 2026-12-03) | **Not run: the phone no longer held it.** Its row came back with the restore, made 2026-12-03T14:20:16Z and last used 2026-12-03T14:21:30Z. Chrome on the phone asked for options twice (10:38:09Z, 10:41:54Z) and sent no `verify`. The Product Owner checked the phone and found the passkey gone from it ("passkey น่าจะลบไปละ ต้องเพิ่มใหม่"): it was removed on the device before the drill, not by the restore |
+| Android ("S26 Ultra", made 2026-12-03) | **Not run: the phone no longer held it.** Its row came back with the restore, made 2026-12-03T14:20:16Z and last used 2026-12-03T14:21:30Z. The Product Owner's tries with it, from Chrome, failed: the log shows two `passkey/options` requests (10:38:09Z, 10:41:54Z) and no `verify`. The Product Owner then checked the phone and found the passkey no longer on it ("passkey น่าจะลบไปละ ต้องเพิ่มใหม่"). A restore replaces the server's rows only, so it cannot remove a key held on a device |
 
 **A recorded deviation, for the Product Owner's acceptance.** The criterion reads "with the
 passkeys they had". The Android passkey could not sign in, because its private half no longer
@@ -154,7 +154,7 @@ existed. The server's row, which a restore controls, was restored intact. The Pr
 signed in with Windows Hello again (10:45:49Z) and replaced the Android passkey from the Admin's
 Security Settings:
 - the old row removed, `DELETE` 200 at 10:46:14Z;
-- a new "S26 Ultra" passkey registered from the phone through the Windows browser, at 10:46:43Z;
+- a new "S26 Ultra" passkey registered at 10:46:43Z (transports `hybrid`, `internal`);
 - a sign-in with it, `passkey/verify` 200 at 10:47:18Z.
 
 The account again holds two passkeys, as P6 decided.
@@ -167,7 +167,7 @@ recovery within one hour on the same host.
 | Part | Time |
 | --- | --- |
 | The hand-off to the Operator's fetch | 144 s (10:29:58 to 10:32:22) |
-| The set brought back from Google Drive, and moved | 55 s, 32 s of it Restic's restore of 653 MiB |
+| The set brought back from the copy off the host, and moved | 55 s, 32 s of it Restic's restore of 653 MiB |
 | The three files compared | 12 s |
 | Provisioning | 6 s |
 | The secrets, the database alone and the probe | 8 s |
@@ -188,8 +188,12 @@ hand-offs to the Operator, and the 312 s above.
 
 ## What it did not touch
 
-- **The sets.** The run by hand of step 2 pruned the oldest set beyond seven on the host,
-  `2026-12-06T200000Z`, as each night's run does. The upload of step 3 reported that the copy off
-  the host holds 10 sets. The drill removed no set.
+- **The sets on the host.** The run by hand of step 2 pruned the oldest set beyond seven,
+  `2026-12-06T200000Z`, as each night's run does.
+- **The sets off the host.** The upload of step 3 reported that the copy off the host holds 10
+  sets. Its retention keeps one set for each day (30 daily, 12 monthly), so the hand-run set is
+  expected to take the day's place of the night's set `2026-12-12T200005Z` (03:00 the same day,
+  Asia/Bangkok), which then leaves the copy off the host. That was not read; the night's set stays
+  on the host for seven nights.
 - **The development runtime** was not involved. Every volume command ran on the Production host as
   its Deployment account.
