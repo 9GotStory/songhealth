@@ -1053,7 +1053,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.0.0` for the next one; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.0.1` for the next one, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
@@ -1742,8 +1742,18 @@ rc.3 over rc.2 four times), three rollbacks (one of them with data), and five dr
 ended with exit 1, and the unit, the checkout and the record as before. The record is
 [`docs/evidence/463-update-rollback-rehearsal.md`](../evidence/463-update-rollback-rehearsal.md).
 Two rules below are newer than that run: the plan's list of the units the install will copy, and
-the refusal while the application is not running. node:test holds them. Untried on a host: no
-ticket yet runs an update after #463.
+the refusal while the application is not running. node:test holds them.
+
+**Run on the Production host** (#470, 2026-12-13), in an announced window, each `yes` typed after
+the Product Owner approved the plan it showed: 1.0.1 over 1.0.0, the image-only rollback to
+1.0.0, and 1.0.1 over 1.0.0 again. Each ended "done" with the startup gate passed, 0 migrations
+and the site through the proxy at 200. The application served nothing from the stop to its
+readiness for 34.4 s, 35.8 s and 35.6 s, and each update's Recovery Set came first (55.7 s and
+55.3 s from the set's step to the stop). The checkout was adopted first ("Before an update",
+step 4). `stack-check --public` then passed its 28 checks. The same three steps ran on the
+rehearsal machine before, with the T016 harness passing on 1.0.1 there (exit 0, 42 stage
+verdicts PASS; #470 comment 7673394818). Its first update stopped at the site's step, run without
+the machine's test CA named under "The update", and its rollback ended the update well.
 
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
@@ -1795,9 +1805,9 @@ and `watch-journal`). Announce the window first.
    `<installed>` is the running Release's commit
    (`grep deploymentConfigCommit ~/releases/<the running version>/record.json`), and `<branch>` is
    step 3's, which descends from it. Any line from `git status`, or its failure, stops the update:
-   the tree is not the commit. #470 adopts the
+   the tree is not the commit. #470 adopted the
    Production host's tree at `12bbece`, 1.0.0's commit, whose 638 files the host's tree matched
-   one for one on 2026-12-13.
+   one for one on 2026-12-13; `git status` then printed nothing.
 5. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
    the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
    the command runs from, moved to the record's commit. It is a checkout of its own because a
@@ -1875,8 +1885,8 @@ nothing changed.
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
    file is root's: a change to it is named in the plan, and the Operator installs it as root
-   (§4.7 step 1). Untried: 1.0.0-rc.2 and rc.3 change no site file (#463), and no ticket yet
-   tries it.
+   (§4.7 step 1). Untried: 1.0.0-rc.2, rc.3 and 1.0.1 change no site file (#463, #470), and
+   no ticket yet tries it.
 7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
    `T013 startup acceptance gate: PASS`. Its S3 line,
@@ -1965,8 +1975,8 @@ The rollback records its start as `started` once the `yes` is typed, before anyt
 current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
 again, alone or with data. An update is refused until a rollback ends well. The rollback removes
 no image: the next update removes the older one. A unit that the later Release added and the
-earlier one lacks stays installed. Untried: rc.2 and rc.3 add no unit (#463), and no ticket yet
-tries it.
+earlier one lacks stays installed. Untried: rc.2, rc.3 and 1.0.1 add no unit (#463, #470), and no ticket
+yet tries it.
 
 **When a start fails**, the way back is the rollback. A start that fails part-way can leave the
 rootless network's leftovers behind: a reference count on its namespace, and a `pasta` process
@@ -2250,11 +2260,12 @@ is a self-run record with one deviation (the Android passkey), which the Product
 rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
 T028 evidence.
 
-**What Feature 016 built** (spec #450). Release 1.0.0 runs on the Production host (§4.7, #466),
+**What Feature 016 built** (spec #450). Release 1.0.1 runs on the Production host (§4.7, #466;
+updated from 1.0.0 by #470),
 and since the go-live of 2026-12-05 it serves the imported content to the public under the site's
 name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
 night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
-alert command (§7.11, #468), and updates and rollbacks follow §7.12, which #470 runs on the Production host. The deployed-stack check
+alert command (§7.11, #468), and updates and rollbacks follow §7.12, which #470 ran on the Production host. The deployed-stack check
 names the public address alone since the go-live (§10, `--public`, #470). T030's review of T029,
 T031's validation matrix and T032's evidence index are in
 [`specs/001-platform-foundation/evidence/`](../../specs/001-platform-foundation/evidence/README.md)
