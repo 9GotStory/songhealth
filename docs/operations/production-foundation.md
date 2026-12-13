@@ -1209,8 +1209,9 @@ below are the ones run there.
    `tests/operations/verify-startup.sh` and `package.json`, which must be byte-equal to the
    image's (§7.7, step 3).
 
-   A host without `git`, such as the Production host, takes a `git archive` of the build commit
-   instead (Product Owner, #467 comment 7400240325). Beside it goes a list of every file's
+   A host without `git`, as the Production host was for T022, takes a `git archive` of the build
+   commit instead (Product Owner, #467 comment 7400240325; an update needs `git`, #470 comment
+   7671914182, answer 1). Beside it goes a list of every file's
    SHA-256. The list is made from git's objects, not from the archive, so that the host's check
    binds the tree to the commit:
 
@@ -1785,11 +1786,14 @@ and `watch-journal`). Announce the window first.
    cd ~/songhealth-checkout
    git init --quiet
    git fetch --quiet ~/songhealth-<version>.bundle <branch>
-   git reset --quiet <the installed deploymentConfigCommit>   # moves the index, not the files
-   git status --porcelain | wc -l                              # 0, or stop
+   git reset --quiet <installed>   # moves the index, not the files
+   git status --porcelain          # prints nothing, or stop
    ```
 
-   Any line in `git status` stops the update: the tree is not the commit. #470 adopts the
+   `<installed>` is the running Release's commit
+   (`grep deploymentConfigCommit ~/releases/<the running version>/record.json`), and `<branch>` is
+   step 3's, which descends from it. Any line from `git status`, or its failure, stops the update:
+   the tree is not the commit. #470 adopts the
    Production host's tree at `12bbece`, 1.0.0's commit, whose 638 files the host's tree matched
    one for one on 2026-12-13.
 5. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
