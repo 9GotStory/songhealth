@@ -140,8 +140,8 @@ provider's account), so `root-setup.sh` does not generate it: `feedback-setup.sh
 writes it to the recovery copy as `5-songhealth-feedback-smtp-url` before it creates the secret.
 And, given as an environment variable, it **is** in the container's environment: an environment
 listing inside the container (`podman exec … env`) shows it, while `podman inspect` shows only
-the secret's name (Podman 6.2.1, #516 comment 7586703790 probe 1; the Production host's 5.7.0 is
-read in #516's host part). That
+the secret's name (Podman 6.2.1, #516 comment 7586703790 probe 1; Podman 5.7.0 on the rehearsal
+machine and the Production host alike, #516 comment 7682318234). That
 listing is the Deployment account's alone, which can already read every secret with
 `podman secret inspect --showsecret`; treat its output as secret-bearing, as §4.3 of
 `production-foundation.md` treats `PGPASSWORD`.
@@ -889,7 +889,7 @@ by the authorized recovery drill, whose evidence lands in the T028 deliverable
 | password in `EMDASH_MIGRATION_DATABASE_URL` — Podman secret `songhealth-migration-database-url` | *record at drill* | pending | pending | pending |
 | `EMDASH_ENCRYPTION_KEY` (applicable key list) — Podman secret `songhealth-encryption-key` | *record at drill* | pending | pending | pending |
 | bootstrap administrator credential — Podman secret `songhealth-db-password` | *record at drill* | pending | pending | pending |
-| `FEEDBACK_SMTP_URL` — Podman secret `songhealth-feedback-smtp-url` (from the first Release that carries Feature 018) | *record at drill* | pending | pending | pending |
+| `FEEDBACK_SMTP_URL` — Podman secret `songhealth-feedback-smtp-url` (from Release 1.1.0, the first that carries Feature 018) | *record at drill* | pending | pending | pending |
 
 Recording rules: `pass` requires the cited stage's observable actually observed for that entry —
 and for the **usability** column, the entry-specific evidence defined in §8.3:

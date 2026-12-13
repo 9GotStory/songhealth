@@ -140,7 +140,7 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
   - The nightly Recovery Set, its copy off the host and the alerts were seen to work.
   - One update and one rollback ran from the runbook (spec #450, tickets #452–#470).
   - The go-live of 2026-12-05 came before the last tickets: the production import and the
-    cutover ran, and Release 1.0.1 now serves the public.
+    cutover ran, and Release 1.0.1 served the public until 1.1.0 (Feature 018, #516) replaced it.
 
   [docs/operations/production-foundation.md](docs/operations/production-foundation.md) and
   [docs/operations/wordpress-cutover.md](docs/operations/wordpress-cutover.md) record what was

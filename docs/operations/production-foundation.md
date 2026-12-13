@@ -310,7 +310,8 @@ Every production image is pinned by explicit version **and** immutable digest:
 
 - Application: `localhost/songhealth-app:1.1.0@sha256:12177fcc8a900b0de46815f07ad5416283f35285a957399697ef88262394abbf`,
   Release 1.1.0, the first that carries Feature 018's Feedback page, built from `e5e1a7b` on
-  `main` and tagged `v1.1.0` (#516; its record and archive: §7.7). Before it, Release 1.0.1,
+  `main` and tagged `v1.1.0` (#516; its record and archive: §7.7), for #516's update on the
+  Production host (§7.12). Before it, Release 1.0.1,
   `localhost/songhealth-app:1.0.1@sha256:21476df28b1d760767669dc9840824d37af70b6f202a82ee44d2df0f04005905`,
   built from `0f02bbf` on `main` and tagged `v1.0.1` (#470), for #470's update and rollback on the
   Production host (§7.12). Before that, Release 1.0.0,
@@ -1075,7 +1076,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.0.1` for the next one, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.1.0` for the next one, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
@@ -1787,6 +1788,18 @@ rehearsal machine before, with the T016 harness passing there on `0f02bbf`, 1.0.
 step with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, the application left active: it ran without the
 machine's test CA that "The update" names, and its rollback ended the update well.
 
+**1.1.0 on both machines** (#516, 2026-12-13), the first Release that carries Feature 018. Step 5
+below ran first on each, by the Operator: on the rehearsal machine with a connection string that
+cannot be reached, so that a Feedback sent there raised the watch's alert (§7.11). The update of
+1.1.0 over 1.0.1 then ended "done" on each, with the startup gate passed, 0 migrations and the site
+at 200. On the Production host it took 35.3 s from the stop to readiness, and 55.4 s from the set's
+step to the stop. Each `yes` there followed the Product Owner's approval of the plan it showed. The
+T016 harness passed on the rehearsal machine between the two (exit 0, 42 stage verdicts PASS) on a
+`git archive` of `e5e1a7b`, 1.1.0's build commit. Its "tested tree" line therefore reads "unknown",
+and the tree was compared with that commit file by file instead. `stack-check --public` then passed
+its 28 checks. The first real Feedback failed at sign-in (`EAUTH`) until the connection string was
+entered again (step 5), followed by a restart (§7.1) (#516 comment 7682318234).
+
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
 neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
@@ -1867,7 +1880,11 @@ and `watch-journal`). Announce the window first.
 
    It writes the recovery copy's entry 5 first (`runtime-secret-recovery.md` §3), and says so when
    they are already in place. Without them, the update's start fails, and the way back is the
-   rollback below.
+   rollback below. A user that is an email address is typed whole, its `@` as it is or as `%40`,
+   with nothing after it but `:` and the password: `<address>%40<domain>` names the domain twice,
+   and the provider refuses the sign-in (#516 comment 7682318234). The script replaces nothing;
+   a value entered wrongly is replaced as a rotation replaces it (`runtime-secret-recovery.md`
+   §9.1, entry 5).
 
 **The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
 `~/.local/bin/node`, §4.7 step 2):
@@ -2303,8 +2320,8 @@ is a self-run record with one deviation (the Android passkey), which the Product
 rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
 T028 evidence.
 
-**What Feature 016 built** (spec #450). Release 1.0.1 runs on the Production host (§4.7, #466;
-updated from 1.0.0 by #470),
+**What Feature 016 built** (spec #450). Release 1.0.1 ran on the Production host (§4.7, #466;
+updated from 1.0.0 by #470; 1.1.0, Feature 018's, runs since #516, §7.12),
 and since the go-live of 2026-12-05 it serves the imported content to the public under the site's
 name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
 night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
