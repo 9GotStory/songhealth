@@ -40,9 +40,12 @@ The steps stay as written, for an import run again after a rollback ("Rollback")
   - the import token: the Product Owner keeps it for content fixes, so "After cutover" step 2
     stays open until they revoke it (#468 comment 7608435465);
   - WordPress's retirement and the tooling's removal ("After cutover" step 4).
-- **What the next spec decides.** Spec #506 (Feature 017, the lifecycle standard after 1.0.0:
-  Staging, Releases, maintenance and agent access) is approved and waits for the Product Owner's
-  word. WordPress's retirement needs its own authorization (`09` §18).
+- **What the next spec decides.** Spec #506 (Feature 017, the lifecycle standard after 1.0.0)
+  decides Staging, the site's name as each environment's setting, Releases, maintenance and the
+  agents' access; it is approved and waits for the Product Owner's word. None of the open items
+  above is in it. It was written before the go-live and places the final import and the switch
+  after its tickets C to E ("Out of Scope"); both have run, so that line is the Product Owner's to
+  restate before its tickets (#470). WordPress's retirement needs its own authorization (`09` §18).
 
 **Authority:** `docs/website-modernization-docs/current/09-migration-plan.md`,
 `docs/adr/0008-wordpress-migration-through-a-songhealth-script.md` and spec #174. Where this file
@@ -279,7 +282,7 @@ verify 40 to 46 s (`astro dev`, so these are not production's figures).
 | --- | --- | --- |
 | The import stopped before writing | Nothing was written. Fix the cause and repeat from "Cutover" step 6 | Operator |
 | The import stopped during its writes, or verify fails, before the DNS switch | Restore the last Recovery Set of "Before cutover" step 10 with the commands below, then repeat from step 6. WordPress is still what the public sees | Operator |
-| A problem after the DNS switch | Point the record back at WordPress and tell staff to stop publishing on Songhealth. A restore is needed only to redo the import, and it discards what was written on Songhealth since. WordPress's certificate, read on 2026-11-25, is valid until 2 April 2027; after that date visitors see a certificate error unless it has been renewed | Product Owner, DNS holder, Operator |
+| A problem after the DNS switch | The Legacy site no longer answers, so pointing the record back at it is no way back. Restore the last Recovery Set (`production-foundation.md` §7.10) and run the import again from step 6; the restore discards what was written on Songhealth since that set (#450 comment 7429490055) | Product Owner, Operator |
 
 The restore, from the set's directory on the host (`production-foundation.md` §7.6):
 

@@ -56,8 +56,9 @@ Each item gives:
   (`scripts/rehearsal/stand-in.sh`, #458).
 - **Permission:** the Deployment account cannot read the certificate's key, change Caddy's
   configuration or reload it. A change to Songhealth's site configuration is reviewed in this
-  repository and installed and reloaded by the Operator. Until the Operator says otherwise, only
-  Songhealth's site is restricted to the private network (spec #450, "Access before the cutover").
+  repository and installed and reloaded by the Operator. Until the go-live of 2026-12-05, only
+  Songhealth's site was restricted to the private network (spec #450, "Access before the cutover");
+  since then it answers every source (#450 comment 7430064962).
 - **Status:** Songhealth reads its side through its access log (§5), its watch's request at each
   check (§4), and its own checks through the
   proxy at the site's real name (`scripts/stack-check.ts`, `production-foundation.md` §10). Caddy's own state and the certificate's expiry are the host's to

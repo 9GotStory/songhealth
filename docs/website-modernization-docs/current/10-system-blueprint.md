@@ -3,7 +3,7 @@
 > **Document ID:** 10-system-blueprint
 > **Status:** CLEAN REBASELINE v2.10 — CURRENT native-only publication
 > **Version:** 2.10
-> **Last Updated:** 13 ธันวาคม 2569 (2026-12-13): Feature 016, Production Ready for Import (#452; hand-off #470)
+> **Last Updated:** 25 พฤศจิกายน 2569 (2026-11-25): Feature 016, Production Ready for Import (#452)
 > **Depends On:** `00-website-foundation.md` through `09-migration-plan.md`
 > **Purpose:** กำหนด architecture ปัจจุบันที่ใช้ Astro + EmDash แบบ platform-native และเพิ่ม Songhealth-specific code เฉพาะ gap ที่พิสูจน์แล้ว
 > **Implementation Authorization:** NONE
@@ -59,7 +59,7 @@
 > (§17; #468 comment 7403308859). A Recovery Set is taken every night and kept off the host (§18;
 > the copy off the host approved on #450 comment 7550347033). A Release's image is built on the
 > workstation only; the startup build inside the application's container stays (§3.1). Tickets #452
-> to #470 built it. The production import and the cutover ran first, at the go-live of 2026-12-05
+> to #469 built it, and #470 hands it over with an update and a rollback on the Production host. The production import and the cutover ran first, at the go-live of 2026-12-05
 > (#450 comment 7429292308; `09` §18).
 
 ---

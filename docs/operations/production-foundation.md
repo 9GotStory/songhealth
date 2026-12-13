@@ -34,7 +34,7 @@ and the Product Owner accepted it (#467 comment 7402852229). The Recovery Set's 
 which replaced T024–T027). Their drill, T028, ran on the Production host on 2026-12-13 (#469,
 [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md)): the
 integrity check passed, and the Product Owner accepted it with its one deviation (#469 comment
-7671212831). T030 to T032 close Feature 001 (#470,
+7671212831). T030 to T032 are recorded for Feature 001's acceptance by the Product Owner (#470,
 [`evidence/README.md`](../../specs/001-platform-foundation/evidence/README.md)). See §11.
 
 ## 1. Scope, authority, and verification status
@@ -477,7 +477,8 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
    healthy (§6.2); `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
    `ready`. Then run the deployed-stack check through the proxy (§10, `scripts/stack-check.ts`),
    which asks the site from an allowed device and from a source outside the allowed network, which
-   gets no page.
+   gets no page. Once the site answers every source, as the Production host's has since the
+   go-live, the check names the public name alone (§10, `--public`).
 
 **Where Ubuntu differs** (each seen on the rehearsal machine; Product Owner, #456 comments
 7164993353 and 7166769976):
@@ -2137,11 +2138,13 @@ node scripts/stack-check.ts --inside <address on the private network> \
 ```
 
 Since the go-live of 2026-12-05 the Production host lets every source reach the site (#450 comment
-7430064962), so its check names the host's public address alone and sends no outside check
-(Product Owner, #470 comment 7671351632):
+7430064962), so its check names the site's public name alone and sends no outside check
+(Product Owner, #470 comment 7671351632). #470 ran it with the site's name as public DNS resolves
+it, with no other option: 28 checks passed. With `--other-site` or `--stopped` it is untried on a
+host; node:test holds the plan each prints.
 
 ```bash
-node scripts/stack-check.ts --public <the host's public address> \
+node scripts/stack-check.ts --public <the site's public name> \
   [--other-site <another system's site on the same proxy>] [--stopped]
 ```
 
@@ -2228,7 +2231,7 @@ T028 evidence.
 and since the go-live of 2026-12-05 it serves the imported content to the public under the site's
 name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
 night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
-alert command (§7.11, #468), and updates and rollbacks follow §7.12. The deployed-stack check
+alert command (§7.11, #468), and updates and rollbacks follow §7.12, which #470 runs on the Production host. The deployed-stack check
 names the public address alone since the go-live (§10, `--public`, #470). T030's review of T029,
 T031's validation matrix and T032's evidence index are in
 [`specs/001-platform-foundation/evidence/`](../../specs/001-platform-foundation/evidence/README.md)
