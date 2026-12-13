@@ -92,7 +92,7 @@ Each item gives:
     exact records, and the unit keeps `/usr/bin/stat` (Product Owner, #456 comment 7166769976);
   - `git`, which an update runs in its two checkouts (`production-foundation.md` §7.12). The
     Production host had none until the Operator installed it for #470's update on 2026-12-13
-    (`git version 2.53.0`; Product Owner, #470 comment 7671914182, answer 1);
+    (`git version 2.53.0` in the Operator's terminal; Product Owner, #470 comment 7671914182, answer 1);
   - lingering for the account (`loginctl enable-linger`, `production-foundation.md` §4.6), so its
     user manager and Songhealth's units run without a login session and start at boot;
   - any change to a host safeguard, such as an AppArmor rule for Podman's `pasta` (Launchpad bug

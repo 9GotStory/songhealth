@@ -1742,18 +1742,20 @@ rc.3 over rc.2 four times), three rollbacks (one of them with data), and five dr
 ended with exit 1, and the unit, the checkout and the record as before. The record is
 [`docs/evidence/463-update-rollback-rehearsal.md`](../evidence/463-update-rollback-rehearsal.md).
 Two rules below are newer than that run: the plan's list of the units the install will copy, and
-the refusal while the application is not running. node:test holds them.
+the refusal while the application is not running. node:test holds them, and the refusal is
+untried on a host.
 
-**Run on the Production host** (#470, 2026-12-13), in an announced window, each `yes` typed after
-the Product Owner approved the plan it showed: 1.0.1 over 1.0.0, the image-only rollback to
+**Run on the Production host** (#470, 2026-12-13), in a window the Product Owner announced to
+staff, each `yes` typed after the Product Owner approved the plan it showed: 1.0.1 over 1.0.0, the image-only rollback to
 1.0.0, and 1.0.1 over 1.0.0 again. Each ended "done" with the startup gate passed, 0 migrations
-and the site through the proxy at 200. The application served nothing from the stop to its
-readiness for 34.4 s, 35.8 s and 35.6 s, and each update's Recovery Set came first (55.7 s and
-55.3 s from the set's step to the stop). The checkout was adopted first ("Before an update",
+and the site through the proxy at 200. From the stop to readiness took 34.4 s, 35.8 s and 35.6 s. Each
+update also stopped the application for its Recovery Set first, within the 55.7 s and 55.3 s from
+the set's step to the stop. The checkout was adopted first ("Before an update",
 step 4). `stack-check --public` then passed its 28 checks. The same three steps ran on the
-rehearsal machine before, with the T016 harness passing on 1.0.1 there (exit 0, 42 stage
-verdicts PASS; #470 comment 7673394818). Its first update stopped at the site's step, run without
-the machine's test CA named under "The update", and its rollback ended the update well.
+rehearsal machine before, with the T016 harness passing there on `0f02bbf`, 1.0.1's build commit
+(exit 0, 42 stage verdicts PASS; #470 comment 7673394818). Its first update failed at the site's
+step with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, the application left active: it ran without the
+machine's test CA that "The update" names, and its rollback ended the update well.
 
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
