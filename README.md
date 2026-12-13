@@ -12,6 +12,7 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
   §11 of [docs/operations/production-foundation.md](docs/operations/production-foundation.md)).
   T030 to T032 are recorded (#470), and the evidence index is
   [specs/001-platform-foundation/evidence/README.md](specs/001-platform-foundation/evidence/README.md).
+  The Product Owner accepted Feature 001 on that index on 2026-12-13 (#470 comment 7673701845).
 - **Feature 002 `cms-content-model`:** complete. The Product Owner gave it Final Acceptance on
   2026-10-29, and it was merged into `main`. For T032, the Product Owner waived the staff session
   and accepted the automated Admin journeys as the SC-007 evidence.
@@ -132,6 +133,20 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
   `docs/evidence/436-search-404-evidence-round.md` its evidence and what that does not cover. The
   Product Owner accepted it on 2026-11-25 (#432 comment 7151135270), and it was merged into
   `main`. With it every public page has the new design.
+- **Feature 016 `production-ready`:** complete: the Production host made ready, and then live.
+  - The workstation's tools and the rehearsal machine came first, then the Production host's
+    install.
+  - Feature 001's runtime gates T022 and T028 ran on that host.
+  - The nightly Recovery Set, its copy off the host and the alerts were seen to work.
+  - One update and one rollback ran from the runbook (spec #450, tickets #452–#470).
+  - The go-live of 2026-12-05 came before the last tickets: the production import and the
+    cutover ran, and Release 1.0.1 now serves the public.
+
+  [docs/operations/production-foundation.md](docs/operations/production-foundation.md) and
+  [docs/operations/wordpress-cutover.md](docs/operations/wordpress-cutover.md) record what was
+  built and run. The hand-off is #450 comment 7673682291, with what it does not cover. The Product
+  Owner accepted the feature on 2026-12-13 (#450 comment 7673965226), and it was merged into
+  `main`.
 
 A checked task marker in `specs/` records completion only; acceptance is a separate state,
 evidenced per artifact. Runtime testing targets the single development runtime documented below,
