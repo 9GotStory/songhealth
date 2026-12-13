@@ -19,8 +19,8 @@ Higher sources win; a lower source never silently overrides a higher one.
 When two sources conflict, stop at that boundary and ask the Product Owner. Git history, removed
 code and old branches are records, never requirements: consult them only for provenance or
 forensics. `specs/001-platform-foundation/` and `specs/002-cms-content-model/` are the accepted
-records of the first two features (written in the retired Spec Kit format). Feature 001's open
-runtime gates (T022, T028, then T030–T032) still live in its `tasks.md`.
+records of the first two features (written in the retired Spec Kit format). Feature 001's runtime
+gates (T022, T028, T030–T032) are closed and the feature accepted (#470 comment 7673701845).
 
 ## Workflow
 
