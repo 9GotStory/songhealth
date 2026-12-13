@@ -31,7 +31,10 @@ production-capable verification host) is the T022 task. It ran on the Production
 2026-12-04 and passed (#467,
 [`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md)),
 and the Product Owner accepted it (#467 comment 7402852229). The Recovery Set's backup and restore are §7.6 (#221,
-which replaced T024–T027). Their drill, T028, comes next. See §11.
+which replaced T024–T027). Their drill, T028, ran on the Production host on 2026-12-13 (#469,
+[`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md)): the
+integrity check passed, and the record and its one deviation wait for the Product Owner's
+acceptance. See §11.
 
 ## 1. Scope, authority, and verification status
 
@@ -1294,9 +1297,9 @@ nine and three restarts of three):
   which is the case's STARTUP REFUSAL evidence (§8.4).
 
 **After the run**: revoke both tokens on the API Tokens page and remove their files. The validation
-tagline and picture stay for T028 (§7.6; #469 on the Production host, #461 on the rehearsal
-machine) and are removed after it (on the Production host by #469: Product Owner, #461 comment
-7219369742).
+tagline and picture stay for T028 (§7.6; #461 on the rehearsal machine) and are removed after it.
+On the Production host the go-live's run of T028 preceded their removal on 2026-12-05 (#450
+comment 7430064962).
 
 ### 7.9 The nightly Recovery Set (Feature 016)
 
@@ -1418,9 +1421,13 @@ Seven such sets keep about 7 GB in `~/recovery-sets`.
 
 ### 7.10 The recovery drill (T028) and the restore rehearsal every six months
 
-T028 is Feature 001's recovery drill (`specs/001-platform-foundation/tasks.md` T028): on the
-Production host, on the validation state, after T022 and before any real content (#469), with its
-evidence in `specs/001-platform-foundation/evidence/T028-us3-recovery.md`. The same procedure, on
+T028 is Feature 001's recovery drill (`specs/001-platform-foundation/tasks.md` T028), on the
+Production host after T022, with its evidence in
+`specs/001-platform-foundation/evidence/T028-us3-recovery.md`. It was planned on the validation
+state, before any real content. The go-live came first (#450 comment 7429292308): it ran once in
+the go-live's form, on the validation state from the workstation's copy (#450 comment 7430064962),
+and #469 then ran it on the real content from the copy off the host, on 2026-12-13 (Product Owner,
+#469 comment 7608828337). The same procedure, on
 the real content, is the restore rehearsal the Production host repeats at least every six months
 (spec #450 "Recovery Sets, every night"; `production-host-contract.md` item 3), in an announced
 window and each time on the Operator's approval (Product Owner, #461 comment 7217954182 item 3).
@@ -1446,8 +1453,9 @@ which writes no T028 evidence.
 **The drill**, as the Deployment account from `~/songhealth-checkout` unless a step names root, each
 step noting its UTC time (`date -u +%FT%TZ`):
 
-1. **What the set must hold.** For T028, the validation tagline and picture, read back as §7.8
-   reads them; for a six-monthly rehearsal, nothing beyond the set's own manifest.
+1. **What the set must hold.** On the validation state (the rehearsal machine, the go-live's
+   run), the validation tagline and picture, read back as §7.8 reads them; on the real content
+   (#469, a six-monthly rehearsal), nothing beyond the set's own manifest.
 2. **A Recovery Set, the application stopped.** The nightly run by hand, which stops the
    application, takes the set, checks it, starts the application and publishes the set where the
    host's backup takes it (§7.9; a set taken by §7.6 alone stays outside that folder). Then stop
@@ -1462,7 +1470,8 @@ step noting its UTC time (`date -u +%FT%TZ`):
    systemctl --user stop songhealth-app.service
    ```
 3. **Off the host.** The Operator runs the host's backup by hand (contract item 3, "Recovery"); its
-   status file names the set as `newestSet`. On the rehearsal machine:
+   status file names the set as `newestSet`. On the Production host, the host's backup unit
+   started by hand, which logs `took <set>` (#469; 1 min 18 s). On the rehearsal machine:
    `sudo bash /usr/local/sbin/songhealth-stand-in.sh backup-run`, which prints `took <set>`.
 4. **The stores gone.** Both units stopped, both volumes removed; the time of `podman volume ls`
    without them is when the stores are gone:
@@ -1495,8 +1504,16 @@ step noting its UTC time (`date -u +%FT%TZ`):
    chmod 0600 "/home/songhealth/recovery-fetched/$name"/*
    ```
 
+   On the Production host the Operator ran the same steps with the host's own repository (#469):
+   Restic ran as the backup's account with its unit's own environment, so that the store's
+   configuration stays that account's own (the reason for the design, not a run's reading); it
+   restored into a temporary folder of that account's, and root then moved the set into the
+   Deployment account's folder. The commands stay with the host's private operations repository,
+   which holds the store's configuration (`production-host-contract.md` item 3).
+
    Then the account compares each file's SHA-256 with the set's on the host (`sha256sum` of both
-   folders' three files; the record's transcript part `run-4-fetch`).
+   folders' three files; the record's transcript part `run-4-fetch`, and `run-5-compare` in
+   T028's).
 6. **The stores recreated and provisioned**: `bash scripts/host/provision-stores.sh`, which creates
    both volumes, runs Phase A, makes the application role and marks the media store (§5.1–§5.3),
    and leaves the database running. T028's "let Quadlet recreate them" is done through it: it
@@ -1538,8 +1555,9 @@ step noting its UTC time (`date -u +%FT%TZ`):
     "ready" against the target of one hour on the same host (spec #450). Then remove
     `~/recovery-fetched/<set>`: the set stays on the host and off it.
 
-**After T028 only**, the validation content goes; on the Production host in #469, right after the
-drill (Product Owner, #461 comment 7219369742). The tagline takes a value without the validation
+**After T028 only**, the validation content goes. On the Production host it went at the go-live,
+right after the go-live's run (#450 comment 7430064962), not in #469 as #461 comment 7219369742
+had planned. The tagline takes a value without the validation
 state: on the Production host the site's real tagline (spec #450: "…T028; the real tagline set and
 the validation picture removed"), on the rehearsal machine `""`, its value before #459 (Product
 Owner, #461 comment 7217954182 item 4). EmDash's settings take a string, so the API can empty the
@@ -1551,7 +1569,7 @@ it, made and revoked as §7.8's tokens are, with "Settings Read", "Settings Mana
 and "Media Write"; once revoked, its read answers 401. The rehearsal sent these requests from the
 workstation through `scripts/rehearsal/vm.sh tunnel`, with a script kept outside the repository
 whose output is the record's transcript part `run-10-remove`. The `curl` form below follows §7.8's
-and is untried for these requests: #469 tries it.
+and is untried for these requests: the go-live sent them through the import's tunnel instead.
 
 ```bash
 auth() { printf 'Authorization: Bearer %s\n' "$(cat ~/.config/songhealth-t028/removal-token)"; }
@@ -1561,9 +1579,9 @@ curl -sS -H @<(auth) -H 'Content-Type: application/json' -X POST \
 curl -sS -H @<(auth) -X DELETE http://127.0.0.1:4321/_emdash/api/media/<id>
 ```
 
-The next Recovery Set is then checked: on the Production host the night's, with no extra stop,
-and #469 closes after that night (#461 comment 7219369742); on the rehearsal machine a run of the
-nightly set by hand (#461 comment 7217954182 item 4):
+The next Recovery Set is then checked: on the Production host the night's, with no extra stop
+(#461 comment 7219369742; the set of 2026-12-06, #469 comment 7590058168); on the rehearsal machine
+a run of the nightly set by hand (#461 comment 7217954182 item 4):
 
 ```bash
 node scripts/validation-content.ts ~/recovery-sets/<that set> /_emdash/api/media/file/<key>
@@ -1576,6 +1594,16 @@ remain …`, 1 when some remains, and 2 when it could not read the set; when pg_
 prints only the path of a new owner-only file under the temporary folder that holds pg_restore's
 own text (CODING_STANDARDS "Exposure") (Product Owner, #461 comment
 7217954182 item 4).
+
+**Measured on the Production host** (#469, 2026-12-13, the real content: a set of 685,120,899
+bytes, 995 media files): **312 s from "stores gone" to "ready"**, against the target of one hour on
+the same host. The set came back from the copy off the host in 55 s (Restic's restore of 653 MiB, 32 s),
+after 144 s of hand-off to the Operator; the compare took 12 s, provisioning 6 s, the secrets 8 s,
+the restore with its check 14 s, and the start to ready 37 s. The site did not answer for about
+10 min 10 s, from the nightly run's stop to "ready". The integrity check found zero differences.
+The Windows Hello passkey signed in; the Android one had been removed from its phone before the
+drill and was replaced (the record's "The Administrator"). The go-live's run on the validation
+state took 77 s (#450 comment 7430064962).
 
 **Measured on the rehearsal machine** (#461; a rehearsal measurement, not the Production host's):
 the demo dataset and 247 media files of about 1 GB. **108 s from "stores gone" to "ready"**,
@@ -2169,9 +2197,14 @@ harness's reads through `127.0.0.1:4321`). Why the in-container bind must be `0.
 stays as-built design recorded in the units.
 Runtime-secret recovery is
 `runtime-secret-recovery.md` (T023), and the Recovery Set's backup and restore are §7.6 (#221,
-which replaced T024–T027). The recovery drill, T028, runs them on the production host after T022
-and is pending. It has run once on the rehearsal machine (#461, §7.10): a rehearsal, which writes
-no T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
+which replaced T024–T027). The recovery drill, T028, ran them on the Production host on
+2026-12-13 (#469): its record, with the set, the integrity check's zero differences, the
+runtime secrets' result per entry and 312 s from "stores gone" to "ready", is
+[`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md). It
+is a self-run record with one deviation (the Android passkey); the Product Owner's acceptance is
+separate. The drill had run on the
+rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
+T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
 branch.
 
 ## Appendix A. T021 element traceability
