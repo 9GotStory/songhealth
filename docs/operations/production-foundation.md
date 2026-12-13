@@ -33,8 +33,9 @@ production-capable verification host) is the T022 task. It ran on the Production
 and the Product Owner accepted it (#467 comment 7402852229). The Recovery Set's backup and restore are §7.6 (#221,
 which replaced T024–T027). Their drill, T028, ran on the Production host on 2026-12-13 (#469,
 [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md)): the
-integrity check passed, and the record and its one deviation wait for the Product Owner's
-acceptance. See §11.
+integrity check passed, and the Product Owner accepted it with its one deviation (#469 comment
+7671212831). T030 to T032 are recorded for Feature 001's acceptance by the Product Owner (#470,
+[`evidence/README.md`](../../specs/001-platform-foundation/evidence/README.md)). See §11.
 
 ## 1. Scope, authority, and verification status
 
@@ -476,7 +477,8 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
    healthy (§6.2); `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
    `ready`. Then run the deployed-stack check through the proxy (§10, `scripts/stack-check.ts`),
    which asks the site from an allowed device and from a source outside the allowed network, which
-   gets no page.
+   gets no page. Once the site answers every source, as the Production host's has since the
+   go-live, the check names the public name alone (§10, `--public`).
 
 **Where Ubuntu differs** (each seen on the rehearsal machine; Product Owner, #456 comments
 7164993353 and 7166769976):
@@ -1207,8 +1209,9 @@ below are the ones run there.
    `tests/operations/verify-startup.sh` and `package.json`, which must be byte-equal to the
    image's (§7.7, step 3).
 
-   A host without `git`, such as the Production host, takes a `git archive` of the build commit
-   instead (Product Owner, #467 comment 7400240325). Beside it goes a list of every file's
+   A host without `git`, as the Production host was for T022, takes a `git archive` of the build
+   commit instead (Product Owner, #467 comment 7400240325; an update needs `git`, #470 comment
+   7671914182, answer 1). Beside it goes a list of every file's
    SHA-256. The list is made from git's objects, not from the archive, so that the host's check
    binds the tree to the commit:
 
@@ -1773,7 +1776,27 @@ and `watch-journal`). Announce the window first.
    `scripts/rehearsal/vm.sh`, with its key and its known hosts. Add
    `-i ~/.local/state/songhealth-rehearsal/deploy-key -o UserKnownHostsFile=~/.local/share/songhealth/rehearsal-vm/known_hosts`
    to each command, with `-p 2222` for `ssh` and `-P 2222` for `scp` (#463).
-4. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
+4. **Once, on a host whose `~/songhealth-checkout` is a `git archive` tree** (the Production
+   host's, from #466; §7.8), the account adopts it as a git checkout of the commit it was taken
+   from, the installed Release's `deploymentConfigCommit`, without changing a file (Product
+   Owner, #470 comment 7671914182, answer 1). The host needs `git` (`production-host-contract.md` §2). First
+   check the tree against that commit's file list, made as §7.8 makes it, then:
+
+   ```bash
+   cd ~/songhealth-checkout
+   git init --quiet
+   git fetch --quiet ~/songhealth-<version>.bundle <branch>
+   git reset --quiet <installed>   # moves the index, not the files
+   git status --porcelain          # prints nothing, or stop
+   ```
+
+   `<installed>` is the running Release's commit
+   (`grep deploymentConfigCommit ~/releases/<the running version>/record.json`), and `<branch>` is
+   step 3's, which descends from it. Any line from `git status`, or its failure, stops the update:
+   the tree is not the commit. #470 adopts the
+   Production host's tree at `12bbece`, 1.0.0's commit, whose 638 files the host's tree matched
+   one for one on 2026-12-13.
+5. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
    the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
    the command runs from, moved to the record's commit. It is a checkout of its own because a
    rollback can take `~/songhealth-checkout` back to a commit that has no `scripts/deployment.ts`,
@@ -2135,10 +2158,22 @@ node scripts/stack-check.ts --inside <address on the private network> \
   [--other-site <another system's site on the same proxy>] [--stopped]
 ```
 
+Since the go-live of 2026-12-05 the Production host lets every source reach the site (#450 comment
+7430064962), so its check names the site's public name alone and sends no outside check
+(Product Owner, #470 comment 7671351632). #470 ran it with the site's name as public DNS resolves
+it, with no other option: 28 checks passed. With `--other-site` or `--stopped` it is untried on a
+host; node:test holds the plan each prints.
+
+```bash
+node scripts/stack-check.ts --public <the site's public name> \
+  [--other-site <another system's site on the same proxy>] [--stopped]
+```
+
 It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
 any check fails. Its outside checks (P1–P6, P4 to P6 the first Administrator's setup routes,
 `windows-client-runbook.md` §6 step 4a) read the access before the cutover (spec #450): once
-the host lets every source reach the site, they no longer apply. Each passes on one of two signs.
+the host lets every source reach the site, they no longer apply, and `--public` leaves them out.
+Each passes on one of two signs.
 The first is the site's own refusal after a TLS handshake, where the outside source reaches the
 proxy, as on the rehearsal machine. The second is no answer before any handshake: the connection
 timed out, was refused, was reset or was unreachable. That is the Production host's case. There
@@ -2208,11 +2243,21 @@ which replaced T024–T027). The recovery drill, T028, ran them on the Productio
 2026-12-13 (#469): its record, with the set, the integrity check's zero differences, the
 runtime secrets' result per entry and 312 s from "stores gone" to "ready", is
 [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md). It
-is a self-run record with one deviation (the Android passkey); the Product Owner's acceptance is
-separate. The drill had run on the
+is a self-run record with one deviation (the Android passkey), which the Product Owner accepted
+(#469 comment 7671212831). The drill had run on the
 rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
-T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
-branch.
+T028 evidence.
+
+**What Feature 016 built** (spec #450). Release 1.0.0 runs on the Production host (§4.7, #466),
+and since the go-live of 2026-12-05 it serves the imported content to the public under the site's
+name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
+night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
+alert command (§7.11, #468), and updates and rollbacks follow §7.12, which #470 runs on the Production host. The deployed-stack check
+names the public address alone since the go-live (§10, `--public`, #470). T030's review of T029,
+T031's validation matrix and T032's evidence index are in
+[`specs/001-platform-foundation/evidence/`](../../specs/001-platform-foundation/evidence/README.md)
+(#470). This document claims no runtime acceptance of its own: each acceptance is the Product
+Owner's, on the comment each record cites.
 
 ## Appendix A. T021 element traceability
 

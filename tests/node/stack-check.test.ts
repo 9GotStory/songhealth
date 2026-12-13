@@ -554,3 +554,51 @@ describe("while the application is stopped for the night's Recovery Set (#460)",
 		);
 	});
 });
+
+describe("on a public site, after the go-live (#470; #450 comment 7430064962)", () => {
+	const PUBLIC = { inside: { address: "203.0.113.7", port: 443 } };
+	const publicChecks = plan(PUBLIC);
+	const privateChecks = plan(OPTIONS);
+
+	it("takes --public in place of --inside and --outside, beside the other options", () => {
+		assert.deepEqual(parseOptions(["--public", "203.0.113.7"]), PUBLIC);
+		assert.deepEqual(
+			parseOptions(["--public", "203.0.113.7:8443", "--stopped", "--other-site", "other.example"]),
+			{ inside: { address: "203.0.113.7", port: 8443 }, otherSite: "other.example", stopped: true },
+		);
+	});
+
+	it("refuses --public beside an inside or outside address, or with no address", () => {
+		for (const argv of [
+			["--public", "a", "--inside", "b"],
+			["--public", "a", "--outside", "b"],
+			["--public", "a", "--inside", "b", "--outside", "c"],
+			["--public"],
+			["--public", "a:0"],
+		]) {
+			const options = parseOptions(argv);
+			assert.ok("error" in options, `accepted ${argv.join(" ")}`);
+			assert.match(options.error, /--public/);
+		}
+	});
+
+	it("sends no check from outside: none of P1 to P6, and every other check as before", () => {
+		assert.ok(publicChecks.every((each) => each.from === "inside"));
+		assert.deepEqual(
+			publicChecks,
+			privateChecks.filter((each) => !/^P[1-6]$/.test(each.id)),
+		);
+		assert.deepEqual(
+			privateChecks.filter((each) => each.from === "outside").map(({ id }) => id),
+			["P1", "P2", "P3", "P4", "P5", "P6"],
+		);
+	});
+
+	it("while the application is stopped, reads the notice without the outside's P1", () => {
+		const stopped = plan({ ...PUBLIC, stopped: true });
+		assert.deepEqual(
+			stopped.map(({ id }) => id),
+			["N1", "N2", "N3", "N4", "N5", "N6", "I1", "R1"],
+		);
+	});
+});

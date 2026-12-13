@@ -55,9 +55,12 @@
 > its systems; Songhealth owns only its own account, units, volumes, secrets and Recovery Sets, and
 > `docs/operations/production-host-contract.md` states what it needs from the host and what it
 > gives back (§3, §3.1). The proxy is at the host's level (§3.1). Monitoring is split between
-> Songhealth's own watch and the host's (§17). A Recovery Set is taken every night and kept off the
-> host (§18). A Release's image is built on the workstation only; the startup build inside the
-> application's container stays (§3.1).
+> Songhealth's own watch and the host's, and the watch's alerts go through the host's alert channel
+> (§17; #468 comment 7403308859). A Recovery Set is taken every night and kept off the host (§18;
+> the copy off the host approved on #450 comment 7550347033). A Release's image is built on the
+> workstation only; the startup build inside the application's container stays (§3.1). Tickets #452
+> to #469 built it, and #470 hands it over with an update and a rollback on the Production host. The production import and the cutover ran first, at the go-live of 2026-12-05
+> (#450 comment 7429292308; `09` §18).
 
 ---
 

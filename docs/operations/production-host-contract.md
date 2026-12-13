@@ -56,8 +56,9 @@ Each item gives:
   (`scripts/rehearsal/stand-in.sh`, #458).
 - **Permission:** the Deployment account cannot read the certificate's key, change Caddy's
   configuration or reload it. A change to Songhealth's site configuration is reviewed in this
-  repository and installed and reloaded by the Operator. Until the Operator says otherwise, only
-  Songhealth's site is restricted to the private network (spec #450, "Access before the cutover").
+  repository and installed and reloaded by the Operator. Until the go-live of 2026-12-05, only
+  Songhealth's site was restricted to the private network (spec #450, "Access before the cutover");
+  since then it answers every source (#450 comment 7430064962).
 - **Status:** Songhealth reads its side through its access log (§5), its watch's request at each
   check (§4), and its own checks through the
   proxy at the site's real name (`scripts/stack-check.ts`, `production-foundation.md` §10). Caddy's own state and the certificate's expiry are the host's to
@@ -89,6 +90,9 @@ Each item gives:
     (`production-foundation.md` §3, §6.1). On Ubuntu 26.04 that path is the uutils `stat` and GNU's
     is `/usr/bin/gnustat`. On the rehearsal machine the uutils `stat` 0.10.0 printed the guard's
     exact records, and the unit keeps `/usr/bin/stat` (Product Owner, #456 comment 7166769976);
+  - `git`, which an update runs in its two checkouts (`production-foundation.md` §7.12). The
+    Production host had none on 2026-12-13, and the Operator installs it before #470's update
+    (Product Owner, #470 comment 7671914182, answer 1);
   - lingering for the account (`loginctl enable-linger`, `production-foundation.md` §4.6), so its
     user manager and Songhealth's units run without a login session and start at boot;
   - any change to a host safeguard, such as an AppArmor rule for Podman's `pasta` (Launchpad bug

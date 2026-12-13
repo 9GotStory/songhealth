@@ -6,12 +6,15 @@
 //
 //   node scripts/stack-check.ts --inside <address[:port]> --outside <address[:port]> \
 //     [--ca <file>] [--other-site <name>] [--stopped]
+//   node scripts/stack-check.ts --public <address[:port]> [--other-site <name>] [--stopped]
 //
 // --inside is the host as a device on the private network reaches it; --outside the host as a
 // source outside it reaches it (on the rehearsal machine, the workstation's loopback forward,
 // scripts/rehearsal/vm.sh). --ca names the certificate of the authority that issued the site's when
 // it is not publicly trusted (the rehearsal's Internal Test CA). --stopped reads the proxy's notice
-// while the application is stopped for the night's Recovery Set (#460). No address is printed:
+// while the application is stopped for the night's Recovery Set (#460). --public, once the site
+// answers every source (the go-live; #470), sends every check to that one address and none of the
+// outside's, which have nothing left to close. No address is printed:
 // each check prints one PASS or FAIL line, and the command exits 1 when any fails. It writes
 // nothing on the host, and no request body is ever sent.
 
@@ -94,7 +97,10 @@ function send(check: Check, at: Target): Promise<Answer> {
 
 let failed = 0;
 for (const check of plan(options)) {
-	const answer = await send(check, check.from === "inside" ? options.inside : options.outside);
+	const at = check.from === "inside" ? options.inside : options.outside;
+	if (at === undefined)
+		throw new Error(`${check.id} is sent from outside, and --public names no outside`);
+	const answer = await send(check, at);
 	const verdict = judge(check, answer);
 	if (!verdict.pass) failed++;
 	console.log(`${verdict.pass ? "PASS" : "FAIL"} ${check.id} ${check.what}: ${verdict.evidence}`);
