@@ -244,7 +244,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   whose classes sat in a constant would have passed).
 - An evidence check that passes on a refusal, such as "unreachable from outside", asserts the
   refusal's own sign, such as the proxy resetting the connection after the TLS handshake with the
-  site's certificate. A probe that never reached the target then fails. A condition the run sets up
+  site's certificate. A probe that never reached the target then fails. Where the target's refusal
+  gives no sign the probe can read, such as a host whose proxy listens on no public address, the
+  check's line names the sign to read on the target itself, and the procedure reads it there
+  (`production-foundation.md` §10, the host's listeners; #466 comment 7382609343). A condition the run sets up
   for itself, such as a device that holds no passkey, is recorded as the starting point, never as a
   check (#457 retro: P3 passed on any error, and R1 could not fail).
 - A test that reads a committed file reads what the ticket holds fixed, and sets for itself a value
@@ -370,6 +373,13 @@ its refusals before it asks. Review reads each against the steps that run after 
 
 Three review rounds of #463's code did not find these; the rehearsal machine did.
 
+A file a host step runs exists in the checkout that step names. A change that adds or edits one
+after its Release's pin says where the host gets it. In #466, `scripts/host/preflight.sh` was
+missing from 1.0.0's `deploymentConfigCommit` (`12bbece`), the checkout `production-foundation.md`
+§4.7 step 1 runs from. `pinned` refuses a second commit (`scripts/release/plan.ts`), and the gap
+reached `/pr` after two review rounds (#466 comment 7267709354). Review reads the path with
+`git ls-tree <deploymentConfigCommit> -- <path>`.
+
 ## Documents
 
 The current documents (`docs/website-modernization-docs/current/`) and `docs/design/` each give
@@ -407,7 +417,10 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   after the earlier ones: "Feature N decision (Product Owner, date)", as Feature 003 (`c2ac189`)
   and Feature 004 (#127) did, or "<subject> decision (Product Owner, date; #<ticket> comment
   <id>)", as #169 did. It bumps the version once: a later change in the same feature, before the
-  feature reaches `main`, keeps that version and that one banner (#128). The banner states the
+  feature reaches `main`, keeps that version and that one banner (#128). A Release's merge of the
+  integration branch into `main` before the feature's acceptance (#465) does not end the feature:
+  its one version and banner stand until the merge that follows the Product Owner's acceptance
+  (#468 comment 7604774579, item 4). The banner states the
   feature's direction and the decisions that amend the document's rules, such as a model change in
   `02`. In `docs/design/DESIGN.md` a ticket's own decisions go into §13's change history, one
   entry per ticket with its authority, and the banner stays as it is (#248 retro: #242 to #248

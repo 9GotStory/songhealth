@@ -693,7 +693,8 @@ account's storage also holds the accepted Feature 001 production image
 
 - Production definitions (`deploy/quadlet/`, `deploy/Containerfile`,
   `docs/operations/production-foundation.md`) are unchanged.
-- This runtime must not grow into a parallel production stack. T022/T028 remain pending.
+- This runtime must not grow into a parallel production stack. T022 and T028 run on the Production
+  host, not here (T022: #467).
 - The runtime publishes on loopback only. The one exception is the Thai search UAT's Funnel
   above, through its read-only proxy, and only while the UAT lasts.
 - The T021 fixture route exists only in this runtime's `astro dev`. `astro build` and
