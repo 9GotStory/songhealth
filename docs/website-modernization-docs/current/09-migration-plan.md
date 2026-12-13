@@ -1,9 +1,9 @@
 # Migration Plan — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 09-migration-plan
-> **Status:** CLEAN REBASELINE v2.5 — CURRENT native-first V1
-> **Version:** 2.5
-> **Last Updated:** 9 พฤศจิกายน 2569 (2026-11-09): Feature 005, WordPress migration
+> **Status:** CLEAN REBASELINE v2.6 — CURRENT native-first V1
+> **Version:** 2.6
+> **Last Updated:** 13 ธันวาคม 2569 (2026-12-13): Feature 016, Production Ready for Import (#470)
 > **Depends On:** `00-website-foundation.md` through `08-search.md`
 > **Purpose:** กำหนดการย้ายจาก Legacy WordPress เข้าสู่ Songhealth ใหม่ด้วย script ชั่วคราวที่เขียนผ่าน native APIs ของ CMS (`docs/adr/0008`)
 
@@ -29,6 +29,15 @@
 > later mapping decisions are on #177 comment 6719251511, #178 comment 6720200201, #179 comment
 > 6721447473, #180 comment 6723350426 and #181 comments 6730311623 and 6730656278.
 
+> **Feature 016 decision (Product Owner, 2026-12-05; spec #450, #450 comments 7429292308 and
+> 7429490055):** the Legacy site's hosting expired, so the production import and the cutover ran
+> on 2026-12-05, before Feature 016's last tickets (§18). The pre-freeze export of 2026-12-03 and
+> its zip were the final ones: the Legacy Admin no longer answered, so there was no freeze and no
+> fresh export (§2, §14). The import ran from the workstation through one SSH session that
+> forwarded only the host's application port. The Legacy site no longer answers, so a rollback is
+> the last Recovery Set restored and the import run again (§15). WordPress's retirement stays NOT
+> AUTHORIZED (§18).
+
 ---
 
 # 1. Principle
@@ -51,7 +60,7 @@ Migration ต้องรักษาความหมายของ content, 
 | สำเนาโฟลเดอร์ `wp-content` | `wp-content.zip` | SHA-256 `baf43c3b40ccc0a67c26996c4ceefed811020012f4465380c5c73c9e2aee0057` |
 
 - รายงานของ import และ verify แต่ละครั้งบันทึก digest ของ export, zip และ Classification list ที่ใช้
-- ตอน cutover export และ zip ชุดใหม่แทนที่ชุดนี้ (§14)
+- Export และ zip ของ 2026-12-03 เป็นชุดสุดท้ายที่ใช้ตอน cutover: Admin ของเว็บไซต์เดิมเข้าไม่ได้แล้ว จึงไม่มี freeze และไม่มี export ชุดใหม่ (Feature 016 decision, §14)
 - ไฟล์มาจาก zip เท่านั้น ไม่ดึงจากเว็บไซต์เดิม ซึ่ง TLS certificate หมดอายุเมื่อ 2026-10-31
 - Export, zip, Classification list, inventory และรายงานอยู่นอก repository: export มีอีเมลของผู้เขียนและ form submission
 
@@ -290,6 +299,8 @@ Trial ทำบน development runtime เท่านั้น ระหว่�
 
 # 14. Cutover
 
+Cutover ทำแล้วเมื่อ 2026-12-05 (Feature 016 decision): import ครั้งเดียวจาก export ของ 2026-12-03 แล้ว `verify` ผ่าน (#450 comment 7430064962) และศูนย์ ICT ของกระทรวงเปลี่ยน DNS record ของชื่อสาธารณะมาที่ Production host. Freeze และ export ชุดใหม่ด้านล่างไม่ได้ทำ เพราะ hosting ของเว็บไซต์เดิมหมดอายุ.
+
 Import ขั้นสุดท้ายมีครั้งเดียว หลัง content freeze และไม่มี delta:
 
 - กำหนด content-freeze window ก่อน export ชุดสุดท้าย
@@ -314,6 +325,8 @@ Production track ทำตาม runbook `docs/operations/wordpress-cutover.md` 
 - target media backup
 - DNS/proxy rollback procedure
 - record of final redirect/import configuration
+
+หลัง cutover เว็บไซต์เดิมไม่ตอบแล้ว: rollback คือ restore Recovery Set ล่าสุดแล้ว import ใหม่ (#450 comment 7429490055); การชี้ DNS กลับไปที่เว็บไซต์เดิมไม่มีผลอีกต่อไป.
 
 Rollback ไม่ต้องเป็น distributed transaction; ต้องเป็น practical operational recovery.
 
@@ -353,12 +366,12 @@ Migration Version 1 ไม่สร้าง:
 ```text
 Documentation baseline             = CURRENT
 Trial import (development runtime) = AUTHORIZED (spec #174, #174 comment 6685455009)
-Production import                  = NOT AUTHORIZED
-Final cutover                      = NOT AUTHORIZED
+Production import                  = DONE 2026-12-05 (Feature 016 decision; #450 comment 7429292308)
+Final cutover                      = DONE (Feature 016 decision; #450 comment 7429292308)
 WordPress retirement               = NOT AUTHORIZED
 ```
 
-Production track ขอ authorization แยก และทำตาม `docs/operations/wordpress-cutover.md`.
+Production import และ cutover ทำตาม `docs/operations/wordpress-cutover.md` พร้อม deviation ที่ runbook บันทึกไว้. WordPress retirement ขอ authorization แยก; เมื่อทำแล้ว temporary tooling ออกจาก repository ตาม runbook "After cutover" ขั้นที่ 4.
 
 ---
 

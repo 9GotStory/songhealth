@@ -33,8 +33,9 @@ production-capable verification host) is the T022 task. It ran on the Production
 and the Product Owner accepted it (#467 comment 7402852229). The Recovery Set's backup and restore are §7.6 (#221,
 which replaced T024–T027). Their drill, T028, ran on the Production host on 2026-12-13 (#469,
 [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md)): the
-integrity check passed, and the record and its one deviation wait for the Product Owner's
-acceptance. See §11.
+integrity check passed, and the Product Owner accepted it with its one deviation (#469 comment
+7671212831). T030 to T032 close Feature 001 (#470,
+[`evidence/README.md`](../../specs/001-platform-foundation/evidence/README.md)). See §11.
 
 ## 1. Scope, authority, and verification status
 
@@ -2218,11 +2219,21 @@ which replaced T024–T027). The recovery drill, T028, ran them on the Productio
 2026-12-13 (#469): its record, with the set, the integrity check's zero differences, the
 runtime secrets' result per entry and 312 s from "stores gone" to "ready", is
 [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md). It
-is a self-run record with one deviation (the Android passkey); the Product Owner's acceptance is
-separate. The drill had run on the
+is a self-run record with one deviation (the Android passkey), which the Product Owner accepted
+(#469 comment 7671212831). The drill had run on the
 rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
-T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
-branch.
+T028 evidence.
+
+**What Feature 016 built** (spec #450). Release 1.0.0 runs on the Production host (§4.7, #466),
+and since the go-live of 2026-12-05 it serves the imported content to the public under the site's
+name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
+night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
+alert command (§7.11, #468), and updates and rollbacks follow §7.12. The deployed-stack check
+names the public address alone since the go-live (§10, `--public`, #470). T030's review of T029,
+T031's validation matrix and T032's evidence index are in
+[`specs/001-platform-foundation/evidence/`](../../specs/001-platform-foundation/evidence/README.md)
+(#470). This document claims no runtime acceptance of its own: each acceptance is the Product
+Owner's, on the comment each record cites.
 
 ## Appendix A. T021 element traceability
 

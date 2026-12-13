@@ -37,8 +37,10 @@ requires the T022 runtime PASS plus Codex-accepted sources for all of T023–T02
 rehearsal machine ran the recovery once in T028's order (#461, `production-foundation.md` §7.10):
 a rehearsal, which fills no evidence row here. T028 ran on the Production host on 2026-12-13
 (#469), recovering every entry from the Operator's encrypted copy; its per-entry result is in
-[`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md), and
-this document's template stays a template.
+[`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md), which
+the Product Owner accepted (#469 comment 7671212831), and this document's template stays a
+template. The go-live's run of 2026-12-05 recovered every entry from the same copy (#450 comment
+7430064962).
 
 ## 1. Scope, authority, and verification status
 

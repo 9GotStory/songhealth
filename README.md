@@ -8,8 +8,10 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
   sources (rootless Podman + Quadlet) and recovery sources are committed and reviewed. Its runtime
   gate T022 (production durability) ran on the Production host and passed (#467), and the Product
   Owner accepted it (#467 comment 7402852229). T028 (recovery drill) ran there on 2026-12-13
-  (#469); its record and one deviation wait for the Product Owner's acceptance (see §11 of
-  [docs/operations/production-foundation.md](docs/operations/production-foundation.md)).
+  (#469), and the Product Owner accepted it with its one deviation (#469 comment 7671212831; see
+  §11 of [docs/operations/production-foundation.md](docs/operations/production-foundation.md)).
+  T030 to T032 are recorded (#470), and the evidence index is
+  [specs/001-platform-foundation/evidence/README.md](specs/001-platform-foundation/evidence/README.md).
 - **Feature 002 `cms-content-model`:** complete. The Product Owner gave it Final Acceptance on
   2026-10-29, and it was merged into `main`. For T032, the Product Owner waived the staff session
   and accepted the automated Admin journeys as the SC-007 evidence.
@@ -31,8 +33,8 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
   Legacy site's content from a reviewed Classification list, redirects from the old addresses,
   filters that offer only terms with items, and the cutover runbook (spec #174, tickets #175–#185,
   ADR 0008). The Product Owner gave it Final Acceptance on 2026-11-09 (#174 comment 6737259420), and
-  it was merged into `main`. The production import, the cutover and WordPress's retirement stay NOT
-  AUTHORIZED (`09` §18).
+  it was merged into `main`. The production import and the cutover ran at the go-live of 2026-12-05
+  (#450 comment 7429292308); WordPress's retirement stays NOT AUTHORIZED (`09` §18).
 - **Feature 007 `frontend-refinement`:** complete: detail refinements of the accepted design: a
   compact header with an icon-only menu below 1024 px, a one-line current breadcrumb on phones,
   cards that open from their whole surface, a compact Homepage Quick Access, ร้องเรียน kept whole
@@ -484,6 +486,6 @@ Production prerequisites, deployment and recovery live in
 [docs/operations/production-foundation.md](docs/operations/production-foundation.md) and are
 unchanged by the development-runtime decision; T022 (#467) and T028 (#469) ran on the Production
 host. The WordPress migration's
-production import and cutover follow
-[docs/operations/wordpress-cutover.md](docs/operations/wordpress-cutover.md), NOT AUTHORIZED until
-the production track asks (`09` §18).
+production import and cutover followed
+[docs/operations/wordpress-cutover.md](docs/operations/wordpress-cutover.md) at the go-live of
+2026-12-05, with the deviations it records (`09` §18).

@@ -121,13 +121,14 @@ describes. Drift is listed in "Drift recorded".
 | Relations and reuse | Native relation and reference fields; no relationship service | `02` §13, §19; `10` §12 | `seed/seed.json` 6 relations; `src/lib/references.ts` reads them | `10` §12 now records that native primitives give no published-target guarantee and defers it (D-REF), with no custom service | PASS |
 | SEO, redirects, 404 | Native redirect and 404 facilities; no redirect manager | `03` §16–§18; `10` §13 | `src/pages/404.astro`; `seed/seed.json` `redirects: []`; the migration writes native redirects through EmDash's API (`09` §4) | Direct `/wp-content/uploads/` file addresses are not redirected, since EmDash 1.1.0's redirects skip a path with a file extension (ADR 0008, Consequences) | PASS |
 | ITA | Native collections and relations; none built; no compliance or workflow engine | `02` §18; `03` §11; `05` §7; `10` §15 | `moit` collection with block types `ita_requirement`, `ita_file`, `ita_link`; `src/pages/ita/`; `src/lib/ita.ts`, `src/lib/moits.ts` | ITA entered V1 as one entry per MOIT per fiscal year, Evidence as blocks, no historical-evidence guard (ADR 0006, Feature 004) | PASS (amended) |
-| WordPress migration | EmDash's native WXR import, a [C7] candidate; all gates NOT AUTHORIZED | `09` v2.5 §1, §4, §16–§18; `10` §16 | `scripts/migration.ts` and `scripts/migration/` (plan, import, verify, leak-check); `@emdash-cms/gutenberg-to-portable-text` 1.1.0 in `devDependencies` | The candidate was not used: EmDash's import writes fixed fields Songhealth's collections lack and maps one post type to one collection (ADR 0008, Product Owner 2026-11-06). `09` §4, §16 and `10` §16 name a temporary Songhealth script on EmDash's native APIs that leaves with WordPress | PASS (amended) |
+| WordPress migration | EmDash's native WXR import, a [C7] candidate; all gates NOT AUTHORIZED | `09` v2.6 §1, §4, §16–§18; `10` §16 | `scripts/migration.ts` and `scripts/migration/` (plan, import, verify, leak-check); `@emdash-cms/gutenberg-to-portable-text` 1.1.0 in `devDependencies` | The candidate was not used: EmDash's import writes fixed fields Songhealth's collections lack and maps one post type to one collection (ADR 0008, Product Owner 2026-11-06). `09` §4, §16 and `10` §16 name a temporary Songhealth script on EmDash's native APIs that leaves with WordPress | PASS (amended) |
 
 **`09` §18 and the go-live.** At the baseline, `09` §18 reads Trial import AUTHORIZED (spec #174)
 and Production import, Final cutover and WordPress retirement NOT AUTHORIZED. The production
 import and cutover ran at the go-live of 2026-12-05 under spec #450 comment 7429292308
 (`tasks.md` T028 note; `production-foundation.md` §7.10). #470 amends §18's import and cutover
-lines in the same pull request as this file. This review reads §18 as #470 amends it. WordPress
+lines to DONE, with `09`'s Feature 016 banner and version 2.6, in a commit after this baseline and
+in the same pull request as this file. This review reads §18 as #470 amends it. WordPress
 retirement stays NOT AUTHORIZED, so `scripts/migration.ts` and its tests stay in the repository
 (`09` §16, §18).
 
@@ -221,5 +222,5 @@ them.
   suites and evidence, not by this file.
 - It does not complete US4 or accept Feature 001. T031 and T032 follow (`tasks.md` Phase 7), and
   the Product Owner's acceptance is separate.
-- It does not read `09` §18's amended text, which is not in the baseline tree; it relies on #470
-  making that amendment in the same pull request.
+- It reads `09` §18's amended text from #470's later commit in the same pull request, not from
+  the baseline tree.
