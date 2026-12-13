@@ -18,7 +18,10 @@
 // - with --stopped, while the application is stopped for the night's Recovery Set (#460): that
 //   each kind of address that reaches the application answers the proxy's Thai notice with 503
 //   (N*), while /_image keeps the proxy's own answers and a source outside still gets none (I1,
-//   R1, P1; Product Owner, #460 comment 7214747287).
+//   R1, P1; Product Owner, #460 comment 7214747287);
+// - with --public, once the site answers every source (the go-live, #450 comment 7430064962): the
+//   same checks at its public address, without the outside's P* (Product Owner, #470 comment
+//   7671351632).
 
 /** The name the site answers, and the only one the proxy passes to the application. */
 export const SITE_NAME = "songhealth.moph.go.th";
@@ -58,7 +61,8 @@ export interface Target {
 
 export interface Options {
 	inside: Target;
-	outside: Target;
+	/** Absent on a public site (--public), where no check is sent from outside. */
+	outside?: Target;
 	/** The certificate of the authority that issued the site's, when it is not publicly trusted
 	 * (the rehearsal's Internal Test CA). */
 	ca?: string;
@@ -168,9 +172,10 @@ function closedName(answer: Ending): boolean {
 	return answer.status === undefined && (answer.error === "EPROTO" || closedAfterHandshake(answer));
 }
 
-const USAGE = `usage: node scripts/stack-check.ts --inside <address[:port]> --outside <address[:port]> [--ca <file>] [--other-site <name>] [--stopped]
+const USAGE = `usage: node scripts/stack-check.ts (--inside <address[:port]> --outside <address[:port]> | --public <address[:port]>) [--ca <file>] [--other-site <name>] [--stopped]
   --inside      the host as a device on the private network reaches it
   --outside     the host as a source outside the private network reaches it
+  --public      the host's public address, once the site answers every source
   --ca          the certificate of the authority that issued the site's, when not public
   --other-site  another system's site on the same proxy, which must keep answering
   --stopped     the application is stopped: read the proxy's notice instead
@@ -198,19 +203,32 @@ export function parseOptions(argv: readonly string[]): Options | { error: string
 	const pairs = argv.filter((word) => word !== "--stopped");
 	for (let i = 0; i < pairs.length; i += 2) {
 		const [name, value] = [pairs[i]!, pairs[i + 1]];
-		if (!["--inside", "--outside", "--ca", "--other-site"].includes(name) || value === undefined) {
+		if (
+			!["--inside", "--outside", "--public", "--ca", "--other-site"].includes(name) ||
+			value === undefined
+		) {
 			return { error: USAGE };
 		}
 		values.set(name, value);
 	}
-	const inside = parseTarget(values.get("--inside") ?? "");
-	const outside = parseTarget(values.get("--outside") ?? "");
+	const publicAddress = values.get("--public");
+	if (publicAddress !== undefined && (values.has("--inside") || values.has("--outside"))) {
+		return { error: USAGE };
+	}
+	const inside = parseTarget(publicAddress ?? values.get("--inside") ?? "");
+	const outside = publicAddress === undefined ? parseTarget(values.get("--outside") ?? "") : null;
 	const otherSite = values.get("--other-site");
-	if (!inside || !outside || otherSite?.toLowerCase() === SITE_NAME) return { error: USAGE };
+	if (
+		!inside ||
+		(publicAddress === undefined && !outside) ||
+		otherSite?.toLowerCase() === SITE_NAME
+	) {
+		return { error: USAGE };
+	}
 	const ca = values.get("--ca");
 	return {
 		inside,
-		outside,
+		...(outside ? { outside } : {}),
 		...(ca === undefined ? {} : { ca }),
 		...(otherSite === undefined ? {} : { otherSite }),
 		...(stopped ? { stopped: true as const } : {}),
@@ -285,7 +303,7 @@ export function plan(options: Options): Check[] {
 
 	if (options.stopped) {
 		const notice: Expect = { kind: "notice" };
-		return [
+		return withoutOutside(options, [
 			get("N1", "the homepage while the application is stopped", "/", notice),
 			get("N2", "a public list while it is stopped", "/news", notice),
 			get("N3", "the Admin's sign-in page while it is stopped", "/_emdash/admin/login", notice),
@@ -309,10 +327,10 @@ export function plan(options: Options): Check[] {
 			get("I1", "/_image with no query while it is stopped", "/_image", { kind: "imageRefused" }),
 			thumbnailRedirect,
 			homeFromOutside,
-		];
+		]);
 	}
 
-	return [
+	return withoutOutside(options, [
 		get("S1", "the homepage from inside the private network", "/", home),
 		get("S2", "the Admin's sign-in page", "/_emdash/admin/login", { kind: "status", status: 200 }),
 		homeFromOutside,
@@ -413,7 +431,12 @@ export function plan(options: Options): Check[] {
 			kind: "status",
 			status: 403,
 		}),
-	];
+	]);
+}
+
+/** On a public site (no outside address) the outside's checks have nothing left to close. */
+function withoutOutside(options: Options, checks: Check[]): Check[] {
+	return options.outside === undefined ? checks.filter((each) => each.from === "inside") : checks;
 }
 
 function errorCode(body: string | undefined): string | undefined {

@@ -2135,10 +2135,20 @@ node scripts/stack-check.ts --inside <address on the private network> \
   [--other-site <another system's site on the same proxy>] [--stopped]
 ```
 
+Since the go-live of 2026-12-05 the Production host lets every source reach the site (#450 comment
+7430064962), so its check names the host's public address alone and sends no outside check
+(Product Owner, #470 comment 7671351632):
+
+```bash
+node scripts/stack-check.ts --public <the host's public address> \
+  [--other-site <another system's site on the same proxy>] [--stopped]
+```
+
 It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
 any check fails. Its outside checks (P1–P6, P4 to P6 the first Administrator's setup routes,
 `windows-client-runbook.md` §6 step 4a) read the access before the cutover (spec #450): once
-the host lets every source reach the site, they no longer apply. Each passes on one of two signs.
+the host lets every source reach the site, they no longer apply, and `--public` leaves them out.
+Each passes on one of two signs.
 The first is the site's own refusal after a TLS handshake, where the outside source reaches the
 proxy, as on the rehearsal machine. The second is no answer before any handshake: the connection
 timed out, was refused, was reset or was unreachable. That is the Production host's case. There
