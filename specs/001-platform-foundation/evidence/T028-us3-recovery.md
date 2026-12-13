@@ -6,7 +6,9 @@ and the validation fixture"). Ticket #469 of Feature 016.
 
 **Run**: 2026-12-13 (UTC), on the Production host, as the Deployment account, with the Operator's
 two root steps. The host was serving the real content imported at the go-live of 2026-12-05. The
-drill ran in a window the Product Owner chose (#469 comments 7608828337 and 7665704039). Run and
+drill ran in a window the Product Owner chose. The window was set for about 21:00 Asia/Bangkok
+(#469 comments 7608828337 and 7665704039); the Product Owner then started it at 17:15 ("พร้อม
+เริ่มได้เลย"), so it ran from 17:24 to 17:35. Run and
 recorded by Claude Code. This is a self-run record, not an independent review, and not the Product
 Owner's acceptance, which is separate. The procedure is
 [`production-foundation.md`](../../../docs/operations/production-foundation.md) §7.10.
