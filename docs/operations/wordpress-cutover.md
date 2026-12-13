@@ -27,14 +27,13 @@ The steps stay as written, for an import run again after a rollback ("Rollback")
   (`specs/001-platform-foundation/evidence/T028-us3-recovery.md`, "The Administrator"). Since the
   switch the whole site, the Admin included, answers the public, with EmDash's passkey-only sign-in
   (#450 comment 7429490055, answer 1).
-- **The switch.** The Ministry's ICT centre changed the public name's record after the go-live. On
+- **The switch.** The Ministry's ICT centre changed the public name's record after the go-live,
+  and the Product Owner removed the hosts-file line (`client.ps1 -Action RemoveProduction`; #470 comment 7671914182,
+  answer 3). On
   2026-12-13 the public name reached Release 1.0.0 on the Production host: `stack-check --public`
   passed its 28 checks, the homepage with its marker among them (#470). `/history/` and `/role/`,
   the two redirects verify left waiting, answered 301 to `/about/organization`, which answered 200.
 - **Open:**
-  - the hosts-file line on the Product Owner's computer: `client.ps1 -Action RemoveProduction`
-    removes it once nothing needs the private path; whether it is gone is the Product Owner's to
-    confirm (#470);
   - `check-tls.ps1`'s fixed name test, which accepts the Ministry's wildcard, has not run against
     the Production host (#466);
   - the import token: the Product Owner keeps it for content fixes, so "After cutover" step 2

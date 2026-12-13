@@ -1775,7 +1775,24 @@ and `watch-journal`). Announce the window first.
    `scripts/rehearsal/vm.sh`, with its key and its known hosts. Add
    `-i ~/.local/state/songhealth-rehearsal/deploy-key -o UserKnownHostsFile=~/.local/share/songhealth/rehearsal-vm/known_hosts`
    to each command, with `-p 2222` for `ssh` and `-P 2222` for `scp` (#463).
-4. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
+4. **Once, on a host whose `~/songhealth-checkout` is a `git archive` tree** (the Production
+   host's, from #466; §7.8), the account adopts it as a git checkout of the commit it was taken
+   from, the installed Release's `deploymentConfigCommit`, without changing a file (Product
+   Owner, #470 comment 7671914182, answer 1). The host needs `git` (`production-host-contract.md` §2). First
+   check the tree against that commit's file list, made as §7.8 makes it, then:
+
+   ```bash
+   cd ~/songhealth-checkout
+   git init --quiet
+   git fetch --quiet ~/songhealth-<version>.bundle <branch>
+   git reset --quiet <the installed deploymentConfigCommit>   # moves the index, not the files
+   git status --porcelain | wc -l                              # 0, or stop
+   ```
+
+   Any line in `git status` stops the update: the tree is not the commit. #470 adopts the
+   Production host's tree at `12bbece`, 1.0.0's commit, whose 638 files the host's tree matched
+   one for one on 2026-12-13.
+5. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
    the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
    the command runs from, moved to the record's commit. It is a checkout of its own because a
    rollback can take `~/songhealth-checkout` back to a commit that has no `scripts/deployment.ts`,

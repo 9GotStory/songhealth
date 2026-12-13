@@ -28,8 +28,9 @@ DB_NAME=songhealth
 APP_ROLE=songhealth_app # PGUSER: the least-privilege application role
 # Without recommends, so each package Podman needs and only recommends is named (contract §2):
 # uidmap, passt (pasta) and catatonit for podman; aardvark-dns (the name server of a Podman network,
-# without which the application cannot resolve the database's name) and nftables for netavark.
-PACKAGES=(podman uidmap passt catatonit dbus-user-session aardvark-dns nftables)
+# without which the application cannot resolve the database's name) and nftables for netavark;
+# git for the update's two checkouts (production-foundation.md §7.12, #470).
+PACKAGES=(podman uidmap passt catatonit dbus-user-session aardvark-dns nftables git)
 
 account='' key_file='' site_config='' sites_dir='' caddyfile=/etc/caddy/Caddyfile
 while (($#)); do
