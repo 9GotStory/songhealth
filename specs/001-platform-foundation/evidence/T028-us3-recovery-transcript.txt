@@ -1,0 +1,236 @@
+===== run-1-before: the Deployment account: steps 1 and 2 =====
+2026-12-13T10:24:58Z == step 1: the stack before the window
+systemd-songhealth-db docker.io/library/postgres@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf Up 8 days (healthy)
+systemd-songhealth-app localhost/songhealth-app@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a Up 14 hours (healthy)
+songhealth-db-data
+songhealth-media
+2026-12-13T10:24:58Z homepage: 200
+songhealth readiness: ready
+timestamp: 2026-12-13T10:24:59.511Z
+2026-12-13T10:24:59Z readiness exit 0
+2026-12-13T10:24:59Z == step 2: the nightly run by hand
+2026-12-13T10:25:53Z unit exit 0
+{
+	"time": "2026-12-13T10:24:59.807Z",
+	"set": "2026-12-13T102459Z",
+	"result": "ok",
+	"complete": true,
+	"appRunning": true,
+	"downtimeSeconds": 53.5,
+	"setBytes": 685120899
+}
+
+2026-12-13T10:25:53Z app stopped: inactive
+2026-12-13T10:25:53Z newest set: 2026-12-13T102459Z
+{
+	"format": "songhealth-recovery-set/1",
+	"runtime": "production",
+	"serves": "localhost/songhealth-app:1.0.0@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a",
+	"createdUtc": "2026-12-13T10:25:00Z",
+	"versions": {
+		"pgDump": "pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2)",
+		"server": "18.6 (Debian 18.6-1.pgdg13+2)",
+		"emdash": "1.1.0"
+	},
+	"archives": {
+		"database": {
+			"file": "database.dump",
+			"size": 1012810,
+			"sha256": "962cb257219dc1a156dc9dd37d3f1e55c520e31816d7a92c7f5be6362e6f3daa"
+		},
+		"media": {
+			"file": "media.tar",
+			"size": 683939840,
+			"sha256": "8ce22f3b4abdbedaa0e05dd4626b8ae140b6d34171ba4bd93e2a61a03934958f"
+		}
+	},
+	"database": {
+		"tables": [
+			{
+				"name": "_emdash_404_log",
+				"rows": 257,
+				"sha256": "1876957e887b74fc35b01b9b9ffdbc5f16c937f8d70d87ecd02f46ad35a537f9"
+			},
+			{
+				"name": "_emdash_api_tokens",
+				"rows": 1,
+				"sha256": "9550b3d3a38c3107ffae845e8ca15dcadf9562918fff2f532716b5fbb4b9ec9d"
+			},
+			{
+				"name": "_emdash_authorization_codes",
+				"rows": 0,
+				"sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+			},
+			{
+				"name": "_emdash_block_type_versions",
+				"ro …
+962cb257219dc1a156dc9dd37d3f1e55c520e31816d7a92c7f5be6362e6f3daa  database.dump
+41e65d97ee209dce4891b199ba3d3e0adcdd6e4b3bb6320a767dc873e156c62b  manifest.json
+8ce22f3b4abdbedaa0e05dd4626b8ae140b6d34171ba4bd93e2a61a03934958f  media.tar
+1012810 database.dump
+168249 manifest.json
+683939840 media.tar
+
+===== run-3-offsite: the Operator (root): step 3, the host's backup by hand (pasted from the Operator's session) =====
+offsite unit exit 0
+2026-12-13T10:29:07Z
+Starting songhealth-offsite-backup.service - Songhealth's Recovery Sets off the host (Songhealth #468)...
+offsite-backup: took 2026-12-13T102459Z
+offsite-backup: took 1, the repository holds 10 set(s)
+offsite-backup: status {"time": "2026-12-13T10:29:07Z", "result": "ok", "newestSet": "2026-12-13T102459Z"}
+songhealth-offsite-backup.service: Deactivated successfully.
+Finished songhealth-offsite-backup.service - Songhealth's Recovery Sets off the host (Songhealth #468).
+songhealth-offsite-backup.service: Consumed 7.420s CPU time over 1min 18.379s wall clock time, 79.6M memory peak.
+{"time": "2026-12-13T10:29:07Z", "result": "ok", "newestSet": "2026-12-13T102459Z"}
+
+===== run-4-gone: the Deployment account: step 4, the stores gone =====
+2026-12-13T10:29:57Z == step 4: both units stopped, both volumes removed
+inactive
+failed
+songhealth-db-data
+songhealth-media
+2026-12-13T10:29:58Z volume rm exit 0
+2026-12-13T10:29:58Z volumes left: 
+2026-12-13T10:29:58Z STORES GONE
+
+===== run-5-fetch: the Operator (root): step 5, the set brought back from the copy off the host (pasted) =====
+2026-12-13T10:32:22Z fetch start
+repository <id> opened (version 2, compression level auto)
+[0:00] 100.00%  1 / 1 index files loaded
+restoring snapshot 3750627b of [/home/<account>/recovery-sets/2026-12-13T102459Z] at 2026-12-13 17:24:59 +0700 +07 by <backup-account>@<host> to /var/lib/<backup-account>/t028-fetch.<tmp>
+Summary: Restored 4 files/dirs (653.382 MiB) in 0:32
+total 669076
+-rw------- 1 <account> <account>   1012810 Dec 13 17:25 database.dump
+-rw------- 1 <account> <account>    168249 Dec 13 17:25 manifest.json
+-rw------- 1 <account> <account> 683939840 Dec 13 17:25 media.tar
+2026-12-13T10:33:17Z FETCHED 2026-12-13T102459Z snapshot 3750627b
+
+===== run-5-compare: the Deployment account: step 5, the files compared =====
+2026-12-13T10:33:51Z == step 5: the fetched set against the host's
+700 <account> /home/<account>/recovery-fetched/2026-12-13T102459Z
+600 <account> /home/<account>/recovery-fetched/2026-12-13T102459Z/database.dump
+600 <account> /home/<account>/recovery-fetched/2026-12-13T102459Z/manifest.json
+600 <account> /home/<account>/recovery-fetched/2026-12-13T102459Z/media.tar
+962cb257219dc1a156dc9dd37d3f1e55c520e31816d7a92c7f5be6362e6f3daa  database.dump
+41e65d97ee209dce4891b199ba3d3e0adcdd6e4b3bb6320a767dc873e156c62b  manifest.json
+8ce22f3b4abdbedaa0e05dd4626b8ae140b6d34171ba4bd93e2a61a03934958f  media.tar
+2026-12-13T10:34:03Z EQUAL: the 3 files' SHA-256
+
+===== run-6-provision: the Deployment account: step 6 =====
+2026-12-13T10:34:04Z == step 6: provision-stores.sh
+== Phase A 1: volume and secret
+== Phase A 2: the store is genuinely empty
+empty
+== Phase A 3: strict parser
+POSTGRES_USER=songhealth_admin POSTGRES_DB=songhealth
+== Phase A 4: one-shot initialization
+== Phase A 5: final-server verification
+final server ready
+/var/run/postgresql:5432 - accepting connections
+identity: database=songhealth user=songhealth_admin
+== Phase A 6: hand over to normal startup
+active
+== §5.2 the least-privilege application role
+songhealth_app|f|f|f|t|t|t
+== §5.3 the media store and its marker
+total 12
+drwxr-x---  2 1000 1000 4096 Dec 13 10:34 .
+drwxr-xr-x 10 1000 1000 4096 Nov 30 01:15 ..
+-rw-r--r--  1 1000 1000   33 Dec 13 10:34 .songhealth-media-store
+== done
+2026-12-13T10:34:10Z provision exit 0
+2026-12-13T10:34:10Z volumes: songhealth-db-data songhealth-media 
+active
+inactive
+
+===== run-7-secrets: the Deployment account: step 7 =====
+2026-12-13T10:34:11Z == step 2: K1 (the encryption key's staged material), as runtime-secret-recovery.md §8.3.3 gives it
+2026-12-13T10:34:11Z K1 exit 0
+2026-12-13T10:34:11Z == step 2: each staged file is one line (the bootstrap credential: no embedded newline)
+2026-12-13T10:34:11Z 1-PGPASSWORD: 1 line(s)
+2026-12-13T10:34:11Z 2-songhealth-migration-database-url: 1 line(s)
+2026-12-13T10:34:11Z 3-songhealth-encryption-key: 1 line(s)
+2026-12-13T10:34:11Z 4-songhealth-db-password: 1 line(s)
+2026-12-13T10:34:11Z == step 3: the three Podman secrets replaced from the staging files
+songhealth-db-password Less than a second ago
+songhealth-encryption-key Less than a second ago
+songhealth-migration-database-url Less than a second ago
+2026-12-13T10:34:11Z == step 4: PGPASSWORD written back into songhealth-app.env (the value read by awk from its file)
+2026-12-13T10:34:11Z songhealth-app.env: byte-identical with the recovered PGPASSWORD (the live value was the copy's)
+/home/<account>/.config/containers/systemd/songhealth-app.env 600
+2026-12-13T10:34:11Z == step 5 (T028's order): both units stopped, the database alone started
+active
+inactive
+2026-12-13T10:34:18Z == §8.3.4: the bootstrap credential's probe, password-authenticated over the private network
+songhealth_admin
+2026-12-13T10:34:19Z probe exit 0
+
+===== run-8-restore: the Deployment account: step 8 =====
+2026-12-13T10:34:19Z == step 8: restore production from the fetched set
+recovery-set: the set /home/<account>/recovery-fetched/2026-12-13T102459Z was admitted: production's, taken 2026-12-13T10:25:00Z while it served localhost/songhealth-app:1.0.0@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a
+recovery-set: replace the whole songhealth database of the production runtime with the set's? [type yes]: recovery-set: replace every file of the songhealth-media volume, but its marker, with the set's? [type yes]: recovery-set: resetting the public schema of songhealth, owned by songhealth_app
+recovery-set: emptying the songhealth-media volume but for .songhealth-media-store, then extracting the set's media
+recovery-set: PASS: restored the production runtime from /home/<account>/recovery-fetched/2026-12-13T102459Z, and the integrity check passed: 82 tables, 5295 rows, 995 media files, 90 migrations
+recovery-set: start the app: systemctl --user start songhealth-app.service
+2026-12-13T10:34:33Z restore exit 0
+2026-12-13T10:34:33Z RESTORED
+
+===== run-9-ready: the Deployment account: step 9 =====
+2026-12-13T10:34:34Z == the application started
+2026-12-13T10:35:09Z started: active
+songhealth readiness: ready
+timestamp: 2026-12-13T10:35:10.310Z
+2026-12-13T10:35:10Z readiness exit 0
+2026-12-13T10:35:10Z READY
+2026-12-13T10:35:10Z == the gates of this start (journal since 2026-12-13 17:34:34)
+songhealth-app: least-privilege application-role and public-only schema prerequisites verified: both connections create into public (current_schema) with effective lookup exactly public beyond the doc
+t013: [S1] PASS inputs valid and PG*/migration-URL identity agreement proven (non-secret components only)
+t013: [S2] PASS exact application built (npm run build)
+t013: [S2] PASS native .emdash/migrations.json emitted by the exact build; identity, checksum, and secret safety verified
+t013: [S3] PASS target inspected with emdash migrate --status (no mutation); fingerprint derived from the inspected target; no unknown state
+t013: [S4] PASS native emdash migrate applied with --expected-target-fingerprint from the inspected target; nothing pending, nothing unknown
+t013: [S5] PASS migration state verified with emdash migrate --check
+t013: [S6] PASS bounded disposable media write/read/remove probe passed against the stable media mount (exclusive claim, no clobber, no symlink follow)
+t013: T013 startup acceptance gate: PASS
+2026-12-13T10:35:10Z == a key diagnostic in this start's journal (none expected)
+0
+2026-12-13T10:35:10Z == K3: the running container's mounted key against the staging file (cmp over stdin)
+2026-12-13T10:35:10Z K3 exit 0
+2026-12-13T10:35:10Z == §6.2 step 7: the staging files removed
+2026-12-13T10:35:10Z staging removed
+
+===== run-10-passkeys: the Deployment account: step 10, the account's passkeys and the sign-in requests (read-only) =====
+2026-12-13T10:42:28Z
+id user_id public_key counter device_type backed_up transports name created_at last_used_at algorithm 
+Setup passkey | singleDevice | 0 | 12 | ["internal"] | 2026-12-03T14:10:39.707Z | 2026-12-13T10:37:54.787Z | 1
+S26 Ultra | singleDevice | 0 | 0 | ["hybrid","internal"] | 2026-12-03T14:20:16.443Z | 2026-12-03T14:21:30.649Z | 1
+{"log":"songhealth-admin-change","time":"2026-12-13T10:37:42.124Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/options","status":200}
+{"log":"songhealth-admin-change","time":"2026-12-13T10:37:54.798Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/verify","status":200}
+{"log":"songhealth-admin-change","time":"2026-12-13T10:38:09.702Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/options","status":200}
+{"log":"songhealth-admin-change","time":"2026-12-13T10:41:54.141Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/options","status":200}
+== after the new Android passkey
+2026-12-13T10:47:40Z
+Setup passkey | singleDevice | 0 | 13 | ["internal"] | 2026-12-03T14:10:39.707Z | 2026-12-13T10:45:49.598Z
+S26 Ultra | singleDevice | 0 | 0 | ["hybrid","internal"] | 2026-12-13T10:46:43.376Z | 2026-12-13T10:47:18.766Z
+"time":"2026-12-13T10:45:11.433Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/options","status":200}
+"time":"2026-12-13T10:45:40.672Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/options","status":200}
+"time":"2026-12-13T10:45:49.610Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/verify","status":200}
+"time":"2026-12-13T10:46:14.364Z","userId":"<user>","role":"ADMIN","method":"DELETE","path":"/_emdash/api/auth/passkey/<credential id>","status":200}
+"time":"2026-12-13T10:46:18.874Z","userId":"<user>","role":"ADMIN","method":"POST","path":"/_emdash/api/auth/passkey/register/options","status":200}
+"time":"2026-12-13T10:46:43.382Z","userId":"<user>","role":"ADMIN","method":"POST","path":"/_emdash/api/auth/passkey/register/verify","status":200}
+"time":"2026-12-13T10:46:51.285Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/options","status":200}
+"time":"2026-12-13T10:47:07.402Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/verify","status":200}
+"time":"2026-12-13T10:47:16.325Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/options","status":200}
+"time":"2026-12-13T10:47:18.773Z","userId":null,"role":null,"method":"POST","path":"/_emdash/api/auth/passkey/verify","status":200}
+
+===== run-11-cleanup: the Deployment account: step 11 =====
+2026-12-13T10:44:41Z recovery-fetched: 0 entries
+2026-12-07T200000Z
+2026-12-08T200002Z
+2026-12-09T200002Z
+2026-12-10T200004Z
+2026-12-11T200002Z
+2026-12-12T200005Z
+2026-12-13T102459Z
+2026-12-13T10:44:41Z units: active active 
+2026-12-13T10:44:41Z homepage: 200

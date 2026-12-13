@@ -12,12 +12,16 @@
 // - the request body's limit (B1, B2);
 // - that the homepage and the Admin's sign-in page answer (S1, S2), and the private-network
 //   restriction from both sides (S1 from inside, P1 the same request from outside), with the
-//   redirect and the body limit closed from outside too (P2, P3);
+//   redirect and the body limit closed from outside too (P2, P3), and the first Administrator's
+//   setup routes (P4–P6; docs/operations/windows-client-runbook.md §6 step 4a, #466);
 // - that both development bypasses still answer 403 (D1, D2; #456);
 // - with --stopped, while the application is stopped for the night's Recovery Set (#460): that
 //   each kind of address that reaches the application answers the proxy's Thai notice with 503
 //   (N*), while /_image keeps the proxy's own answers and a source outside still gets none (I1,
-//   R1, P1; Product Owner, #460 comment 7214747287).
+//   R1, P1; Product Owner, #460 comment 7214747287);
+// - with --public, once the site answers every source (the go-live, #450 comment 7430064962): the
+//   same checks at its public address, without the outside's P* (Product Owner, #470 comment
+//   7671351632).
 
 /** The name the site answers, and the only one the proxy passes to the application. */
 export const SITE_NAME = "songhealth.moph.go.th";
@@ -57,7 +61,8 @@ export interface Target {
 
 export interface Options {
 	inside: Target;
-	outside: Target;
+	/** Absent on a public site (--public), where no check is sent from outside. */
+	outside?: Target;
 	/** The certificate of the authority that issued the site's, when it is not publicly trusted
 	 * (the rehearsal's Internal Test CA). */
 	ca?: string;
@@ -76,6 +81,13 @@ type Expect =
 	/** The site's own refusal of a source: the connection closed after a handshake with the site's
 	 * certificate. A forward that is down or a TLS failure is no such proof. */
 	| { kind: "closedAfterTls" }
+	/** Closed to a source outside the private network: the site's own refusal after a handshake, as
+	 * where the outside source reaches the proxy (the rehearsal machine), or no answer before any
+	 * handshake, as on a host whose proxy listens on no public address and whose firewall drops the
+	 * port. No answer proves nothing alone, so that verdict names the host's listener read
+	 * (production-foundation.md §10), the refusal's own sign there (CODING_STANDARDS "Tests"; the
+	 * Product Owner's option A, amended, #466 comment 7382609343). */
+	| { kind: "outsideClosed" }
 	| { kind: "imageRefused" }
 	| { kind: "redirect"; location: string }
 	| { kind: "bodyRefused" }
@@ -126,6 +138,32 @@ export function closedAfterHandshake(answer: Ending): boolean {
 	return answer.status === undefined && answer.secured === true && answer.error === "ECONNRESET";
 }
 
+/** The endings before any TLS handshake that the Product Owner's option A, amended, counts as no
+ * answer (#466 comment 7382609343): timed out (this script's own timeout, or the system's),
+ * refused, reset, or unreachable. A peer that accepts the connection and then stays silent or
+ * resets it ends the same way, so only the host's listener read tells it apart. A TLS alert
+ * (EPROTO) or a certificate error means something answered, and is not among them. */
+const NO_ANSWER_BEFORE_TLS = new Set([
+	"TIMEOUT",
+	"ETIMEDOUT",
+	"ECONNREFUSED",
+	"ECONNRESET",
+	"EHOSTUNREACH",
+	"ENETUNREACH",
+]);
+
+function noAnswerBeforeTls(answer: Ending): boolean {
+	return (
+		answer.status === undefined &&
+		answer.secured !== true &&
+		NO_ANSWER_BEFORE_TLS.has(answer.error ?? "")
+	);
+}
+
+/** What an outside check that passed on no answer still needs: the host's own sign. */
+const LISTENER_READ =
+	"the host's listener read must show none on its public address (production-foundation.md §10)";
+
 /**
  * The proxy's abort of a name it does not serve: no HTTP answer, and the handshake refused with an
  * alert (EPROTO) or the connection reset after one.
@@ -134,9 +172,10 @@ function closedName(answer: Ending): boolean {
 	return answer.status === undefined && (answer.error === "EPROTO" || closedAfterHandshake(answer));
 }
 
-const USAGE = `usage: node scripts/stack-check.ts --inside <address[:port]> --outside <address[:port]> [--ca <file>] [--other-site <name>] [--stopped]
+const USAGE = `usage: node scripts/stack-check.ts (--inside <address[:port]> --outside <address[:port]> | --public <address[:port]>) [--ca <file>] [--other-site <name>] [--stopped]
   --inside      the host as a device on the private network reaches it
   --outside     the host as a source outside the private network reaches it
+  --public      the host's public address, once the site answers every source
   --ca          the certificate of the authority that issued the site's, when not public
   --other-site  another system's site on the same proxy, which must keep answering
   --stopped     the application is stopped: read the proxy's notice instead
@@ -164,19 +203,32 @@ export function parseOptions(argv: readonly string[]): Options | { error: string
 	const pairs = argv.filter((word) => word !== "--stopped");
 	for (let i = 0; i < pairs.length; i += 2) {
 		const [name, value] = [pairs[i]!, pairs[i + 1]];
-		if (!["--inside", "--outside", "--ca", "--other-site"].includes(name) || value === undefined) {
+		if (
+			!["--inside", "--outside", "--public", "--ca", "--other-site"].includes(name) ||
+			value === undefined
+		) {
 			return { error: USAGE };
 		}
 		values.set(name, value);
 	}
-	const inside = parseTarget(values.get("--inside") ?? "");
-	const outside = parseTarget(values.get("--outside") ?? "");
+	const publicAddress = values.get("--public");
+	if (publicAddress !== undefined && (values.has("--inside") || values.has("--outside"))) {
+		return { error: USAGE };
+	}
+	const inside = parseTarget(publicAddress ?? values.get("--inside") ?? "");
+	const outside = publicAddress === undefined ? parseTarget(values.get("--outside") ?? "") : null;
 	const otherSite = values.get("--other-site");
-	if (!inside || !outside || otherSite?.toLowerCase() === SITE_NAME) return { error: USAGE };
+	if (
+		!inside ||
+		(publicAddress === undefined && !outside) ||
+		otherSite?.toLowerCase() === SITE_NAME
+	) {
+		return { error: USAGE };
+	}
 	const ca = values.get("--ca");
 	return {
 		inside,
-		outside,
+		...(outside ? { outside } : {}),
 		...(ca === undefined ? {} : { ca }),
 		...(otherSite === undefined ? {} : { otherSite }),
 		...(stopped ? { stopped: true as const } : {}),
@@ -241,17 +293,17 @@ export function plan(options: Options): Check[] {
 		kind: "redirect",
 		location: STACK_CHECK_FILE,
 	});
-	const outsideClosed = get(
+	const homeFromOutside = get(
 		"P1",
 		"the homepage from outside the private network",
 		"/",
-		{ kind: "closedAfterTls" },
+		{ kind: "outsideClosed" },
 		"outside",
 	);
 
 	if (options.stopped) {
 		const notice: Expect = { kind: "notice" };
-		return [
+		return withoutOutside(options, [
 			get("N1", "the homepage while the application is stopped", "/", notice),
 			get("N2", "a public list while it is stopped", "/news", notice),
 			get("N3", "the Admin's sign-in page while it is stopped", "/_emdash/admin/login", notice),
@@ -274,28 +326,47 @@ export function plan(options: Options): Check[] {
 			},
 			get("I1", "/_image with no query while it is stopped", "/_image", { kind: "imageRefused" }),
 			thumbnailRedirect,
-			outsideClosed,
-		];
+			homeFromOutside,
+		]);
 	}
 
-	return [
+	return withoutOutside(options, [
 		get("S1", "the homepage from inside the private network", "/", home),
 		get("S2", "the Admin's sign-in page", "/_emdash/admin/login", { kind: "status", status: 200 }),
-		outsideClosed,
-		get(
-			"P2",
-			"a picture's redirect from outside",
-			thumbnail,
-			{ kind: "closedAfterTls" },
-			"outside",
-		),
+		homeFromOutside,
+		get("P2", "a picture's redirect from outside", thumbnail, { kind: "outsideClosed" }, "outside"),
 		{
 			id: "P3",
 			what: "a body over the limit from outside",
 			from: "outside",
 			...overLimit,
 			...site,
-			expect: { kind: "closedAfterTls" },
+			expect: { kind: "outsideClosed" },
+		},
+		// The first Administrator's setup, before it exists (windows-client-runbook.md §6 step 4a).
+		get(
+			"P4",
+			"the setup's status from outside",
+			"/_emdash/api/setup/status",
+			{ kind: "outsideClosed" },
+			"outside",
+		),
+		get(
+			"P5",
+			"the setup's page from outside",
+			"/_emdash/admin/setup",
+			{ kind: "outsideClosed" },
+			"outside",
+		),
+		{
+			...get(
+				"P6",
+				"the setup's Administrator form from outside, with no body",
+				"/_emdash/api/setup/admin",
+				{ kind: "outsideClosed" },
+				"outside",
+			),
+			method: "POST",
 		},
 		{
 			...get("H1", "another host name under the site's certificate", "/", {
@@ -360,7 +431,12 @@ export function plan(options: Options): Check[] {
 			kind: "status",
 			status: 403,
 		}),
-	];
+	]);
+}
+
+/** On a public site (no outside address) the outside's checks have nothing left to close. */
+function withoutOutside(options: Options, checks: Check[]): Check[] {
+	return options.outside === undefined ? checks.filter((each) => each.from === "inside") : checks;
 }
 
 function errorCode(body: string | undefined): string | undefined {
@@ -391,6 +467,12 @@ export function judge(check: Check, answer: Answer): { pass: boolean; evidence: 
 			pass = closedName(answer);
 			break;
 		case "closedAfterTls":
+			pass = closedAfterHandshake(answer);
+			break;
+		case "outsideClosed":
+			if (noAnswerBeforeTls(answer)) {
+				return { pass: true, evidence: `${shown(answer)}; ${LISTENER_READ}` };
+			}
 			pass = closedAfterHandshake(answer);
 			break;
 		case "imageRefused":

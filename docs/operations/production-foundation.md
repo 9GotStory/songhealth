@@ -27,9 +27,15 @@ evidence for every behavior claimed below, the committed deployment definitions 
 **Verification status**: this document is a documentation-only deliverable (T021). T015 (US1) is
 accepted with runtime evidence; T019 and T020 have independent static review PASS at this
 baseline. Production runtime/durability evidence (executing the T016 harness on a
-production-capable verification host) is the separately authorized T022 task and is **pending**;
-the Recovery Set's backup and restore are §7.6 (#221, which replaced T024–T027), and their drill,
-T028, waits for T022. See §11.
+production-capable verification host) is the T022 task. It ran on the Production host on
+2026-12-04 and passed (#467,
+[`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md)),
+and the Product Owner accepted it (#467 comment 7402852229). The Recovery Set's backup and restore are §7.6 (#221,
+which replaced T024–T027). Their drill, T028, ran on the Production host on 2026-12-13 (#469,
+[`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md)): the
+integrity check passed, and the Product Owner accepted it with its one deviation (#469 comment
+7671212831). T030 to T032 are recorded for Feature 001's acceptance by the Product Owner (#470,
+[`evidence/README.md`](../../specs/001-platform-foundation/evidence/README.md)). See §11.
 
 ## 1. Scope, authority, and verification status
 
@@ -302,18 +308,26 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6`,
-  the release candidate that #463's second update deploys over 1.0.0-rc.2, built from `99680bd`
-  like it (its record and archive: §7.7). Before it, 1.0.0-rc.2,
-  `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`,
-  was pinned, and before that the rehearsal's 1.0.0-rc.1,
+- Application: `localhost/songhealth-app:1.1.0@sha256:12177fcc8a900b0de46815f07ad5416283f35285a957399697ef88262394abbf`,
+  Release 1.1.0, the first that carries Feature 018's Feedback page, built from `e5e1a7b` on
+  `main` and tagged `v1.1.0` (#516; its record and archive: §7.7). Before it, Release 1.0.1,
+  `localhost/songhealth-app:1.0.1@sha256:21476df28b1d760767669dc9840824d37af70b6f202a82ee44d2df0f04005905`,
+  built from `0f02bbf` on `main` and tagged `v1.0.1` (#470), for #470's update and rollback on the
+  Production host (§7.12). Before that, Release 1.0.0,
+  `localhost/songhealth-app:1.0.0@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a`,
+  the first production Release, built from `49823ba` on `main` and tagged `v1.0.0` (#465), was
+  pinned. The rehearsal's release candidates came earlier: 1.0.0-rc.3,
+  `localhost/songhealth-app:1.0.0-rc.3@sha256:0cbe0a6ecb4e523098444c4025abc4a50e2e7d36a76e72e33373e888a94dc6d6`,
+  which #463's second update deployed over 1.0.0-rc.2, both built from `99680bd`; 1.0.0-rc.2,
+  `localhost/songhealth-app:1.0.0-rc.2@sha256:7137fd8d77d9e2f669d40460588450e9ea00a479ed3a0468d207c7a5a2d3b109`;
+  and 1.0.0-rc.1,
   `localhost/songhealth-app:1.0.0-rc.1@sha256:316d4f748127ad1314d48190b7e2baaac3063a3eaecdad6678b9076138eca1c7`,
   built from `38bc570` (#455). Feature 001's accepted artifact,
   `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`,
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
 - The application image's build base is itself digest-pinned inside the Containerfile
-  (official Node 26.13.0 image since #101), on which the release candidates were built; Feature
+  (official Node 26.13.0 image since #101), on which the release candidates, 1.0.0, 1.0.1 and 1.1.0 were built; Feature
   001's 0.0.1 was built on Node 24.21.0.
 
 Podman resolves the digest against local image storage, so any other or rebuilt image fails
@@ -386,9 +400,60 @@ boot-time enablement policy** of their own:
 What an Ubuntu Server 26.04 host needs, as it was done on the rehearsal machine (#456: Ubuntu
 26.04.1 LTS from the official cloud image, kernel 7.0.0-43, Podman 5.7.0, 4 vCPU and 6 GB;
 rehearsal evidence only, spec #450 "The rehearsal"). The host's own part (Caddy, the private
-network, the certificate files and the two snippets Songhealth's site imports) is the host's
+network, the certificate files and the three snippets Songhealth's site imports) is the host's
 project ([`production-host-contract.md`](production-host-contract.md)); the rehearsal used a
 throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
+
+**The preflight, which changes nothing** (#466; Product Owner, #466 comment 7266817519).
+[`scripts/host/preflight.sh`](../../scripts/host/preflight.sh) reads the host against
+[`production-host-contract.md`](production-host-contract.md) items 1, 2, 5 and 6, without sudo and
+writing nothing:
+
+- the system, its CPU and memory; Podman and the packages below (a Podman other than 5.7 passes
+  with a note: where it comes from is not read, and contract §2 has an upgrade announced and the
+  T016 harness run again);
+- Caddy, and whether the host's Caddyfile imports the sites directory: an import in that directory
+  whose last part matches `songhealth.caddy`, since an import's wildcard never crosses a `/` (a
+  wildcard in one of the pattern's folders fails the line, though Caddy reads it);
+- the three snippets, each defined before that import, in the Caddyfile or in a file imported
+  earlier, a file the same import reads before `songhealth.caddy` included. Caddy reads a snippet
+  only once it is defined ("File to import not found" otherwise), and the files one import matches
+  in byte order (Caddy 2.11.9 `caddyconfig/caddyfile/parse.go`, and `caddy adapt` on the rehearsal
+  machine, #466);
+- the file `songhealth_log` names: there, and owned by Caddy's user;
+- `stat`'s records against the database unit's guard, on a directory, a file, an empty file, a
+  symbolic link and a missing path, and the same as `/usr/bin/gnustat`'s where the host has it;
+- the 2 GB swap file (read as 10 % either side of 2 GiB), and `vm.nr_hugepages` 0, with
+  `vm.overcommit_memory` and `vm.swappiness` beside it, which no decision fixes.
+
+It prints one PASS or FAIL line an item, and no address, no path of the host's and no snippet's
+contents. It exits 1 when any item fails and 2 on a wrong argument or as root, and its output goes into the
+Production host's record. A FAIL is put right before the step it comes before: the host's items by
+the host's project, the account's by `root-setup.sh`. It runs twice:
+
+```bash
+bash preflight.sh --caddy-sites-dir <directory the host's Caddyfile imports> \
+  [--caddyfile <the host's Caddyfile, when not /etc/caddy/Caddyfile>]
+bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --account
+```
+
+- **Before step 1,** by the Operator, from any account but root. A package that step 1 installs may
+  still be missing. A log folder closed to that account fails the `log` line with that reason, and
+  the second run reads it.
+- **As the Deployment account,** with `--account`, once step 4 has authorized Claude Code's key and
+  before step 6 installs the site file. It reads the same items, with every package installed, and
+  what only the account shows:
+  - no sudo group, and `sudo -n true` refused (sudo logs the refused attempt);
+  - its subordinate ranges, and lingering with its user manager running;
+  - the limits of `user.slice`, its own slice and its user manager, none under the floor of the
+    startup build's own peak (contract §6), which leaves the database and the server unmeasured.
+    A limit the host sets elsewhere is read where the host says it applies;
+  - the access log readable by it.
+
+  So the Operator answers no at step 6's question the first time, and the script stops there. Once
+  this run passes, the Operator runs the script again: steps 2 to 5 find their work done, and step 1
+  lets apt confirm the packages again. A log missing at step 6 is what #462 met: `caddy validate`,
+  run as root, creates it as root's, and the reload then fails.
 
 1. **Root steps, by the Operator.** From a checkout at the Release record's
    `deploymentConfigCommit` (§7.7), with Songhealth's site file and the public key Claude Code
@@ -436,7 +501,8 @@ throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
    healthy (§6.2); `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
    `ready`. Then run the deployed-stack check through the proxy (§10, `scripts/stack-check.ts`),
    which asks the site from an allowed device and from a source outside the allowed network, which
-   gets no page.
+   gets no page. Once the site answers every source, as the Production host's has since the
+   go-live, the check names the public name alone (§10, `--public`).
 
 **Where Ubuntu differs** (each seen on the rehearsal machine; Product Owner, #456 comments
 7164993353 and 7166769976):
@@ -445,7 +511,7 @@ throwaway stand-in, `scripts/rehearsal/stand-in.sh`.
 |---|---|---|
 | Podman 5.7.0, where the units were written on Fedora's 6.x | The generator produced the five services; every key the units use started as written, `Notify=healthy`, `HealthCmd`, `Secret` and `PublishPort` included | Nothing changed |
 | Packages Podman only recommends | The cloud image has no `uidmap`; without recommends there is no `catatonit`, and `netavark` lacks `aardvark-dns`, so the application's gate failed with `EAI_AGAIN` resolving the database's name | `root-setup.sh` installs `podman uidmap passt catatonit dbus-user-session aardvark-dns nftables` by name, without recommends. A database started before `aardvark-dns` existed must be restarted once |
-| `/usr/bin/stat` is uutils 0.10.0 (GNU's is `/usr/bin/gnustat`) | The guard's command under `podman unshare` printed the same records as GNU's on the real store, and matched on an empty file, a symbolic link and a missing path; only standard error differs | The unit keeps `/usr/bin/stat`; T022 records it again |
+| `/usr/bin/stat` is uutils 0.10.0 (GNU's is `/usr/bin/gnustat`) | The guard's command under `podman unshare` printed the same records as GNU's on the real store, and matched on an empty file, a symbolic link and a missing path; only standard error differs | The unit keeps `/usr/bin/stat`; the preflight reads it before the root steps (#466), and T022 records it again |
 | The uutils `install` 0.10.0 reads no pipe through `/dev/stdin` (#462 retro) | #460's line that wrote `host.env` through `install` from `/dev/stdin` failed on the rehearsal machine | The host scripts copy a temporary file instead, as `install_stdin` in `scripts/rehearsal/stand-in.sh` does, and `npm run lint:shell` refuses `install` with `/dev/stdin` |
 | AppArmor and `pasta` (Launchpad 2154379) | Each stop logs one denial: profile `pasta` refuses `SIGTERM` from `podman`. The rootless network's teardown still completed in three stop/start cycles | No safeguard changed; the denial is recorded as known |
 | The same denial, on the database unit (#459) | When the database, the last container on the rootless network, stops, its `ExecStop` (`podman rm`) exits 125 on `rootless netns: kill network process: permission denied`, so `songhealth-db.service` ends a planned stop `failed`, result `exit-code`: nine stops of nine in the T016 run. No `pasta` is left running, and the next start leaves the unit `active`, result `success`. A Recovery Set's commands (§7.6) stop the application alone, and the nightly run (§7.9) left `songhealth-db.service` `active` through each of its runs on the rehearsal machine (#460) | No safeguard and no unit changed (Product Owner, #459 comment 7213181563). The watch is to raise no alert for it after a planned stop, which #462 builds and tries; the Production host is read again in #466 and #467 |
@@ -947,11 +1013,10 @@ The manifest records the runtime, the image `songhealth-app.container` pins, the
 `pg_dump`, server and EmDash versions, both archives' sizes and SHA-256, every table's row count
 and the SHA-256 of its rows in primary-key order, EmDash's applied migrations, and every media
 file's path, size and SHA-256. It prints the totals and the three files' SHA-256 for the
-Operator's record. A set on the host dies with the host, and none leaves it before the
-data-governance approval exists (§7.9 "Off the host"). Besides such a set, the nightly run takes
+Operator's record. A set on the host dies with the host. Besides such a set, the nightly run takes
 one every night, keeps seven on the host and leaves them to the host's backup, which takes them off
-it once that approval exists (§7.9; `production-host-contract.md` item 3); a set taken by hand
-stays outside that folder.
+it since the data-governance approval (§7.9 "Off the host"; `production-host-contract.md` item 3);
+a set taken with the commands above stays outside that folder, and so on the host only.
 
 The database's name and its administrator's come from the database container's own
 `POSTGRES_DB` and `POSTGRES_USER` (`songhealth-db.env`), and the application role from the
@@ -992,6 +1057,12 @@ needs no approval.** The Operator's approval sits before a deployment, after the
 reviewed, and every deployment needs its own; a version is not that approval, and it is not
 go-live.
 
+**A Release's version** is its own commit, on `main` before the cut: it sets `version` in
+`package.json` and the two root `version` fields of `package-lock.json`, edited by hand as #465's
+`bfc71c2` was, and reaches `main` by a pull request. #465 cut 1.0.0 from that pull request's merge
+commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate keeps the version
+`package.json` reads.
+
 **Before a cut**, the build commit passes the repository's checks as they exist:
 
 | Check | How | Where it runs |
@@ -1004,7 +1075,7 @@ go-live.
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them; they run against the development runtime (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.0.1` for the next one, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
@@ -1045,8 +1116,8 @@ A Release's record names its tag, `v<version>`, and the cut makes that annotated
 commit before it writes the record, its message naming the record, the image and digest and the archive's checksum; push it
 with `git push origin v<version>`. A release candidate gets a record and no tag. The files go to
 `<releases>/<version>/`, where `<releases>` is `--releases`, or `$SONGHEALTH_RELEASES`, or
-`~/.local/share/songhealth/releases`; keep that folder off the host as well (spec #450 "Recovery
-Sets, every night").
+`~/.local/share/songhealth/releases`; keep that folder, with a Release's recovery instructions
+(below), off the host as well (spec #450 "Recovery Sets, every night").
 
 The command removes no image. A cut that fails removes its folder and leaves its image, and names
 it: remove that image by its name (`podman rmi localhost/songhealth-app:<version>`) before cutting
@@ -1066,6 +1137,28 @@ or an integration branch (its review merged it), that its unit pins the record's
 startup script are the build commit's; then it adds the commit to the record as
 `deploymentConfigCommit`. The build commit and the pin commit stay apart in the record. The
 update to the Release, and its rollback, are §7.12.
+
+**The recovery instructions**, for a Release, once `pinned` has added its commit (Product Owner,
+#465 comment 7265750015): four documents, as that commit holds them, go into the Release's folder
+beside the archive and the record, from the workstation's clone. The folder alone is then what is
+kept off the host (spec #450 "Recovery Sets, every night"), and it can be read without GitHub or
+the workstation. `<deploymentConfigCommit>` is the commit `pinned` added
+(`grep deploymentConfigCommit <releases>/<version>/record.json`):
+
+```bash
+mkdir -p <releases>/<version>/recovery
+git archive <deploymentConfigCommit> docs/operations/production-foundation.md \
+  docs/operations/production-host-contract.md docs/operations/runtime-secret-recovery.md \
+  docs/operations/administrator-recovery.md | tar -xf - -C <releases>/<version>/recovery
+find <releases>/<version> -printf '%M %10s %P\n' | sort -k3
+```
+
+The listing shows the archive, its `.sha256`, `record.json` and the four documents under
+`recovery/docs/operations/`. The folder holds no secret, certificate or credential: the Product
+Owner keeps those apart. It holds the instructions, not what they run: following them still needs
+a checkout of the record's `deploymentConfigCommit`, from GitHub or from §7.12's bundle. A release
+candidate needs no copy. #465 ran this block at its pin commit into a scratch folder; 1.0.0's own
+copy is made by the same block once its `pinned` has run.
 
 ### 7.8 Running the lifecycle harness on a host (T022)
 
@@ -1095,10 +1188,40 @@ below are the ones run there.
    The Operator writes each value into its own file on the host, as the Deployment account, with
    `umask 077` (for example `~/.config/songhealth-t016/setup-token` and `harness-token`, mode
    0600), never into a chat, a command line or evidence, and removes both files after the run.
+
+   On the Production host only Claude Code's key logs in as the Deployment account, so each value
+   reaches the host through that session (Product Owner, #467 comment 7400240325). The Operator
+   writes it into a 0600 file on the workstation, pasting it at a prompt in their own terminal.
+   The session then writes it on the host from standard input:
+
+   ```bash
+   # on the workstation, the Operator (and the same for the harness token). Untried as written:
+   # #467 gave the Operator this line, and the run read only the files' mode and size (600, 50 bytes)
+   ( umask 077; read -rsp 'setup token: ' t; printf '%s' "$t" > <setup token file>; unset t; echo )
+   # then the account's session, for each file
+   stat -c %a <setup token file>   # must print 600; stop otherwise
+   ssh <account>@<host> \
+     'umask 077; mkdir -p -m 0700 ~/.config/songhealth-t016 && cat > ~/.config/songhealth-t016/setup-token' \
+     < <setup token file>
+   # the read-back: 700 for the folder, 600 and the token's size for each file
+   ssh <account>@<host> 'stat -c "%a %s %n" ~/.config/songhealth-t016 ~/.config/songhealth-t016/*-token'
+   ```
+
+   After the run, the session removes the host's files. The Operator revokes both tokens and then
+   deletes the workstation's files. Before that deletion, each file's value can still show that
+   its token is revoked: sent on standard input as a header, a revoked token's `GET
+   /_emdash/api/settings` answers 401.
+
+   ```bash
+   { printf 'Authorization: Bearer '; cat <setup token file>; printf '\n'; } |
+     ssh <account>@<host> \
+       'curl -sS -o /dev/null -w "%{http_code}" -H @- http://127.0.0.1:4321/_emdash/api/settings'
+   ```
 2. **The window.** Both units are stopped, started, restarted and recreated three times, and the
    application is refused once on purpose without its media volume, so the site does not answer
    for most of the run: on the rehearsal machine the application served no request for
-   301.0 s of the 323.3 s run, at most 31.8 s at a time. Nobody may rely on
+   301.0 s of the 323.3 s run, at most 31.8 s at a time, and on the Production host for 480.2 s
+   of the 504.3 s run, at most 53.5 s at a time (#467). Nobody may rely on
    the site during the run; while the application is down the proxy answers the nightly set's
    notice with 503 (§10, #460).
 3. **The checkout**: a git checkout at the Release record's `buildCommit` (§7.7) in the account's
@@ -1109,6 +1232,30 @@ below are the ones run there.
    reads "unknown". The harness binds that checkout to the running image by
    `tests/operations/verify-startup.sh` and `package.json`, which must be byte-equal to the
    image's (§7.7, step 3).
+
+   A host without `git`, as the Production host was for T022, takes a `git archive` of the build
+   commit instead (Product Owner, #467 comment 7400240325; an update needs `git`, #470 comment
+   7671914182, answer 1). Beside it goes a list of every file's
+   SHA-256. The list is made from git's objects, not from the archive, so that the host's check
+   binds the tree to the commit:
+
+   ```bash
+   # on the workstation
+   git archive --format=tar <buildCommit> > <tree>.tar
+   git get-tar-commit-id < <tree>.tar   # prints <buildCommit>
+   git ls-tree -r -z --name-only <buildCommit> | while IFS= read -r -d '' p; do
+     printf '%s  %s\n' "$(git cat-file blob "<buildCommit>:$p" | sha256sum | cut -c1-64)" "$p"
+   done > <tree>.files.sha256
+   sha256sum <tree>.tar <tree>.files.sha256
+   # both files copied into the account's home (scp), then on the host
+   sha256sum ~/<tree>.tar ~/<tree>.files.sha256   # the workstation's two values
+   test ! -e <dir> && mkdir -m 0700 <dir> && tar -x -C <dir> -f ~/<tree>.tar
+   cd <dir> && sha256sum -c --quiet ~/<tree>.files.sha256 && echo "every file matches the list"
+   echo "$(find . -type f | wc -l) files; list $(wc -l < ~/<tree>.files.sha256)"   # equal
+   ```
+
+   The transcript's last line then reads `tested tree: unknown (git unavailable)`. The record
+   names the tree by the archive's commit id and the list's check instead.
 
 **The validation state**, set through the setup token, as the account on the host (the token
 reaches `curl` through a file descriptor, never its command line):
@@ -1162,7 +1309,8 @@ C8). Its `--self-test` does not run on the host: the host has `node` alone (§4.
 self-test's npm case needs an npm. It runs on the workstation and in CI at the build commit
 (Product Owner, #459 comment 7213181563).
 
-**Seen on the rehearsal machine** (#459), and to be read again on the Production host (#467):
+**Seen on the rehearsal machine** (#459), and again on the Production host (#467, at nine stops of
+nine and three restarts of three):
 
 - `songhealth-db.service` ends each stop `failed`, result `exit-code`: the database is the last
   container on the rootless network, and its `ExecStop`'s `podman rm` exits 125 on
@@ -1176,8 +1324,9 @@ self-test's npm case needs an npm. It runs on the workstation and in CI at the b
   which is the case's STARTUP REFUSAL evidence (§8.4).
 
 **After the run**: revoke both tokens on the API Tokens page and remove their files. The validation
-tagline and picture stay for T028 (§7.6; #469 on the Production host, #461 on the rehearsal
-machine) and are removed after it (#470).
+tagline and picture stay for T028 (§7.6; #461 on the rehearsal machine) and are removed after it.
+On the Production host the go-live's run of T028 preceded their removal on 2026-12-05 (#450
+comment 7430064962).
 
 ### 7.9 The nightly Recovery Set (Feature 016)
 
@@ -1276,12 +1425,16 @@ never passes it.
 
 **Off the host.** No production set leaves the host before the data-governance approval exists:
 the office's rules for keeping a set, which holds staff email addresses and passkey records, off
-the host, even encrypted (spec #450, contract item 3). That approval is also a dependency of T028
-on the Production host, which restores from the off-site copy.
+the host, even encrypted (spec #450, contract item 3). The Product Owner recorded it on 2026-12-09
+(#450 comment 7550347033), and the host's backup has taken the folder of finished sets since that
+day (#468). Its own timer runs at 04:15 Asia/Bangkok, after the night's set, so a set is off the
+host about 1 h 15 min after it is taken. It keeps 30 daily and 12 monthly sets off the host, which
+the Product Owner kept with the measured figures (#468 comment 7589583537). The approval is also a
+dependency of T028 on the Production host, which restores from the off-site copy.
 
 **On the rehearsal machine** (#460), the host's side is the stand-in's
 (`scripts/rehearsal/stand-in.sh`): `alert` relays each message to a mail sink on the machine
-instead of sending an email (§7.11, #462), `backup` keeps a throwaway Restic repository on the
+instead of the host's alert channel (§7.11, #462), `backup` keeps a throwaway Restic repository on the
 machine and writes the status file, `host-env` writes the account's `host.env`. No production data and no off-site
 store are involved.
 
@@ -1295,9 +1448,13 @@ Seven such sets keep about 7 GB in `~/recovery-sets`.
 
 ### 7.10 The recovery drill (T028) and the restore rehearsal every six months
 
-T028 is Feature 001's recovery drill (`specs/001-platform-foundation/tasks.md` T028): on the
-Production host, on the validation state, after T022 and before any real content (#469), with its
-evidence in `specs/001-platform-foundation/evidence/T028-us3-recovery.md`. The same procedure, on
+T028 is Feature 001's recovery drill (`specs/001-platform-foundation/tasks.md` T028), on the
+Production host after T022, with its evidence in
+`specs/001-platform-foundation/evidence/T028-us3-recovery.md`. It was planned on the validation
+state, before any real content. The go-live came first (#450 comment 7429292308): it ran once in
+the go-live's form, on the validation state from the workstation's copy (#450 comment 7430064962),
+and #469 then ran it on the real content from the copy off the host, on 2026-12-13 (Product Owner,
+#469 comment 7608828337). The same procedure, on
 the real content, is the restore rehearsal the Production host repeats at least every six months
 (spec #450 "Recovery Sets, every night"; `production-host-contract.md` item 3), in an announced
 window and each time on the Operator's approval (Product Owner, #461 comment 7217954182 item 3).
@@ -1315,16 +1472,24 @@ which writes no T028 evidence.
    run refuses while the application is stopped and reports the night as refused (§7.9).
 3. The runtime-secret recovery copy is available (`runtime-secret-recovery.md` §8.1, stage A), and
    the host's backup can take a set off the host on demand and bring it back (contract item 3). On
-   the Production host both the backup and T028 wait for the data-governance approval (§7.9 "Off
-   the host").
+   the Production host both rest on the data-governance approval, recorded on 2026-12-09 (§7.9
+   "Off the host").
 4. The checkout of §7.9 step 1 is at the Release record's `deploymentConfigCommit`: the drill runs
    its `scripts/recovery-set.ts` and `scripts/host/provision-stores.sh`.
+5. Within the day before the window is announced, so that a fault is mended before the site stops:
+   - the Operator decrypts the runtime-secret recovery copy (stage A alone, nothing staged on the
+     host);
+   - each Administrator signs in with each of their passkeys, each on its own device.
+
+   In #469 the first passphrase entry failed at the staging step, and the Android passkey was
+   found missing from its phone only at step 10, after the stores were gone (Product Owner, #469 comment 7671154341 item 1).
 
 **The drill**, as the Deployment account from `~/songhealth-checkout` unless a step names root, each
 step noting its UTC time (`date -u +%FT%TZ`):
 
-1. **What the set must hold.** For T028, the validation tagline and picture, read back as §7.8
-   reads them; for a six-monthly rehearsal, nothing beyond the set's own manifest.
+1. **What the set must hold.** On the validation state (the rehearsal machine, the go-live's
+   run), the validation tagline and picture, read back as §7.8 reads them; on the real content
+   (#469, a six-monthly rehearsal), nothing beyond the set's own manifest.
 2. **A Recovery Set, the application stopped.** The nightly run by hand, which stops the
    application, takes the set, checks it, starts the application and publishes the set where the
    host's backup takes it (§7.9; a set taken by §7.6 alone stays outside that folder). Then stop
@@ -1339,7 +1504,8 @@ step noting its UTC time (`date -u +%FT%TZ`):
    systemctl --user stop songhealth-app.service
    ```
 3. **Off the host.** The Operator runs the host's backup by hand (contract item 3, "Recovery"); its
-   status file names the set as `newestSet`. On the rehearsal machine:
+   status file names the set as `newestSet`. On the Production host, the host's backup unit
+   started by hand, which logs `took <set>` (#469; 1 min 18 s). On the rehearsal machine:
    `sudo bash /usr/local/sbin/songhealth-stand-in.sh backup-run`, which prints `took <set>`.
 4. **The stores gone.** Both units stopped, both volumes removed; the time of `podman volume ls`
    without them is when the stores are gone:
@@ -1372,8 +1538,16 @@ step noting its UTC time (`date -u +%FT%TZ`):
    chmod 0600 "/home/songhealth/recovery-fetched/$name"/*
    ```
 
+   On the Production host the Operator ran the same steps with the host's own repository (#469):
+   Restic ran as the backup's account with its unit's own environment, so that the store's
+   configuration stays that account's own (the reason for the design, not a run's reading); it
+   restored into a temporary folder of that account's, and root then moved the set into the
+   Deployment account's folder. The commands stay with the host's private operations repository,
+   which holds the store's configuration (`production-host-contract.md` item 3).
+
    Then the account compares each file's SHA-256 with the set's on the host (`sha256sum` of both
-   folders' three files; the record's transcript part `run-4-fetch`).
+   folders' three files; the record's transcript part `run-4-fetch`, and `run-5-compare` in
+   T028's).
 6. **The stores recreated and provisioned**: `bash scripts/host/provision-stores.sh`, which creates
    both volumes, runs Phase A, makes the application role and marks the media store (§5.1–§5.3),
    and leaves the database running. T028's "let Quadlet recreate them" is done through it: it
@@ -1415,8 +1589,9 @@ step noting its UTC time (`date -u +%FT%TZ`):
     "ready" against the target of one hour on the same host (spec #450). Then remove
     `~/recovery-fetched/<set>`: the set stays on the host and off it.
 
-**After T028 only**, the validation content goes; on the Production host in #469, right after the
-drill (Product Owner, #461 comment 7219369742). The tagline takes a value without the validation
+**After T028 only**, the validation content goes. On the Production host it went at the go-live,
+right after the go-live's run (#450 comment 7430064962), not in #469 as #461 comment 7219369742
+had planned. The tagline takes a value without the validation
 state: on the Production host the site's real tagline (spec #450: "…T028; the real tagline set and
 the validation picture removed"), on the rehearsal machine `""`, its value before #459 (Product
 Owner, #461 comment 7217954182 item 4). EmDash's settings take a string, so the API can empty the
@@ -1428,7 +1603,7 @@ it, made and revoked as §7.8's tokens are, with "Settings Read", "Settings Mana
 and "Media Write"; once revoked, its read answers 401. The rehearsal sent these requests from the
 workstation through `scripts/rehearsal/vm.sh tunnel`, with a script kept outside the repository
 whose output is the record's transcript part `run-10-remove`. The `curl` form below follows §7.8's
-and is untried for these requests: #469 tries it.
+and is untried for these requests: the go-live sent them through the import's tunnel instead.
 
 ```bash
 auth() { printf 'Authorization: Bearer %s\n' "$(cat ~/.config/songhealth-t028/removal-token)"; }
@@ -1438,9 +1613,9 @@ curl -sS -H @<(auth) -H 'Content-Type: application/json' -X POST \
 curl -sS -H @<(auth) -X DELETE http://127.0.0.1:4321/_emdash/api/media/<id>
 ```
 
-The next Recovery Set is then checked: on the Production host the night's, with no extra stop,
-and #469 closes after that night (#461 comment 7219369742); on the rehearsal machine a run of the
-nightly set by hand (#461 comment 7217954182 item 4):
+The next Recovery Set is then checked: on the Production host the night's, with no extra stop
+(#461 comment 7219369742; the set of 2026-12-06, #469 comment 7590058168); on the rehearsal machine
+a run of the nightly set by hand (#461 comment 7217954182 item 4):
 
 ```bash
 node scripts/validation-content.ts ~/recovery-sets/<that set> /_emdash/api/media/file/<key>
@@ -1453,6 +1628,16 @@ remain …`, 1 when some remains, and 2 when it could not read the set; when pg_
 prints only the path of a new owner-only file under the temporary folder that holds pg_restore's
 own text (CODING_STANDARDS "Exposure") (Product Owner, #461 comment
 7217954182 item 4).
+
+**Measured on the Production host** (#469, 2026-12-13, the real content: a set of 685,120,899
+bytes, 995 media files): **312 s from "stores gone" to "ready"**, against the target of one hour on
+the same host. The set came back from the copy off the host in 55 s (Restic's restore of 653 MiB, 32 s),
+after 144 s of hand-off to the Operator; the compare took 12 s, provisioning 6 s, the secrets 8 s,
+the restore with its check 14 s, and the start to ready 37 s. The site did not answer for about
+10 min 10 s, from the nightly run's stop to "ready". The integrity check found zero differences.
+The Windows Hello passkey signed in; the Android one had been removed from its phone before the
+drill and was replaced (the record's "The Administrator"). The go-live's run on the validation
+state took 77 s (#450 comment 7430064962).
 
 **Measured on the rehearsal machine** (#461; a rehearsal measurement, not the Production host's):
 the demo dataset and 247 media files of about 1 GB. **108 s from "stores gone" to "ready"**,
@@ -1518,7 +1703,8 @@ No other message in a week means no check failed; the report shows that the watc
 command still work.
 
 **What the host watches instead:** CPU, memory, disk, the certificate's expiry, Caddy itself and
-the email's sending (contract item 4). The weekly report says so.
+its alert channel's sending (contract item 4). The weekly report says so, and names that channel
+"the email" until the next change to the watch (Product Owner, #468 comment 7403550757).
 
 **`10` §17's minimum list, and what watches each item** (#462, AC9):
 
@@ -1586,8 +1772,20 @@ rc.3 over rc.2 four times), three rollbacks (one of them with data), and five dr
 ended with exit 1, and the unit, the checkout and the record as before. The record is
 [`docs/evidence/463-update-rollback-rehearsal.md`](../evidence/463-update-rollback-rehearsal.md).
 Two rules below are newer than that run: the plan's list of the units the install will copy, and
-the refusal while the application is not running. node:test holds them. Untried on a host: no
-ticket yet runs an update after #463.
+the refusal while the application is not running. node:test holds them, and the refusal is
+untried on a host.
+
+**Run on the Production host** (#470, 2026-12-13), in a window the Product Owner announced to
+staff, each `yes` typed after the Product Owner approved the plan it showed: 1.0.1 over 1.0.0, the image-only rollback to
+1.0.0, and 1.0.1 over 1.0.0 again. Each ended "done" with the startup gate passed, 0 migrations
+and the site through the proxy at 200. From the stop to readiness took 34.4 s, 35.8 s and 35.6 s. Each
+update also stopped the application for its Recovery Set first, within the 55.7 s and 55.3 s from
+the set's step to the stop. The checkout was adopted first ("Before an update",
+step 4). `stack-check --public` then passed its 28 checks. The same three steps ran on the
+rehearsal machine before, with the T016 harness passing there on `0f02bbf`, 1.0.1's build commit
+(exit 0, 42 stage verdicts PASS; #470 comment 7673394818). Its first update failed at the site's
+step with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, the application left active: it ran without the
+machine's test CA that "The update" names, and its rollback ended the update well.
 
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
@@ -1605,10 +1803,10 @@ and `watch-journal`). Announce the window first.
 
 1. The Release is cut and pinned, and its `record.json` names its `deploymentConfigCommit` (§7.7).
 2. The Operator approves the deployment of that version.
-3. The Release's folder (`record.json`, the archive and its `.sha256`) goes to the host's
-   `~/releases/<version>/`. A bundle of the branch that holds the pin commit goes with it, into the
-   account's home. Both are copied from the workstation, by `scp` as the account or by the
-   Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
+3. The Release's folder (`record.json`, the archive and its `.sha256`, with a Release's
+   `recovery/` from §7.7) goes to the host's `~/releases/<version>/`. A bundle of the branch that
+   holds the pin commit goes with it, into the account's home. Both are copied from the
+   workstation, by `scp` as the account or by the Operator's own copy. `<releases>` is where the cut wrote the folder (§7.7; by default
    `~/.local/share/songhealth/releases`):
 
    ```bash
@@ -1622,7 +1820,27 @@ and `watch-journal`). Announce the window first.
    `scripts/rehearsal/vm.sh`, with its key and its known hosts. Add
    `-i ~/.local/state/songhealth-rehearsal/deploy-key -o UserKnownHostsFile=~/.local/share/songhealth/rehearsal-vm/known_hosts`
    to each command, with `-p 2222` for `ssh` and `-P 2222` for `scp` (#463).
-4. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
+4. **Once, on a host whose `~/songhealth-checkout` is a `git archive` tree** (the Production
+   host's, from #466; §7.8), the account adopts it as a git checkout of the commit it was taken
+   from, the installed Release's `deploymentConfigCommit`, without changing a file (Product
+   Owner, #470 comment 7671914182, answer 1). The host needs `git` (`production-host-contract.md` §2). First
+   check the tree against that commit's file list, made as §7.8 makes it, then:
+
+   ```bash
+   cd ~/songhealth-checkout
+   git init --quiet
+   git fetch --quiet ~/songhealth-<version>.bundle <branch>
+   git reset --quiet <installed>   # moves the index, not the files
+   git status --porcelain          # prints nothing, or stop
+   ```
+
+   `<installed>` is the running Release's commit
+   (`grep deploymentConfigCommit ~/releases/<the running version>/record.json`), and `<branch>` is
+   step 3's, which descends from it. Any line from `git status`, or its failure, stops the update:
+   the tree is not the commit. #470 adopted the
+   Production host's tree at `12bbece`, 1.0.0's commit, whose 638 files the host's tree matched
+   one for one on 2026-12-13; `git status` then printed nothing.
+5. On the host, as the account, the bundle goes into the two checkouts. `~/songhealth-checkout` is
    the one the units run from (§7.9), which the update moves. `~/songhealth-deployment` is the one
    the command runs from, moved to the record's commit. It is a checkout of its own because a
    rollback can take `~/songhealth-checkout` back to a commit that has no `scripts/deployment.ts`,
@@ -1710,8 +1928,8 @@ nothing changed.
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
    file is root's: a change to it is named in the plan, and the Operator installs it as root
-   (§4.7 step 1). Untried: 1.0.0-rc.2 and rc.3 change no site file (#463), and no ticket yet
-   tries it.
+   (§4.7 step 1). Untried: 1.0.0-rc.2, rc.3 and 1.0.1 change no site file (#463, #470), and
+   no ticket yet tries it.
 7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
    `T013 startup acceptance gate: PASS`. Its S3 line,
@@ -1800,8 +2018,8 @@ The rollback records its start as `started` once the `yes` is typed, before anyt
 current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
 again, alone or with data. An update is refused until a rollback ends well. The rollback removes
 no image: the next update removes the older one. A unit that the later Release added and the
-earlier one lacks stays installed. Untried: rc.2 and rc.3 add no unit (#463), and no ticket yet
-tries it.
+earlier one lacks stays installed. Untried: rc.2, rc.3 and 1.0.1 add no unit (#463, #470), and no ticket
+yet tries it.
 
 **When a start fails**, the way back is the rollback. A start that fails part-way can leave the
 rootless network's leftovers behind: a reference count on its namespace, and a `pasta` process
@@ -1995,9 +2213,39 @@ node scripts/stack-check.ts --inside <address on the private network> \
   [--other-site <another system's site on the same proxy>] [--stopped]
 ```
 
+Since the go-live of 2026-12-05 the Production host lets every source reach the site (#450 comment
+7430064962), so its check names the site's public name alone and sends no outside check
+(Product Owner, #470 comment 7671351632). #470 ran it with the site's name as public DNS resolves
+it, with no other option: 28 checks passed. With `--other-site` or `--stopped` it is untried on a
+host; node:test holds the plan each prints.
+
+```bash
+node scripts/stack-check.ts --public <the site's public name> \
+  [--other-site <another system's site on the same proxy>] [--stopped]
+```
+
 It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
-any check fails. Its outside checks (P1–P3) read the access before the cutover (spec #450): once
-the host lets every source reach the site, they no longer apply. The `Host` the application
+any check fails. Its outside checks (P1–P6, P4 to P6 the first Administrator's setup routes,
+`windows-client-runbook.md` §6 step 4a) read the access before the cutover (spec #450): once
+the host lets every source reach the site, they no longer apply, and `--public` leaves them out.
+Each passes on one of two signs.
+The first is the site's own refusal after a TLS handshake, where the outside source reaches the
+proxy, as on the rehearsal machine. The second is no answer before any handshake: the connection
+timed out, was refused, was reset or was unreachable. That is the Production host's case. There
+the proxy listens on no public address and the host's firewall admits the site's port only on
+the private network (#466). The second proves nothing alone, since a wrong `--outside` address
+gives it too, so its line names the host's own sign, which the Deployment account then reads on
+the host (CODING_STANDARDS "Tests"; the Product Owner, #466 comment 7382609343):
+
+```bash
+ss -ltnH '( sport = :443 or sport = :80 )'
+```
+
+That read passes when no line shows the host's public address or a wildcard (`0.0.0.0`, `*`,
+`[::]`): only the loopback and the private network's addresses. Any HTTP answer, TLS alert or
+certificate from the outside address fails the check, since something answered there.
+
+The `Host` the application
 receives cannot be read from outside, since no page repeats it; the check reads that every other
 name is closed (H1, H2) and that the site's name in another spelling still reaches the site (H3),
 and the rehearsal machine's loopback showed the fixed name on every request that reached the
@@ -2030,20 +2278,42 @@ reports through the host's alert command, and the host watches the machine (`10`
 
 What is accepted **now** is the source-level deployment: T015 (US1) with full runtime evidence
 on the development path, and independent static review PASS for T019 and T020 at this baseline.
-What remains **pending runtime evidence**, under the separately authorized T022 task on a
-production-capable verification host: executing the T016 harness — startup gates, private-network
-access, no published PostgreSQL port, expected volume attachments, three lifecycle cycles,
-missing-attachment not-ready behavior, and exact `tagline`/media persistence-integrity
-comparison. The harness has run through once on the Ubuntu rehearsal machine (#459, §7.8): a
-rehearsal, which writes no T022 evidence. Every runtime-shaped claim in this document (host `stat`
-behavior, rootless port-forwarding behavior, actual startup durations vs the §6.3 ceiling,
-isolation probes) is as-built design recorded in the units, not yet runtime-proven on the production host; T022
-records the exact host versions alongside it. Runtime-secret recovery is
+T022 ran on the Production host on 2026-12-04 (#467): the T016 harness on Release 1.0.0 and the
+validation state. Its stages passed: startup gates, private-network access, no published PostgreSQL
+port, expected volume attachments, three lifecycle cycles, missing-attachment not-ready behavior,
+and exact `tagline`/media persistence-integrity comparison. Its evidence, with the host's exact
+versions, `stat`, startup and stop times and peak memory, is
+[`T022-us2-production-durability.md`](../../specs/001-platform-foundation/evidence/T022-us2-production-durability.md).
+It is a self-run record, which the Product Owner accepted (#467 comment 7402852229). The harness had run on the
+Ubuntu rehearsal machine before (#459, §7.8): a rehearsal, which writes no T022 evidence. The T022
+record shows three of this document's runtime-shaped claims on the production host: host `stat`
+behavior (the database store guard's nine starts under uutils `stat`), actual startup durations
+against the §6.3 ceiling (at most 45.86 s), and the isolation probes (C2, C3). Of rootless
+port forwarding it shows that the loopback publication answered at every checkpoint (the
+harness's reads through `127.0.0.1:4321`). Why the in-container bind must be `0.0.0.0` (§4.3)
+stays as-built design recorded in the units.
+Runtime-secret recovery is
 `runtime-secret-recovery.md` (T023), and the Recovery Set's backup and restore are §7.6 (#221,
-which replaced T024–T027). The recovery drill, T028, runs them on the production host after T022
-and is pending; it has run once on the rehearsal machine (#461, §7.10): a rehearsal, which writes
-no T028 evidence. This document claims no runtime acceptance and integrates nothing into the canonical
-branch.
+which replaced T024–T027). The recovery drill, T028, ran them on the Production host on
+2026-12-13 (#469): its record, with the set, the integrity check's zero differences, the
+runtime secrets' result per entry and 312 s from "stores gone" to "ready", is
+[`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md). It
+is a self-run record with one deviation (the Android passkey), which the Product Owner accepted
+(#469 comment 7671212831). The drill had run on the
+rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
+T028 evidence.
+
+**What Feature 016 built** (spec #450). Release 1.0.1 runs on the Production host (§4.7, #466;
+updated from 1.0.0 by #470),
+and since the go-live of 2026-12-05 it serves the imported content to the public under the site's
+name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
+night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
+alert command (§7.11, #468), and updates and rollbacks follow §7.12, which #470 ran on the Production host. The deployed-stack check
+names the public address alone since the go-live (§10, `--public`, #470). T030's review of T029,
+T031's validation matrix and T032's evidence index are in
+[`specs/001-platform-foundation/evidence/`](../../specs/001-platform-foundation/evidence/README.md)
+(#470). This document claims no runtime acceptance of its own: each acceptance is the Product
+Owner's, on the comment each record cites.
 
 ## Appendix A. T021 element traceability
 
