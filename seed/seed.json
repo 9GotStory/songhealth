@@ -609,22 +609,9 @@
           "type": "text"
         },
         {
-          "slug": "latitude",
-          "label": "ละติจูด",
-          "type": "number",
-          "validation": {
-            "min": -90,
-            "max": 90
-          }
-        },
-        {
-          "slug": "longitude",
-          "label": "ลองจิจูด",
-          "type": "number",
-          "validation": {
-            "min": -180,
-            "max": 180
-          }
+          "slug": "coordinates",
+          "label": "พิกัด",
+          "type": "string"
         },
         {
           "slug": "opening_hours",

@@ -12,7 +12,8 @@
 // Homepage menus), spec #121 "Content model" (the MOIT collection and the three ITA block types),
 // #169 (the Admin sidebar's folders, positions and icons) and spec #174 "Model changes" (the
 // migrated content's terms, and no Categories or Tags) and #248 comment 6826430670 (the Service
-// icon's 18 names), never from the seed. The live models start
+// icon's 18 names) and #546 (a Health Service's พิกัด in place of its latitude and longitude),
+// never from the seed. The live models start
 // from the seed's own fields, title and date fields, block types and taxonomies, beside EmDash's
 // core Categories and Tags, as setup or the step leaves them.
 
@@ -215,6 +216,7 @@ const NOTHING = {
 	fieldUpdates: [],
 	terms: [],
 	menus: [],
+	fieldDeletions: [],
 	taxonomyDeletions: [],
 	problems: [],
 };
@@ -1026,5 +1028,111 @@ describe('planModelUpdate: the migrated content\'s model (#175; spec #174 "Model
 		};
 
 		assert.deepEqual(planModelUpdate(tagged, beforeDeletions()).taxonomyDeletions, ["category"]);
+	});
+});
+
+describe("planModelUpdate: a Health Service's พิกัด (#546)", () => {
+	/** พิกัด, the one text field that takes a Health Service's coordinates (#546, Agent Brief). */
+	const COORDINATES = { slug: "coordinates", label: "พิกัด", type: "string" };
+
+	/** The two number fields Feature 002 gave a Health Service (specs/002-cms-content-model/). */
+	const RETIRED = [
+		{ slug: "latitude", type: "number", validation: { min: -90, max: 90 } },
+		{ slug: "longitude", type: "number", validation: { min: -180, max: 180 } },
+	];
+
+	/** A database on today's model whose Health Services still have latitude and longitude. */
+	function beforeCoordinates(): LiveModel {
+		const model = feature008Model();
+		const healthServices = collectionOf(model, "health_services");
+		healthServices.fields = [
+			...healthServices.fields.filter(({ slug }) => slug !== COORDINATES.slug),
+			...RETIRED.map((field) => ({ ...field })),
+		];
+		return model;
+	}
+
+	it("creates พิกัด, then deletes latitude and longitude through the native field delete", () => {
+		const plan = planModelUpdate(seed, beforeCoordinates());
+
+		assert.deepEqual(plan.problems, []);
+		assert.deepEqual(planRequests(plan), [
+			{
+				change: "health_services: field coordinates (string, พิกัด)",
+				method: "POST",
+				path: "/_emdash/api/schema/collections/health_services/fields",
+				body: COORDINATES,
+			},
+			{
+				change: "health_services: field latitude: delete, with its stored values",
+				method: "DELETE",
+				path: "/_emdash/api/schema/collections/health_services/fields/latitude",
+			},
+			{
+				change: "health_services: field longitude: delete, with its stored values",
+				method: "DELETE",
+				path: "/_emdash/api/schema/collections/health_services/fields/longitude",
+			},
+		]);
+	});
+
+	it("deletes only what the database still has: after a run cut short, the field left; on today's model, nothing", () => {
+		const cutShort = beforeCoordinates();
+		const healthServices = collectionOf(cutShort, "health_services");
+		healthServices.fields = [
+			...healthServices.fields.filter(({ slug }) => slug !== "latitude"),
+			{ slug: COORDINATES.slug, type: COORDINATES.type },
+		];
+
+		assert.deepEqual(planModelUpdate(seed, cutShort), {
+			...NOTHING,
+			fieldDeletions: [{ collection: "health_services", slug: "longitude" }],
+		});
+		assert.deepEqual(planModelUpdate(seed, feature008Model()), NOTHING);
+	});
+
+	it("never deletes a field outside the retired pair: one beyond the seed on Health Services, or a latitude in another collection", () => {
+		const live = beforeCoordinates();
+		collectionOf(live, "health_services").fields.push({ slug: "elevation", type: "number" });
+		collectionOf(live, "services").fields.push(
+			{ slug: "latitude", type: "number" },
+			{ slug: "longitude", type: "number" },
+		);
+
+		assert.deepEqual(planModelUpdate(seed, live).fieldDeletions, [
+			{ collection: "health_services", slug: "latitude" },
+			{ collection: "health_services", slug: "longitude" },
+		]);
+	});
+
+	it("keeps a retired field the seed declares again", () => {
+		const declared = structuredClone(seed);
+		declared.collections
+			.find(({ slug }: { slug: string }) => slug === "health_services")
+			.fields.push({ slug: "latitude", label: "ละติจูด", type: "number" });
+
+		assert.deepEqual(planModelUpdate(declared, beforeCoordinates()).fieldDeletions, [
+			{ collection: "health_services", slug: "longitude" },
+		]);
+	});
+
+	it("deletes after every other change, the fields before the taxonomies, so a change EmDash refuses stops the step first", () => {
+		const live = beforeCoordinates();
+		live.taxonomies.push(...CORE_TAXONOMIES.map((name) => ({ name, terms: [] })));
+		collectionOf(live, "personnel").fields = feature002Fields("personnel");
+
+		const requests = planRequests(planModelUpdate(seed, live));
+
+		assert.deepEqual(
+			requests.map(({ method, path }) => `${method} ${path}`),
+			[
+				"POST /_emdash/api/schema/collections/personnel/fields",
+				"POST /_emdash/api/schema/collections/health_services/fields",
+				"DELETE /_emdash/api/schema/collections/health_services/fields/latitude",
+				"DELETE /_emdash/api/schema/collections/health_services/fields/longitude",
+				"DELETE /_emdash/api/taxonomies/category",
+				"DELETE /_emdash/api/taxonomies/tag",
+			],
+		);
 	});
 });

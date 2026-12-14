@@ -270,7 +270,11 @@ content model from the model-update step:
     has none, after the fields they name, so a run cut short after creating a collection still
     gives it them;
   - its fields: it creates the seed's fields that the collection lacks, such as Personnel's
-    `leadership_order` and Service's `icon`, and removes none. A blocks field gets the seed's
+    `leadership_order`, Service's `icon` and a Health Service's `coordinates` (พิกัด), and removes
+    none but a retired field: a Health Service's `latitude` and `longitude`, which พิกัด replaced
+    (#546). It deletes those through EmDash's native field delete, which drops their column with
+    the values stored in it, while the database has them and the seed does not declare them, after
+    every other change and before the taxonomies. A blocks field gets the seed's
     allowed block types, in the order the Admin's picker offers them, and its item limit. A choice
     field (`select`), such as Service's `icon`, gets the seed's values in the seed's order, the
     order the editor lists them in (#248); an entry that holds a value the seed no longer has keeps
@@ -285,8 +289,8 @@ content model from the model-update step:
   It deletes EmDash's core taxonomies Categories and Tags (`category`, `tag`), with their terms,
   through the native taxonomy delete, while the database has them and the seed does not declare
   them (#175). EmDash's migrations create both on every database for a `posts` collection that
-  Songhealth does not have. It deletes no other taxonomy, and it deletes these after every other
-  change, so a refused change stops it before it deletes anything.
+  Songhealth does not have. It deletes no other taxonomy, and it deletes these last, so a refused
+  change stops it before it deletes anything.
 
   For each menu the seed declares, such as the three Homepage menus staff curate, it creates the
   menu, empty, when the database has no menu of that name. A menu staff relabelled keeps its label,
@@ -402,7 +406,8 @@ scripts/dev-runtime-env.sh node scripts/demo-dataset.ts remove   # take all of i
 - the role fixture PAT authenticates as `role-fixture@songhealth.test`, enabled, with role Author;
 - the dev-only T021 fixture route answers its 0600 route token and refuses requests without it;
 - the database has the promoted seed's content model, block types, fields, reference terms and
-  menus, without EmDash's Categories and Tags: the model-update step's read-only check, run in
+  menus, without EmDash's Categories and Tags or a Health Service's retired `latitude` and
+  `longitude`: the model-update step's read-only check, run in
   the app container. Feature 003's share is, for example, each public collection's URL pattern
   and SEO support, Personnel kept non-routable with its `leadership_order` field, the Document
   Types `policy`, `plan` and `result`, and the three Homepage menus. Feature 004's is the MOIT
@@ -680,7 +685,7 @@ makes a new node, so every start needs the approval again.
 | Port 4324 is in use | Something else listens there. There is no fallback port: resolve the conflict at its cause. |
 | The PAT check fails | `dev-pat` is missing, has the wrong mode or was revoked. Minting a new one means running `setup/dev-bypass?token=1`, which rotates the token; do that only deliberately. It also applies the seed again, which empties the seed's menus, the Homepage menus included (emdash 1.1.0 `src/seed/apply.ts`): note their items first and put them back in the Admin. |
 | The role fixture check fails | `role-fixture-pat` is missing, or a role test was interrupted and left the account with another role or disabled. Restore it in the Admin (Users: Author, enabled), or delete the file; then re-run the installer, which re-mints the PAT. |
-| The content-model check fails | The database lacks part of the promoted seed's model, or still has EmDash's Categories and Tags: run `scripts/dev-runtime-model-update.sh`. If the step reports a problem instead, a URL pattern, a field type, a block type's field type or a block type's version differs from the seed's, or a taxonomy is missing. Bring that to the Product Owner before changing any of them. |
+| The content-model check fails | The database lacks part of the promoted seed's model, or still has EmDash's Categories and Tags or a Health Service's retired `latitude` and `longitude`: run `scripts/dev-runtime-model-update.sh`. If the step reports a problem instead, a URL pattern, a field type, a block type's field type or a block type's version differs from the seed's, or a taxonomy is missing. Bring that to the Product Owner before changing any of them. |
 | The T021 coordinator holds | The message names the prerequisite. Verify fails: fix the runtime first. The runtime is at another commit: promote the tested commit. The route is missing (404): the commit predates the dev configuration. The token is unprovisioned (503) or does not match (403): delete `t021-route-access.json` and re-run the installer. |
 
 **Never run `podman volume prune` or `podman system prune --volumes` while the runtime is

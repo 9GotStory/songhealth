@@ -679,7 +679,7 @@ const createHealthService = (
 	});
 
 /** A place in the district, which gives a Health Service its map. */
-const AT_SONG = { latitude: 18.4719, longitude: 100.1953 };
+const AT_SONG = { coordinates: "18.4719, 100.1953" };
 
 test("a Service page links its related Documents in staff order, each with its download, and the Health Services that offer it by name, each with เปิดแผนที่ when it has coordinates, leaving out drafts, unpublished and trashed ones", async ({
 	page,

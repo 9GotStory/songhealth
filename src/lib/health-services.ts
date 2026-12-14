@@ -22,6 +22,7 @@ import {
 	type DirectoryFilters,
 	type DirectoryTerm,
 	type OperationalStatus,
+	withCoordinates,
 } from "./health-service-directory";
 
 /** The fixed number of Health Services a list page shows. */
@@ -37,8 +38,11 @@ export interface HealthServiceData {
 	display_name?: string | null;
 	operational_status?: OperationalStatus | null;
 	address?: string | null;
-	latitude?: number | null;
-	longitude?: number | null;
+	/** พิกัด as stored, "lat, lng" (#546). */
+	coordinates?: string | null;
+	/** The latitude and longitude พิกัด gives, both or neither, set by `withCoordinates` when read. */
+	latitude?: number;
+	longitude?: number;
 	opening_hours?: string | null;
 	public_contact?: string | null;
 	affiliation_text?: string | null;
@@ -74,13 +78,18 @@ export interface DirectoryPage extends ListPage<HealthServiceEntry> {
 	areas: DirectoryTerm[];
 }
 
+/** Entries with the coordinates their พิกัด gives (`withCoordinates`). */
+function withCoordinatesEach(entries: HealthServiceEntry[]): HealthServiceEntry[] {
+	return entries.map((entry) => ({ ...entry, data: withCoordinates(entry.data) }));
+}
+
 /** Every published Health Service. */
 async function publishedHealthServices(): Promise<HealthServiceEntry[]> {
 	const { entries, error } = await getEmDashCollection<"health_services", HealthServiceData>(
 		"health_services",
 	);
 	if (error) throw error;
-	return entries;
+	return withCoordinatesEach(entries);
 }
 
 /** One page of the published Health Services that match the filters, by name. */
@@ -123,5 +132,5 @@ export async function healthServicesById(ids: string[]): Promise<HealthServiceEn
 		{ where: { id: ids } },
 	);
 	if (error) throw error;
-	return byName(entries);
+	return byName(withCoordinatesEach(entries));
 }

@@ -8,6 +8,7 @@
 // runtime module, so node:test checks it directly; src/lib/health-services.ts reads through EmDash
 // and uses it.
 
+import { coordinatesFrom } from "./map-link.ts";
 import { normalizeText } from "./search-matcher.ts";
 
 /** A taxonomy term as the query functions hydrate it on an entry. */
@@ -22,6 +23,27 @@ export interface DirectoryData {
 	title: string;
 	display_name?: string | null;
 	terms?: Record<string, DirectoryTerm[]>;
+}
+
+/** A Health Service's place: its พิกัด as stored, and the coordinates the pages read from it. */
+interface PlaceData {
+	/** พิกัด, "lat, lng" as Google Maps copies it (#546). */
+	coordinates?: string | null;
+	latitude?: number | null;
+	longitude?: number | null;
+}
+
+/**
+ * A Health Service's fields with the latitude and longitude its พิกัด gives, both or neither, which
+ * the map link ("เปิดแผนที่") is built from (`coordinatesFrom`, shared with Office Contact). A
+ * `latitude` or `longitude` the entry still holds from the number fields พิกัด replaced is never
+ * read (Product Owner, 2026-12-14, #546 comment 7694136543: no migration and no fallback).
+ */
+export function withCoordinates<T extends PlaceData>(
+	data: T,
+): Omit<T, "latitude" | "longitude"> & { latitude?: number; longitude?: number } {
+	const { latitude: _latitude, longitude: _longitude, ...fields } = data;
+	return { ...fields, ...coordinatesFrom(data.coordinates) };
 }
 
 /** Whether a Health Service is serving now (`02` §11), as the select field stores it. */

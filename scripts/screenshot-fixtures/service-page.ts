@@ -55,8 +55,7 @@ const fixtures: Fixtures = async ({ admin, helpers, term, block }) => {
 				display_name: "[ตัวอย่าง] รพ.สต.บ้านตัวอย่าง",
 				operational_status: "temporarily_closed",
 				address: "99 หมู่ 9 ตำบลตัวอย่าง อำเภอสอง จังหวัดแพร่ 54120",
-				latitude: 18.471,
-				longitude: 100.191,
+				coordinates: "18.471, 100.191",
 			},
 		},
 		{

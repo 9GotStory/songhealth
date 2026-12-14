@@ -102,7 +102,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `id` (`src/loader.ts` `entryIdForRow`).
 - A `number` field is a `REAL` column (`src/schema/types.ts` `FIELD_TYPE_TO_COLUMN`), which is
   `float4` on PostgreSQL: about 7 significant digits. A Thai longitude keeps 5 decimal places
-  (`100.1234567` reads back as `100.12346`, about 1 m), enough for a map link.
+  (`100.1234567` reads back as `100.12346`, about 1 m), enough for a map link; Songhealth's
+  coordinates are text since #510 and #546, which keeps every place.
 - No query returns distinct values or a count: a collection read answers its entries and, with a
   `limit`, whether more remain (`src/query.ts` `CollectionResult`). `./src/lib/documents.ts`
   `fiscalYears` walks down instead, and `./src/lib/moits.ts` reads every published MOIT for the ITA
@@ -497,6 +498,16 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   0 can still sit on a draft. Deleting a term removes it from the entries of any status that carry
   it, and a term with children cannot be deleted (`src/api/handlers/taxonomies.ts`
   `handleTermDelete`, `src/database/repositories/taxonomy.ts` `delete`).
+- The content editor renders a collection's `number` field as a `number` setting renders (under
+  "Plugins and plugin settings"): `<input type="number">` with the
+  `min` and `max` of its `validation` and no `step`, inside the editor's `<form onSubmit>` without
+  `noValidate` (`@emdash-cms/admin/dist/index.js` `FieldRenderer`, the `number` case); only a
+  repeater's number sub-field gets `step: "any"`. HTML's default step is 1 from `min`, so a stored
+  decimal is a step mismatch when the editor opens, and the Save button sends nothing whichever
+  field was edited: seen on the development runtime, "The two nearest valid values are 18 and 19",
+  while the autosave still sent its `PUT` 2 seconds after the change (#546 comment 7694136543). A
+  Health Service's coordinates are therefore one `string` field, พิกัด, parsed when read
+  (`./src/lib/map-link.ts` `coordinatesFrom`).
 
 ## Admin sidebar
 
@@ -630,7 +641,9 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   is 1 from `min`, so the browser refuses any decimal before a request is sent; seen on the
   development runtime, "The two nearest valid values are 18 and 19", and `@emdash-cms/admin` 1.7.1
   renders it the same (#510 comment 7690529671). Office Contact's coordinates are therefore one
-  `string` setting parsed when read (`./src/lib/office-contact-settings.ts`).
+  `string` setting parsed when read (`./src/lib/map-link.ts` `coordinatesFrom`, which Health
+  Services share since #546; the content editor's number field, under "Admin input", has the same
+  gap).
 - The form saves every field of the schema in one `PUT`, an emptied one as `null`, except a
   `secret` field, sent only when it was changed or cleared (`PluginSettings` `handleSubmit`). `GET` answers only the schema's keys, and `PUT` refuses a key
   the schema does not declare ("Unknown setting", checked before anything is written), while
@@ -871,6 +884,14 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
   goes after the existing ones (`src/schema/registry.ts` `createField`). `PUT` on
   `…/fields/{field}` updates one
   (`src/astro/routes/api/schema/collections/[slug]/fields/[fieldSlug].ts`).
+- `DELETE …/fields/{field}` deletes one and needs `schema:manage`: it removes the field's record
+  and drops its column with the values stored in it, and clears the collection's title or date
+  field when it named that field (`src/astro/routes/api/schema/collections/[slug]/fields/[fieldSlug].ts`,
+  `src/schema/registry.ts` `deleteField`). A draft revision keeps the deleted field's key in its
+  JSON, and publishing writes only the fields the collection still has
+  (`src/content/known-fields.ts` `keepKnownFields`, `src/database/repositories/content.ts`
+  `publish`). The model-update step deletes a Health Service's retired latitude and longitude
+  through it (#546).
 - `POST /_emdash/api/schema/collections` creates a collection without fields and takes no title or
   date field, which only the update sets (`src/api/schemas/schema.ts` `createCollectionBody`,
   `updateCollectionBody`). Setup creates a seed collection with the source `seed` and sets those

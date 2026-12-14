@@ -230,8 +230,9 @@ type HealthServiceFixture = Awaited<ReturnType<typeof createSyntheticHealthServi
 const mapLinkOf = (latitude: number, longitude: number) =>
 	`https://www.google.com/maps/search/?api=1&query=${latitude}%2C${longitude}`;
 
-/** A place in อำเภอสอง, as a Health Service's coordinates. */
-const AT_SONG = { latitude: 18.4719, longitude: 100.1953 };
+/** A place in อำเภอสอง, as a Health Service's พิกัด (#546), and the map address it gives. */
+const AT_SONG = { coordinates: "18.4719, 100.1953" };
+const AT_SONG_MAP = mapLinkOf(18.4719, 100.1953);
 
 /** A shown name longer than two lines of a row at every width. */
 const LONG_NAME =
@@ -465,7 +466,7 @@ test("a row's เปิดแผนที่ is a 44 px pill with a border-input
 	const unmapped = await createHealthService("no-map", { displayName: "ก ไม่มีแผนที่" });
 	const halfMapped = await createHealthService("half-map", {
 		displayName: "ก มีแต่ละติจูด",
-		data: { latitude: AT_SONG.latitude },
+		data: { coordinates: "18.4719" },
 	});
 	for (const fixture of [mapped, unmapped, halfMapped]) await publish("health_services", fixture);
 
@@ -481,7 +482,7 @@ test("a row's เปิดแผนที่ is a 44 px pill with a border-input
 	const expected: Record<string, unknown> = {
 		links: 1,
 		without: [0, 0],
-		href: mapLinkOf(AT_SONG.latitude, AT_SONG.longitude),
+		href: AT_SONG_MAP,
 		target: ["_blank", "noopener"],
 		name: `เปิดแผนที่ ${mapped.title} (เปิดในแท็บใหม่)`,
 		height: 44,
@@ -787,8 +788,7 @@ test("a Health Service page shows its shown name and its official name under it,
 			address,
 			opening_hours: hours,
 			public_contact: contact,
-			latitude: 18.12345,
-			longitude: 100.12346,
+			coordinates: "18.12345, 100.12346",
 		},
 		taxonomies: { facility_type: [type.slug], area: [area.slug] },
 		references: { offered_services: [second.id, draftService.id, first.id] },
@@ -858,10 +858,10 @@ test("a Health Service page leaves out what is not set, and the map link without
 }) => {
 	const minimal = await createHealthService("minimal");
 	const latitudeOnly = await createHealthService("latitude-only", {
-		data: { address: `${SYNTHETIC_FIXTURE_MARK} ที่อยู่ไม่มีพิกัด`, latitude: 18.1 },
+		data: { address: `${SYNTHETIC_FIXTURE_MARK} ที่อยู่ไม่มีพิกัด`, coordinates: "18.1" },
 	});
 	const inactive = await createHealthService("inactive-detail", {
-		data: { operational_status: "inactive", latitude: 18.1, longitude: 100.1 },
+		data: { operational_status: "inactive", coordinates: "18.1, 100.1" },
 	});
 	for (const fixture of [minimal, latitudeOnly, inactive])
 		await publish("health_services", fixture);
@@ -1475,8 +1475,7 @@ test.describe("accessibility and reflow", () => {
 				address: `${SYNTHETIC_FIXTURE_MARK} 1 หมู่ 1 ตำบลสอง อำเภอสอง จังหวัดแพร่`,
 				opening_hours: `${SYNTHETIC_FIXTURE_MARK} ทุกวัน 24 ชั่วโมง`,
 				public_contact: `${SYNTHETIC_FIXTURE_MARK} โทร 054 000 001`,
-				latitude: 18.48,
-				longitude: 100.19,
+				coordinates: "18.48, 100.19",
 			},
 			taxonomies: { facility_type: [type.slug], area: [area.slug] },
 			references: { offered_services: [service.id] },
