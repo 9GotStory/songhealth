@@ -79,7 +79,7 @@ export interface DirectoryPage extends ListPage<HealthServiceEntry> {
 }
 
 /** Entries with the coordinates their พิกัด gives (`withCoordinates`). */
-function placed(entries: HealthServiceEntry[]): HealthServiceEntry[] {
+function withCoordinatesEach(entries: HealthServiceEntry[]): HealthServiceEntry[] {
 	return entries.map((entry) => ({ ...entry, data: withCoordinates(entry.data) }));
 }
 
@@ -89,7 +89,7 @@ async function publishedHealthServices(): Promise<HealthServiceEntry[]> {
 		"health_services",
 	);
 	if (error) throw error;
-	return placed(entries);
+	return withCoordinatesEach(entries);
 }
 
 /** One page of the published Health Services that match the filters, by name. */
@@ -132,5 +132,5 @@ export async function healthServicesById(ids: string[]): Promise<HealthServiceEn
 		{ where: { id: ids } },
 	);
 	if (error) throw error;
-	return byName(placed(entries));
+	return byName(withCoordinatesEach(entries));
 }

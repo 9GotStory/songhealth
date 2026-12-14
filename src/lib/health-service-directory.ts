@@ -37,7 +37,7 @@ interface PlaceData {
  * A Health Service's fields with the latitude and longitude its พิกัด gives, both or neither, which
  * the map link ("เปิดแผนที่") is built from (`coordinatesFrom`, shared with Office Contact). A
  * `latitude` or `longitude` the entry still holds from the number fields พิกัด replaced is never
- * read (#546; Product Owner, 2026-12-14: no migration and no fallback).
+ * read (Product Owner, 2026-12-14, #546 comment 7694136543: no migration and no fallback).
  */
 export function withCoordinates<T extends PlaceData>(
 	data: T,

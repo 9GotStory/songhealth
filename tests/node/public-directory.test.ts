@@ -13,7 +13,8 @@
 // - "เปิดแผนที่" is a Google Maps URL built from the coordinates (Maps URLs: the search action with
 //   `api=1` and `query=lat%2Clng`, no API key), left out when the coordinates are missing.
 // - The coordinates come from พิกัด, one text value as Google Maps copies it; the old latitude and
-//   longitude fields are never read (#546; Product Owner, 2026-12-14: no fallback).
+//   longitude fields are never read (Product Owner, 2026-12-14, #546 comment 7694136543: no
+//   migration and no fallback).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

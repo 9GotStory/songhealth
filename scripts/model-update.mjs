@@ -324,8 +324,8 @@ const CORE_TAXONOMIES = ["category", "tag"];
 /**
  * The fields a later model retired, each deleted while the database has it and the seed does not
  * declare it: a Health Service's latitude and longitude, whose number inputs refused every decimal
- * in the Admin and which พิกัด replaced (#546; Product Owner, 2026-12-14: no migration, the
- * Recovery Set taken before the step keeps their values). No other field is deleted.
+ * in the Admin and which พิกัด replaced (Product Owner, 2026-12-14, #546 comment 7694136543: no
+ * migration, the Recovery Set taken before the step keeps their values). No other field is deleted.
  */
 const RETIRED_FIELDS = [
 	{ collection: "health_services", slug: "latitude" },
