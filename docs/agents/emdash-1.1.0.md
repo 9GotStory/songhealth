@@ -993,7 +993,15 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   (`src/database/repositories/redirect.ts`). `GET /_emdash/api/redirects` lists redirects and
   takes `search` and `limit`; each item carries `id`, `source` and `auto`.
   `DELETE /_emdash/api/redirects/{id}` removes one (`src/astro/routes/api/redirects/index.ts`,
-  `src/astro/routes/api/redirects/[id].ts`, `src/api/schemas/redirects.ts`).
+  `src/astro/routes/api/redirects/[id].ts`, `src/api/schemas/redirects.ts`). `limit` is at most
+  100; more answers 400 `VALIDATION_ERROR` (`src/api/schemas/common.ts`
+  `cursorPaginationQuery`). `POST /_emdash/api/redirects` with `{source, destination, type}`
+  answers 201 with the redirect, `enabled: true` and `auto: false` (`requirePerm`
+  `redirects:manage`, `unwrapResult(result, 201)`); #516 made `/complaint-compliment` →
+  `/contact/feedback` (301) on the Production host so. An API token needs the `admin` scope for
+  these routes: `SCOPE_RULES` has no redirects entry, and an unmatched route falls to the
+  fail-closed default ("No rule matched — default to admin scope",
+  `src/astro/middleware/auth.ts`).
   `./tests/browser/cms.helpers.ts` `deleteAutoRedirects` removes the ones a suite's slug changes
   left.
 - EmDash's redirect middleware matches `url.pathname` exactly, with or without its last slash, and
