@@ -147,6 +147,14 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
   built and run. The hand-off is #450 comment 7673682291, with what it does not cover. The Product
   Owner accepted the feature on 2026-12-13 (#450 comment 7673965226), and it was merged into
   `main`.
+- **Feature 018 `feedback-form`:** complete: the Feedback page, `/contact/feedback`. A visitor
+  sends a complaint, a compliment or a suggestion, which goes as an email to the complaints
+  officer's mailbox; the website keeps no copy (ADR 0010). The page shows a Reference number with
+  a button to copy it. A honeypot, an hourly cap and an Origin check guard it, and a failed send
+  raises the Operator's alert. `/complaint-compliment` leads to it (spec #512, tickets #513–#516).
+  Release 1.1.0 serves it on the Production host since 2026-12-13
+  ([production-foundation.md](docs/operations/production-foundation.md) §7.12). The Product
+  Owner accepted it on 2026-12-14 (#512 comment 7684076345), and it was merged into `main`.
 
 A checked task marker in `specs/` records completion only; acceptance is a separate state,
 evidenced per artifact. Runtime testing targets the single development runtime documented below,
