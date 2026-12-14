@@ -846,9 +846,12 @@ bounded as follows:
   (`podman secret create --replace songhealth-feedback-smtp-url <protected-staging-file>`), the
   application restarted, then the sign-in check run as the Deployment account, which must print
   `OK` (`bash ~/songhealth-deployment/scripts/host/feedback-signin-check.sh`,
-  `production-foundation.md` §7.12 "After the update"; #540), the recovery copy updated under a
-  new opaque reference, and §8.3.5's Feedback sent again. The rehearsal machine ran this order
-  with the sending account's value (`OK`) and with dummy values (#540).
+  `production-foundation.md` §7.12 "After the update", from the first Release whose
+  `deploymentConfigCommit` carries #540; #540), the recovery copy updated under a new opaque
+  reference, and §8.3.5's Feedback sent again. The rehearsal machine ran the replace from a 0600
+  staging file, the restart and then the check, with the sending account's value (`OK`) and with
+  dummy values (#540); the password change, the recovery copy and the Feedback were not part of
+  that run.
 
 ### 9.2 Escalation
 
