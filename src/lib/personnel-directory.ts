@@ -53,13 +53,24 @@ export function shownName(data: Pick<DirectoryData, "title" | "prefix">): string
 	return `${data.prefix?.trim() ?? ""}${data.title}`;
 }
 
+/** Leaders first, by Leadership order with ties by name, then everyone else by name. */
+function compareLeadersFirst<E extends { id: string; data: DirectoryData }>(a: E, b: E): number {
+	const [orderA, orderB] = [orderOf(a.data), orderOf(b.data)];
+	if (orderA !== orderB) {
+		if (orderA === undefined) return 1;
+		if (orderB === undefined) return -1;
+		return orderA - orderB;
+	}
+	return compareNames(a, b);
+}
+
 /** The Leadership: the visible Personnel with a Leadership order, ascending, ties by name. */
 export function leadership<E extends { id: string; data: DirectoryData }>(
 	entries: readonly E[],
 ): E[] {
 	return entries
 		.filter((entry) => isVisible(entry.data) && orderOf(entry.data) !== undefined)
-		.toSorted((a, b) => orderOf(a.data)! - orderOf(b.data)! || compareNames(a, b));
+		.toSorted(compareLeadersFirst);
 }
 
 /**
@@ -70,17 +81,6 @@ export function homepageLeadership<E extends { id: string; data: DirectoryData }
 	entries: readonly E[],
 ): E[] {
 	return leadership(entries).slice(0, 3);
-}
-
-/** Leaders first, by Leadership order with ties by name, then everyone else by name. */
-function compareLeadersFirst<E extends { id: string; data: DirectoryData }>(a: E, b: E): number {
-	const [orderA, orderB] = [orderOf(a.data), orderOf(b.data)];
-	if (orderA !== orderB) {
-		if (orderA === undefined) return 1;
-		if (orderB === undefined) return -1;
-		return orderA - orderB;
-	}
-	return compareNames(a, b);
 }
 
 /**
@@ -105,7 +105,9 @@ export function personnelByUnit<E extends { id: string; data: DirectoryData }>(
 	});
 	return groups
 		.toSorted((a, b) => {
-			if (a.unit === undefined || b.unit === undefined) return a.unit === undefined ? 1 : -1;
+			// Each unit is one group, so at most one of the two is the group without a unit.
+			if (a.unit === undefined) return 1;
+			if (b.unit === undefined) return -1;
 			return a.lowest - b.lowest || THAI.compare(a.unit, b.unit);
 		})
 		.map(({ unit, people }) => ({ unit, people }));

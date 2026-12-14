@@ -185,7 +185,7 @@ describe("personnelByUnit", () => {
 		);
 	});
 
-	it("puts two units whose lowest Leadership order is the same in Thai order of the unit's name", () => {
+	it("puts the units whose lowest Leadership order is the same in Thai order of the unit's name", () => {
 		const entries = [
 			person("treasury", "กมล", { organizational_unit: "คลัง", leadership_order: 2 }),
 			person("chief", "สมหญิง", { organizational_unit: "อนามัย", leadership_order: 1 }),
@@ -237,10 +237,10 @@ describe("personnelByUnit", () => {
 	it("lists a unit's leaders first, ascending with ties by name, then everyone else by name", () => {
 		const entries = [
 			person("staff-orn", "อร", { organizational_unit: "อนามัย" }),
-			person("second", "กมล", { organizational_unit: "อนามัย", leadership_order: 5 }),
+			person("tie-khwan", "ขวัญ", { organizational_unit: "อนามัย", leadership_order: 5 }),
 			person("staff-ked", "เกด", { organizational_unit: "อนามัย" }),
 			person("first", "สมหญิง", { organizational_unit: "อนามัย", leadership_order: 2 }),
-			person("tie-khwan", "ขวัญ", { organizational_unit: "อนามัย", leadership_order: 5 }),
+			person("second", "กมล", { organizational_unit: "อนามัย", leadership_order: 5 }),
 			person("unitless-staff", "กาญจนา"),
 			person("unitless-leader", "อุษา", { leadership_order: 4 }),
 		];

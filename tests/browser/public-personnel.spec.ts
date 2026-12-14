@@ -243,10 +243,12 @@ test("/about/personnel puts the units holding a visible leader first, by their l
 		organizational_unit: health,
 		leadership_order: 1,
 	});
+	// Made against the order the rules give: คลัง before ขนส่ง, ขจร before กมล.
+	const orn = await createPerson("อร", { organizational_unit: treasury, leadership_order: 2 });
+	const khajon = await createPerson("ขจร", { organizational_unit: treasury, leadership_order: 6 });
+	const kamon = await createPerson("กมล", { organizational_unit: treasury, leadership_order: 6 });
 	const khwan = await createPerson("ขวัญ", { organizational_unit: transport, leadership_order: 2 });
 	const ked = await createPerson("เกด", { organizational_unit: transport });
-	const orn = await createPerson("อร", { organizational_unit: treasury, leadership_order: 2 });
-	const kamon = await createPerson("กมล", { organizational_unit: treasury, leadership_order: 6 });
 	const boon = await createPerson("บุญ", { organizational_unit: treasury });
 	const hidden = await createPerson("ซ่อน", {
 		organizational_unit: treasury,
@@ -267,10 +269,11 @@ test("/about/personnel puts the units holding a visible leader first, by their l
 	const noUnit = await createPerson("ไร้สังกัด", { leadership_order: 1 });
 	await publish(
 		healthChief,
+		orn,
+		khajon,
+		kamon,
 		khwan,
 		ked,
-		orn,
-		kamon,
 		boon,
 		hidden,
 		farmer,
@@ -304,8 +307,9 @@ test("/about/personnel puts the units holding a visible leader first, by their l
 		[health]: [healthChief.title],
 		// The leader first, then by name: เกด before ขวัญ by name alone.
 		[transport]: [khwan.title, ked.title],
-		// Leaders ascending, then by name: กมล before อร by name alone; a hidden person is not listed.
-		[treasury]: [orn.title, kamon.title, boon.title],
+		// Leaders ascending, the tie at 6 by name, then the rest by name: กมล before อร by name alone;
+		// a hidden person is not listed.
+		[treasury]: [orn.title, kamon.title, khajon.title, boon.title],
 		[farming]: [farmer.title],
 		[secret]: [secretStaff.title],
 		last: NO_UNIT,
