@@ -206,8 +206,11 @@ test("/about/leadership lists the publicly visible Personnel with a Leadership o
 	page,
 }) => {
 	const chief = await createPerson("สมหญิง", { leadership_order: 1 });
-	const khwan = await createPerson("ขวัญ", { leadership_order: 2 });
+	// The page reads the newest first (EmDash 1.1.0's default order, created_at DESC:
+	// node_modules/emdash/src/loader.ts buildOrderByClause), so เกด is made first and reaches the
+	// rule after ขวัญ, the order the tie by name must overturn.
 	const ked = await createPerson("เกด", { leadership_order: 2 });
+	const khwan = await createPerson("ขวัญ", { leadership_order: 2 });
 	const tenth = await createPerson("กมล", { leadership_order: 10 });
 	const staff = await createPerson("อรุณ");
 	const hidden = await createPerson("ซ่อน", { public_visible: false, leadership_order: 1 });
@@ -243,10 +246,13 @@ test("/about/personnel puts the units holding a visible leader first, by their l
 		organizational_unit: health,
 		leadership_order: 1,
 	});
-	// Made against the order the rules give: คลัง before ขนส่ง, ขจร before กมล.
+	// The page reads the newest first (EmDash 1.1.0's default order, created_at DESC:
+	// node_modules/emdash/src/loader.ts buildOrderByClause), so each tie reaches the rule in the
+	// order it must overturn: กมล is made before ขจร, and คลัง's บุญ, made after ขนส่ง's people,
+	// brings คลัง first.
 	const orn = await createPerson("อร", { organizational_unit: treasury, leadership_order: 2 });
-	const khajon = await createPerson("ขจร", { organizational_unit: treasury, leadership_order: 6 });
 	const kamon = await createPerson("กมล", { organizational_unit: treasury, leadership_order: 6 });
+	const khajon = await createPerson("ขจร", { organizational_unit: treasury, leadership_order: 6 });
 	const khwan = await createPerson("ขวัญ", { organizational_unit: transport, leadership_order: 2 });
 	const ked = await createPerson("เกด", { organizational_unit: transport });
 	const boon = await createPerson("บุญ", { organizational_unit: treasury });

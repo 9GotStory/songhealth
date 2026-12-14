@@ -79,6 +79,10 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `getPrimarySort`). On PostgreSQL, DESC puts NULLs first. An optional date therefore cannot sort
   with a publish-date fallback inside the query; `./src/lib/dated-lists.ts` sorts in code instead
   (ADR 0004).
+- Without `orderBy`, a collection query returns the newest first, `ORDER BY created_at DESC, id DESC`
+  (`src/loader.ts` `buildOrderByClause`, "Default to created_at DESC"). A test of an order the
+  site sorts in code, such as `/about/personnel`'s, makes the entry the rule puts first before the
+  other, so the rule receives the pair reversed (#511 review).
 - `orderBy` on a text field sorts in SQL (`buildOrderByClause`), so by the database collation.
   The postgres 18.6 image that `./deploy/quadlet/songhealth-db.container` pins initialises it from
   the image's `LANG`, en_US.utf8 (glibc). On the development database (2026-10-30) it ordered
