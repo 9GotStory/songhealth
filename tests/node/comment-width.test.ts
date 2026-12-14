@@ -39,10 +39,12 @@ describe("comment width", () => {
 		);
 	});
 
-	it("keeps every # comment line of the shell scripts, hooks, PowerShell and the site file within 100 columns", async () => {
+	it("keeps every # comment line of the shell scripts, hooks, PowerShell, workflows and the site file within 100 columns", async () => {
 		const files = hashCommented();
 		assert.ok(files.includes("deploy/caddy/songhealth.caddy"));
 		assert.ok(files.includes(".githooks/pre-commit"));
+		// The workflows too: checks.yml's header reached review at 118 columns (#540 retro).
+		assert.ok(files.includes(".github/workflows/checks.yml"));
 		// Prettier does not format these files, so no command rewraps them: the lines are rewrapped
 		// by hand (#458 retro).
 		const wide = await wideComments(files);

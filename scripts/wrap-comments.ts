@@ -42,11 +42,12 @@ const CODE = /\.(ts|mjs|astro|css)$/;
 const COMMENT = /^\s*(\/\/|\/\*|\*)/;
 
 /**
- * The files whose comments start with `#`: the shell scripts, the git hooks, PowerShell and the
- * site file for Caddy. Prettier leaves them alone, so their comments are rewrapped by hand (#458
- * retro: the site file's comments reached review unchecked).
+ * The files whose comments start with `#`: the shell scripts, the git hooks, PowerShell, the
+ * site file for Caddy and the GitHub workflows. No command rewraps their comments, so they are
+ * rewrapped by hand (#458 retro: the site file's comments reached review unchecked; #540 retro:
+ * a workflow's header did).
  */
-export const HASH_CODE = /\.(sh|caddy|ps1)$|^\.githooks\//;
+export const HASH_CODE = /\.(sh|caddy|ps1|ya?ml)$|^\.githooks\//;
 
 /** A `#` comment line; a script's `#!` line is not one. */
 const HASH_COMMENT = /^\s*#(?!!)/;
