@@ -21,20 +21,20 @@ set -euo pipefail
 EXAMPLE='smtp://someone%40example.com:app-password@smtp.example.com:587'
 
 # Why a connection string is refused, or nothing when it is admitted. It never names the value.
-# The user is the userinfo (between :// and the authority's last @, as nodemailer's parser reads
-# it) up to its first ":", with %40 read as @. More than one @ there names the domain twice, which
+# The user is the userinfo (between :// and the authority's last @) up to its first ":", as
+# nodemailer 10.6.1 reads it (dist/cjs/shared/url.js legacyParse: Node's url.parse, then the auth
+# split on its first ":"), with %40 read as @. More than one @ there names the domain twice, which
 # the provider refuses at sign-in (#516 comment 7682318234, #540).
 url_refusal() {
   [[ $1 =~ ^smtps?://[^[:space:]]+$ ]] ||
     { echo "the connection string must begin smtps:// or smtp:// and hold no space"; return; }
-  local authority=${1#*://} user ats
+  local authority=${1#*://} user at_signs
   authority=${authority%%[/?#]*}
-  [[ $authority == *@* ]] || return 0
   user=${authority%@*}
   user=${user%%:*}
-  ats=${user//%40/@}
-  ats=${ats//[^@]/}
-  ((${#ats} <= 1)) ||
+  at_signs=${user//%40/@}
+  at_signs=${at_signs//[^@]/}
+  ((${#at_signs} <= 1)) ||
     echo "the connection string's user holds more than one @:" \
       "type the whole address once, as in $EXAMPLE"
 }
@@ -55,12 +55,14 @@ self_test() {
       echo "ok   $value: $got"
     fi
   done <<'CASES'
-refused smtp://a%40b.example%40b.example:p@h:587
-refused smtp://a@b.example@b.example:p@h:587
+refused http://a%40b.example:p@h:587
+admitted smtp://h:587
 admitted smtp://a%40b.example:p@h:587
 admitted smtp://a@b.example:p@h:587
 admitted smtps://apikey:p@h:465
-refused http://a%40b.example:p@h:587
+admitted smtp://h/?x=a@b@c@d
+refused smtp://a%40b.example%40b.example:p@h:587
+refused smtp://a@b.example@b.example:p@h:587
 CASES
   if ((failed)); then echo "feedback-setup self-test: FAIL"; return 1; fi
   echo "feedback-setup self-test: PASS"
