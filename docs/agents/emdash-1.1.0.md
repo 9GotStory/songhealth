@@ -624,6 +624,19 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`@emdash-cms/admin/dist/index.js`, `PluginSettings`). `PUT` with `null` deletes the stored value
   (`src/api/handlers/plugin-settings.ts`). A `url` field is checked only with `URL.canParse`, so
   any scheme passes, and an `email` field only for an "@".
+- A `number` setting renders as `<input type="number">` with the field's `min` and `max` and no
+  `step`, inside `<form id="plugin-settings-form" onSubmit>` without `noValidate`
+  (`@emdash-cms/admin/dist/index.js`, `SettingFieldInput`, `PluginSettings`). HTML's default step
+  is 1 from `min`, so the browser refuses any decimal before a request is sent; seen on the
+  development runtime, "The two nearest valid values are 18 and 19" (#510). `@emdash-cms/admin`
+  1.7.1 renders it the same (#510 triage). Office Contact's coordinates are therefore one `string`
+  setting parsed when read (`./src/lib/office-contact-settings.ts`).
+- The form saves every field of the schema in one `PUT`, an emptied one as `null`
+  (`PluginSettings` `handleSubmit`). `GET` answers only the schema's keys, and `PUT` refuses a key
+  the schema does not declare ("Unknown setting", checked before anything is written), while
+  `getPluginSettings(id)` returns every stored key under `plugin:{id}:settings:`, a key the schema
+  no longer declares included (`src/api/handlers/plugin-settings.ts` `buildSettingsResponse`,
+  `handlePluginSettingsUpdate`; `src/settings/index.ts` `getPluginSettingsWithDb`).
 - `GET` and `PUT /_emdash/api/admin/plugins/{id}/settings` need `plugins:manage`, which only the
   Administrator role holds; an Editor has `plugins:read`, enough for `GET /_emdash/api/admin/plugins`
   (`src/astro/routes/api/admin/plugins/[id]/settings.ts`, `@emdash-cms/auth/src/rbac.ts`). A token

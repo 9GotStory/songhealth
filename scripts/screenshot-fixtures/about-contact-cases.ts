@@ -279,8 +279,7 @@ async function contactNoChannels(kit: FixtureKit): Promise<Capture[]> {
 			telephone: "054 000 000",
 			email: "contact@example.invalid",
 			opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น.\nเว้นวันหยุดราชการ",
-			latitude: 18.4686,
-			longitude: 100.1834,
+			coordinates: "18.4686, 100.1834",
 		},
 		{},
 	);

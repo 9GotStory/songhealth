@@ -109,7 +109,7 @@ export interface DemoEntry {
 export type DemoMenuItem = { label: string; entry: string } | { label: string; url: string };
 
 /** A value the Office Contact plugin's settings take (src/plugins/office-contact.ts). */
-type SettingValue = string | number;
+type SettingValue = string;
 
 export interface DemoDataset {
 	terms: DemoTerm[];

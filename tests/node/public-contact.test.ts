@@ -3,6 +3,8 @@
 //
 // - Office Contact comes from the Office Contact plugin's settings. A value that is empty, or not
 //   of its field's type, is left out, so its line disappears from the page.
+// - The coordinates are one text value, พิกัด, as Google Maps copies them ("lat, lng"); a value
+//   that is not two numbers on Earth leaves both out, so only the map link disappears (#510).
 // - A telephone number or an email address is linked only when it is one number or one address.
 // - The official channels are the native `social` settings and LINE. The Admin asks for a
 //   username or handle in each `social` field (@emdash-cms/admin 1.1.0), so a handle becomes the
@@ -29,26 +31,28 @@ describe("the Office Contact plugin's settings form", () => {
 				telephone: "string",
 				email: "email",
 				opening_hours: "string",
-				latitude: "number",
-				longitude: "number",
+				coordinates: "string",
 				line_url: "url",
 			},
 		);
 	});
 
-	it("takes the address and opening hours on several lines, and only coordinates on Earth", () => {
-		const { address, opening_hours, latitude, longitude } = OFFICE_CONTACT_SETTINGS;
+	it("takes the address and opening hours on several lines", () => {
+		const { address, opening_hours } = OFFICE_CONTACT_SETTINGS;
 		assert.deepEqual(
 			[address, opening_hours].map((field) => field?.type === "string" && field.multiline),
 			[true, true],
 		);
-		assert.deepEqual(
-			[latitude, longitude].map((field) => field?.type === "number" && [field.min, field.max]),
-			[
-				[-90, 90],
-				[-180, 180],
-			],
-		);
+	});
+
+	// #510: EmDash's Admin renders a number setting without `step`, so the browser refused every
+	// decimal; Office Contact takes the coordinates as Google Maps copies them, in one text field.
+	it("asks for the coordinates on one line as พิกัด, with Google Maps' copied form as its example and when เปิดแผนที่ shows", () => {
+		const { coordinates } = OFFICE_CONTACT_SETTINGS;
+		assert.equal(coordinates.label, "พิกัด");
+		assert.equal("multiline" in coordinates, false);
+		assert.match(coordinates.description, /18\.4686, 100\.1834/);
+		assert.match(coordinates.description, /เปิดแผนที่/);
 	});
 
 	it("labels every field in Thai", () => {
@@ -67,8 +71,7 @@ describe("Office Contact from the plugin settings", () => {
 				telephone: " 054 591 234 ",
 				email: "songhealth@example.go.th",
 				opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น.",
-				latitude: 18.4686,
-				longitude: 100.1834,
+				coordinates: "18.4686, 100.1834",
 				line_url: "https://line.me/R/ti/p/@songhealth",
 			}),
 			{
@@ -89,6 +92,84 @@ describe("Office Contact from the plugin settings", () => {
 			officeContactFrom({ address: "", telephone: "   ", email: null, opening_hours: "\n" }),
 			{},
 		);
+	});
+});
+
+describe("Office Contact's coordinates from พิกัด", () => {
+	/** The coordinates Office Contact reads from a stored พิกัด. */
+	const read = (coordinates: unknown) => {
+		const { latitude, longitude } = officeContactFrom({ coordinates });
+		return { latitude, longitude };
+	};
+
+	it("reads the coordinates Google Maps copies, with any number of decimal places and spaces around each number", () => {
+		for (const [stored, latitude, longitude] of [
+			["18.469100402345575, 100.18339753602258", 18.469100402345575, 100.18339753602258],
+			["18.4686,100.1834", 18.4686, 100.1834],
+			[" -18.5 , -100.25 ", -18.5, -100.25],
+			["18, 100", 18, 100],
+		] as const) {
+			assert.deepEqual(read(stored), { latitude, longitude }, JSON.stringify(stored));
+		}
+	});
+
+	it("accepts both range edges on each side: latitude ±90 and longitude ±180", () => {
+		for (const [stored, latitude, longitude] of [
+			["90, 180", 90, 180],
+			["-90, -180", -90, -180],
+			["90.0, -180.0", 90, -180],
+			["-90,180", -90, 180],
+		] as const) {
+			assert.deepEqual(read(stored), { latitude, longitude }, stored);
+		}
+	});
+
+	it("leaves both coordinates out for anything else: empty, one number, three numbers, out of range, degrees-minutes-seconds, a space-only separator or text that is not a number", () => {
+		for (const stored of [
+			undefined,
+			null,
+			"",
+			"   ",
+			"18.4686",
+			"18.4686,",
+			", 100.1834",
+			"18.4686, 100.1834, 5",
+			"18,4686, 100,1834",
+			"90.0001, 100.1834",
+			"-90.0001, 100.1834",
+			"18.4686, 180.0001",
+			"18.4686, -180.0001",
+			`18°28'08.8"N 100°11'00.2"E`,
+			"18.4686 100.1834",
+			"18.4686; 100.1834",
+			"ละติจูด, ลองจิจูด",
+			"18.4686, abc",
+			"1e1, 100",
+			"18.4686, 100.1834 ตำบลบ้านกลาง",
+			18.4686,
+			[18.4686, 100.1834],
+		]) {
+			assert.deepEqual(
+				officeContactFrom({ coordinates: stored }),
+				{},
+				`${JSON.stringify(stored)} leaves out both coordinates`,
+			);
+		}
+	});
+
+	it("keeps every other value when the coordinates are invalid", () => {
+		assert.deepEqual(
+			officeContactFrom({
+				address: "123 หมู่ 1",
+				telephone: "054 591 234",
+				coordinates: "18.4686 100.1834",
+			}),
+			{ address: "123 หมู่ 1", telephone: "054 591 234" },
+		);
+	});
+
+	it("no longer reads the old latitude and longitude settings", () => {
+		assert.deepEqual(officeContactFrom({ latitude: 18.4686, longitude: 100.1834 }), {});
 	});
 });
 

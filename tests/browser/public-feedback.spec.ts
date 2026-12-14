@@ -109,8 +109,7 @@ function syntheticOfficeContact(): OfficeContactValues {
 		telephone: "054 591 234",
 		email: `office-${marker}@example.invalid`,
 		opening_hours: `จันทร์–ศุกร์ 08:30–16:30 น. ${marker}\nเว้นวันหยุดราชการ`,
-		latitude: 18.4686,
-		longitude: 100.1834,
+		coordinates: "18.4686, 100.1834",
 	};
 }
 

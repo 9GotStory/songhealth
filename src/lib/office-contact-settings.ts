@@ -7,6 +7,12 @@
 // Office Contact lives in a plugin's settings because EmDash's native site settings accept only a
 // fixed key set (emdash 1.1.0 src/api/schemas/settings.ts). A value that is empty, or not of its
 // field's type, is left out, so its line disappears from the page.
+//
+// The coordinates are one text field, พิกัด, which takes them as Google Maps copies them
+// ("18.4686, 100.1834"; #510). EmDash's Admin renders a number setting as an input without
+// `step`, so the browser's constraint validation refused every decimal coordinate before the save
+// (@emdash-cms/admin 1.1.0 dist/index.js PluginSettings). The text is parsed here, and the old
+// `latitude` and `longitude` settings are no longer read (Product Owner, 2026-12-14: no fallback).
 
 import type { SettingField } from "emdash";
 import { mapHref } from "./map-link.ts";
@@ -18,8 +24,8 @@ export const OFFICE_CONTACT_PLUGIN = { id: "songhealth-office-contact", version:
  * The Office Contact settings form EmDash's Admin generates for the plugin, one field per value
  * (#51 "Office Contact plugin"). The Admin saves an emptied field as `null`, which deletes its
  * value (@emdash-cms/admin/dist/index.js PluginSettings, emdash 1.1.0
- * src/api/handlers/plugin-settings.ts), so an empty value never reaches a page. The settings API
- * rejects coordinates outside the bounds (src/api/handlers/plugin-settings.ts validateValue).
+ * src/api/handlers/plugin-settings.ts), so an empty value never reaches a page. พิกัด is checked
+ * when it is read (`officeContactFrom`), since a text setting takes any string.
  */
 export const OFFICE_CONTACT_SETTINGS = {
 	address: {
@@ -40,20 +46,11 @@ export const OFFICE_CONTACT_SETTINGS = {
 		description: "เช่น จันทร์–ศุกร์ 08:30–16:30 น. เว้นวันหยุดราชการ ขึ้นบรรทัดใหม่ได้",
 		multiline: true,
 	},
-	latitude: {
-		type: "number",
-		label: "ละติจูด",
+	coordinates: {
+		type: "string",
+		label: "พิกัด",
 		description:
-			"พิกัดของสำนักงาน เช่น 18.4686 ลิงก์ เปิดแผนที่ จะแสดงเมื่อกรอกทั้งละติจูดและลองจิจูด",
-		min: -90,
-		max: 90,
-	},
-	longitude: {
-		type: "number",
-		label: "ลองจิจูด",
-		description: "พิกัดของสำนักงาน เช่น 100.1834",
-		min: -180,
-		max: 180,
+			"พิกัดของสำนักงานในรูปแบบ ละติจูด, ลองจิจูด คัดลอกจาก Google Maps ได้ เช่น 18.4686, 100.1834 ลิงก์ เปิดแผนที่ จะแสดงเมื่อพิกัดถูกต้อง",
 	},
 	line_url: {
 		type: "url",
@@ -81,9 +78,24 @@ function trimmedText(value: unknown): string | undefined {
 	return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
-/** A finite number, or undefined. */
-function finiteNumber(value: unknown): number | undefined {
-	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+/**
+ * พิกัด as Google Maps copies it: two decimal numbers, latitude then longitude, separated by one
+ * comma, with optional spaces around each.
+ */
+const COORDINATES = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
+
+/**
+ * The latitude and longitude a stored พิกัด gives, or undefined unless it is two numbers in that
+ * form with the latitude within −90..90 and the longitude within −180..180, inclusive.
+ */
+function coordinatesFrom(value: unknown): { latitude: number; longitude: number } | undefined {
+	const match = typeof value === "string" ? COORDINATES.exec(value) : null;
+	if (!match) return undefined;
+	const latitude = Number(match[1]);
+	const longitude = Number(match[2]);
+	return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+		? { latitude, longitude }
+		: undefined;
 }
 
 /** Office Contact from the plugin's stored settings, keyed by field. */
@@ -93,8 +105,7 @@ export function officeContactFrom(settings: Record<string, unknown>): OfficeCont
 		telephone: trimmedText(settings.telephone),
 		email: trimmedText(settings.email),
 		openingHours: trimmedText(settings.opening_hours),
-		latitude: finiteNumber(settings.latitude),
-		longitude: finiteNumber(settings.longitude),
+		...coordinatesFrom(settings.coordinates),
 		lineUrl: trimmedText(settings.line_url),
 	};
 	return Object.fromEntries(

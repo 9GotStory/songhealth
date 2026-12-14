@@ -1848,8 +1848,7 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 		telephone: "054 591 234",
 		email: `contact-${marker}@example.invalid`,
 		opening_hours: `จันทร์–ศุกร์ 08:30–16:30 น. ${marker}`,
-		latitude: 18.4686,
-		longitude: 100.1834,
+		coordinates: "18.4686, 100.1834",
 	};
 	await withOfficeContact(admin, values, {}, async () => {
 		await page.goto("/");
@@ -1923,7 +1922,7 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 
 	await withOfficeContact(
 		admin,
-		{ telephone: "054 591 234 ต่อ 12", latitude: 18.4686 },
+		{ telephone: "054 591 234 ต่อ 12", coordinates: "18.4686" },
 		{},
 		async () => {
 			await page.goto("/");
@@ -2071,8 +2070,7 @@ async function withEverySection(
 					address: `${SYNTHETIC_FIXTURE_MARK} 99 หมู่ 1\nอำเภอสอง จังหวัดแพร่ 54120`,
 					telephone: "054 591 234",
 					opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น.",
-					latitude: 18.4686,
-					longitude: 100.1834,
+					coordinates: "18.4686, 100.1834",
 				},
 				{},
 				() => body({ featured, order }),

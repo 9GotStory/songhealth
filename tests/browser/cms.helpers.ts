@@ -2398,7 +2398,7 @@ export const OFFICE_CONTACT_PLUGIN_ID = "songhealth-office-contact";
 const OFFICE_CONTACT_SETTINGS_PATH = `/_emdash/api/admin/plugins/${OFFICE_CONTACT_PLUGIN_ID}/settings`;
 
 /** Office Contact values by settings key; `null` is unset. */
-export type OfficeContactValues = Record<string, string | number | null>;
+export type OfficeContactValues = Record<string, string | null>;
 
 /** GET the Office Contact settings: `data.schema` and `data.values`. */
 export async function readOfficeContactSettings(actor: CmsActor): Promise<NativeResult> {
