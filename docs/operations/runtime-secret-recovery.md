@@ -844,8 +844,11 @@ bounded as follows:
 - **The Feedback form's SMTP connection string (entry 5).** Rotation is the mail provider's
   password change for the sending account, then the secret replaced from a staging file
   (`podman secret create --replace songhealth-feedback-smtp-url <protected-staging-file>`), the
-  application restarted, the recovery copy updated under a new opaque reference, and §8.3.5's
-  Feedback sent again.
+  application restarted, then the sign-in check run as the Deployment account, which must print
+  `OK` (`bash ~/songhealth-deployment/scripts/host/feedback-signin-check.sh`,
+  `production-foundation.md` §7.12 "After the update"; #540), the recovery copy updated under a
+  new opaque reference, and §8.3.5's Feedback sent again. The rehearsal machine ran this order
+  with the sending account's value (`OK`) and with dummy values (#540).
 
 ### 9.2 Escalation
 

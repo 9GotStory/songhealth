@@ -1072,6 +1072,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | The build check | `npm run build:check` | CI and the workstation |
 | The node tests | `npm run test:node` | CI and the workstation |
 | The lifecycle harness's self-test | `tests/operations/verify-foundation.sh --self-test` | CI |
+| The Feedback form's connection-string rules (#540) | `bash scripts/host/feedback-setup.sh --self-test` | CI and the workstation |
 | Formatting | `npm run format:check` | CI and the workstation |
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
@@ -1883,11 +1884,14 @@ and `watch-journal`). Announce the window first.
    It writes the recovery copy's entry 5 first (`runtime-secret-recovery.md` §3), and says so when
    they are already in place. Without them, the update's start fails, and the way back is the
    rollback below. A user that is an email address is typed whole, its `@` as it is or as `%40`,
-   with nothing after it but `:` and the password: `<address>%40<domain>` names the domain twice,
-   and the provider refuses the sign-in (#516 comment 7682318234). The script replaces nothing:
-   for a value entered wrongly, the secret `songhealth-feedback-smtp-url` and the two
-   `FEEDBACK_MAIL_` lines of `songhealth-app.env` are removed, the script runs again and the
-   application is restarted (§7.1), as #516 did.
+   with nothing after it but `:` and the password, as the script's prompt shows with dummy values:
+   `smtp://someone%40example.com:app-password@smtp.example.com:587`. `<address>%40<domain>` names
+   the domain twice, and the provider refuses the sign-in (#516 comment 7682318234), so the script
+   refuses a user that holds more than one `@`, before it writes anything (#540). The script
+   replaces nothing: for a value entered wrongly, the secret `songhealth-feedback-smtp-url` and the
+   two `FEEDBACK_MAIL_` lines of `songhealth-app.env` are removed, the script runs again and the
+   application is restarted (§7.1), as #516 did. After that restart, the account runs the sign-in
+   check ("After the update" below), which must print `OK`.
 
 **The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
 `~/.local/bin/node`, §4.7 step 2):
@@ -1980,6 +1984,25 @@ It exits:
   the lines above it say how the run ended;
 - 4 when the new Release runs and answers, but the images step failed. The record says `done`,
   and an older image that stays is removed by its digest by hand.
+
+**After the update**, once it ends `done`, the account runs the Feedback form's sign-in check
+(Product Owner, #540 comment 7684434676): every Release from 1.1.0 on carries Feature 018, whose
+first two real Feedbacks were the credential's first test (#516). The check runs nodemailer's
+`verify()` inside the running application container, with the container's own
+`FEEDBACK_SMTP_URL` as the application builds its transport. It signs in and quits, and sends no
+mail:
+
+```bash
+bash ~/songhealth-deployment/scripts/host/feedback-signin-check.sh
+```
+
+It prints `OK` (exit 0), or the error's `code`, `responseCode` and `command` alone (exit 1), such
+as `code=EAUTH responseCode=535 command=AUTH PLAIN` for a refused user or password, or
+`code=EDNS responseCode=? command=CONN` for a host that does not resolve. It prints no part of the
+value. Exit 2 means it could not run: no running application container, or no `smtp(s)://` value
+in it. A refused sign-in is fixed as step 6 says for a value entered wrongly, and the check runs
+again after the restart. On the rehearsal machine it printed `OK` for the sending account's value,
+the codes above for a dummy value, and nothing that `gitleaks --redact=100` flags (#540).
 
 **Its record**, `~/.local/state/songhealth/deployment.json`, holds:
 - the last action, `update` or `rollback`, its UTC time and its status (`started`, `done` or

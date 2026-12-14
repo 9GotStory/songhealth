@@ -8,18 +8,75 @@
 # secret and no address.
 #
 #   sudo bash feedback-setup.sh --account <the Deployment account>
+#   bash feedback-setup.sh --self-test   # the connection string's rules on fixed values (#540)
 #
-# It asks for the three values (the connection string without echo), writes the recovery copy's
-# entry 5 to a root-only folder first, then creates the secret and adds the two settings; the
-# addresses are not secret and stay with the Operator. Run again, it says what is in place and
-# changes nothing; a partial set stops it (runtime-secret-recovery.md §3, entry 5).
+# It asks for the three values (the connection string without echo) and refuses a connection
+# string whose user holds more than one @, before anything is written (#540). It writes the
+# recovery copy's entry 5 to a root-only folder first, then creates the secret and adds the two
+# settings; the addresses are not secret and stay with the Operator. Run again, it says what is
+# in place and changes nothing; a partial set stops it (runtime-secret-recovery.md §3, entry 5).
 set -euo pipefail
 
+# The prompt's example, of dummy values: the user is the whole address, its @ written as %40.
+EXAMPLE='smtp://someone%40example.com:app-password@smtp.example.com:587'
+
+# Why a connection string is refused, or nothing when it is admitted. It never names the value.
+# The user is the userinfo (between :// and the authority's last @, as nodemailer's parser reads
+# it) up to its first ":", with %40 read as @. More than one @ there names the domain twice, which
+# the provider refuses at sign-in (#516 comment 7682318234, #540).
+url_refusal() {
+  [[ $1 =~ ^smtps?://[^[:space:]]+$ ]] ||
+    { echo "the connection string must begin smtps:// or smtp:// and hold no space"; return; }
+  local authority=${1#*://} user ats
+  authority=${authority%%[/?#]*}
+  [[ $authority == *@* ]] || return 0
+  user=${authority%@*}
+  user=${user%%:*}
+  ats=${user//%40/@}
+  ats=${ats//[^@]/}
+  ((${#ats} <= 1)) ||
+    echo "the connection string's user holds more than one @:" \
+      "type the whole address once, as in $EXAMPLE"
+}
+
+# The rules on fixed values, without root, a host or Podman (#540): each refused value must be
+# refused by a message that does not name it, and each admitted value admitted.
+self_test() {
+  local failed=0 value want reason got
+  while read -r want value; do
+    reason=$(url_refusal "$value")
+    got=$([[ -n $reason ]] && echo refused || echo admitted)
+    if [[ $got != "$want" ]]; then
+      echo "FAIL $value: $got, expected $want"; failed=1
+    elif [[ -n $reason && ($reason == *"$value"* || $reason == *b.example* || $reason == *@h:*) ]]
+    then
+      echo "FAIL $value: the message names the value"; failed=1
+    else
+      echo "ok   $value: $got"
+    fi
+  done <<'CASES'
+refused smtp://a%40b.example%40b.example:p@h:587
+refused smtp://a@b.example@b.example:p@h:587
+admitted smtp://a%40b.example:p@h:587
+admitted smtp://a@b.example:p@h:587
+admitted smtps://apikey:p@h:465
+refused http://a%40b.example:p@h:587
+CASES
+  if ((failed)); then echo "feedback-setup self-test: FAIL"; return 1; fi
+  echo "feedback-setup self-test: PASS"
+}
+
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 2; }
+if [[ ${1-} == --self-test ]]; then
+  (($# == 1)) || usage
+  self_test
+  exit
+fi
 account=''
 while (($#)); do
   case $1 in
     --account) account=$2; shift 2 ;;
-    *) sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 2 ;;
+    *) usage ;;
   esac
 done
 
@@ -52,9 +109,12 @@ elif ((have > 0)); then
 fi
 
 echo "The Feedback form's settings (runtime-secret-recovery.md §3, entry 5). Nothing is printed."
-read -r -s -p "SMTP connection string (smtps://user:password@host:465, or smtp://… with STARTTLS): " url
+echo "SMTP connection string: smtps://…:465, or smtp://…:587 with STARTTLS. Its user is the whole"
+echo "address, its @ as %40, as in $EXAMPLE"
+read -r -s -p "SMTP connection string: " url
 echo
-[[ $url =~ ^smtps?://[^[:space:]]+$ ]] || fail "the connection string must begin smtps:// or smtp:// and hold no space"
+reason=$(url_refusal "$url")
+[[ -z $reason ]] || fail "$reason"
 # An address, with no quote or backslash, which systemd's EnvironmentFile parser reads as quoting
 # or an escape (production-foundation.md §4.3).
 address='^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
