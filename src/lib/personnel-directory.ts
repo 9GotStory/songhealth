@@ -19,7 +19,7 @@ export interface DirectoryData {
 	leadership_order?: number | null;
 }
 
-/** Personnel in one organizational unit, by name. */
+/** Personnel in one organizational unit, its leaders first, then by name. */
 export interface UnitGroup<E> {
 	/** The unit's name, or undefined for the Personnel whose unit is not set. */
 	unit: string | undefined;
@@ -72,10 +72,24 @@ export function homepageLeadership<E extends { id: string; data: DirectoryData }
 	return leadership(entries).slice(0, 3);
 }
 
+/** Leaders first, by Leadership order with ties by name, then everyone else by name. */
+function compareLeadersFirst<E extends { id: string; data: DirectoryData }>(a: E, b: E): number {
+	const [orderA, orderB] = [orderOf(a.data), orderOf(b.data)];
+	if (orderA !== orderB) {
+		if (orderA === undefined) return 1;
+		if (orderB === undefined) return -1;
+		return orderA - orderB;
+	}
+	return compareNames(a, b);
+}
+
 /**
- * The visible Personnel by organizational unit, the units in Thai order and each unit's people by
- * name. A unit is matched with the spaces around it trimmed. The Personnel without a unit come
- * last.
+ * The visible Personnel by organizational unit. A unit is matched with the spaces around it
+ * trimmed. The units holding a leader come first, by the lowest Leadership order among their
+ * people, ties by the unit's name in Thai order; the other units follow in Thai order (#511, which
+ * replaces spec #51's Thai order for the units holding Leadership). The Personnel without a unit
+ * come last, a leader among them too. Inside each, the leaders come first in Leadership order,
+ * then everyone else by name.
  */
 export function personnelByUnit<E extends { id: string; data: DirectoryData }>(
 	entries: readonly E[],
@@ -85,7 +99,14 @@ export function personnelByUnit<E extends { id: string; data: DirectoryData }>(
 		const unit = entry.data.organizational_unit?.trim() || undefined;
 		byUnit.set(unit, [...(byUnit.get(unit) ?? []), entry]);
 	}
-	return [...byUnit]
-		.toSorted(([a], [b]) => (a === undefined ? 1 : b === undefined ? -1 : THAI.compare(a, b)))
-		.map(([unit, people]) => ({ unit, people: people.toSorted(compareNames) }));
+	const groups = [...byUnit].map(([unit, people]) => {
+		const sorted = people.toSorted(compareLeadersFirst);
+		return { unit, people: sorted, lowest: orderOf(sorted[0]!.data) ?? Infinity };
+	});
+	return groups
+		.toSorted((a, b) => {
+			if (a.unit === undefined || b.unit === undefined) return a.unit === undefined ? 1 : -1;
+			return a.lowest - b.lowest || THAI.compare(a.unit, b.unit);
+		})
+		.map(({ unit, people }) => ({ unit, people }));
 }

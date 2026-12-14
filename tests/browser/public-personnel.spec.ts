@@ -3,7 +3,9 @@
 //
 // /about/leadership lists the publicly visible Personnel that have a Leadership order, ascending,
 // with ties broken by name. /about/personnel lists the publicly visible Personnel by organizational
-// unit in Thai order, each unit's people by name. Each person shows their profile image, prefix and
+// unit: the units holding a visible leader first, by their lowest Leadership order with ties in
+// Thai order, then the others in Thai order (#511); each unit's leaders first, ascending, then its
+// people by name. Each person shows their profile image, prefix and
 // name, position and unit, and their public contact only when it is set. Personnel is
 // non-routable, so nothing links to a per-person address, and a person with `public_visible` off
 // or unset appears on neither page.
@@ -223,48 +225,92 @@ test("/about/leadership lists the publicly visible Personnel with a Leadership o
 	).toEqual([chief, ked, khwan, tenth].map((person) => person.title));
 });
 
-test("/about/personnel groups the publicly visible Personnel by unit in Thai order, each unit's people by name, the Personnel without a unit last", async ({
+test("/about/personnel puts the units holding a visible leader first, by their lowest Leadership order with ties in Thai order, then the other units in Thai order, each unit's leaders first then its people by name, the Personnel without a unit last though one leads", async ({
 	page,
 }) => {
+	// The fixtures' units sort เกษตร, ขนส่ง, คลัง, ลับ, อนามัย in Thai order; only #511's rule puts
+	// อนามัย first and คลัง before เกษตร.
 	const run = crypto.randomUUID().slice(0, 6);
-	const [farming, transport, treasury, secret] = ["เกษตร", "ขนส่ง", "คลัง", "ลับ"].map((word) =>
-		marked(`หน่วย${word}`, run),
-	);
-	const khwan = await createPerson("ขวัญ", { organizational_unit: transport });
+	const [farming, transport, treasury, secret, health, hiddenOnlyUnit] = [
+		"เกษตร",
+		"ขนส่ง",
+		"คลัง",
+		"ลับ",
+		"อนามัย",
+		"ปิด",
+	].map((word) => marked(`หน่วย${word}`, run));
+	const healthChief = await createPerson("สมหญิง", {
+		organizational_unit: health,
+		leadership_order: 1,
+	});
+	const khwan = await createPerson("ขวัญ", { organizational_unit: transport, leadership_order: 2 });
 	const ked = await createPerson("เกด", { organizational_unit: transport });
-	const chief = await createPerson("สมหญิง", { organizational_unit: farming, leadership_order: 1 });
-	const orn = await createPerson("อร", { organizational_unit: treasury });
-	const kamon = await createPerson("กมล", { organizational_unit: treasury });
+	const orn = await createPerson("อร", { organizational_unit: treasury, leadership_order: 2 });
+	const kamon = await createPerson("กมล", { organizational_unit: treasury, leadership_order: 6 });
+	const boon = await createPerson("บุญ", { organizational_unit: treasury });
 	const hidden = await createPerson("ซ่อน", {
 		organizational_unit: treasury,
 		public_visible: false,
 	});
-	const hiddenOnly = await createPerson("ลับ", {
+	const farmer = await createPerson("สมชาย", { organizational_unit: farming });
+	const draft = await createPerson("ร่าง", { organizational_unit: farming, leadership_order: 1 });
+	const secretStaff = await createPerson("สมศักดิ์", { organizational_unit: secret });
+	const secretLeader = await createPerson("ลับ", {
 		organizational_unit: secret,
+		leadership_order: 1,
 		public_visible: false,
 	});
-	const draft = await createPerson("ร่าง", { organizational_unit: farming });
-	const noUnit = await createPerson("ไร้สังกัด");
-	await publish(khwan, ked, chief, orn, kamon, hidden, hiddenOnly, noUnit);
+	const hiddenOnly = await createPerson("ปิด", {
+		organizational_unit: hiddenOnlyUnit,
+		public_visible: false,
+	});
+	const noUnit = await createPerson("ไร้สังกัด", { leadership_order: 1 });
+	await publish(
+		healthChief,
+		khwan,
+		ked,
+		orn,
+		kamon,
+		boon,
+		hidden,
+		farmer,
+		secretStaff,
+		secretLeader,
+		hiddenOnly,
+		noUnit,
+	);
 
 	const response = await page.goto(PERSONNEL.path);
 	expect(response?.status(), `GET ${PERSONNEL.path}`).toBe(200);
 	await expectPersonnelPage(page, PERSONNEL.path, PERSONNEL.title);
-	const units = await unitHeadings(page);
-	expect(
-		units.filter((unit) => unit.endsWith(run)),
-		"เกษตร before ขนส่ง before คลัง, and no unit whose only person is hidden",
-	).toEqual([farming, transport, treasury]);
-	expect(await namesIn(page, farming), "a draft is not listed").toEqual([chief.title]);
-	expect(await namesIn(page, transport)).toEqual([ked.title, khwan.title]);
-	expect(await namesIn(page, treasury), "a hidden person is not listed").toEqual([
-		kamon.title,
-		orn.title,
-	]);
-	expect(units.at(-1), "the Personnel without a unit come last").toBe(NO_UNIT);
-	expect(ownTitles(await namesIn(page, NO_UNIT), [noUnit])).toEqual([noUnit.title]);
 	await expect(page.getByRole("main").getByText(hidden.title)).toHaveCount(0);
+	await expect(page.getByRole("main").getByText(secretLeader.title)).toHaveCount(0);
 	await expect(page.getByRole("main").getByText(draft.title)).toHaveCount(0);
+	const units = await unitHeadings(page);
+	const seen = {
+		units: units.filter((unit) => unit.endsWith(run)),
+		[health]: await namesIn(page, health),
+		[transport]: await namesIn(page, transport),
+		[treasury]: await namesIn(page, treasury),
+		[farming]: await namesIn(page, farming),
+		[secret]: await namesIn(page, secret),
+		last: units.at(-1),
+		[NO_UNIT]: ownTitles(await namesIn(page, NO_UNIT), [noUnit]),
+	};
+	expect(seen, "the units' order and each unit's people").toEqual({
+		// อนามัย leads at order 1; ขนส่ง and คลัง tie at order 2 and go in Thai order; a draft's or a
+		// hidden person's order lifts no unit; no unit whose only person is hidden.
+		units: [health, transport, treasury, farming, secret],
+		[health]: [healthChief.title],
+		// The leader first, then by name: เกด before ขวัญ by name alone.
+		[transport]: [khwan.title, ked.title],
+		// Leaders ascending, then by name: กมล before อร by name alone; a hidden person is not listed.
+		[treasury]: [orn.title, kamon.title, boon.title],
+		[farming]: [farmer.title],
+		[secret]: [secretStaff.title],
+		last: NO_UNIT,
+		[NO_UNIT]: [noUnit.title],
+	});
 });
 
 test("each person shows their profile image, cropped around its top or around its focal point, prefix and name, position and unit, and their public contact only when set, and a plain surface-soft circle without a picture or with a deleted one; on Leadership every name is an H2, in Leadership order; nothing links to a per-person address", async ({
@@ -837,7 +883,7 @@ async function panelsLayout(page: Page, units: string[]) {
 	return { apart, panels };
 }
 
-test("/about/personnel shows a panel per unit in Thai order, 24 px apart, each its people as H3s by name, one to a row below 640 px, two from 640 px and three from 1,024 px, 24 px across and 20 px down, starting 20 px under the panel's rule, at one, two and four people, with nothing past the window", async ({
+test("/about/personnel shows a panel per unit, the units without Leadership in Thai order, 24 px apart, each its people as H3s by name, one to a row below 640 px, two from 640 px and three from 1,024 px, 24 px across and 20 px down, starting 20 px under the panel's rule, at one, two and four people, with nothing past the window", async ({
 	page,
 }) => {
 	test.setTimeout(240_000);
@@ -861,7 +907,10 @@ test("/about/personnel shows a panel per unit in Thai order, 24 px apart, each i
 	}
 	await publish(...people.flat());
 	await page.goto(PERSONNEL.path);
-	expect(await unitHeadings(page), "a panel per unit, in Thai order").toEqual(units);
+	expect(
+		await unitHeadings(page),
+		"a panel per unit, the units without Leadership in Thai order",
+	).toEqual(units);
 
 	const seen: Record<string, unknown> = {};
 	const expected: Record<string, unknown> = {};

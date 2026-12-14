@@ -22,7 +22,7 @@
 > with it every public page has the new design. Feature 016, the production track (spec #450),
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
 > follows spec #512, built by #513 to #516.
-> **Updated:** 2026-12-10 (#515); first drafted 2026-10-30
+> **Updated:** 2026-12-14 (#511); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -939,8 +939,10 @@ this document names:
     the window (§8.12); no card holds a link or a control, so none takes the keyboard's focus.
 - **A unit's panel** (`UnitPanel`; Feature 012 #370; spec #365 "Personnel", decision 12) shows an
   organizational unit and its people on `/about/personnel`, over the field's lower edge (§7.8),
-  one panel per unit in the units' Thai order, the Personnel without a unit last under
-  "ไม่ระบุหน่วยงาน", 24 px apart.
+  one panel per unit, 24 px apart: the units holding Leadership first, by the lowest Leadership
+  order among their people with ties in Thai order, then the other units in Thai order, and the
+  Personnel without a unit last under "ไม่ระบุหน่วยงาน", a leader among them too (#511). Inside a
+  panel the leaders come first in Leadership order, then everyone else by name.
   - **The panel:** white, the `card` shadow, radius 24, 20 px of padding and 28 px from `sm`. Its
     head is the 40 px soft tile (`SoftTile`, `surface-soft`, radius 14), which a MOIT's
     Requirement card shares (§9.11), with the 20 px `users-round` in `brand-primary`, decorative, and 12 px beside it the unit's name as an H2 at H3 size in
@@ -4183,3 +4185,9 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   site's second client script, absent without JavaScript or the Clipboard API; §8.9 and §11 count
   the site's two scripts, and §7.1's `FeedbackSent` holds the button. Authority: spec #512
   "Mechanism" and #515 comments 7577911855 and 7578700272.
+- **v1.11 the units' order on the Personnel page (2026-12-14, #511):** §7.3's unit panel puts the
+  units holding Leadership first on `/about/personnel`, by the lowest Leadership order among their
+  people with ties in Thai order, then the other units in Thai order, the Personnel without a unit
+  still last; inside a panel the leaders come first in Leadership order. This replaces spec #51's
+  Thai order for the units holding Leadership. No token, component or measure changes. Authority:
+  the Product Owner's choice of 2026-12-05 ("กลุ่มที่มีผู้บริหารขึ้นก่อน"), recorded on #511.
