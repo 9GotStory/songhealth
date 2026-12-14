@@ -262,7 +262,7 @@ async function healthServices({ admin, helpers, term }: FixtureKit): Promise<Cap
 				public_contact: "โทร 054 000 000",
 				...(index === 1
 					? {}
-					: { latitude: 18.47 + index / 1000, longitude: 100.19 + index / 1000 }),
+					: { coordinates: `${18.47 + index / 1000}, ${100.19 + index / 1000}` }),
 			},
 			taxonomies: {
 				facility_type: [types[index % types.length]!],

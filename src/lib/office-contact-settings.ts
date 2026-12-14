@@ -12,12 +12,13 @@
 // ("18.4686, 100.1834"; #510). EmDash's Admin renders a number setting as an input without
 // `step`, so the browser's constraint validation refuses a decimal before the save
 // (docs/agents/emdash-1.1.0.md "Plugins and plugin settings"; @emdash-cms/admin 1.1.0
-// dist/index.js SettingFieldInput). The text is parsed here, and the `latitude` and `longitude`
-// settings stored before it are not read (Product Owner, 2026-12-14: no fallback, #510 comment
+// dist/index.js SettingFieldInput). The text is parsed with the parser Health Services share
+// (src/lib/map-link.ts `coordinatesFrom`, #546), and the `latitude` and `longitude` settings
+// stored before it are not read (Product Owner, 2026-12-14: no fallback, #510 comment
 // 7690529671).
 
 import type { SettingField } from "emdash";
-import { mapHref } from "./map-link.ts";
+import { coordinatesFrom, mapHref } from "./map-link.ts";
 
 /** The Office Contact plugin's identity, which its settings are stored under. */
 export const OFFICE_CONTACT_PLUGIN = { id: "songhealth-office-contact", version: "1.0.0" } as const;
@@ -78,26 +79,6 @@ export interface OfficeContact {
  */
 function trimmedText(value: unknown): string | undefined {
 	return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
-}
-
-/**
- * พิกัด as Google Maps copies it: two decimal numbers, latitude then longitude, separated by one
- * comma, with optional spaces around each.
- */
-const COORDINATES = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/;
-
-/**
- * The latitude and longitude a stored พิกัด gives, or undefined unless it is two numbers in that
- * form with the latitude within −90..90 and the longitude within −180..180, inclusive.
- */
-function coordinatesFrom(value: unknown): { latitude: number; longitude: number } | undefined {
-	const match = typeof value === "string" ? COORDINATES.exec(value) : null;
-	if (!match) return undefined;
-	const latitude = Number(match[1]);
-	const longitude = Number(match[2]);
-	return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
-		? { latitude, longitude }
-		: undefined;
 }
 
 /** Office Contact from the plugin's stored settings, keyed by field. */

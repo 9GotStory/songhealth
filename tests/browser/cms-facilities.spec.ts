@@ -6,8 +6,10 @@
 // - the `health_services` schema and the one reciprocal `facility_services` relation: exactly one
 //   edge set between Health Services and Services, bound on both sides;
 // - a Health Service's save: the required official-name title, the optional facility fields with
-//   the `affiliation_text` owner text and an image, coordinates with valid zero and inclusive
-//   range bounds (latitude −90..90, longitude −180..180), and refused invalid values;
+//   the `affiliation_text` owner text and an image, พิกัด kept as staff paste it, every decimal
+//   place, and refused invalid values;
+// - the Admin's editor: it asks for พิกัด, and its Save stores a Health Service that holds one
+//   (#546: the number fields it replaced refused every decimal before the save);
 // - the four Service ownership modes and their optional guidance, ownership kept apart from the
 //   channels;
 // - `operational_status` as domain data: changing it never changes publication, and no
@@ -24,9 +26,8 @@
 // proves only the link state at read time, not the target's availability.
 //
 // Platform behaviour relied on (emdash 1.1.0):
-// - A number field is z.number() with its `validation.min` and `max` as inclusive bounds; a
-//   string or boolean is refused; an optional field is `.nullish()`; select options form a z.enum
-//   (src/schema/zod-generator.ts).
+// - A string or text field is z.string(), so a number or boolean is refused; an optional field is
+//   `.nullish()`; select options form a z.enum (src/schema/zod-generator.ts).
 // - POST /_emdash/api/taxonomies/{name}/terms keeps an explicit slug and refuses an existing one
 //   with 409 CONFLICT (handleTermCreate). GET …/terms answers the tree, with descendants only
 //   under their ancestors' `children`, so absence is proven against the whole tree. PUT
@@ -43,7 +44,10 @@
 //   as `liveData` (src/emdash-runtime.ts hydrateDraftData).
 //
 // Credentials and fixtures: the development Administrator PAT (SONGHEALTH_DEV_ACCESS) acts on the
-// configured origin. Fixtures are synthetic; cleanup runs after every test, passed or failed, and
+// configured origin. The Admin journey signs in through EmDash's development-only GET
+// /_emdash/api/auth/dev-bypass, opted in with SONGHEALTH_ADMIN_SESSION=dev-bypass
+// (scripts/dev-runtime-env.sh sets it), and logs out afterwards; without the opt-in it skips.
+// Fixtures are synthetic; cleanup runs after every test, passed or failed, and
 // again in afterAll. A synthetic term is deleted only when its create was confirmed and the tree
 // shows its slug and label, deepest first; a refused create owns nothing, and an unconfirmed one
 // is reported unresolved. The suite reads the schema but never changes it.
@@ -53,20 +57,24 @@ import { expect, test } from "@playwright/test";
 import {
 	anonymousRequest,
 	cleanupOwnedFixtures,
+	closeDevAdminSession,
 	cmsRequest,
 	createSyntheticEntry,
 	dataOfItem,
 	devAdminActor,
+	devAdminSessionRequested,
 	expectAuthorizationRefusal,
 	expectValidationRefusal,
 	liveDataOfItem,
 	nativeDataOf,
 	nativeItemOf,
 	nativeItemsOf,
+	openDevAdminSession,
 	publishEntry,
 	readEntry,
 	updateEntry,
 	uploadSyntheticMedia,
+	ADMIN_SESSION_ENV,
 	SYNTHETIC_FIXTURE_MARK,
 	type CmsActor,
 	type NativeResult,
@@ -116,7 +124,7 @@ const OPERATIONAL_STATUSES: readonly string[] = ["active", "temporarily_closed",
 /**
  * The approved T028 health_services DATA-field set: `title` (official name,
  * ชื่อทางการ) is the save-time required string; every other data field is
- * optional; latitude/longitude carry the approved native inclusive ranges.
+ * optional; `coordinates` (พิกัด) took the place of latitude/longitude (#546).
  * T028 owns the collection and its taxonomy attachments — NOT the
  * `facility_services` relation: `offered_services` is T029's parent-side
  * selector, so its absence is the outstanding T029 prerequisite (a valid
@@ -131,20 +139,21 @@ const APPROVED_FACILITY_FIELDS: ReadonlyArray<{
 	type: string;
 	required?: boolean;
 	selectOptions?: readonly string[];
-	range?: { min: number; max: number };
 }> = [
 	{ slug: "title", type: "string", required: true },
 	{ slug: "facility_code", type: "string" },
 	{ slug: "display_name", type: "string" },
 	{ slug: "operational_status", type: "select", selectOptions: OPERATIONAL_STATUSES },
 	{ slug: "address", type: "text" },
-	{ slug: "latitude", type: "number", range: { min: -90, max: 90 } },
-	{ slug: "longitude", type: "number", range: { min: -180, max: 180 } },
+	{ slug: "coordinates", type: "string" },
 	{ slug: "opening_hours", type: "text" },
 	{ slug: "public_contact", type: "text" },
 	{ slug: "affiliation_text", type: "string" },
 	{ slug: "image", type: "image" },
 ];
+
+/** พิกัด as Google Maps copies it, with every decimal place (#546; #510 for Office Contact). */
+const COPIED_COORDINATES = "18.469100402345575, 100.18339753602258";
 
 /**
  * The T029-owned reciprocal selectors, with the binding each side must carry:
@@ -868,14 +877,6 @@ test.beforeAll(async () => {
 					);
 				}
 			}
-			if (approved.range !== undefined) {
-				const validation = field.validation;
-				if (validation?.min !== approved.range.min || validation?.max !== approved.range.max) {
-					facilityProblems.push(
-						`${approved.slug} must carry the approved native inclusive range ${approved.range.min}..${approved.range.max}`,
-					);
-				}
-			}
 		}
 		// No field outside the approved set: the T029-owned `offered_services`
 		// selector is tolerated here (its absence is T029's outstanding
@@ -1121,13 +1122,13 @@ test.afterAll(async () => {
 // Schema preconditions — the approved T028/T029 definitions, and nothing else
 // ---------------------------------------------------------------------------
 
-test("health_services schema precondition: approved native data-field definition with inclusive coordinate ranges and no extra fields", () => {
+test("health_services schema precondition: approved native data-field definition with พิกัด as one string field and no extra fields", () => {
 	gate(facilityReadiness);
 	// gate() skips when the collection is missing and throws when it is
 	// misconfigured; reaching here with outcome "ready" is the asserted T028
 	// precondition itself: required official-name title, the approved optional
-	// facility data fields with their select options and native inclusive
-	// latitude −90..90 / longitude −180..180 ranges, and nothing outside the
+	// facility data fields with their select options and พิกัด as one string
+	// field (#546: no latitude or longitude), and nothing outside the
 	// approved set — the T029-owned offered_services selector is tolerated
 	// whether or not T029 has declared/bound the relation yet (the relation
 	// precondition test owns that), and at most the tolerated conditional
@@ -1423,8 +1424,7 @@ test("valid control: optional facility fields save and read back, including affi
 		display_name: syntheticText("display-name"),
 		operational_status: "active",
 		address: syntheticText("address"),
-		latitude: 16.4321,
-		longitude: 102.8375,
+		coordinates: COPIED_COORDINATES,
 		opening_hours: syntheticText("opening-hours"),
 		public_contact: syntheticText("public-contact"),
 		affiliation_text: syntheticText("affiliation"),
@@ -1448,8 +1448,7 @@ test("valid control: optional facility fields save and read back, including affi
 	expect(data.display_name, "the supplied display name must read back").toBe(optional.display_name);
 	expect(data.operational_status, "the supplied operational status must read back").toBe("active");
 	expect(data.address, "the supplied address must read back").toBe(optional.address);
-	expect(data.latitude, "the supplied latitude must read back exactly").toBe(16.4321);
-	expect(data.longitude, "the supplied longitude must read back exactly").toBe(102.8375);
+	expect(data.coordinates, "the supplied พิกัด must read back exactly").toBe(COPIED_COORDINATES);
 	expect(data.opening_hours, "the supplied opening hours must read back").toBe(
 		optional.opening_hours,
 	);
@@ -1466,48 +1465,25 @@ test("valid control: optional facility fields save and read back, including affi
 	).toBe(upload.mediaId);
 });
 
-test("coordinates: valid numeric zero and inclusive boundaries save and read back; invalid types and out-of-range values are refused", async () => {
+test("coordinates: พิกัด keeps the text staff paste, every decimal place; a number or a boolean in its place is refused", async () => {
 	gate(facilityReadiness);
-	// Valid numeric zero is not a missing value, and the native ranges are
-	// inclusive: (0, 0), (90, 180) and (−90, −180) are all valid supplied
-	// coordinates that read back exactly.
-	const validCases: Array<{ label: string; latitude: number; longitude: number }> = [
-		{ label: "numeric zero", latitude: 0, longitude: 0 },
-		{ label: "inclusive upper boundaries", latitude: 90, longitude: 180 },
-		{ label: "inclusive lower boundaries", latitude: -90, longitude: -180 },
-	];
-	for (const coordinateCase of validCases) {
-		const created = await createSyntheticEntry(admin, HEALTH_SERVICE_COLLECTION, {
-			data: {
-				title: uniqueTitle(`facility-coordinates-${coordinateCase.label}`),
-				latitude: coordinateCase.latitude,
-				longitude: coordinateCase.longitude,
-			},
-		});
-		expect(
-			created.result.ok,
-			`${coordinateCase.label}: the valid supplied coordinates (lat ${coordinateCase.latitude}, lon ${coordinateCase.longitude}) must save`,
-		).toBe(true);
-		const read = await readEntry(admin, HEALTH_SERVICE_COLLECTION, created.entryId!);
-		expect(read.ok, `${coordinateCase.label}: the coordinate fixture must be readable`).toBe(true);
-		const data = dataOfItem(nativeItemOf(read));
-		expect(data.latitude, `${coordinateCase.label}: latitude must read back exactly`).toBe(
-			coordinateCase.latitude,
-		);
-		expect(data.longitude, `${coordinateCase.label}: longitude must read back exactly`).toBe(
-			coordinateCase.longitude,
-		);
-	}
+	// พิกัด is one string field (#546). Its form and range are checked when a page reads it
+	// (src/lib/map-link.ts coordinatesFrom, tests/node/coordinates.test.ts), so the native save
+	// keeps any text, and a stored value reads back exactly as pasted.
+	const created = await createSyntheticEntry(admin, HEALTH_SERVICE_COLLECTION, {
+		data: { title: uniqueTitle("facility-coordinates"), coordinates: COPIED_COORDINATES },
+	});
+	expect(created.result.ok, "พิกัด as Google Maps copies it must save").toBe(true);
+	const read = await readEntry(admin, HEALTH_SERVICE_COLLECTION, created.entryId!);
+	expect(read.ok, "the coordinate fixture must be readable").toBe(true);
+	expect(
+		dataOfItem(nativeItemOf(read)).coordinates,
+		"พิกัด must read back exactly, every decimal place",
+	).toBe(COPIED_COORDINATES);
 
-	// Supplied invalid values are refused: out-of-range numbers beyond the
-	// inclusive boundaries, and non-numeric types on a native number field.
 	const refusalCases: Array<{ label: string; data: Record<string, unknown> }> = [
-		{ label: "latitude above the inclusive maximum (90.0001)", data: { latitude: 90.0001 } },
-		{ label: "latitude below the inclusive minimum (−90.5)", data: { latitude: -90.5 } },
-		{ label: "longitude above the inclusive maximum (180.5)", data: { longitude: 180.5 } },
-		{ label: "longitude below the inclusive minimum (−180.5001)", data: { longitude: -180.5001 } },
-		{ label: "latitude supplied as a string", data: { latitude: "13.75" } },
-		{ label: "longitude supplied as a boolean", data: { longitude: true } },
+		{ label: "coordinates (string) supplied as a number", data: { coordinates: 18.4691 } },
+		{ label: "coordinates (string) supplied as a boolean", data: { coordinates: true } },
 	];
 	for (const fieldCase of refusalCases) {
 		const refusal = await createSyntheticEntry(admin, HEALTH_SERVICE_COLLECTION, {
@@ -1518,6 +1494,80 @@ test("coordinates: valid numeric zero and inclusive boundaries save and read bac
 			refusal.entryId,
 			`${fieldCase.label}: no entry id may be returned for a refused save`,
 		).toBeUndefined();
+	}
+});
+
+test("the Admin's editor asks for พิกัด, not ละติจูด or ลองจิจูด, and its Save stores a Health Service that holds พิกัด after a change to ที่อยู่", async ({
+	page,
+	context,
+}) => {
+	test.skip(
+		!(await devAdminSessionRequested()),
+		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the native Admin with the development Admin session`,
+	);
+	gate(facilityReadiness);
+	const created = await createSyntheticEntry(admin, HEALTH_SERVICE_COLLECTION, {
+		data: {
+			title: uniqueTitle("facility-admin-save"),
+			address: syntheticText("address-before"),
+			coordinates: COPIED_COORDINATES,
+		},
+	});
+	expect(created.result.ok, "the Health Service holding พิกัด must save").toBe(true);
+	const editor = `/_emdash/admin/content/${HEALTH_SERVICE_COLLECTION}/${created.entryId!}`;
+	const address = syntheticText("address-after");
+	await context.addCookies([{ name: "emdash-locale", value: "th", url: `${admin.baseUrl}/` }]);
+	await openDevAdminSession(context);
+	try {
+		await page.goto(editor);
+		await page.locator("#emdash-boot-loader").waitFor({ state: "detached", timeout: 20_000 });
+		await page.getByLabel("ที่อยู่", { exact: true }).fill(address);
+		const labels = {
+			coordinates: await page.getByLabel("พิกัด", { exact: true }).count(),
+			latitude: await page.getByLabel("ละติจูด", { exact: true }).count(),
+			longitude: await page.getByLabel("ลองจิจูด", { exact: true }).count(),
+		};
+		// The browser's constraint validation is what stopped the old form's Save.
+		const invalid = await page.locator("form :invalid").count();
+		// The Save's request leaves at once; the Admin's autosave waits 2 seconds after a change, so a
+		// shorter wait reads the button's request alone.
+		const saved = page
+			.waitForResponse(
+				(response) =>
+					response.request().method() === "PUT" &&
+					new URL(response.url()).pathname ===
+						`/_emdash/api/content/${HEALTH_SERVICE_COLLECTION}/${created.entryId!}`,
+				{ timeout: 1_500 },
+			)
+			.catch(() => undefined);
+		await page.getByRole("button", { name: "บันทึก", exact: true }).click();
+		const sent = (await saved)?.status();
+
+		const data = dataOfItem(
+			nativeItemOf(await readEntry(admin, HEALTH_SERVICE_COLLECTION, created.entryId!)),
+		);
+		await page.goto(editor);
+		await page.locator("#emdash-boot-loader").waitFor({ state: "detached", timeout: 20_000 });
+		const shown = await page
+			.getByLabel("พิกัด", { exact: true })
+			.inputValue({ timeout: 5_000 })
+			.catch(() => undefined);
+
+		expect({
+			labels,
+			invalid,
+			sent,
+			stored: { address: data.address, coordinates: data.coordinates },
+			shown,
+		}).toEqual({
+			labels: { coordinates: 1, latitude: 0, longitude: 0 },
+			invalid: 0,
+			sent: 200,
+			stored: { address, coordinates: COPIED_COORDINATES },
+			shown: COPIED_COORDINATES,
+		});
+	} finally {
+		expect(await closeDevAdminSession(context), "the native logout").toBe(200);
 	}
 });
 
@@ -1728,8 +1778,7 @@ test("facility physical address/coordinates are distinct from the coverage area 
 		data: {
 			title,
 			address: syntheticText("physical-address"),
-			latitude: 16.4321,
-			longitude: 102.8375,
+			coordinates: COPIED_COORDINATES,
 		},
 		taxonomies: { [AREA_TAXONOMY]: [(await village).slug] },
 	});
@@ -1744,8 +1793,7 @@ test("facility physical address/coordinates are distinct from the coverage area 
 	expect(data.address, "the physical address must read back").toBe(
 		syntheticText("physical-address"),
 	);
-	expect(data.latitude, "the physical latitude must read back exactly").toBe(16.4321);
-	expect(data.longitude, "the physical longitude must read back exactly").toBe(102.8375);
+	expect(data.coordinates, "the physical พิกัด must read back exactly").toBe(COPIED_COORDINATES);
 
 	// The coverage selection reads back as the assigned area term — a
 	// taxonomy assignment alongside, never instead of, the physical fields.

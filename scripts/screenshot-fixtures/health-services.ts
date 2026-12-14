@@ -23,7 +23,7 @@ const HEALTH_SERVICES = [
 		address: "123 หมู่ 1 ตำบลบ้านกลาง อำเภอสอง จังหวัดแพร่ 54120",
 		hours: "ผู้ป่วยนอก จันทร์–ศุกร์ 08.00–16.00 น.\nห้องฉุกเฉิน ทุกวัน 24 ชั่วโมง",
 		contact: "โทร 054 000 100\nห้องฉุกเฉิน โทร 1669",
-		coordinates: [18.4719, 100.1953],
+		coordinates: "18.4719, 100.1953",
 		offers: [0, 1, 2],
 	},
 	{
@@ -38,7 +38,7 @@ const HEALTH_SERVICES = [
 		address: "45 หมู่ 3 ตำบลบ้านกลาง อำเภอสอง จังหวัดแพร่ 54120",
 		hours: "จันทร์–ศุกร์ 08.30–16.30 น.",
 		contact: "โทร 054 000 200",
-		coordinates: [18.4602, 100.1801],
+		coordinates: "18.4602, 100.1801",
 		offers: [1, 0],
 	},
 	{
@@ -53,7 +53,7 @@ const HEALTH_SERVICES = [
 		address: "7 หมู่ 5 ตำบลห้วยหม้าย อำเภอสอง จังหวัดแพร่ 54120",
 		hours: "จันทร์–ศุกร์ 08.30–16.30 น.",
 		contact: "โทร 054 000 300",
-		coordinates: [18.5011, 100.2207],
+		coordinates: "18.5011, 100.2207",
 		offers: [],
 	},
 	{
@@ -101,9 +101,7 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 				...(healthService.address ? { address: healthService.address } : {}),
 				...(healthService.hours ? { opening_hours: healthService.hours } : {}),
 				...(healthService.contact ? { public_contact: healthService.contact } : {}),
-				...(healthService.coordinates
-					? { latitude: healthService.coordinates[0], longitude: healthService.coordinates[1] }
-					: {}),
+				...(healthService.coordinates ? { coordinates: healthService.coordinates } : {}),
 			},
 			taxonomies: {
 				facility_type: [await term("facility_type", healthService.type)],

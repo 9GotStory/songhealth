@@ -12,6 +12,8 @@
 //   reproduces the same results.
 // - "เปิดแผนที่" is a Google Maps URL built from the coordinates (Maps URLs: the search action with
 //   `api=1` and `query=lat%2Clng`, no API key), left out when the coordinates are missing.
+// - The coordinates come from พิกัด, one text value as Google Maps copies it; the old latitude and
+//   longitude fields are never read (#546; Product Owner, 2026-12-14: no fallback).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -25,6 +27,7 @@ import {
 	healthServicePath,
 	parseDirectoryFilters,
 	shownName,
+	withCoordinates,
 } from "../../src/lib/health-service-directory.ts";
 import { mapHref } from "../../src/lib/map-link.ts";
 
@@ -214,5 +217,37 @@ describe("mapHref", () => {
 
 	it("accepts the equator and the prime meridian", () => {
 		assert.equal(mapHref(0, 0), "https://www.google.com/maps/search/?api=1&query=0%2C0");
+	});
+});
+
+describe("a Health Service's coordinates from พิกัด (#546)", () => {
+	// The forms พิกัด takes and refuses are tests/node/coordinates.test.ts', shared with Office
+	// Contact.
+	it("gives the map link the coordinates of a valid พิกัด, the same address as before", () => {
+		const { latitude, longitude } = withCoordinates({ coordinates: "18.4719, 100.1953" });
+		assert.equal(
+			mapHref(latitude, longitude),
+			"https://www.google.com/maps/search/?api=1&query=18.4719%2C100.1953",
+		);
+	});
+
+	it("keeps every other field when พิกัด is invalid", () => {
+		const data = {
+			title: "โรงพยาบาลส่งเสริมสุขภาพตำบลบ้านกลาง",
+			display_name: "รพ.สต.บ้านกลาง",
+			address: "45 หมู่ 3",
+			coordinates: "18.4602 100.1801",
+		};
+		assert.deepEqual(withCoordinates(data), data);
+	});
+
+	it("no longer reads the old latitude and longitude fields, valid or not", () => {
+		assert.deepEqual(withCoordinates({ title: "ก", latitude: 18.4602, longitude: 100.1801 }), {
+			title: "ก",
+		});
+		assert.deepEqual(
+			withCoordinates({ coordinates: "18.5, 100.2", latitude: 18.4602, longitude: 100.1801 }),
+			{ coordinates: "18.5, 100.2", latitude: 18.5, longitude: 100.2 },
+		);
 	});
 });

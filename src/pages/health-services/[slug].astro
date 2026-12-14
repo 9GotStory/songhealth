@@ -7,7 +7,7 @@
 // pill, and its operational status in an accent-warm pill only when it is temporarily closed or
 // inactive; its shown name as the H1, and its official name under it when the display name
 // differs. One white card over the field's lower edge holds first its location (the address with
-// the "เปิดแผนที่" link built from the coordinates and named with the Health Service, the opening
+// the "เปิดแผนที่" link built from its พิกัด (#546) and named with the Health Service, the opening
 // hours, the public contact), then a rule and its details (facility code, `01` §6; type;
 // affiliation; operational status in text; Areas linking to the filtered directory), each row only
 // when set; the rule only between the two, and no card without either
@@ -44,6 +44,7 @@ import {
 	healthServicePath,
 	isOutOfService,
 	shownName,
+	withCoordinates,
 } from "../../lib/health-service-directory";
 import type { HealthServiceData } from "../../lib/health-services";
 import { mapHref } from "../../lib/map-link";
@@ -62,7 +63,7 @@ const { entry, isPreview, error } = await getEmDashEntry<
 if (error) throw error;
 if (!entry) return Astro.rewrite("/404");
 
-const healthService = entry.data;
+const healthService = withCoordinates(entry.data);
 const name = shownName(healthService);
 const status = healthService.operational_status;
 const typeLabels = termsOf(healthService, "facility_type").map((type) => type.label);

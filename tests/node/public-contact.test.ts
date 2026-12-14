@@ -96,66 +96,8 @@ describe("Office Contact from the plugin settings", () => {
 });
 
 describe("Office Contact's coordinates from พิกัด", () => {
-	/** The coordinates Office Contact reads from a stored พิกัด. */
-	const read = (coordinates: unknown) => {
-		const { latitude, longitude } = officeContactFrom({ coordinates });
-		return { latitude, longitude };
-	};
-
-	it("reads the coordinates Google Maps copies, with any number of decimal places and spaces around each number", () => {
-		for (const [stored, latitude, longitude] of [
-			["18.469100402345575, 100.18339753602258", 18.469100402345575, 100.18339753602258],
-			["18.4686,100.1834", 18.4686, 100.1834],
-			[" -18.5 , -100.25 ", -18.5, -100.25],
-			["18, 100", 18, 100],
-		] as const) {
-			assert.deepEqual(read(stored), { latitude, longitude }, JSON.stringify(stored));
-		}
-	});
-
-	it("accepts both range edges on each side: latitude ±90 and longitude ±180", () => {
-		for (const [stored, latitude, longitude] of [
-			["90, 180", 90, 180],
-			["-90, -180", -90, -180],
-			["90.0, -180.0", 90, -180],
-			["-90,180", -90, 180],
-		] as const) {
-			assert.deepEqual(read(stored), { latitude, longitude }, stored);
-		}
-	});
-
-	it("leaves both coordinates out for anything else: empty, one number, three numbers, out of range, degrees-minutes-seconds, a space-only separator or text that is not a number", () => {
-		for (const stored of [
-			undefined,
-			null,
-			"",
-			"   ",
-			"18.4686",
-			"18.4686,",
-			", 100.1834",
-			"18.4686, 100.1834, 5",
-			"18,4686, 100,1834",
-			"90.0001, 100.1834",
-			"-90.0001, 100.1834",
-			"18.4686, 180.0001",
-			"18.4686, -180.0001",
-			`18°28'08.8"N 100°11'00.2"E`,
-			"18.4686 100.1834",
-			"18.4686; 100.1834",
-			"ละติจูด, ลองจิจูด",
-			"18.4686, abc",
-			"1e1, 100",
-			"18.4686, 100.1834 ตำบลบ้านกลาง",
-			18.4686,
-			[18.4686, 100.1834],
-		]) {
-			assert.deepEqual(
-				officeContactFrom({ coordinates: stored }),
-				{},
-				`${JSON.stringify(stored)} leaves out both coordinates`,
-			);
-		}
-	});
+	// The forms พิกัด takes and refuses are tests/node/coordinates.test.ts', shared with Health
+	// Services (#546).
 
 	it("keeps every other value when the coordinates are invalid", () => {
 		assert.deepEqual(

@@ -1,6 +1,6 @@
-// The model-update step (#53, #60, #61, #65, #122, #169, #175, #248): brings an existing database
-// to the content model of seed/seed.json through EmDash's native schema, taxonomy and menu APIs,
-// and tells whether it is there.
+// The model-update step (#53, #60, #61, #65, #122, #169, #175, #248, #546): brings an existing
+// database to the content model of seed/seed.json through EmDash's native schema, taxonomy and menu
+// APIs, and tells whether it is there.
 //
 //   node scripts/model-update.mjs --origin <origin> [--check] < <Administrator PAT file>
 //
@@ -18,7 +18,8 @@
 // /_emdash/api/schema/block-types and
 // /_emdash/api/schema/block-types/{slug} (src/astro/routes/api/schema/block-types/), GET, POST and
 // PUT /_emdash/api/schema/collections, /_emdash/api/schema/collections/{slug}/fields and their
-// items (src/astro/routes/api/schema/collections/), GET /_emdash/api/taxonomies, DELETE
+// items, DELETE …/fields/{field} (src/astro/routes/api/schema/collections/), GET
+// /_emdash/api/taxonomies, DELETE
 // /_emdash/api/taxonomies/{name} (src/astro/routes/api/taxonomies/[name].ts), GET and POST
 // /_emdash/api/taxonomies/{name}/terms (src/astro/routes/api/taxonomies/), and GET and POST
 // /_emdash/api/menus (src/astro/routes/api/menus/index.ts).
@@ -321,6 +322,17 @@ function newCollection({
 const CORE_TAXONOMIES = ["category", "tag"];
 
 /**
+ * The fields a later model retired, each deleted while the database has it and the seed does not
+ * declare it: a Health Service's latitude and longitude, whose number inputs refused every decimal
+ * in the Admin and which พิกัด replaced (#546; Product Owner, 2026-12-14: no migration, the
+ * Recovery Set taken before the step keeps their values). No other field is deleted.
+ */
+const RETIRED_FIELDS = [
+	{ collection: "health_services", slug: "latitude" },
+	{ collection: "health_services", slug: "longitude" },
+];
+
+/**
  * Plan the updates that bring the live content model to the seed's.
  *
  * Block types come first, as `planBlockTypes` plans them, because a blocks field may only name
@@ -343,7 +355,9 @@ const CORE_TAXONOMIES = ["category", "tag"];
  * created a collection still gives it them.
  *
  * The seed's fields that a collection lacks, such as Personnel's Leadership order, are created as
- * the seed declares them. A field the database has beyond the seed is kept. A blocks field whose
+ * the seed declares them. A field the database has beyond the seed is kept, unless it is one of
+ * `RETIRED_FIELDS`, which is deleted through EmDash's native field delete with its column and the
+ * values stored in it (emdash 1.1.0 src/schema/registry.ts deleteField). A blocks field whose
  * allowed types or item limits differ from what the seed states gets the seed's: EmDash completes
  * that validation when it stores it (normalizeBlocksFieldValidation), and the Admin's block picker
  * offers the types in their order (@emdash-cms/admin 1.1.0 dist/index.js BlocksField). A choice
@@ -382,6 +396,7 @@ const CORE_TAXONOMIES = ["category", "tag"];
  *   fieldUpdates: FieldUpdate[],
  *   terms: TermCreate[],
  *   menus: MenuCreate[],
+ *   fieldDeletions: { collection: string, slug: string }[],
  *   taxonomyDeletions: string[],
  *   problems: string[],
  * }}
@@ -494,6 +509,13 @@ export function planModelUpdate(seed, live) {
 	const menus = (seed.menus ?? [])
 		.filter(({ name }) => !menuNames.has(name))
 		.map(({ name, label }) => ({ name, label }));
+	const fieldDeletions = RETIRED_FIELDS.filter(
+		({ collection, slug }) =>
+			current.get(collection)?.fields.some((field) => field.slug === slug) &&
+			!seed.collections
+				.find((wanted) => wanted.slug === collection)
+				?.fields?.some((field) => field.slug === slug),
+	);
 	const declared = new Set((seed.taxonomies ?? []).map(({ name }) => name));
 	const taxonomyDeletions = CORE_TAXONOMIES.filter(
 		(name) => taxonomies.has(name) && !declared.has(name),
@@ -507,6 +529,7 @@ export function planModelUpdate(seed, live) {
 		fieldUpdates,
 		terms,
 		menus,
+		fieldDeletions,
 		taxonomyDeletions,
 		problems,
 	};
@@ -523,8 +546,9 @@ function describe(settings) {
  * The requests that apply a plan, in the order EmDash needs: the block types before the blocks
  * field that names them, a collection before its fields, and its settings after them, since its
  * title and date fields must name fields it has. Block-type updates go first, so EmDash's refusal
- * of a breaking one stops the step before anything else changes. Taxonomy deletions go last, so a
- * refusal of any other change stops the step before it deletes anything.
+ * of a breaking one stops the step before anything else changes. Deletions go last, the retired
+ * fields and then the taxonomies, so a refusal of any other change stops the step before it
+ * deletes anything.
  *
  * @param {ReturnType<typeof planModelUpdate>} plan
  * @returns {NativeRequest[]}
@@ -581,6 +605,11 @@ export function planRequests(plan) {
 			method: "POST",
 			path: "/_emdash/api/menus",
 			body: { name, label },
+		})),
+		...plan.fieldDeletions.map(({ collection: slug, slug: field }) => ({
+			change: `${slug}: field ${field}: delete, with its stored values`,
+			method: "DELETE",
+			path: `${collection(slug)}/fields/${encodeURIComponent(field)}`,
 		})),
 		...plan.taxonomyDeletions.map((name) => ({
 			change: `taxonomy ${name}: delete, with its terms`,
