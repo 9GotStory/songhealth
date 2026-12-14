@@ -117,8 +117,7 @@ function syntheticContact(): {
 			telephone: "054 591 234",
 			email: `contact-${marker}@example.invalid`,
 			opening_hours: `จันทร์–ศุกร์ 08:30–16:30 น. ${marker}\nเว้นวันหยุดราชการ`,
-			latitude: 18.4686,
-			longitude: 100.1834,
+			coordinates: "18.4686, 100.1834",
 			line_url: `https://lin.ee/${marker}`,
 		},
 		social: { facebook: `songhealth.${marker}`, youtube: `@songhealth${marker}` },
@@ -388,10 +387,10 @@ test("each row of the card has a 44 px surface-soft tile with its 20 px icon in 
 test("an empty value leaves its line out, and /contact still answers with no Office Contact set", async ({
 	page,
 }) => {
-	// Only a telephone number that is not one number, and a latitude without its longitude.
+	// Only a telephone number that is not one number, and a พิกัด with one number alone.
 	await withOfficeContact(
 		admin,
-		{ telephone: "054 591 234 ต่อ 12", latitude: 18.4686 },
+		{ telephone: "054 591 234 ต่อ 12", coordinates: "18.4686" },
 		{},
 		async () => {
 			await page.goto("/contact");
@@ -413,12 +412,42 @@ test("an empty value leaves its line out, and /contact still answers with no Off
 	});
 });
 
+test("an invalid พิกัด leaves out only เปิดแผนที่: the address and every other row stay as they are", async ({
+	page,
+}) => {
+	// #510: out of range, degrees-minutes-seconds and a space-only separator, each beside a full
+	// Office Contact.
+	const { values, social } = syntheticContact();
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (const coordinates of [
+		"90.0001, 100.1834",
+		`18°28'08.8"N 100°11'00.2"E`,
+		"18.4686 100.1834",
+	]) {
+		await withOfficeContact(admin, { ...values, coordinates }, social, async () => {
+			await page.goto("/contact");
+			seen[coordinates] = {
+				terms: await contactParts(page).card.getByRole("term").allTextContents(),
+				address: (await detailOf(page, "ที่ตั้ง").innerText()).trim(),
+				map: await page.getByRole("link", { name: /เปิดแผนที่/ }).count(),
+			};
+		});
+		expected[coordinates] = {
+			terms: ["ที่ตั้ง", "โทรศัพท์", "อีเมล", "เวลาทำการ"],
+			address: values.address,
+			map: 0,
+		};
+	}
+	expect(seen, "each invalid พิกัด").toEqual(expected);
+});
+
 test("each row shows only while its detail is set, in the card's order; a telephone number that is not one number is plain text at H3 size, semibold, in text-primary and not underlined, and an email that is not one address plain text", async ({
 	page,
 }) => {
 	const { values } = syntheticContact();
 	const cases: Array<[string, OfficeContactValues, string[]]> = [
-		["the coordinates alone", { latitude: 18.4686, longitude: 100.1834 }, ["ที่ตั้ง"]],
+		["the coordinates alone", { coordinates: "18.4686, 100.1834" }, ["ที่ตั้ง"]],
 		[
 			"the telephone and the opening hours",
 			{ telephone: values.telephone, opening_hours: values.opening_hours },

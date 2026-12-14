@@ -60,8 +60,7 @@ const OFFICE_CONTACT_KEYS = [
 	"telephone",
 	"email",
 	"opening_hours",
-	"latitude",
-	"longitude",
+	"coordinates",
 	"line_url",
 ];
 
