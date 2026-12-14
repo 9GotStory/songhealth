@@ -308,9 +308,13 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:1.0.1@sha256:21476df28b1d760767669dc9840824d37af70b6f202a82ee44d2df0f04005905`,
-  Release 1.0.1, built from `0f02bbf` on `main` and tagged `v1.0.1` (#470; its record and archive:
-  §7.7), for #470's update and rollback on the Production host (§7.12). Before it, Release 1.0.0,
+- Application: `localhost/songhealth-app:1.1.0@sha256:12177fcc8a900b0de46815f07ad5416283f35285a957399697ef88262394abbf`,
+  Release 1.1.0, the first that carries Feature 018's Feedback page, built from `e5e1a7b` on
+  `main` and tagged `v1.1.0` (#516; its record and archive: §7.7), for #516's update on the
+  Production host (§7.12). Before it, Release 1.0.1,
+  `localhost/songhealth-app:1.0.1@sha256:21476df28b1d760767669dc9840824d37af70b6f202a82ee44d2df0f04005905`,
+  built from `0f02bbf` on `main` and tagged `v1.0.1` (#470), for #470's update and rollback on the
+  Production host (§7.12). Before that, Release 1.0.0,
   `localhost/songhealth-app:1.0.0@sha256:6522bfdd1428b425f0fa3d033777381579c10a1c1e96b34b82523651fd4b7f5a`,
   the first production Release, built from `49823ba` on `main` and tagged `v1.0.0` (#465), was
   pinned. The rehearsal's release candidates came earlier: 1.0.0-rc.3,
@@ -324,7 +328,7 @@ Every production image is pinned by explicit version **and** immutable digest:
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
 - The application image's build base is itself digest-pinned inside the Containerfile
-  (official Node 26.13.0 image since #101), on which the release candidates, 1.0.0 and 1.0.1 were built; Feature
+  (official Node 26.13.0 image since #101), on which the release candidates, 1.0.0, 1.0.1 and 1.1.0 were built; Feature
   001's 0.0.1 was built on Node 24.21.0.
 
 Podman resolves the digest against local image storage, so any other or rebuilt image fails
@@ -1072,7 +1076,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.0.1` for the next one, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.1.0` for the next one, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
@@ -1784,6 +1788,20 @@ rehearsal machine before, with the T016 harness passing there on `0f02bbf`, 1.0.
 step with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, the application left active: it ran without the
 machine's test CA that "The update" names, and its rollback ended the update well.
 
+**1.1.0 on both machines** (#516, 2026-12-13), the first Release that carries Feature 018. Step 6
+below ran first on each, by the Operator: on the rehearsal machine with a connection string that
+cannot be reached, so that a Feedback sent there raised the watch's alert (§7.11). The update of
+1.1.0 over 1.0.1 then ended "done" on each, with the startup gate passed, 0 migrations and the site
+at 200. On the Production host it took 35.3 s from the stop to readiness, and 55.4 s from the set's
+step to the stop. Each `yes` there followed the Product Owner's approval of the plan it showed. The
+T016 harness passed on the rehearsal machine between the two (exit 0, 42 stage verdicts PASS) on a
+`git archive` of `e5e1a7b`, 1.1.0's build commit. Its "tested tree" line therefore reads "unknown",
+and the tree was compared with that commit file by file instead. `stack-check --public` then passed
+its 28 checks. The first two real Feedbacks failed at sign-in (`EAUTH`): the connection string's
+user named the domain twice. Each time the secret and its two lines were removed, step 6 ran again
+and the application was restarted (§7.1); the third was sent (#516 comments 7682318234 and
+7682373348).
+
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
 neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
@@ -1854,9 +1872,9 @@ and `watch-journal`). Announce the window first.
    `<deploymentConfigCommit>` is the record's
    (`grep deploymentConfigCommit ~/releases/<version>/record.json`). The first clone prints git's
    hint on the default branch's name, which the detached checkout makes moot.
-5. Once, before the update to the first Release that carries Feature 018: the Feedback form's
+6. Once, before the update to the first Release that carries Feature 018: the Feedback form's
    secret and addresses, which its unit does not start without (§4.3, §4.4). The Operator runs, as
-   root, the script from the checkout step 4 moved, and types the three values it asks for:
+   root, the script from the checkout step 5 moved, and types the three values it asks for:
 
    ```bash
    sudo bash /home/<account>/songhealth-deployment/scripts/host/feedback-setup.sh --account <account>
@@ -1864,7 +1882,12 @@ and `watch-journal`). Announce the window first.
 
    It writes the recovery copy's entry 5 first (`runtime-secret-recovery.md` §3), and says so when
    they are already in place. Without them, the update's start fails, and the way back is the
-   rollback below.
+   rollback below. A user that is an email address is typed whole, its `@` as it is or as `%40`,
+   with nothing after it but `:` and the password: `<address>%40<domain>` names the domain twice,
+   and the provider refuses the sign-in (#516 comment 7682318234). The script replaces nothing:
+   for a value entered wrongly, the secret `songhealth-feedback-smtp-url` and the two
+   `FEEDBACK_MAIL_` lines of `songhealth-app.env` are removed, the script runs again and the
+   application is restarted (§7.1), as #516 did.
 
 **The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
 `~/.local/bin/node`, §4.7 step 2):
@@ -1925,7 +1948,7 @@ nothing changed.
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
    file is root's: a change to it is named in the plan, and the Operator installs it as root
-   (§4.7 step 1). Untried: 1.0.0-rc.2, rc.3 and 1.0.1 change no site file (#463, #470), and
+   (§4.7 step 1). Untried: 1.0.0-rc.2, rc.3, 1.0.1 and 1.1.0 change no site file (#463, #470, #516), and
    no ticket yet tries it.
 7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
@@ -2015,7 +2038,7 @@ The rollback records its start as `started` once the `yes` is typed, before anyt
 current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
 again, alone or with data. An update is refused until a rollback ends well. The rollback removes
 no image: the next update removes the older one. A unit that the later Release added and the
-earlier one lacks stays installed. Untried: rc.2, rc.3 and 1.0.1 add no unit (#463, #470), and no ticket
+earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1 and 1.1.0 add no unit (#463, #470, #516), and no ticket
 yet tries it.
 
 **When a start fails**, the way back is the rollback. A start that fails part-way can leave the
@@ -2300,9 +2323,9 @@ is a self-run record with one deviation (the Android passkey), which the Product
 rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064962), which wrote no
 T028 evidence.
 
-**What Feature 016 built** (spec #450). Release 1.0.1 runs on the Production host (§4.7, #466;
-updated from 1.0.0 by #470),
-and since the go-live of 2026-12-05 it serves the imported content to the public under the site's
+**What Feature 016 built** (spec #450). The Production host runs the Release that §4.5 names (§4.7):
+1.0.0 from #466, 1.0.1 from #470, 1.1.0, Feature 018's, from #516 (§7.12). Since the go-live of
+2026-12-05 it serves the imported content to the public under the site's
 name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
 night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
 alert command (§7.11, #468), and updates and rollbacks follow §7.12, which #470 ran on the Production host. The deployed-stack check
