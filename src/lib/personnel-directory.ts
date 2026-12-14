@@ -19,7 +19,7 @@ export interface DirectoryData {
 	leadership_order?: number | null;
 }
 
-/** Personnel in one organizational unit, by name. */
+/** Personnel in one organizational unit, its leaders first, then by name. */
 export interface UnitGroup<E> {
 	/** The unit's name, or undefined for the Personnel whose unit is not set. */
 	unit: string | undefined;
@@ -53,13 +53,24 @@ export function shownName(data: Pick<DirectoryData, "title" | "prefix">): string
 	return `${data.prefix?.trim() ?? ""}${data.title}`;
 }
 
+/** Leaders first, by Leadership order with ties by name, then everyone else by name. */
+function compareLeadersFirst<E extends { id: string; data: DirectoryData }>(a: E, b: E): number {
+	const [orderA, orderB] = [orderOf(a.data), orderOf(b.data)];
+	if (orderA !== orderB) {
+		if (orderA === undefined) return 1;
+		if (orderB === undefined) return -1;
+		return orderA - orderB;
+	}
+	return compareNames(a, b);
+}
+
 /** The Leadership: the visible Personnel with a Leadership order, ascending, ties by name. */
 export function leadership<E extends { id: string; data: DirectoryData }>(
 	entries: readonly E[],
 ): E[] {
 	return entries
 		.filter((entry) => isVisible(entry.data) && orderOf(entry.data) !== undefined)
-		.toSorted((a, b) => orderOf(a.data)! - orderOf(b.data)! || compareNames(a, b));
+		.toSorted(compareLeadersFirst);
 }
 
 /**
@@ -73,9 +84,12 @@ export function homepageLeadership<E extends { id: string; data: DirectoryData }
 }
 
 /**
- * The visible Personnel by organizational unit, the units in Thai order and each unit's people by
- * name. A unit is matched with the spaces around it trimmed. The Personnel without a unit come
- * last.
+ * The visible Personnel by organizational unit. A unit is matched with the spaces around it
+ * trimmed. The units holding a leader come first, by the lowest Leadership order among their
+ * people, ties by the unit's name in Thai order; the other units follow in Thai order (#511, which
+ * replaces spec #51's Thai order for the units holding Leadership). The Personnel without a unit
+ * come last, a leader among them too. Inside each, the leaders come first in Leadership order,
+ * then everyone else by name.
  */
 export function personnelByUnit<E extends { id: string; data: DirectoryData }>(
 	entries: readonly E[],
@@ -85,7 +99,16 @@ export function personnelByUnit<E extends { id: string; data: DirectoryData }>(
 		const unit = entry.data.organizational_unit?.trim() || undefined;
 		byUnit.set(unit, [...(byUnit.get(unit) ?? []), entry]);
 	}
-	return [...byUnit]
-		.toSorted(([a], [b]) => (a === undefined ? 1 : b === undefined ? -1 : THAI.compare(a, b)))
-		.map(([unit, people]) => ({ unit, people: people.toSorted(compareNames) }));
+	const groups = [...byUnit].map(([unit, people]) => {
+		const sorted = people.toSorted(compareLeadersFirst);
+		return { unit, people: sorted, lowest: orderOf(sorted[0]!.data) ?? Infinity };
+	});
+	return groups
+		.toSorted((a, b) => {
+			// Each unit is one group, so at most one of the two is the group without a unit.
+			if (a.unit === undefined) return 1;
+			if (b.unit === undefined) return -1;
+			return a.lowest - b.lowest || THAI.compare(a.unit, b.unit);
+		})
+		.map(({ unit, people }) => ({ unit, people }));
 }
