@@ -152,6 +152,13 @@ const APPROVED_FACILITY_FIELDS: ReadonlyArray<{
 	{ slug: "image", type: "image" },
 ];
 
+/**
+ * An editor field's label: the Admin's label component adds "(optional)" to an optional field's
+ * (@cloudflare/kumo 2.6.0 dist/chunks/label-himqjkdhh0hgfdsa.js; seen on the development runtime
+ * as "พิกัด(optional)", #546 comment 7694972798).
+ */
+const fieldLabel = (label: string) => new RegExp(`^${label}(\\(optional\\))?$`);
+
 /** พิกัด as Google Maps copies it, with every decimal place (#546; #510 for Office Contact). */
 const COPIED_COORDINATES = "18.469100402345575, 100.18339753602258";
 
@@ -1523,9 +1530,9 @@ test("the Admin's editor asks for พิกัด, not ละติจูด or 
 		await page.locator("#emdash-boot-loader").waitFor({ state: "detached", timeout: 20_000 });
 		await page.getByLabel("ที่อยู่", { exact: true }).fill(address);
 		const labels = {
-			coordinates: await page.getByLabel("พิกัด", { exact: true }).count(),
-			latitude: await page.getByLabel("ละติจูด", { exact: true }).count(),
-			longitude: await page.getByLabel("ลองจิจูด", { exact: true }).count(),
+			coordinates: await page.getByLabel(fieldLabel("พิกัด")).count(),
+			latitude: await page.getByLabel(fieldLabel("ละติจูด")).count(),
+			longitude: await page.getByLabel(fieldLabel("ลองจิจูด")).count(),
 		};
 		// The browser's constraint validation is what stopped the old form's Save.
 		const invalid = await page.locator("form :invalid").count();
@@ -1549,7 +1556,7 @@ test("the Admin's editor asks for พิกัด, not ละติจูด or 
 		await page.goto(editor);
 		await page.locator("#emdash-boot-loader").waitFor({ state: "detached", timeout: 20_000 });
 		const shown = await page
-			.getByLabel("พิกัด", { exact: true })
+			.getByLabel(fieldLabel("พิกัด"))
 			.inputValue({ timeout: 5_000 })
 			.catch(() => undefined);
 
