@@ -948,8 +948,9 @@ this document names:
     Requirement card shares (§9.11), with the 20 px `users-round` in `brand-primary`, decorative, and 12 px beside it the unit's name as an H2 at H3 size in
     `text-primary`, the two centred on each other; a 1 px `border-default` rule lies 16 px under
     them.
-  - **Its people,** 20 px under the rule, by name, one to a row below `sm`, two from `sm` and three
-    from `lg`, 24 px across and 20 px down, each a compact row that links nowhere: the picture in
+  - **Its people,** 20 px under the rule, its leaders first in Leadership order and then by name,
+    one to a row below `sm`, two from `sm` and three from `lg`, 24 px across and 20 px down, each
+    a compact row that links nowhere: the picture in
     its ringed circle (`PersonPicture`, §8.5) at 52 px, 60 px from `sm`, with a 2 px gap and the
     2 px `border-default` ring; beside it, 14 px away, from its top, the shown name as an H3 at
     body size, semibold, in `text-primary`, the position at label size, regular, in
