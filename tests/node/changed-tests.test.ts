@@ -56,6 +56,40 @@ describe("testSpans", () => {
 			{ line: 16, end: 16 },
 		]);
 	});
+
+	it("leaves out a test.skip( that skips at run time, inside a helper: its first argument is a condition, not a title (#546 retro)", () => {
+		const spec = [
+			"function gate(missing: boolean): void {", // 1
+			"	test.skip(", // 2
+			"		missing,", // 3
+			'		"the prerequisite is outstanding",', // 4
+			"	);", // 5
+			'	test.skip(missing, "outstanding");', // 6
+			"}", // 7
+			"", // 8
+			'test("a case", async () => {', // 9
+			"	gate(false);", // 10
+			"});", // 11
+			"", // 12
+			"test(", // 13
+			'	"a case whose title wraps",', // 14
+			"	async () => {", // 15
+			"		gate(false);", // 16
+			"	},", // 17
+			");", // 18
+			"", // 19
+			'test.describe("a group", () => {', // 20
+			'	test("a case in the group", async () => {', // 21
+			"		gate(false);", // 22
+			"	});", // 23
+			"});", // 24
+		].join("\n");
+		assert.deepEqual(testSpans(spec), [
+			{ line: 9, end: 11 },
+			{ line: 13, end: 18 },
+			{ line: 21, end: 23 },
+		]);
+	});
 });
 
 describe("changedTests", () => {
