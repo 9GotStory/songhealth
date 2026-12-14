@@ -508,6 +508,18 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   while the autosave still sent its `PUT` 2 seconds after the change (#546 comment 7694136543). A
   Health Service's coordinates are therefore one `string` field, พิกัด, parsed when read
   (`./src/lib/map-link.ts` `coordinatesFrom`).
+- The content editor's label adds "(optional)" to each field that is not `required`, with no space:
+  พิกัด's accessible name is "พิกัด(optional)" (`@cloudflare/kumo` 2.6.0
+  `@cloudflare/kumo/dist/chunks/label-himqjkdhh0hgfdsa.js` line 33; #546 comment 7694972798). A test finds such a
+  field by `getByLabel(/^พิกัด(\(optional\))?$/)` (`./tests/browser/cms-facilities.spec.ts`
+  `fieldLabel`); `getByLabel("พิกัด", { exact: true })` finds none. A plugin's settings form has no
+  such suffix (`./tests/browser/cms-office-contact.spec.ts`).
+- The editor's publish button opens a confirmation before it sends anything
+  (`@emdash-cms/admin/dist/index.js` `PublishActions`): an entry with a draft shows "Publish
+  changes" and the dialog "Publish changes?" ("Visitors will see these changes immediately."); one
+  without shows "Publish now" and "Publish now?". The dialog's own button of the same name
+  publishes: on the development runtime it sent the draft's `PUT …/content/{collection}/{id}`, then
+  `POST …/publish`, both 200 (#546 retro; the four demo Health Services' พิกัด).
 
 ## Admin sidebar
 

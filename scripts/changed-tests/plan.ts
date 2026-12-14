@@ -34,20 +34,27 @@ export function hunksOf(diff: string): Hunk[] {
 
 /**
  * Each case of a spec file: from its `test(` line (`test.skip(` and the like too, not
- * `test.describe(` or a hook) to the `});` at that line's indent, both 1-based.
+ * `test.describe(` or a hook) to the `});` (or a wrapped call's `);`) at that line's indent, both
+ * 1-based. A case's first argument is its title, on that line or the next: a `test.skip(` whose
+ * first argument is a condition skips at run time, inside a helper, and is no case (#546 retro).
  */
 export function testSpans(text: string): { line: number; end: number }[] {
 	const lines = text.split("\n");
 	const spans: { line: number; end: number }[] = [];
+	const TITLE = /^\s*["'`]/;
 	lines.forEach((line, index) => {
-		const opening = /^(\s*)test(?:\.(?:only|skip|fixme|fail))?\(/.exec(line);
+		const opening = /^(\s*)test(?:\.(?:only|skip|fixme|fail))?\((.*)$/.exec(line);
 		if (opening === null) return;
+		const rest = opening[2]!;
+		if (!(TITLE.test(rest) || (rest.trim() === "" && TITLE.test(lines[index + 1] ?? "")))) return;
 		const indent = opening[1]!;
 		if (/\}\);?\s*$/.test(line) && !line.trimEnd().endsWith("{")) {
 			spans.push({ line: index + 1, end: index + 1 });
 			return;
 		}
-		const close = lines.findIndex((later, at) => at > index && later === `${indent}});`);
+		const close = lines.findIndex(
+			(later, at) => at > index && (later === `${indent}});` || later === `${indent});`),
+		);
 		spans.push({ line: index + 1, end: close === -1 ? lines.length : close + 1 });
 	});
 	return spans;
