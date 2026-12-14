@@ -236,7 +236,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   test's own off the first page, as #313's left `testFirstPageByCount`'s).
 - A test of a precedence rule, such as the longest listed word first or the newest entry first,
   gives its input in an order the rule must overturn, so the test fails without the rule (#145
-  retro: a list already sorted longest first passed with the sort removed).
+  retro: a list already sorted longest first passed with the sort removed). A page that reads
+  through EmDash without `orderBy` receives the newest first (`docs/agents/emdash-1.1.0.md`), so
+  its browser test makes the entry the rule puts first before the other (#511 retro: two tie cases,
+  one there since #61, made their entries in the rule's order and passed without the tie rule).
 - Cases that read the same state one after another, such as a press by pointer, Enter and Space,
   each start from a state of their own, so a case that did nothing cannot pass on what the case
   before it left. A state that lasts until an event ("until the next press") is read again after
