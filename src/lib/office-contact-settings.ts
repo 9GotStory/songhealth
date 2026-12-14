@@ -10,9 +10,11 @@
 //
 // The coordinates are one text field, พิกัด, which takes them as Google Maps copies them
 // ("18.4686, 100.1834"; #510). EmDash's Admin renders a number setting as an input without
-// `step`, so the browser's constraint validation refused every decimal coordinate before the save
-// (@emdash-cms/admin 1.1.0 dist/index.js PluginSettings). The text is parsed here, and the old
-// `latitude` and `longitude` settings are no longer read (Product Owner, 2026-12-14: no fallback).
+// `step`, so the browser's constraint validation refuses a decimal before the save
+// (docs/agents/emdash-1.1.0.md "Plugins and plugin settings"; @emdash-cms/admin 1.1.0
+// dist/index.js SettingFieldInput). The text is parsed here, and the `latitude` and `longitude`
+// settings stored before it are not read (Product Owner, 2026-12-14: no fallback, #510 comment
+// 7690529671).
 
 import type { SettingField } from "emdash";
 import { mapHref } from "./map-link.ts";

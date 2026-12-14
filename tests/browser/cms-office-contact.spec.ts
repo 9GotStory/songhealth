@@ -9,7 +9,8 @@
 //   src/rbac.ts), so an Editor is refused both reading and saving;
 // - the Admin shows the form with its Thai labels;
 // - the Admin's form saves พิกัด as Google Maps copies it, with every decimal place, and /contact
-//   builds its map link from it (#510: the number fields it replaced refused every decimal).
+//   builds its map link from it (#510: a number setting's input has no `step`, so the browser
+//   refuses a decimal).
 //
 // The Admin journey signs in through EmDash's development-only GET /_emdash/api/auth/dev-bypass,
 // opted in with SONGHEALTH_ADMIN_SESSION=dev-bypass (scripts/dev-runtime-env.sh sets it), and logs

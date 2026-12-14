@@ -629,10 +629,10 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`@emdash-cms/admin/dist/index.js`, `SettingFieldInput`, `PluginSettings`). HTML's default step
   is 1 from `min`, so the browser refuses any decimal before a request is sent; seen on the
   development runtime, "The two nearest valid values are 18 and 19", and `@emdash-cms/admin` 1.7.1
-  renders it the same (#510 comment 7690529671). Office Contact's coordinates are therefore one `string`
-  setting parsed when read (`./src/lib/office-contact-settings.ts`).
-- The form saves every field of the schema in one `PUT`, an emptied one as `null`
-  (`PluginSettings` `handleSubmit`). `GET` answers only the schema's keys, and `PUT` refuses a key
+  renders it the same (#510 comment 7690529671). Office Contact's coordinates are therefore one
+  `string` setting parsed when read (`./src/lib/office-contact-settings.ts`).
+- The form saves every field of the schema in one `PUT`, an emptied one as `null`, except a
+  `secret` field, sent only when it was changed or cleared (`PluginSettings` `handleSubmit`). `GET` answers only the schema's keys, and `PUT` refuses a key
   the schema does not declare ("Unknown setting", checked before anything is written), while
   `getPluginSettings(id)` returns every stored key under `plugin:{id}:settings:`, a key the schema
   no longer declares included (`src/api/handlers/plugin-settings.ts` `buildSettingsResponse`,

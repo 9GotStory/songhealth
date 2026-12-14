@@ -45,14 +45,14 @@ describe("the Office Contact plugin's settings form", () => {
 		);
 	});
 
-	// #510: EmDash's Admin renders a number setting without `step`, so the browser refused every
+	// #510: EmDash's Admin renders a number setting without `step`, so the browser refuses a
 	// decimal; Office Contact takes the coordinates as Google Maps copies them, in one text field.
 	it("asks for the coordinates on one line as พิกัด, with Google Maps' copied form as its example and when เปิดแผนที่ shows", () => {
 		const { coordinates } = OFFICE_CONTACT_SETTINGS;
 		assert.equal(coordinates.label, "พิกัด");
 		assert.equal("multiline" in coordinates, false);
 		assert.match(coordinates.description, /18\.4686, 100\.1834/);
-		assert.match(coordinates.description, /เปิดแผนที่/);
+		assert.match(coordinates.description, /เปิดแผนที่ จะแสดงเมื่อพิกัดถูกต้อง/);
 	});
 
 	it("labels every field in Thai", () => {
