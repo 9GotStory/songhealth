@@ -21,15 +21,16 @@ set -euo pipefail
 EXAMPLE='smtp://someone%40example.com:app-password@smtp.example.com:587'
 
 # Why a connection string is refused, or nothing when it is admitted. It never names the value.
-# The user is the userinfo (between :// and the authority's last @) up to its first ":", as
-# nodemailer 10.6.1 reads it (dist/cjs/shared/url.js legacyParse: Node's url.parse, then the auth
-# split on its first ":"), with %40 read as @. More than one @ there names the domain twice, which
+# The user is the userinfo (between :// and the authority's last @) up to its first ":", with %40
+# read as @, as nodemailer 10.6.1 reads it (dist/cjs/shared/url.js parse: WHATWG new URL, then
+# its username percent-decoded). More than one @ there names the domain twice, which
 # the provider refuses at sign-in (#516 comment 7682318234, #540).
 url_refusal() {
   [[ $1 =~ ^smtps?://[^[:space:]]+$ ]] ||
     { echo "the connection string must begin smtps:// or smtp:// and hold no space"; return; }
   local authority=${1#*://} user at_signs
   authority=${authority%%[/?#]*}
+  [[ $authority == *@* ]] || return 0 # no userinfo, no user
   user=${authority%@*}
   user=${user%%:*}
   at_signs=${user//%40/@}
@@ -56,7 +57,7 @@ self_test() {
     fi
   done <<'CASES'
 refused http://a%40b.example:p@h:587
-admitted smtp://h:587
+admitted smtp://h%40i%40j:587
 admitted smtp://a%40b.example:p@h:587
 admitted smtp://a@b.example:p@h:587
 admitted smtps://apikey:p@h:465
