@@ -85,6 +85,7 @@ import {
 	listedItem,
 	listedTitles,
 	ownTitles,
+	readFocusBelowWindow,
 	readHeaderMotion,
 	readDestinationCards,
 	readHeaderOnField,
@@ -92,6 +93,7 @@ import {
 	readWholeAtTwoWidths,
 	ringsOverFieldUnbanded,
 	shownLines,
+	SHOWN_BY_FOCUS_ALONE,
 	shownOpacity,
 	siteTitleParts,
 	test,
@@ -973,19 +975,8 @@ test.describe("/about on the field", () => {
 		// Focused where it lies, below the window, as a card reached by the keyboard is until the
 		// page scrolls: only its focus shows it there.
 		await page.goto("/about");
-		await items
-			.last()
-			.getByRole("link")
-			.evaluate((link) => (link as HTMLElement).focus({ preventScroll: true }));
-		await expect
-			.poll(() => shownOpacity(items.last()), { timeout: 3_000 })
-			.toBe(1)
-			.catch(() => undefined);
-		seen.focused = {
-			below: (await boxOf(items.last(), "the focused card")).y > short.height,
-			opacity: await shownOpacity(items.last()),
-		};
-		expected.focused = { below: true, opacity: 1 };
+		seen.focus = await readFocusBelowWindow(items.last());
+		expected.focus = SHOWN_BY_FOCUS_ALONE;
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		expect(seen, "/about's motion, and nothing moving without it").toEqual(expected);
 	});

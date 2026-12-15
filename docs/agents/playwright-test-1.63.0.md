@@ -64,8 +64,13 @@ When the pinned version changes, re-verify every line and rename this file:
   `currentTime` as null, and the part below the window shows whole in place of waiting: 2 of 72
   loads of the Homepage, where half a second more without a scroll changed nothing. A test that
   reads a waiting part after a load scrolls the page by a pixel and polls
-  (`./tests/browser/public-homepage.spec.ts` "the Leadership strip shows whole while …"). Observed
-  on the runtime (#555).
+  (`readFocusBelowWindow`, `./tests/browser/public.helpers.ts`). Observed on the runtime (#555).
+- **`locator.focus()` scrolls the element into the window.** A part with a view timeline then shows
+  because it came in, with or without its focus. `element.focus({ preventScroll: true })` in
+  `locator.evaluate` leaves the page where it is. Chromium 153 takes such a focus for the
+  keyboard's (`:focus-visible`) on a page nobody has pressed, but not after a mouse press, until a
+  key is pressed again. Observed on the runtime with `/health` and `/about` in a 1440 x 200 window
+  (#385); `readFocusBelowWindow` (`./tests/browser/public.helpers.ts`) presses Tab, then focuses so.
 - **A full-page screenshot does not scroll**, so a view timeline holds back what lies below the
   window; `./scripts/capture-screenshots.mjs` opens its pages with reduced motion preferred (#249).
   `page.screenshot({ path })` creates the path's folder before it writes (the bundle, `screenshot`:
