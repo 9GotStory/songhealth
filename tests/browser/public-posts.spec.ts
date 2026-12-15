@@ -57,6 +57,7 @@ import {
 	type SyntheticTerm,
 } from "./cms.helpers";
 import {
+	expectFocusKeptFromPage,
 	groundBeside,
 	isLightboxCode,
 	isLibrary,
@@ -1150,7 +1151,7 @@ test.describe("the lightbox", () => {
 		await expect(picture, "a press on the ground closes it").toHaveCount(0);
 	});
 
-	test("axe reports no WCAG 2.2 AA violation with a One Page open, whole and zoomed, at 1440 and 320 px, and focus stays in the dialog", async ({
+	test("axe reports no WCAG 2.2 AA violation with a One Page open, whole and zoomed, at 1440 and 320 px, and the focus never goes to the page behind it", async ({
 		page,
 	}) => {
 		const { dialog, picture, zoom, close } = lightboxOf(page);
@@ -1161,13 +1162,9 @@ test.describe("the lightbox", () => {
 			await pictureLink(page).press("Enter");
 			await settledBox(picture, at);
 			await expectNoAxeViolations(page, `a One Page open ${at}`);
-			await page.keyboard.press("Tab");
-			await page.keyboard.press("Tab");
-			await page.keyboard.press("Tab");
-			expect(
-				await dialog.evaluate((element) => element.contains(document.activeElement)),
-				`${at}: the focus stays inside`,
-			).toBe(true);
+			for (const key of ["Tab", "Shift+Tab"]) {
+				await expectFocusKeptFromPage(page, dialog, [key, 5], at);
+			}
 			if (viewport === MOBILE_VIEWPORT) {
 				await zoom.click();
 				await settledBox(picture, `zoomed ${at}`);

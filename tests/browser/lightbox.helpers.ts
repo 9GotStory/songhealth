@@ -41,7 +41,9 @@ export async function settledBox(picture: Locator, label: string) {
 	await expect
 		.poll(
 			async () => {
+				// A frame apart at least: a picture let go of glides on for a while.
 				const before = box;
+				await picture.page().waitForTimeout(100);
 				box = await boxOf(picture, label);
 				return JSON.stringify(before) === JSON.stringify(box);
 			},
@@ -64,6 +66,51 @@ export async function groundBeside(page: Page, picture: Locator) {
 		"the point lies beside the picture, not on it",
 	).toBe(true);
 	return point;
+}
+
+/**
+ * Press `key` `times` times and fail when the focus lands on the page behind `dialog`. Past the
+ * last control it goes to the browser's own, as from a native modal dialog, where the page reads
+ * its body as focused.
+ */
+export async function expectFocusKeptFromPage(
+	page: Page,
+	dialog: Locator,
+	[key, times]: [key: string, times: number],
+	label: string,
+): Promise<void> {
+	for (let press = 1; press <= times; press += 1) {
+		await page.keyboard.press(key);
+		expect(
+			await dialog.evaluate((element) => {
+				const focused = document.activeElement;
+				return focused === document.body || element.contains(focused) ? "kept" : focused?.outerHTML;
+			}),
+			`${label}: the focus after ${press} × ${key}`,
+		).toBe("kept");
+	}
+}
+
+/** Where a finger goes down and where it is lifted. */
+type Stroke = [from: { x: number; y: number }, to: { x: number; y: number }];
+
+/** Move one finger, or two at once, over the page as each of `strokes` says, and lift them. */
+export async function drawFingers(page: Page, strokes: Stroke[]): Promise<void> {
+	const session = await page.context().newCDPSession(page);
+	const steps = 8;
+	for (let step = 0; step <= steps; step += 1) {
+		await session.send("Input.dispatchTouchEvent", {
+			type: step === 0 ? "touchStart" : "touchMove",
+			touchPoints: strokes.map(([from, to], id) => ({
+				id,
+				x: from.x + ((to.x - from.x) * step) / steps,
+				y: from.y + ((to.y - from.y) * step) / steps,
+			})),
+		});
+		await page.waitForTimeout(16);
+	}
+	await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+	await session.detach();
 }
 
 /** The addresses of the requests `page` makes from now on, in order. */

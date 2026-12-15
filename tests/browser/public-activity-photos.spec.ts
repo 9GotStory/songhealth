@@ -46,6 +46,8 @@ import {
 	type CmsActor,
 } from "./cms.helpers";
 import {
+	expectFocusKeptFromPage,
+	drawFingers,
 	groundBeside,
 	isLibrary,
 	isLightboxCode,
@@ -780,6 +782,33 @@ test.describe("the lightbox", () => {
 		}
 	});
 
+	test("the page behind it does not scroll, by the keys that scroll a page or the wheel", async ({
+		page,
+	}) => {
+		const { picture, close } = lightboxOf(page);
+		await page.goto(many.path);
+		const link = photoLink(page, PHOTOS[2]!.alt);
+		await link.evaluate((element) => element.scrollIntoView({ block: "center" }));
+		await link.click();
+		await settledBox(picture, "the photo");
+		const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+		const before = await scrolled();
+		const moves: Record<string, number> = {};
+		for (const key of ["Space", "Shift+Space", "PageDown", "PageUp", "End", "Home", "ArrowDown"]) {
+			await page.keyboard.press(key);
+			await page.waitForTimeout(150);
+			moves[key] = (await scrolled()) - before;
+			await page.evaluate((top) => window.scrollTo(0, top), before);
+		}
+		await page.mouse.move(700, 450);
+		await page.mouse.wheel(0, 400);
+		await page.waitForTimeout(150);
+		moves.wheel = (await scrolled()) - before;
+		expect(Object.entries(moves).filter(([, by]) => by !== 0)).toEqual([]);
+		await close.press("Space");
+		await expect(picture, "Space still presses a button").toHaveCount(0);
+	});
+
 	test("a page loaded again with the lightbox open, or come back to, shows no lightbox, and its next Back leaves it", async ({
 		page,
 	}) => {
@@ -848,15 +877,7 @@ test.describe("the lightbox", () => {
 			};
 			const order = ["ซูมภาพ", "ปิด", "ภาพก่อนหน้า", "ภาพถัดไป"];
 			expect(await walk("Tab"), `${at}: forward`).toEqual(order);
-			await page.keyboard.press("Tab");
-			for (let step = 0; step < 4; step += 1) {
-				if (await dialog.evaluate((element) => element.contains(document.activeElement))) break;
-				await page.keyboard.press("Tab");
-			}
-			expect(
-				await dialog.evaluate((element) => element.contains(document.activeElement)),
-				`${at}: round again, never onto the page`,
-			).toBe(true);
+			await expectFocusKeptFromPage(page, dialog, ["Tab", 6], `${at}: round again`);
 			await next.focus();
 			const back = [];
 			for (let step = 0; step < 3; step += 1) {
@@ -1011,6 +1032,46 @@ test.describe("the lightbox", () => {
 			const { x, y } = await groundBeside(page, picture);
 			await page.touchscreen.tap(x, y);
 			await expect(dialog, "a tap on the ground").toHaveCount(0);
+		});
+
+		test("a swipe to the side goes to the next photo and back, two fingers apart zoom the photo, and a swipe up or down closes it with the page where it was and the focus on the thumbnail", async ({
+			page,
+		}) => {
+			const { dialog, picture, counter } = lightboxOf(page);
+			const at = (x: number, y: number) => ({ x, y });
+			for (const towards of [200, -200]) {
+				const label = towards < 0 ? "a swipe up" : "a swipe down";
+				await page.goto(mixed.path);
+				const link = photoLink(page, MIXED.large);
+				await link.evaluate((element) => element.scrollIntoView({ block: "center" }));
+				const href = await link.getAttribute("href");
+				const before = await standing(page);
+				await link.tap();
+				const whole = await settledBox(picture, label);
+				await drawFingers(page, [[at(300, 400), at(80, 405)]]);
+				await expect(counter, "a swipe to the left").toHaveText("2 / 3");
+				await drawFingers(page, [[at(80, 400), at(300, 405)]]);
+				await expect(counter, "a swipe to the right").toHaveText("1 / 3");
+				await settledBox(picture, label);
+				await drawFingers(page, [[at(187, 400), at(190, 400 + towards)]]);
+				await expect(dialog, `${label} closes it`).toHaveCount(0);
+				await expect
+					.poll(() => standing(page), { message: `${label}: the page after it` })
+					.toEqual({ ...before, focused: href });
+
+				// Chromium takes a tap right after a swipe for the swipe's end.
+				await page.waitForTimeout(500);
+				await link.tap();
+				await settledBox(picture, "opened again");
+				await drawFingers(page, [
+					[at(170, 400), at(60, 400)],
+					[at(205, 400), at(315, 400)],
+				]);
+				expect(
+					(await settledBox(picture, "two fingers apart")).width,
+					"two fingers apart zoom it",
+				).toBeGreaterThan(whole.width * 1.5);
+			}
 		});
 	});
 });

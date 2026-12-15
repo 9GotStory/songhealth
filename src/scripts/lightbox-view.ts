@@ -9,6 +9,8 @@
 // - with `loop` on, two pictures go round although it draws them as a row with ends
 //   (photoswipe.js `getLoopedIndex`, `canLoop`), so `loop` is off for two;
 // - its zoom key is the letter z (keyboard.js), which a Thai layout types as another letter;
+// - it holds back the arrow keys and the wheel from scrolling the page behind, but not the other
+//   keys that scroll (keyboard.js, scroll-wheel.js);
 // - a tap anywhere hides the controls (`tapAction`), where a tap on the ground closes it and one on
 //   the picture does nothing (decisions 7 and 9);
 // - its zoom button follows the zoom level's number alone (ui/ui.js `_onZoomPanUpdate`), so it can
@@ -20,6 +22,9 @@
 import PhotoSwipe, { type SlideData } from "photoswipe";
 
 import "../styles/lightbox.css";
+
+/** The keys that scroll a page, besides the arrow keys. */
+const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", " "];
 
 type Slide = NonNullable<PhotoSwipe["currSlide"]>;
 
@@ -121,6 +126,9 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 
 	pswp.on("keydown", (event) => {
 		const key = event.originalEvent;
+		// The space bar presses the button that has the focus.
+		const presses = key.key === " " && (key.target as Element).matches("button");
+		if (SCROLL_KEYS.includes(key.key) && !presses) key.preventDefault();
 		if (key.code !== "KeyZ" || key.ctrlKey || key.metaKey || key.altKey) return;
 		event.preventDefault();
 		if (!key.repeat) pswp.toggleZoom();
