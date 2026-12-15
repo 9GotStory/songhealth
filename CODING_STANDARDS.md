@@ -262,6 +262,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   A title that makes two claims has a failing run for each (#289 retro: a file both staged and in
   the working tree passed with the staged lines unread; the review that read the test found
   nothing, and the one that took the reading out did).
+- A result that two causes can make, such as a part shown by its reveal or by the keyboard's focus,
+  is read where only the cause under test can make it, and the evidence log holds a run that fails
+  with that cause taken out, such as its CSS rule overridden (#385 retro: with the focus rule
+  overridden, 24 of 27 cases still passed, since the focus had scrolled each part into the window).
 - A new test's assertions that already hold before the change come before the one it must fail
   on, so the red run exercises them (#195 retro: a link-name check placed after the failing
   assertion expected a link the card does not have, and only review caught it). A loop over cases
