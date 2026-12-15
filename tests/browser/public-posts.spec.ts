@@ -241,6 +241,8 @@ let admin: CmsActor;
 let category: SyntheticTerm;
 /** Each template's post with a One Page as its picture; the Activity's has photos too. */
 const pictured = {} as Record<Template, PicturedPost>;
+/** A News post whose picture is wider than tall, and larger than the window. */
+let wide: Post;
 /** Each template's post without a picture. */
 const plain = {} as Record<Template, Post>;
 /** Synthetic terms this suite created, removed at the end. */
@@ -600,6 +602,11 @@ test.beforeAll(async () => {
 			...(template === "health_content" ? { reviewed_at: REVIEWED_AT } : {}),
 		});
 	}
+	const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพแนวนอน`;
+	const png = gradientPng("#123c33", "#f2d17a", { width: 1200, height: 675 });
+	wide = await publishPost("news", "wide", {
+		featured_image: { id: await uploadSyntheticPicture(admin, alt, png) },
+	});
 });
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
@@ -1074,6 +1081,51 @@ test.describe("the lightbox", () => {
 		await page.goto(pictured.activities.path);
 		await photosOf(page, "activities")[0]![1].getByRole("link").first().click();
 		await expect(counter, "the photos without the picture").toHaveText("1 / 4");
+	});
+
+	test("the zoom button and the Z key show a picture taller than wide from its top left corner, clear of the controls, and a wider one from its middle; a click zooms where it is", async ({
+		page,
+	}) => {
+		await page.setViewportSize(ZOOM_VIEWPORT);
+		const { picture, zoom, close } = lightboxOf(page);
+		const ways = [
+			["the zoom button", () => zoom.click()],
+			["the Z key", () => page.keyboard.press("z")],
+		] as const;
+		await page.goto(pictured.news.path);
+		await pictureLink(page).press("Enter");
+		await settledBox(picture, "the One Page");
+		const controls = await boxOf(close, "the controls");
+		const foot = controls.y + controls.height;
+		for (const [way, act] of ways) {
+			await act();
+			const { x, y, width } = await settledBox(picture, way);
+			expect(width, `${way} zooms it`).toBe(ONE_PAGE_SIZE.width);
+			expect(x, `${way}: its left edge at the window's`).toBe(0);
+			expect(y, `${way}: its top under the controls`).toBeGreaterThanOrEqual(foot);
+			expect(y, `${way}: and no lower than their gap`).toBeLessThanOrEqual(foot + 8);
+			await act();
+			await settledBox(picture, `${way} again`);
+		}
+		await page.mouse.click(ZOOM_VIEWPORT.width / 2, ZOOM_VIEWPORT.height / 2);
+		const clicked = await settledBox(picture, "a click");
+		expect(clicked.x + clicked.width / 2, "a click in the middle zooms there").toBeCloseTo(
+			ZOOM_VIEWPORT.width / 2,
+			-1,
+		);
+
+		await page.goto(wide.path);
+		await pictureLink(page).press("Enter");
+		await settledBox(picture, "the wide picture");
+		for (const [way, act] of ways) {
+			await act();
+			const { x, y, width, height } = await settledBox(picture, way);
+			expect(width, `${way} zooms it`).toBe(1200);
+			expect(x + width / 2, `${way}: its middle`).toBeCloseTo(ZOOM_VIEWPORT.width / 2, -1);
+			expect(y + height / 2, `${way}: its middle`).toBeCloseTo(ZOOM_VIEWPORT.height / 2, -1);
+			await act();
+			await settledBox(picture, `${way} again`);
+		}
 	});
 
 	test("a picture opens whole, and a click on it, the zoom button and the Z key, on a Thai layout too, each zoom it and back; zoomed, it is dragged with the mouse and moved with the arrow keys, its top clear of the controls; at its full size it has no zoom button", async ({

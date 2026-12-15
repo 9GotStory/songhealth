@@ -38,6 +38,9 @@ document.head.append(Object.assign(document.createElement("style"), { textConten
  */
 const CONTROLS_ROOM = 64;
 
+/** A point so far up and left that a zoom held there ends at the picture's top left corner. */
+const TOP_LEFT = { x: -1e6, y: -1e6 };
+
 /** The keys that scroll a page, besides the arrow keys. */
 const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", " "];
 
@@ -120,6 +123,14 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 		// The library reads this one as the others, and its types leave it out (ui/ui-element.js).
 		...{ preloaderSVG: iconOf("loading") },
 	});
+
+	// The zoom button and the Z key, which name no point, start a Post page's One Page at its heading
+	// (DESIGN.md §9.13; #552 comment 7727395557 P4). The library's own zooms at the window's middle.
+	pswp.toggleZoom = () => {
+		const slide = pswp.currSlide;
+		const isOnePage = slide && link.dataset.lightbox === "picture" && slide.height > slide.width;
+		slide?.toggleZoom(isOnePage ? TOP_LEFT : undefined);
+	};
 
 	/** What lay behind the lightbox and could take the focus. */
 	let behind: HTMLElement[] = [];

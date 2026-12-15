@@ -767,6 +767,20 @@ test.describe("the lightbox", () => {
 		await expect(dialog).toHaveCount(0);
 	});
 
+	test("the zoom button shows an upright photo from its middle, as any other photo", async ({
+		page,
+	}) => {
+		await page.setViewportSize(MOBILE_VIEWPORT);
+		await page.goto(mixed.path);
+		const { picture, zoom } = lightboxOf(page);
+		await photoLink(page, MIXED.turned).click();
+		await settledBox(picture, "the photo");
+		await zoom.click();
+		const { x, width } = await settledBox(picture, "zoomed");
+		expect(width, "at its file's own size").toBe(400);
+		expect(x + width / 2, "its middle").toBeCloseTo(MOBILE_VIEWPORT.width / 2, 0);
+	});
+
 	test("a photo that failed while its neighbour showed, and loads when it is come to, shows in place of the message", async ({
 		page,
 	}) => {

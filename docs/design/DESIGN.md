@@ -2905,17 +2905,20 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
 - **Zoom:** a picture opens whole, at most at its file's own size. A click on it, the zoom button,
   the Z key (by its place on the keyboard, so on a Thai layout too), a double tap and two fingers
   zoom it; zoomed, it moves by drag and with the arrow keys, left and right only where it is open
-  alone. Its top can be moved clear of the controls. A picture already at its full size has no zoom
+  alone. The zoom button and the Z key show a Post page's picture that is taller than wide, as a One
+  Page is, from its top left corner, and any other picture from its middle; the other ways zoom
+  where they touch (Product Owner, 2026-12-15: #552 comment 7727395557 P4). The picture's top can be
+  moved clear of the controls. A picture already at its full size has no zoom
   button. The button's icon is `zoom-in`, and `zoom-out` while zoomed, when it is also named as
   pressed.
 - **Closing:** the close button, Escape, the browser's Back, a press on the ground beside the
   picture and a swipe up or down. The page is where it was, with the focus on the link that opened
   it. Back stays on the page; after any other way the next Back goes where it would have, and
   Forward shows no lightbox. A tap on the picture does nothing, and pinching it small does not
-  close it.
+  close it (the same comment, P2 and P3).
 - **The look:** the ground is `text-primary` at 95 %. Each button is a 48 px round disc, and the
   counter a pill of the same height, in solid `text-primary` with `surface-base` on it, so they read
-  over a white One Page too; a button's disc is `brand-primary` under the pointer, and its
+  over a white One Page too (P1); a button's disc is `brand-primary` under the pointer, and its
   `accent-warm` focus ring lies inside the disc. The icons are Lucide's at 20 px: `x`, `zoom-in`,
   `zoom-out`, `chevron-left`, `chevron-right`, and `loader-circle` while a picture takes longer than
   half a second to load. Controls keep 8 px from the window's edges and from each other, and their
@@ -2926,7 +2929,7 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
   arrow key shows the next photo at once; a swipe or a drag carries the picture with the finger and
   lets it glide to rest, with reduced motion too.
 - **Without it:** the link opens the file, where the code does not load, has not come within five
-  seconds or cannot run, and for a picture whose size EmDash did not record, which is no part of the
+  seconds (P5) or cannot run, and for a picture whose size EmDash did not record, which is no part of the
   set or its count. Ctrl+click opens the file in a new tab. A picture that fails to load shows "ไม่สามารถแสดงภาพนี้ได้" in its
   place, and the controls go on working.
 - **Its cost:** a page with neither place asks for none of it. A page with one carries a small
