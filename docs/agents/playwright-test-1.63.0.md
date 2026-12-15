@@ -60,11 +60,16 @@ When the pinned version changes, re-verify every line and rename this file:
   took the link for placed, the link then moved, and the press landed below the window. Scroll,
   wait the frames and read again until the place holds, as `placeAboveLowerEdge` does in
   `./tests/browser/public-homepage.spec.ts` (#555).
-- **After some loads a view timeline has no time at first.** Chromium 153 then gives the animation's
-  `currentTime` as null, and the part below the window shows whole in place of waiting: 2 of 72
-  loads of the Homepage, where half a second more without a scroll changed nothing. A test that
-  reads a waiting part after a load scrolls the page by a pixel and polls
-  (`readFocusBelowWindow`, `./tests/browser/public.helpers.ts`). Observed on the runtime (#555).
+- **A page can be loaded before anything of it is drawn, and a view timeline has no time until
+  then.** The animation's `currentTime` is null, and a part below the window reads whole in place of
+  waiting. Nobody sees it so: the first frame drawn has the part as it waits. On the development
+  host this is the first page of a browser launched while the NVIDIA card sleeps (5 s without use):
+  `load` came 0.14 to 0.29 s into the page and the first frame at about 1.8 s. The part then read
+  whole after 6 loads of 6, and after 0 of 6 with the card awake; a slow stylesheet or processor did
+  not cause it. So a reveal test failed as the first of its run and passed as the second. A test
+  that reads a waiting part after a load waits for two animation frames first (`pageDrawn`,
+  `./tests/browser/public.helpers.ts`). Observed with Chromium 153, by the drawn frames' pixels too
+  (#378).
 - **`locator.focus()` scrolls the element into the window.** A part with a view timeline then shows
   because it came in, with or without its focus. `element.focus({ preventScroll: true })` in
   `locator.evaluate` leaves the page where it is. Chromium 153 takes such a focus for the

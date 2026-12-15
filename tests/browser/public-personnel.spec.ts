@@ -66,6 +66,7 @@ import {
 	listedItem,
 	listedTitles,
 	ownTitles,
+	pageDrawn,
 	readListField,
 	ringedCircle,
 	shownOpacity,
@@ -778,12 +779,12 @@ test("with motion allowed each leader's card on /about/leadership, the featured 
 			await createPerson(`ผู้บริหารปรากฏ${"กขค"[order - 1]}`, { leadership_order: order }),
 		);
 	}
-	// A window shorter than the field puts the cards below it as the page opens, well below: just
-	// under a 300 px window Chromium gives a card's view timeline no progress, and it shows whole.
+	// A window shorter than the field puts the cards below it as the page opens.
 	const short = { width: 1440, height: 200 };
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize(short);
 	await page.goto(LEADERSHIP.path);
+	await pageDrawn(page);
 	const items = cardList(page).grid.getByRole("listitem");
 	const seen: Record<string, number> = {};
 	const expected: Record<string, number> = {};
@@ -1143,6 +1144,7 @@ test("with motion allowed each unit's panel on /about/personnel waits below the 
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize(short);
 	await page.goto(PERSONNEL.path);
+	await pageDrawn(page);
 	const { panels } = unitPanels(page);
 	await expect(panels, "a panel per unit").toHaveCount(3);
 	const seen: Record<string, number> = {};
