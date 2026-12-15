@@ -38,7 +38,10 @@ document.head.append(Object.assign(document.createElement("style"), { textConten
  */
 const CONTROLS_ROOM = 64;
 
-/** A point so far up and left that a zoom held there ends at the picture's top left corner. */
+/**
+ * A point so far up and left that a zoom held there ends at the picture's top left corner, where
+ * the library stops it (slide/pan-bounds.js `correctPan`).
+ */
 const TOP_LEFT = { x: -1e6, y: -1e6 };
 
 /** The keys that scroll a page, besides the arrow keys. */
@@ -125,7 +128,8 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 	});
 
 	// The zoom button and the Z key, which name no point, start a Post page's One Page at its heading
-	// (DESIGN.md §9.13; #552 comment 7727395557 P4). The library's own zooms at the window's middle.
+	// (DESIGN.md §9.13; #552 comment 7727395557 P4). The library's own zooms at the window's middle
+	// (ui/button-zoom.js, keyboard.js, slide/slide.js `calculateZoomToPanOffset`).
 	pswp.toggleZoom = () => {
 		const slide = pswp.currSlide;
 		const isOnePage = slide && link.dataset.lightbox === "picture" && slide.height > slide.width;

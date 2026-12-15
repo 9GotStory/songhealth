@@ -1114,12 +1114,14 @@ test.describe("the lightbox", () => {
 			await act();
 			await settledBox(picture, `${way} again`);
 		}
-		await page.mouse.click(ZOOM_VIEWPORT.width / 2, ZOOM_VIEWPORT.height / 2);
+		// Right of the middle and below it: that point of the picture stays under the pointer.
+		const whole = await settledBox(picture, "whole again");
+		const at = { x: whole.x + whole.width * 0.7, y: whole.y + whole.height * 0.6 };
+		await page.mouse.click(at.x, at.y);
 		const clicked = await settledBox(picture, "a click");
-		expect(clicked.x + clicked.width / 2, "a click in the middle zooms there").toBeCloseTo(
-			ZOOM_VIEWPORT.width / 2,
-			-1,
-		);
+		expect(clicked.width, "a click zooms it").toBe(ONE_PAGE_SIZE.width);
+		expect((at.x - clicked.x) / clicked.width, "a click: across").toBeCloseTo(0.7, 1);
+		expect((at.y - clicked.y) / clicked.height, "a click: down").toBeCloseTo(0.6, 1);
 
 		await page.goto(wide.path);
 		await pictureLink(page).press("Enter");
