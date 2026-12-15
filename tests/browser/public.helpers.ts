@@ -1323,22 +1323,36 @@ export function shownOpacity(part: Locator): Promise<number> {
 	});
 }
 
+/** Whether a part lies below the window, and how opaque it shows there: 0 to 1. */
+interface BelowWindow {
+	below: boolean;
+	opacity: number;
+}
+
+/** A part below the window as it waits for its reveal, then with the keyboard's focus in it. */
+interface FocusBelowWindow {
+	waiting: BelowWindow;
+	focused: BelowWindow;
+}
+
 /** What `readFocusBelowWindow` reads of a part that its focus alone shows. */
-export const SHOWN_BY_FOCUS_ALONE = {
+export const SHOWN_BY_FOCUS_ALONE: FocusBelowWindow = {
 	waiting: { below: true, opacity: 0 },
 	focused: { below: true, opacity: 1 },
 };
 
 /**
- * Whether the part that holds `link` lies below the window and how opaque it shows, first as it
- * waits for its reveal and then while `link` holds the keyboard's focus. The focus does not scroll
- * the page: once the part comes into the window its reveal shows it, with or without the focus
- * (#385). The page is open with motion allowed, and the part lies below the window.
+ * Whether `part` lies below the window and how opaque its first link shows, first as the part
+ * waits for its reveal and then while that link holds the keyboard's focus. The focus does not
+ * scroll the page: once the part comes into the window its reveal shows it, with or without the
+ * focus (#385). The page is open with motion allowed.
  */
-export async function readFocusBelowWindow(link: Locator): Promise<typeof SHOWN_BY_FOCUS_ALONE> {
-	const page = link.page();
+export async function readFocusBelowWindow(part: Locator): Promise<FocusBelowWindow> {
+	const page = part.page();
+	// A Document row has two links, its title and its download (#315).
+	const link = part.getByRole("link").first();
 	const read = async () => ({
-		below: (await boxOf(link, "the focused link")).y > page.viewportSize()!.height,
+		below: (await boxOf(part, "the part that reveals")).y > page.viewportSize()!.height,
 		opacity: await shownOpacity(link),
 	});
 	// After some loads the part's timeline has no time at first, and the part shows whole: read it
@@ -1354,7 +1368,8 @@ export async function readFocusBelowWindow(link: Locator): Promise<typeof SHOWN_
 		.toBe(0)
 		.catch(() => undefined);
 	const waiting = await read();
-	// A key first, so the browser takes the focus that follows for the keyboard's.
+	// A key first: after a press, a script's focus is not the keyboard's
+	// (docs/agents/playwright-test-1.63.0.md "Media and motion").
 	await page.keyboard.press("Tab");
 	await link.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
 	await expect
@@ -1397,7 +1412,7 @@ export async function expectGridRevealsBelowShortWindow(
 	}
 	await page.goto(path);
 	expect(
-		await readFocusBelowWindow(items.last().getByRole("link")),
+		await readFocusBelowWindow(items.last()),
 		`the last of ${path}'s items, focused below the window, shows whole`,
 	).toEqual(SHOWN_BY_FOCUS_ALONE);
 }
@@ -2433,9 +2448,8 @@ export async function expectListMovesOnlyWhenAllowed(
 					.toBe(1);
 			}
 			await page.goto(path);
-			// Its first link: a Document row has two, its title and its download (#315).
 			expect(
-				await readFocusBelowWindow(last.getByRole("link").first()),
+				await readFocusBelowWindow(last),
 				"the last card, focused below the window, shows whole",
 			).toEqual(SHOWN_BY_FOCUS_ALONE);
 		});

@@ -975,7 +975,7 @@ test.describe("/about on the field", () => {
 		// Focused where it lies, below the window, as a card reached by the keyboard is until the
 		// page scrolls: only its focus shows it there.
 		await page.goto("/about");
-		seen.focus = await readFocusBelowWindow(items.last().getByRole("link"));
+		seen.focus = await readFocusBelowWindow(items.last());
 		expected.focus = SHOWN_BY_FOCUS_ALONE;
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		expect(seen, "/about's motion, and nothing moving without it").toEqual(expected);

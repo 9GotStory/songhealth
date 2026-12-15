@@ -798,9 +798,7 @@ test("the Leadership strip shows whole while its link holds the keyboard's focus
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize({ width: 1440, height: 200 });
 	await page.goto("/");
-	expect(await readFocusBelowWindow(leadershipStrip(page).getByRole("link"))).toEqual(
-		SHOWN_BY_FOCUS_ALONE,
-	);
+	expect(await readFocusBelowWindow(leadershipStrip(page))).toEqual(SHOWN_BY_FOCUS_ALONE);
 });
 
 test("Latest News shows the five newest published News, newest first, each with its date and one link named by its title, a picture showing its middle or the visual in its place, and never a sixth, a draft, an unpublished or a trashed one", async ({
