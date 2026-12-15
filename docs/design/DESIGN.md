@@ -2000,7 +2000,8 @@ stays the submit state (§8.9).
   on a phone has barely begun its reveal. A press focuses a link too, and the reveal goes on as it
   was, so the link keeps its place under the press (`:has(:focus-visible)`, not `:focus-within`;
   #555). A text field takes a press as it takes the keyboard's focus, so its part shows whole at
-  once. The stylesheet writes the reveal as longhands: lightningcss
+  once; and where a link of the part holds the keyboard's focus while the part is still coming in, a
+  press on another link there resumes the reveal and can miss that link. The stylesheet writes the reveal as longhands: lightningcss
   1.33.0, the build's minifier, folds `animation-timeline` into an `animation` shorthand, which
   Chromium 153 drops whole (`npm run build:check` with the reveal written as a shorthand, then the built
   stylesheet loaded in Playwright's Chromium, 2026-11-12: `CSS.supports("animation", "linear
@@ -4269,5 +4270,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   decisions 1 to 19.
 - **v1.12 a press leaves the reveal as it is (2026-12-15, #555):** §8.12 says a part's reveal ends at
   once for the keyboard's focus and not for a press, which used to move the Homepage's Leadership
-  link between the press and its release. No token, component or measure changes. Authority: the
-  Product Owner's "ตามที่แนะนำ" of 2026-12-15, recorded on #555.
+  link between the press and its release. No token, component or measure changes. Authority: #555,
+  which the Product Owner asked for on 2026-12-15 (#277 comment 7733421322, item 2), and the press
+  after the keyboard's focus, accepted there (#555 comment 7735485563).

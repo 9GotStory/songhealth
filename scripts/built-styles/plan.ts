@@ -35,8 +35,8 @@ export function revealHasTimeline(css: string): boolean | undefined {
 }
 
 /**
- * Whether `css` ends the reveal of a part that holds the keyboard's focus, and of that alone: with
- * `:focus-within` a press ends it too and moves the link under the press (#555).
+ * Whether `css` ends the reveal of a part that holds the keyboard's focus, and has no
+ * `:focus-within` rule on it: a press matches that too, and the link moves under it (#555).
  */
 export function revealShowsFocus(css: string): boolean {
 	return (

@@ -2,7 +2,7 @@
 //
 // The two stylesheets below are what `npm run build:check` wrote for the Homepage's reveal in
 // #249: first with the reveal as an `animation` shorthand, which lightningcss 1.33.0 folded the
-// timeline into and Chromium 153 dropped, then with longhands.
+// timeline into and Chromium 153 dropped, then with longhands, whose focus rule is #555's.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

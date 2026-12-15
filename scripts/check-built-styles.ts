@@ -6,7 +6,8 @@
 // shorthand that names a scroll or view timeline or the lightbox's styles, when no stylesheet
 // gives the Homepage's reveal its view timeline, or when one that does lets the reveal run on under
 // the keyboard's focus or ends it at a press (scripts/built-styles/plan.ts says why). The browser
-// suites cannot see any of it: the development runtime serves the stylesheet unminified.
+// suites cannot see any of it in the built stylesheet: the development runtime serves the
+// stylesheet unminified.
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";

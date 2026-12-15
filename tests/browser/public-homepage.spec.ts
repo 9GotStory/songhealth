@@ -741,8 +741,8 @@ async function placeAboveLowerEdge(page: Page, link: Locator, above: number) {
 	return boxOf(link, "the link");
 }
 
-// A press focuses the link before it is let go. The reveal once ended at any focus, so the strip
-// jumped up under the press and the release landed beside the link (#555).
+// A press focuses the link before it is let go: a reveal that ended there would move the link from
+// under the release, and no click would reach it (#555).
 for (const kind of ["mouse", "touch"] as const) {
 	test.describe(`the Leadership link by ${kind} on a phone`, () => {
 		test.use({ viewport: PHONE_VIEWPORT, hasTouch: kind === "touch" });
@@ -802,8 +802,8 @@ test("the Leadership strip shows whole while its link holds the keyboard's focus
 		below: (await boxOf(link, "the link")).y > short.height,
 		opacity: await shownOpacity(link),
 	});
-	// After some loads Chromium 153 gives the strip's timeline no time, and it shows whole, until the
-	// page moves (#555: 2 of 72 loads).
+	// After some loads the strip's timeline has no time at first, and the strip shows whole: read it
+	// until it waits (docs/agents/playwright-test-1.63.0.md "Media and motion").
 	await expect
 		.poll(
 			async () => {
