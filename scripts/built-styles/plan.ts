@@ -33,3 +33,14 @@ export function revealHasTimeline(css: string): boolean | undefined {
 	const rule = /\.scroll-reveal\s*\{([^}]*)\}/.exec(css)?.[1];
 	return rule === undefined ? undefined : /animation-timeline\s*:\s*view\(\)/.test(rule);
 }
+
+/**
+ * Whether `css` ends the reveal of a part that holds the keyboard's focus, and has no
+ * `:focus-within` rule on it: a press matches that too, and the link moves under it (#555).
+ */
+export function revealShowsFocus(css: string): boolean {
+	return (
+		/\.scroll-reveal:has\(:focus-visible\)\s*\{\s*animation-name\s*:\s*none\b/.test(css) &&
+		!/\.scroll-reveal:focus-within\b/.test(css)
+	);
+}

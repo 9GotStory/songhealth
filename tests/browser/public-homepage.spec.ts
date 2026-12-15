@@ -719,6 +719,115 @@ test("two Leadership divide the strip's row between them and one takes it whole,
 	await expect(leadershipStrip(page), "no strip without Leadership").toHaveCount(0);
 });
 
+/**
+ * Scroll until the middle of `link` lies `above` px over the window's lower edge as it shows there,
+ * mid-reveal or not, and return its box. The reveal follows a scroll a frame later and moves the
+ * link with it, so this reads and scrolls again until the link keeps its place.
+ */
+async function placeAboveLowerEdge(page: Page, link: Locator, above: number) {
+	const { height } = page.viewportSize()!;
+	const off = async () => {
+		const box = await boxOf(link, "the link");
+		return box.y + box.height / 2 - (height - above);
+	};
+	await expect(async () => {
+		const distance = await off();
+		await page.evaluate(async (top) => {
+			scrollBy({ top, behavior: "instant" });
+			for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+		}, distance);
+		expect(Math.abs(await off()), "px from its place").toBeLessThan(1);
+	}).toPass({ timeout: 5_000 });
+	return boxOf(link, "the link");
+}
+
+// A press focuses the link before it is let go: a reveal that ended there would move the link from
+// under the release, and no click would reach it (#555).
+for (const kind of ["mouse", "touch"] as const) {
+	test.describe(`the Leadership link by ${kind} on a phone`, () => {
+		test.use({ viewport: PHONE_VIEWPORT, hasTouch: kind === "touch" });
+
+		test("while the strip is still revealing near the window's lower edge, one press near the link's own lower edge opens the Leadership page", async ({
+			page,
+		}) => {
+			test.setTimeout(90_000);
+			// Three people, so the strip is as tall as it gets and reveals over its longest way.
+			for (const name of ["หนึ่ง", "สอง", "สาม"]) {
+				await publish(
+					"personnel",
+					await createSyntheticPerson(admin, `${name} ${kind}`, { leadership_order: 1 }),
+				);
+			}
+			await page.emulateMedia({ reducedMotion: "no-preference" });
+			const link = leadershipStrip(page).getByRole("link");
+			const seen: Record<string, { revealing: boolean; opens: string }> = {};
+			const expected: typeof seen = {};
+			for (const above of [30, 40, 60, 80]) {
+				for (const inside of [4, 10]) {
+					await page.goto("/");
+					const box = await placeAboveLowerEdge(page, link, above);
+					const revealing = (await shownOpacity(link)) < 1;
+					const x = box.x + box.width / 2;
+					const y = box.y + box.height - inside;
+					if (kind === "touch") {
+						await page.touchscreen.tap(x, y);
+					} else {
+						await page.mouse.move(x, y);
+						await page.mouse.down();
+						// As long as a person's press lasts, so what focus changes has been drawn.
+						await page.waitForTimeout(90);
+						await page.mouse.up();
+					}
+					await page.waitForURL("**/about/leadership", { timeout: 2_500 }).catch(() => undefined);
+					const place = `middle ${above} px above the window's edge, pressed ${inside} px inside`;
+					seen[place] = { revealing, opens: new URL(page.url()).pathname };
+					expected[place] = { revealing: true, opens: "/about/leadership" };
+				}
+			}
+			expect(seen, "each press on the link").toEqual(expected);
+		});
+	});
+}
+
+test("the Leadership strip shows whole while its link holds the keyboard's focus below the window, with motion allowed", async ({
+	page,
+}) => {
+	await publish("personnel", await createSyntheticPerson(admin, "โฟกัส", { leadership_order: 1 }));
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	const short = { width: 1440, height: 200 };
+	await page.setViewportSize(short);
+	await page.goto("/");
+	const link = leadershipStrip(page).getByRole("link");
+	const read = async () => ({
+		below: (await boxOf(link, "the link")).y > short.height,
+		opacity: await shownOpacity(link),
+	});
+	// After some loads the strip's timeline has no time at first, and the strip shows whole: read it
+	// until it waits (docs/agents/playwright-test-1.63.0.md "Media and motion").
+	await expect
+		.poll(
+			async () => {
+				await page.evaluate(() => scrollBy({ top: 1, behavior: "instant" }));
+				return shownOpacity(link);
+			},
+			{ timeout: 3_000 },
+		)
+		.toBe(0)
+		.catch(() => undefined);
+	const waiting = await read();
+	// A key first, so the browser takes the focus that follows for the keyboard's.
+	await page.keyboard.press("Tab");
+	await link.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
+	await expect
+		.poll(() => shownOpacity(link), { timeout: 3_000 })
+		.toBe(1)
+		.catch(() => undefined);
+	expect({ waiting, focused: await read() }).toEqual({
+		waiting: { below: true, opacity: 0 },
+		focused: { below: true, opacity: 1 },
+	});
+});
+
 test("Latest News shows the five newest published News, newest first, each with its date and one link named by its title, a picture showing its middle or the visual in its place, and never a sixth, a draft, an unpublished or a trashed one", async ({
 	page,
 }) => {

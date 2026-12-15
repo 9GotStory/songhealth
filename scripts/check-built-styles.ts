@@ -3,14 +3,21 @@
 //   node scripts/check-built-styles.ts [<dist>]
 //
 // It reads every stylesheet under dist/ (or <dist>) and fails when one holds an `animation`
-// shorthand that names a scroll or view timeline or the lightbox's styles, or when no stylesheet
-// gives the Homepage's reveal its view timeline (scripts/built-styles/plan.ts says why). The
-// browser suites cannot see either: the development runtime serves the stylesheet unminified.
+// shorthand that names a scroll or view timeline or the lightbox's styles, when no stylesheet
+// gives the Homepage's reveal its view timeline, or when one that does lets the reveal run on under
+// the keyboard's focus or ends it at a press (scripts/built-styles/plan.ts says why). The browser
+// suites cannot see any of it in the built stylesheet: the development runtime serves the
+// stylesheet unminified.
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { droppedAnimations, holdsLightbox, revealHasTimeline } from "./built-styles/plan.ts";
+import {
+	droppedAnimations,
+	holdsLightbox,
+	revealHasTimeline,
+	revealShowsFocus,
+} from "./built-styles/plan.ts";
 
 const dist = process.argv[2] ?? "dist";
 const files = (await readdir(dist, { recursive: true }))
@@ -25,7 +32,12 @@ for (const file of files) {
 	if (holdsLightbox(css)) failures.push(`${file}: the lightbox's styles, before it is opened`);
 	const reveal = revealHasTimeline(css);
 	if (reveal === false) failures.push(`${file}: .scroll-reveal has no animation-timeline: view()`);
-	if (reveal === true) reveals += 1;
+	if (reveal === true) {
+		reveals += 1;
+		if (!revealShowsFocus(css)) {
+			failures.push(`${file}: .scroll-reveal does not end for :has(:focus-visible) alone`);
+		}
+	}
 }
 if (reveals === 0) failures.push(`${dist}: no stylesheet gives .scroll-reveal its view timeline`);
 
