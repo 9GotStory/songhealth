@@ -183,6 +183,36 @@ const photosOf = (page: Page) => page.getByRole("main").getByRole("region", { na
 /** The small label over the photos' heading, which has no role; a crumb reads the same. */
 const labelIn = (scope: Locator) => scope.locator("p").filter({ hasText: /^\s*กิจกรรม\s*$/ });
 
+/**
+ * Lose the first request for the file at `href` and hold the second. `lost` settles once the first
+ * has failed, and `secondTry()` lets the second through and waits until it has come. It fails where
+ * the file was asked for a third time by then.
+ */
+async function failOnce(page: Page, href: string) {
+	const isFile = (url: URL) => url.pathname === href;
+	const lost = page.waitForEvent("requestfailed", (request) => isFile(new URL(request.url())));
+	let release = () => undefined as void;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	let tries = 0;
+	await page.route(isFile, async (route) => {
+		tries += 1;
+		if (tries === 1) return route.abort();
+		await held;
+		return route.continue();
+	});
+	return {
+		lost,
+		secondTry: async () => {
+			const came = page.waitForEvent("requestfinished", (request) =>
+				isFile(new URL(request.url())),
+			);
+			release();
+			await came;
+			expect(tries, "the second try is the one that came").toBe(2);
+		},
+	};
+}
+
 /** The thumbnail's link of the photo named `alt`. */
 const photoLink = (page: Page, alt: string) =>
 	photosOf(page).getByRole("link", { name: alt, exact: true });
@@ -767,17 +797,7 @@ test.describe("the lightbox", () => {
 		await page.goto(mixed.path);
 		const { dialog, picture, counter, next, previous, zoom } = lightboxOf(page);
 		const href = (await photoLink(page, MIXED.turned).getAttribute("href"))!;
-		const isPhoto = (url: URL) => url.pathname === href;
-		const lost = page.waitForEvent("requestfailed", (request) => isPhoto(new URL(request.url())));
-		let answer = () => undefined as void;
-		const held = new Promise<void>((resolve) => (answer = resolve));
-		let tries = 0;
-		await page.route(isPhoto, async (route) => {
-			tries += 1;
-			if (tries === 1) return route.abort();
-			await held;
-			return route.continue();
-		});
+		const { lost, secondTry } = await failOnce(page, href);
 		// Small enough that the photo has something to zoom once it is there.
 		await page.setViewportSize(MOBILE_VIEWPORT);
 		await photoLink(page, MIXED.large).click();
@@ -788,9 +808,7 @@ test.describe("the lightbox", () => {
 		await expect(zoom, "nothing to zoom yet").toBeHidden();
 		await next.click();
 		await expect(counter).toHaveText("3 / 3");
-		const came = page.waitForEvent("requestfinished", (request) => isPhoto(new URL(request.url())));
-		answer();
-		await came;
+		await secondTry();
 		await previous.click();
 		await expect(counter).toHaveText("2 / 3");
 		await expect(picture, "the photo shows").toHaveAccessibleName(MIXED.turned);
@@ -798,6 +816,32 @@ test.describe("the lightbox", () => {
 		expect(height / width, "upright").toBeCloseTo(1.5, 1);
 		await expect(failed, "no message beside it").toHaveCount(0);
 		await expect(zoom, "it can be zoomed").toBeVisible();
+	});
+
+	test("a photo whose second try succeeds while it is two photos away shows when it is come back to", async ({
+		page,
+	}) => {
+		await page.goto(many.path);
+		const { dialog, picture, counter, next, previous } = lightboxOf(page);
+		const href = (await photoLink(page, PHOTOS[1]!.alt).getAttribute("href"))!;
+		const { lost, secondTry } = await failOnce(page, href);
+		await photoLink(page, PHOTOS[0]!.alt).click();
+		await lost;
+		await next.click();
+		const failed = dialog.getByText(PICTURE_FAILED, { exact: true });
+		await expect(failed, "the message while it is tried again").toBeInViewport();
+		for (const number of [3, 4]) {
+			await next.click();
+			await expect(counter).toHaveText(`${number} / 20`);
+		}
+		await secondTry();
+		for (const number of [3, 2]) {
+			await previous.click();
+			await expect(counter).toHaveText(`${number} / 20`);
+		}
+		await expect(picture, "the photo shows").toHaveAccessibleName(PHOTOS[1]!.alt);
+		await settledBox(picture, "the photo");
+		await expect(failed, "no message beside it").toHaveCount(0);
 	});
 
 	test("the close button, Escape, Back and a press on the ground each close it with the page where it was and the focus on the thumbnail; Back stays on the page, and after any other way the next Back leaves it as before; Forward shows no lightbox", async ({

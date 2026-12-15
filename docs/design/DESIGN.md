@@ -2926,9 +2926,8 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
   arrow key shows the next photo at once; a swipe or a drag carries the picture with the finger and
   lets it glide to rest, with reduced motion too.
 - **Without it:** the link opens the file, where the code does not load, has not come within five
-  seconds or cannot run, and for a
-  picture whose size EmDash did not record, which is no part of the set or its count. Ctrl+click
-  opens the file in a new tab. A picture that fails to load shows "ไม่สามารถแสดงภาพนี้ได้" in its
+  seconds or cannot run, and for a picture whose size EmDash did not record, which is no part of the
+  set or its count. Ctrl+click opens the file in a new tab. A picture that fails to load shows "ไม่สามารถแสดงภาพนี้ได้" in its
   place, and the controls go on working.
 - **Its cost:** a page with neither place asks for none of it. A page with one carries a small
   script, and the library loads when a picture is first opened. It shows the files as they were

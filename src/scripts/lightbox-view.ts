@@ -160,6 +160,12 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 		slide.updateContentSize(true);
 	});
 
+	// The library keeps a picture for a while after its slide is gone, still tied to that slide
+	// (slide/slide.js `destroy`). Untied, one that loads meanwhile waits for its next slide.
+	pswp.on("slideDestroy", ({ slide }) => {
+		if (slide.content.slide === slide) slide.content.slide = undefined;
+	});
+
 	pswp.on("calcBounds", ({ slide: { bounds } }) => {
 		if (bounds.min.y > bounds.max.y) bounds.min.y += CONTROLS_ROOM;
 	});
