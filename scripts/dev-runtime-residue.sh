@@ -139,7 +139,7 @@ except (OSError, KeyError, ValueError) as error:  # urllib's errors and timeouts
 for kind, count in left.items():
     if count:
         print(f"LEFT: {count} synthetic {kind}")
-print(f"404 log: {misses} synthetic misses, cleared as a whole before the Product Owner's review")
+print(f"404 log: {misses} synthetic misses counted, not cleared (--clear-404-log clears them)")
 print(f"404 log: {len(others)} misses without the synthetic marks")
 for miss in others:
     print(f"404 log, not synthetic: {miss}")
