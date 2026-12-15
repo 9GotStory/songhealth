@@ -13,14 +13,18 @@
 // 2026-11-14: #286 comment 6876267675, item 2). The section shows at once, with no effect, and the
 // Activity page places it under the columns (src/pages/activities/[slug].astro).
 //
-// It needs no JavaScript: the photos come before a <details> that holds only its <summary>, and a
-// :has() rule on the section shows the folded ones while it is open (the prototype's mechanism,
-// 7fde03e). The photos are one list, so the folded ones carry on the rows of the first eight, where
-// the prototype had two (Product Owner, 2026-11-05: #148 comment 6649367649). A browser without
-// :has() would open the control and show nothing, so there every photo shows and the control does
-// not (#144 user story 25: an old phone; same comment). Chromium exposes the summary to assistive
-// technology as a disclosure that is expanded or collapsed and controls the list
-// (tests/browser/public-activity-photos.spec.ts).
+// A photo opens over the page in the lightbox, as one set with the folded ones, and the captions
+// stay under the thumbnails (Feature 019 #552; spec #551 decisions 2 and 8; Lightbox.astro). Where
+// the lightbox cannot open it, the link opens the file.
+//
+// Folding needs no JavaScript: the photos come before a <details> that holds only its <summary>,
+// and a :has() rule on the section shows the folded ones while it is open (the prototype's
+// mechanism, 7fde03e). The photos are one list, so the folded ones carry on the rows of the first
+// eight, where the prototype had two (Product Owner, 2026-11-05: #148 comment 6649367649). A
+// browser without :has() would open the control and show nothing, so there every photo shows and
+// the control does not (#144 user story 25: an old phone; same comment). Chromium exposes the
+// summary to assistive technology as a disclosure that is expanded or collapsed and controls the
+// list (tests/browser/public-activity-photos.spec.ts).
 //
 // Each photo takes its alt text from the media library, as EmDash saves an image inside a repeater
 // the way it saves an image field (emdash 1.1.0 src/emdash-runtime.ts, the repeater sub-field
@@ -39,7 +43,8 @@
 import Images from "@lucide/astro/icons/images";
 import { Image } from "emdash/ui";
 import type { ActivityData } from "../lib/activities";
-import { availableMedia, mediaFileHref } from "../lib/media";
+import { availableMedia, lightboxData, mediaFileHref } from "../lib/media";
+import Lightbox from "./Lightbox.astro";
 import SectionHeading from "./SectionHeading.astro";
 
 interface Props {
@@ -86,7 +91,11 @@ const folded = photos.length - SHOWN;
 						]}
 					>
 						<figure class="flex flex-col gap-1">
-							<a class="block overflow-hidden rounded-14" href={photo.href}>
+							<a
+								class="block overflow-hidden rounded-14"
+								href={photo.href}
+								{...lightboxData("photos", photo.image)}
+							>
 								<Image
 									image={photo.image}
 									alt={photo.image.alt || photo.caption || `ภาพที่ ${index + 1}`}
@@ -116,5 +125,6 @@ const folded = photos.length - SHOWN;
 				</details>
 			)}
 		</div>
+		<Lightbox />
 	</section>
 )}

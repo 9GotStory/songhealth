@@ -1,0 +1,28 @@
+---
+// What a page needs for its pictures to open in the lightbox (Feature 019 #552; spec #551): the
+// script that opens them (src/scripts/lightbox.ts) and the Lucide icons of the lightbox's buttons,
+// kept in a template, which shows nothing, until a picture is opened (docs/design/DESIGN.md §5).
+// An Activity's photos and a Post page's picture each render it beside the links they mark with
+// `lightboxData` (src/lib/media.ts), so a page with neither has none of it. Astro 7.3.5 writes a
+// component's script once a page, however often the component renders.
+import ChevronLeft from "@lucide/astro/icons/chevron-left";
+import ChevronRight from "@lucide/astro/icons/chevron-right";
+import LoaderCircle from "@lucide/astro/icons/loader-circle";
+import X from "@lucide/astro/icons/x";
+import ZoomIn from "@lucide/astro/icons/zoom-in";
+import ZoomOut from "@lucide/astro/icons/zoom-out";
+---
+
+<template data-lightbox-icons>
+	<X class="shrink-0" size={20} data-icon="close" />
+	<ZoomIn class="shrink-0" size={20} data-icon="zoom" />
+	<ZoomOut class="shrink-0" size={20} data-icon="zoom" />
+	<ChevronLeft class="shrink-0" size={20} data-icon="previous" />
+	<ChevronRight class="shrink-0" size={20} data-icon="next" />
+	<LoaderCircle class="pswp__icn shrink-0" size={20} data-icon="loading" />
+</template>
+<script>
+	import { openPicturesInLightbox } from "../scripts/lightbox";
+
+	openPicturesInLightbox();
+</script>
