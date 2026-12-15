@@ -6,7 +6,13 @@
 
 import { createServer, request } from "node:http";
 
-import { UPSTREAM_ORIGIN, decide, responseHeaders, upstreamHeaders } from "./uat-proxy/policy.ts";
+import {
+	UPSTREAM_ORIGIN,
+	decide,
+	logLine,
+	responseHeaders,
+	upstreamHeaders,
+} from "./uat-proxy/policy.ts";
 
 const port = Number(process.argv[2]);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) {
@@ -18,7 +24,7 @@ const server = createServer((req, res) => {
 	const method = req.method ?? "";
 	const target = req.url ?? "";
 	const log = (status: number) =>
-		console.log(`${new Date().toISOString()} ${status} ${method} ${JSON.stringify(target)}`);
+		console.log(logLine(new Date(), status, method, target, req.headers["user-agent"]));
 	req.resume(); // a GET or HEAD body is never forwarded
 
 	const decision = decide(method, target);

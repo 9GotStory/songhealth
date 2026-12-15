@@ -111,7 +111,9 @@ the real state first and only adds what is missing:
     passed close to their timeout or ran past it, each with its two slowest steps
     (`tests/browser/near-timeout-reporter.ts`), then the host's load during the run against its
     cores, and with the failed tests that left assertions unrun, "stopped short"
-    (`tests/browser/stopped-short-reporter.ts`; CODING_STANDARDS "Tests").
+    (`tests/browser/stopped-short-reporter.ts`; CODING_STANDARDS "Tests"). Its first line and its
+    last name the commit the runtime serves and each source file the workspace has otherwise
+    (`tests/browser/served-commit-reporter.ts`; #552 retro).
   - **Ordinary suites:**
 
     ```bash
@@ -156,7 +158,8 @@ the real state first and only adds what is missing:
 - **A walkthrough "on a phone".** The origin is loopback only, so a phone cannot reach it, and
   the Product Owner's walkthrough uses the browser's device mode at 375 px. That shows the phone
   layout, but no real phone and no real touch. The walkthrough's question names that gap, so the
-  Product Owner accepts it with the result (#151 comment 6659258529, item 1).
+  Product Owner accepts it with the result (#151 comment 6659258529, item 1). A ticket that needs
+  real touch runs "A phone trial of a feature" below.
 - **Source edits.** Make them in the workspace and promote them. The runtime checkout is never
   edited in place: the app refuses to start when its HEAD is not the promoted commit, and
   verify fails on a dirty tree.
@@ -600,7 +603,7 @@ checkout that holds it, starts and stops two containers on the host network, lab
   `/@fs/` paths, which serve the media store outside EmDash's media route, every other `/@` path
   but `/@vite/client`, and every `/__` path, `/__open-in-editor` among them. It sends `Host: 127.0.0.1:4324` with
   no cookie, credential or forwarding header (`scripts/uat-proxy/policy.ts`), and logs one line
-  per request: its time, status, method and target.
+  per request: its time, status, method, target and browser.
 - **`songhealth-uat-tailscale`**: `tailscale/tailscale:v1.104.4` pinned by digest, an ephemeral node
   named `songhealth-uat` that funnels `https://songhealth-uat.<tailnet>.ts.net` on 443 to the proxy.
   Its state lives in memory, so it never outlives the container. This host's own Serve and Funnel
@@ -664,6 +667,34 @@ makes a new node, so every start needs the approval again.
    "the demo dataset is installed: …". Then verify reads `VERIFY: PASS` and residue
    `RESIDUE: NONE`.
 6. Record the staff's results on #238 with the commit verify printed.
+
+## A phone trial of a feature
+
+The Product Owner tries a ticket's touch behaviour on a real phone, on the demo content, through the
+same proxy and node (#552 is the worked record). The runtime serves the commit under trial, and no
+window opens, since the content does not change.
+
+1. Check the feature through the proxy on loopback alone: `node scripts/uat-proxy.ts 4326`, the
+   ticket's own check against `http://127.0.0.1:4326`, then stop the proxy. What the proxy refuses
+   goes to the Product Owner, and its rules stay as they are.
+2. On the Product Owner's word at that time, `scripts/dev-runtime-uat.sh start`, and hand over the
+   approval link it prints. Once the node is up, `check <URL>` and the ticket's check against the
+   URL.
+3. Give the Product Owner one page's address, the gestures to try, every choice still open on the
+   ticket, and the question of which phone it is: a browser seldom names the model.
+4. `stop` as soon as they have finished. Then read the proxy's log: the awk command of the UAT's
+   step 4 prints nothing, no answer of 200 names a file outside the site, and the lines of the
+   trial's page name the browser for the record:
+
+   ```bash
+   awk -v page='"<path of the page>' 'index($4, page) == 1' <the proxy's log>
+   ```
+
+5. Record the result on the ticket with the commit, the phone and its browser.
+
+Scanners find a Funnel name within a minute (#552: 30 requests answered 404). Residue then lists
+their misses as not synthetic, and `--clear-404-log` refuses until the Product Owner has them
+cleared with `--clear-404-log-including-others`.
 
 ## Uninstall
 

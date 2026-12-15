@@ -6,7 +6,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { decide, responseHeaders, upstreamHeaders } from "../../scripts/uat-proxy/policy.ts";
+import {
+	decide,
+	logLine,
+	responseHeaders,
+	upstreamHeaders,
+} from "../../scripts/uat-proxy/policy.ts";
 
 const PAGE = "/search?q=%E0%B8%A7%E0%B8%B1%E0%B8%84%E0%B8%8B%E0%B8%B5%E0%B8%99";
 
@@ -248,5 +253,27 @@ describe("UAT proxy: headers", () => {
 			}),
 			kept,
 		);
+	});
+});
+
+describe("UAT proxy: its log", () => {
+	const at = new Date("2026-12-15T10:32:41.102Z");
+
+	it("gives the time, status, method, target and browser, the target still the fourth field", () => {
+		const line = logLine(at, 200, "GET", "/activities/a", "Mozilla/5.0 (Linux; Android 10; K)");
+		assert.equal(
+			line,
+			'2026-12-15T10:32:41.102Z 200 GET "/activities/a" "Mozilla/5.0 (Linux; Android 10; K)"',
+		);
+		assert.equal(line.split(" ")[3], '"/activities/a"');
+	});
+
+	it("keeps a request on one line, whatever browser it names, and cuts a long one", () => {
+		assert.equal(
+			logLine(at, 404, "GET", "/", 'a"b\n2026 200 GET "/"'),
+			'2026-12-15T10:32:41.102Z 404 GET "/" "a\\"b\\n2026 200 GET \\"/\\""',
+		);
+		assert.ok(logLine(at, 200, "GET", "/", "x".repeat(5000)).length < 300);
+		assert.ok(logLine(at, 200, "GET", "/", undefined).endsWith('"/" ""'));
 	});
 });

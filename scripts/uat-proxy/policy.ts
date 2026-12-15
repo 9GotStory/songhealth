@@ -153,6 +153,25 @@ export function upstreamHeaders(headers: HeaderMap): Record<string, string> {
 	return sent;
 }
 
+/** How much of a browser's name the log keeps. */
+const AGENT_LENGTH = 200;
+
+/**
+ * The log's line for one request: its time, status, method, target and browser, so that a phone
+ * trial's record can name the browser (#552 retro). The target and the browser are JSON strings,
+ * which keeps a request on one line whatever it sends.
+ */
+export function logLine(
+	at: Date,
+	status: number,
+	method: string,
+	target: string,
+	userAgent: string | undefined,
+): string {
+	const agent = JSON.stringify((userAgent ?? "").slice(0, AGENT_LENGTH));
+	return `${at.toISOString()} ${status} ${method} ${JSON.stringify(target)} ${agent}`;
+}
+
 /** The headers that describe one connection, not the response (RFC 9110 §7.6.1). */
 const HOP_BY_HOP = new Set([
 	"connection",
