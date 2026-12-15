@@ -140,14 +140,17 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   `text-secondary` lines; §3.2; spec #417 decisions 12 and 13; spec #432 decision 10), which
   holds no `accent-warm`.
 - Pages work without client JavaScript. Something that opens without JavaScript, like the
-  mobile menu, opens in the flow of the page. The site has two scripts, each inline and each an
-  addition to what works without it. The Homepage's is its submit state, which a form does not
+  mobile menu, opens in the flow of the page. The site has three scripts, each an addition to what
+  works without it, the first two inline. The Homepage's is its submit state, which a form does not
   need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.9): the same search pill on
   `/search` and the 404 page has no submit state, and those pages no script (spec #432 "The search
   pill"). The Feedback page's is the copy button, on its sent state alone, shown only where the
   browser has the Clipboard API; without it the Reference number stays selectable text, and the
   form and the refused state have no script (spec #512 "Mechanism"; Feature 018 #515; §9.12).
-  `tests/browser/public-shell.spec.ts` reads both.
+  `tests/browser/public-shell.spec.ts` reads both. The third is the lightbox, on an Activity with
+  photos and a Post page with a picture, whose links open the files without it; its library loads
+  when a picture is first opened (spec #551; Feature 019 #552; §9.13), as
+  `tests/browser/public-activity-photos.spec.ts` and `public-posts.spec.ts` read.
 - A list or detail page reuses the shared pieces in `src/components/` and follows the shape of
   `src/pages/news/`. That shape covers reads through EmDash's query functions, `?page=` and GET
   filters, `Astro.rewrite("/404")` for anything not visible, and the SiteLayout head props. A

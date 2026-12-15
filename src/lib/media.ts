@@ -62,6 +62,18 @@ export function mediaFileHref(
 	return key === undefined ? undefined : runtime?.getPublicMediaUrl?.(key);
 }
 
+/**
+ * The attributes that let a link to a picture's file open it in the lightbox
+ * (src/scripts/lightbox.ts; Feature 019 #552), as one of the page's links that name the same `set`.
+ * The lightbox needs the picture's size before it opens, so a picture without one, which EmDash
+ * could not read, has none of them, and its link opens the file (#551 decision 11).
+ */
+export function lightboxData(set: "photos" | "picture", { width, height }: MediaValue) {
+	return width && height
+		? { "data-lightbox": set, "data-width": width, "data-height": height }
+		: {};
+}
+
 /** EmDash's route for a local media file, which a body image's URL names with its storage key. */
 const MEDIA_FILE_ROUTE = "/_emdash/api/media/file/";
 

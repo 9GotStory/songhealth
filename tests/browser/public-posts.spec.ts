@@ -8,16 +8,18 @@
 // A post opens on the deep field (Feature 009 #285; spec #280 "Post page: the header", "Post page:
 // the picture", "Post page: the text"): its breadcrumb in white, a row of "เผยแพร่" and the date in
 // an accent-warm pill and a News item's category in an outlined white pill, the title as the one
-// H1, the summary and Health Content's review date. Its picture shows whole in a white frame with a
-// "เปิดภาพขนาดเต็ม" link that opens its file. From lg, 1024 px, a post with a picture reads in two
-// columns: the text column on the left and the frame's 28 rem column on the right, the frame
-// starting on the field and staying in view while the text scrolls, stopping where the two columns
-// end, so it never covers what follows them, such as an Activity's photos. Below lg a post reads in
-// one column: the header on the field, the frame over the field's lower edge, then the text, an
-// Activity's details card first (Product Owner, 2026-11-14: #285 comment 6877659654, item 1). A
-// post without a picture keeps one column. The header rises in as the page opens and the frame
-// after it, only where motion is allowed. Each template, with a picture and without, passes the
-// axe, focus and reflow checks at the harness's widths and at 375 px.
+// H1, the summary and Health Content's review date. Its picture shows whole in a white frame with
+// "เปิดภาพขนาดเต็ม" under it, one link that opens the picture over the page in the lightbox (Feature
+// 019 #552; spec #551), alone and zoomable, and its file where the lightbox cannot. From lg, 1024
+// px, a post with a picture reads in two columns: the text column on the left and the frame's 28
+// rem column on the right, the frame starting on the field and staying in view while the text
+// scrolls, stopping where the two columns end, so it never covers what follows them, such as an
+// Activity's photos. Below lg a post reads in one column: the header on the field, the frame over
+// the field's lower edge, then the text, an Activity's details card first (Product Owner,
+// 2026-11-14: #285 comment 6877659654, item 1). A post without a picture keeps one column. The
+// header rises in as the page opens and the frame after it, only where motion is allowed. Each
+// template, with a picture and without, passes the axe, focus and reflow checks at the harness's
+// widths and at 375 px.
 //
 // A News or Health Content post ends with what it holds (#198; spec #190 "Empty trailing content
 // on News/Health Content Post pages", #190 comment 6707205912, Empty Post page row B): its body,
@@ -54,6 +56,15 @@ import {
 	type CmsActor,
 	type SyntheticTerm,
 } from "./cms.helpers";
+import {
+	expectFocusKeptFromPage,
+	groundBeside,
+	isLightboxCode,
+	isLibrary,
+	lightboxOf,
+	requestsOf,
+	settledBox,
+} from "./lightbox.helpers";
 import {
 	DESKTOP_VIEWPORT,
 	HEADER_WIDEST,
@@ -115,7 +126,7 @@ const ALL_TEMPLATES = Object.keys(TEMPLATES) as Template[];
 const BODY = `${SYNTHETIC_FIXTURE_MARK} เนื้อหาของโพสต์`;
 const SOURCE = `${SYNTHETIC_FIXTURE_MARK} สำนักงานสาธารณสุขอำเภอสอง`;
 
-/** The full-size link's label. */
+/** The words of the picture's link, under the picture. */
 const FULL_SIZE = "เปิดภาพขนาดเต็ม";
 
 /** The heading over a post's Health Topics (TopicPills.astro). */
@@ -149,6 +160,16 @@ const LAYOUT_VIEWPORTS = [
 	{ width: 1024, height: 900 },
 	DESKTOP_VIEWPORT,
 ];
+
+/** A window the One Page stand-in, 600 × 848 px, is larger than both ways at its full size. */
+const ZOOM_VIEWPORT = { width: 375, height: 500 };
+
+/**
+ * A picture wider than tall that ZOOM_VIEWPORT shows at its file's own size when zoomed: the
+ * library stops at three times the fitted size (photoswipe 5.4.4 src/js/slide/zoom-level.js
+ * `_getSecondary`).
+ */
+const WIDE_SIZE = { width: 1000, height: 560 };
 
 /** The frame's column from lg, 28 rem, and the gap between it and the text column, 3 rem. */
 const FRAME_COLUMN = 448;
@@ -227,6 +248,8 @@ let admin: CmsActor;
 let category: SyntheticTerm;
 /** Each template's post with a One Page as its picture; the Activity's has photos too. */
 const pictured = {} as Record<Template, PicturedPost>;
+/** A News post whose picture is wider than tall, and larger than the window. */
+let wide: Post;
 /** Each template's post without a picture. */
 const plain = {} as Record<Template, Post>;
 /** Synthetic terms this suite created, removed at the end. */
@@ -265,7 +288,7 @@ const pictureOf = (page: Page, picture: Picture) =>
 const titleOf = (page: Page, post: Post) =>
 	page.getByRole("main").getByRole("heading", { level: 1, name: post.title });
 
-/** The white frame that holds a post's picture and its เปิดภาพขนาดเต็ม link, a part with no role. */
+/** The white frame around the one link of a post's picture and its words, a part with no role. */
 const frameOf = (page: Page) => page.getByTestId("picture-frame");
 
 /** The page's breadcrumb, on the field. */
@@ -277,24 +300,27 @@ const photosOf = (page: Page, template: Template): NamedPart[] =>
 		? [["the photos", page.getByRole("main").getByRole("region", { name: "ภาพกิจกรรม" })]]
 		: [];
 
+/** The one link a post's picture and เปิดภาพขนาดเต็ม under it make. */
+const pictureLink = (page: Page) => frameOf(page).getByRole("link", { name: FULL_SIZE });
+
 /**
- * A post's picture, its เปิดภาพขนาดเต็ม link and the frame that holds them, and the picture and the
- * link as named parts in their order.
+ * A post's picture, the เปิดภาพขนาดเต็ม under it and the frame that holds them, and the picture and
+ * the words as named parts in their order.
  */
 function pictureParts(page: Page, picture: Picture) {
 	const shown = pictureOf(page, picture);
-	const link = page.getByRole("main").getByRole("link", { name: FULL_SIZE });
+	const words = pictureLink(page).getByText(FULL_SIZE, { exact: true });
 	const named: NamedPart[] = [
 		["the picture", shown],
-		[FULL_SIZE, link],
+		[FULL_SIZE, words],
 	];
-	return { shown, link, frame: frameOf(page), named };
+	return { shown, words, frame: frameOf(page), named };
 }
 
 /**
  * Fail unless, as the page is laid out now, `frame` is white with its corners of 24 px and its
  * shadow, and holds `picture`, whose corners are 18 px, 10 px inside it, and under the picture the
- * เปิดภาพขนาดเต็ม link. Gives the frame's box.
+ * เปิดภาพขนาดเต็ม. Gives the frame's box.
  */
 async function expectFramed(
 	page: Page,
@@ -319,8 +345,8 @@ async function expectFramed(
 	await expectPictureFillsBox(picture, label);
 	const box = await boxOf(frame, `${label}: the frame`);
 	const shown = await boxOf(picture, `${label}: the picture`);
-	const link = await boxOf(
-		frame.getByRole("link", { name: FULL_SIZE }),
+	const words = await boxOf(
+		frame.getByRole("link").getByText(FULL_SIZE, { exact: true }),
 		`${label}: ${FULL_SIZE} in the frame`,
 	);
 	expect(shown.x - box.x, `${label}: the picture 10 px inside the frame`).toBeCloseTo(
@@ -335,11 +361,11 @@ async function expectFramed(
 		box.width - 2 * FRAME_PADDING,
 		0,
 	);
-	expect(link.y, `${label}: ${FULL_SIZE} under the picture`).toBeGreaterThanOrEqual(
+	expect(words.y, `${label}: ${FULL_SIZE} under the picture`).toBeGreaterThanOrEqual(
 		shown.y + shown.height - 0.5,
 	);
 	expect(
-		link.y + link.height,
+		words.y + words.height,
 		`${label}: ${FULL_SIZE} inside the frame, 10 px above its foot`,
 	).toBeCloseTo(box.y + box.height - FRAME_PADDING, 0);
 	return box;
@@ -376,14 +402,28 @@ async function expectPictureBeside(
 	return shown;
 }
 
-/** Fail unless เปิดภาพขนาดเต็ม on the page opens `png`, the picture's own file. */
+/** Fail unless the link of the post's picture is to `png`, the picture's own file. */
+async function expectFullSizeLinks(
+	page: Page,
+	png: Uint8Array<ArrayBuffer>,
+	label: string,
+): Promise<void> {
+	const file = await page.request.get((await pictureLink(page).getAttribute("href"))!);
+	expect(file.status(), `${label}: ${FULL_SIZE} links to a file`).toBe(200);
+	expect(
+		Buffer.from(await file.body()).equals(Buffer.from(png)),
+		`${label}: ${FULL_SIZE} links to the picture's own file`,
+	).toBe(true);
+}
+
+/** Fail unless เปิดภาพขนาดเต็ม, without JavaScript, opens `png`, the picture's own file. */
 async function expectFullSizeOpens(
 	page: Page,
 	png: Uint8Array<ArrayBuffer>,
 	label: string,
 ): Promise<void> {
 	const opened = page.waitForResponse((response) => response.request().isNavigationRequest());
-	await page.getByRole("main").getByRole("link", { name: FULL_SIZE }).click();
+	await pictureLink(page).click();
 	const file = await opened;
 	expect(file.status(), `${label}: ${FULL_SIZE} opens a file`).toBe(200);
 	expect(
@@ -569,6 +609,11 @@ test.beforeAll(async () => {
 			...(template === "health_content" ? { reviewed_at: REVIEWED_AT } : {}),
 		});
 	}
+	const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพแนวนอน`;
+	const png = gradientPng("#123c33", "#f2d17a", WIDE_SIZE);
+	wide = await publishPost("news", "wide", {
+		featured_image: { id: await uploadSyntheticPicture(admin, alt, png) },
+	});
 });
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
@@ -755,7 +800,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 	);
 	await crumbs.last().focus();
 	await page.keyboard.press("Tab");
-	const link = frameOf(page).getByRole("link", { name: FULL_SIZE });
+	const link = pictureLink(page);
 	await expect(link, "the keyboard goes from the breadcrumb to the frame's link").toBeFocused();
 	await expect(link, "the page's focus ring in the white frame").toHaveCSS(
 		"outline-color",
@@ -764,7 +809,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 	await expect(link, "a whole focus ring").toHaveCSS("outline-width", "3px");
 });
 
-test("from 1,024 px a News, an Activity and a Health Content post with a picture read in two columns: the text column at most 44 rem, 3 rem from the frame's 28 rem column; the frame, white with the picture whole 10 px inside it and เปิดภาพขนาดเต็ม under the picture, starts on the field 4.25 rem under its top, level with the date's row, and runs over the field's lower edge; the field is as high as the header, the text starts 40 px under it, and เปิดภาพขนาดเต็ม opens the picture's file", async ({
+test("from 1,024 px a News, an Activity and a Health Content post with a picture read in two columns: the text column at most 44 rem, 3 rem from the frame's 28 rem column; the frame, white with the picture whole 10 px inside it and เปิดภาพขนาดเต็ม under the picture, starts on the field 4.25 rem under its top, level with the date's row, and runs over the field's lower edge; the field is as high as the header, the text starts 40 px under it, and เปิดภาพขนาดเต็ม links to the picture's file", async ({
 	page,
 }) => {
 	let levelRead = 0;
@@ -821,7 +866,7 @@ test("from 1,024 px a News, an Activity and a Health Content post with a picture
 				`${label}: ${text[0]} 40 px under the field`,
 			).toBeCloseTo(TEXT_UNDER_FIELD.fromLg, 0);
 		}
-		await expectFullSizeOpens(page, post.png, `${post.title} at 1440 px`);
+		await expectFullSizeLinks(page, post.png, `${post.title} at 1440 px`);
 	}
 	expect(levelRead, "the frame read level with a one-line breadcrumb's date row").toBeGreaterThan(
 		0,
@@ -899,7 +944,7 @@ test("below 1,024 px a News, an Activity and a Health Content post with a pictur
 		const field = deepField(page);
 		const header = headerOf(page, post, template);
 		const text = textOf(page, template);
-		const { shown, link, frame } = pictureParts(page, post);
+		const { shown, words, frame } = pictureParts(page, post);
 		for (const width of [320, 375, 768, 1023]) {
 			await page.setViewportSize({ width, height: 900 });
 			const label = `${post.title} at ${width} px`;
@@ -907,7 +952,7 @@ test("below 1,024 px a News, an Activity and a Health Content post with a pictur
 			await expectStacked(label, [
 				...header,
 				["the picture", shown],
-				[FULL_SIZE, link],
+				[FULL_SIZE, words],
 				text,
 				...photosOf(page, template),
 			]);
@@ -1001,28 +1046,242 @@ test("a post moves only when motion is allowed: its header rises in as the page 
 	}
 });
 
+test.describe("the lightbox", () => {
+	test("on a News, an Activity and a Health Content post the picture and เปิดภาพขนาดเต็ม are one link and one keyboard stop, and a press on either opens the picture over the page, alone, with no counter and no side buttons, also on an Activity with photos, whose photos stay a set of their own", async ({
+		page,
+	}) => {
+		const { dialog, picture, counter, previous, next, close } = lightboxOf(page);
+		for (const template of ALL_TEMPLATES) {
+			const post = pictured[template];
+			await page.goto(post.path);
+			const link = pictureLink(page);
+			const { shown, words, frame } = pictureParts(page, post);
+			await shown.hover();
+			await expect(words, `${template}: the pointer on the picture underlines the words`).toHaveCSS(
+				"text-decoration-line",
+				"underline",
+			);
+			for (const [name, part] of [
+				["the picture", shown],
+				["the words", words],
+			] as const) {
+				const label = `${template}: a press on ${name}`;
+				await part.click();
+				await expect(dialog, label).toBeVisible({ timeout: 5_000 });
+				await expect(picture, label).toHaveAccessibleName(post.alt);
+				await expect(page, `${label} stays on the page`).toHaveURL(
+					(url) => url.pathname === post.path,
+				);
+				for (const absent of [counter, previous, next]) {
+					await expect(absent, `${label}: alone`).toBeHidden();
+				}
+				await page.keyboard.press("ArrowRight");
+				await expect(picture, `${label}: no other picture`).toHaveAccessibleName(post.alt);
+				await close.click();
+				await expect(dialog, `${label}, closed`).toHaveCount(0);
+				await expect(link, `${label}, closed: the focus`).toBeFocused();
+			}
+			await expect(frame.getByRole("link"), `${template}: one link`).toHaveCount(1);
+			await expect(frame.locator("a, button, [tabindex]"), `${template}: one stop`).toHaveCount(1);
+		}
+
+		await page.goto(pictured.activities.path);
+		await photosOf(page, "activities")[0]![1].getByRole("link").first().click();
+		await expect(counter, "the photos without the picture").toHaveText("1 / 4");
+	});
+
+	test("the zoom button and the Z key show a picture taller than wide from its top left corner, clear of the controls, and a wider one from its middle; a click zooms where it is", async ({
+		page,
+	}) => {
+		await page.setViewportSize(ZOOM_VIEWPORT);
+		const { picture, zoom, close } = lightboxOf(page);
+		const ways = [
+			["the zoom button", () => zoom.click()],
+			["the Z key", () => page.keyboard.press("z")],
+		] as const;
+		await page.goto(pictured.news.path);
+		await pictureLink(page).press("Enter");
+		await settledBox(picture, "the One Page");
+		const controls = await boxOf(close, "the controls");
+		const foot = controls.y + controls.height;
+		for (const [way, act] of ways) {
+			await act();
+			const { x, y, width } = await settledBox(picture, way);
+			expect(width, `${way} zooms it`).toBe(ONE_PAGE_SIZE.width);
+			expect(x, `${way}: its left edge at the window's`).toBe(0);
+			expect(y, `${way}: its top under the controls`).toBeGreaterThanOrEqual(foot);
+			expect(y, `${way}: and no lower than their gap`).toBeLessThanOrEqual(foot + 8);
+			await act();
+			await settledBox(picture, `${way} again`);
+		}
+		// Right of the middle and below it: that point of the picture stays under the pointer.
+		const whole = await settledBox(picture, "whole again");
+		const at = { x: whole.x + whole.width * 0.7, y: whole.y + whole.height * 0.6 };
+		await page.mouse.click(at.x, at.y);
+		const clicked = await settledBox(picture, "a click");
+		expect(clicked.width, "a click zooms it").toBe(ONE_PAGE_SIZE.width);
+		expect((at.x - clicked.x) / clicked.width, "a click: across").toBeCloseTo(0.7, 1);
+		expect((at.y - clicked.y) / clicked.height, "a click: down").toBeCloseTo(0.6, 1);
+
+		await page.goto(wide.path);
+		await pictureLink(page).press("Enter");
+		await settledBox(picture, "the wide picture");
+		for (const [way, act] of ways) {
+			await act();
+			const { x, y, width, height } = await settledBox(picture, way);
+			expect(width, `${way} zooms it`).toBe(WIDE_SIZE.width);
+			expect(x + width / 2, `${way}: its middle`).toBeCloseTo(ZOOM_VIEWPORT.width / 2, -1);
+			expect(y + height / 2, `${way}: its middle`).toBeCloseTo(ZOOM_VIEWPORT.height / 2, -1);
+			await act();
+			await settledBox(picture, `${way} again`);
+		}
+	});
+
+	test("a picture opens whole, and a click on it, the zoom button and the Z key, on a Thai layout too, each zoom it and back; zoomed, it is dragged with the mouse and moved with the arrow keys, its top clear of the controls; at its full size it has no zoom button", async ({
+		page,
+	}) => {
+		const post = pictured.news;
+		await page.setViewportSize(ZOOM_VIEWPORT);
+		await page.goto(post.path);
+		await pictureLink(page).press("Enter");
+		const { picture, zoom, close } = lightboxOf(page);
+		const whole = await settledBox(picture, "opened");
+		expect(whole.x, "whole: its left edge").toBeGreaterThanOrEqual(0);
+		expect(whole.y, "whole: its top").toBeGreaterThanOrEqual(0);
+		expect(whole.x + whole.width, "whole: its right edge").toBeLessThanOrEqual(ZOOM_VIEWPORT.width);
+		expect(whole.y + whole.height, "whole: its foot").toBeLessThanOrEqual(ZOOM_VIEWPORT.height);
+		expect(whole.width / whole.height, "whole: its shape").toBeCloseTo(
+			ONE_PAGE_SIZE.width / ONE_PAGE_SIZE.height,
+			1,
+		);
+		const middle = { x: ZOOM_VIEWPORT.width / 2, y: ZOOM_VIEWPORT.height / 2 };
+		// A Thai layout types ผ with the Z key.
+		const thaiZ = () =>
+			page.evaluate(() =>
+				document.activeElement!.dispatchEvent(
+					new KeyboardEvent("keydown", { key: "ผ", code: "KeyZ", bubbles: true, cancelable: true }),
+				),
+			);
+		const widthOf = async () => Math.round((await settledBox(picture, "the picture")).width);
+		for (const [way, act] of [
+			["a click", () => page.mouse.click(middle.x, middle.y)],
+			["the zoom button", () => zoom.click()],
+			["the Z key", () => page.keyboard.press("z")],
+			["the Z key on a Thai layout", thaiZ],
+		] as const) {
+			await act();
+			expect(await widthOf(), `${way} zooms to the file's own size`).toBe(ONE_PAGE_SIZE.width);
+			await expect(zoom, `${way}: the button is pressed`).toHaveAttribute("aria-pressed", "true");
+			await act();
+			expect(await widthOf(), `${way} again shows it whole`).toBe(Math.round(whole.width));
+			await expect(zoom, `${way} again: not pressed`).toHaveAttribute("aria-pressed", "false");
+		}
+		await page.keyboard.press("Control+z");
+		expect(await widthOf(), "Ctrl+Z is not the zoom key").toBe(Math.round(whole.width));
+
+		await zoom.click();
+		const zoomed = await settledBox(picture, "zoomed");
+		await page.mouse.move(middle.x, middle.y);
+		await page.mouse.down();
+		await page.mouse.move(middle.x - 60, middle.y - 80, { steps: 8 });
+		await page.mouse.up();
+		const dragged = await settledBox(picture, "dragged");
+		expect(dragged.x, "dragged to the left").toBeLessThan(zoomed.x - 20);
+		expect(dragged.y, "dragged up").toBeLessThan(zoomed.y - 20);
+		expect(dragged.width, "a drag does not zoom").toBe(zoomed.width);
+		for (const [key, axis, towards] of [
+			["ArrowLeft", "x", 1],
+			["ArrowRight", "x", -1],
+			["ArrowUp", "y", 1],
+			["ArrowDown", "y", -1],
+		] as const) {
+			const before = await settledBox(picture, key);
+			await page.keyboard.press(key);
+			const after = await settledBox(picture, key);
+			expect((after[axis] - before[axis]) * towards, `${key} moves it`).toBeGreaterThan(20);
+		}
+		for (let press = 0; press < 12; press += 1) await page.keyboard.press("ArrowUp");
+		const controls = await boxOf(close, "the controls");
+		expect(
+			(await settledBox(picture, "at its top")).y,
+			"its top comes out from under the controls",
+		).toBeGreaterThanOrEqual(controls.y + controls.height);
+		await close.click();
+
+		// 600 × 848 px fits a window 900 px high at its full size.
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await pictureLink(page).press("Enter");
+		expect((await settledBox(picture, "at 1440 px")).width, "its full size").toBe(
+			ONE_PAGE_SIZE.width,
+		);
+		await expect(zoom, "at its full size").toBeHidden();
+		const { x, y } = await groundBeside(page, picture);
+		await page.mouse.click(x, y);
+		await expect(picture, "a press on the ground closes it").toHaveCount(0);
+	});
+
+	test("axe reports no WCAG 2.2 AA violation with a One Page open, whole and zoomed, at 1440 and 320 px, and the focus never goes to the page behind it", async ({
+		page,
+	}) => {
+		const { dialog, picture, zoom, close } = lightboxOf(page);
+		for (const viewport of [DESKTOP_VIEWPORT, MOBILE_VIEWPORT]) {
+			const at = `at ${viewport.width} px`;
+			await page.setViewportSize(viewport);
+			await page.goto(pictured.health_content.path);
+			await pictureLink(page).press("Enter");
+			await settledBox(picture, at);
+			await expectNoAxeViolations(page, `a One Page open ${at}`);
+			for (const key of ["Tab", "Shift+Tab"]) {
+				await expectFocusKeptFromPage(page, dialog, [key, 5], at);
+			}
+			if (viewport === MOBILE_VIEWPORT) {
+				await zoom.click();
+				await settledBox(picture, `zoomed ${at}`);
+				await expectNoAxeViolations(page, `a One Page zoomed ${at}`);
+			}
+			await close.click();
+		}
+	});
+
+	test("a post without a picture asks for none of the lightbox's code, and one with a picture for the library only when the picture is first opened", async ({
+		page,
+	}) => {
+		const requests = requestsOf(page);
+		for (const template of ALL_TEMPLATES) {
+			await page.goto(plain[template].path, { waitUntil: "networkidle" });
+			expect(requests.filter(isLightboxCode), `${template} without a picture`).toEqual([]);
+		}
+		await page.goto(pictured.news.path, { waitUntil: "networkidle" });
+		expect(requests.filter(isLibrary), "not before the picture is opened").toEqual([]);
+		await pictureLink(page).click();
+		await expect(lightboxOf(page).picture).toBeVisible({ timeout: 5_000 });
+		expect(requests.filter(isLibrary).length, "asked for when opened").toBeGreaterThan(0);
+	});
+});
+
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("a News, an Activity and a Health Content post show their header on the field, the frame with its picture and เปิดภาพขนาดเต็ม, and their text, at 375 and 1440 px", async ({
+	test("a News, an Activity and a Health Content post show their header on the field, the frame with its picture and เปิดภาพขนาดเต็ม, and their text, at 375 and 1440 px, and the link opens the picture's file", async ({
 		page,
 	}) => {
 		for (const template of ALL_TEMPLATES) {
 			const post = pictured[template];
 			await page.goto(post.path);
-			const { shown, link } = pictureParts(page, post);
+			const { shown, words } = pictureParts(page, post);
 			for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
 				await page.setViewportSize(viewport);
 				const label = `${post.title} without JavaScript at ${viewport.width} px`;
 				for (const [name, part] of [
 					...headerOf(page, post, template),
 					["the picture", shown],
-					[FULL_SIZE, link],
+					[FULL_SIZE, words],
 					textOf(page, template),
 				] as NamedPart[]) {
 					await expect(part, `${label}: ${name}`).toBeVisible();
 				}
 			}
+			await expectFullSizeOpens(page, post.png, `${post.title} without JavaScript`);
 		}
 	});
 });
@@ -1214,7 +1473,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 		}
 	}
 
-	test("at 1440 px a News and a Health Content post with no body, source or topics end with the frame where the frame is the taller, and with the field where the header is, with no empty row after it; เปิดภาพขนาดเต็ม opens the file", async ({
+	test("at 1440 px a News and a Health Content post with no body, source or topics end with the frame where the frame is the taller, and with the field where the header is, with no empty row after it; เปิดภาพขนาดเต็ม links to the file", async ({
 		page,
 	}) => {
 		for (const template of TEXT_TEMPLATES) {
@@ -1245,7 +1504,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 					[["the field", field], ...header, ["the frame", picture.frame], ...picture.named],
 					label,
 				);
-				await expectFullSizeOpens(page, post.picture!.png, label);
+				await expectFullSizeLinks(page, post.picture!.png, label);
 				expect(
 					space,
 					`${label}: the post ends with its ${taller}, with no empty row after it`,

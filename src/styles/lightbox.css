@@ -1,0 +1,116 @@
+/*
+ * The lightbox's look (Feature 019 #552; spec #551 decision 13; docs/design/DESIGN.md §3 rule 4,
+ * the named exception): PhotoSwipe 5.4.4's stylesheet, then what brings it to the tokens of
+ * global.css. src/scripts/lightbox-view.ts brings both when a picture is first opened. The
+ * library's classes sit on elements it makes itself, so no utility class can style them.
+ */
+@import "photoswipe/photoswipe.css";
+
+.pswp {
+	--pswp-bg: var(--color-text-primary);
+	/* Nothing stands in for a picture that is loading: its recorded shape can be the wrong one. */
+	--pswp-placeholder-bg: transparent;
+	--focus-ring-color: var(--color-accent-warm);
+}
+
+/* While it loads, a picture whose recorded width and height are swapped is not stretched. */
+.pswp .pswp__img {
+	object-fit: contain;
+	cursor: default;
+}
+
+/*
+ * Each control and the counter keep the ground's colour under them, so they read over a white One
+ * Page too. The focus ring lies inside that disc for the same reason. Their size is in px, as their
+ * icons', so with larger text they still fit side by side on a phone, and only the counter's text
+ * grows.
+ */
+.pswp .pswp__button,
+.pswp .pswp__counter {
+	flex-shrink: 0;
+	height: 48px;
+	margin: 8px 8px 0 0;
+	border-radius: var(--radius-pill);
+	background: var(--color-text-primary);
+	color: var(--color-surface-base);
+	opacity: 1;
+}
+
+.pswp .pswp__button {
+	width: 48px;
+	outline-offset: -4px;
+}
+
+.pswp .pswp__button > svg {
+	margin: auto;
+}
+
+@media (hover: hover) {
+	.pswp .pswp__button:hover {
+		background: var(--color-brand-primary);
+	}
+}
+
+.pswp .pswp__counter {
+	margin-inline: 8px 0;
+	padding-inline: 16px;
+	font-size: var(--text-label);
+	font-weight: var(--text-label--font-weight);
+	line-height: 48px;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	text-shadow: none;
+}
+
+/* The arrows show on a touch screen too, where the library hides them (WCAG 2.2 SC 2.5.7). */
+.pswp .pswp__button--arrow {
+	margin: -24px 0 0;
+	visibility: visible;
+}
+
+.pswp .pswp__button--arrow--prev {
+	left: 8px;
+}
+
+.pswp .pswp__button--arrow--next {
+	right: 8px;
+}
+
+/* The zoom button holds both icons and shows what a press will do. */
+.pswp .lucide-zoom-out,
+.pswp--zoomed-in .lucide-zoom-in {
+	display: none;
+}
+
+.pswp--zoomed-in .lucide-zoom-out {
+	display: block;
+}
+
+.pswp .pswp__preloader {
+	width: 48px;
+	height: 48px;
+	margin-top: 8px;
+}
+
+.pswp .pswp__preloader .pswp__icn {
+	top: 14px;
+	left: 14px;
+	width: 20px;
+	height: 20px;
+	fill: none;
+	color: var(--color-surface-base);
+}
+
+@media not (prefers-reduced-motion: no-preference) {
+	.pswp .pswp__preloader .pswp__icn {
+		animation: none;
+	}
+}
+
+.pswp .pswp__error-msg {
+	padding-inline: 1rem;
+	font-size: var(--text-body);
+	line-height: var(--text-body--line-height);
+	text-align: center;
+	color: var(--color-surface-base);
+}

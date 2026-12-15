@@ -47,21 +47,26 @@
 // (docs/agents/emdash-1.1.0.md "Media" says how), so a dominant colour EmDash's Image paints behind
 // it never shows beside it (#147 comment 6628040681; its blurhash placeholder does not show at all,
 // same section). It loads at once with a high fetch priority, since it is in view when the page
-// opens (emdash 1.1.0 src/components/EmDashImage.astro). The link opens the file as it was
-// uploaded, which EmDash stores unchanged (src/astro/routes/api/media.ts), whatever rendition the
-// picture shows (ADR 0003), so a citizen can read a One Page's small print (#144 user story 17). It
-// is an onward link on this site, so it ends in chevron-right (ArrowLink.astro), and it keeps the
-// page's focus ring, on the white frame.
+// opens (emdash 1.1.0 src/components/EmDashImage.astro).
+//
+// The picture and the words are one link and one keyboard stop, to the file as it was uploaded,
+// which EmDash stores unchanged (src/astro/routes/api/media.ts), whatever rendition the picture
+// shows (ADR 0003), so a citizen can read a One Page's small print (#144 user story 17). A press
+// opens it over the page in the lightbox, alone, where it zooms (Feature 019 #552; spec #551
+// decisions 3 and 4; Lightbox.astro); where the lightbox cannot open it, the link opens the file.
+// The words look like the site's onward links, ending in chevron-right (DESIGN.md §5), and the
+// link keeps the page's focus ring, on the white frame.
 //
 // With motion allowed the frame rises in after the header's text, as the Featured card follows the
 // hero's text on the Homepage (`hero-enter`, src/styles/global.css; spec #280 "Motion"); the text
 // shows at once. Its link is the keyboard's next stop after the breadcrumb from lg, and it is
 // whole within about a second of the page opening, as the Featured card's links are.
+import ChevronRight from "@lucide/astro/icons/chevron-right";
 import { Image } from "emdash/ui";
-import { availableMedia, mediaFileHref } from "../lib/media";
+import { availableMedia, lightboxData, mediaFileHref } from "../lib/media";
 import type { ImageFieldValue } from "../lib/news";
-import ArrowLink from "./ArrowLink.astro";
 import DeepField from "./DeepField.astro";
+import Lightbox from "./Lightbox.astro";
 
 interface Props {
 	/** The post's picture, its featured image field's value. */
@@ -98,17 +103,27 @@ const showsText = Boolean(textHtml?.trim());
 			data-testid="picture-frame"
 			class="hero-enter relative col-start-2 -mt-12 max-w-3xl self-start rounded-24 bg-surface-base p-2.5 shadow-deep [--hero-enter-delay:0.25s] lg:sticky lg:top-[calc(var(--header-offset)+1.5rem)] lg:row-span-2 lg:row-start-1 lg:mt-17 lg:w-112 lg:max-w-none lg:justify-self-end"
 		>
-			<Image
-				image={image}
-				priority
-				sizes={PICTURE_SIZES}
-				class="h-auto w-full rounded-18 bg-surface-soft"
-			/>
-			{fullSizeHref && (
-				<div class="px-2.5 pt-1.5">
-					<ArrowLink href={fullSizeHref}>เปิดภาพขนาดเต็ม</ArrowLink>
-				</div>
-			)}
+			<a
+				class="group block rounded-18"
+				href={fullSizeHref}
+				{...(fullSizeHref && lightboxData("picture", image))}
+			>
+				<Image
+					image={image}
+					priority
+					sizes={PICTURE_SIZES}
+					class="h-auto w-full rounded-18 bg-surface-soft"
+				/>
+				{fullSizeHref && (
+					<span class="block px-2.5 pt-1.5">
+						<span class="inline-flex min-h-11 items-center gap-1.5 text-label text-brand-primary underline-offset-4 group-hover:underline">
+							เปิดภาพขนาดเต็ม
+							<ChevronRight class="shrink-0" size={16} />
+						</span>
+					</span>
+				)}
+			</a>
+			<Lightbox />
 		</div>
 	)}
 	{showsText && (

@@ -1002,7 +1002,7 @@ async function postedScripts(page: Page): Promise<string[]> {
 	return scriptsIn(await response.text());
 }
 
-test("the shell adds no client JavaScript; the Homepage carries one inline script, the submit state, and the Feedback page's sent state the other, the copy button", async ({
+test("the shell adds no client JavaScript; the Homepage carries one inline script, the submit state, and the Feedback page's sent state another, the copy button", async ({
 	page,
 }) => {
 	for (const path of ["/contact", "/contact/feedback", unknownPath()]) {
