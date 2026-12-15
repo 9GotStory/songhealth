@@ -1,0 +1,12 @@
+before-activity-1440.png	/activities/demo-activity-health-fair@1440
+before-activity-375.png	/activities/demo-activity-health-fair@375
+before-health-content-1440.png	/health/content/demo-health-dengue@1440
+before-health-content-375.png	/health/content/demo-health-dengue@375
+before-news-1440.png	/news/demo-news-health-fair@1440
+before-news-375.png	/news/demo-news-health-fair@375
+after-activity-1440.png	/activities/demo-activity-health-fair@1440
+after-activity-375.png	/activities/demo-activity-health-fair@375
+after-health-content-1440.png	/health/content/demo-health-dengue@1440
+after-health-content-375.png	/health/content/demo-health-dengue@375
+after-news-1440.png	/news/demo-news-health-fair@1440
+after-news-375.png	/news/demo-news-health-fair@375
