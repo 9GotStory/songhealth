@@ -171,7 +171,8 @@ function turnedPhoto(jpeg: Buffer): Buffer {
 
 /**
  * `jpeg` with fill bytes before its first marker, which the format allows (ITU-T T.81 B.1.1.2) and
- * browsers read, but EmDash 1.1.0's reader does not, so the upload records no size.
+ * browsers read, but EmDash's reader does not, so the upload records no size (emdash 1.1.0
+ * src/media/placeholder.ts `readDimensions`, which gives none where image-size throws).
  */
 const unsizedPhoto = (jpeg: Buffer) =>
 	Buffer.concat([jpeg.subarray(0, 2), Buffer.alloc(3, 0xff), jpeg.subarray(2)]);
@@ -660,7 +661,8 @@ test.describe("the lightbox", () => {
 		await page.keyboard.press("ArrowLeft");
 		await expect(counter, "nothing before the first").toHaveText("1 / 2");
 		await expect(previous, "no way back from the first").toHaveCount(0);
-		// With the key: the library keeps a mouse press from moving the focus to the button.
+		// With the key: the library keeps a mouse press from moving the focus to the button
+		// (photoswipe 5.4.4 src/js/gestures/gestures.js `_preventPointerEventBehaviour`).
 		await next.press("Enter");
 		await expect(counter).toHaveText("2 / 2");
 		await expect(picture, "named by its place").toHaveAccessibleName("ภาพที่ 2");
@@ -757,6 +759,45 @@ test.describe("the lightbox", () => {
 			dialog.getByText(PICTURE_FAILED, { exact: true }),
 			"no message beside it",
 		).toHaveCount(0);
+	});
+
+	test("a photo whose second try succeeds after its neighbour is moved to shows when it is come back to, and has no zoom button beside its message meanwhile", async ({
+		page,
+	}) => {
+		await page.goto(mixed.path);
+		const { dialog, picture, counter, next, previous, zoom } = lightboxOf(page);
+		const href = (await photoLink(page, MIXED.turned).getAttribute("href"))!;
+		const isPhoto = (url: URL) => url.pathname === href;
+		const lost = page.waitForEvent("requestfailed", (request) => isPhoto(new URL(request.url())));
+		let answer = () => undefined as void;
+		const held = new Promise<void>((resolve) => (answer = resolve));
+		let tries = 0;
+		await page.route(isPhoto, async (route) => {
+			tries += 1;
+			if (tries === 1) return route.abort();
+			await held;
+			return route.continue();
+		});
+		// Small enough that the photo has something to zoom once it is there.
+		await page.setViewportSize(MOBILE_VIEWPORT);
+		await photoLink(page, MIXED.large).click();
+		await lost;
+		await next.click();
+		const failed = dialog.getByText(PICTURE_FAILED, { exact: true });
+		await expect(failed, "the message while it is tried again").toBeInViewport();
+		await expect(zoom, "nothing to zoom yet").toBeHidden();
+		await next.click();
+		await expect(counter).toHaveText("3 / 3");
+		const came = page.waitForEvent("requestfinished", (request) => isPhoto(new URL(request.url())));
+		answer();
+		await came;
+		await previous.click();
+		await expect(counter).toHaveText("2 / 3");
+		await expect(picture, "the photo shows").toHaveAccessibleName(MIXED.turned);
+		const { width, height } = await settledBox(picture, "the photo");
+		expect(height / width, "upright").toBeCloseTo(1.5, 1);
+		await expect(failed, "no message beside it").toHaveCount(0);
+		await expect(zoom, "it can be zoomed").toBeVisible();
 	});
 
 	test("the close button, Escape, Back and a press on the ground each close it with the page where it was and the focus on the thumbnail; Back stays on the page, and after any other way the next Back leaves it as before; Forward shows no lightbox", async ({
@@ -878,6 +919,18 @@ test.describe("the lightbox", () => {
 		await expectFileOpens(page, link);
 	});
 
+	test("a thumbnail opens its file in a browser that cannot run the lightbox's code", async ({
+		page,
+	}) => {
+		await page.goto(many.path);
+		// Syntax newer than the browser, as an old one meets it.
+		await page.route(
+			(url) => isLibrary(url.href),
+			(route) => route.fulfill({ contentType: "text/javascript", body: "export const = ;" }),
+		);
+		await expectFileOpens(page, photoLink(page, PHOTOS[0]!.alt));
+	});
+
 	test("a thumbnail opens its file when the lightbox's code has not come within five seconds", async ({
 		page,
 	}) => {
@@ -962,16 +1015,21 @@ test.describe("the lightbox", () => {
 				expect(Math.min(box.width, box.height), `${at}: ${icon}'s target`).toBeGreaterThanOrEqual(
 					44,
 				);
-				expect(box.x, `${at}: ${icon} in the window`).toBeGreaterThanOrEqual(0);
+				expect(Math.min(box.x, box.y), `${at}: ${icon} in the window`).toBeGreaterThanOrEqual(0);
 				expect(box.x + box.width, `${at}: ${icon} in the window`).toBeLessThanOrEqual(
 					viewport.width,
 				);
+				expect(box.y + box.height, `${at}: ${icon} in the window`).toBeLessThanOrEqual(
+					viewport.height,
+				);
 				await expect(control, `${at}: ${icon}`).toHaveCSS("color", white);
+				await expect(control, `${at}: ${icon}'s solid disc`).toHaveCSS("background-color", ground);
 				await expect(control.locator("svg:visible"), `${at}: the icon`).toHaveClass(
 					new RegExp(`(?:^| )lucide-${icon}(?: |$)`),
 				);
 			}
 			await expect(counter, `${at}: the counter`).toHaveCSS("color", white);
+			await expect(counter, `${at}: the counter's disc`).toHaveCSS("background-color", ground);
 		}
 		const layers = await dialog.evaluate((element) =>
 			[...element.children].map((child) => {
@@ -1075,6 +1133,10 @@ test.describe("the lightbox", () => {
 		await page.goto(many.path, { waitUntil: "networkidle" });
 		expect(requests.filter(isLibrary), "not before a photo is opened").toEqual([]);
 		requests.length = 0;
+		const files = await photosOf(page)
+			.locator("li a")
+			.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
+		expect(files.length, "the photos' files").toBe(20);
 		const { counter, next } = lightboxOf(page);
 		await photoLink(page, PHOTOS[0]!.alt).click();
 		for (const number of [2, 3, 4]) {
@@ -1084,10 +1146,10 @@ test.describe("the lightbox", () => {
 		await page.waitForLoadState("networkidle");
 		expect(requests.filter(isLibrary).length, "asked for when opened").toBeGreaterThan(0);
 		const pictures = requests.filter((url) => /\/_image|\/media\//.test(new URL(url).pathname));
-		expect(pictures.length, "the photos' files").toBeGreaterThanOrEqual(4);
+		expect(pictures, "the photos that showed").toEqual(expect.arrayContaining(files.slice(0, 4)));
 		expect(
-			pictures.filter((url) => new URL(url).pathname.startsWith("/_image")),
-			"no rendition",
+			pictures.filter((url) => !files.includes(url)),
+			"nothing but the photos' files, no rendition",
 		).toEqual([]);
 	});
 
@@ -1107,10 +1169,18 @@ test.describe("the lightbox", () => {
 			await previous.tap();
 			await expect(counter).toHaveText("1 / 3");
 			await page.touchscreen.tap(middle.x, middle.y);
-			// Past the library's wait for a second tap.
+			// Past the library's wait for a second tap, 300 ms (photoswipe 5.4.4 src/js/gestures).
 			await page.waitForTimeout(500);
 			for (const control of [close, previous, next, counter]) {
-				await expect(control, "the controls stay").toBeVisible();
+				// The library hides a control by an opacity that still counts as visible.
+				const opacity = await control.evaluate((element) => {
+					let seen = 1;
+					for (let part: Element | null = element; part; part = part.parentElement) {
+						seen *= Number(getComputedStyle(part).opacity);
+					}
+					return seen;
+				});
+				expect(opacity, "the controls stay").toBe(1);
 			}
 			await page.touchscreen.tap(middle.x, middle.y);
 			await page.touchscreen.tap(middle.x, middle.y);
@@ -1149,7 +1219,8 @@ test.describe("the lightbox", () => {
 					.poll(() => standing(page), { message: `${label}: the page after it` })
 					.toEqual({ ...before, focused: href });
 
-				// Chromium takes a tap right after a swipe for the swipe's end.
+				// A tap right after a swipe got no click in Playwright 1.63.0's Chromium, and one 400 ms
+				// later did (read on this page, #552).
 				await page.waitForTimeout(500);
 				await link.tap();
 				await settledBox(picture, "opened again");

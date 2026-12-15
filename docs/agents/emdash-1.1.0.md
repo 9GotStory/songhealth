@@ -139,6 +139,13 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
 - An upload records an image's width and height: the form's `width` and `height` fields when the
   client sends them, else the size read from the file (`src/astro/routes/api/media.ts`,
   `src/media/enrich.ts` `enrichImageMetadata`).
+  - The size read from the file is the header's, before an Exif turn: a photo taken with the phone
+    held upright is recorded with its width and height swapped, where browsers show it turned
+    (`enrichImageMetadata`'s own comment; read on an orientation 6 JPEG, 600 × 400 recorded and
+    400 × 600 shown, #552).
+  - A file whose header it cannot read is stored without a size (`src/media/placeholder.ts`
+    `readDimensions`), such as a JPEG with fill bytes before its first marker, which browsers show
+    (#552).
 - Saving an image or file field normalises the value. It keeps `id`, `provider`, `filename`,
   `mimeType`, the dimensions, `alt` and `meta.storageKey`, and drops `size`
   (`src/media/normalize.ts` `recordToMediaValue`). An image saved as `{ id }` takes its alt text,

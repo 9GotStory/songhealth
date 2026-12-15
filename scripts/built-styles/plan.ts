@@ -8,7 +8,8 @@
 
 /**
  * Whether `css` holds the lightbox's styles. The build links the stylesheet of a module a page
- * loads later from every page of that route, with a picture or without (astro 7.3.5; #552), so
+ * loads later from every page of that route, with a picture or without (astro 7.3.5
+ * dist/core/build/plugins/plugin-css.js, which follows `dynamicImporters`; #552), so
  * src/scripts/lightbox-view.ts carries them itself and no built stylesheet has them. The browser
  * suites cannot see this either: the development runtime links no such stylesheet.
  */

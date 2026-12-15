@@ -12,7 +12,8 @@
 // for: an open lightbox has a history entry of its own, at the page's address. Closing any other
 // way goes back over that entry, so the next Back leaves the page as it would have. The entry is
 // then ahead, and Forward, a reload or a return from another page can land on it with nothing to
-// show, so the page steps off it at once.
+// show (a browser that kept the page whole comes back to the open lightbox), so the page steps off
+// it at once.
 
 /** What marks the lightbox's history entry in its state. */
 const ENTRY = "lightbox";

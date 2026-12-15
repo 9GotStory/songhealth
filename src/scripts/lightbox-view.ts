@@ -11,16 +11,17 @@
 // - its zoom key is the letter z (keyboard.js), which a Thai layout types as another letter;
 // - it holds back the arrow keys and the wheel from scrolling the page behind, but not the other
 //   keys that scroll (keyboard.js, scroll-wheel.js);
-// - a tap anywhere hides the controls (`tapAction`), where a tap on the ground closes it and one on
-//   the picture does nothing (decisions 7 and 9);
+// - a tap beside the controls hides them (`tapAction`), where a tap on the ground closes it and one
+//   on the picture does nothing (decisions 7 and 9);
 // - its zoom button follows the zoom level's number alone (ui/ui.js `_onZoomPanUpdate`), so it can
 //   stay on a picture that has nothing to zoom, such as one that failed to load;
 // - it names no state on its zoom button, which a screen reader then cannot tell;
 // - a zoomed picture's top stops at the window's, under the controls (pan-bounds.js);
-// - it ignores a close while it opens (opener.js `close`), where Back, Escape and the close button
-//   must still close it;
+// - it ignores a close while it opens (photoswipe.js `close`), where Back, Escape and the close
+//   button must still close it;
 // - it fetches a failed picture again when it is come to, but leaves the message in its place when
-//   that works (content.js `activate`, `append`);
+//   that works, and puts nothing there when another shows by then (content.js `activate`, `append`,
+//   `onLoaded`);
 // - it trusts the size it is given, where a photo taken with the phone turned can have its width
 //   and height swapped (decision 10).
 
@@ -29,10 +30,12 @@ import PhotoSwipe, { type SlideData } from "photoswipe";
 import styles from "../styles/lightbox.css?inline";
 
 // The module brings its styles itself: the build would link a stylesheet it imports from every page
-// of the route, with a picture or without (astro 7.3.5; scripts/built-styles/plan.ts).
+// of the route, with a picture or without (scripts/built-styles/plan.ts says where Astro does).
 document.head.append(Object.assign(document.createElement("style"), { textContent: styles }));
 
-/** The room over a zoomed picture's top, in px: the controls' 48 with 8 above and under them. */
+/**
+ * The room over a zoomed picture's top, in px, for the controls and their gaps (DESIGN.md §9.13).
+ */
 const CONTROLS_ROOM = 64;
 
 /** The keys that scroll a page, besides the arrow keys. */
@@ -70,6 +73,18 @@ function takeFileSize(slide: Slide): boolean {
 	slide.width = content.width = image.naturalWidth;
 	slide.height = content.height = image.naturalHeight;
 	return true;
+}
+
+/** The message in place of `slide`'s picture, which stays while the picture is fetched again. */
+const messageOf = (slide: Slide) => slide.container.querySelector(".pswp__error-msg-container");
+
+/**
+ * Whether the zoom button does something on `slide`: the library's own test, with its 0.01
+ * (ui/ui.js `_onZoomPanUpdate`), on a picture that is there.
+ */
+function canZoom(slide: Slide): boolean {
+	const { initial, secondary } = slide.zoomLevels;
+	return slide.isZoomable() && !messageOf(slide) && secondary - initial >= 0.01;
 }
 
 /**
@@ -132,15 +147,17 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 	pswp.on("slideInit", ({ slide }) => void takeFileSize(slide));
 	pswp.on("loadComplete", ({ slide, content, isError }) => {
 		if (isError) return;
-		// A picture that failed before: the library puts it in once the message is gone.
-		const message = slide.container.querySelector(".pswp__error-msg-container");
+		const resized = takeFileSize(slide);
+		const message = messageOf(slide);
 		if (message) {
 			message.remove();
 			content.isAttached = false;
+			content.append();
 		}
-		if (!takeFileSize(slide)) return;
+		if (!resized && !message) return;
 		slide.currZoomLevel = slide.zoomLevels.initial;
 		slide.resize();
+		slide.updateContentSize(true);
 	});
 
 	pswp.on("calcBounds", ({ slide: { bounds } }) => {
@@ -173,10 +190,12 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 	const followPicture = () => {
 		const slide = pswp.currSlide;
 		if (!slide) return;
-		const { initial, secondary } = slide.zoomLevels;
-		const zoomable = slide.isZoomable() && secondary - initial >= 0.01;
+		const zoomable = canZoom(slide);
 		dialog.classList.toggle("pswp--zoom-allowed", zoomable);
-		dialog.classList.toggle("pswp--zoomed-in", zoomable && slide.currZoomLevel > initial);
+		dialog.classList.toggle(
+			"pswp--zoomed-in",
+			zoomable && slide.currZoomLevel > slide.zoomLevels.initial,
+		);
 		sayZoom();
 		// A button that has just gone, at an end of two pictures or on one with nothing to zoom, hands
 		// the focus on.

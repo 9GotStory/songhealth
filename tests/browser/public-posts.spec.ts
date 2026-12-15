@@ -279,7 +279,7 @@ const pictureOf = (page: Page, picture: Picture) =>
 const titleOf = (page: Page, post: Post) =>
 	page.getByRole("main").getByRole("heading", { level: 1, name: post.title });
 
-/** The white frame that holds a post's picture and its เปิดภาพขนาดเต็ม link, a part with no role. */
+/** The white frame around the one link of a post's picture and its words, a part with no role. */
 const frameOf = (page: Page) => page.getByTestId("picture-frame");
 
 /** The page's breadcrumb, on the field. */

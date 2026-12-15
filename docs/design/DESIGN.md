@@ -519,7 +519,9 @@ own module.
   icon beside label or small text (onward and external links, pagination, the breadcrumb); 20 px
   for an icon that shows the action itself at the start of its button (the menu, a download), and
   for the `list-checks` before "สารบัญ" in a MOIT's table of contents (P3 B, §9.11);
-  24 px on a card (a Quick Link card's corner, a Service card's icon in its tile).
+  24 px on a card (a Quick Link card's corner, a Service card's icon in its tile). The lightbox's
+  round buttons hold 20 px icons, `x`, `zoom-in` or `zoom-out`, and `chevron-left` and
+  `chevron-right`, which go from photo to photo, not to a page (§9.13).
 - **Direction:** an onward link on this site ends in `chevron-right`, and a link that leaves it in
   `arrow-up-right` (Product Owner, #51 comments 6536026977, 6536052180). On the Homepage, a round
   button, a section heading's link and a card take `arrow-right` instead (Product Owner,
@@ -2921,7 +2923,8 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
 - **Names:** the dialog is "ดูภาพ", and its buttons "ปิด", "ซูมภาพ", "ภาพก่อนหน้า" and "ภาพถัดไป". A
   picture keeps the name it has on the page. The page behind is inert while it is open.
 - **Motion:** it fades in and out and zooms smoothly only where motion is allowed. A button or an
-  arrow key shows the next photo at once; a swipe carries the photo with the finger.
+  arrow key shows the next photo at once; a swipe or a drag carries the picture with the finger and
+  lets it glide to rest, with reduced motion too.
 - **Without it:** the link opens the file, where the code does not load, has not come within five
   seconds or cannot run, and for a
   picture whose size EmDash did not record, which is no part of the set or its count. Ctrl+click
