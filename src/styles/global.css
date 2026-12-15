@@ -421,7 +421,9 @@
  * The reveal of a part of a section as it comes into the window: it rises and fades in over the
  * first 60 % of its way in, or --reveal-end. Only where the browser has scroll-driven animation,
  * so elsewhere nothing is ever hidden. A part that holds the keyboard's focus shows whole at once:
- * focus scrolls a link only just into the window, where a tall part has barely begun. Longhands,
+ * focus scrolls a link only just into the window, where a tall part has barely begun. A press
+ * focuses a link too and leaves the reveal as it is, or the link would move between the press and
+ * its release and miss the click (#555). Longhands,
  * not the `animation` shorthand: the build's minifier, lightningcss 1.33.0, folds
  * `animation-timeline` into a shorthand, which Chromium 153 then drops whole (#249;
  * docs/design/DESIGN.md §8.12).
@@ -435,7 +437,7 @@
 			animation-timeline: view();
 			animation-range: entry 0% entry var(--reveal-end, 60%);
 
-			&:focus-within {
+			&:has(:focus-visible) {
 				animation-name: none;
 			}
 		}
