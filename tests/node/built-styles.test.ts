@@ -7,7 +7,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { droppedAnimations, revealHasTimeline } from "../../scripts/built-styles/plan.ts";
+import {
+	droppedAnimations,
+	holdsLightbox,
+	revealHasTimeline,
+} from "../../scripts/built-styles/plan.ts";
 
 const FOLDED =
 	"@supports (animation-timeline:view()){.scroll-reveal{animation:linear backwards rise-in view();animation-range:entry 0% entry var(--reveal-end,60%)}}";
@@ -37,5 +41,10 @@ describe("the built stylesheets' check", () => {
 		assert.equal(revealHasTimeline(FOLDED), false);
 		assert.equal(revealHasTimeline(".scroll-reveal {\n  animation-timeline: view();\n}"), true);
 		assert.equal(revealHasTimeline(".page-container{width:100%}"), undefined);
+	});
+
+	it("tells a stylesheet with the lightbox's styles from one without (#552)", () => {
+		assert.equal(holdsLightbox(".a{color:red}.pswp .pswp__img{object-fit:contain}"), true);
+		assert.equal(holdsLightbox(LONGHANDS), false);
 	});
 });

@@ -7,6 +7,14 @@
 // serves the stylesheet unminified (docs/design/DESIGN.md §8.12).
 
 /**
+ * Whether `css` holds the lightbox's styles. The build links the stylesheet of a module a page
+ * loads later from every page of that route, with a picture or without (astro 7.3.5; #552), so
+ * src/scripts/lightbox-view.ts carries them itself and no built stylesheet has them. The browser
+ * suites cannot see this either: the development runtime links no such stylesheet.
+ */
+export const holdsLightbox = (css: string): boolean => /\.pswp\b/.test(css);
+
+/**
  * Each `animation` shorthand in `css` that names a scroll or view timeline, which browsers drop.
  */
 export function droppedAnimations(css: string): string[] {

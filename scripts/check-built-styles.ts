@@ -3,14 +3,14 @@
 //   node scripts/check-built-styles.ts [<dist>]
 //
 // It reads every stylesheet under dist/ (or <dist>) and fails when one holds an `animation`
-// shorthand that names a scroll or view timeline, or when no stylesheet gives the Homepage's
-// reveal its view timeline (scripts/built-styles/plan.ts says why). The browser suites cannot see
-// either: the development runtime serves the stylesheet unminified.
+// shorthand that names a scroll or view timeline or the lightbox's styles, or when no stylesheet
+// gives the Homepage's reveal its view timeline (scripts/built-styles/plan.ts says why). The
+// browser suites cannot see either: the development runtime serves the stylesheet unminified.
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { droppedAnimations, revealHasTimeline } from "./built-styles/plan.ts";
+import { droppedAnimations, holdsLightbox, revealHasTimeline } from "./built-styles/plan.ts";
 
 const dist = process.argv[2] ?? "dist";
 const files = (await readdir(dist, { recursive: true }))
@@ -22,6 +22,7 @@ let reveals = 0;
 for (const file of files) {
 	const css = await readFile(file, "utf8");
 	for (const dropped of droppedAnimations(css)) failures.push(`${file}: ${dropped}`);
+	if (holdsLightbox(css)) failures.push(`${file}: the lightbox's styles, before it is opened`);
 	const reveal = revealHasTimeline(css);
 	if (reveal === false) failures.push(`${file}: .scroll-reveal has no animation-timeline: view()`);
 	if (reveal === true) reveals += 1;

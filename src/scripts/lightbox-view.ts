@@ -21,7 +21,11 @@
 
 import PhotoSwipe, { type SlideData } from "photoswipe";
 
-import "../styles/lightbox.css";
+import styles from "../styles/lightbox.css?inline";
+
+// The module brings its styles itself: the build would link a stylesheet it imports from every page
+// of the route, with a picture or without (astro 7.3.5; scripts/built-styles/plan.ts).
+document.head.append(Object.assign(document.createElement("style"), { textContent: styles }));
 
 /** The keys that scroll a page, besides the arrow keys. */
 const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", " "];

@@ -1,8 +1,8 @@
 /*
  * The lightbox's look (Feature 019 #552; spec #551 decision 13; docs/design/DESIGN.md §3 rule 4,
  * the named exception): PhotoSwipe 5.4.4's stylesheet, then what brings it to the tokens of
- * global.css. src/scripts/lightbox-view.ts loads both when a picture is first opened. The library's
- * classes sit on elements it makes itself, so no utility class can style them.
+ * global.css. src/scripts/lightbox-view.ts brings both when a picture is first opened. The
+ * library's classes sit on elements it makes itself, so no utility class can style them.
  */
 @import "photoswipe/photoswipe.css";
 
