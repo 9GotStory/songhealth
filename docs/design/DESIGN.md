@@ -2001,14 +2001,14 @@ stays the submit state (§8.9).
   was, so the link keeps its place under the press (`:has(:focus-visible)`, not `:focus-within`;
   #555). A text field takes a press as it takes the keyboard's focus, so its part shows whole at
   once; and where a link of the part holds the keyboard's focus while the part is still coming in, a
-  press on another link there resumes the reveal and can miss that link. The stylesheet writes the reveal as longhands: lightningcss
-  1.33.0, the build's minifier, folds `animation-timeline` into an `animation` shorthand, which
-  Chromium 153 drops whole (`npm run build:check` with the reveal written as a shorthand, then the built
-  stylesheet loaded in Playwright's Chromium, 2026-11-12: `CSS.supports("animation", "linear
-  backwards rise-in view()")` is false, and with the longhands the computed `animation-timeline`
-  is `view()`). The browser suites cannot see this: the development runtime serves the stylesheet
-  unminified. `npm run build:check` reads the built stylesheets for it
-  (`scripts/check-built-styles.ts`).
+  press on another link there resumes the reveal and can miss that link. The stylesheet writes the
+  reveal as longhands: lightningcss 1.33.0, the build's minifier, folds `animation-timeline` into an
+  `animation` shorthand, which Chromium 153 drops whole (`npm run build:check` with the reveal
+  written as a shorthand, then the built stylesheet loaded in Playwright's Chromium, 2026-11-12:
+  `CSS.supports("animation", "linear backwards rise-in view()")` is false, and with the longhands
+  the computed `animation-timeline` is `view()`). The browser suites cannot see this: the
+  development runtime serves the stylesheet unminified. `npm run build:check` reads the built
+  stylesheets for it (`scripts/check-built-styles.ts`).
 - **The decorations stand still.** The deep field's glows and the three rings do not move, in
   place of the prototype's drifting glows and turning rings: nothing on the page moves by itself
   for longer than five seconds, so the page needs no control that stops it (WCAG 2.2 SC 2.2.2;

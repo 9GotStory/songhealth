@@ -55,7 +55,11 @@ When the pinned version changes, re-verify every line and rename this file:
   view timeline still has the style of its place before the scroll: a box read then is 28 px off
   on the Homepage, and an opacity read is stale. Poll until the part shows whole, or wait two
   animation frames in the page, before reading its place. Observed on the runtime (#249: two hover
-  tests failed in a full run, and a measuring script read 19 focused links as transparent).
+  tests failed in a full run, and a measuring script read 19 focused links as transparent). A wait
+  in milliseconds does not stand in for the frames: a script that waited 150 ms after its scroll
+  took the link for placed, the link then moved, and the press landed below the window. Scroll,
+  wait the frames and read again until the place holds, as `placeAboveLowerEdge` does in
+  `./tests/browser/public-homepage.spec.ts` (#555).
 - **After some loads a view timeline has no time at first.** Chromium 153 then gives the animation's
   `currentTime` as null, and the part below the window shows whole in place of waiting: 2 of 72
   loads of the Homepage, where half a second more without a scroll changed nothing. A test that

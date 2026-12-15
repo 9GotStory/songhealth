@@ -58,7 +58,7 @@ The feedback loop for `/implement` and `/tdd` (Node 26.13.0, npm 12.2.1, as `pac
 - `npm run test:node`;
 - `npm run build:check` when a page, the layout or the Astro config changes;
 - each commit passes `.githooks/pre-commit` (once per clone: `git config core.hooksPath .githooks`);
-  `npm run format` fixes what it reports;
+  `npm run format:files -- <path>...` fixes the formatting and comment widths it reports;
 - the browser suites against the development runtime, through `scripts/dev-runtime-env.sh`
   (`README.md`); the public-read suite runs through `tests/browser/run-cms-public-reads.mjs`.
 

@@ -98,6 +98,11 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   lines of `scripts/check-built-reveal.ts`, the one check that reads the built page in a browser
   (`docs/operations/development-quadlet.md` "Production image check"; Product Owner, 2026-11-13:
   #276 comments 6842672237 and 6842873602).
+- A change to the condition of a style that several parts share, such as a utility's selector, lists
+  in its pull request the cases the old condition covered and the new one leaves out, each tried on
+  every part that uses the style (#555 retro: `:has(:focus-visible)` in place of `:focus-within`
+  let a press move a part whose other link held the keyboard's focus; the frontend gate found it
+  after the build).
 - What moves under the pointer moves inside the element that takes the hover: that element keeps
   its place as a `group`, and a child moves on `group-hover:`, so the hover does not end at the
   element's edge (`tests/node/public-hover.test.ts`). A card that rises still opens from every part
