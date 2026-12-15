@@ -1314,9 +1314,8 @@ export async function expectAttentionLabelsOnOwnLine(
 
 /**
  * Wait until the browser has drawn `page`, two animation frames. The first page of a new browser
- * can be loaded over a second before anything is drawn, and until then a view timeline has no time
- * and a part below the window reads whole (#378; docs/agents/playwright-test-1.63.0.md "Media and
- * motion").
+ * can be loaded before anything is drawn, and until then a view timeline has no time and a part
+ * below the window reads whole (#378; docs/agents/playwright-test-1.63.0.md "Media and motion").
  */
 export async function pageDrawn(page: Page): Promise<void> {
 	await page.evaluate(async () => {

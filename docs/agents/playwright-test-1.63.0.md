@@ -62,14 +62,16 @@ When the pinned version changes, re-verify every line and rename this file:
   `./tests/browser/public-homepage.spec.ts` (#555).
 - **A page can be loaded before anything of it is drawn, and a view timeline has no time until
   then.** The animation's `currentTime` is null, and a part below the window reads whole in place of
-  waiting. Nobody sees it so: the first frame drawn has the part as it waits. On the development
-  host this is the first page of a browser launched while the NVIDIA card sleeps (5 s without use):
-  `load` came 0.14 to 0.29 s into the page and the first frame at about 1.8 s. The part then read
-  whole after 6 loads of 6, and after 0 of 6 with the card awake; a slow stylesheet or processor did
-  not cause it. So a reveal test failed as the first of its run and passed as the second. A test
-  that reads a waiting part after a load waits for two animation frames first (`pageDrawn`,
-  `./tests/browser/public.helpers.ts`). Observed with Chromium 153, by the drawn frames' pixels too
-  (#378).
+  waiting. Only a script read it so: in the frames measured, on `/about/leadership` and the Homepage,
+  the first one drawn had the part as it waits. On the development host this is the first page of a
+  browser launched while the NVIDIA card sleeps (5 s without use): `load` came 0.14 to 0.29 s into
+  the page and the first frame at about 1.8 s. On `/about/leadership` the part then read whole after
+  6 loads of 6, and after 0 of 6 with the card awake; a slow stylesheet or processor did not cause
+  it. So a reveal test failed as the first of its run and passed as the second. A test that reads a
+  waiting part after a load waits for two animation frames first (`pageDrawn`,
+  `./tests/browser/public.helpers.ts`). Observed with Chromium 153 (#378). #555 saw the same reading
+  in 2 of 72 loads of the Homepage, unchanged half a second later; a first frame this late would
+  explain it, but nobody has repeated those loads.
 - **`locator.focus()` scrolls the element into the window.** A part with a view timeline then shows
   because it came in, with or without its focus. `element.focus({ preventScroll: true })` in
   `locator.evaluate` leaves the page where it is. Chromium 153 takes such a focus for the
