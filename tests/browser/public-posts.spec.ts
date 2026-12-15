@@ -164,6 +164,13 @@ const LAYOUT_VIEWPORTS = [
 /** A window the One Page stand-in, 600 × 848 px, is larger than both ways at its full size. */
 const ZOOM_VIEWPORT = { width: 375, height: 500 };
 
+/**
+ * A picture wider than tall that ZOOM_VIEWPORT shows at its file's own size when zoomed: the
+ * library stops at three times the fitted size (photoswipe 5.4.4 src/js/slide/zoom-level.js
+ * `_getSecondary`).
+ */
+const WIDE_SIZE = { width: 1000, height: 560 };
+
 /** The frame's column from lg, 28 rem, and the gap between it and the text column, 3 rem. */
 const FRAME_COLUMN = 448;
 const COLUMN_GAP = 48;
@@ -603,7 +610,7 @@ test.beforeAll(async () => {
 		});
 	}
 	const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพแนวนอน`;
-	const png = gradientPng("#123c33", "#f2d17a", { width: 1200, height: 675 });
+	const png = gradientPng("#123c33", "#f2d17a", WIDE_SIZE);
 	wide = await publishPost("news", "wide", {
 		featured_image: { id: await uploadSyntheticPicture(admin, alt, png) },
 	});
@@ -1120,7 +1127,7 @@ test.describe("the lightbox", () => {
 		for (const [way, act] of ways) {
 			await act();
 			const { x, y, width, height } = await settledBox(picture, way);
-			expect(width, `${way} zooms it`).toBe(1200);
+			expect(width, `${way} zooms it`).toBe(WIDE_SIZE.width);
 			expect(x + width / 2, `${way}: its middle`).toBeCloseTo(ZOOM_VIEWPORT.width / 2, -1);
 			expect(y + height / 2, `${way}: its middle`).toBeCloseTo(ZOOM_VIEWPORT.height / 2, -1);
 			await act();

@@ -4259,7 +4259,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   Activity's photos and a Post page's picture open; §9.1 makes the picture and "เปิดภาพขนาดเต็ม" one link, and §9.2 says the
   photos fold without JavaScript in place of "No JavaScript". §3 rule 4 names the lightbox's
   stylesheet as its one exception, §3.2 gains its contrast, §7.1 `Lightbox`, and loses `ArrowLink`,
-  whose last user was the post's picture; §8.9 and §11 count the site's three scripts. The discs
-  under the controls, a tap on the picture that does nothing and a pinch that does not close are
-  #552's, for the Product Owner to confirm with the screenshots. Authority: spec #551, decisions 1 to
-  19.
+  whose last user was the post's picture; §8.9 and §11 count the site's three scripts. §5
+  gains the lightbox's icons. The discs under the controls, a tap on the picture that does nothing, a
+  pinch that does not close, a One Page's zoom from its top left corner and the five-second wait are
+  the Product Owner's answers of 2026-12-15 (#552 comment 7727395557). Authority: spec #551,
+  decisions 1 to 19.
