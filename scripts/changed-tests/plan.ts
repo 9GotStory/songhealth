@@ -1,15 +1,22 @@
-// The browser cases a change edits (#418 retro), for the evidence round's `--repeat-each 3`:
-// scripts/changed-tests.ts feeds it `git diff -U0`'s text and the spec files' text. No runtime
-// imports, so tests/node/changed-tests.test.ts reads it directly.
+// The browser cases a change edits or reaches (#418 and #385 retros), for the evidence round's
+// `--repeat-each 3`: scripts/changed-tests.ts feeds it `git diff -U0`'s text and the text of the
+// browser suites and their helpers (#385 retro). No runtime imports, so
+// tests/node/changed-tests.test.ts reads it directly.
 
 /** Lines a hunk holds on the new side; a pure deletion holds the line it follows. */
 export interface Hunk {
 	path: string;
 	from: number;
 	to: number;
+	/** The hunk takes away a line of code, so a comment on its new side does not make it one. */
+	removes?: true;
 }
 
-export interface SpecFile {
+/** A blank or comment line. */
+const SILENT = /^\s*(?:$|\/\/|\/\*|\*)/;
+
+/** A browser suite (`*.spec.ts`) or a helper file (`*.helpers.ts`). */
+export interface SuiteFile {
 	path: string;
 	text: string;
 }
@@ -21,6 +28,11 @@ export function hunksOf(diff: string): Hunk[] {
 	for (const line of diff.split("\n")) {
 		if (line.startsWith("+++ ")) {
 			path = line.startsWith("+++ b/") ? line.slice("+++ b/".length) : undefined;
+			continue;
+		}
+		if (line.startsWith("-") && !line.startsWith("--- ") && !SILENT.test(line.slice(1))) {
+			const hunk = hunks.at(-1);
+			if (hunk !== undefined && hunk.path === path) hunk.removes = true;
 			continue;
 		}
 		const header = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
@@ -60,84 +72,152 @@ export function testSpans(text: string): { line: number; end: number }[] {
 	return spans;
 }
 
-/**
- * Lines that change no case's behaviour: blank, comment and import lines (an import's whole
- * statement, from `import` to its `;`), as 1-based line numbers.
- */
-function inertLines(lines: string[]): Set<number> {
-	const inert = new Set<number>();
-	let inImport = false;
-	lines.forEach((line, index) => {
-		if (/^import\b/.test(line)) inImport = true;
-		if (inImport || /^\s*$/.test(line) || /^\s*(?:\/\/|\/\*|\*)/.test(line)) inert.add(index + 1);
-		if (inImport && line.trimEnd().endsWith(";")) inImport = false;
-	});
-	return inert;
+interface Span {
+	line: number;
+	end: number;
 }
 
-/** The name of the top-level function or const whose declaration is the nearest above `line`. */
-function declarationAbove(lines: string[], line: number): string | undefined {
-	for (let at = line - 1; at >= 0; at--) {
-		const text = lines[at]!;
-		if (/^(?:test|describe)\b/.test(text)) return undefined;
-		const name = /^(?:export\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=)/.exec(text);
-		if (name !== null) return name[1] ?? name[2];
+interface Source {
+	path: string;
+	isSpec: boolean;
+	lines: string[];
+	cases: Span[];
+	/** The top-level functions, constants and classes. */
+	declarations: (Span & { name: string })[];
+	/** Lines that change no case's behaviour: blank, comment, import and type lines. */
+	inert: Set<number>;
+}
+
+/**
+ * The last line of the top-level statement that starts at `lines[at]`, as Prettier lays it out: the
+ * lines under it that are indented, and those that close one of its brackets. Both are indexes.
+ */
+function statementEnd(lines: string[], at: number): number {
+	let end = at;
+	for (let index = at + 1; index < lines.length; index++) {
+		const line = lines[index]!;
+		if (line === "") continue;
+		if (!/^[\s)}\]]/.test(line)) break;
+		end = index;
 	}
-	return undefined;
+	return end;
 }
 
+function sourceOf({ path, text }: SuiteFile): Source {
+	const lines = text.split("\n");
+	const declarations: Source["declarations"] = [];
+	const inert = new Set<number>();
+	lines.forEach((line, index) => {
+		if (SILENT.test(line)) inert.add(index + 1);
+		const span = () => ({ line: index + 1, end: statementEnd(lines, index) + 1 });
+		if (/^(?:import\b|(?:export\s+)?(?:interface|type)\s)/.test(line)) {
+			for (let { line: at, end } = span(); at <= end; at++) inert.add(at);
+		}
+		const name = /^(?:export\s+)?(?:async\s+)?(?:function|const|let|class)\s+(\w+)/.exec(line)?.[1];
+		if (name !== undefined) declarations.push({ ...span(), name });
+	});
+	const isSpec = path.endsWith(".spec.ts");
+	return { path, isSpec, lines, cases: testSpans(text), declarations, inert };
+}
+
+const holding = <T extends Span>(spans: T[], line: number): T | undefined =>
+	spans.find((span) => span.line <= line && line <= span.end);
+
 /**
- * The cases the hunks fall in, once each as `file:line` in file and line order. A changed line
- * in a spec file's own top-level function or const brings in each case of that file that calls it
- * by name (one level); blank, comment and import lines bring in none. For each hunk with another
- * line outside every case, that hunk's first such line; and each changed browser-test file that
- * is not a spec (a helper), whose callers only the full suite runs.
+ * The cases the hunks reach, once each as `file:line` in file and line order: each case a hunk
+ * falls in, and each that names a changed top-level function, constant or class, itself or through
+ * others, in its own file or from a helper file. Playwright gives a case that a helper declares the
+ * helper's line, so such a case comes with the line of each suite that calls for it, which loads
+ * the suite and adds no case of its own. A suite that reaches the change outside every case, such
+ * as in a hook, comes whole, as its path.
+ *
+ * `outside` has, for each hunk, its first line that reaches no case and can change one; `others`
+ * each changed file that is neither a suite nor a helper, such as a reporter, which only the full
+ * suite reads.
  */
-export function changedTests(hunks: Hunk[], specs: SpecFile[]) {
-	const files = new Map(
-		specs.map((spec) => {
-			const lines = spec.text.split("\n");
-			return [spec.path, { lines, spans: testSpans(spec.text), inert: inertLines(lines) }];
-		}),
-	);
+export function changedTests(hunks: Hunk[], files: SuiteFile[]) {
+	const sources = files.map(sourceOf);
 	const tests = new Set<string>();
 	const outside: string[] = [];
-	const helpers = new Set<string>();
+	const others = new Set<string>();
+
+	/** Each line that names a top-level declaration, outside the declaration itself. */
+	const uses = (source: Source, { name, line: from, end }: Source["declarations"][number]) => {
+		const word = new RegExp(`\\b${name}\\b`);
+		return sources
+			.filter(
+				(each) =>
+					each === source ||
+					(!source.isSpec && !each.declarations.some((declared) => declared.name === name)),
+			)
+			.flatMap((each) =>
+				each.lines.flatMap((text, index) => {
+					const line = index + 1;
+					const own = each === source && from <= line && line <= end;
+					return own || each.inert.has(line) || !word.test(text) ? [] : [{ source: each, line }];
+				}),
+			);
+	};
+
+	/** The cases a line reaches. `seen` holds the declarations already followed. */
+	const reach = (source: Source, line: number, seen: Set<string>): string[] => {
+		const declaration = holding(source.declarations, line);
+		const test = holding(source.cases, line);
+		if (test !== undefined) {
+			const calls = declaration === undefined ? [] : callsFor(source, declaration, new Set());
+			return [`${source.path}:${test.line}`, ...calls];
+		}
+		if (declaration === undefined) return source.isSpec && seen.size > 0 ? [source.path] : [];
+		const key = `${source.path} ${declaration.name}`;
+		if (seen.has(key)) return [];
+		seen.add(key);
+		const declared = source.cases.filter((each) => holding([declaration], each.line));
+		if (declared.length > 0) return declared.flatMap((each) => reach(source, each.line, seen));
+		return uses(source, declaration).flatMap((use) => reach(use.source, use.line, seen));
+	};
+
+	/** The line of each suite that calls, itself or through others, a function declaring cases. */
+	const callsFor = (
+		source: Source,
+		declaration: Source["declarations"][number],
+		seen: Set<string>,
+	): string[] => {
+		const key = `${source.path} ${declaration.name}`;
+		if (seen.has(key)) return [];
+		seen.add(key);
+		return uses(source, declaration).flatMap((use) => {
+			const caller = holding(use.source.declarations, use.line);
+			if (caller !== undefined) return callsFor(use.source, caller, seen);
+			return use.source.isSpec ? [`${use.source.path}:${use.line}`] : [];
+		});
+	};
+
 	for (const hunk of hunks) {
-		const file = files.get(hunk.path);
-		if (file === undefined) {
-			helpers.add(hunk.path);
+		const source = sources.find((each) => each.path === hunk.path);
+		if (source === undefined) {
+			others.add(hunk.path);
 			continue;
 		}
 		let firstOutside: number | undefined;
 		for (let line = hunk.from; line <= hunk.to; line++) {
-			const span = file.spans.find((each) => each.line <= line && line <= each.end);
-			if (span !== undefined) {
-				tests.add(`${hunk.path}:${span.line}`);
-				continue;
-			}
-			if (file.inert.has(line)) continue;
-			const name = declarationAbove(file.lines, line);
-			const callers =
-				name === undefined
-					? []
-					: file.spans.filter((each) =>
-							file.lines
-								.slice(each.line - 1, each.end)
-								.some((text) => new RegExp(`\\b${name}\\(`).test(text)),
-						);
-			if (callers.length === 0) firstOutside ??= line;
-			for (const caller of callers) tests.add(`${hunk.path}:${caller.line}`);
+			const inCode =
+				holding(source.cases, line) !== undefined ||
+				(hunk.removes === true && holding(source.declarations, line) !== undefined);
+			if (source.inert.has(line) && !inCode) continue;
+			const reached = reach(source, line, new Set());
+			if (reached.length === 0) firstOutside ??= line;
+			for (const test of reached) tests.add(test);
 		}
 		if (firstOutside !== undefined) outside.push(`${hunk.path}:${firstOutside}`);
 	}
-	const keyOf = (key: string) => {
-		const colon = key.lastIndexOf(":");
-		return { path: key.slice(0, colon), line: Number(key.slice(colon + 1)) };
+
+	const place = (test: string) => {
+		const [path, line] = test.split(":");
+		return { path: path!, line: Number(line ?? 0) };
 	};
 	const sorted = [...tests].sort((a, b) => {
-		const [x, y] = [keyOf(a), keyOf(b)];
+		const [x, y] = [place(a), place(b)];
 		return x.path === y.path ? x.line - y.line : x.path < y.path ? -1 : 1;
 	});
-	return { tests: sorted, outside, helpers: [...helpers] };
+	return { tests: sorted, outside, others: [...others] };
 }

@@ -298,8 +298,9 @@ scripts/dev-runtime-env.sh npm run test:browser:homepage
 # the suites that name a page the change touches, or a page importing a changed component, with
 # the command that runs them (#339 retro)
 node scripts/suites-for-change.ts <base>
-# the cases a change edits, as file:line, with the `--repeat-each 3` command the evidence round
-# runs before the full suite (#418 retro)
+# the cases a change edits or reaches through a changed helper, as file:line, with the
+# `--repeat-each 3` command of the evidence round: before the full suite (#418 retro), or in its
+# place when tests and documents alone changed (#385 comment 7743247080)
 node scripts/changed-tests.ts <base>
 # after a red run saved to a file: each field a failed toEqual already passes on the old runtime,
 # kept behaviour or a read that cannot fail (#394 retro)
