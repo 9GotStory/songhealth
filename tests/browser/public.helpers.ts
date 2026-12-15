@@ -1323,10 +1323,51 @@ export function shownOpacity(part: Locator): Promise<number> {
 	});
 }
 
+/** What `readFocusBelowWindow` reads of a part that its focus alone shows. */
+export const SHOWN_BY_FOCUS_ALONE = {
+	waiting: { below: true, opacity: 0 },
+	focused: { below: true, opacity: 1 },
+};
+
+/**
+ * Whether the part that holds `link` lies below the window and how opaque it shows, first as it
+ * waits for its reveal and then while `link` holds the keyboard's focus. The focus does not scroll
+ * the page: once the part comes into the window its reveal shows it, with or without the focus
+ * (#385). The page is open with motion allowed, and the part lies below the window.
+ */
+export async function readFocusBelowWindow(link: Locator): Promise<typeof SHOWN_BY_FOCUS_ALONE> {
+	const page = link.page();
+	const read = async () => ({
+		below: (await boxOf(link, "the focused link")).y > page.viewportSize()!.height,
+		opacity: await shownOpacity(link),
+	});
+	// After some loads the part's timeline has no time at first, and the part shows whole: read it
+	// until it waits (docs/agents/playwright-test-1.63.0.md "Media and motion").
+	await expect
+		.poll(
+			async () => {
+				await page.evaluate(() => scrollBy({ top: 1, behavior: "instant" }));
+				return shownOpacity(link);
+			},
+			{ timeout: 3_000 },
+		)
+		.toBe(0)
+		.catch(() => undefined);
+	const waiting = await read();
+	// A key first, so the browser takes the focus that follows for the keyboard's.
+	await page.keyboard.press("Tab");
+	await link.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
+	await expect
+		.poll(() => shownOpacity(link), { timeout: 3_000 })
+		.toBe(1)
+		.catch(() => undefined);
+	return { waiting, focused: await read() };
+}
+
 /**
  * A list's grid, `grid`, at `path` in a window shorter than the deep field, with motion allowed:
  * each of its items opens below the window, waits there unseen and shows whole once scrolled into
- * the window, and the last, given the keyboard's focus as the page opens, shows whole. Just under a
+ * the window, and the last, given the keyboard's focus below the window, shows whole. Just under a
  * 300 px window Chromium gives an item's view timeline no progress and it shows whole, so the
  * window is 200 px. `what` names one item, such as "a tile" (/health; the ITA landing, #393).
  */
@@ -1355,13 +1396,10 @@ export async function expectGridRevealsBelowShortWindow(
 		await expect.poll(() => shownOpacity(item), { message: `${what} in the window shows` }).toBe(1);
 	}
 	await page.goto(path);
-	await items.last().getByRole("link").focus();
-	await expect
-		.poll(() => shownOpacity(items.last()), {
-			message: `the last of ${path}'s items, focused, shows whole`,
-			timeout: 3_000,
-		})
-		.toBe(1);
+	expect(
+		await readFocusBelowWindow(items.last().getByRole("link")),
+		`the last of ${path}'s items, focused below the window, shows whole`,
+	).toEqual(SHOWN_BY_FOCUS_ALONE);
 }
 
 /**
@@ -2396,13 +2434,10 @@ export async function expectListMovesOnlyWhenAllowed(
 			}
 			await page.goto(path);
 			// Its first link: a Document row has two, its title and its download (#315).
-			await last.getByRole("link").first().focus();
-			await expect
-				.poll(() => shownOpacity(last), {
-					message: "the last card, focused, shows whole",
-					timeout: 3_000,
-				})
-				.toBe(1);
+			expect(
+				await readFocusBelowWindow(last.getByRole("link").first()),
+				"the last card, focused below the window, shows whole",
+			).toEqual(SHOWN_BY_FOCUS_ALONE);
 		});
 	}
 

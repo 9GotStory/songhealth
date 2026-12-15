@@ -221,7 +221,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   that rises under the pointer, allows it for its page with
   `page.emulateMedia({ reducedMotion: "no-preference" })` (`docs/design/DESIGN.md` §8.12). With
   motion allowed, what a scroll brings in is read after its reveal has ended: poll for it
-  (`docs/agents/playwright-test-1.63.0.md` "Media and motion").
+  (`docs/agents/playwright-test-1.63.0.md` "Media and motion"). That the keyboard's focus shows a
+  part whole is read while the part still lies below the window, with `readFocusBelowWindow`
+  (`tests/browser/public.helpers.ts`): Playwright's `.focus()` scrolls the part into the window,
+  where its reveal shows it with or without the focus (#385).
 - Tests assert what people see and use: text, links, status and focus. A link or button is
   checked by its accessible name (`getByRole(…, { name })`, `toHaveAccessibleName`), which leaves
   out decorative `aria-hidden` icons. A `data-testid` marks only an element with no accessible

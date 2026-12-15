@@ -101,9 +101,11 @@ import {
 	listedTitles,
 	ownTitles,
 	ringedCircle,
+	readFocusBelowWindow,
 	rowTileStates,
 	selfRunningEnds,
 	shownLines,
+	SHOWN_BY_FOCUS_ALONE,
 	shownOpacity,
 	siteTitleParts,
 	test,
@@ -794,38 +796,11 @@ test("the Leadership strip shows whole while its link holds the keyboard's focus
 }) => {
 	await publish("personnel", await createSyntheticPerson(admin, "โฟกัส", { leadership_order: 1 }));
 	await page.emulateMedia({ reducedMotion: "no-preference" });
-	const short = { width: 1440, height: 200 };
-	await page.setViewportSize(short);
+	await page.setViewportSize({ width: 1440, height: 200 });
 	await page.goto("/");
-	const link = leadershipStrip(page).getByRole("link");
-	const read = async () => ({
-		below: (await boxOf(link, "the link")).y > short.height,
-		opacity: await shownOpacity(link),
-	});
-	// After some loads the strip's timeline has no time at first, and the strip shows whole: read it
-	// until it waits (docs/agents/playwright-test-1.63.0.md "Media and motion").
-	await expect
-		.poll(
-			async () => {
-				await page.evaluate(() => scrollBy({ top: 1, behavior: "instant" }));
-				return shownOpacity(link);
-			},
-			{ timeout: 3_000 },
-		)
-		.toBe(0)
-		.catch(() => undefined);
-	const waiting = await read();
-	// A key first, so the browser takes the focus that follows for the keyboard's.
-	await page.keyboard.press("Tab");
-	await link.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
-	await expect
-		.poll(() => shownOpacity(link), { timeout: 3_000 })
-		.toBe(1)
-		.catch(() => undefined);
-	expect({ waiting, focused: await read() }).toEqual({
-		waiting: { below: true, opacity: 0 },
-		focused: { below: true, opacity: 1 },
-	});
+	expect(await readFocusBelowWindow(leadershipStrip(page).getByRole("link"))).toEqual(
+		SHOWN_BY_FOCUS_ALONE,
+	);
 });
 
 test("Latest News shows the five newest published News, newest first, each with its date and one link named by its title, a picture showing its middle or the visual in its place, and never a sixth, a draft, an unpublished or a trashed one", async ({
