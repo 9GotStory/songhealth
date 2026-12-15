@@ -15,7 +15,12 @@
 //   the picture does nothing (decisions 7 and 9);
 // - its zoom button follows the zoom level's number alone (ui/ui.js `_onZoomPanUpdate`), so it can
 //   stay on a picture that has nothing to zoom, such as one that failed to load;
-// - it ignores a close while it opens (opener.js `close`), where Back must still close it;
+// - it names no state on its zoom button, which a screen reader then cannot tell;
+// - a zoomed picture's top stops at the window's, under the controls (pan-bounds.js);
+// - it ignores a close while it opens (opener.js `close`), where Back, Escape and the close button
+//   must still close it;
+// - it fetches a failed picture again when it is come to, but leaves the message in its place when
+//   that works (content.js `activate`, `append`);
 // - it trusts the size it is given, where a photo taken with the phone turned can have its width
 //   and height swapped (decision 10).
 
@@ -26,6 +31,9 @@ import styles from "../styles/lightbox.css?inline";
 // The module brings its styles itself: the build would link a stylesheet it imports from every page
 // of the route, with a picture or without (astro 7.3.5; scripts/built-styles/plan.ts).
 document.head.append(Object.assign(document.createElement("style"), { textContent: styles }));
+
+/** The room over a zoomed picture's top, in px: the controls' 48 with 8 above and under them. */
+const CONTROLS_ROOM = 64;
 
 /** The keys that scroll a page, besides the arrow keys. */
 const SCROLL_KEYS = ["PageUp", "PageDown", "Home", "End", " "];
@@ -122,10 +130,21 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 
 	// A neighbour can have loaded before it gets its slide, so both moments are read.
 	pswp.on("slideInit", ({ slide }) => void takeFileSize(slide));
-	pswp.on("loadComplete", ({ slide }) => {
+	pswp.on("loadComplete", ({ slide, content, isError }) => {
+		if (isError) return;
+		// A picture that failed before: the library puts it in once the message is gone.
+		const message = slide.container.querySelector(".pswp__error-msg-container");
+		if (message) {
+			message.remove();
+			content.isAttached = false;
+		}
 		if (!takeFileSize(slide)) return;
 		slide.currZoomLevel = slide.zoomLevels.initial;
 		slide.resize();
+	});
+
+	pswp.on("calcBounds", ({ slide: { bounds } }) => {
+		if (bounds.min.y > bounds.max.y) bounds.min.y += CONTROLS_ROOM;
 	});
 
 	pswp.on("keydown", (event) => {
@@ -148,6 +167,9 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 	const dialog = pswp.element!;
 	dialog.focus();
 
+	const zoomButton = dialog.querySelector(".pswp__button--zoom")!;
+	const sayZoom = () =>
+		zoomButton.setAttribute("aria-pressed", String(dialog.classList.contains("pswp--zoomed-in")));
 	const followPicture = () => {
 		const slide = pswp.currSlide;
 		if (!slide) return;
@@ -155,6 +177,7 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 		const zoomable = slide.isZoomable() && secondary - initial >= 0.01;
 		dialog.classList.toggle("pswp--zoom-allowed", zoomable);
 		dialog.classList.toggle("pswp--zoomed-in", zoomable && slide.currZoomLevel > initial);
+		sayZoom();
 		// A button that has just gone, at an end of two pictures or on one with nothing to zoom, hands
 		// the focus on.
 		const focused = document.activeElement;
@@ -166,15 +189,22 @@ export function showLightbox(link: HTMLAnchorElement, onClose: () => void): { cl
 	};
 	for (const event of ["change", "loadComplete", "resize"] as const) pswp.on(event, followPicture);
 	followPicture();
+	// After the library's own, which follows the zoom level with the class.
+	pswp.on("zoomPanUpdate", sayZoom);
 
 	let closeOnceOpen = false;
+	const close = () => {
+		if (pswp.opener.isOpen) pswp.close();
+		else closeOnceOpen = true;
+	};
+	dialog.addEventListener("click", ({ target }) => {
+		if ((target as Element).closest(".pswp__button--close")) close();
+	});
+	dialog.addEventListener("keydown", ({ key }) => {
+		if (key === "Escape") close();
+	});
 	pswp.on("openingAnimationEnd", () => {
 		if (closeOnceOpen) pswp.close();
 	});
-	return {
-		close: () => {
-			if (pswp.opener.isOpen) pswp.close();
-			else closeOnceOpen = true;
-		},
-	};
+	return { close };
 }

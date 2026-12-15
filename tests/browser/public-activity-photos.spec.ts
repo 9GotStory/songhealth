@@ -735,6 +735,30 @@ test.describe("the lightbox", () => {
 		await expect(dialog).toHaveCount(0);
 	});
 
+	test("a photo that failed while its neighbour showed, and loads when it is come to, shows in place of the message", async ({
+		page,
+	}) => {
+		await page.goto(mixed.path);
+		const { dialog, picture, counter, next } = lightboxOf(page);
+		const href = (await photoLink(page, MIXED.turned).getAttribute("href"))!;
+		const isPhoto = (url: URL) => url.pathname === href;
+		// Its first request, sent ahead while the photo before it shows, is lost.
+		const lost = page.waitForEvent("requestfailed", (request) => isPhoto(new URL(request.url())));
+		await page.route(isPhoto, (route) => route.abort(), { times: 1 });
+		await photoLink(page, MIXED.large).click();
+		await lost;
+		await next.click();
+		await expect(counter).toHaveText("2 / 3");
+		await expect(picture, "the photo shows").toBeVisible();
+		await expect(picture).toHaveAccessibleName(MIXED.turned);
+		const { width, height } = await settledBox(picture, "the photo");
+		expect([Math.round(width), Math.round(height)], "upright").toEqual([400, 600]);
+		await expect(
+			dialog.getByText(PICTURE_FAILED, { exact: true }),
+			"no message beside it",
+		).toHaveCount(0);
+	});
+
 	test("the close button, Escape, Back and a press on the ground each close it with the page where it was and the focus on the thumbnail; Back stays on the page, and after any other way the next Back leaves it as before; Forward shows no lightbox", async ({
 		page,
 	}) => {
@@ -854,6 +878,25 @@ test.describe("the lightbox", () => {
 		await expectFileOpens(page, link);
 	});
 
+	test("a thumbnail opens its file when the lightbox's code has not come within five seconds", async ({
+		page,
+	}) => {
+		await page.goto(many.path);
+		// A connection that stalls: the request gets no answer.
+		await page.route(
+			(url) => isLibrary(url.href),
+			() => undefined,
+		);
+		const link = photoLink(page, PHOTOS[0]!.alt);
+		const href = (await link.getAttribute("href"))!;
+		await link.click();
+		await page.waitForTimeout(1_000);
+		expect(new URL(page.url()).pathname, "it waits for the code first").toBe(many.path);
+		await expect(page, "then opens the file").toHaveURL((url) => url.pathname === href, {
+			timeout: 7_000,
+		});
+	});
+
 	test("the dialog takes the focus and keeps it, forward and backward, and every control shows a ring of accent-warm; axe reports no WCAG 2.2 AA violation with it open at 1440 and 320 px", async ({
 		page,
 	}) => {
@@ -939,7 +982,47 @@ test.describe("the lightbox", () => {
 		expect(layers[0], "the ground").toEqual([ground, "0.95"]);
 	});
 
-	test("with reduced motion it opens, zooms and closes without animation; where motion is allowed, Back pressed while it opens closes it", async ({
+	test("with text at twice its size the counter keeps one line and the controls stay round, apart and inside the window at 320 and 375 px", async ({
+		page,
+	}) => {
+		const { counter, zoom, close, previous } = lightboxOf(page);
+		for (const viewport of [PHONE_VIEWPORT, MOBILE_VIEWPORT]) {
+			await page.setViewportSize(viewport);
+			await page.goto(many.path);
+			await photoLink(page, PHOTOS[1]!.alt).click();
+			await previous.click();
+			await previous.click();
+			await expect(counter).toHaveText("20 / 20");
+			await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+			const at = `at ${viewport.width} px`;
+			const boxes = [];
+			for (const [name, part] of [
+				["the counter", counter],
+				["zoom", zoom],
+				["close", close],
+			] as const) {
+				const box = await boxOf(part, `${at}: ${name}`);
+				if (part !== counter) {
+					expect(box.width, `${at}: ${name} is round`).toBeCloseTo(box.height, 0);
+				}
+				expect(box.x, `${at}: ${name} in the window`).toBeGreaterThanOrEqual(0);
+				expect(box.x + box.width, `${at}: ${name} in the window`).toBeLessThanOrEqual(
+					viewport.width,
+				);
+				boxes.push(box);
+			}
+			const lines = await counter.evaluate((element) => {
+				const text = document.createRange();
+				text.selectNodeContents(element);
+				return new Set([...text.getClientRects()].map(({ top }) => Math.round(top))).size;
+			});
+			expect(lines, `${at}: the counter's one line`).toBe(1);
+			expect(boxes[0]!.x + boxes[0]!.width, `${at}: counter, zoom`).toBeLessThan(boxes[1]!.x);
+			expect(boxes[1]!.x + boxes[1]!.width, `${at}: zoom, close`).toBeLessThan(boxes[2]!.x);
+		}
+	});
+
+	test("with reduced motion it opens, zooms and closes without animation; where motion is allowed, Back, the close button and Escape each close it while it still opens", async ({
 		page,
 	}) => {
 		const running = () => page.evaluate(() => document.getAnimations().length);
@@ -965,13 +1048,20 @@ test.describe("the lightbox", () => {
 		).toBe(0);
 
 		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.goto(mixed.path);
-		await link.click();
-		await dialog.waitFor({ state: "attached" });
-		expect(await running(), "it fades in where motion is allowed").toBeGreaterThan(0);
-		await page.evaluate(() => history.back());
-		await expect(dialog, "Back while it opens").toHaveCount(0);
-		await expect(link).toBeFocused();
+		const ways: Array<[name: string, act: () => Promise<unknown>]> = [
+			["Back", () => page.evaluate(() => history.back())],
+			["the close button", () => close.dispatchEvent("click")],
+			["Escape", () => page.keyboard.press("Escape")],
+		];
+		for (const [way, act] of ways) {
+			await page.goto(mixed.path);
+			await link.click();
+			await dialog.waitFor({ state: "attached" });
+			expect(await running(), `${way}: it fades in where motion is allowed`).toBeGreaterThan(0);
+			await act();
+			await expect(dialog, `${way} while it opens`).toHaveCount(0);
+			await expect(link, `${way} while it opens`).toBeFocused();
+		}
 	});
 
 	test("the library is asked for only when a photo is first opened, and opening and moving ask for the photos' own files alone; a page without photos or a picture asks for none of it", async ({

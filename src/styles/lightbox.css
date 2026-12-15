@@ -21,12 +21,15 @@
 
 /*
  * Each control and the counter keep the ground's colour under them, so they read over a white One
- * Page too. The focus ring lies inside that disc for the same reason.
+ * Page too. The focus ring lies inside that disc for the same reason. Their size is in px, as their
+ * icons', so with larger text they still fit side by side on a phone, and only the counter's text
+ * grows.
  */
 .pswp .pswp__button,
 .pswp .pswp__counter {
-	height: 3rem;
-	margin: 0.5rem 0.5rem 0 0;
+	flex-shrink: 0;
+	height: 48px;
+	margin: 8px 8px 0 0;
 	border-radius: var(--radius-pill);
 	background: var(--color-text-primary);
 	color: var(--color-surface-base);
@@ -34,7 +37,7 @@
 }
 
 .pswp .pswp__button {
-	width: 3rem;
+	width: 48px;
 	outline-offset: -4px;
 }
 
@@ -49,27 +52,28 @@
 }
 
 .pswp .pswp__counter {
-	margin-inline: 0.5rem 0;
-	padding-inline: 1rem;
+	margin-inline: 8px 0;
+	padding-inline: 16px;
 	font-size: var(--text-label);
 	font-weight: var(--text-label--font-weight);
-	line-height: 3rem;
+	line-height: 48px;
+	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
 	text-shadow: none;
 }
 
 /* The arrows show on a touch screen too, where the library hides them (WCAG 2.2 SC 2.5.7). */
 .pswp .pswp__button--arrow {
-	margin: -1.5rem 0 0;
+	margin: -24px 0 0;
 	visibility: visible;
 }
 
 .pswp .pswp__button--arrow--prev {
-	left: 0.5rem;
+	left: 8px;
 }
 
 .pswp .pswp__button--arrow--next {
-	right: 0.5rem;
+	right: 8px;
 }
 
 /* The zoom button holds both icons and shows what a press will do. */
@@ -83,16 +87,16 @@
 }
 
 .pswp .pswp__preloader {
-	width: 3rem;
-	height: 3rem;
-	margin-top: 0.5rem;
+	width: 48px;
+	height: 48px;
+	margin-top: 8px;
 }
 
 .pswp .pswp__preloader .pswp__icn {
-	top: 0.875rem;
-	left: 0.875rem;
-	width: 1.25rem;
-	height: 1.25rem;
+	top: 14px;
+	left: 14px;
+	width: 20px;
+	height: 20px;
 	fill: none;
 	color: var(--color-surface-base);
 }

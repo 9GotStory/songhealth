@@ -2903,8 +2903,9 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
 - **Zoom:** a picture opens whole, at most at its file's own size. A click on it, the zoom button,
   the Z key (by its place on the keyboard, so on a Thai layout too), a double tap and two fingers
   zoom it; zoomed, it moves by drag and with the arrow keys, left and right only where it is open
-  alone. A picture already at its full size has no zoom button. Its icon is `zoom-in`, and
-  `zoom-out` while zoomed.
+  alone. Its top can be moved clear of the controls. A picture already at its full size has no zoom
+  button. The button's icon is `zoom-in`, and `zoom-out` while zoomed, when it is also named as
+  pressed.
 - **Closing:** the close button, Escape, the browser's Back, a press on the ground beside the
   picture and a swipe up or down. The page is where it was, with the focus on the link that opened
   it. Back stays on the page; after any other way the next Back goes where it would have, and
@@ -2915,11 +2916,14 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
   over a white One Page too; a button's disc is `brand-primary` under the pointer, and its
   `accent-warm` focus ring lies inside the disc. The icons are Lucide's at 20 px: `x`, `zoom-in`,
   `zoom-out`, `chevron-left`, `chevron-right`, and `loader-circle` while a picture takes longer than
-  half a second to load. Controls keep 8 px from the window's edges and from each other.
+  half a second to load. Controls keep 8 px from the window's edges and from each other, and their
+  size with larger text, where only the counter's grows.
 - **Names:** the dialog is "ดูภาพ", and its buttons "ปิด", "ซูมภาพ", "ภาพก่อนหน้า" and "ภาพถัดไป". A
   picture keeps the name it has on the page. The page behind is inert while it is open.
-- **Motion:** it fades in and out, and zooms and slides smoothly, only where motion is allowed.
-- **Without it:** the link opens the file, where the code does not load or cannot run, and for a
+- **Motion:** it fades in and out and zooms smoothly only where motion is allowed. A button or an
+  arrow key shows the next photo at once; a swipe carries the photo with the finger.
+- **Without it:** the link opens the file, where the code does not load, has not come within five
+  seconds or cannot run, and for a
   picture whose size EmDash did not record, which is no part of the set or its count. Ctrl+click
   opens the file in a new tab. A picture that fails to load shows "ไม่สามารถแสดงภาพนี้ได้" in its
   place, and the controls go on working.

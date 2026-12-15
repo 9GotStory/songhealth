@@ -1076,7 +1076,7 @@ test.describe("the lightbox", () => {
 		await expect(counter, "the photos without the picture").toHaveText("1 / 4");
 	});
 
-	test("a picture opens whole, and a click on it, the zoom button and the Z key, on a Thai layout too, each zoom it and back; zoomed, it is dragged with the mouse and moved with the arrow keys; at its full size it has no zoom button", async ({
+	test("a picture opens whole, and a click on it, the zoom button and the Z key, on a Thai layout too, each zoom it and back; zoomed, it is dragged with the mouse and moved with the arrow keys, its top clear of the controls; at its full size it has no zoom button", async ({
 		page,
 	}) => {
 		const post = pictured.news;
@@ -1110,8 +1110,10 @@ test.describe("the lightbox", () => {
 		] as const) {
 			await act();
 			expect(await widthOf(), `${way} zooms to the file's own size`).toBe(ONE_PAGE_SIZE.width);
+			await expect(zoom, `${way}: the button is pressed`).toHaveAttribute("aria-pressed", "true");
 			await act();
 			expect(await widthOf(), `${way} again shows it whole`).toBe(Math.round(whole.width));
+			await expect(zoom, `${way} again: not pressed`).toHaveAttribute("aria-pressed", "false");
 		}
 		await page.keyboard.press("Control+z");
 		expect(await widthOf(), "Ctrl+Z is not the zoom key").toBe(Math.round(whole.width));
@@ -1137,6 +1139,12 @@ test.describe("the lightbox", () => {
 			const after = await settledBox(picture, key);
 			expect((after[axis] - before[axis]) * towards, `${key} moves it`).toBeGreaterThan(20);
 		}
+		for (let press = 0; press < 12; press += 1) await page.keyboard.press("ArrowUp");
+		const controls = await boxOf(close, "the controls");
+		expect(
+			(await settledBox(picture, "at its top")).y,
+			"its top comes out from under the controls",
+		).toBeGreaterThanOrEqual(controls.y + controls.height);
 		await close.click();
 
 		// 600 × 848 px fits a window 900 px high at its full size.
