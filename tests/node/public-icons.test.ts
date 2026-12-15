@@ -112,7 +112,7 @@ async function buttonIconTags(): Promise<Array<{ at: string; tag: string }>> {
 describe("public pages", () => {
 	it("are read from src/: templates, modules and styles", async () => {
 		const files = (await publicSources()).map(({ file }) => file);
-		for (const file of ["components/ArrowLink.astro", "lib/navigation.ts", "styles/global.css"]) {
+		for (const file of ["components/ActionLink.astro", "lib/navigation.ts", "styles/global.css"]) {
 			assert.ok(files.includes(file), `${file} in ${files.join(", ")}`);
 		}
 	});

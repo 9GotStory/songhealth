@@ -73,6 +73,9 @@ export function requestsOf(page: Page): string[] {
 	return urls;
 }
 
+/** Whether `url` is of the lightbox at all: the script that opens it, its module or the library. */
+export const isLightboxCode = (url: string) => /photoswipe|lightbox/i.test(new URL(url).pathname);
+
 /** Whether `url` is of the library or of the module that opens it. */
 export const isLibrary = (url: string) => /photoswipe|lightbox-view/i.test(new URL(url).pathname);
 

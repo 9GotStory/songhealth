@@ -1,6 +1,6 @@
 # Songhealth — Design System & Public UI Contract
 
-> **Status:** v1.11, current. Feature 006's design was accepted on #144; Feature 007's
+> **Status:** v1.12, current. Feature 006's design was accepted on #144; Feature 007's
 > bounded refinements follow spec #190, implemented by #191–#198, and were accepted on #190
 > (Product Owner, 2026-11-10: #190 comment 6759434955). Feature 008's redesign follows spec #239,
 > implemented by #240–#250, and was accepted on #239 (Product Owner, 2026-11-13: #239 comment
@@ -21,8 +21,9 @@
 > by #433–#436, and was accepted on #432 (Product Owner, 2026-11-25: #432 comment 7151135270);
 > with it every public page has the new design. Feature 016, the production track (spec #450),
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
-> follows spec #512, built by #513 to #516.
-> **Updated:** 2026-12-14 (#511); first drafted 2026-10-30
+> follows spec #512, built by #513 to #516. Feature 019's lightbox follows spec #551, built by
+> #552.
+> **Updated:** 2026-12-15 (#552); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -169,6 +170,13 @@
 > tokens, `status-error` and `status-error-soft` (P2), for a refused field and a failed send.
 > `/contact`'s first route card leads to the page. #513 builds the page and its three answers, with
 > its decisions in §13's change history.
+
+> **Feature 019 decision (Product Owner, 2026-12-15; spec #551):** a picture opens on the page it
+> belongs to. An Activity's photos, as one set with the folded ones, and a Post page's picture,
+> alone, open in a lightbox over the page, where a citizen zooms in and goes from photo to photo;
+> closing it, with the browser's Back too, leaves the page where it was, and where it cannot run the
+> links open the files (§9.1, §9.2, §9.13). PhotoSwipe 5.4.4's stylesheet joins as the one named
+> exception to §3 rule 4. #552 builds it, with its decisions in §13's change history.
 
 ## 1. Scope, authority and status
 
@@ -317,6 +325,10 @@ health-service network.
 4. No other plain CSS selectors for component styling, no CSS Modules, Astro `<style>` blocks or
    CSS-in-JS, and no Tailwind v3 setup or `tailwind.config.js`. An inline `style` carries only a
    value computed from content: the shell's `--menu-height` from its number of menu items (§7.4).
+   **One named exception** (spec #551 decision 19): the lightbox (§9.13), whose elements PhotoSwipe
+   5.4.4 makes itself, where no utility class can reach them. `src/styles/lightbox.css` imports the
+   library's stylesheet and overrides it with the tokens, and loads only when a picture is first
+   opened.
 5. States and widths use Tailwind's variants (`hover:`, `focus-visible:`, `group-*`, `max-sm:`,
    `supports-[…]:`, `group-data-*:` and the breakpoints of §6). Pages work without client
    JavaScript (§11).
@@ -436,6 +448,8 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `accent-warm` focus ring of the search pill around its field, on the deep field (§8.1; the Homepage, `/search` and the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more, but on the Homepage at 1,440 and 1,024 px, where the pill lies at a fractional height, a few blended pixels of its white edge down to 2.13:1, 1 % or less of the ring's neighbours; its button's `brand-primary` ring 6.45:1 under it |
 | `accent-warm` (the counts' numbers, large text) on the band's gradient, over its glow: measured (§8.9) | 3.22:1 or more |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
+| `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
+| `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
 | `status-error` (a refusal's message, the required mark, a refused field's edge) on `surface-base`; on `bg-page` | 6.57:1; 6.20:1 |
 | `status-error` ("ส่งเรื่องไม่สำเร็จ") and `text-primary` (its sentence) on `status-error-soft`; `brand-primary` (the telephone's link) there | 6.05:1 and 15.22:1; 5.93:1 |
 
@@ -619,10 +633,10 @@ this document names:
 | Cards | `ContentCard` (the Homepage's Latest News; the News, Health News, Health Content and Activities lists, in `ListCardGrid` through `ContentCardGrid` and `ActivityCardGrid`, §7.3), `HomeServiceCard` (the Homepage's Frequently Used Services; `kind="list"`, the Service catalog, and with a destination in place of a Service, `/health`'s and `/about`'s cards with `DestinationIcon`, Feature 014 #420; and `kind="section"`, a Health Service's "บริการที่ให้", §7.3, §8.4, §9.8), `HomeQuickLink` (the Homepage's Quick Access, §8.11), `ItaYearCard` (a fiscal year's card on the ITA landing, §8.3), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the 40 px `surface-soft` tile that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10, and with `other` the same rows without the card under the Feedback page's "ติดต่อทางอื่น", §9.12); a person's picture in its ring, `PersonPicture`, which `LeaderCard`, `UnitPanel` and the Homepage's Leadership strip share (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
 | Homepage | `HomeHero`; `SearchPill`, the site's white search pill, the hero's, `/search`'s and the 404 page's, each with its own placeholder, the Homepage's alone with its submit state (§7.8, §8.1, §8.9; Feature 015 #433, #435) |
 | Fields | `DeepField`: the deep green field under the Homepage's hero and Services (§8.1, §8.4), a list's heading (§7.8), a Post page's header (§9.1), an Announcement's (§9.4), a Document's (§9.5), a Health Report's (§9.6), a Service's (§9.7), a Health Service's (§9.8), a Basic Page's (§9.9), and `/about`'s, a list's field under a Basic Page's header (§9.9), and a MOIT's page, its body over the field's edge in `ListBody` (§9.11) |
-| Posts | `PostHeader`, `PostColumns`, `PostBody` with `TopicPills`, `ActivityPhotos`, `RichText`; `CardOverField`, an Announcement's, a Document's, a Health Report's, a Service's and a Health Service's page under a Post page's header (§9.4 to §9.8), with `FileBlock`, the file first in the card of a Document's and a Health Report's page (§9.5, §9.6); `BasicPageContent`, a Basic Page on `/pages/{slug}` and `/about/organization`, its header in `PostColumns` without a picture, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9), and a MOIT's page, on its own `DeepField` with `ListBody` after it, with "MOIT n" opening its H1 and the H1 no larger than H2 size (§9.11) |
+| Posts | `PostHeader`, `PostColumns`, `PostBody` with `TopicPills`, `ActivityPhotos`, `RichText`; `Lightbox`, the script and the icons with which the photos and the post's picture open over the page (§9.13; Feature 019 #552); `CardOverField`, an Announcement's, a Document's, a Health Report's, a Service's and a Health Service's page under a Post page's header (§9.4 to §9.8), with `FileBlock`, the file first in the card of a Document's and a Health Report's page (§9.5, §9.6); `BasicPageContent`, a Basic Page on `/pages/{slug}` and `/about/organization`, its header in `PostColumns` without a picture, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9), and a MOIT's page, on its own `DeepField` with `ListBody` after it, with "MOIT n" opening its H1 and the H1 no larger than H2 size (§9.11) |
 | Forms | `FeedbackForm`, the Feedback page's form in its card over the field's edge, with the type picker's radio tiles, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515) |
 | Chips | `TopicChip`: a Health Topic chip, on the Homepage's Health Information (§8.8) and a post's Health Topics (§9.1) |
-| Links | `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10, and the Feedback page's "กลับหน้าติดต่อเรา", §9.12), `ArrowLink` (onward links), `Pagination`, `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under `/services`' lead and under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, the footer's official channels and `/contact`'s pills (§9.10) |
+| Links | `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10, and the Feedback page's "กลับหน้าติดต่อเรา", §9.12), `Pagination`, `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under `/services`' lead and under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, the footer's official channels and `/contact`'s pills (§9.10) |
 | Lists | `FilterForm`; `DocumentDownloadRow`, the Document row on `/documents`, on the About Document pages and in an Announcement's, a Service's and a Basic Page's related Documents (§7.3, §7.8, §9.4, §9.7, §9.9), with `FileTile` and `FileDownloadLink`, which a Document's and a Health Report's page share through `FileBlock` (§9.5, §9.6); `HealthServiceMapRow`, the Health Service row on `/health-services` and under a Service's "หน่วยบริการสุขภาพที่ให้บริการนี้", with `MapLink`'s row pill (§7.3, §9.7); `HealthReportRow`, the Health Report row on `/health/reports`, the Announcement row's look without its badge (§7.3); `SearchResultRow`, a search result's row on `/search`, the Health Report row's with a result's content (§7.3, §7.8; Feature 015 #434); `LinkRow`, the row that is one link with its round arrow, which `AnnouncementRow`, `HealthReportRow` and `SearchResultRow` share, each with its own tile and text (§7.3, §8.7; #434); `ItaMoitRow`, a MOIT's row on a fiscal year's page (§8.3); `RequirementCard`, a MOIT's Requirement card, and `MoitNeighbours`, the links to the MOITs before and after it, on a MOIT's page (§8.3, §9.11); `RowTile`, the light row tile of 68 px and 92 px from `sm` on flat `surface-soft`, which `FileTile`, `ItaMoitRow`, `HealthReportRow`, `HealthServiceMapRow`, `AnnouncementRow` and `SearchResultRow` share, each with its own lines (Feature 014 #418, #419; Feature 015 #434), read aloud on an Announcement's row and white with an edge on a closed one's (§8.7); `RelatedDocuments` |
 
 ### 7.2 Component rules
@@ -1882,8 +1896,8 @@ ring in the button's text colour with one quarter open, and a further submit is 
 page changes (item 3). The mark is taken off when the page is shown again from history, as after
 the browser's back button, and after ten seconds, so a result that never opens in the window (a
 stopped load, one opened in another tab) does not leave the form shut. The spinner turns only under `prefers-reduced-motion: no-preference`.
-This is the Homepage's one script, inline at its end, and one of the site's two (the other is the
-Feedback page's copy button, §9.12); without JavaScript both forms submit as plain forms. The search pill on `/search` and on the 404 page, the hero's pill, has no
+This is the Homepage's one script, inline at its end, and one of the site's three (the others are the
+Feedback page's copy button, §9.12, and the lightbox, §9.13); without JavaScript both forms submit as plain forms. The search pill on `/search` and on the 404 page, the hero's pill, has no
 submit state, and neither page has a script (spec #432 "The search pill"; Feature 015 #433, #435).
 
 ### 8.10 Activities
@@ -2099,8 +2113,10 @@ text"; Product Owner, #285 comment 6877659654).
 - **The frame** (`PostColumns.astro`): the picture whole, at its own aspect ratio with corners of
   radius 18, in a white frame of radius 24 with 10 px of padding and the `deep` shadow, with
   "เปิดภาพขนาดเต็ม" and its `chevron-right` inside the frame under the picture at every width
-  (Product Owner, #147 comment 6634124888 item 1), a link to the file as it was uploaded. The link
-  keeps the page's `brand-primary` focus ring on the white frame.
+  (Product Owner, #147 comment 6634124888 item 1). The picture and the words are one link and one
+  keyboard stop, to the file as it was uploaded; the words are underlined with the pointer on
+  either, and the link keeps the page's `brand-primary` focus ring on the white frame. A press on
+  either opens the picture in the lightbox, alone (§9.13).
 - **From `lg`, a post with a picture reads in two columns:** the text column, 44 rem at most, a
   3 rem gap and the frame's column, 28 rem, at the right of the page's column. The frame starts on
   the field, 4.25 rem under its top, level with the row of pills while the breadcrumb takes one
@@ -2171,11 +2187,11 @@ text"; Product Owner, #285 comment 6877659654).
   #286 comment 6876267675, item 2).
 
 - Square thumbnails, four to a row from `lg` and three below, each a link to the photo's file,
-  with its caption under it on at most two lines and in full to a screen reader.
+  which opens the photo in the lightbox as one of the Activity's set (§9.13), with its caption under it on at most two lines and in full to a screen reader.
 - The first eight show. The rest are in the same list, so they carry on its rows, and show while
   the outlined-pill control after the list is open. It reads "ดูรูปทั้งหมด (N รูป)" while closed
   and "ซ่อนรูป M รูป" while open. With eight photos or fewer there is no control.
-- No JavaScript: a native `<details>` and a `:has()` rule. A browser without `:has()` shows every
+- The photos fold and unfold without JavaScript: a native `<details>` and a `:has()` rule. A browser without `:has()` shows every
   photo and no control.
 - A link is named by the photo's alt text from the media library, else its caption, else "ภาพที่ N".
 - The crop is the middle of the photo, or around the focal point that the field's value carries
@@ -2873,6 +2889,44 @@ form with several fields; its pattern below is the one a later form follows.
   `tests/node/feedback.test.ts`' (the development runtime's JSON transport never fails), with the
   module's validation, Reference number, email and send order.
 
+### 9.13 The lightbox
+
+A picture opens large over the page it belongs to (Feature 019 #552; spec #551; `Lightbox.astro`,
+`src/scripts/lightbox.ts`, `src/scripts/lightbox-view.ts`, `src/styles/lightbox.css`; PhotoSwipe
+5.4.4). Two places have it: an Activity's photos (§9.2) and a Post page's picture (§9.1).
+
+- **What opens:** an Activity's photos are one set, the folded ones too, with the counter "3 / 12",
+  the previous and next buttons, on a touch screen too, the left and right arrow keys and a swipe.
+  Three photos or more go round, and two stop at each end, where the button that leads nowhere is
+  gone. One photo, and a Post page's picture, opens alone, with neither counter nor side buttons.
+  The lightbox shows no caption.
+- **Zoom:** a picture opens whole, at most at its file's own size. A click on it, the zoom button,
+  the Z key (by its place on the keyboard, so on a Thai layout too), a double tap and two fingers
+  zoom it; zoomed, it moves by drag and with the arrow keys, left and right only where it is open
+  alone. A picture already at its full size has no zoom button. Its icon is `zoom-in`, and
+  `zoom-out` while zoomed.
+- **Closing:** the close button, Escape, the browser's Back, a press on the ground beside the
+  picture and a swipe up or down. The page is where it was, with the focus on the link that opened
+  it. Back stays on the page; after any other way the next Back goes where it would have, and
+  Forward shows no lightbox. A tap on the picture does nothing, and pinching it small does not
+  close it.
+- **The look:** the ground is `text-primary` at 95 %. Each button is a 48 px round disc, and the
+  counter a pill of the same height, in solid `text-primary` with `surface-base` on it, so they read
+  over a white One Page too; a button's disc is `brand-primary` under the pointer, and its
+  `accent-warm` focus ring lies inside the disc. The icons are Lucide's at 20 px: `x`, `zoom-in`,
+  `zoom-out`, `chevron-left`, `chevron-right`, and `loader-circle` while a picture takes longer than
+  half a second to load. Controls keep 8 px from the window's edges and from each other.
+- **Names:** the dialog is "ดูภาพ", and its buttons "ปิด", "ซูมภาพ", "ภาพก่อนหน้า" and "ภาพถัดไป". A
+  picture keeps the name it has on the page. The page behind is inert while it is open.
+- **Motion:** it fades in and out, and zooms and slides smoothly, only where motion is allowed.
+- **Without it:** the link opens the file, where the code does not load or cannot run, and for a
+  picture whose size EmDash did not record, which is no part of the set or its count. Ctrl+click
+  opens the file in a new tab. A picture that fails to load shows "ไม่สามารถแสดงภาพนี้ได้" in its
+  place, and the controls go on working.
+- **Its cost:** a page with neither place asks for none of it. A page with one carries a small
+  script, and the library loads when a picture is first opened. It shows the files as they were
+  uploaded (ADR 0003).
+
 ## 10. Acceptance and known limits
 
 **What the Product Owner picked for the Homepage and the shell** on the Feature 008 prototype
@@ -3396,10 +3450,10 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - Every link and button shows its focus: a 3 px `brand-primary` ring, `accent-warm` on dark
   surfaces. No keyboard trap.
 - Pages work without client JavaScript. The mobile menu, the MOIT page's Requirements and an
-  Activity's folded photos are native disclosures that name their state. The site's two scripts
+  Activity's folded photos are native disclosures that name their state. The site's three scripts
   add to what works without them: the Homepage's submit state to forms that submit without it
-  (§8.9), and the Feedback page's copy button to a Reference number that stays selectable text
-  (§9.12).
+  (§8.9), the Feedback page's copy button to a Reference number that stays selectable text
+  (§9.12), and the lightbox to pictures whose links open their files (§9.13).
 - Touch targets of about 44×44 CSS px, with room between them. On the Homepage every link and control
   in view is 24 px high or more (spec #239 "Accessibility"; read on the runtime at `94b8621` at 1,440,
   1,024, 768, 375 and 320 px, `docs/evidence/250-homepage-redesign-evidence-round.md`), and the
@@ -4192,3 +4246,11 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   still last; inside a panel the leaders come first in Leadership order. This replaces spec #51's
   Thai order for the units holding Leadership. No token, component or measure changes. Authority:
   the Product Owner's choice of 2026-12-05 ("กลุ่มที่มีผู้บริหารขึ้นก่อน"), recorded on #511.
+- **v1.12 the lightbox (2026-12-15, Feature 019 #552):** §9.13 records the lightbox in which an
+  Activity's photos and a Post page's picture open; §9.1 makes the picture and "เปิดภาพขนาดเต็ม" one link, and §9.2 says the
+  photos fold without JavaScript in place of "No JavaScript". §3 rule 4 names the lightbox's
+  stylesheet as its one exception, §3.2 gains its contrast, §7.1 `Lightbox`, and loses `ArrowLink`,
+  whose last user was the post's picture; §8.9 and §11 count the site's three scripts. The discs
+  under the controls, a tap on the picture that does nothing and a pinch that does not close are
+  #552's, for the Product Owner to confirm with the screenshots. Authority: spec #551, decisions 1 to
+  19.

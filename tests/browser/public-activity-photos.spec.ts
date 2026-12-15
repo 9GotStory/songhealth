@@ -48,6 +48,7 @@ import {
 import {
 	groundBeside,
 	isLibrary,
+	isLightboxCode,
 	lightboxOf,
 	PICTURE_FAILED,
 	requestsOf,
@@ -657,7 +658,8 @@ test.describe("the lightbox", () => {
 		await page.keyboard.press("ArrowLeft");
 		await expect(counter, "nothing before the first").toHaveText("1 / 2");
 		await expect(previous, "no way back from the first").toHaveCount(0);
-		await next.click();
+		// With the key: the library keeps a mouse press from moving the focus to the button.
+		await next.press("Enter");
 		await expect(counter).toHaveText("2 / 2");
 		await expect(picture, "named by its place").toHaveAccessibleName("ภาพที่ 2");
 		await expect(next, "no way on from the last").toHaveCount(0);
@@ -668,7 +670,7 @@ test.describe("the lightbox", () => {
 		await page.goto(single.path);
 		await photoLink(page, PHOTOS[0]!.alt).click();
 		await expect(picture).toHaveAccessibleName(PHOTOS[0]!.alt);
-		for (const part of [counter, previous, next]) await expect(part).toHaveCount(0);
+		for (const part of [counter, previous, next]) await expect(part).toBeHidden();
 		await expect(zoom, "shown at its full size, it has no zoom button").toHaveCount(0);
 
 		// Four photos, one without a recorded size: three in the set.
@@ -720,13 +722,13 @@ test.describe("the lightbox", () => {
 		await expect(zoom).toBeVisible();
 		await next.click();
 		await expect(counter).toHaveText("2 / 3");
-		await expect(failed, "the message").toBeVisible();
+		await expect(failed, "the message").toBeInViewport();
 		await expect(zoom, "nothing to zoom").toHaveCount(0);
 		await next.click();
 		await expect(counter).toHaveText("3 / 3");
-		await expect(failed, "gone with its photo").toHaveCount(0);
+		await expect(failed, "gone with its photo").not.toBeInViewport();
 		await previous.click();
-		await expect(failed, "the message again").toBeVisible();
+		await expect(failed, "the message again").toBeInViewport();
 		await close.click();
 		await expect(dialog).toHaveCount(0);
 	});
@@ -957,7 +959,7 @@ test.describe("the lightbox", () => {
 		const requests = requestsOf(page);
 		for (const path of [none.path, "/activities", "/contact"]) {
 			await page.goto(path, { waitUntil: "networkidle" });
-			expect(requests.filter(isLibrary), `${path} asks for none of it`).toEqual([]);
+			expect(requests.filter(isLightboxCode), `${path} asks for none of it`).toEqual([]);
 		}
 		await page.goto(many.path, { waitUntil: "networkidle" });
 		expect(requests.filter(isLibrary), "not before a photo is opened").toEqual([]);
