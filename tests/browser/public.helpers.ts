@@ -1312,6 +1312,17 @@ export async function expectAttentionLabelsOnOwnLine(
 	expect(seen, "the attention label on its own line").toEqual(expected);
 }
 
+/**
+ * Wait until the browser has drawn `page`, two animation frames. The first page of a new browser
+ * can be loaded before anything is drawn, and until then a view timeline has no time and a part
+ * below the window reads whole (#378; docs/agents/playwright-test-1.63.0.md "Media and motion").
+ */
+export async function pageDrawn(page: Page): Promise<void> {
+	await page.evaluate(async () => {
+		for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+	});
+}
+
 /** How opaque `part` shows as the page is now, through everything that holds it: 0 to 1. */
 export function shownOpacity(part: Locator): Promise<number> {
 	return part.evaluate((element) => {
@@ -1355,18 +1366,7 @@ export async function readFocusBelowWindow(part: Locator): Promise<FocusBelowWin
 		below: (await boxOf(part, "the part that reveals")).y > page.viewportSize()!.height,
 		opacity: await shownOpacity(link),
 	});
-	// After some loads the part's timeline has no time at first, and the part shows whole: read it
-	// until it waits (docs/agents/playwright-test-1.63.0.md "Media and motion").
-	await expect
-		.poll(
-			async () => {
-				await page.evaluate(() => scrollBy({ top: 1, behavior: "instant" }));
-				return shownOpacity(link);
-			},
-			{ timeout: 3_000 },
-		)
-		.toBe(0)
-		.catch(() => undefined);
+	await pageDrawn(page);
 	const waiting = await read();
 	// A key first: after a press, a script's focus is not the keyboard's
 	// (docs/agents/playwright-test-1.63.0.md "Media and motion").
@@ -1382,9 +1382,8 @@ export async function readFocusBelowWindow(part: Locator): Promise<FocusBelowWin
 /**
  * A list's grid, `grid`, at `path` in a window shorter than the deep field, with motion allowed:
  * each of its items opens below the window, waits there unseen and shows whole once scrolled into
- * the window, and the last, given the keyboard's focus below the window, shows whole. Just under a
- * 300 px window Chromium gives an item's view timeline no progress and it shows whole, so the
- * window is 200 px. `what` names one item, such as "a tile" (/health; the ITA landing, #393).
+ * the window, and the last, given the keyboard's focus below the window, shows whole. `what` names
+ * one item, such as "a tile" (/health; the ITA landing, #393).
  */
 export async function expectGridRevealsBelowShortWindow(
 	page: Page,
@@ -1396,6 +1395,7 @@ export async function expectGridRevealsBelowShortWindow(
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize(short);
 	await page.goto(path);
+	await pageDrawn(page);
 	const items = grid.getByRole("listitem");
 	for (const item of await items.all()) {
 		expect((await boxOf(item, what)).y, `${what} lies below the window`).toBeGreaterThan(
@@ -2435,6 +2435,7 @@ export async function expectListMovesOnlyWhenAllowed(
 		await test.step("Each card's reveal", async () => {
 			await page.setViewportSize(DESKTOP_VIEWPORT);
 			await page.goto(path);
+			await pageDrawn(page);
 			const last = cards.last();
 			expect(
 				(await boxOf(last, "the last card")).y,

@@ -44,8 +44,10 @@ async function open(browser: Browser, reducedMotion: "no-preference" | "reduce")
 	const page = await context.newPage();
 	await page.goto(`${ORIGIN}/`, { waitUntil: "load" });
 	// The hero's entrance and a loading picture's shimmer run on the page's clock: a screenshot
-	// taken after them shows only what the reveal holds back. The readings do not need the wait, so
-	// an effect that is cancelled, or one still running at the limit, does not stop the check.
+	// taken after them shows only what the reveal holds back. The wait also leaves
+	// the page drawn, which the waiting card's reading needs (#378;
+	// docs/agents/playwright-test-1.63.0.md "Media and motion"). An effect that is cancelled, or one
+	// still running at the limit, does not stop the check.
 	await page.evaluate(async (limit) => {
 		const onTheClock = document
 			.getAnimations()

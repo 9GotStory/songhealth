@@ -85,6 +85,7 @@ import {
 	listedItem,
 	listedTitles,
 	ownTitles,
+	pageDrawn,
 	readFocusBelowWindow,
 	readHeaderMotion,
 	readDestinationCards,
@@ -947,11 +948,11 @@ test.describe("/about on the field", () => {
 		seen.selfRunning = Math.max(0, ...(await selfRunningEnds(page.locator("html")))) <= 5_000;
 		expected.selfRunning = true;
 
-		// A window shorter than the field puts every card below it as the page opens, well below:
-		// just under a 300 px window Chromium gives a card's view timeline no progress (#339).
+		// A window shorter than the field puts every card below it as the page opens.
 		const short = { width: 1440, height: 200 };
 		await page.setViewportSize(short);
 		await page.goto("/about");
+		await pageDrawn(page);
 		const waiting = [];
 		for (const card of await items.all()) {
 			waiting.push({
