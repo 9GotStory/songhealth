@@ -1393,7 +1393,21 @@ The run exits 0 when the night's set is kept, 1 otherwise, and 2 on a wrong comm
 when its own output cannot be written (a full disk, a closed pipe): the run always goes on, also
 when the output is lost before the stop, since stopping would cost the night's set. Its result file
 still reports, and so does its message: one the alert command did not accept, the watch sends again
-(§7.11; Product Owner, #568).
+(§7.11; Product Owner, #568). An alert command that prints after it sent the message fails on the
+lost output, so that message comes twice (Product Owner, #575).
+
+It holds too when the run meets an error on the way (#575), which the journal gives by its code and
+where it was thrown:
+
+| What fails | Exit | The night |
+|---|---|---|
+| taking the lock | 1 | nothing is stopped, no result is written and no message sent; the watch reports the 03:00 night from 04:00 |
+| reading `host.env` | 1 | `refused`, nothing is stopped; no message can go out, since the alert command is not known |
+| removing the staged set of a failed night | 1 | `failed` at its step, the message sent; the next run removes what is left in staging, or is refused when it cannot either |
+| writing the result of a night without its set | 1 | the message is sent where a command is named; the watch also reports the 03:00 night, as one without a result |
+| writing the result of a kept night | 0 | the set is kept and no message sent; the watch reports the 03:00 night as one without a result, and an update refuses (§7.12 step 3) |
+| reading the kept set's size | 0 | `ok`, without `setBytes` |
+| releasing the lock | 0 for a kept set, 1 otherwise | as it ended; the next run takes over the lock of a run that has gone |
 
 **Installing it**, once, as the account, after §4.7:
 
@@ -1426,11 +1440,11 @@ still reports, and so does its message: one the alert command did not accept, th
 - `cat ~/.local/state/songhealth/nightly-recovery-set.json`: the night's `time` (UTC), its `set`,
   `result` (`ok`, `failed` or `refused`), `complete` (whether the set reached `~/recovery-sets`),
   `failedStep` and `reason` when it did not, `appRunning` at the end, on a kept night
-  `downtimeSeconds` (from the stop to the application healthy again) and `setBytes`, and on a night
-  that did not keep its set `alerted`: whether the host's command accepted its message, written
-  once it was tried and `false` as well when the host names no command, so the watch announces that
-  night again only when it was not accepted (§7.11; Product Owner, #462 comment 7221708960,
-  item 2).
+  `downtimeSeconds` (from the stop to the application healthy again) and `setBytes` (absent when
+  the set's size could not be read), and on a night that did not keep its set `alerted`: whether
+  the host's command accepted its message, written once it was tried and `false` as well when the
+  host names no command, so the watch announces that night again only when it was not accepted
+  (§7.11; Product Owner, #462 comment 7221708960, item 2).
 - `journalctl --user -u songhealth-recovery-set.service -t node -o short-iso`: the run's own
   lines, one a step with its time, then `ok: the set <name> is kept …` or `failed: …` with the
   message sent; the unit is `failed` after a night that did not keep its set
@@ -1774,6 +1788,9 @@ its alert channel's sending (contract item 4). The weekly report says so, and na
   (the command did not start, failed, or broke its input pipe), 2 on a wrong
   command line, and 3 when the check could not write its state or could not finish, when the next
   check announces again what this one sent; the unit is `failed` after a check that exited 1 or 3.
+  That holds when its own output cannot be written: the check always goes on, sends what is due and
+  keeps its state. An alert command that prints after it sent then fails on the lost output, which
+  counts as a refusal, so the next check sends that message again (Product Owner, #575).
 
 **On the rehearsal machine** (#462), the host's side is the stand-in's
 (`scripts/rehearsal/stand-in.sh`): `alert` installs `songhealth-alert`, which hands each message to

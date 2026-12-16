@@ -25,7 +25,11 @@
 // states, never a line of a log or an address. Exits 0 after a check whose messages went out or
 // were not due, 1 when a message due was refused or could not be sent (the command not starting,
 // failing, or breaking its input pipe), 2 on a wrong command line, and 3 when the check could not
-// keep its state or could not finish: the next check then announces again what this one sent.
+// keep its state or could not finish: the next check then announces again what this one sent. That
+// holds when the watch's own output cannot be written (a full disk, a closed pipe): the check
+// always goes on. An alert command that prints after it sent then fails on that output, which
+// counts as a refusal (Product Owner, #575's Agent Brief, decisions 3 and 4). A module the watch
+// cannot load ends it in Node's own exit 1, before its check.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -42,7 +46,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { thrownWhere } from "./command-failure.ts";
+import { outputLost, thrownWhere } from "./command-failure.ts";
 import {
 	isSetName,
 	parseHostConfig,
@@ -111,15 +115,20 @@ function say(line: string): void {
 	process.stdout.write(`watch: ${line}\n`);
 }
 
-/** Runs a tool; its errors go to this journal, and only how it ended comes back. */
+/**
+ * Runs a tool; the watch writes its errors to this journal, and only how it ended comes back. A
+ * tool that held the watch's own output would be ended by SIGPIPE once nobody reads it, and its
+ * check would fail for it (CODING_STANDARDS.md "Exposure").
+ */
 function run(file: string, args: readonly string[]): { stdout: string } | { error: string } {
 	const result = spawnSync(file, args, {
 		encoding: "utf8",
 		env: ENV,
-		stdio: ["ignore", "pipe", "inherit"],
+		stdio: ["ignore", "pipe", "pipe"],
 		maxBuffer: 64 * 1024 * 1024,
 		timeout: 60_000,
 	});
+	if (result.stderr) process.stderr.write(result.stderr);
 	if (result.status === 0) return { stdout: result.stdout };
 	const ended =
 		result.error !== undefined
@@ -338,7 +347,10 @@ function send(command: string | undefined, subject: string, body: string): boole
 	// (CODING_STANDARDS.md "Exposure"). A command that exits 0 without reading its input breaks the
 	// contract's Interface, and the watch cannot tell: a message fits the pipe's capacity (pipe(7)),
 	// and on Node 26.13.0 a 4 MiB input gave EPIPE, a message's 2,600 bytes none in 200 runs (#462
-	// probe 9).
+	// probe 9). It holds the watch's output, an exception to that section: once that is lost, a
+	// command that prints after it sent counts as refused, and the next check sends the message
+	// again. Piped, a process it leaves behind could hold the pipe and keep the watch waiting
+	// (Product Owner, #575's Agent Brief, decision 4).
 	const sent = spawnSync(command, [subject], {
 		input: body,
 		env: ENV,
@@ -356,6 +368,8 @@ function send(command: string | undefined, subject: string, body: string): boole
 }
 
 async function main(argv: readonly string[]): Promise<number> {
+	// Heard, so the check goes on and exits by its result; its signal is not asked (the header).
+	outputLost([process.stdout, process.stderr]);
 	const args = parseWatchArgs(argv);
 	if ("error" in args) {
 		process.stderr.write(`${args.error}\n`);
