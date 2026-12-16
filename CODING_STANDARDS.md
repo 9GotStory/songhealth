@@ -35,8 +35,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   old header can be wrong, as #93 found a 401 that EmDash answers with 403 CSRF_REJECTED. The
   trim belongs to the ticket that touches the file, and its review reads it as that ticket's scope
   (Product Owner, #453 comment 7160143292). A ticket whose criteria name the only lines it may
-  change leaves the rest of the file as it is, header and `scripts/lint-shell.sh`'s list
-  included, and its pull request lists them as left as is (#454 comment 7162701597).
+  change leaves the rest of the file as it is, header included, and its pull request lists what
+  it left (#454 comment 7162701597).
 
 ## Public pages
 

@@ -224,6 +224,7 @@ inspect_field() {
 
 container_ports_spec() {
 	# Renders the configured host port mappings, e.g. "5432/tcp=127.0.0.1:5432 ;"
+	# shellcheck disable=SC2016 # $p and $b are the Go template's
 	inspect_field '{{range $p, $b := .NetworkSettings.Ports}}{{$p}}={{range $b}}{{.HostIP}}:{{.HostPort}} {{end}};{{end}}'
 }
 
