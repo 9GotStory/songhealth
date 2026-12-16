@@ -32,7 +32,9 @@ ticket (or `/implement-spec`), which drives `/tdd` and closes with `/code-review
 `/retro`.
 
 - **On-ramps:** `/triage` for incoming issues, `/diagnosing-bugs` for hard bugs, `/wayfinder` for
-  an effort too big for one session. `/ask-matt` routes when the fit is unclear.
+  an effort too big for one session. `/ask-matt` routes when the fit is unclear. A bug's fix goes on
+  as an `/implement` does: a ticket's branch name (`docs/agents/issue-tracker.md` "Branches"), then
+  `/code-review` → `/pr`.
 - **Worktrees and prototypes:** for prototype builders/output or implementation checks alongside
   unrelated files, follow [README's Prototype workspace](README.md#prototype-workspace).
 - **Scope:** an authorized ticket covers its own fixes, tests, refactors and re-reviews. Ask the

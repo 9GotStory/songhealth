@@ -72,6 +72,9 @@ When the pinned version changes, re-verify every line and rename this file:
   `./tests/browser/public.helpers.ts`). Observed with Chromium 153 (#378). #555 saw the same reading
   in 2 of 72 loads of the Homepage, unchanged half a second later; a first frame this late would
   explain it, but nobody has repeated those loads.
+  To get this cold start at will, wait until `/sys/class/drm/card1/device/power/runtime_status` (the
+  NVIDIA card on the development host) reads `suspended`, then run the one test with `-g`: before the
+  fix the three reveal tests that open a page first thing failed so in 11 runs of 11.
 - **`locator.focus()` scrolls the element into the window.** A part with a view timeline then shows
   because it came in, with or without its focus. `element.focus({ preventScroll: true })` in
   `locator.evaluate` leaves the page where it is. Chromium 153 takes such a focus for the
