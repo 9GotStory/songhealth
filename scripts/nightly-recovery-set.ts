@@ -196,10 +196,10 @@ function release(): void {
 }
 
 function hostConfig(): HostConfig | { error: string } {
-	if (!existsSync(AT.hostConfig)) return {};
 	try {
 		return parseHostConfig(readFileSync(AT.hostConfig, "utf8"));
 	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
 		say(`${AT.hostConfig} could not be read ${thrownWhere(error)}`);
 		return { error: `the host's configuration could not be read: ${errorName(error)}` };
 	}
