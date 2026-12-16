@@ -1781,13 +1781,13 @@ its alert channel's sending (contract item 4). The weekly report says so, and na
   `watch: checked: <n> ok, <n> failing (…), <n> not judged (…); message …`, each message sent or
   refused with its subject, and what a tool that failed said. A `host.env`, `watch.json` or
   `~/recovery-sets` that is there and cannot be read is named with the error's code, such as
-  `(EACCES)`; without `host.env` no message can go out.
+  `(EACCES)`; without a `host.env` it can read, no message can go out.
 - `~/.local/state/songhealth/watch.json`: what stands announced and since when, the week's counts so
   far and where the next check reads the journal and the access log from. Removing it starts the
   watch again from its next check, which announces again whatever is failing then. One that is
   there and cannot be read starts it again from that check in the same way: the week's counts and
-  any Feedback lines waiting to be sent again are lost, and a new file takes its place (Product
-  Owner, #580 comment 7761686553, decision 2).
+  any Feedback lines waiting to be sent again are lost, and where the state can be written a new
+  file takes its place (Product Owner, #580 comment 7761686553, decision 2).
 - `systemctl --user start songhealth-watch.service` runs one check now and returns when it ends.
   The weekly report by hand, as a drill, runs the command itself from the checkout between two of
   the timer's checks: `cd ~/songhealth-checkout && ~/.local/bin/node scripts/watch.ts --report`.
