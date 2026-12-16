@@ -1,0 +1,50 @@
+// The commands the host runs, and their own output when it cannot be written (CODING_STANDARDS.md
+// "Exposure"; #575 retro): each hears the loss, and no tool it runs holds that output unless it is
+// listed here with its reason. It reads the sources of the commands that use
+// scripts/command-failure.ts. What a command does once its output is lost is its ticket's to show.
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+
+const SCRIPTS = new URL("../../scripts/", import.meta.url);
+
+/** Commands that need no `outputLost`, each with why its exit status holds without it. */
+const EXITS_FIRST: Record<string, string> = {
+	"validation-content.ts": "exits right after its last write, before the failed one is told (#571)",
+};
+
+const RESTORE = "recovery-set.ts hears a lost output itself (#566)";
+const ALERT = "the alert command keeps the caller's output (#575 comment 7760871834, decision 4)";
+
+/** Why each tool that holds its command's output may, in the order the file runs them. */
+const HOLDS_OUTPUT: Record<string, string[]> = {
+	"deployment.ts": [RESTORE],
+	"nightly-recovery-set.ts": [RESTORE, ALERT],
+	"watch.ts": [ALERT],
+};
+
+const commands = readdirSync(SCRIPTS)
+	.filter((name) => name.endsWith(".ts") && name !== "command-failure.ts")
+	.map((name) => ({ name, source: readFileSync(new URL(name, SCRIPTS), "utf8") }))
+	.filter(({ source }) => source.includes('from "./command-failure.ts"'));
+
+describe("a host command whose own output is lost", () => {
+	it("reads the commands that use command-failure.ts", () => {
+		const names = commands.map(({ name }) => name);
+		for (const listed of [...Object.keys(EXITS_FIRST), ...Object.keys(HOLDS_OUTPUT)])
+			assert.ok(names.includes(listed), `${listed} is listed here and is no such command`);
+	});
+
+	for (const { name, source } of commands) {
+		it(`${name} hears it on both streams, or is listed`, () => {
+			const hears = source.includes("outputLost([process.stdout, process.stderr])");
+			assert.notEqual(hears, name in EXITS_FIRST, `${name}: outputLost, or a reason here`);
+		});
+
+		it(`${name} pipes each tool, but for those listed`, () => {
+			const held = source.match(/stdio:\s*(?:"inherit"|\[[^\]]*"inherit"[^\]]*\])/g) ?? [];
+			assert.equal(held.length, HOLDS_OUTPUT[name]?.length ?? 0, held.join("\n"));
+		});
+	}
+});
