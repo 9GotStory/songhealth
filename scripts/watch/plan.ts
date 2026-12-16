@@ -406,17 +406,24 @@ function setTime(name: string): number {
 }
 
 /**
+ * The names in the folder of finished sets, none when there is no such folder, or that the folder
+ * cannot be read (Product Owner, #580 comment 7761686553, decision 3).
+ */
+export type FinishedSets = readonly string[] | { error: "unreadable" };
+
+/**
  * The copy off the host (AC3; contract §3): the central backup's status file, `{ time, result,
  * newestSet }`. A run that failed, a status older than `OFFSITE_STALE_MS`, and a newest set off the
  * host older than a set that was in the folder of finished sets when the backup ran are failures.
- * A set counts as there when its name's time is at least `PUBLISHED_WITHIN_MS` before the run. When
- * the host names no status file, the copy is not watched: the central backup is not pointed at the
- * Production host's sets before the data-governance approval (contract §3).
+ * A set counts as there when its name's time is at least `PUBLISHED_WITHIN_MS` before the run. A
+ * folder that cannot be read is a failure too, after the status's own: nothing shows that the copy
+ * is not behind. When the host names no status file, the copy is not watched: the central backup is
+ * not pointed at the Production host's sets before the data-governance approval (contract §3).
  */
 export function offsiteFinding(facts: {
 	path: string | undefined;
 	status: unknown;
-	sets: readonly string[];
+	sets: FinishedSets;
 	now: Date;
 }): Finding {
 	const check = "offsite";
@@ -460,6 +467,14 @@ export function offsiteFinding(facts: {
 			state: "failing",
 			code: "stale",
 			text: `the backup's status has not changed since ${ranAt}`,
+		};
+	}
+	if ("error" in facts.sets) {
+		return {
+			check,
+			state: "failing",
+			code: "sets unreadable",
+			text: "the folder of finished sets cannot be read: the watch cannot tell whether the copy is behind",
 		};
 	}
 	const expected = facts.sets
@@ -1125,11 +1140,15 @@ const STATE_WORDS = { ok: "OK", failing: "FAILING", skipped: "not judged" } as c
 export function weeklyReport(facts: {
 	week: Week;
 	findings: readonly Finding[];
-	sets: readonly string[];
+	sets: FinishedSets;
 	now: Date;
 }): { subject: string; body: string } {
-	const { week } = facts;
-	const kept = facts.sets.filter((name) => setTime(name) >= Date.parse(week.since)).sort();
+	const { week, sets } = facts;
+	let kept = "not known, the folder of finished sets cannot be read";
+	if (!("error" in sets)) {
+		const names = sets.filter((name) => setTime(name) >= Date.parse(week.since)).sort();
+		kept = `${names.length === 0 ? "none" : names.join(", ")} (${sets.length} on the host in all)`;
+	}
 	const lines = [
 		`Songhealth's weekly health report, ${facts.now.toISOString()} (UTC), for the week since ${week.since}.`,
 		"No other message this week means no check failed; this one shows that the watch and the alert command still work.",
@@ -1146,7 +1165,7 @@ export function weeklyReport(facts: {
 		`- restarts by systemd: the application ${week.restarts.app}, the database ${week.restarts.db}`,
 		`- ${week.appErrors} error lines from the running application`,
 		`- ${week.requests} requests through the proxy (the watch's own ${week.watchRequests}): ${week.server5xx} answers 5xx, and ${week.notices} notices, the proxy's 503 while the application was down (not counted as 5xx)`,
-		`- Recovery Sets kept this week: ${kept.length === 0 ? "none" : kept.join(", ")} (${facts.sets.length} on the host in all)`,
+		`- Recovery Sets kept this week: ${kept}`,
 		"",
 		"Not watched by Songhealth: CPU, memory, disk, the certificate's expiry, Caddy and the email itself. The host's own watch has them (production-host-contract.md §4).",
 		READ_MORE,

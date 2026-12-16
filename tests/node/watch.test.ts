@@ -629,6 +629,47 @@ describe("the copy off the host (AC3; contract §3)", () => {
 		assert.equal(finding.state, "skipped");
 		assert.match(finding.text, /SONGHEALTH_BACKUP_STATUS/);
 	});
+
+	describe("when the folder of finished sets cannot be read (PO, #580 comment 7761686553, decision 3)", () => {
+		const CLOSED = { error: "unreadable" } as const;
+		const NOON = at("2026-11-30T05:00:00Z");
+		const judgeClosed = (read: unknown) =>
+			offsiteFinding({ path: STATUS_PATH, status: read, sets: CLOSED, now: NOON });
+
+		it("fails a fresh run that went well, by a code of its own, saying so without a path", () => {
+			const finding = judgeClosed(status("2026-11-29T21:00:05Z"));
+			assert.equal(finding.state, "failing");
+			assert.equal(finding.code, "sets unreadable");
+			assert.match(finding.text, /the folder of finished sets cannot be read/);
+			assert.doesNotMatch(finding.text, /\/|~/);
+		});
+
+		it("keeps the status's own finding first: unreadable, failed or stale", () => {
+			assert.equal(judgeClosed({ error: "missing" }).code, "unreadable");
+			assert.equal(judgeClosed(status("2026-11-29T21:00:05Z", "failed")).code, "failed");
+			assert.equal(judgeClosed(status("2026-11-29T02:59:59Z")).code, "stale");
+		});
+
+		it("does not watch the copy while the host names no status file", () => {
+			const finding = offsiteFinding({
+				path: undefined,
+				status: undefined,
+				sets: CLOSED,
+				now: NOON,
+			});
+			assert.equal(finding.state, "skipped");
+		});
+
+		it("passes a folder with no sets, which is not one it cannot read", () => {
+			const finding = offsiteFinding({
+				path: STATUS_PATH,
+				status: status("2026-11-29T21:00:05Z", "ok", null),
+				sets: [],
+				now: NOON,
+			});
+			assert.equal(finding.state, "ok");
+		});
+	});
 });
 
 // Three lines of Songhealth's access log as Caddy 2.11.9 wrote them on the rehearsal machine
@@ -1213,6 +1254,22 @@ describe("the weekly health report (AC6; PO, #462 comment 7221708960, item 3)", 
 			assert.ok(body.includes(words), words);
 		}
 		assert.ok(!body.includes("2026-11-22T200000Z"), "a set from before the week");
+	});
+
+	it("says that the folder of finished sets cannot be read, in place of a count (PO, #580 comment 7761686553, decision 3)", () => {
+		const setsLine = (sets: Parameters<typeof weeklyReport>[0]["sets"]) =>
+			weeklyReport({
+				week: newState(at("2026-11-23T01:00:00Z")).week,
+				findings: [],
+				sets,
+				now: at("2026-11-30T01:00:00Z"),
+			})
+				.body.split("\n")
+				.filter((line) => line.includes("Recovery Sets"));
+		assert.deepEqual(setsLine({ error: "unreadable" }), [
+			"- Recovery Sets kept this week: not known, the folder of finished sets cannot be read",
+		]);
+		assert.deepEqual(setsLine([]), ["- Recovery Sets kept this week: none (0 on the host in all)"]);
 	});
 
 	it("carries counts, never an address or a line of the access log", () => {
