@@ -47,8 +47,10 @@ import {
 	buildManifest,
 	compareHoldings,
 	directoryRefusal,
+	Differs,
 	errorName,
 	EXIT,
+	failureText,
 	listStore,
 	markerRefusal,
 	mediaDifferences,
@@ -58,7 +60,9 @@ import {
 	parseManifest,
 	parseServes,
 	parseTableDigests,
+	Partial,
 	partialTarget,
+	Refusal,
 	RUNTIMES,
 	serializeManifest,
 	toolFailure,
@@ -66,6 +70,7 @@ import {
 	type StoreReads,
 	walkUstar,
 } from "../../scripts/recovery-set/plan.ts";
+import { thrownWhere } from "../../scripts/watch/plan.ts";
 
 describe("the runtime map", () => {
 	it("maps dev to the songhealth-qdev resources and production to the production Quadlet's units", () => {
@@ -797,6 +802,29 @@ describe("errorName", () => {
 			[errorName(coded), errorName(new TypeError("a-value")), errorName("a-value")],
 			["Error [EACCES]", "TypeError", "unknown error"],
 		);
+	});
+});
+
+describe("failureText", () => {
+	it("gives the command's own refusals and failures as they are worded", () => {
+		const own = [new Refusal("not confirmed"), new Partial("the target"), new Differs("3 places")];
+		assert.deepEqual(
+			own.map((error) => failureText(error, thrownWhere)),
+			["not confirmed", "the target", "3 places"],
+		);
+	});
+
+	it("gives an error it did not expect by its name and frames, never the text its message quotes", () => {
+		let error: unknown;
+		try {
+			JSON.parse("x\na-value");
+		} catch (thrown) {
+			error = thrown;
+		}
+		assert.match((error as Error).message, /a-value/);
+		const text = failureText(error, thrownWhere);
+		assert.match(text, /^an unexpected error \(SyntaxError\): at JSON\.parse/);
+		assert.doesNotMatch(text, /a-value/);
 	});
 });
 

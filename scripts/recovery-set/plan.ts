@@ -791,6 +791,25 @@ export function toolFailure(
 		: `${failed}; its standard error could not be kept (${kept.error})`;
 }
 
+/** Stops the command with a refusal: nothing was changed. */
+export class Refusal extends Error {}
+/** Stops a restore after its reset began: the target is partial. */
+export class Partial extends Error {}
+/** Ends a check that found a difference: it changed nothing, and the runtime is not the set's. */
+export class Differs extends Error {}
+
+/**
+ * What the command prints of a failure: its own in the words it gave it, and an error it did not
+ * expect by where it was thrown, since that message can quote what was read (CODING_STANDARDS
+ * "Exposure"). `where` is scripts/watch/plan.ts `thrownWhere`, whose module imports this one
+ * through the nightly run's.
+ */
+export function failureText(error: unknown, where: (error: unknown) => string): string {
+	return error instanceof Refusal || error instanceof Partial || error instanceof Differs
+		? error.message
+		: `an unexpected error ${where(error)}`;
+}
+
 /** The command's exit codes: a refusal changes nothing, nor does a check that finds a difference;
  * a failure after the reset began leaves the target partial, which the Operator must tell apart. */
 export const EXIT = { ok: 0, refused: 1, partial: 3 } as const;

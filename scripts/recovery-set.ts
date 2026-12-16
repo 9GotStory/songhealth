@@ -77,8 +77,10 @@ import {
 	describeTotals,
 	databaseRefusal,
 	directoryRefusal,
+	Differs,
 	errorName,
 	EXIT,
+	failureText,
 	type Holdings,
 	listStore,
 	type Manifest,
@@ -93,26 +95,22 @@ import {
 	parseManifest,
 	parseServes,
 	parseTableDigests,
+	Partial,
 	partialTarget,
 	recordedHoldings,
+	Refusal,
 	type Runtime,
 	serializeManifest,
 	toolFailure,
 	walkUstar,
 } from "./recovery-set/plan.ts";
+import { thrownWhere } from "./watch/plan.ts";
 
 const SELF = fileURLToPath(import.meta.url);
 const CHUNK = 1 << 20;
 const HOME = homedir();
 /** Stable tool output: the development host's locale is th_TH. */
 const ENV = { ...process.env, LC_ALL: "C" };
-
-/** Stops the command with a refusal: nothing was changed. */
-class Refusal extends Error {}
-/** Stops a restore after its reset began: the target is partial. */
-class Partial extends Error {}
-/** Ends a check that found a difference: it changed nothing, and the runtime is not the set's. */
-class Differs extends Error {}
 
 function say(line: string): void {
 	process.stdout.write(`recovery-set: ${line}\n`);
@@ -798,8 +796,7 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 		}
 	} catch (error) {
 		if (!changing) throw error;
-		const message = error instanceof Error ? error.message : String(error);
-		throw new Partial(partialTarget(runtime, dir, message));
+		throw new Partial(partialTarget(runtime, dir, failureText(error, thrownWhere)));
 	} finally {
 		spawnSync("podman", ["exec", runtime.dbContainer, "rm", "-f", staged], { env: ENV });
 	}
@@ -845,7 +842,12 @@ async function main(argv: readonly string[]): Promise<number> {
 			);
 			return EXIT.refused;
 		}
-		throw error;
+		// A restore's failure after its reset began is always a Partial, so nothing changed here
+		// either.
+		process.stderr.write(
+			`recovery-set: FAIL: ${failureText(error, thrownWhere)}\nrecovery-set: nothing was changed\n`,
+		);
+		return EXIT.refused;
 	}
 }
 
