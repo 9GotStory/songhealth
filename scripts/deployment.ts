@@ -26,10 +26,11 @@
 // update's new Release runs and answers, but its images step failed, so an older image may stay.
 // They hold too when the command's own output cannot be written (a full disk, a closed pipe, #568).
 // It asks whether a write has failed after the typed "yes", and again just before an update takes
-// its Recovery Set, and stops there with 1; from then on it runs to its end and its exit status
-// alone reports. A restore it runs asks for itself, and refuses before its reset, which ends the
-// rollback with 3. An error thrown along the way fails its step, named by its code and frames,
-// never its message. It reads no secret and prints none.
+// its Recovery Set, and stops there with 1; after that a lost output stops nothing, and the exit
+// status alone reports. A restore it runs is the previous Release's: from #566 on it asks for
+// itself and refuses before its reset, which ends the rollback with 3. An error thrown along the
+// way fails its step, named by its code and frames, never its message. It reads no secret and
+// prints none.
 
 import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -123,8 +124,8 @@ function failure(
 
 /**
  * Runs a tool with its output and its errors piped to this command, which writes the errors to the
- * terminal. A tool that held the terminal's own pipe would be ended by SIGPIPE once nobody reads it
- * (podman 6.2.1 and systemctl 262: #568 comment 7759888735), and its step would fail for it.
+ * terminal. A tool that held this command's own output would be ended by SIGPIPE once nobody reads
+ * it (podman 6.2.1 and systemctl 262: #568 comment 7759888735), and its step would fail for it.
  */
 function piped(
 	file: string,
@@ -749,7 +750,8 @@ async function rollback(restore: boolean): Promise<number> {
 			},
 		}),
 		restore: async () => {
-			// It asks the Operator itself, so it holds the terminal, and it handles a lost output (#566).
+			// It asks the Operator itself, so it holds the terminal. It is the previous Release's, and
+			// handles a lost output from #566 on.
 			const args = [
 				join(CHECKOUT, "scripts/recovery-set.ts"),
 				"restore",

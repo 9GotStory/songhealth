@@ -25,11 +25,13 @@
 // A night refused at the lock writes nothing: the run that holds it reports. A failed command's own
 // errors go to the journal only; the result and the alert, which leaves the host, name the step.
 // An error Node gives is named there by its name and code, never its message, which can name a
-// path. The rules are scripts/nightly-recovery-set/plan.ts's. Exits 0 when the night's set is kept,
-// 1 otherwise, 2 on a wrong command line. That holds when the run's own output cannot be written (a
-// full disk, a closed pipe): the run goes on, also when it is lost before the stop, since stopping
-// would cost the night's set, and its result and its alert still report (Product Owner, #568's
-// Agent Brief, decision 3). It reads no secret and prints none.
+// path; the journal also gets where it was thrown. The rules are
+// scripts/nightly-recovery-set/plan.ts's. Exits 0 when the night's set is kept, 1 otherwise, 2 on a
+// wrong command line. That holds when the run's own output cannot be written (a full disk, a closed
+// pipe): the run goes on, also when it is lost before the stop, since stopping would cost the
+// night's set, and its result file still reports, with the alert, or with the watch when the alert
+// command did not accept it (Product Owner, #568's Agent Brief, decision 3). It reads no secret and
+// prints none.
 
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
@@ -51,7 +53,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { errorName, outputLost } from "./command-failure.ts";
+import { errorName, outputLost, thrownWhere } from "./command-failure.ts";
 import {
 	alertMessage,
 	APP_SERVICE,
@@ -196,6 +198,7 @@ function prune(): string | undefined {
 		}
 		return undefined;
 	} catch (error) {
+		say(`the prune met an error ${thrownWhere(error)}`);
 		return `the prune failed: ${errorName(error)}`;
 	}
 }
@@ -207,6 +210,7 @@ function publish(staged: string, set: string): string | undefined {
 		renameSync(staged, target);
 		return undefined;
 	} catch (error) {
+		say(`the publication met an error ${thrownWhere(error)}`);
 		return `the publication failed: ${errorName(error)}`;
 	}
 }
@@ -303,6 +307,7 @@ function main(argv: readonly string[]): number {
 			}
 			mkdirSync(staged, { mode: 0o700 });
 		} catch (error) {
+			say(`preparing the folders met an error ${thrownWhere(error)}`);
 			return finish(alertCommand, {
 				startedAt,
 				set,

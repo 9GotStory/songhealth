@@ -1383,7 +1383,8 @@ running; a failed command's own errors are only in the journal, since the messag
 The text of a tool that `recovery-set.ts` ran is not in the journal either: that command's line
 names the file that holds it (§7.6). An error Node itself gave, such as a program that could not run
 or a folder that could not be written, is in the message by its name and code alone, as
-`Error [EACCES]` (#568). A hung run is stopped by the unit after 30 minutes; the stop's signal ends
+`Error [EACCES]`; for the folders, the prune and the publication the journal also says where in the
+command it was thrown (#568). A hung run is stopped by the unit after 30 minutes; the stop's signal ends
 the step it is in, which counts as a failure, so the run still starts the application and reports (on
 the rehearsal machine a `systemctl --user stop` of the unit during the take did so, #460). The run
 copies nothing off the host: taking the sets off it is the host's backup's (contract item 3).
@@ -1391,7 +1392,8 @@ copies nothing off the host: taking the sets off it is the host's backup's (cont
 The run exits 0 when the night's set is kept, 1 otherwise, and 2 on a wrong command line. That holds
 when its own output cannot be written (a full disk, a closed pipe): the run always goes on, also
 when the output is lost before the stop, since stopping would cost the night's set. Its result file
-and its message still report (Product Owner, #568).
+still reports, and so does its message: one the alert command did not accept, the watch sends again
+(§7.11; Product Owner, #568).
 
 **Installing it**, once, as the account, after §4.7:
 
@@ -2016,12 +2018,14 @@ The exit status holds when the command's own output is lost (a full disk, a clos
 command asks whether a write has failed at two points: once the `yes` is typed, and just before an
 update takes its Recovery Set, the first time the site stops. Output found lost there ends it with
 1, and nothing that runs has changed: the units, the checkout and the record are as they were, and
-an update stopped at the second point leaves the loaded image. After that it runs to its end, closes
-its record and exits 0, 3 or 4 by its result, so read the exit status and the record below. A loss is
-known only once a write has failed, so one just before a point can be found at the next, or not at
-all, and the run then goes to its end. A rollback with data whose output is lost before the
-restore's reset ends with 3 and its record says `failed`: the restore refuses by itself (§7.6), with
-the application stopped (#568).
+an update stopped at the second point leaves the loaded image. After that a lost output stops
+nothing: the run goes on as it does with its output whole, closes its record, and its exit status has
+the meaning above, so read that status and the record below. A loss is known only once a write has
+failed, so one just before a point can be found at the next, or not at all, and the run then goes on.
+A rollback with data whose output is lost after the `yes`, and before the restore's reset, ends with
+3 and its record says `failed`, the application stopped: the restore refuses by itself (§7.6). That
+restore is the previous Release's, and 1.1.0's and earlier ones' do not yet: there a lost output
+ends the restore with 1 even when it had finished, and the rollback ends with 3 all the same (#568).
 
 **After the update**, once it ends `done`, the account runs the Feedback form's sign-in check
 (Product Owner, #540 comment 7684434676): Feature 018 runs from 1.1.0 on, and its first two real
