@@ -36,5 +36,6 @@ record in the spec's review (#450 comment 7157822580).
 - The Deployment account can read Songhealth's own secrets; having no sudo keeps it from the
   host's and the other systems' (spec #450, "The Operator, the Deployment account and Claude
   Code").
-- A public repository gives nothing away about the host, at the cost of keeping its addresses and
-  configuration in a second, private place.
+- This repository, private since 2026-12-16 and public before, gives nothing away about the host
+  (#527 comment 7756660321), at the cost of keeping its addresses and configuration in a second,
+  private place.

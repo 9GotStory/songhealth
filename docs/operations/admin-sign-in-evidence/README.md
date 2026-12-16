@@ -11,7 +11,7 @@ hosts file. Asked for in #457 comment 7182035030.
 
 - **The Production host, 2026-12-03 (#466)**, under the Ministry's certificate: the first
   Administrator made through the Admin's own setup, then signed in. The Administrator's display
-  name and email address are blanked wherever they show (P3, P4, P4b): the repository is public.
+  name and email address are blanked wherever they show (P3, P4, P4b): the repository was public then.
 - **The rehearsal machine, 2026-11-26 (#457)**, with a test certificate. The names shown are the
   rehearsal's made-up ones (`…@songhealth.invalid`; #457 comment 7184244548), not a real person's.
 
@@ -59,5 +59,5 @@ itself, by someone signed in there over the private network, and only with the O
 **Not shown.** Windows Hello's PIN entry itself on the Production host. Image 3 shows it on the
 rehearsal machine; P1c and P3 show the Windows prompts that lead to it.
 
-The repository is public: no image here shows a Windows account name, a real email address, a
+The repository was public when these were taken: no image here shows a Windows account name, a real email address, a
 private-network address, a tailnet name or a key.
