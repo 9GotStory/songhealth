@@ -329,8 +329,7 @@ export function nightDue(now: Date): Date {
 /**
  * What the watch found where a JSON file should be: the value it holds, or that it is not there,
  * cannot be read, or is not JSON. Each failing cause has a finding code of its own, so a change
- * from one to another is announced. None of them is "unreadable", the code they shared before #582:
- * a failure announced under it is announced once more, with its true cause.
+ * from one to another is announced.
  */
 export type FileRead = { value: unknown } | { error: "missing" | "unreadable" | "not JSON" };
 
@@ -362,8 +361,8 @@ function asNight(read: unknown): NightRead | undefined {
  * the watch then sends nothing more for it, and alerts only when that message was refused or never
  * sent (Product Owner, #462 comment 7221708960, item 2). A night with no result once it is due is
  * missing, unless the watch was not yet running at its 03:00. A result that is there and cannot be
- * read, and one that is not a night's, each fail at once (Product Owner, #582 comment 7768893469,
- * decision 1).
+ * read, and one that is not a night's, each fail whether a night is due or not (Product Owner, #582
+ * comment 7768893469, decision 1).
  */
 export function nightFinding(facts: {
 	result: FileRead;
@@ -456,13 +455,14 @@ export function offsiteFinding(facts: {
 		};
 	}
 	if ("error" in read && read.error !== "not JSON") {
-		const how = read.error === "missing" ? "missing" : "cannot be read";
-		return {
-			check,
-			state: "failing",
-			code: how,
-			text: `the backup's status file ${how === "missing" ? "is missing" : how}`,
-		};
+		return read.error === "missing"
+			? { check, state: "failing", code: "missing", text: "the backup's status file is missing" }
+			: {
+					check,
+					state: "failing",
+					code: "cannot be read",
+					text: "the backup's status file cannot be read",
+				};
 	}
 	const status = ("value" in read ? read.value : undefined) as
 		Record<string, unknown> | null | undefined;

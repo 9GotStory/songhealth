@@ -525,10 +525,6 @@ describe("the night's Recovery Set (AC3; PO, #462 comment 7221708960, item 2)", 
 	it("tells a result file that is not there, one it cannot read and one with the wrong content apart (PO, #582 comment 7768893469, decision 1)", () => {
 		const noon = at("2026-11-30T05:00:00Z");
 		assert.equal(judgeRead({ error: "missing" }, noon).code, "missing 2026-11-29T20:00:00.000Z");
-		const closed = judgeRead({ error: "unreadable" }, noon);
-		assert.equal(closed.state, "failing");
-		assert.equal(closed.code, "cannot be read");
-		assert.equal(closed.text, "the night's result file cannot be read");
 		const wrong: FileRead[] = [
 			{ error: "not JSON" },
 			...[
@@ -543,13 +539,17 @@ describe("the night's Recovery Set (AC3; PO, #462 comment 7221708960, item 2)", 
 		for (const read of wrong) {
 			const finding = judgeRead(read, noon);
 			assert.equal(finding.state, "failing", JSON.stringify(read));
-			assert.equal(finding.code, "wrong content", JSON.stringify(read));
 			assert.equal(
 				finding.text,
 				"the night's result file is not one the night's run writes",
 				JSON.stringify(read),
 			);
+			assert.equal(finding.code, "wrong content", JSON.stringify(read));
 		}
+		const closed = judgeRead({ error: "unreadable" }, noon);
+		assert.equal(closed.state, "failing");
+		assert.equal(closed.code, "cannot be read");
+		assert.equal(closed.text, "the night's result file cannot be read");
 	});
 
 	it("fails a result file it cannot read before the watch's first night is due too", () => {
@@ -625,8 +625,6 @@ describe("the copy off the host (AC3; contract §3)", () => {
 		const noon = at("2026-11-30T05:00:00Z");
 		const contract = "the backup's status file cannot be read as the contract's three keys";
 		const cases: [FileRead, string, string][] = [
-			[{ error: "missing" }, "missing", "the backup's status file is missing"],
-			[{ error: "unreadable" }, "cannot be read", "the backup's status file cannot be read"],
 			[{ error: "not JSON" }, "wrong content", contract],
 			...[
 				{ time: "2026-11-29T21:00:05Z", result: "ok" },
@@ -637,12 +635,14 @@ describe("the copy off the host (AC3; contract §3)", () => {
 				null,
 				{ error: "missing" },
 			].map((value): [FileRead, string, string] => [{ value }, "wrong content", contract]),
+			[{ error: "missing" }, "missing", "the backup's status file is missing"],
+			[{ error: "unreadable" }, "cannot be read", "the backup's status file cannot be read"],
 		];
 		for (const [read, code, text] of cases) {
 			const finding = judgeRead(read, noon);
 			assert.equal(finding.state, "failing", JSON.stringify(read));
-			assert.equal(finding.code, code, JSON.stringify(read));
 			assert.equal(finding.text, text, JSON.stringify(read));
+			assert.equal(finding.code, code, JSON.stringify(read));
 		}
 	});
 
@@ -672,12 +672,12 @@ describe("the copy off the host (AC3; contract §3)", () => {
 			assert.doesNotMatch(finding.text, /\/|~/);
 		});
 
-		it("keeps the status's own finding first: not there, unreadable, wrong, failed or stale", () => {
+		it("keeps the status's own finding first: failed, stale, not there, unreadable or wrong", () => {
+			assert.equal(judgeClosed(status("2026-11-29T21:00:05Z", "failed")).code, "failed");
+			assert.equal(judgeClosed(status("2026-11-29T02:59:59Z")).code, "stale");
 			assert.equal(judgeClosedRead({ error: "missing" }).code, "missing");
 			assert.equal(judgeClosedRead({ error: "unreadable" }).code, "cannot be read");
 			assert.equal(judgeClosed({}).code, "wrong content");
-			assert.equal(judgeClosed(status("2026-11-29T21:00:05Z", "failed")).code, "failed");
-			assert.equal(judgeClosed(status("2026-11-29T02:59:59Z")).code, "stale");
 		});
 
 		it("does not watch the copy while the host names no status file", () => {
