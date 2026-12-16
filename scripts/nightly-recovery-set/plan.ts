@@ -92,7 +92,7 @@ export function parseHostConfig(text: string): HostConfig | { error: string } {
 	for (const [index, raw] of text.split("\n").entries()) {
 		const line = raw.trim();
 		if (line === "" || line.startsWith("#")) continue;
-		const match = /^([A-Z_]+)=(\/[^\s"'`$\\]+)$/.exec(line);
+		const match = /^([A-Z_]+)=(\/[^\s"'`$\\\0]+)$/.exec(line);
 		const key = match && HOST_KEYS[match[1] as keyof typeof HOST_KEYS];
 		if (!match || !key) {
 			return {

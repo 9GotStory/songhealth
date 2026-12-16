@@ -22,16 +22,22 @@
 // reported through the host's alert command (contract §4), named in ~/.config/songhealth/host.env,
 // and its result, written once that message has been tried, says whether the command accepted it
 // (`alerted`), so Songhealth's watch (#462) sends only what the night's own message did not.
-// A night refused at the lock writes nothing: the run that holds it reports. A failed command's own
-// errors go to the journal only; the result and the alert, which leaves the host, name the step.
-// An error Node gives is named there by its name and code, never its message, which can name a
-// path; the journal also gets where it was thrown. The rules are
-// scripts/nightly-recovery-set/plan.ts's. Exits 0 when the night's set is kept, 1 otherwise, 2 on a
-// wrong command line. That holds when the run's own output cannot be written (a full disk, a closed
-// pipe): the run goes on, also when it is lost before the stop, since stopping would cost the
-// night's set, and its result file still reports, with the alert, or with the watch when the alert
-// command did not accept it (Product Owner, #568's Agent Brief, decision 3). It reads no secret and
-// prints none.
+// A night refused at the lock writes nothing: the run that holds it reports, or the watch when the
+// lock itself could not be taken. A result that cannot be written is named in the journal, and the
+// watch reports the 03:00 night that left none. A failed command's own errors go to the journal
+// only; the result and the alert, which leaves the host, name the step. An error Node gives is
+// named there by its name and code, never its message, which can name a path; the journal also gets
+// where it was thrown. The rules are scripts/nightly-recovery-set/plan.ts's.
+//
+// Exits 0 when the night's set is kept, also when its result cannot be recorded, its size read or
+// the lock released, which the journal then says; 1 otherwise, its message sent also when the
+// staged set cannot be removed or the result written; 2 on a wrong command line (Product Owner,
+// #575 comment 7760871834, decisions 1 and 2). A module the run cannot load ends it in Node's own
+// exit 1, before it stops anything. The statuses hold when the run's own output cannot be written
+// (a full disk, a closed pipe): the run goes on, also when it is lost before the stop, since
+// stopping would cost the night's set, and its result file still reports, with the alert, or with
+// the watch when the alert command did not accept it (Product Owner, #568's Agent Brief, decision
+// 3). It reads no secret and prints none.
 
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
@@ -140,34 +146,65 @@ function appState(): string {
 	return (result.stdout ?? "").trim();
 }
 
-/** Takes the run's lock, or says who holds it. A lock whose process has gone is taken over. */
-function lock(): { release: () => void } | { held: string } {
-	mkdirSync(dirname(AT.lock), { recursive: true, mode: 0o700 });
-	for (let attempt = 0; attempt < 2; attempt++) {
-		try {
-			const fd = openSync(AT.lock, "wx", 0o600);
-			writeSync(fd, String(process.pid));
-			closeSync(fd);
-			return { release: () => unlinkSync(AT.lock) };
-		} catch {
-			const pid = Number(readFileSync(AT.lock, "utf8"));
-			let alive = false;
+/** Takes the run's lock, or says why it could not. A lock whose process has gone is taken over. */
+function lock(): string | undefined {
+	try {
+		mkdirSync(dirname(AT.lock), { recursive: true, mode: 0o700 });
+		for (let attempt = 0; attempt < 2; attempt++) {
+			let fd: number;
 			try {
-				process.kill(pid, 0);
-				alive = true;
+				fd = openSync(AT.lock, "wx", 0o600);
 			} catch (error) {
-				alive = (error as NodeJS.ErrnoException).code === "EPERM";
+				if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+				const pid = Number(readFileSync(AT.lock, "utf8"));
+				if (isAlive(pid)) return `another run (process ${pid}) holds ${AT.lock}`;
+				unlinkSync(AT.lock);
+				continue;
 			}
-			if (alive) return { held: `another run (process ${pid}) holds ${AT.lock}` };
-			unlinkSync(AT.lock);
+			try {
+				writeSync(fd, String(process.pid));
+			} catch (error) {
+				// Left empty it would read as process 0, which kill(2) takes for this process's own group:
+				// a live run to every later one.
+				unlinkSync(AT.lock);
+				throw error;
+			} finally {
+				closeSync(fd);
+			}
+			return undefined;
 		}
+		return `cannot take ${AT.lock}`;
+	} catch (error) {
+		return `${AT.lock} could not be taken ${thrownWhere(error)}`;
 	}
-	return { held: `cannot take ${AT.lock}` };
+}
+
+function isAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+/** Gives the lock back. The night's work is done by then, so an error here changes no result. */
+function release(): void {
+	try {
+		unlinkSync(AT.lock);
+	} catch (error) {
+		say(`the lock ${AT.lock} was not released ${thrownWhere(error)}`);
+	}
 }
 
 function hostConfig(): HostConfig | { error: string } {
-	if (!existsSync(AT.hostConfig)) return {};
-	return parseHostConfig(readFileSync(AT.hostConfig, "utf8"));
+	try {
+		return parseHostConfig(readFileSync(AT.hostConfig, "utf8"));
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+		say(`${AT.hostConfig} could not be read ${thrownWhere(error)}`);
+		return { error: `the host's configuration could not be read: ${errorName(error)}` };
+	}
 }
 
 /** The folder of finished sets as the prune reads it. */
@@ -215,16 +252,30 @@ function publish(staged: string, set: string): string | undefined {
 	}
 }
 
-function bytesOf(dir: string): number {
-	return readdirSync(dir).reduce((sum, file) => sum + statSync(join(dir, file)).size, 0);
+/** The kept set's size, or nothing when it cannot be read: the set is kept all the same. */
+function bytesOf(dir: string): number | undefined {
+	try {
+		return readdirSync(dir).reduce((sum, file) => sum + statSync(join(dir, file)).size, 0);
+	} catch (error) {
+		say(`the set's size could not be read ${thrownWhere(error)}`);
+		return undefined;
+	}
 }
 
-/** Writes the night's result by a rename, so a reader never sees half of it. */
+/**
+ * Writes the night's result by a rename, so a reader never sees half of it. One that cannot be
+ * written changes neither the night's exit status nor its message (#575 comment 7760871834,
+ * decision 1).
+ */
 function writeResult(result: ReturnType<typeof nightResult>): void {
-	mkdirSync(dirname(AT.result), { recursive: true, mode: 0o700 });
-	const partial = `${AT.result}.partial`;
-	writeFileSync(partial, `${JSON.stringify(result, null, "\t")}\n`, { mode: 0o600 });
-	renameSync(partial, AT.result);
+	try {
+		mkdirSync(dirname(AT.result), { recursive: true, mode: 0o700 });
+		const partial = `${AT.result}.partial`;
+		writeFileSync(partial, `${JSON.stringify(result, null, "\t")}\n`, { mode: 0o600 });
+		renameSync(partial, AT.result);
+	} catch (error) {
+		say(`this night's result is not recorded in ${AT.result} ${thrownWhere(error)}`);
+	}
 }
 
 function finish(
@@ -235,8 +286,9 @@ function finish(
 	const alert = alertMessage(result);
 	if (alert === undefined) {
 		writeResult(recordedResult(result, undefined));
+		const size = result.setBytes === undefined ? "size unknown" : `${result.setBytes} bytes`;
 		say(
-			`ok: the set ${result.set} is kept in ${AT.finished} (${result.setBytes} bytes); the application was stopped for ${result.downtimeSeconds} s`,
+			`ok: the set ${result.set} is kept in ${AT.finished} (${size}); the application was stopped for ${result.downtimeSeconds} s`,
 		);
 		return 0;
 	}
@@ -247,7 +299,11 @@ function finish(
 		return 1;
 	}
 	// Its own output goes to this journal. Exit 0 with a broken input pipe (EPIPE) is a refusal, so
-	// the watch sends the message (CODING_STANDARDS.md "Exposure", scripts/watch.ts `send`).
+	// the watch sends the message (CODING_STANDARDS.md "Exposure", scripts/watch.ts `send`). It holds
+	// the run's output, the exception that section names: once that is lost, a command that prints
+	// after it sent can fail and count as refused, and the watch sends the message again. Piped, a
+	// process it leaves behind could hold the pipe and keep this run waiting (Product Owner, #575
+	// comment 7760871834, decision 4).
 	const sent = spawnSync(alertCommand, [alert.subject], {
 		input: alert.body,
 		env: ENV,
@@ -274,9 +330,9 @@ function main(argv: readonly string[]): number {
 	}
 	const startedAt = new Date();
 	const set = setName(startedAt);
-	const taken = lock();
-	if ("held" in taken) {
-		say(`REFUSED: ${taken.held}`);
+	const notTaken = lock();
+	if (notTaken !== undefined) {
+		say(`REFUSED: ${notTaken}`);
 		return 1;
 	}
 	try {
@@ -354,7 +410,15 @@ function main(argv: readonly string[]): number {
 
 		// The publication runs only when every step before it passed, and it is the last.
 		const kept = done.at(-1)?.step === "publish" && done.every(({ ok }) => ok);
-		if (!kept) rmSync(staged, { recursive: true, force: true });
+		if (!kept) {
+			try {
+				rmSync(staged, { recursive: true, force: true });
+			} catch (error) {
+				say(`removing the night's staged set met an error ${thrownWhere(error)}`);
+				reason = `${reason}; then its staged set could not be removed: ${errorName(error)}`;
+			}
+		}
+		const setBytes = kept ? bytesOf(join(AT.finished, set)) : undefined;
 		return finish(alertCommand, {
 			startedAt,
 			set,
@@ -363,11 +427,16 @@ function main(argv: readonly string[]): number {
 			...(reason === undefined ? {} : { reason }),
 			...(stoppedAt === undefined ? {} : { stoppedAt }),
 			...(startedAgainAt === undefined ? {} : { startedAgainAt }),
-			...(kept ? { setBytes: bytesOf(join(AT.finished, set)) } : {}),
+			...(setBytes === undefined ? {} : { setBytes }),
 		});
 	} finally {
-		taken.release();
+		release();
 	}
 }
 
-process.exitCode = main(process.argv.slice(2));
+try {
+	process.exitCode = main(process.argv.slice(2));
+} catch (error) {
+	say(`the run could not finish ${thrownWhere(error)}`);
+	process.exitCode = 1;
+}

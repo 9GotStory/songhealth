@@ -206,7 +206,7 @@ describe("the host's names in the account's configuration", () => {
 		assert.deepEqual(parseHostConfig(""), {});
 	});
 
-	it("refuses a relative path, an unknown name, a quoted, escaped, expanded or spaced value and a line without =", () => {
+	it("refuses a relative path, an unknown name, a quoted, escaped, expanded or spaced value, a NUL and a line without =", () => {
 		for (const text of [
 			"SONGHEALTH_ALERT_COMMAND=songhealth-alert",
 			"SONGHEALTH_ALERT=/usr/local/bin/x",
@@ -217,6 +217,7 @@ describe("the host's names in the account's configuration", () => {
 			"SONGHEALTH_ALERT_COMMAND=/usr/bin/$x",
 			"SONGHEALTH_ALERT_COMMAND=/usr/local/bin/x\\y",
 			"SONGHEALTH_ALERT_COMMAND=/usr/local/bin/x --to me",
+			"SONGHEALTH_ALERT_COMMAND=/usr/local/bin/x\0y",
 			"SONGHEALTH_ALERT_COMMAND",
 		]) {
 			assert.ok("error" in parseHostConfig(text), text);
