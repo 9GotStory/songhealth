@@ -20,11 +20,11 @@
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { createReadStream, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
+import { errorName, keepErrors, toolFailure } from "./command-failure.ts";
 import { DATABASE_FILE, MANIFEST_FILE, parseManifest, RUNTIMES } from "./recovery-set/plan.ts";
 import { dumpScan, mediaFindings, parseCheckArgs, report } from "./validation-content/plan.ts";
 
@@ -72,40 +72,31 @@ const restore = spawn("podman", ["exec", "-i", container, "pg_restore", "--data-
 	stdio: ["pipe", "pipe", "pipe"],
 	env: { ...process.env, LC_ALL: "C" },
 });
-// Node's own message when podman cannot be started names the program, never the dump.
-restore.on("error", (error) => refuse(`podman could not run pg_restore: ${error.message}`));
+restore.on("error", (error) => refuse(`podman could not run pg_restore: ${errorName(error)}`));
 // When podman ends first, as with a database container that is not running, the rest of the dump
 // has nowhere to go: the exit status below reports that, not the write it breaks.
 restore.stdin.on("error", () => {});
 createReadStream(dumpPath).pipe(restore.stdin);
 const errors: Buffer[] = [];
 restore.stderr.on("data", (chunk: Buffer) => errors.push(chunk));
-const exited = new Promise<string | undefined>((done) =>
-	restore.on("close", (code, signal) =>
-		done(code === 0 ? undefined : signal ? `signal ${signal}` : `exit ${code}`),
-	),
+const exited = new Promise<{ status: number | null; signal: string | null }>((done) =>
+	restore.on("close", (status, signal) => done({ status, signal })),
 );
 
 const scan = dumpScan(args.key);
 for await (const line of createInterface({ input: restore.stdout, crlfDelay: Infinity })) {
 	scan.line(line);
 }
-const failure = await exited;
-if (failure !== undefined) {
-	// pg_restore's own text goes whole into an owner-only file and is never printed
-	// (CODING_STANDARDS "Exposure"). Not beside the set: the nightly run's prune and the host's
-	// backup read the set's folder and the folder of sets, and this check writes nothing there.
-	let file: string;
-	try {
-		file = join(mkdtempSync(join(tmpdir(), "songhealth-validation-content-")), "pg_restore.txt");
-		writeFileSync(file, Buffer.concat(errors), { mode: 0o600, flag: "wx" });
-	} catch (error) {
-		refuse(
-			`pg_restore in ${container} failed (${failure}), and its standard error could not be kept (${(error as NodeJS.ErrnoException).code ?? "unknown error"})`,
-		);
-	}
+const end = await exited;
+if (end.status !== 0) {
+	// Not beside the set: this check writes nothing there.
 	refuse(
-		`pg_restore in ${container} failed (${failure}); its standard error is in ${file}, owner-only`,
+		toolFailure(
+			"pg_restore",
+			`reading the dump in ${container}`,
+			{ ...end, error: undefined },
+			keepErrors("validation-content", "pg_restore", Buffer.concat(errors)),
+		),
 	);
 }
 

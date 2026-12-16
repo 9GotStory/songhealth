@@ -6,6 +6,8 @@
 
 import { createHash } from "node:crypto";
 
+import { OwnWords } from "../command-failure.ts";
+
 const USAGE = "usage: node scripts/admin-recovery.ts <email> <file>";
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
 
@@ -14,7 +16,7 @@ export function parseCommand(
 	argv: readonly string[],
 ): { email: string; file: string } | { error: string } {
 	const [email, file] = argv;
-	if (argv.length !== 2 || !EMAIL.test(email!) || !file) {
+	if (argv.length !== 2 || !EMAIL.test(email!) || !file || file.endsWith("/")) {
 		return {
 			error: `${USAGE}\n  <email>  the locked-out Administrator's email\n  <file>   a new file the link is written to, owner-only; it is never printed`,
 		};
@@ -113,7 +115,7 @@ export function parseAccount(output: string): Account | null {
 	if (output === "") return null;
 	const match = output.endsWith("\n") ? ACCOUNT_ROW.exec(output.slice(0, -1)) : null;
 	if (!match)
-		throw new Error("the account's query did not print one row of id|role|disabled|passkeys");
+		throw new OwnWords("the account's query did not print one row of id|role|disabled|passkeys");
 	return {
 		id: match[1]!,
 		role: Number(match[2]),

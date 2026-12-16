@@ -3,6 +3,8 @@
 // a runtime with a set. Nothing here runs a command or touches a file, so node:test covers it
 // (tests/node/recovery-set.test.ts). Decisions: #221 comments 7151779369 and 7152073609.
 
+import { OwnWords } from "../command-failure.ts";
+
 /** The two runtimes, by the only names the command takes. */
 export type RuntimeName = "dev" | "production";
 
@@ -750,65 +752,12 @@ export function listStore(
 		: { error };
 }
 
-/**
- * How a tool ended: its exit status or its signal, and the name of an error Node met running it.
- */
-export interface ToolEnd {
-	status: number | null;
-	signal: string | null;
-	error: string | undefined;
-}
-
-/** An error by its name, and its code when it has one: its message can quote what was read. */
-export function errorName(error: unknown): string {
-	if (!(error instanceof Error)) return "unknown error";
-	const { code } = error as NodeJS.ErrnoException;
-	return code === undefined ? error.name : `${error.name} [${code}]`;
-}
-
-/**
- * What the command prints of a failed tool: the tool, what it was doing, how it ended and the
- * owner-only file that holds its standard error, or why no file does. A tool that was never
- * started wrote none. The tool's own text can quote a row, so it is never printed
- * (CODING_STANDARDS "Exposure").
- */
-export function toolFailure(
-	tool: string,
-	doing: string,
-	end: ToolEnd,
-	kept: { file: string } | { error: string } | undefined,
-): string {
-	const how =
-		end.status !== null
-			? `exit ${end.status}`
-			: end.signal !== null
-				? `signal ${end.signal}`
-				: "not started";
-	const failed = `${tool} failed while ${doing} (${how}${end.error === undefined ? "" : `, ${end.error}`})`;
-	if (kept === undefined) return failed;
-	return "file" in kept
-		? `${failed}; its standard error is in ${kept.file}, owner-only`
-		: `${failed}; its standard error could not be kept (${kept.error})`;
-}
-
 /** Stops the command with a refusal: nothing was changed. */
-export class Refusal extends Error {}
+export class Refusal extends OwnWords {}
 /** Stops a restore after its reset began: the target is partial. */
-export class Partial extends Error {}
+export class Partial extends OwnWords {}
 /** Ends a check that found a difference: it changed nothing, and the runtime is not the set's. */
-export class Differs extends Error {}
-
-/**
- * What the command prints of a failure: its own in the words it gave it, and an error it did not
- * expect by where it was thrown, since that message can quote what was read (CODING_STANDARDS
- * "Exposure"). `where` is scripts/watch/plan.ts `thrownWhere`, whose module imports this one
- * through the nightly run's.
- */
-export function failureText(error: unknown, where: (error: unknown) => string): string {
-	return error instanceof Refusal || error instanceof Partial || error instanceof Differs
-		? error.message
-		: `an unexpected error ${where(error)}`;
-}
+export class Differs extends OwnWords {}
 
 /** The command's exit codes: a refusal changes nothing, nor does a check that finds a difference;
  * a failure after the reset began leaves the target partial, which the Operator must tell apart. */

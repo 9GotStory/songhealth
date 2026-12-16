@@ -42,6 +42,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { thrownWhere } from "./command-failure.ts";
 import {
 	isSetName,
 	parseHostConfig,
@@ -90,7 +91,6 @@ import {
 	restartsReadFrom,
 	serviceFinding,
 	siteFinding,
-	thrownWhere,
 	type UnitFacts,
 	WATCH_AGENT,
 	type WatchState,

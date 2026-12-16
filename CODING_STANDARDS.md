@@ -376,8 +376,8 @@ A command whose output must carry no row content and no secret writes a failed t
 whole to an owner-only file beside the data it came from, and prints that file's path and the
 tool's exit status. Where another process reads the data's folder, as the nightly run's prune and
 the host's backup read a Recovery Set's, the file goes into a new private folder under the
-temporary directory instead (`scripts/recovery-set.ts` `keepErrors`, #448;
-`scripts/validation-content.ts`, #461). Only where no such file can be written does it print the
+temporary directory instead (`scripts/command-failure.ts` `keepErrors`, which the Recovery Set, the
+validation content check and the recovery link share: #448, #461, #566). Only where no such file can be written does it print the
 tool's text through a filter, and that filter names every message shape the tool writes, each with
 its source. In #221 a filter of `pg_restore`'s standard error met a new shape in each of four review
 rounds and still let two through, until #448 replaced it with the file.
@@ -386,7 +386,7 @@ Such a command writes an error it did not expect as the error's code, or its nam
 stack frames, never its message. The message can quote what the command read: Node's `JSON.parse`
 quotes the text it could not read, line breaks included, and a file error names its path. The
 stack starts with that message, as `<name>: <message>`, or `<name> [<code>]: <message>` for
-Node's coded errors, so the frames are read after that exact head (`scripts/watch/plan.ts`
+Node's coded errors, so the frames are read after that exact head (`scripts/command-failure.ts`
 `thrownWhere`). In #462 the first fix wrote the stack's lines 2 to 4, a message over several lines
 filled them, and two more review rounds found the message and then the coded errors' head.
 
@@ -397,7 +397,8 @@ running ended `podman exec` first, and the uncaught `EPIPE` exited 1, the code f
 content remains"; the first review read the success path only. The command's own output not being
 written (a full disk, a closed pipe) is such a path, reported by the exit status alone: it is an
 `error` event on the stream, which no `catch` around the command sees, and Node exits 1 (Node
-26.13.0, writing to `/dev/full`; #448 retro).
+26.13.0, writing to `/dev/full`; #448 retro). `scripts/command-failure.ts` `outputLost` hears it:
+before the first change the command stops, and once it has begun one it runs to its end (#566).
 
 A change that brings one command under this section reads its siblings too: review runs
 `git grep -n -e '\.stderr' -e 'error\.message' -- 'scripts/*.ts'`, and each hit in a command whose

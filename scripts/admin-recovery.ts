@@ -13,19 +13,34 @@
 // (docs/operations/administrator-recovery.md).
 //
 // Run it on the host as the Deployment account, from a checkout at the deployed commit or with
-// scripts/admin-recovery.ts, scripts/admin-recovery/ and scripts/recovery-set/ copied in their
-// layout, on the Node `package.json` pins. It reads the database's and its administrator's names
-// from the db container and the site URL by a `grep` of the app's environment file, so no
-// credential is read, asked for or printed. The link goes into a new owner-only file and is never
-// printed. Exits: 0 done; 1 refused or failed, with nothing written to the database (or, if even
-// the clean-up fails, a row whose link was never kept, which the message names and which expires
-// unused).
+// scripts/admin-recovery.ts, scripts/admin-recovery/plan.ts, scripts/recovery-set/plan.ts and
+// scripts/command-failure.ts copied in their layout, on the Node `package.json` pins. It reads the
+// database's and its administrator's names from the db container and the site URL by a `grep` of
+// the app's environment file, so no credential is read, asked for or printed. The link goes into a
+// new owner-only file and is never printed. Exits: 0 done; 1 refused or failed, with nothing
+// written to the database (or, if even the clean-up fails, a row whose link was never kept, which
+// the message names and which expires unused). They hold too when the command's own output cannot
+// be written (a full disk, a closed pipe): before the `yes` is taken that stops it with 1, and
+// after it the exit status alone says whether the row and the link file are written (#566).
+//
+// When a tool it runs fails, the command prints the tool, how it ended and the path of a file that
+// holds the tool's whole standard error, which can quote the row: mode 0600, in a new private
+// folder songhealth-admin-recovery-* under the temporary directory, until the system clears that
+// (#566).
 
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { closeSync, fsyncSync, lstatSync, openSync, unlinkSync, writeSync } from "node:fs";
+import {
+	closeSync,
+	fsyncSync,
+	lstatSync,
+	openSync,
+	statSync,
+	unlinkSync,
+	writeSync,
+} from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 import {
@@ -39,6 +54,14 @@ import {
 	recoveryRow,
 	tokenAndHash,
 } from "./admin-recovery/plan.ts";
+import {
+	failureText,
+	OUTPUT_LOST,
+	outputFailed,
+	outputLost,
+	OwnWords,
+	runTool,
+} from "./command-failure.ts";
 import { parseDatabaseNames, RUNTIMES } from "./recovery-set/plan.ts";
 
 const RUNTIME = RUNTIMES.production;
@@ -46,30 +69,37 @@ const APP_ENV = join(homedir(), ".config/containers/systemd/songhealth-app.env")
 /** Stable tool output whatever the host's locale. */
 const ENV = { ...process.env, LC_ALL: "C" };
 
-class Refusal extends Error {}
+class Refusal extends OwnWords {}
 
 function say(line: string): void {
 	process.stdout.write(`admin-recovery: ${line}\n`);
 }
 
-function run(command: string, args: readonly string[], what: string, input?: string): string {
-	const result = spawnSync(command, args, { encoding: "utf8", env: ENV, input });
-	if (result.status !== 0) {
-		throw new Refusal(`${what} failed: ${(result.stderr || result.error?.message || "").trim()}`);
+/** Runs podman for the tool inside the db container, and refuses when that fails. */
+function podman(args: readonly string[], tool: string, doing: string, input?: string): string {
+	const ran = runTool("admin-recovery", "podman", args, { env: ENV, tool, doing, input });
+	if ("failure" in ran) throw new Refusal(ran.failure);
+	return ran.output;
+}
+
+/** Whether the path is a folder; one that cannot be read is none here. */
+function isFolder(path: string): boolean {
+	try {
+		return statSync(path).isDirectory();
+	} catch {
+		return false;
 	}
-	return result.stdout;
 }
 
 /** One psql script as the database's administrator, over the db container's local socket. */
 function psql(
 	db: { database: string; admin: string },
 	script: string,
-	what: string,
+	doing: string,
 	vars: Record<string, string> = {},
 ): string {
 	const sets = Object.entries(vars).flatMap(([name, value]) => ["-v", `${name}=${value}`]);
-	return run(
-		"podman",
+	return podman(
 		[
 			"exec",
 			"-i",
@@ -88,7 +118,8 @@ function psql(
 			"-f",
 			"-",
 		],
-		what,
+		"psql",
+		doing,
 		script,
 	);
 }
@@ -105,8 +136,9 @@ VALUES (:'hash', :'user_id', :'email', :'type', :'expires_at', :'created_at');`;
 
 const DELETE_SQL = `DELETE FROM auth_tokens WHERE hash = :'hash' AND type = 'recovery';`;
 
-async function ask(question: string): Promise<string> {
-	const rl = createInterface({ input: process.stdin, output: process.stdout });
+/** The Operator's answer. An output lost while it is awaited ends the wait, as no answer. */
+async function ask(question: string, lost: AbortSignal): Promise<string> {
+	const rl = createInterface({ input: process.stdin, output: process.stdout, signal: lost });
 	const answer = await new Promise<string>((done) => {
 		rl.question(question, done);
 		rl.once("close", () => done(""));
@@ -116,9 +148,13 @@ async function ask(question: string): Promise<string> {
 }
 
 async function main(): Promise<void> {
+	const lost = outputLost([process.stdout, process.stderr]);
 	const command = parseCommand(process.argv.slice(2));
 	if ("error" in command) throw new Refusal(command.error);
 	const { email, file } = command;
+	if (!isFolder(dirname(file))) {
+		throw new Refusal(`${dirname(file)} is not a folder here: give a file in one that exists`);
+	}
 	if (lstatSync(file, { throwIfNoEntry: false })) {
 		throw new Refusal(
 			`${file} exists: give a new file, so that no link is left behind in an old one`,
@@ -126,9 +162,9 @@ async function main(): Promise<void> {
 	}
 
 	const db = parseDatabaseNames(
-		run(
-			"podman",
+		podman(
 			["exec", RUNTIME.dbContainer, "printenv", "POSTGRES_DB", "POSTGRES_USER"],
+			"printenv",
 			"reading the db container's names",
 		),
 	);
@@ -152,10 +188,13 @@ async function main(): Promise<void> {
 		"once, within 15 minutes, with no passkey. It needs the Operator's approval each time it runs,",
 	);
 	say("and on production it is never run without that approval.");
-	if (!approved(await ask("admin-recovery: type yes to write the link: "))) {
+	const answer = await ask("admin-recovery: type yes to write the link: ", lost);
+	if (await outputFailed(lost)) throw new Refusal(`${OUTPUT_LOST}: nothing was written`);
+	if (!approved(answer)) {
 		throw new Refusal("not approved: nothing was written");
 	}
 
+	// From here on a lost output stops nothing: the exit status says what was written.
 	const { token, hash } = tokenAndHash(randomBytes(32));
 	const row = recoveryRow(account, email, hash, new Date());
 	const fd = openSync(file, "wx", 0o600);
@@ -169,8 +208,8 @@ async function main(): Promise<void> {
 		let left = "";
 		try {
 			psql(db, DELETE_SQL, "deleting the unkept recovery row", { hash });
-		} catch {
-			left = `; a recovery row for ${email} may be left in auth_tokens, unusable (its link was not kept), until it expires at ${row.expires_at}`;
+		} catch (cleanUp) {
+			left = `; ${failureText(cleanUp)}; a recovery row for ${email} may be left in auth_tokens, unusable (its link was not kept), until it expires at ${row.expires_at}`;
 		}
 		try {
 			closeSync(fd);
@@ -178,7 +217,7 @@ async function main(): Promise<void> {
 		} catch {
 			left += `; delete ${file} by hand: it may hold the link`;
 		}
-		throw new Refusal(`${error instanceof Error ? error.message : String(error)}${left}`);
+		throw new Refusal(`${failureText(error)}${left}`);
 	}
 	closeSync(fd);
 	say(`the link is in ${file} (owner-only); it signs ${email} in once, until ${row.expires_at}.`);
@@ -186,7 +225,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-	const message = error instanceof Refusal ? error.message : String(error);
-	process.stderr.write(`admin-recovery: ${message}\n`);
+	process.stderr.write(`admin-recovery: ${failureText(error)}\n`);
 	process.exit(1);
 });

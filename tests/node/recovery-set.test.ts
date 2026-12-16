@@ -47,10 +47,7 @@ import {
 	buildManifest,
 	compareHoldings,
 	directoryRefusal,
-	Differs,
-	errorName,
 	EXIT,
-	failureText,
 	listStore,
 	markerRefusal,
 	mediaDifferences,
@@ -60,17 +57,13 @@ import {
 	parseManifest,
 	parseServes,
 	parseTableDigests,
-	Partial,
 	partialTarget,
-	Refusal,
 	RUNTIMES,
 	serializeManifest,
-	toolFailure,
 	totals,
 	type StoreReads,
 	walkUstar,
 } from "../../scripts/recovery-set/plan.ts";
-import { thrownWhere } from "../../scripts/watch/plan.ts";
 
 describe("the runtime map", () => {
 	it("maps dev to the songhealth-qdev resources and production to the production Quadlet's units", () => {
@@ -735,99 +728,6 @@ describe("markerRefusal", () => {
 	});
 });
 
-describe("toolFailure", () => {
-	const file = "/tmp/songhealth-recovery-set-a1B2c3/pg_restore.txt";
-
-	it("names the tool, its exit status and the owner-only file that holds its standard error", () => {
-		assert.equal(
-			toolFailure(
-				"pg_restore",
-				"reading the dump back",
-				{ status: 1, signal: null, error: undefined },
-				{ file },
-			),
-			"pg_restore failed while reading the dump back (exit 1); " +
-				"its standard error is in /tmp/songhealth-recovery-set-a1B2c3/pg_restore.txt, owner-only",
-		);
-	});
-
-	it("names the signal that ended the tool, and the code of an error met while it ran", () => {
-		const failed = (signal: string, error?: string) =>
-			toolFailure(
-				"tar",
-				"archiving the media store",
-				{ status: null, signal, error },
-				{ file: "/tmp/x/tar.txt" },
-			);
-		assert.deepEqual(
-			[failed("SIGKILL"), failed("SIGTERM", "Error [ENOBUFS]")],
-			[
-				"tar failed while archiving the media store (signal SIGKILL); its standard error is in /tmp/x/tar.txt, owner-only",
-				"tar failed while archiving the media store (signal SIGTERM, Error [ENOBUFS]); its standard error is in /tmp/x/tar.txt, owner-only",
-			],
-		);
-	});
-
-	it("says the tool was not started, and names no file, when there was no process to write one", () => {
-		assert.equal(
-			toolFailure(
-				"podman",
-				"inspecting the volume songhealth-qdev-media",
-				{ status: null, signal: null, error: "Error [ENOENT]" },
-				undefined,
-			),
-			"podman failed while inspecting the volume songhealth-qdev-media (not started, Error [ENOENT])",
-		);
-	});
-
-	it("says why the standard error could not be kept, and still how the tool ended", () => {
-		assert.equal(
-			toolFailure(
-				"psql",
-				"resetting the schema",
-				{ status: 3, signal: null, error: undefined },
-				{ error: "Error [ENOSPC]" },
-			),
-			"psql failed while resetting the schema (exit 3); its standard error could not be kept (Error [ENOSPC])",
-		);
-	});
-});
-
-describe("errorName", () => {
-	it("gives an error's name, and its code when it has one, never its message", () => {
-		const coded = Object.assign(new Error("EACCES: permission denied, mkdtemp '/a-path'"), {
-			code: "EACCES",
-		});
-		assert.deepEqual(
-			[errorName(coded), errorName(new TypeError("a-value")), errorName("a-value")],
-			["Error [EACCES]", "TypeError", "unknown error"],
-		);
-	});
-});
-
-describe("failureText", () => {
-	it("gives the command's own refusals and failures as they are worded", () => {
-		const own = [new Refusal("not confirmed"), new Partial("the target"), new Differs("3 places")];
-		assert.deepEqual(
-			own.map((error) => failureText(error, thrownWhere)),
-			["not confirmed", "the target", "3 places"],
-		);
-	});
-
-	it("gives an error it did not expect by its name and frames, never the text its message quotes", () => {
-		let error: unknown;
-		try {
-			JSON.parse("x\na-value");
-		} catch (thrown) {
-			error = thrown;
-		}
-		assert.match((error as Error).message, /a-value/);
-		const text = failureText(error, thrownWhere);
-		assert.match(text, /^an unexpected error \(SyntaxError\): at JSON\.parse/);
-		assert.doesNotMatch(text, /a-value/);
-	});
-});
-
 describe("admitSet", () => {
 	const manifest = buildManifest(observed());
 	const archiveFiles = () => manifest.media.map((file) => ({ ...file }));
@@ -1035,12 +935,7 @@ describe("exits", () => {
 			partialTarget(
 				RUNTIMES.dev,
 				"/home/op/sets/one",
-				toolFailure(
-					"pg_restore",
-					"restoring the dump",
-					{ status: 1, signal: null, error: undefined },
-					{ file: "/tmp/x/pg_restore.txt" },
-				),
+				"pg_restore failed while restoring the dump (exit 1); its standard error is in /tmp/x/pg_restore.txt, owner-only",
 			),
 			"pg_restore failed while restoring the dump (exit 1); its standard error is in /tmp/x/pg_restore.txt, owner-only\n" +
 				"the dev runtime is partial now: keep songhealth-dev-app.service stopped, and restore it from /home/op/sets/one again " +

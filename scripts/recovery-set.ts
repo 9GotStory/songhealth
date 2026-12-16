@@ -36,12 +36,15 @@
 // songhealth-recovery-set-* under the temporary directory, until the system clears that (#448).
 //
 // Exits: 0 done; 1 refused or failed with nothing changed; 3 failed after the restore's reset
-// began, so the target is partial (plan.ts EXIT). No secret is read, printed or stored: the
-// database is reached through `podman exec` on the container's local socket, and production's app
-// role comes from a `grep` of its environment file's PGUSER line. Run it on the runtime's host, as
-// the runtime's user; production: docs/operations/production-foundation.md §7.6; dev:
-// docs/operations/development-quadlet.md "Backup and restore". Internally the command runs itself
-// under `podman unshare` as `media-list <mountpoint> <marker>` to read the media store.
+// began, so the target is partial (plan.ts EXIT). They hold too when the command's own output
+// cannot be written (a full disk, a closed pipe): a restore that has not begun its reset stops with
+// 1, and everything else runs to its end and reports by its exit status alone (#566). No secret is
+// read, printed or stored: the database is reached through `podman exec` on the container's local
+// socket, and production's app role comes from a `grep` of its environment file's PGUSER line. Run
+// it on the runtime's host, as the runtime's user; production:
+// docs/operations/production-foundation.md §7.6; dev: docs/operations/development-quadlet.md
+// "Backup and restore". Internally the command runs itself under `podman unshare` as
+// `media-list <mountpoint> <marker>` to read the media store.
 
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -51,7 +54,6 @@ import {
 	fsyncSync,
 	linkSync,
 	lstatSync,
-	mkdtempSync,
 	openSync,
 	readdirSync,
 	readFileSync,
@@ -60,14 +62,14 @@ import {
 	statSync,
 	type Stats,
 	unlinkSync,
-	writeFileSync,
 	writeSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
+import { failureText, OUTPUT_LOST, outputFailed, outputLost, runTool } from "./command-failure.ts";
 import {
 	admitSet,
 	appStateRefusal,
@@ -78,9 +80,7 @@ import {
 	databaseRefusal,
 	directoryRefusal,
 	Differs,
-	errorName,
 	EXIT,
-	failureText,
 	type Holdings,
 	listStore,
 	type Manifest,
@@ -101,10 +101,8 @@ import {
 	Refusal,
 	type Runtime,
 	serializeManifest,
-	toolFailure,
 	walkUstar,
 } from "./recovery-set/plan.ts";
-import { thrownWhere } from "./watch/plan.ts";
 
 const SELF = fileURLToPath(import.meta.url);
 const CHUNK = 1 << 20;
@@ -117,20 +115,6 @@ function say(line: string): void {
 }
 
 /**
- * Keeps a failed tool's standard error whole, in a new owner-only file. Not beside the set: the
- * nightly run's prune and the host's backup read the sets' folder (CODING_STANDARDS "Exposure").
- */
-function keepErrors(tool: string, stderr: Uint8Array): { file: string } | { error: string } {
-	try {
-		const file = join(mkdtempSync(join(tmpdir(), "songhealth-recovery-set-")), `${tool}.txt`);
-		writeFileSync(file, stderr, { mode: 0o600, flag: "wx" });
-		return { file };
-	} catch (error) {
-		return { error: errorName(error) };
-	}
-}
-
-/**
  * Runs a command and returns its output. A failure throws the given kind, naming the tool the
  * command runs, what it was doing and the file that keeps its standard error.
  */
@@ -139,26 +123,10 @@ function run(
 	args: readonly string[],
 	options: SpawnSyncOptions & { tool: string; doing: string; fail?: typeof Refusal },
 ): string {
-	const { tool, doing, fail = Refusal, ...spawn } = options;
-	const result = spawnSync(command, args, { env: ENV, maxBuffer: 1 << 28, ...spawn });
-	if (result.error !== undefined || result.status !== 0) {
-		const { status, signal } = result;
-		// Both are null when the command never started (spawnSync of a missing file, Node 26.13.0).
-		const started = status !== null || signal !== null;
-		throw new fail(
-			toolFailure(
-				started ? tool : command,
-				doing,
-				{
-					status,
-					signal,
-					error: result.error === undefined ? undefined : errorName(result.error),
-				},
-				started ? keepErrors(tool, Buffer.from(result.stderr ?? "")) : undefined,
-			),
-		);
-	}
-	return String(result.stdout ?? "");
+	const { fail = Refusal, ...tool } = options;
+	const ran = runTool("recovery-set", command, args, { env: ENV, ...tool });
+	if ("failure" in ran) throw new fail(ran.failure);
+	return ran.output;
 }
 
 function sha256(): { update(data: Uint8Array): void; digest(): string } {
@@ -639,8 +607,9 @@ function check(runtime: Runtime, dir: string): void {
 	say(`PASS: the ${runtime.name} runtime holds the set ${dir}: ${describeTotals(manifest)}`);
 }
 
-async function confirmations(questions: readonly string[]): Promise<boolean> {
-	const input = createInterface({ input: process.stdin, terminal: false });
+/** The Operator's answers. An output lost while one is awaited ends the wait, as no answer. */
+async function confirmations(questions: readonly string[], lost: AbortSignal): Promise<boolean> {
+	const input = createInterface({ input: process.stdin, terminal: false, signal: lost });
 	try {
 		const lines = input[Symbol.asyncIterator]();
 		for (const question of questions) {
@@ -657,7 +626,7 @@ async function confirmations(questions: readonly string[]): Promise<boolean> {
 	}
 }
 
-async function restore(runtime: Runtime, dir: string): Promise<void> {
+async function restore(runtime: Runtime, dir: string, lost: AbortSignal): Promise<void> {
 	requireStopped(runtime);
 	requireDatabase(runtime);
 	let entries: string[];
@@ -709,15 +678,19 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 		say(
 			`the set ${dir} was admitted: ${runtime.name}'s, taken ${manifest.createdUtc} while it served ${manifest.serves}`,
 		);
-		const yes = await confirmations([
-			`replace the whole ${db.database} database of the ${runtime.name} runtime with the set's?`,
-			`replace every file of the ${runtime.mediaVolume} volume, but its marker, with the set's?`,
-		]);
+		const yes = await confirmations(
+			[
+				`replace the whole ${db.database} database of the ${runtime.name} runtime with the set's?`,
+				`replace every file of the ${runtime.mediaVolume} volume, but its marker, with the set's?`,
+			],
+			lost,
+		);
+		if (await outputFailed(lost)) throw new Refusal(OUTPUT_LOST);
 		if (!yes) throw new Refusal("not confirmed");
 		// Someone may have started the app while the answers were awaited.
 		requireStopped(runtime);
 
-		// From here on, a failure leaves the target partial.
+		// From here on, a failure leaves the target partial, and a lost output stops nothing.
 		changing = true;
 		say(`resetting the public schema of ${db.database}, owned by ${db.app}`);
 		psql(
@@ -796,7 +769,7 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 		}
 	} catch (error) {
 		if (!changing) throw error;
-		throw new Partial(partialTarget(runtime, dir, failureText(error, thrownWhere)));
+		throw new Partial(partialTarget(runtime, dir, failureText(error)));
 	} finally {
 		spawnSync("podman", ["exec", runtime.dbContainer, "rm", "-f", staged], { env: ENV });
 	}
@@ -810,9 +783,11 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 
 async function main(argv: readonly string[]): Promise<number> {
 	if (argv[0] === "media-list" && argv.length === 3) {
+		// Its output is its result, so one that cannot be written ends it, as Node does by itself.
 		process.stdout.write(JSON.stringify(readStore(argv[1]!, argv[2]!)));
 		return EXIT.ok;
 	}
+	const lost = outputLost([process.stdout, process.stderr]);
 	const parsed = parseCommand(argv);
 	if ("error" in parsed) {
 		process.stderr.write(`recovery-set: ${parsed.error}\n`);
@@ -823,7 +798,7 @@ async function main(argv: readonly string[]): Promise<number> {
 	try {
 		if (command === "backup") backup(runtime, dir);
 		else if (command === "check") check(runtime, dir);
-		else await restore(runtime, dir);
+		else await restore(runtime, dir, lost);
 		return EXIT.ok;
 	} catch (error) {
 		if (error instanceof Partial) {
@@ -845,7 +820,7 @@ async function main(argv: readonly string[]): Promise<number> {
 		// A restore's failure after its reset began is always a Partial, so nothing changed here
 		// either.
 		process.stderr.write(
-			`recovery-set: FAIL: ${failureText(error, thrownWhere)}\nrecovery-set: nothing was changed\n`,
+			`recovery-set: FAIL: ${failureText(error)}\nrecovery-set: nothing was changed\n`,
 		);
 		return EXIT.refused;
 	}
