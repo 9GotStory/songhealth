@@ -405,7 +405,11 @@ A change that brings one command under this section reads its siblings too: revi
 `git grep -n -e '\.stderr' -e 'error\.message' -- 'scripts/*.ts'`, and each hit in a command whose
 output this section covers is fixed or named in an issue. #448 fixed the Recovery Set command, and
 two reviews of it did not see that `scripts/admin-recovery.ts` printed `psql`'s standard error
-whole.
+whole. The grep misses an error nobody catches: for each such command, review names where a throw
+or a stream's `error` event ends that no handler of the command's takes, and checks that exit 1,
+Node's own, is not a documented answer there. In #566 both reviews passed
+`scripts/validation-content.ts`, which says "validation content remains" by exit 1 and so said it of
+a dump it could not open (#566 retro).
 
 ## Operator commands
 
