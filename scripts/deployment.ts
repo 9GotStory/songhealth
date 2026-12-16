@@ -23,11 +23,15 @@
 // application was stopped, which changed nothing that runs; 2: a wrong command line; 3: failed
 // after the application was stopped, when the runtime may be partial and the rollback is the way
 // back, or when the record could not be written at the end, when it still says "started"; 4: the
-// update's new Release runs and answers, but its images step failed, so an older image may stay. An
-// error thrown along the way fails its step, named by its code and frames, never its message. It
-// reads no secret and prints none.
+// update's new Release runs and answers, but its images step failed, so an older image may stay.
+// They hold too when the command's own output cannot be written (a full disk, a closed pipe, #568).
+// It asks whether a write has failed after the typed "yes", and again just before an update takes
+// its Recovery Set, and stops there with 1; from then on it runs to its end and its exit status
+// alone reports. A restore it runs asks for itself, and refuses before its reset, which ends the
+// rollback with 3. An error thrown along the way fails its step, named by its code and frames,
+// never its message. It reads no secret and prints none.
 
-import { spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	copyFileSync,
@@ -44,7 +48,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { thrownWhere } from "./command-failure.ts";
+import { OUTPUT_LOST, outputFailed, outputLost, thrownWhere } from "./command-failure.ts";
 import {
 	approved,
 	checksumFailures,
@@ -93,8 +97,49 @@ const APP_CONTAINER = "systemd-songhealth-app";
 const AGENT = "songhealth-deployment";
 const ENV = { ...process.env, LC_ALL: "C" };
 
+/** Aborted once a write to this command's own output has failed. */
+const LOST = outputLost([process.stdout, process.stderr]);
+
 function say(line: string): void {
 	process.stdout.write(`deployment: ${line}\n`);
+}
+
+/** How a tool that did not pass ended, or undefined when it passed. */
+function failure(
+	file: string,
+	args: readonly string[],
+	result: SpawnSyncReturns<string | Buffer>,
+): string | undefined {
+	if (result.status === 0) return undefined;
+	const ended =
+		result.error !== undefined
+			? `could not run (${(result.error as NodeJS.ErrnoException).code ?? "error"})`
+			: result.signal !== null
+				? `was ended by ${result.signal}`
+				: `exited ${result.status}`;
+	const verb = args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-C");
+	return `${file} ${verb ?? ""} ${ended}`;
+}
+
+/**
+ * Runs a tool with its output and its errors piped to this command, which writes the errors to the
+ * terminal. A tool that held the terminal's own pipe would be ended by SIGPIPE once nobody reads it
+ * (podman 6.2.1 and systemctl 262: #568 comment 7759888735), and its step would fail for it.
+ */
+function piped(
+	file: string,
+	args: readonly string[],
+	options: SpawnSyncOptions = {},
+): SpawnSyncReturns<string | Buffer> {
+	const result = spawnSync(file, args, {
+		encoding: "utf8",
+		env: ENV,
+		stdio: ["ignore", "pipe", "pipe"],
+		maxBuffer: 64 * 1024 * 1024,
+		...options,
+	});
+	if (result.stderr) process.stderr.write(result.stderr);
+	return result;
 }
 
 /** Runs a tool: its output, or how it ended; its own errors go to the terminal. */
@@ -103,28 +148,16 @@ function run(
 	args: readonly string[],
 	options: SpawnSyncOptions = {},
 ): { stdout: string } | { error: string } {
-	const result = spawnSync(file, args, {
-		encoding: "utf8",
-		env: ENV,
-		stdio: ["ignore", "pipe", "inherit"],
-		maxBuffer: 64 * 1024 * 1024,
-		...options,
-	});
-	if (result.status === 0) return { stdout: String(result.stdout ?? "") };
-	const ended =
-		result.error !== undefined
-			? `could not run (${(result.error as NodeJS.ErrnoException).code ?? "error"})`
-			: result.signal !== null
-				? `was ended by ${result.signal}`
-				: `exited ${result.status}`;
-	const verb = args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-C");
-	return { error: `${file} ${verb ?? ""} ${ended}` };
+	const result = piped(file, args, options);
+	const error = failure(file, args, result);
+	return error === undefined ? { stdout: String(result.stdout ?? "") } : { error };
 }
 
 /** A tool whose own output goes to the terminal: undefined when it passed, or how it ended. */
 function step(file: string, args: readonly string[]): string | undefined {
-	const done = run(file, args, { stdio: ["inherit", "inherit", "inherit"] });
-	return "error" in done ? done.error : undefined;
+	const result = piped(file, args);
+	if (result.stdout) process.stdout.write(result.stdout);
+	return failure(file, args, result);
 }
 
 function git(...args: string[]): { stdout: string } | { error: string } {
@@ -436,9 +469,25 @@ async function runSteps(
 	return done;
 }
 
-/** The Operator's yes, then the night asked again: a yes typed late is refused. */
-function approval(question: string, action: "update" | "rollback"): string | undefined {
-	if (!approved(answer(question))) return "not approved: nothing was changed";
+/**
+ * Why a run whose own output is lost stops here, or undefined. It says so on standard error too,
+ * which may still be read where standard output is not.
+ */
+async function outputRefusal(): Promise<string | undefined> {
+	if (!(await outputFailed(LOST))) return undefined;
+	process.stderr.write(`deployment: REFUSED: ${OUTPUT_LOST}\n`);
+	return OUTPUT_LOST;
+}
+
+/** The Operator's yes, with the output whole, then the night asked again: a late yes is refused. */
+async function approval(
+	question: string,
+	action: "update" | "rollback",
+): Promise<string | undefined> {
+	const yes = approved(answer(question));
+	const unread = await outputRefusal();
+	if (unread !== undefined) return unread;
+	if (!yes) return "not approved: nothing was changed";
 	return nightRefusal(new Date(), nightRunning(), action);
 }
 
@@ -565,6 +614,10 @@ async function update(folder: string): Promise<number> {
 			return failures.length > 0 ? failures.join("; ") : undefined;
 		},
 		set: async () => {
+			// The run by hand stops the site for the first time: a lost output stops the update here, and
+			// nowhere after it (Product Owner, #568's Agent Brief, decision 2).
+			const unread = await outputRefusal();
+			if (unread !== undefined) return unread;
 			// The checksum and the load take minutes: the night is asked again before its run by hand.
 			const late = nightRefusal(new Date(), nightRunning(), "update");
 			if (late !== undefined) return late;
@@ -680,7 +733,7 @@ async function rollback(restore: boolean): Promise<number> {
 	let migrations: number | null = null;
 	const done = await runSteps(rollbackSteps(restore), {
 		approve: async () => {
-			const refused = approval(
+			const refused = await approval(
 				`roll back to ${previous.version}${restore ? ", restoring the set" : ""}?`,
 				"rollback",
 			);
@@ -695,13 +748,17 @@ async function rollback(restore: boolean): Promise<number> {
 				migrations = count;
 			},
 		}),
-		restore: async () =>
-			step(process.execPath, [
+		restore: async () => {
+			// It asks the Operator itself, so it holds the terminal, and it handles a lost output (#566).
+			const args = [
 				join(CHECKOUT, "scripts/recovery-set.ts"),
 				"restore",
 				"production",
 				join(NIGHT.finished, set ?? ""),
-			]),
+			];
+			const restored = spawnSync(process.execPath, args, { env: ENV, stdio: "inherit" });
+			return failure(process.execPath, args, restored);
+		},
 	});
 	const status = exitStatus(done);
 	const code = ending(done, `${previous.version} runs again`);

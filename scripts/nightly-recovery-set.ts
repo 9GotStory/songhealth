@@ -24,10 +24,14 @@
 // (`alerted`), so Songhealth's watch (#462) sends only what the night's own message did not.
 // A night refused at the lock writes nothing: the run that holds it reports. A failed command's own
 // errors go to the journal only; the result and the alert, which leaves the host, name the step.
-// The rules are scripts/nightly-recovery-set/plan.ts's. Exits 0 when the night's set is kept, 1
-// otherwise, 2 on a wrong command line. It reads no secret and prints none.
+// An error Node gives is named there by its name and code, never its message, which can name a
+// path. The rules are scripts/nightly-recovery-set/plan.ts's. Exits 0 when the night's set is kept,
+// 1 otherwise, 2 on a wrong command line. That holds when the run's own output cannot be written (a
+// full disk, a closed pipe): the run goes on, also when it is lost before the stop, since stopping
+// would cost the night's set, and its result and its alert still report (Product Owner, #568's
+// Agent Brief, decision 3). It reads no secret and prints none.
 
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
 	closeSync,
 	existsSync,
@@ -47,6 +51,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { errorName, outputLost } from "./command-failure.ts";
 import {
 	alertMessage,
 	APP_SERVICE,
@@ -84,23 +89,45 @@ function say(line: string): void {
 }
 
 /**
- * Runs a command, its output and errors to the journal. The reason it returns names how it ended
- * and never quotes the errors: the reason reaches the alert, which leaves the host, and
- * recovery-set.ts's errors name paths on it.
+ * How a command that did not pass ended, or undefined when it passed. The reason never quotes the
+ * command's errors: it reaches the alert, which leaves the host, and recovery-set.ts's errors name
+ * paths on it.
  */
-function command(file: string, args: readonly string[], what: string): string | undefined {
-	const result = spawnSync(file, args, {
-		stdio: ["ignore", "inherit", "inherit"],
-		env: ENV,
-	});
+function failure(what: string, result: SpawnSyncReturns<Buffer>): string | undefined {
 	if (result.status === 0) return undefined;
 	const ended =
 		result.signal !== null
 			? `was ended by ${result.signal}`
 			: result.error !== undefined
-				? `could not run (${result.error.message})`
+				? `could not run (${errorName(result.error)})`
 				: `exited ${result.status}`;
 	return `${what} ${ended}; its errors are in the journal`;
+}
+
+/** Runs recovery-set.ts, which writes to the journal itself and handles a lost output (#566). */
+function recoverySet(action: "backup" | "check", staged: string, what: string): string | undefined {
+	return failure(
+		what,
+		spawnSync(process.execPath, [RECOVERY_SET, action, "production", staged], {
+			stdio: ["ignore", "inherit", "inherit"],
+			env: ENV,
+		}),
+	);
+}
+
+/**
+ * Stops or starts the application; this run writes what systemctl printed to the journal. A
+ * systemctl that held the run's own output would be ended by SIGPIPE once nobody reads it
+ * (systemctl 262: #568 comment 7759888735), and the night would fail for it.
+ */
+function application(verb: "stop" | "start", what: string): string | undefined {
+	const result = spawnSync("systemctl", ["--user", verb, APP_SERVICE], {
+		stdio: ["ignore", "pipe", "pipe"],
+		env: ENV,
+	});
+	if (result.stdout) process.stdout.write(result.stdout);
+	if (result.stderr) process.stderr.write(result.stderr);
+	return failure(what, result);
 }
 
 function appState(): string {
@@ -169,7 +196,7 @@ function prune(): string | undefined {
 		}
 		return undefined;
 	} catch (error) {
-		return `the prune failed: ${(error as Error).message}`;
+		return `the prune failed: ${errorName(error)}`;
 	}
 }
 
@@ -180,7 +207,7 @@ function publish(staged: string, set: string): string | undefined {
 		renameSync(staged, target);
 		return undefined;
 	} catch (error) {
-		return `the publication failed: ${(error as Error).message}`;
+		return `the publication failed: ${errorName(error)}`;
 	}
 }
 
@@ -234,6 +261,8 @@ function finish(
 }
 
 function main(argv: readonly string[]): number {
+	// Heard, so the run goes on and exits by its result; its signal is not asked (the header).
+	outputLost([process.stdout, process.stderr]);
 	const args = parseNightArgs(argv);
 	if ("error" in args) {
 		process.stderr.write(`${args.error}\n`);
@@ -279,7 +308,7 @@ function main(argv: readonly string[]): number {
 				set,
 				done: [],
 				appRunning: true,
-				reason: `the run could not prepare its folders, so nothing was stopped: ${(error as Error).message}`,
+				reason: `the run could not prepare its folders, so nothing was stopped: ${errorName(error)}`,
 			});
 		}
 
@@ -290,18 +319,12 @@ function main(argv: readonly string[]): number {
 		const steps: Record<Step, () => string | undefined> = {
 			stop: () => {
 				stoppedAt = new Date();
-				return command("systemctl", ["--user", "stop", APP_SERVICE], "stopping the application");
+				return application("stop", "stopping the application");
 			},
-			take: () =>
-				command(process.execPath, [RECOVERY_SET, "backup", "production", staged], "the backup"),
-			check: () =>
-				command(process.execPath, [RECOVERY_SET, "check", "production", staged], "the check"),
+			take: () => recoverySet("backup", staged, "the backup"),
+			check: () => recoverySet("check", staged, "the check"),
 			start: () => {
-				const failed = command(
-					"systemctl",
-					["--user", "start", APP_SERVICE],
-					"starting the application",
-				);
+				const failed = application("start", "starting the application");
 				if (failed === undefined) startedAgainAt = new Date();
 				return failed;
 			},
