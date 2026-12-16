@@ -390,6 +390,13 @@ Node's coded errors, so the frames are read after that exact head (`scripts/comm
 `thrownWhere`). In #462 the first fix wrote the stack's lines 2 to 4, a message over several lines
 filled them, and two more review rounds found the message and then the coded errors' head.
 
+A file or a folder such a command reads is "not there" only on `ENOENT`. Any other error is named as
+one that cannot be read, with its code (`thrownWhere`), and a check that rests on that file fails:
+an empty answer in its place passes what nobody could see. Review runs
+`git grep -n -A3 -e 'catch {' -- 'scripts/*.ts'` and reads each hit in a command this section covers
+for an error taken as "missing" or as an empty list. In #580 the watch passed the copy off the host
+while it could not list the finished sets; like #575's `host.env`, that was found by hand.
+
 The command's exit status keeps its documented meaning on every failure path: the tool not
 starting, the tool ending before it has read all its input (a broken pipe into it), and the file
 not being written each end in the command's own refusal. In #461 a database container that was not
