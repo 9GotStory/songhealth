@@ -392,10 +392,26 @@ filled them, and two more review rounds found the message and then the coded err
 
 A file or a folder such a command reads is "not there" only on `ENOENT`. Any other error is named as
 one that cannot be read, with its code (`thrownWhere`), and a check that rests on that file fails:
-an empty answer in its place passes what nobody could see. Review runs
-`git grep -n -A3 -e 'catch {' -- 'scripts/*.ts'` and reads each hit in a command this section covers
-for an error taken as "missing" or as an empty list. In #580 the watch passed the copy off the host
-while it could not list the finished sets; like #575's `host.env`, that was found by hand.
+an empty answer in its place passes what nobody could see. `existsSync` gives that empty answer: it
+is `false` under a folder that cannot be entered (Node 26.13.0). Review runs
+`git grep -n -A3 -e 'catch {' -e 'existsSync(' -- 'scripts/*.ts'` and reads each hit in a command
+this section covers for an error taken as "missing" or as an empty list. In #580 the watch passed
+the copy off the host while it could not list the finished sets; like #575's `host.env`, that was
+found by hand.
+
+A tool that such a command, or `scripts/release.ts`, asks a question answers "no" only by the exit
+its documentation gives that meaning: `podman image exists` exits 1 for an image that is not there
+and 125 when it cannot open its storage (podman-image-exists(1), Podman 6.2.1), `grep` 1 for no line
+and 2 for an error. Any other end, not starting included, is named as a tool that failed, with its
+exit. A tool with one exit for both, as `git cat-file -e` with 128, never answers "no" by it. Review
+runs this, and reads each hit and each caller of a helper it finds:
+
+```bash
+git grep -n -A3 -e 'status === 0' -e 'stdout ?? ""' -e '"stdout" in' \
+  -e '"error" in [a-z]* ? undefined' -- 'scripts/*.ts'
+```
+
+The search for `catch {` reaches none of the tools #586 lists (#585 retro).
 
 The command's exit status keeps its documented meaning on every failure path: the tool not
 starting, the tool ending before it has read all its input (a broken pipe into it), and the file
@@ -443,8 +459,9 @@ its refusals before it asks. Review reads each against the steps that run after 
   its Recovery Set step failed, since the night's run takes no set of an application that is not
   running (`updateRefusals`; Product Owner, #463 comment 7254662611).
 - A command whose exit status is its answer, such as `systemctl --user is-active`,
-  `podman image exists` or `git diff --quiet`, is read as that answer on every exit, never through
-  a helper that takes a non-zero exit for a failure. In #463 such a helper dropped what `is-active`
+  `podman image exists` or `git diff --quiet`, is read as that answer on each exit its
+  documentation gives one ("Exposure" has the others), never through a helper that takes every
+  non-zero exit for a failure. In #463 such a helper dropped what `is-active`
   printed for a stopped unit, and the ending said the application was "unknown"
   (`scripts/deployment.ts` `activeState`).
 
