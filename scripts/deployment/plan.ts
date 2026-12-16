@@ -168,7 +168,7 @@ interface NeededReads {
 	 * names.
 	 */
 	install: InstallPlan | { error: string } | undefined;
-	/** The line that names the application's environment file when it does not open. */
+	/** The line that names the application's environment file when it is there and does not open. */
 	environment: { error: string } | undefined;
 }
 
@@ -180,7 +180,8 @@ export interface UpdateFacts extends NeededReads {
 	folderFiles: string[];
 	/**
 	 * The image the application unit pins at the record's deployment-configuration commit; undefined
-	 * when the checkout does not hold that commit, which its own refusal names.
+	 * when the checkout does not hold that commit, or git could not read its units, which their own
+	 * refusals name.
 	 */
 	targetPin: string | { error: string } | undefined;
 	checkout: CheckoutFacts;
@@ -236,7 +237,7 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	refusals.push(...unreadRefusals(facts, record.deploymentConfigCommit ?? ""));
 	if (record.deploymentConfigCommit !== null) {
 		if (facts.targetPin === undefined) {
-			// The checkout's refusal below names the missing commit.
+			// The commit that is missing, or whose units git could not read, has its own refusal.
 		} else if (typeof facts.targetPin !== "string") refusals.push(facts.targetPin.error);
 		else if (facts.targetPin !== pinnedImage(record))
 			refusals.push(
@@ -264,11 +265,8 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	return refusals;
 }
 
-/** The archive as the host reads it: its SHA-256 and its size. */
-export interface ArchiveRead {
-	sha256: string;
-	bytes: number;
-}
+/** The archive as the host reads it: its SHA-256 and its size, or the line that says it cannot. */
+export type ArchiveRead = { sha256: string; bytes: number } | { error: string };
 
 /**
  * Why the archive moved to the host is not the record's, one line each: none for one the update
@@ -278,8 +276,7 @@ export interface ArchiveRead {
 export function checksumFailures(input: {
 	record: ReleaseRecord;
 	sumsFile: TextRead;
-	/** The archive, or the line that says it cannot be read. */
-	actual: ArchiveRead | { error: string };
+	actual: ArchiveRead;
 }): string[] {
 	const { record, actual } = input;
 	const file = record.archive.file;

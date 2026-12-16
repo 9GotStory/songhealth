@@ -196,9 +196,16 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 	});
 
 	it("refuses when git could not read the units at the commit: no installed unit was compared", () => {
-		assert.deepEqual(updateRefusals({ ...READY, install: { error: "git ls-tree exited 128" } }), [
-			`the units the checkout ~/songhealth-checkout holds at ${"d".repeat(7)} could not be read (git ls-tree exited 128)`,
-		]);
+		assert.deepEqual(
+			updateRefusals({
+				...READY,
+				targetPin: undefined,
+				install: { error: "git ls-tree exited 128" },
+			}),
+			[
+				`the units the checkout ~/songhealth-checkout holds at ${"d".repeat(7)} could not be read (git ls-tree exited 128)`,
+			],
+		);
 	});
 
 	it("refuses an environment file of the application's that does not open, which its start reads", () => {

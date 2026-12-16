@@ -223,7 +223,8 @@ function readNames(path: string): string[] | undefined | { error: string } {
 }
 
 /**
- * Whether the application's environment file opens; its content, which holds a secret, is unread.
+ * The line that names the application's environment file when it is there and does not open. Its
+ * content, which holds a secret, is not read.
  */
 function environmentFile(): { error: string } | undefined {
 	const path = join(QUADLET_DIR, "songhealth-app.env");
@@ -337,14 +338,14 @@ function setFacts(set: string): SetRead {
 }
 
 /**
- * The set a rollback restores, whose two archives must open as well, though nothing here checks
- * them: the restore would refuse one it cannot read once the application is stopped (Product Owner,
- * #585 comment 7773816468, decision 1). One the folder does not list is the set's to lack.
+ * The set a rollback restores, whose three files must open as well, though nothing here checks the
+ * archives: the restore would refuse one it cannot read once the application is stopped (Product
+ * Owner, #585 comment 7773816468, decision 1). One the folder does not list is the set's to lack.
  */
 function setToRestore(set: string): SetRead {
 	const facts = setFacts(set);
 	if ("error" in facts) return facts;
-	for (const file of [DATABASE_FILE, MEDIA_FILE]) {
+	for (const file of [MANIFEST_FILE, DATABASE_FILE, MEDIA_FILE]) {
 		if (!facts.files?.includes(file)) continue;
 		const path = join(NIGHT.finished, set, file);
 		const error = openError(path);
@@ -432,8 +433,11 @@ async function fileSha256(path: string): Promise<string> {
 	return hash.digest("hex");
 }
 
-/** The archive's SHA-256 and size, or the line that says it cannot be read. */
-async function archiveRead(path: string): Promise<ArchiveRead | { error: string }> {
+/**
+ * The archive's SHA-256 and size, or the line that says it cannot be read. One that is not there
+ * any more throws, and fails the step.
+ */
+async function readArchive(path: string): Promise<ArchiveRead> {
 	try {
 		return { sha256: await fileSha256(path), bytes: statSync(path).size };
 	} catch (error) {
@@ -641,7 +645,7 @@ async function update(folder: string): Promise<number> {
 		install,
 		environment: environmentFile(),
 		targetPin:
-			targetUnit === undefined
+			targetUnit === undefined || install === undefined || "error" in install
 				? undefined
 				: "error" in targetUnit
 					? { error: `the checkout holds no application unit at ${commit.slice(0, 7)}` }
@@ -691,7 +695,7 @@ async function update(folder: string): Promise<number> {
 			const failures = checksumFailures({
 				record,
 				sumsFile: readText(`${archive}.sha256`),
-				actual: await archiveRead(archive),
+				actual: await readArchive(archive),
 			});
 			if (failures.length === 0) say(`${record.archive.file}: OK, the record's SHA-256 and size`);
 			return failures.length > 0 ? failures.join("; ") : undefined;
