@@ -63,6 +63,7 @@ import {
 	appErrorsFinding,
 	feedbackFinding,
 	feedbackPendingAfter,
+	type FileRead,
 	appReadyFinding,
 	applicationDown,
 	changes,
@@ -145,18 +146,25 @@ function fileError(error: unknown): "missing" | "unreadable" {
 	return (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable";
 }
 
-/** Reads a JSON file: its value, or `{ error: "missing" }` or `{ error: "unreadable" }`. */
-function readJson(path: string): unknown {
+/** The same, for a file or a folder a check reads: this journal names one that cannot be read. */
+function readError(path: string, error: unknown): "missing" | "unreadable" {
+	const why = fileError(error);
+	if (why === "unreadable") say(`${path} could not be read ${thrownWhere(error)}`);
+	return why;
+}
+
+/** Reads a JSON file: its value, or why there is none. */
+function readJson(path: string): FileRead {
 	let text: string;
 	try {
 		text = readFileSync(path, "utf8");
 	} catch (error) {
-		return { error: fileError(error) };
+		return { error: readError(path, error) };
 	}
 	try {
-		return JSON.parse(text) as unknown;
+		return { value: JSON.parse(text) as unknown };
 	} catch {
-		return { error: "unreadable" };
+		return { error: "not JSON" };
 	}
 }
 
@@ -288,7 +296,7 @@ function logBefore(
 			closeSync(fd);
 		}
 	} catch (error) {
-		return { error: fileError(error) };
+		return { error: readError(path, error) };
 	}
 }
 
@@ -318,7 +326,7 @@ function logLines(
 			closeSync(fd);
 		}
 	} catch (error) {
-		return { error: fileError(error) };
+		return { error: readError(path, error) };
 	}
 }
 
@@ -343,10 +351,8 @@ function finishedSets(): FinishedSets {
 	try {
 		return readdirSync(NIGHT.finished).filter(isSetName);
 	} catch (error) {
-		const why = fileError(error);
-		if (why === "missing") return [];
-		say(`${NIGHT.finished} could not be read ${thrownWhere(error)}`);
-		return { error: why };
+		const why = readError(NIGHT.finished, error);
+		return why === "missing" ? [] : { error: why };
 	}
 }
 

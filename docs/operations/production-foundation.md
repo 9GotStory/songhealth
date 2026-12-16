@@ -1719,8 +1719,8 @@ comment 7221708960, item 3). A message names each check as the first column does
 | HTTP 5xx answers | 5 or more answers 5xx since the last check. The proxy's notice (503 with `Retry-After: 300` and no `Via`) is not counted; EmDash's own 503 is | the access log's JSON lines |
 | the application's errors | 5 or more lines of priority `err` from the application's container since the last check, once its start has ended: the start's own lines (npm's notices, the startup gate's verdicts) are not counted | `journalctl --user -u songhealth-app.service`, from the last check's cursor |
 | the Feedback form | one or more lines from the application's container since the last check that begin `feedback: `: each is a Feedback that did not reach the office (a send that failed, no mail transport set, the Action's refusal, or the hourly cap reached, #516). An event, not a state: each check that finds such lines sends a message, and a check that finds none sends nothing, no "ok again", since a quiet check does not show that mail works again (Product Owner, #516 comment 7586818832). Not judged when the journal cannot be read, which the application's errors report | the same journal |
-| the night's Recovery Set | the night's result says it failed or was refused and its own message was refused or could not be sent; its result is missing or unreadable; or no result of the 03:00 run exists at 04:00 Asia/Bangkok | `~/.local/state/songhealth/nightly-recovery-set.json` (§7.9) |
-| the copy off the host | the backup's status is unreadable, says `"failed"`, is older than 26 hours, or its `newestSet` is older than the newest set in `~/recovery-sets` that was published more than 30 minutes before the status's time; or the status is fresh and `"ok"` and `~/recovery-sets` is there and cannot be read, since nothing then shows that the copy is not behind (Product Owner, #580 comment 7761686553, decision 3). A folder that is not there holds no sets. Not judged where the host names no `SONGHEALTH_BACKUP_STATUS` | the status file (contract item 3); `~/recovery-sets` |
+| the night's Recovery Set | the night's result says it failed or was refused and its own message was refused or could not be sent; its result file is there and cannot be read, or is not one the night's run writes, each with a message of its own; or at 04:00 Asia/Bangkok there is no result of the 03:00 run, or no result file | `~/.local/state/songhealth/nightly-recovery-set.json` (§7.9) |
+| the copy off the host | the backup's status file is missing, cannot be read, or does not hold the contract's three keys, each with a message of its own (Product Owner, #582 comment 7768893469, decision 1); it says `"failed"`, is older than 26 hours, or its `newestSet` is older than the newest set in `~/recovery-sets` that was published more than 30 minutes before the status's time; or the status is fresh and `"ok"` and `~/recovery-sets` is there and cannot be read, since nothing then shows that the copy is not behind (Product Owner, #580 comment 7761686553, decision 3). A folder that is not there holds no sets. Not judged where the host names no `SONGHEALTH_BACKUP_STATUS` | the status file (contract item 3); `~/recovery-sets` |
 
 **When a message goes out.** One failure, one message: a check that starts failing, or fails in a
 new way, is announced once, and nothing more is sent while it stays as it was; when it passes again
@@ -1779,9 +1779,10 @@ its alert channel's sending (contract item 4). The weekly report says so, and na
 
 - `journalctl --user -u songhealth-watch.service -t node -o short-iso`: one line a check,
   `watch: checked: <n> ok, <n> failing (…), <n> not judged (…); message …`, each message sent or
-  refused with its subject, and what a tool that failed said. A `host.env`, `watch.json` or
-  `~/recovery-sets` that is there and cannot be read is named with the error's code, such as
-  `(EACCES)`; without a `host.env` it can read, no message can go out.
+  refused with its subject, and what a tool that failed said. A `host.env`, `watch.json`,
+  `~/recovery-sets`, night's result, backup's status file or access log that is there and cannot be
+  read is named with the error's code, such as `(EACCES)`; without a `host.env` it can read, no
+  message can go out.
 - `~/.local/state/songhealth/watch.json`: what stands announced and since when, the week's counts so
   far and where the next check reads the journal and the access log from. Removing it starts the
   watch again from its next check, which announces again whatever is failing then. One that is

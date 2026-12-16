@@ -18,6 +18,7 @@ import {
 	announcedAfter,
 	CHECK_LABELS,
 	changes,
+	type FileRead,
 	type Finding,
 	newState,
 	parseState,
@@ -476,8 +477,10 @@ describe("the night's Recovery Set (AC3; PO, #462 comment 7221708960, item 2)", 
 		appRunning: true,
 		...extra,
 	});
-	const judge = (result: unknown, now: Date, watchSince = SINCE) =>
+	const judgeRead = (result: FileRead, now: Date, watchSince = SINCE) =>
 		nightFinding({ result, running: false, now, watchSince });
+	const judge = (value: unknown, now: Date, watchSince = SINCE) =>
+		judgeRead({ value }, now, watchSince);
 
 	it("expects the 03:00 run's result from 04:00 Asia/Bangkok, and the night before until then", () => {
 		assert.deepEqual(nightDue(at("2026-11-29T20:59:59Z")), at("2026-11-28T20:00:00Z"));
@@ -519,29 +522,45 @@ describe("the night's Recovery Set (AC3; PO, #462 comment 7221708960, item 2)", 
 		assert.equal(missing.code, "missing 2026-11-29T20:00:00.000Z");
 	});
 
-	it("fails a missing result file, and one that is not the night's result", () => {
-		assert.equal(
-			judge({ error: "missing" }, at("2026-11-30T05:00:00Z")).code,
-			"missing 2026-11-29T20:00:00.000Z",
-		);
-		for (const result of [
+	it("tells a result file that is not there, one it cannot read and one with the wrong content apart (PO, #582 comment 7768893469, decision 1)", () => {
+		const noon = at("2026-11-30T05:00:00Z");
+		assert.equal(judgeRead({ error: "missing" }, noon).code, "missing 2026-11-29T20:00:00.000Z");
+		const wrong: FileRead[] = [
 			{ error: "not JSON" },
-			{ time: "x" },
-			night("done"),
-			null,
-			{ ...night("failed"), set: "the night's set" },
-			{ ...night("failed"), failedStep: "a step that is not one" },
-		]) {
-			const finding = judge(result, at("2026-11-30T05:00:00Z"));
-			assert.equal(finding.state, "failing", JSON.stringify(result));
-			assert.equal(finding.code, "unreadable", JSON.stringify(result));
+			...[
+				{ time: "x" },
+				night("done"),
+				null,
+				{ ...night("failed"), set: "the night's set" },
+				{ ...night("failed"), failedStep: "a step that is not one" },
+				{ error: "missing" },
+			].map((value) => ({ value })),
+		];
+		for (const read of wrong) {
+			const finding = judgeRead(read, noon);
+			assert.equal(finding.state, "failing", JSON.stringify(read));
+			assert.equal(
+				finding.text,
+				"the night's result file is not one the night's run writes",
+				JSON.stringify(read),
+			);
+			assert.equal(finding.code, "wrong content", JSON.stringify(read));
 		}
+		const closed = judgeRead({ error: "unreadable" }, noon);
+		assert.equal(closed.state, "failing");
+		assert.equal(closed.code, "cannot be read");
+		assert.equal(closed.text, "the night's result file cannot be read");
+	});
+
+	it("fails a result file it cannot read before the watch's first night is due too", () => {
+		const finding = judgeRead({ error: "unreadable" }, at("2026-11-30T05:00:00Z"), NOW);
+		assert.equal(finding.code, "cannot be read");
 	});
 
 	it("expects no night the watch was not running for", () => {
 		const installed = at("2026-11-29T22:00:00Z");
 		assert.equal(
-			judge({ error: "missing" }, at("2026-11-30T05:00:00Z"), installed).state,
+			judgeRead({ error: "missing" }, at("2026-11-30T05:00:00Z"), installed).state,
 			"skipped",
 		);
 		const older = night("ok", { time: "2026-11-27T20:00:00.100Z", set: "2026-11-27T200000Z" });
@@ -572,8 +591,9 @@ describe("the copy off the host (AC3; contract §3)", () => {
 		newestSet: string | null = "2026-11-29T200000Z",
 	) => ({ time, result, newestSet });
 	const SETS = ["2026-11-28T200000Z", "2026-11-29T200000Z"];
-	const judge = (read: unknown, now: Date) =>
+	const judgeRead = (read: FileRead, now: Date) =>
 		offsiteFinding({ path: STATUS_PATH, status: read, sets: SETS, now });
+	const judge = (value: unknown, now: Date) => judgeRead({ value }, now);
 
 	it("passes a run that took the night's set", () => {
 		const finding = judge(status("2026-11-29T21:00:05Z"), at("2026-11-30T05:00:00Z"));
@@ -601,21 +621,28 @@ describe("the copy off the host (AC3; contract §3)", () => {
 		assert.equal(judge(empty, at("2026-11-30T05:00:00Z")).code, "behind");
 	});
 
-	it("fails a status it cannot read: missing, not JSON, or not the contract's three keys", () => {
-		for (const read of [
-			{ error: "missing" },
-			{ error: "not JSON" },
-			{ time: "2026-11-29T21:00:05Z", result: "ok" },
-			status("yesterday"),
-			status("2026-11-29T21:00:05Z", "partial"),
-			status("2026-11-29T21:00:05Z", "ok", "the newest set"),
-			[],
-		]) {
-			assert.equal(
-				judge(read, at("2026-11-30T05:00:00Z")).code,
-				"unreadable",
-				JSON.stringify(read),
-			);
+	it("tells a status that is not there, one it cannot read and one with the wrong content apart (PO, #582 comment 7768893469, decision 1)", () => {
+		const noon = at("2026-11-30T05:00:00Z");
+		const contract = "the backup's status file cannot be read as the contract's three keys";
+		const cases: [FileRead, string, string][] = [
+			[{ error: "not JSON" }, "wrong content", contract],
+			...[
+				{ time: "2026-11-29T21:00:05Z", result: "ok" },
+				status("yesterday"),
+				status("2026-11-29T21:00:05Z", "partial"),
+				status("2026-11-29T21:00:05Z", "ok", "the newest set"),
+				[],
+				null,
+				{ error: "missing" },
+			].map((value): [FileRead, string, string] => [{ value }, "wrong content", contract]),
+			[{ error: "missing" }, "missing", "the backup's status file is missing"],
+			[{ error: "unreadable" }, "cannot be read", "the backup's status file cannot be read"],
+		];
+		for (const [read, code, text] of cases) {
+			const finding = judgeRead(read, noon);
+			assert.equal(finding.state, "failing", JSON.stringify(read));
+			assert.equal(finding.text, text, JSON.stringify(read));
+			assert.equal(finding.code, code, JSON.stringify(read));
 		}
 	});
 
@@ -633,8 +660,9 @@ describe("the copy off the host (AC3; contract §3)", () => {
 	describe("when the folder of finished sets cannot be read (PO, #580 comment 7761686553, decision 3)", () => {
 		const CLOSED = { error: "unreadable" } as const;
 		const NOON = at("2026-11-30T05:00:00Z");
-		const judgeClosed = (read: unknown) =>
+		const judgeClosedRead = (read: FileRead) =>
 			offsiteFinding({ path: STATUS_PATH, status: read, sets: CLOSED, now: NOON });
+		const judgeClosed = (value: unknown) => judgeClosedRead({ value });
 
 		it("fails a fresh run that went well, by a code of its own, saying so without a path", () => {
 			const finding = judgeClosed(status("2026-11-29T21:00:05Z"));
@@ -644,10 +672,12 @@ describe("the copy off the host (AC3; contract §3)", () => {
 			assert.doesNotMatch(finding.text, /\/|~/);
 		});
 
-		it("keeps the status's own finding first: unreadable, failed or stale", () => {
-			assert.equal(judgeClosed({ error: "missing" }).code, "unreadable");
+		it("keeps the status's own finding first: failed, stale, not there, unreadable or wrong", () => {
 			assert.equal(judgeClosed(status("2026-11-29T21:00:05Z", "failed")).code, "failed");
 			assert.equal(judgeClosed(status("2026-11-29T02:59:59Z")).code, "stale");
+			assert.equal(judgeClosedRead({ error: "missing" }).code, "missing");
+			assert.equal(judgeClosedRead({ error: "unreadable" }).code, "cannot be read");
+			assert.equal(judgeClosed({}).code, "wrong content");
 		});
 
 		it("does not watch the copy while the host names no status file", () => {
@@ -663,7 +693,7 @@ describe("the copy off the host (AC3; contract §3)", () => {
 		it("passes a folder with no sets, which is not one it cannot read", () => {
 			const finding = offsiteFinding({
 				path: STATUS_PATH,
-				status: status("2026-11-29T21:00:05Z", "ok", null),
+				status: { value: status("2026-11-29T21:00:05Z", "ok", null) },
 				sets: [],
 				now: NOON,
 			});
