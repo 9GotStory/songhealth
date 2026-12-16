@@ -145,10 +145,11 @@ function run(
 	const result = spawnSync(command, args, { env: ENV, maxBuffer: 1 << 28, ...spawn });
 	if (result.error !== undefined || result.status !== 0) {
 		const { status, signal } = result;
+		// Both are null when the command never started (spawnSync of a missing file, Node 26.13.0).
 		const started = status !== null || signal !== null;
 		throw new fail(
 			toolFailure(
-				tool,
+				started ? tool : command,
 				doing,
 				{
 					status,
