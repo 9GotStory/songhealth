@@ -402,7 +402,9 @@ so the command runs on and exits by its result, and `outputFailed`, asked just b
 change, lets it stop there (#566). A tool that holds the command's own output is ended by SIGPIPE
 once nobody reads it, also after its work was done, and its step then fails: such a tool is piped,
 and the command writes what it printed, unless the tool hears a lost output itself, as
-`recovery-set.ts` does (`scripts/deployment.ts` `piped`; #568 comment 7759888735).
+`recovery-set.ts` does (`scripts/deployment.ts` `piped`; #568 comment 7759888735). The host's alert
+command is the exception: the nightly run and the watch leave it their output (Product Owner,
+#575 comment 7760871834, decision 4).
 
 A change that brings one command under this section reads its siblings too: review runs
 `git grep -n -e '\.stderr' -e 'error\.message' -e 'inherit' -- 'scripts/*.ts'` and

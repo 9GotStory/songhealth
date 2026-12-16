@@ -1376,8 +1376,9 @@ planning module, in this order:
 A failure at stop, take or check still leads to the start, which is tried once. A failure at any
 step keeps nothing of the night: its set is removed and never reaches `~/recovery-sets`, so the
 host's backup never sees it, and the earlier sets stay; a failure at the publication comes after the
-prune has made room, so at most six then remain. Every night that does not keep its set sends one
-message through the host's alert command, `<command> "<subject>"` with the body on standard input
+prune has made room, so at most six then remain. Every night that does not keep its set, but for
+one that could not take its lock or read `host.env`, sends one message through the host's alert
+command, `<command> "<subject>"` with the body on standard input
 (contract item 4), which says which step failed, how it ended, and whether the application is
 running; a failed command's own errors are only in the journal, since the message leaves the host.
 The text of a tool that `recovery-set.ts` ran is not in the journal either: that command's line
@@ -1393,8 +1394,9 @@ The run exits 0 when the night's set is kept, 1 otherwise, and 2 on a wrong comm
 when its own output cannot be written (a full disk, a closed pipe): the run always goes on, also
 when the output is lost before the stop, since stopping would cost the night's set. Its result file
 still reports, and so does its message: one the alert command did not accept, the watch sends again
-(§7.11; Product Owner, #568). An alert command that prints after it sent the message fails on the
-lost output, so that message comes twice (Product Owner, #575).
+(§7.11; Product Owner, #568). An alert command that prints after it sent the message can fail on
+the lost output, and the watch then sends that message again (Product Owner, #575 comment
+7760871834, decision 4).
 
 It holds too when the run meets an error on the way (#575), which the journal gives by its code and
 where it was thrown:
@@ -1404,10 +1406,10 @@ where it was thrown:
 | taking the lock | 1 | nothing is stopped, no result is written and no message sent; the watch reports the 03:00 night from 04:00 |
 | reading `host.env` | 1 | `refused`, nothing is stopped; no message can go out, since the alert command is not known |
 | removing the staged set of a failed night | 1 | `failed` at its step, the message sent; the next run removes what is left in staging, or is refused when it cannot either |
-| writing the result of a night without its set | 1 | the message is sent where a command is named; the watch also reports the 03:00 night, as one without a result |
-| writing the result of a kept night | 0 | the set is kept and no message sent; the watch reports the 03:00 night as one without a result, and an update refuses (§7.12 step 3) |
+| writing the result of a night without its set | 1 | the message is sent where a command is named; the watch also reports the 03:00 night, whose result is missing or unreadable |
+| writing the result of a kept night | 0 | the set is kept and no message sent; the watch reports the 03:00 night, whose result is missing or unreadable, and an update refuses (§7.12 step 3) |
 | reading the kept set's size | 0 | `ok`, without `setBytes` |
-| releasing the lock | 0 for a kept set, 1 otherwise | as it ended; the next run takes over the lock of a run that has gone |
+| releasing the lock | 0 for a kept set, 1 otherwise | as it ended; the next run takes over the lock of a run that has gone, or is refused when it cannot remove it either |
 
 **Installing it**, once, as the account, after §4.7:
 
@@ -1789,8 +1791,9 @@ its alert channel's sending (contract item 4). The weekly report says so, and na
   command line, and 3 when the check could not write its state or could not finish, when the next
   check announces again what this one sent; the unit is `failed` after a check that exited 1 or 3.
   That holds when its own output cannot be written: the check always goes on, sends what is due and
-  keeps its state. An alert command that prints after it sent then fails on the lost output, which
-  counts as a refusal, so the next check sends that message again (Product Owner, #575).
+  keeps its state. An alert command that prints after it sent can then fail on the lost output,
+  which counts as a refusal, so the next check sends that message again (Product Owner, #575
+  comment 7760871834, decision 4).
 
 **On the rehearsal machine** (#462), the host's side is the stand-in's
 (`scripts/rehearsal/stand-in.sh`): `alert` installs `songhealth-alert`, which hands each message to

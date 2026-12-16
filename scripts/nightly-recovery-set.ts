@@ -30,13 +30,14 @@
 // where it was thrown. The rules are scripts/nightly-recovery-set/plan.ts's.
 //
 // Exits 0 when the night's set is kept, also when its result cannot be recorded, its size read or
-// the lock released, which only the journal then says; 1 otherwise, its message sent also when the
+// the lock released, which the journal then says; 1 otherwise, its message sent also when the
 // staged set cannot be removed or the result written; 2 on a wrong command line (Product Owner,
-// #575's Agent Brief, decisions 1 and 2). That holds when the run's own output cannot be written (a
-// full disk, a closed pipe): the run goes on, also when it is lost before the stop, since stopping
-// would cost the night's set, and its result file still reports, with the alert, or with the watch
-// when the alert command did not accept it (Product Owner, #568's Agent Brief, decision 3). It
-// reads no secret and prints none.
+// #575 comment 7760871834, decisions 1 and 2). A module the run cannot load ends it in Node's own
+// exit 1, before it stops anything. The statuses hold when the run's own output cannot be written
+// (a full disk, a closed pipe): the run goes on, also when it is lost before the stop, since
+// stopping would cost the night's set, and its result file still reports, with the alert, or with
+// the watch when the alert command did not accept it (Product Owner, #568's Agent Brief, decision
+// 3). It reads no secret and prints none.
 
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
@@ -163,7 +164,8 @@ function lock(): string | undefined {
 			try {
 				writeSync(fd, String(process.pid));
 			} catch (error) {
-				// Left empty it would read as process 0, which every later run takes for a live one.
+				// Left empty it would read as process 0, which kill(2) takes for this process's own group:
+				// a live run to every later one.
 				unlinkSync(AT.lock);
 				throw error;
 			} finally {
@@ -262,7 +264,8 @@ function bytesOf(dir: string): number | undefined {
 
 /**
  * Writes the night's result by a rename, so a reader never sees half of it. One that cannot be
- * written changes neither the night's exit status nor its message (#575's Agent Brief, decision 1).
+ * written changes neither the night's exit status nor its message (#575 comment 7760871834,
+ * decision 1).
  */
 function writeResult(result: ReturnType<typeof nightResult>): void {
 	try {
@@ -297,10 +300,10 @@ function finish(
 	}
 	// Its own output goes to this journal. Exit 0 with a broken input pipe (EPIPE) is a refusal, so
 	// the watch sends the message (CODING_STANDARDS.md "Exposure", scripts/watch.ts `send`). It holds
-	// the run's output, an exception to that section: once that is lost, a command that prints after
-	// it sent counts as refused, and the watch sends the message again. Piped, a process it leaves
-	// behind could hold the pipe and keep this run waiting (Product Owner, #575's Agent Brief,
-	// decision 4).
+	// the run's output, the exception that section names: once that is lost, a command that prints
+	// after it sent can fail and count as refused, and the watch sends the message again. Piped, a
+	// process it leaves behind could hold the pipe and keep this run waiting (Product Owner, #575
+	// comment 7760871834, decision 4).
 	const sent = spawnSync(alertCommand, [alert.subject], {
 		input: alert.body,
 		env: ENV,

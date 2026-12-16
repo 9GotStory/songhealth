@@ -27,9 +27,9 @@
 // failing, or breaking its input pipe), 2 on a wrong command line, and 3 when the check could not
 // keep its state or could not finish: the next check then announces again what this one sent. That
 // holds when the watch's own output cannot be written (a full disk, a closed pipe): the check
-// always goes on. An alert command that prints after it sent then fails on that output, which
-// counts as a refusal (Product Owner, #575's Agent Brief, decisions 3 and 4). A module the watch
-// cannot load ends it in Node's own exit 1, before its check.
+// always goes on. An alert command that prints after it sent can then fail on that output, which
+// counts as a refusal (Product Owner, #575 comment 7760871834, decisions 3 and 4). A module the
+// watch cannot load ends it in Node's own exit 1, before its check.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -347,10 +347,10 @@ function send(command: string | undefined, subject: string, body: string): boole
 	// (CODING_STANDARDS.md "Exposure"). A command that exits 0 without reading its input breaks the
 	// contract's Interface, and the watch cannot tell: a message fits the pipe's capacity (pipe(7)),
 	// and on Node 26.13.0 a 4 MiB input gave EPIPE, a message's 2,600 bytes none in 200 runs (#462
-	// probe 9). It holds the watch's output, an exception to that section: once that is lost, a
-	// command that prints after it sent counts as refused, and the next check sends the message
-	// again. Piped, a process it leaves behind could hold the pipe and keep the watch waiting
-	// (Product Owner, #575's Agent Brief, decision 4).
+	// probe 9). It holds the watch's output, the exception that section names: once that is lost, a
+	// command that prints after it sent can fail and count as refused, and the next check sends the
+	// message again. Piped, a process it leaves behind could hold the pipe and keep the watch waiting
+	// until the timeout (Product Owner, #575 comment 7760871834, decision 4).
 	const sent = spawnSync(command, [subject], {
 		input: body,
 		env: ENV,
