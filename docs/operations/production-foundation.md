@@ -1053,8 +1053,7 @@ requests and messages. It is owner-only (mode 0600), in a new private folder (mo
 `songhealth-recovery-set-*` under the temporary directory (`/tmp`), outside the sets' folder that
 the nightly run's prune and the host's backup read, and it stays until the system clears that
 directory (#448; a forced `pg_restore` failure on the development runtime showed the line and the
-file). The nightly run (§7.9) passes the command's output to its journal, so a failed night's path
-is there (untried).
+file).
 
 `node scripts/recovery-set.ts check production "$SET"` runs the integrity check on its own; while
 the application runs, the tables it writes differ.
@@ -1375,11 +1374,12 @@ the prune has made room, so at most six then remain. Every night that does not k
 sends one message through the host's alert command, `<command> "<subject>"` with the body on
 standard input (contract item 4), which says which step failed, how it ended, and whether the
 application is running; a failed command's own errors are only in the journal, since the message
-leaves the host, and there a failed tool's line names the file that holds its text (§7.6). A hung
-run is stopped by the unit after 30 minutes; the stop's signal ends the step it is in, which counts
-as a failure, so the run still starts the application and reports (on the rehearsal machine a
-`systemctl --user stop` of the unit during the take did so, #460). The run copies nothing off the
-host: taking the sets off it is the host's backup's (contract item 3).
+leaves the host. The text of a tool that `recovery-set.ts` ran is not in the journal either: that
+command's line names the file that holds it (§7.6). A hung run is stopped by the unit after 30
+minutes; the stop's signal ends the step it is in, which counts as a failure, so the run still
+starts the application and reports (on the rehearsal machine a `systemctl --user stop` of the unit
+during the take did so, #460). The run copies nothing off the host: taking the sets off it is the
+host's backup's (contract item 3).
 
 **Installing it**, once, as the account, after §4.7:
 
