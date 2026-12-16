@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ShellCheck for the development-runtime scripts and the commit hooks, on a digest-pinned
+# ShellCheck for the shell scripts listed below and the commit hooks, on a digest-pinned
 # ShellCheck 0.11.0 image so that CI (docker) and the workstation (podman) run the same version.
 # The container gets no network and a read-only view of the repository. The accepted Feature 001
 # scripts join the list when a change touches them, unless its ticket names the only lines it may
