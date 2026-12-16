@@ -11,14 +11,18 @@ import { after, describe, it } from "node:test";
 
 import {
 	errorName,
+	exitAnswer,
 	failureText,
 	isMissing,
 	keepErrors,
+	objectAnswer,
 	openError,
 	outputFailed,
 	outputLost,
+	printedState,
 	runTool,
 	thrownWhere,
+	toolEnding,
 	toolFailure,
 	readErrorSuffix,
 } from "../../scripts/command-failure.ts";
@@ -77,6 +81,25 @@ describe("runTool", () => {
 		assert.ok(file, ran.failure);
 		assert.equal(readFileSync(file, "utf8"), "a-value\n");
 		rmSync(dirname(file), { recursive: true });
+	});
+
+	it("tells the exit that means no from any other, when the question has one", () => {
+		const ask = (script: string) =>
+			runTool("recovery-set", process.execPath, ["-e", script], {
+				tool: "grep",
+				doing: "reading a line",
+				no: 1,
+			});
+		assert.deepEqual(ask('console.log("PGUSER=a")'), { output: "PGUSER=a\n" });
+		assert.deepEqual(ask("process.exit(1)"), { output: "", no: true });
+		const failed = ask("process.exit(2)");
+		assert.ok("failure" in failed);
+		assert.match(failed.failure, /^grep failed while reading a line \(exit 2\); /);
+		rmSync(dirname(/ is in (\S+), owner-only$/.exec(failed.failure)![1]!), { recursive: true });
+		// Without the question's exit, 1 is a failure as any other.
+		const ran = node("process.exit(1)");
+		assert.ok("failure" in ran);
+		rmSync(dirname(/ is in (\S+), owner-only$/.exec(ran.failure)![1]!), { recursive: true });
 	});
 
 	it("names the program, and no file, when the program never started", () => {
@@ -142,6 +165,114 @@ describe("toolFailure", () => {
 			),
 			"psql failed while resetting the schema (exit 3); its standard error could not be kept (Error [ENOSPC])",
 		);
+	});
+});
+
+/** How a tool ended, as spawnSync gives it (Node 26.13.0), measured for #586. */
+const ended = (
+	status: number | null,
+	stdout = "",
+	signal: string | null = null,
+	code?: string,
+) => ({
+	status,
+	stdout,
+	signal: signal as NodeJS.Signals | null,
+	...(code === undefined ? {} : { error: Object.assign(new Error("a-value"), { code }) }),
+});
+const NOT_STARTED = ended(null, "", null, "ENOENT");
+
+describe("toolEnding", () => {
+	it("names the tool, what it was asked, and its exit, its signal or that it could not run", () => {
+		const exists = ["image", "exists", "localhost/songhealth-app:1.0.0"];
+		assert.deepEqual(
+			[
+				toolEnding("podman", exists, ended(125)),
+				toolEnding("podman", exists, ended(null, "", "SIGKILL")),
+				toolEnding("podman", exists, NOT_STARTED),
+				toolEnding("git", ["-C", "/a/checkout", "rev-parse", "HEAD"], ended(128)),
+				toolEnding("systemctl", ["--user", "is-active", "a.service"], ended(1)),
+				toolEnding("podman", ["images", "--format", "json"], ended(125)),
+			],
+			[
+				"podman image exists exited 125",
+				"podman image exists was ended by SIGKILL",
+				"podman image exists could not run (ENOENT)",
+				"git rev-parse exited 128",
+				"systemctl is-active exited 1",
+				"podman images exited 125",
+			],
+		);
+	});
+
+	it("gives a tool's own exit when Node also met an error writing its input", () => {
+		assert.equal(
+			toolEnding("git", ["cat-file", "--batch-check"], ended(128, "", null, "EPIPE")),
+			"git cat-file exited 128",
+		);
+	});
+});
+
+describe("a question a tool answers by its exit", () => {
+	const asked = (result: ReturnType<typeof ended>, no = 1) =>
+		exitAnswer("podman", ["image", "exists", "an-image"], result, no);
+
+	it("is yes on 0, and no on the one exit its documentation gives that meaning", () => {
+		assert.equal(asked(ended(0)), true);
+		assert.equal(asked(ended(1)), false);
+		assert.equal(asked(ended(2), 2), false);
+	});
+
+	it("could not be told on any other exit, on a signal, and when the tool did not start", () => {
+		assert.deepEqual(asked(ended(125)), { error: "podman image exists exited 125" });
+		assert.deepEqual(asked(ended(1), 2), { error: "podman image exists exited 1" });
+		assert.deepEqual(asked(ended(null, "", "SIGTERM")), {
+			error: "podman image exists was ended by SIGTERM",
+		});
+		assert.deepEqual(asked(NOT_STARTED), { error: "podman image exists could not run (ENOENT)" });
+	});
+});
+
+describe("a unit's state", () => {
+	const state = (result: ReturnType<typeof ended>) =>
+		printedState("systemctl", ["--user", "is-active", "a.service"], result);
+
+	it("is what systemctl printed, whatever its exit", () => {
+		assert.equal(state(ended(0, "active\n")), "active");
+		assert.equal(state(ended(3, "inactive\n")), "inactive");
+	});
+
+	it("could not be read when it printed none, whatever its exit", () => {
+		assert.deepEqual(
+			[ended(1), ended(0, "\n"), ended(null, "", "SIGKILL"), NOT_STARTED].map(state),
+			[
+				{ error: "systemctl is-active printed no state and exited 1" },
+				{ error: "systemctl is-active printed no state and exited 0" },
+				{ error: "systemctl is-active printed no state and was ended by SIGKILL" },
+				{ error: "systemctl is-active could not run (ENOENT)" },
+			],
+		);
+	});
+});
+
+describe("whether a repository holds an object", () => {
+	// git 2.56.1's answers to one line on its standard input (`git cat-file --batch-check`): #586.
+	const NAME = `${"9".repeat(40)}^{commit}`;
+	const held = (result: ReturnType<typeof ended>, name = NAME) => objectAnswer(name, result);
+
+	it("is yes when git prints the object, and no when it prints the name asked as missing", () => {
+		assert.equal(held(ended(0, "80643f744ea67f9491ea75684bb79a8d83b897a9 commit 134\n")), true);
+		assert.equal(held(ended(0, `${NAME} missing\n`)), false);
+		assert.equal(held(ended(0, "a:b missing\n"), "a:b"), false);
+	});
+
+	it("could not be told when git failed, or printed neither", () => {
+		assert.deepEqual(held(ended(128)), { error: "git cat-file exited 128" });
+		// A repository it cannot read can end it after a first line.
+		assert.deepEqual(held(ended(128, `${NAME} missing\n`)), { error: "git cat-file exited 128" });
+		assert.deepEqual(held(NOT_STARTED), { error: "git cat-file could not run (ENOENT)" });
+		for (const printed of ["", "another missing\n", "a\nb\n"])
+			assert.deepEqual(held(ended(0, printed)), { error: "git cat-file gave no answer" }, printed);
 	});
 });
 

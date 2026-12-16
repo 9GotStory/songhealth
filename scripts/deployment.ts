@@ -49,17 +49,24 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 import {
+	type Answer,
+	exitAnswer,
 	isMissing,
+	OBJECT_QUESTION,
+	objectAnswer,
 	openError,
 	OUTPUT_LOST,
 	outputFailed,
 	outputLost,
+	printedState,
 	thrownWhere,
+	toolEnding,
 } from "./command-failure.ts";
 import {
 	APP_UNIT,
 	approved,
 	type ArchiveRead,
+	type CheckoutFacts,
 	checksumFailures,
 	deployChanges,
 	type DeploymentState,
@@ -122,15 +129,7 @@ function failure(
 	args: readonly string[],
 	result: SpawnSyncReturns<string | Buffer>,
 ): string | undefined {
-	if (result.status === 0) return undefined;
-	const ended =
-		result.error !== undefined
-			? `could not run (${(result.error as NodeJS.ErrnoException).code ?? "error"})`
-			: result.signal !== null
-				? `was ended by ${result.signal}`
-				: `exited ${result.status}`;
-	const verb = args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-C");
-	return `${file} ${verb ?? ""} ${ended}`;
+	return result.status === 0 ? undefined : toolEnding(file, args, result);
 }
 
 /**
@@ -174,6 +173,11 @@ function step(file: string, args: readonly string[]): string | undefined {
 
 function git(...args: string[]): { stdout: string } | { error: string } {
 	return run("git", ["-C", CHECKOUT, ...args]);
+}
+
+/** What a tool printed, one line each but the empty ones, or how it failed. */
+function linesOf(read: { stdout: string } | { error: string }): string[] | { error: string } {
+	return "error" in read ? read : read.stdout.split("\n").filter((line) => line !== "");
 }
 
 /** The line that names a file or a folder that is there and cannot be read. */
@@ -238,49 +242,60 @@ function installedPin(): string | { error: string } {
 	return typeof unit === "string" ? pinnedOf(unit) : unit;
 }
 
-/** The checkout's uncommitted changes, and whether it holds a commit (none for an empty name). */
-function checkoutFacts(commit: string): { changes: string[]; hasCommit: boolean } {
-	const status = git("status", "--porcelain");
-	const holds =
-		commit !== "" &&
-		"stdout" in
-			run("git", ["-C", CHECKOUT, "cat-file", "-e", `${commit}^{commit}`], {
-				stdio: ["ignore", "pipe", "ignore"],
-			});
+/** Whether the checkout holds a commit. */
+function holdsCommit(commit: string): Answer {
+	const name = `${commit}^{commit}`;
+	const args = ["-C", CHECKOUT, ...OBJECT_QUESTION];
+	return objectAnswer(name, piped("git", args, { input: `${name}\n`, stdio: "pipe" }));
+}
+
+/** The checkout as it is, and what moving it to the target commit changes ("" for no target). */
+function checkoutFacts(target: string): CheckoutFacts {
+	const commit = head();
+	const hasCommit = target === "" ? undefined : holdsCommit(target);
 	return {
-		changes:
-			"error" in status
-				? [`(git status: ${status.error})`]
-				: status.stdout.split("\n").filter((line) => line !== ""),
-		hasCommit: holds,
+		changes: linesOf(git("status", "--porcelain")),
+		commit,
+		hasCommit,
+		diff:
+			typeof commit === "string" && hasCommit === true
+				? linesOf(git("diff", "--name-only", commit, target, "--", "deploy"))
+				: undefined,
 	};
 }
 
-function head(): string | undefined {
+/** The commit the checkout is at, which the update records: never an empty one. */
+function head(): string | { error: string } {
 	const read = git("rev-parse", "HEAD");
-	return "error" in read ? undefined : read.stdout.trim();
+	if ("error" in read) return read;
+	const commit = read.stdout.trim();
+	return /^[0-9a-f]{40,64}$/.test(commit) ? commit : { error: "git rev-parse printed no commit" };
 }
 
-/**
- * A user unit's state as `systemctl --user is-active` prints it, whatever its exit, which is not 0
- * for a unit that is not active (systemctl(1)); "unknown" when it printed none.
- */
-function activeState(unit: string): string {
-	const result = spawnSync("systemctl", ["--user", "is-active", unit], {
+/** A user unit's state, or how systemctl failed to say it. */
+function activeState(unit: string): string | { error: string } {
+	const args = ["--user", "is-active", unit];
+	const result = spawnSync("systemctl", args, {
 		encoding: "utf8",
 		env: ENV,
 		stdio: ["ignore", "pipe", "ignore"],
 	});
-	return String(result.stdout ?? "").trim() || "unknown";
+	return printedState("systemctl", args, result);
 }
 
 /**
- * Whether the nightly Recovery Set runs: its service, or a live process holding its lock. A lock
- * that cannot be read counts as none (Product Owner, #582 comment 7768893469, decision 3).
+ * Whether the nightly Recovery Set runs: its service, or a live process holding its lock, which is
+ * read also when the service's state is not known. A lock that cannot be read counts as none
+ * (Product Owner, #582 comment 7768893469, decision 3).
  */
-function nightRunning(): boolean {
+function nightRunning(): Answer {
 	const active = activeState(NIGHT_SERVICE);
-	if (["active", "activating", "deactivating", "reloading"].includes(active)) return true;
+	if (typeof active !== "string") return lockHeld() || active;
+	return ["active", "activating", "deactivating", "reloading"].includes(active) || lockHeld();
+}
+
+/** Whether a live process holds the night's lock. */
+function lockHeld(): boolean {
 	const pid = Number(readText(NIGHT.lock));
 	if (!Number.isSafeInteger(pid) || pid <= 0) return false;
 	try {
@@ -289,6 +304,21 @@ function nightRunning(): boolean {
 	} catch (error) {
 		return (error as NodeJS.ErrnoException).code === "EPERM";
 	}
+}
+
+/** Whether the host's storage holds an image: `podman image exists` exits 1 for one it lacks. */
+function imageExists(image: string): Answer {
+	const args = ["image", "exists", image];
+	return exitAnswer("podman", args, piped("podman", args), 1);
+}
+
+/** A loaded image's digest, undefined when the storage holds no such image, or why it is unread. */
+function digestOfLoaded(image: string): string | undefined | { error: string } {
+	// `podman image inspect` exits 125 also for an image that is not there.
+	const there = imageExists(image);
+	if (there !== true) return there === false ? undefined : there;
+	const digest = run("podman", ["image", "inspect", image, "--format", "{{.Digest}}"]);
+	return "error" in digest ? digest : digest.stdout.trim();
 }
 
 function readState(): StateRead {
@@ -378,24 +408,28 @@ function imagesBytes(): number | undefined {
 }
 
 /**
- * What the install will do at a commit, or why the checkout's units there could not be read. Read
- * once, so that the refusals and the plan say the same.
+ * What the install will do at the commit the checkout moves to, and the image the application unit
+ * pins there, or why the checkout's units there could not be read; neither for a commit it does not
+ * hold. Read once, so that the refusals and the plan say the same.
  */
-function installAt(commit: string): InstallPlan | { error: string } {
+function unitsAt(
+	commit: string,
+	{ hasCommit }: CheckoutFacts,
+): {
+	install: InstallPlan | { error: string } | undefined;
+	pin: string | { error: string } | undefined;
+} {
+	if (hasCommit !== true) return { install: undefined, pin: undefined };
 	const files = unitFiles(commit);
-	return "error" in files ? files : installPlan(files);
-}
-
-/**
- * The plan's lines for what the deployment changes: the units of the target commit against their
- * installed copies, and the site file between the checkout's two commits.
- */
-function sayChanges(from: string, to: string, install: InstallPlan): void {
-	const diff = git("diff", "--name-only", from, to, "--", "deploy");
-	if ("error" in diff)
-		return say(`what changes at ${to.slice(0, 7)} could not be read (${diff.error})`);
-	for (const line of deployChanges({ diff: diff.stdout.split("\n").filter(Boolean), install }))
-		say(line);
+	if ("error" in files) return { install: files, pin: undefined };
+	const unit = files.find(({ path }) => path === APP_UNIT);
+	return {
+		install: installPlan(files),
+		pin:
+			unit === undefined
+				? { error: `the checkout holds no application unit at ${commit.slice(0, 7)}` }
+				: pinnedOf(unit.source),
+	};
 }
 
 /** Where a unit of the checkout is installed: Quadlet's folder (§4.1) or the user manager's. */
@@ -461,7 +495,8 @@ function commonSteps(input: {
 			const moved = step("git", ["-C", CHECKOUT, "checkout", "--quiet", "--detach", input.commit]);
 			if (moved !== undefined) return moved;
 			const at = head();
-			say(`the checkout is at ${at?.slice(0, 7) ?? "an unreadable commit"}`);
+			if (typeof at !== "string") return `the checkout's commit could not be read (${at.error})`;
+			say(`the checkout is at ${at.slice(0, 7)}`);
 			return at === input.commit ? undefined : `the checkout is not at ${input.commit.slice(0, 7)}`;
 		},
 		install: async () => {
@@ -498,15 +533,16 @@ function commonSteps(input: {
 				"--no-pager",
 				`--since=@${since}`,
 			]);
-			const gate = gateOutcome("error" in journal ? undefined : journal.stdout.split("\n"));
-			input.onStart(gate.migrationsApplied);
-			say(
-				`the startup gate ${gate.passed ? "passed" : "did not pass"}; migrations applied by the start: ${gate.migrationsApplied ?? "not read"}`,
-			);
+			const { passed, migrationsApplied } = gateOutcome(linesOf(journal));
+			input.onStart(migrationsApplied);
+			const outcome =
+				typeof passed === "object"
+					? passed.error
+					: `the startup gate ${passed ? "passed" : "did not pass"}`;
+			say(`${outcome}; migrations applied by the start: ${migrationsApplied ?? "not read"}`);
 			if (started !== undefined) return started;
-			return gate.passed
-				? undefined
-				: "the journal shows no PASS of the startup gate since the start";
+			if (typeof passed === "object") return passed.error;
+			return passed ? undefined : "the journal shows no PASS of the startup gate since the start";
 		},
 		ready: async () => {
 			const ready = run("podman", ["exec", APP_CONTAINER, "node", "scripts/verify-readiness.mjs"]);
@@ -581,19 +617,21 @@ async function approval(
 
 function ending(done: readonly Done[], what: string): number {
 	const status = exitStatus(done);
-	const app = activeState(APP_SERVICE);
-	if (status === 0) say(`done: ${what}; the application is ${app}`);
+	const state = activeState(APP_SERVICE);
+	const app =
+		typeof state === "string"
+			? `the application is ${state}`
+			: `the application's state could not be read (${state.error})`;
+	if (status === 0) say(`done: ${what}; ${app}`);
 	else if (status === 1)
-		say(
-			`stopped before the application was stopped: nothing that runs changed; the application is ${app}`,
-		);
+		say(`stopped before the application was stopped: nothing that runs changed; ${app}`);
 	else if (status === 4)
 		say(
-			`${what}, but the images step failed, as its line above says: an older image that stays is removed by its digest, podman rmi localhost/songhealth-app@sha256:… (production-foundation.md §7.12); the application is ${app}`,
+			`${what}, but the images step failed, as its line above says: an older image that stays is removed by its digest, podman rmi localhost/songhealth-app@sha256:… (production-foundation.md §7.12); ${app}`,
 		);
 	else
 		say(
-			`FAILED after the application was stopped; the application is ${app}. The way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)`,
+			`FAILED after the application was stopped; ${app}. The way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)`,
 		);
 	return status;
 }
@@ -636,46 +674,42 @@ async function update(folder: string): Promise<number> {
 	const commit = record.deploymentConfigCommit ?? "";
 	const checkout = checkoutFacts(commit);
 	const running = installedPin();
-	const targetUnit = checkout.hasCommit ? git("show", `${commit}:${APP_UNIT}`) : undefined;
-	const install = checkout.hasCommit ? installAt(commit) : undefined;
+	const { install, pin } = unitsAt(commit, checkout);
+	const images = listedImages();
 	const refusals = updateRefusals({
 		record,
 		folderFiles: folderFiles ?? [],
 		installedPin: running,
 		install,
 		environment: environmentFile(),
-		targetPin:
-			targetUnit === undefined || install === undefined || "error" in install
-				? undefined
-				: "error" in targetUnit
-					? { error: `the checkout holds no application unit at ${commit.slice(0, 7)}` }
-					: pinnedOf(targetUnit.stdout),
+		targetPin: pin,
 		checkout,
 		nightRunning: nightRunning(),
 		appState: activeState(APP_SERVICE),
+		images,
 		now: began,
 		state: readState(),
 	});
+	const { commit: before, diff } = checkout;
 	if (
 		refusals.length > 0 ||
 		typeof running !== "string" ||
+		typeof before !== "string" ||
+		diff === undefined ||
+		"error" in diff ||
 		install === undefined ||
-		"error" in install
+		"error" in install ||
+		"error" in images
 	) {
 		for (const refusal of refusals) say(`REFUSED: ${refusal}`);
 		return 1;
 	}
-	const before = head() ?? "";
 	const target = pinnedImage(record);
-	const images = listedImages();
 	say(`update from ${running}, the checkout at ${before.slice(0, 7)},`);
 	say(`        to ${target}, the checkout at ${commit.slice(0, 7)}`);
-	sayChanges(before, commit, install);
-	if ("error" in images)
-		say(`the images to remove after the update could not be listed (${images.error})`);
-	else
-		for (const ref of imagePlan(images, [target, running]).remove)
-			say(`after the update the image ${ref} is removed by its digest`);
+	for (const line of deployChanges({ diff, install })) say(line);
+	for (const ref of imagePlan(images, [target, running]).remove)
+		say(`after the update the image ${ref} is removed by its digest`);
 	say(
 		"the application stops twice, for the night's run by hand and from the update's stop until its start ends; the site shows the proxy's notice meanwhile",
 	);
@@ -703,8 +737,7 @@ async function update(folder: string): Promise<number> {
 		load: async () => {
 			const loaded = run("podman", ["load", "--quiet", "--input", archive]);
 			if ("error" in loaded) return loaded.error;
-			const digest = run("podman", ["image", "inspect", record.image, "--format", "{{.Digest}}"]);
-			const failures = digestFailures(record, "error" in digest ? undefined : digest.stdout.trim());
+			const failures = digestFailures(record, digestOfLoaded(record.image));
 			if (failures.length === 0) say(`${record.image} reads ${record.digest}, the record's digest`);
 			else
 				say(
@@ -795,8 +828,7 @@ async function rollback(restore: boolean): Promise<number> {
 	const previous = recorded?.previous ?? undefined;
 	const set = recorded?.preUpdateSet ?? undefined;
 	const checkout = checkoutFacts(previous?.checkout ?? "");
-	const install =
-		previous !== undefined && checkout.hasCommit ? installAt(previous.checkout) : undefined;
+	const { install } = unitsAt(previous?.checkout ?? "", checkout);
 	const refusals = rollbackRefusals({
 		state,
 		restore,
@@ -804,18 +836,19 @@ async function rollback(restore: boolean): Promise<number> {
 		install,
 		environment: environmentFile(),
 		previousImagePresent:
-			previous !== undefined &&
-			"stdout" in
-				run("podman", ["image", "exists", `localhost/songhealth-app@${digestOf(previous.image)}`]),
+			previous !== undefined && imageExists(`localhost/songhealth-app@${digestOf(previous.image)}`),
 		checkout,
 		nightRunning: nightRunning(),
 		now: began,
 		set: set === undefined ? { files: undefined, serves: undefined } : setToRestore(set),
 	});
+	const { diff } = checkout;
 	if (
 		refusals.length > 0 ||
 		recorded === undefined ||
 		previous === undefined ||
+		diff === undefined ||
+		"error" in diff ||
 		install === undefined ||
 		"error" in install
 	) {
@@ -828,7 +861,7 @@ async function rollback(restore: boolean): Promise<number> {
 		say(
 			`with the Recovery Set ${join(NIGHT.finished, set)} restored: what was written after it was taken is lost`,
 		);
-	sayChanges(head() ?? "", previous.checkout, install);
+	for (const line of deployChanges({ diff, install })) say(line);
 	say(
 		"the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile",
 	);

@@ -95,6 +95,27 @@ describe("what the cut refuses", () => {
 		]);
 	});
 
+	it("refuses a version whose record, tag or image could not be told, each alone, and never as one that is there", () => {
+		assert.deepEqual(
+			cutRefusals({
+				...CLEAN,
+				recordExists: { error: "/releases/1.0.0-rc.1 cannot be read (EACCES)" },
+			}),
+			[
+				"whether 1.0.0-rc.1 already has a record could not be told (/releases/1.0.0-rc.1 cannot be read (EACCES))",
+			],
+		);
+		assert.deepEqual(cutRefusals({ ...CLEAN, tagExists: { error: "git show-ref exited 1" } }), [
+			"whether 1.0.0-rc.1 already has a tag could not be told (git show-ref exited 1)",
+		]);
+		assert.deepEqual(
+			cutRefusals({ ...CLEAN, imageExists: { error: "podman image exists exited 125" } }),
+			[
+				"whether 1.0.0-rc.1 already has an image, localhost/songhealth-app:1.0.0-rc.1, could not be told (podman image exists exited 125)",
+			],
+		);
+	});
+
 	it("refuses a version that is not SemVer, a leading v or a build part among them", () => {
 		for (const version of ["1.0", "v1.0.0", "1.0.0+build.1", "01.0.0", "1.0.0-", "1.0.0-rc..1"]) {
 			assert.deepEqual(cutRefusals({ ...CLEAN, version }), [
@@ -112,6 +133,12 @@ describe("what the cut refuses", () => {
 		assert.deepEqual(cutRefusals({ ...real, onMain: false }), [
 			"1.0.0 is a Release, and the commit is not on origin/main",
 		]);
+		const onMain = { error: "git merge-base exited 128" };
+		assert.deepEqual(cutRefusals({ ...real, onMain }), [
+			"1.0.0 is a Release, and whether the commit is on origin/main could not be told (git merge-base exited 128)",
+		]);
+		// A release candidate is cut from any branch, so the question is not its.
+		assert.deepEqual(cutRefusals({ ...CLEAN, onMain }), []);
 	});
 });
 
@@ -301,6 +328,12 @@ describe("the pin", () => {
 		assert.deepEqual(pinFailures(record, { ...AT_PIN, descends: false }), [
 			`${PIN.slice(0, 7)} does not descend from the build commit ${BUILD.slice(0, 7)}`,
 		]);
+		assert.deepEqual(
+			pinFailures(record, { ...AT_PIN, descends: { error: "git merge-base exited 128" } }),
+			[
+				`whether ${PIN.slice(0, 7)} descends from the build commit ${BUILD.slice(0, 7)} could not be told (git merge-base exited 128)`,
+			],
+		);
 		assert.deepEqual(pinFailures(record, { ...AT_PIN, merged: false }), [
 			`${PIN.slice(0, 7)} is on neither origin/main nor an integration branch: the pin is recorded once its review has merged it`,
 		]);
@@ -383,6 +416,16 @@ describe("the workstation's image storage", () => {
 			storageFailures({ before: [OTHER], after: [OTHER], feature001Present: false }),
 			[
 				"the Feature 001 image localhost/songhealth-app:0.0.1@sha256:4cfccf41… is not in the workstation's storage",
+			],
+		);
+		assert.deepEqual(
+			storageFailures({
+				before: [OTHER],
+				after: [OTHER],
+				feature001Present: { error: "podman image exists exited 125" },
+			}),
+			[
+				"whether the Feature 001 image localhost/songhealth-app:0.0.1@sha256:4cfccf41… is in the workstation's storage could not be told (podman image exists exited 125)",
 			],
 		);
 	});

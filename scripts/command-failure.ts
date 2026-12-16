@@ -1,10 +1,11 @@
 // What the commands run on a host share about failing (CODING_STANDARDS "Exposure"; #448, #566):
 // what they print of a failed tool and of an error they did not expect, the owner-only file that
-// keeps the tool's own text, and what becomes of them when their own output cannot be written. It
-// imports no planning module, so a command copied to a host without a checkout takes this one file
-// along (docs/operations/administrator-recovery.md "Steps").
+// keeps the tool's own text, what a tool's answer to a question is and when it gave none (#586),
+// and what becomes of them when their own output cannot be written. It imports no planning module,
+// so a command copied to a host without a checkout takes this one file along
+// (docs/operations/administrator-recovery.md "Steps").
 
-import { spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
 import { closeSync, fstatSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -144,18 +145,22 @@ export function keepErrors(command: string, tool: string, stderr: Uint8Array): K
 
 /**
  * Runs a tool for the named command and gives its output, or what to print of its failure. `tool`
- * is the one the program runs, such as psql under podman.
+ * is the one the program runs, such as psql under podman. `no` is the exit by which the tool's
+ * documentation says no to what it was asked, such as grep's 1 for no line: it is an answer, told
+ * apart from a yes, and not a failure.
  */
 export function runTool(
 	command: string,
 	program: string,
 	args: readonly string[],
-	options: SpawnSyncOptions & { tool: string; doing: string },
-): { output: string } | { failure: string } {
-	const { tool, doing, ...spawn } = options;
+	options: SpawnSyncOptions & { tool: string; doing: string; no?: number },
+): { output: string; no?: true } | { failure: string } {
+	const { tool, doing, no, ...spawn } = options;
 	const result = spawnSync(program, args, { maxBuffer: 1 << 28, ...spawn });
 	const { status, signal } = result;
-	if (result.error === undefined && status === 0) return { output: String(result.stdout ?? "") };
+	const output = String(result.stdout ?? "");
+	if (result.error === undefined && status === 0) return { output };
+	if (result.error === undefined && no !== undefined && status === no) return { output, no: true };
 	// Both are null when the program never started (spawnSync of a missing file, Node 26.13.0).
 	const started = status !== null || signal !== null;
 	const error = result.error === undefined ? undefined : errorName(result.error);
@@ -167,6 +172,83 @@ export function runTool(
 			started ? keepErrors(command, tool, Buffer.from(result.stderr ?? "")) : undefined,
 		),
 	};
+}
+
+/** What a tool's answer is read from. */
+type ToolResult = Pick<SpawnSyncReturns<unknown>, "status" | "signal" | "error" | "stdout">;
+
+/** A tool's yes or no, or the line that names a tool that could not answer, and how it ended. */
+export type Answer = boolean | { error: string };
+
+/** What a tool was asked, in a few words: `git rev-parse`, `podman image exists`. */
+function asked(file: string, args: readonly string[]): string {
+	const words = args.filter((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-C");
+	// podman's `image` and `system` name what they are asked by their second word.
+	const named = words[0] === "image" || words[0] === "system" ? 2 : 1;
+	return [file, ...words.slice(0, named)].join(" ");
+}
+
+function started(result: ToolResult): boolean {
+	return result.status !== null || result.signal !== null;
+}
+
+function ending(result: ToolResult): string {
+	if (result.status !== null) return `exited ${result.status}`;
+	if (result.signal !== null) return `was ended by ${result.signal}`;
+	return `could not run (${(result.error as NodeJS.ErrnoException | undefined)?.code ?? "error"})`;
+}
+
+/**
+ * The tool, what it was asked, and how it ended: its exit, its signal, or that it did not start.
+ */
+export function toolEnding(file: string, args: readonly string[], result: ToolResult): string {
+	return `${asked(file, args)} ${ending(result)}`;
+}
+
+/**
+ * The answer of a tool that gives it by its exit: yes by 0, no by the one exit its documentation
+ * gives that meaning (CODING_STANDARDS "Exposure"). Any other end is a tool that could not answer.
+ */
+export function exitAnswer(
+	file: string,
+	args: readonly string[],
+	result: ToolResult,
+	no: number,
+): Answer {
+	if (result.status === 0) return true;
+	return result.status === no ? false : { error: toolEnding(file, args, result) };
+}
+
+/**
+ * A unit's state as `systemctl --user is-active` prints it, whatever its exit, which is not 0 for a
+ * unit that is not active (systemctl(1)). When it printed none it could not tell.
+ */
+export function printedState(
+	file: string,
+	args: readonly string[],
+	result: ToolResult,
+): string | { error: string } {
+	const state = String(result.stdout ?? "").trim();
+	if (state !== "") return state;
+	if (!started(result)) return { error: toolEnding(file, args, result) };
+	return { error: `${asked(file, args)} printed no state and ${ending(result)}` };
+}
+
+/** What asks git whether the repository holds an object, its name on the standard input. */
+export const OBJECT_QUESTION = ["cat-file", "--batch-check"] as const;
+
+/**
+ * Whether the repository holds the object `name`, from `OBJECT_QUESTION`'s end: with exit 0 git
+ * prints the object, or the name and `missing` (git-cat-file(1) "BATCH OUTPUT"). `cat-file -e`
+ * exits 128 both for an object that is not there and for a repository it cannot read (git 2.56.1,
+ * #586's triage), so it cannot tell the two apart.
+ */
+export function objectAnswer(name: string, result: ToolResult): Answer {
+	if (result.status !== 0) return { error: toolEnding("git", OBJECT_QUESTION, result) };
+	const printed = String(result.stdout ?? "");
+	if (printed === `${name} missing\n`) return false;
+	if (/^[0-9a-f]{40,64} [a-z]+ \d+\n$/.test(printed)) return true;
+	return { error: `${asked("git", OBJECT_QUESTION)} gave no answer` };
 }
 
 /**

@@ -28,7 +28,6 @@
 // folder songhealth-admin-recovery-* under the temporary directory, until the system clears that
 // (#566).
 
-import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
 	accessSync,
@@ -77,11 +76,20 @@ function say(line: string): void {
 	process.stdout.write(`admin-recovery: ${line}\n`);
 }
 
-/** Runs podman for the tool inside the db container, and refuses when that fails. */
-function podman(args: readonly string[], tool: string, doing: string, input?: string): string {
-	const ran = runTool("admin-recovery", "podman", args, { env: ENV, tool, doing, input });
+/** Runs a tool, and refuses when it fails; `no` is an exit that is its answer (runTool). */
+function run(
+	program: string,
+	args: readonly string[],
+	options: { tool: string; doing: string; input?: string; no?: number },
+): string {
+	const ran = runTool("admin-recovery", program, args, { env: ENV, ...options });
 	if ("failure" in ran) throw new Refusal(ran.failure);
 	return ran.output;
+}
+
+/** Runs podman for the tool inside the db container, and refuses when that fails. */
+function podman(args: readonly string[], tool: string, doing: string, input?: string): string {
+	return run("podman", args, { tool, doing, input });
 }
 
 /** Whether the path is a folder this account can make a file in. */
@@ -176,8 +184,11 @@ async function main(): Promise<void> {
 	if ("error" in db) throw new Refusal(db.error);
 	// grep prints the site URL's line alone: the file's password never reaches this process.
 	const siteUrl = parseSiteUrl(
-		spawnSync("grep", ["-E", "^EMDASH_SITE_URL=", APP_ENV], { encoding: "utf8", env: ENV })
-			.stdout ?? "",
+		run("grep", ["-E", "^EMDASH_SITE_URL=", APP_ENV], {
+			tool: "grep",
+			doing: "reading the site URL's line",
+			no: 1,
+		}),
 	);
 	if (typeof siteUrl !== "string") throw new Refusal(siteUrl.error);
 

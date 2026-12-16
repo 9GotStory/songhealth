@@ -3,6 +3,7 @@
 // which images stay, and what the deployment records. No runtime import, so
 // tests/node/deployment.test.ts loads it with plain node.
 
+import type { Answer } from "../command-failure.ts";
 import { paths as nightPaths } from "../nightly-recovery-set/plan.ts";
 import { DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE } from "../recovery-set/plan.ts";
 import { archiveName, pinnedImage, recordFailures, type ReleaseRecord } from "../release/plan.ts";
@@ -114,23 +115,50 @@ function changedPath(line: string): string {
 	return arrow >= 0 ? path.slice(arrow + 4) : path;
 }
 
-/** What the checkout the units run from reads, by git. */
-interface CheckoutFacts {
+/** What the checkout the units run from reads, by git, or how git failed at each (#586). */
+export interface CheckoutFacts {
 	/** `git status --porcelain`, one line each. */
-	changes: string[];
-	/** Whether it holds the commit the deployment moves it to. */
-	hasCommit: boolean;
+	changes: string[] | { error: string };
+	/** The commit it is at, which a rollback of this update goes back to. */
+	commit: string | { error: string };
+	/**
+	 * Whether it holds the commit the deployment moves it to; undefined when there is no such commit
+	 * to ask for, which its own refusal names.
+	 */
+	hasCommit: Answer | undefined;
+	/**
+	 * The paths under `deploy/` that differ between the two commits (`git diff --name-only`), for the
+	 * plan; undefined while one of the two is not known, which its own refusal names.
+	 */
+	diff: string[] | { error: string } | undefined;
 }
 
-function checkoutRefusals(checkout: CheckoutFacts, commit: string): string[] {
+/**
+ * The refusals for the checkout: each read that failed is named by the git command, before the
+ * application is stopped (Product Owner, #586 "Decisions", 2), never as that command's no.
+ */
+function checkoutRefusals(checkout: CheckoutFacts, target: string): string[] {
+	const { changes, commit, hasCommit, diff } = checkout;
 	const refusals: string[] = [];
-	if (checkout.changes.length > 0)
+	if ("error" in changes)
+		refusals.push(`the changes in the checkout ${CHECKOUT} could not be read (${changes.error})`);
+	else if (changes.length > 0)
 		refusals.push(
-			`the checkout ${CHECKOUT} has uncommitted changes: ${checkout.changes.map(changedPath).join(", ")}`,
+			`the checkout ${CHECKOUT} has uncommitted changes: ${changes.map(changedPath).join(", ")}`,
 		);
-	if (!checkout.hasCommit)
+	if (typeof commit !== "string")
+		refusals.push(`the checkout ${CHECKOUT}'s own commit could not be read (${commit.error})`);
+	if (hasCommit === false)
 		refusals.push(
-			`the checkout ${CHECKOUT} does not hold ${commit.slice(0, 7)}: fetch the bundle into it first (production-foundation.md §7.9 "Installing it", step 1)`,
+			`the checkout ${CHECKOUT} does not hold ${target.slice(0, 7)}: fetch the bundle into it first (production-foundation.md §7.9 "Installing it", step 1)`,
+		);
+	else if (typeof hasCommit === "object")
+		refusals.push(
+			`whether the checkout ${CHECKOUT} holds ${target.slice(0, 7)} could not be told (${hasCommit.error})`,
+		);
+	if (diff !== undefined && "error" in diff)
+		refusals.push(
+			`what changes in the checkout ${CHECKOUT} between ${String(commit).slice(0, 7)} and ${target.slice(0, 7)} could not be read (${diff.error})`,
 		);
 	return refusals;
 }
@@ -141,17 +169,19 @@ const NIGHT_MARGIN_MINUTES = 30;
 
 /**
  * Why an update or a rollback may not begin because of the nightly Recovery Set, or nothing:
- * neither overlaps the night's run (#460's note on #463), so each refuses while the run runs and in
- * the half hour before 03:00 Asia/Bangkok, before the approval and again after it; from 03:00 the
- * run's own state decides.
+ * neither overlaps the night's run (#460's note on #463), so each refuses while the run runs, while
+ * that could not be read (#586), and in the half hour before 03:00 Asia/Bangkok, before the
+ * approval and again after it; from 03:00 the run's own state decides.
  */
 export function nightRefusal(
 	now: Date,
-	nightRunning: boolean,
+	nightRunning: Answer,
 	action: "update" | "rollback",
 ): string | undefined {
 	const never = `${action === "update" ? "an update" : "a rollback"} never overlaps it`;
-	if (nightRunning) return `the nightly Recovery Set is running: ${never}`;
+	if (nightRunning === true) return `the nightly Recovery Set is running: ${never}`;
+	if (typeof nightRunning === "object")
+		return `whether the nightly Recovery Set runs could not be read (${nightRunning.error}): ${never}`;
 	const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
 	if (minute >= NIGHT_UTC_MINUTE - NIGHT_MARGIN_MINUTES && minute < NIGHT_UTC_MINUTE)
 		return `the nightly Recovery Set starts at 03:00 Asia/Bangkok, less than 30 minutes away: ${never}`;
@@ -186,9 +216,11 @@ export interface UpdateFacts extends NeededReads {
 	targetPin: string | { error: string } | undefined;
 	checkout: CheckoutFacts;
 	/** Whether the nightly Recovery Set's service runs, or another run holds its lock. */
-	nightRunning: boolean;
-	/** The application unit's state, as `systemctl --user is-active` prints it, or "unknown". */
-	appState: string;
+	nightRunning: Answer;
+	/** The application unit's state, as `systemctl --user is-active` prints it. */
+	appState: string | { error: string };
+	/** The application images on the host, of which the plan names those the update removes. */
+	images: readonly ListedImage[] | { error: string };
 	now: Date;
 	/** The deployment's record: "none" before its first update on this host. */
 	state: StateRead;
@@ -249,9 +281,17 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	if (night !== undefined) refusals.push(night);
 	// Refused before asking, as the set step would fail after the checksum and the load (Product
 	// Owner, #463 comment 7254662611).
-	if (facts.appState !== "active")
+	if (typeof facts.appState !== "string")
+		refusals.push(
+			`whether the application runs could not be read (${facts.appState.error}): an update first takes a Recovery Set, which the night's run takes of a running application only (production-foundation.md §7.9)`,
+		);
+	else if (facts.appState !== "active")
 		refusals.push(
 			`the application is not running (${facts.appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9); start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`,
+		);
+	if ("error" in facts.images)
+		refusals.push(
+			`the images to remove after the update could not be listed (${facts.images.error})`,
 		);
 	const { state } = facts;
 	if (typeof state === "object" && "error" in state) refusals.push(stateError(state));
@@ -302,9 +342,17 @@ export function checksumFailures(input: {
 	return failures;
 }
 
-/** Why the image the archive loaded is not the record's: its digest, read after `podman load`. */
-export function digestFailures(record: ReleaseRecord, loaded: string | undefined): string[] {
+/**
+ * Why the image the archive loaded is not the record's: its digest, read after `podman load`,
+ * undefined when there is no such image, or how podman failed to read it.
+ */
+export function digestFailures(
+	record: ReleaseRecord,
+	loaded: string | undefined | { error: string },
+): string[] {
 	if (loaded === undefined) return [`the archive loaded no ${record.image}`];
+	if (typeof loaded === "object")
+		return [`the loaded image ${record.image} could not be read (${loaded.error})`];
 	return loaded === record.digest
 		? []
 		: [`loaded, ${record.image} reads ${loaded}, not the record's ${record.digest}`];
@@ -329,6 +377,13 @@ export type SetRead =
 /** Whether a folder's names are a set's three files, no more and no fewer. */
 function isWholeSet(files: readonly string[] | undefined): boolean {
 	return files !== undefined && [...files].sort().join("/") === SET_FILES.join("/");
+}
+
+/** What a night's result says of the application at its end: null when that could not be read. */
+function applicationRuns(appRunning: unknown): string {
+	if (appRunning === true) return "the application runs";
+	if (appRunning === false) return "the application is not running";
+	return "the application's state could not be read";
 }
 
 /**
@@ -371,10 +426,8 @@ export function preUpdateSet(input: {
 			night.result === "refused"
 				? "was refused"
 				: `failed at ${typeof night.failedStep === "string" ? night.failedStep : "an unnamed step"}`;
-		const runs =
-			night.appRunning === true ? "the application runs" : "the application is not running";
 		return missing(
-			`the night's run by hand ${how} (${String(night.reason ?? "no reason given")}); ${runs}`,
+			`the night's run by hand ${how} (${String(night.reason ?? "no reason given")}); ${applicationRuns(night.appRunning)}`,
 		);
 	}
 	if (time.getTime() < input.began.getTime())
@@ -501,13 +554,18 @@ const S3_STATE =
  * migrations a start that then failed leaves applied. A start that never reached S3
  * applied none, since the apply is S4. An unreadable journal, or one that shows the gate past S3
  * (an S4 line or its PASS) without S3's line, leaves the count unknown, which refuses the
- * image-only rollback too (Product Owner, #463 comment 7253262881).
+ * image-only rollback too (Product Owner, #463 comment 7253262881). Whether the gate passed is not
+ * known either when the journal could not be read (#586).
  */
-export function gateOutcome(lines: readonly string[] | undefined): {
-	passed: boolean;
+export function gateOutcome(lines: readonly string[] | { error: string }): {
+	passed: Answer;
 	migrationsApplied: number | null;
 } {
-	if (lines === undefined) return { passed: false, migrationsApplied: null };
+	if ("error" in lines)
+		return {
+			passed: { error: `the startup gate's lines could not be read (${lines.error})` },
+			migrationsApplied: null,
+		};
 	const counts = lines.flatMap((line) => S3_STATE.exec(line)?.[1] ?? []).map(Number);
 	const passed = lines.includes(GATE_PASS);
 	const pastS3 = passed || lines.some((line) => line.startsWith("t013: [S4]"));
@@ -684,10 +742,10 @@ export interface RollbackFacts extends NeededReads {
 	/** Whether the update's set is restored as well (`--restore`). */
 	restore: boolean;
 	/** Whether the previous Release's image is in the host's storage, by its digest. */
-	previousImagePresent: boolean;
+	previousImagePresent: Answer;
 	/** The checkout, and whether it holds the previous Release's commit. */
 	checkout: CheckoutFacts;
-	nightRunning: boolean;
+	nightRunning: Answer;
 	now: Date;
 	/** The update's set. */
 	set: SetRead;
@@ -714,9 +772,18 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 			`the unit pins ${pin}, neither ${current.version}'s nor ${previous.version}'s image the deployment records: it was changed by hand`,
 		);
 	refusals.push(...unreadRefusals(facts, previous.checkout));
-	if (!facts.previousImagePresent)
+	if (typeof facts.previousImagePresent === "object")
+		refusals.push(
+			`whether the previous image ${previous.image} is in the host's storage could not be told (${facts.previousImagePresent.error})`,
+		);
+	else if (!facts.previousImagePresent)
 		refusals.push(
 			`the previous image ${previous.image} is not in the host's storage: load its Release's archive first (production-foundation.md §4.7 step 3)`,
+		);
+	// An update before #586 could record none, when git could not read the checkout's commit.
+	if (previous.checkout === "")
+		refusals.push(
+			`the deployment's record ${STATE_FILE} names no commit to go back to for ${previous.version}`,
 		);
 	refusals.push(...checkoutRefusals(facts.checkout, previous.checkout));
 	const night = nightRefusal(facts.now, facts.nightRunning, "rollback");

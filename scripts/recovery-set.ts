@@ -124,19 +124,27 @@ function say(line: string): void {
 	process.stdout.write(`recovery-set: ${line}\n`);
 }
 
+/** What runs a tool: the tool the command runs, what it is doing, and the kind a failure throws. */
+type RunOptions = SpawnSyncOptions & { tool: string; doing: string; fail?: typeof Refusal };
+
 /**
  * Runs a command and returns its output. A failure throws the given kind, naming the tool the
  * command runs, what it was doing and the file that keeps its standard error.
  */
-function run(
+function run(command: string, args: readonly string[], options: RunOptions): string {
+	return ask(command, args, options).output;
+}
+
+/** As `run`, for a question: `yes` is false on `no`, the exit by which the tool says so. */
+function ask(
 	command: string,
 	args: readonly string[],
-	options: SpawnSyncOptions & { tool: string; doing: string; fail?: typeof Refusal },
-): string {
+	options: RunOptions & { no?: number },
+): { yes: boolean; output: string } {
 	const { fail = Refusal, ...rest } = options;
 	const ran = runTool("recovery-set", command, args, { env: ENV, ...rest });
 	if ("failure" in ran) throw new fail(ran.failure);
-	return ran.output;
+	return { yes: ran.no !== true, output: ran.output };
 }
 
 function sha256(): { update(data: Uint8Array): void; digest(): string } {
@@ -212,11 +220,16 @@ function storeFiles(runtime: Runtime, root: string, fail: typeof Refusal): Media
 	return listed.files;
 }
 
+/**
+ * Whether the store holds its marker. `test` exits 1 for no and 2 for an error of its own, and
+ * `podman unshare` 125 to 127 when it could not run it (podman-unshare(1), Podman 6.2.1).
+ */
 function hasMarker(runtime: Runtime, root: string): boolean {
-	return (
-		spawnSync("podman", ["unshare", "test", "-f", join(root, runtime.mediaMarker)], { env: ENV })
-			.status === 0
-	);
+	return ask("podman", ["unshare", "test", "-f", join(root, runtime.mediaMarker)], {
+		tool: "test",
+		doing: `looking for ${runtime.mediaMarker} in the volume ${runtime.mediaVolume} under podman unshare`,
+		no: 1,
+	}).yes;
 }
 
 // ----------------------------------------------------------------------------- the database
@@ -246,11 +259,17 @@ function names(runtime: Runtime): Names {
 	if (runtime.appRole.kind === "fixed") return { ...env, app: runtime.appRole.name };
 	// grep prints the PGUSER line alone: PGPASSWORD never reaches this process.
 	const file = join(HOME, runtime.appRole.path);
-	// grep's failure reads as no line: a file that is not there is refused so, below.
 	const unopened = openError(file);
 	if (unopened !== undefined && !isMissing(unopened)) throw unreadable(file, unopened);
+	// A file that is not there is refused as one without the line.
 	const lines =
-		spawnSync("grep", ["-E", "^PGUSER=", file], { encoding: "utf8", env: ENV }).stdout ?? "";
+		unopened === undefined
+			? ask("grep", ["-E", "^PGUSER=", file], {
+					tool: "grep",
+					doing: "reading the PGUSER line",
+					no: 1,
+				}).output
+			: "";
 	const app = parseAppRole(lines, runtime.appRole.path);
 	if (typeof app !== "string") throw new Refusal(app.error);
 	return { ...env, app };
@@ -397,18 +416,20 @@ function requireStopped(runtime: Runtime): void {
 }
 
 function requireDatabase(runtime: Runtime): void {
-	const inspect = spawnSync(
-		"podman",
-		["container", "inspect", "--format", "{{.State.Running}}", runtime.dbContainer],
-		{
-			encoding: "utf8",
-			env: ENV,
-		},
-	);
-	const refusal = databaseRefusal(
-		runtime,
-		inspect.status === 0 ? (inspect.stdout ?? "").trim() : "",
-	);
+	// `podman container inspect` exits 125 also for a container that is not there.
+	const there = ask("podman", ["container", "exists", runtime.dbContainer], {
+		tool: "podman",
+		doing: `asking whether the container ${runtime.dbContainer} exists`,
+		no: 1,
+	}).yes;
+	const running = there
+		? run(
+				"podman",
+				["container", "inspect", "--format", "{{.State.Running}}", runtime.dbContainer],
+				{ tool: "podman", doing: `inspecting the container ${runtime.dbContainer}` },
+			).trim()
+		: "";
+	const refusal = databaseRefusal(runtime, running);
 	if (refusal !== undefined) throw new Refusal(refusal);
 }
 

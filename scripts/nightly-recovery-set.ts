@@ -59,7 +59,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { errorName, outputLost, thrownWhere } from "./command-failure.ts";
+import { errorName, outputLost, printedState, thrownWhere } from "./command-failure.ts";
 import {
 	alertMessage,
 	APP_SERVICE,
@@ -138,12 +138,17 @@ function application(verb: "stop" | "start", what: string): string | undefined {
 	return failure(what, result);
 }
 
-function appState(): string {
-	const result = spawnSync("systemctl", ["--user", "is-active", APP_SERVICE], {
-		encoding: "utf8",
-		env: ENV,
-	});
-	return (result.stdout ?? "").trim();
+/** The application's state, or how systemctl failed to say it, which the journal gets too. */
+function appState(): string | { error: string } {
+	const args = ["--user", "is-active", APP_SERVICE];
+	const state = printedState("systemctl", args, spawnSync("systemctl", args, { env: ENV }));
+	if (typeof state !== "string") say(`the application's state could not be read (${state.error})`);
+	return state;
+}
+
+/** Whether the application runs, as the night's result records it: null when that is not known. */
+function runs(state: ReturnType<typeof appState>): boolean | null {
+	return typeof state === "string" ? state === "active" : null;
 }
 
 /** Takes the run's lock, or says why it could not. A lock whose process has gone is taken over. */
@@ -346,7 +351,7 @@ function main(argv: readonly string[]): number {
 				startedAt,
 				set,
 				done: [],
-				appRunning: state === "active",
+				appRunning: runs(state),
 				reason: refusal,
 			});
 		}
@@ -423,7 +428,7 @@ function main(argv: readonly string[]): number {
 			startedAt,
 			set,
 			done,
-			appRunning: appState() === "active",
+			appRunning: runs(appState()),
 			...(reason === undefined ? {} : { reason }),
 			...(stoppedAt === undefined ? {} : { stoppedAt }),
 			...(startedAgainAt === undefined ? {} : { startedAgainAt }),

@@ -10,7 +10,9 @@ import { describe, it } from "node:test";
 const SCRIPTS = new URL("../../scripts/", import.meta.url);
 
 /** Commands that need no `outputLost`, each with why its exit status holds without it. */
-const EXITS_FIRST: Record<string, string> = {
+const NOT_HEARD: Record<string, string> = {
+	"release.ts":
+		"runs on the workstation, where Node's exit 1 on a lost output is its own refused or failed (#586)",
 	"validation-content.ts": "exits right after its last write, before the failed one is told (#571)",
 };
 
@@ -21,6 +23,7 @@ const ALERT = "the alert command keeps the caller's output (#575 comment 7760871
 const HOLDS_OUTPUT: Record<string, string[]> = {
 	"deployment.ts": [RESTORE],
 	"nightly-recovery-set.ts": [RESTORE, ALERT],
+	"release.ts": ["the image check writes its progress to the person's own terminal (#455)"],
 	"watch.ts": [ALERT],
 };
 
@@ -32,14 +35,14 @@ const commands = readdirSync(SCRIPTS)
 describe("a host command whose own output is lost", () => {
 	it("reads the commands that use command-failure.ts", () => {
 		const names = commands.map(({ name }) => name);
-		for (const listed of [...Object.keys(EXITS_FIRST), ...Object.keys(HOLDS_OUTPUT)])
+		for (const listed of [...Object.keys(NOT_HEARD), ...Object.keys(HOLDS_OUTPUT)])
 			assert.ok(names.includes(listed), `${listed} is listed here and is no such command`);
 	});
 
 	for (const { name, source } of commands) {
 		it(`${name} hears it on both streams, or is listed`, () => {
 			const hears = source.includes("outputLost([process.stdout, process.stderr])");
-			assert.notEqual(hears, name in EXITS_FIRST, `${name}: outputLost, or a reason here`);
+			assert.notEqual(hears, name in NOT_HEARD, `${name}: outputLost, or a reason here`);
 		});
 
 		it(`${name} pipes each tool, but for those listed`, () => {
