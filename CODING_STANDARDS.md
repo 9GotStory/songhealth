@@ -406,10 +406,13 @@ and the command writes what it printed, unless the tool hears a lost output itse
 command is the exception: the nightly run and the watch leave it their output (Product Owner,
 #575 comment 7760871834, decision 4).
 
+`tests/node/lost-output.test.ts` holds each command that uses `scripts/command-failure.ts` to both:
+it hears a lost output, and it pipes its tools but for those the test lists with a reason. Review
+reads a reason the change adds there, and whether a new host command belongs under this section.
+
 A change that brings one command under this section reads its siblings too: review runs
-`git grep -n -e '\.stderr' -e 'error\.message' -e 'inherit' -- 'scripts/*.ts'` and
-`git grep -L -e outputLost -- $(git grep -l -e command-failure.ts -- 'scripts/*.ts')`, and each hit
-in a command whose output this section covers is fixed or named in an issue. #448 fixed the Recovery Set command, and
+`git grep -n -e '\.stderr' -e 'error\.message' -- 'scripts/*.ts'`, and each hit in a command whose
+output this section covers is fixed or named in an issue. #448 fixed the Recovery Set command, and
 two reviews of it did not see that `scripts/admin-recovery.ts` printed `psql`'s standard error
 whole. The grep misses an error nobody catches: for each such command, review names where a throw
 or a stream's `error` event ends that no handler of the command's takes, and checks that exit 1,
