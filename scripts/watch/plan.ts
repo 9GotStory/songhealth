@@ -326,6 +326,14 @@ export function nightDue(now: Date): Date {
 	return due;
 }
 
+/**
+ * What the watch found where a JSON file should be: the value it holds, or that it is not there,
+ * cannot be read, or is not JSON. Each failing cause has a finding code of its own, so a change
+ * from one to another is announced. None of them is "unreadable", the code they shared before #582:
+ * a failure announced under it is announced once more, with its true cause.
+ */
+export type FileRead = { value: unknown } | { error: "missing" | "unreadable" | "not JSON" };
+
 /** The night's result as #460 writes it, with `alerted` (#462): or why it is not one. */
 interface NightRead {
 	time: string;
@@ -353,11 +361,12 @@ function asNight(read: unknown): NightRead | undefined {
  * failure, which its own message already reported when the host's command accepted it (`alerted`):
  * the watch then sends nothing more for it, and alerts only when that message was refused or never
  * sent (Product Owner, #462 comment 7221708960, item 2). A night with no result once it is due is
- * missing, unless the watch was not yet running at its 03:00. `result` is the parsed
- * nightly-recovery-set.json, or `{ error }` when it is missing (`"missing"`) or unreadable.
+ * missing, unless the watch was not yet running at its 03:00. A result that is there and cannot be
+ * read, and one that is not a night's, each fail at once (Product Owner, #582 comment 7768893469,
+ * decision 1).
  */
 export function nightFinding(facts: {
-	result: unknown;
+	result: FileRead;
 	running: boolean;
 	now: Date;
 	watchSince: Date;
@@ -365,13 +374,22 @@ export function nightFinding(facts: {
 	const check = "night";
 	if (facts.running) return { check, state: "skipped", text: "the night's run is running" };
 	const due = nightDue(facts.now);
-	const read = facts.result as { error?: unknown } | null;
-	const night = asNight(facts.result);
-	if (night === undefined && read?.error !== "missing") {
+	const { result } = facts;
+	if ("error" in result && result.error === "unreadable") {
 		return {
 			check,
 			state: "failing",
-			code: "unreadable",
+			code: "cannot be read",
+			text: "the night's result file cannot be read",
+		};
+	}
+	const missing = "error" in result && result.error === "missing";
+	const night = "value" in result ? asNight(result.value) : undefined;
+	if (night === undefined && !missing) {
+		return {
+			check,
+			state: "failing",
+			code: "wrong content",
 			text: "the night's result file is not one the night's run writes",
 		};
 	}
@@ -413,28 +431,41 @@ export type FinishedSets = readonly string[] | { error: "unreadable" };
 
 /**
  * The copy off the host (AC3; contract §3): the central backup's status file, `{ time, result,
- * newestSet }`. A run that failed, a status older than `OFFSITE_STALE_MS`, and a newest set off the
- * host older than a set that was in the folder of finished sets when the backup ran are failures.
- * A set counts as there when its name's time is at least `PUBLISHED_WITHIN_MS` before the run. A
- * folder that cannot be read is a failure too, after the status's own: nothing shows that the copy
- * is not behind. When the host names no status file, the copy is not watched: the central backup is
- * not pointed at the Production host's sets before the data-governance approval (contract §3).
+ * newestSet }`. A file that is not there, one that cannot be read, one that is not those three keys
+ * (Product Owner, #582 comment 7768893469, decision 1), a run that failed, a status older than
+ * `OFFSITE_STALE_MS`, and a newest set off the host older than a set that was in the folder of
+ * finished sets when the backup ran are failures. A set counts as there when its name's time is at
+ * least `PUBLISHED_WITHIN_MS` before the run. A folder that cannot be read is a failure too, after
+ * the status's own: nothing shows that the copy is not behind. When the host names no status file,
+ * the copy is not watched: the central backup is not pointed at the Production host's sets before
+ * the data-governance approval (contract §3).
  */
 export function offsiteFinding(facts: {
 	path: string | undefined;
-	status: unknown;
+	status: FileRead | undefined;
 	sets: FinishedSets;
 	now: Date;
 }): Finding {
 	const check = "offsite";
-	if (facts.path === undefined) {
+	const read = facts.status;
+	if (facts.path === undefined || read === undefined) {
 		return {
 			check,
 			state: "skipped",
 			text: "not watched: the host names no SONGHEALTH_BACKUP_STATUS (contract §3)",
 		};
 	}
-	const status = facts.status as Record<string, unknown> | null;
+	if ("error" in read && read.error !== "not JSON") {
+		const how = read.error === "missing" ? "missing" : "cannot be read";
+		return {
+			check,
+			state: "failing",
+			code: how,
+			text: `the backup's status file ${how === "missing" ? "is missing" : how}`,
+		};
+	}
+	const status = ("value" in read ? read.value : undefined) as
+		Record<string, unknown> | null | undefined;
 	const time = typeof status?.time === "string" ? Date.parse(status.time) : Number.NaN;
 	const readable =
 		!Array.isArray(status) &&
@@ -446,7 +477,7 @@ export function offsiteFinding(facts: {
 		return {
 			check,
 			state: "failing",
-			code: "unreadable",
+			code: "wrong content",
 			text: "the backup's status file cannot be read as the contract's three keys",
 		};
 	}
