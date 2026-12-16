@@ -10,7 +10,7 @@
 # reads from the PNGs, for a pull request or a record to quote whole (#287 retro), then a line per
 # pair that says whether it is identical or where it differs (scripts/evidence-pairs.ts; #397
 # retro), and the same by case, short enough to quote whole (#421 retro). The push is left to you:
-# it publishes the images, and the repository is public.
+# it sends the images to GitHub, where they stay in the branch's history.
 #   scripts/evidence-branch.sh [--before-from <branch>] [--after] <ticket: 003-61, or 169 for a
 #   standalone one> <dir of PNGs>
 # --before-from takes the missing before images from another branch's tip in place of this

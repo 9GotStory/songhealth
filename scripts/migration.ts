@@ -109,7 +109,8 @@
 // leak-check reads the lines the staged changes add, or the whole of each file it is given, such as
 // a pull request's body, and stops (exit 1) when one holds a file name, a title, a label, an alt
 // text or a caption of the export, naming the file and the item without repeating the string:
-// fixtures are made up (spec #174), and the repository and its pull requests are public. With
+// fixtures are made up (spec #174), and the repository and its pull requests are written as if
+// anyone could read them (docs/agents/issue-tracker.md "Conventions"). With
 // --tree it reads the staged changes, every tracked file's name and the whole of every tracked
 // file, as the working tree holds it: a text written before an export arrived is read against that
 // export (#289; names on the Product Owner's decision, #289 comment 6849845788).

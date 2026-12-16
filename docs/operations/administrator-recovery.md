@@ -62,7 +62,7 @@ host, on the Node version `package.json` pins (26.13.0). Without a checkout, cop
 that layout.
 
 1. **The Operator approves** the run for that account. The Operator keeps the record of it (who
-   approved, when, for which account) outside the public repository.
+   approved, when, for which account) outside the repository.
 2. **On the host, as the Deployment account**, with the application and database running:
 
    ```bash
