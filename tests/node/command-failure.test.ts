@@ -3,21 +3,24 @@
 // #566). The module is scripts/command-failure.ts.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Writable } from "node:stream";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 
 import {
 	errorName,
 	failureText,
+	isMissing,
 	keepErrors,
+	openError,
 	outputFailed,
 	outputLost,
 	runTool,
 	thrownWhere,
 	toolFailure,
+	readErrorSuffix,
 } from "../../scripts/command-failure.ts";
 import { Differs, Partial, Refusal } from "../../scripts/recovery-set/plan.ts";
 
@@ -203,6 +206,54 @@ describe("thrownWhere", () => {
 		error.stack = "a stack someone wrote\n    at a frame (file.ts:1:1)";
 		assert.equal(thrownWhere(error), "(Error)");
 		assert.equal(thrownWhere("a string"), "(error)");
+	});
+});
+
+describe("a file that is missing, and one that cannot be read", () => {
+	const dir = mkdtempSync(join(tmpdir(), "songhealth-command-failure-"));
+	after(() => rmSync(dir, { recursive: true }));
+	const thrown = (read: () => unknown): unknown => {
+		try {
+			read();
+		} catch (error) {
+			return error;
+		}
+		return assert.fail("the read passed");
+	};
+	const missing = join(dir, "none");
+	const closed = join(dir, "closed");
+	writeFileSync(closed, "a file's text", { mode: 0o000 });
+	const inFile = join(closed, "in");
+
+	it("takes ENOENT alone for one that is not there", () => {
+		assert.equal(isMissing(thrown(() => readFileSync(missing))), true);
+		assert.equal(isMissing(thrown(() => readFileSync(closed))), false);
+		assert.equal(isMissing(thrown(() => readFileSync(inFile))), false);
+		assert.equal(isMissing(thrown(() => readFileSync(dir))), false);
+		assert.equal(isMissing(undefined), false);
+	});
+
+	it("adds nothing to a refusal of one that is not there, and the code and the frames of one that is", () => {
+		assert.equal(readErrorSuffix(thrown(() => readFileSync(missing))), "");
+		assert.match(readErrorSuffix(thrown(() => readFileSync(closed))), /^ \(EACCES\): at /);
+	});
+
+	it("gives the error that keeps a file from being read, a folder in its place and a link to nothing included, and nothing for one that opens", () => {
+		const open = join(dir, "open");
+		writeFileSync(open, "x");
+		assert.equal(openError(open), undefined);
+		const link = join(dir, "link");
+		symlinkSync(missing, link);
+		for (const [path, code] of [
+			[closed, "EACCES"],
+			[inFile, "ENOTDIR"],
+			[missing, "ENOENT"],
+			[link, "ENOENT"],
+			[dir, "EISDIR"],
+		] as const) {
+			const where = thrownWhere(openError(path));
+			assert.ok(where.startsWith(`(${code}): at `), where);
+		}
 	});
 });
 

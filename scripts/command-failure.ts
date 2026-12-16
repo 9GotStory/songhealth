@@ -5,7 +5,7 @@
 // along (docs/operations/administrator-recovery.md "Steps").
 
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Writable } from "node:stream";
@@ -58,6 +58,41 @@ export function thrownWhere(error: unknown): string {
 					.filter((frame) => frame !== "")
 					.slice(0, 3);
 	return `(${code ?? error.name})${frames.length === 0 ? "" : `: ${frames.join("; ")}`}`;
+}
+
+/**
+ * Whether a read failed because its file or folder is not there. ENOENT alone says so: after any
+ * other error the command could not look (CODING_STANDARDS "Exposure").
+ */
+export function isMissing(error: unknown): boolean {
+	return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+}
+
+/**
+ * What ends a refusal that has named what could not be read: the error's code and frames, or
+ * nothing when it is not there.
+ */
+export function readErrorSuffix(error: unknown): string {
+	return isMissing(error) ? "" : ` ${thrownWhere(error)}`;
+}
+
+/**
+ * The error that keeps a file from being read, found without reading its content, or nothing. A
+ * folder opens as a file does and fails at the read (Linux, read(2) EISDIR), so it is told here.
+ */
+export function openError(path: string): unknown {
+	try {
+		const fd = openSync(path, "r");
+		try {
+			if (fstatSync(fd).isDirectory())
+				throw Object.assign(new Error("a folder in a file's place"), { code: "EISDIR" });
+		} finally {
+			closeSync(fd);
+		}
+		return undefined;
+	} catch (error) {
+		return error;
+	}
 }
 
 /**

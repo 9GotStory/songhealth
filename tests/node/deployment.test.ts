@@ -30,6 +30,7 @@ import {
 	UPDATE_STEPS,
 	updateRefusals,
 	type DeploymentState,
+	type InstallPlan,
 	type RollbackFacts,
 	type UpdateFacts,
 } from "../../scripts/deployment/plan.ts";
@@ -56,11 +57,16 @@ const RECORD: ReleaseRecord = {
 
 const RC2_PIN = `${RECORD.image}@${RECORD.digest}`;
 
+/** An install that finds every unit as the checkout holds it. */
+const NOTHING: InstallPlan = { copy: [], notInstalled: [], unreadable: [] };
+
 /** An update every check before the approval admits, at 10:00 Asia/Bangkok. */
 const READY: UpdateFacts = {
 	record: RECORD,
 	folderFiles: ["record.json", RECORD.archive.file, `${RECORD.archive.file}.sha256`],
 	installedPin: RC1_PIN,
+	install: NOTHING,
+	environment: undefined,
 	targetPin: RC2_PIN,
 	checkout: { changes: [], hasCommit: true },
 	nightRunning: false,
@@ -71,6 +77,28 @@ const READY: UpdateFacts = {
 
 /** The checkout's commit before the update: the rehearsal machine's (#463 probe 1). */
 const BEFORE = "9408599c6".padEnd(40, "0");
+
+/**
+ * Two installed units the Deployment account cannot read, in the words deployment.ts gives them.
+ */
+const UNREADABLE = [
+	{
+		path: "deploy/quadlet/songhealth-db.container",
+		error:
+			"/home/songhealth/.config/containers/systemd/songhealth-db.container cannot be read (EACCES): at readText",
+	},
+	{
+		path: "deploy/systemd/songhealth-watch.service",
+		error:
+			"/home/songhealth/.config/systemd/user/songhealth-watch.service cannot be read (EISDIR): at readText",
+	},
+];
+/** The installed application unit, when it is one of them. */
+const APP_UNREADABLE = {
+	path: "deploy/quadlet/songhealth-app.container",
+	error:
+		"/home/songhealth/.config/containers/systemd/songhealth-app.container cannot be read (EACCES): at readText",
+};
 
 /** What the update from rc.1 to rc.2 records once it has taken its set. */
 const UPDATING: DeploymentState = {
@@ -147,11 +175,51 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 		]);
 	});
 
+	it("refuses each installed unit that cannot be read by a line of its own, the application's once", () => {
+		assert.deepEqual(
+			updateRefusals({ ...READY, install: { ...NOTHING, unreadable: UNREADABLE } }),
+			UNREADABLE.map(({ error }) => error),
+		);
+		assert.deepEqual(
+			updateRefusals({
+				...READY,
+				installedPin: { error: APP_UNREADABLE.error },
+				install: { ...NOTHING, unreadable: [APP_UNREADABLE, ...UNREADABLE] },
+			}),
+			[APP_UNREADABLE, ...UNREADABLE].map(({ error }) => error),
+		);
+		// Its pin was read, and its copy could not be a moment later.
+		assert.deepEqual(
+			updateRefusals({ ...READY, install: { ...NOTHING, unreadable: [APP_UNREADABLE] } }),
+			[APP_UNREADABLE.error],
+		);
+	});
+
+	it("refuses when git could not read the units at the commit: no installed unit was compared", () => {
+		assert.deepEqual(
+			updateRefusals({
+				...READY,
+				targetPin: undefined,
+				install: { error: "git ls-tree exited 128" },
+			}),
+			[
+				`the units the checkout ~/songhealth-checkout holds at ${"d".repeat(7)} could not be read (git ls-tree exited 128)`,
+			],
+		);
+	});
+
+	it("refuses an environment file of the application's that does not open, which its start reads", () => {
+		const error =
+			"/home/songhealth/.config/containers/systemd/songhealth-app.env cannot be read (EACCES): at openSync";
+		assert.deepEqual(updateRefusals({ ...READY, environment: { error } }), [error]);
+	});
+
 	it("reads no unit at a commit the checkout does not hold: the checkout's refusal names it", () => {
 		assert.deepEqual(
 			updateRefusals({
 				...READY,
 				targetPin: undefined,
+				install: undefined,
 				checkout: { changes: [], hasCommit: false },
 			}),
 			[
@@ -363,6 +431,7 @@ describe("the archive's checksum and the image's identity", () => {
 			"songhealth-app-1.0.0-rc.2.oci.tar.sha256 is not one line of sha256sum -c naming songhealth-app-1.0.0-rc.2.oci.tar",
 		];
 		for (const sumsFile of [
+			undefined,
 			"",
 			`${"c".repeat(64)}  songhealth-app-1.0.0-rc.1.oci.tar\n`,
 			`${"c".repeat(64)} songhealth-app-1.0.0-rc.2.oci.tar\n`,
@@ -371,8 +440,26 @@ describe("the archive's checksum and the image's identity", () => {
 			assert.deepEqual(
 				checksumFailures({ record: RECORD, sumsFile, actual: SAME }),
 				form,
-				JSON.stringify(sumsFile),
+				String(JSON.stringify(sumsFile)),
 			);
+	});
+
+	it("refuses a .sha256 file that cannot be read as one, not as one that names no archive, and still checks the archive", () => {
+		const error =
+			"/home/songhealth/releases/1.0.0-rc.2/songhealth-app-1.0.0-rc.2.oci.tar.sha256 cannot be read (EACCES): at readText";
+		assert.deepEqual(checksumFailures({ record: RECORD, sumsFile: { error }, actual: SAME }), [
+			error,
+		]);
+		assert.deepEqual(
+			checksumFailures({ record: RECORD, sumsFile: { error }, actual: { ...SAME, bytes: 1 } }),
+			[error, "the archive holds 1 bytes, not the record's 861600000: the copy differs"],
+		);
+		const archive =
+			"/home/songhealth/releases/1.0.0-rc.2/songhealth-app-1.0.0-rc.2.oci.tar cannot be read (EACCES)";
+		assert.deepEqual(
+			checksumFailures({ record: RECORD, sumsFile: { error }, actual: { error: archive } }),
+			[error, archive],
+		);
 	});
 
 	it("refuses an archive whose size is not the record's", () => {
@@ -410,25 +497,44 @@ describe("the Recovery Set before the update", () => {
 		setBytes: 1005663146,
 	};
 	const FILES = ["database.dump", "manifest.json", "media.tar"];
-	const TAKEN = { began: BEGAN, result: KEPT, setFiles: FILES, serves: RC1_PIN, running: RC1_PIN };
+	const TAKEN = {
+		began: BEGAN,
+		result: { value: KEPT },
+		set: { files: FILES, serves: RC1_PIN },
+		running: RC1_PIN,
+	};
 
 	it("is the set the night's run by hand kept after the update began, whole, taken while the unit pinned the running image", () => {
 		assert.deepEqual(preUpdateSet(TAKEN), { set: "2026-11-29T081001Z" });
-		assert.deepEqual(preUpdateSet({ ...TAKEN, result: { ...KEPT, time: BEGAN.toISOString() } }), {
-			set: "2026-11-29T081001Z",
-		});
+		assert.deepEqual(
+			preUpdateSet({ ...TAKEN, result: { value: { ...KEPT, time: BEGAN.toISOString() } } }),
+			{ set: "2026-11-29T081001Z" },
+		);
 	});
 
-	it("refuses when the run left no result it can read", () => {
-		for (const result of [{ error: "missing" }, { error: "unreadable" }, { time: "x" }, null])
+	it("refuses when the run left no result, or one the night's run does not write, whose text it never gives", () => {
+		for (const result of [
+			undefined,
+			{ value: { time: "x" } },
+			{ value: null },
+			{ value: { error: "a file's text" } },
+		])
 			assert.deepEqual(
 				preUpdateSet({ ...TAKEN, result }),
 				{
 					refusal:
 						"no pre-update Recovery Set: the night's run by hand left no result to read in ~/.local/state/songhealth/nightly-recovery-set.json",
 				},
-				JSON.stringify(result),
+				String(JSON.stringify(result)),
 			);
+	});
+
+	it("refuses a result that cannot be read as one, not as one the run did not leave", () => {
+		const error =
+			"/home/songhealth/.local/state/songhealth/nightly-recovery-set.json cannot be read (EACCES): at readText";
+		assert.deepEqual(preUpdateSet({ ...TAKEN, result: { error } }), {
+			refusal: `no pre-update Recovery Set: ${error}`,
+		});
 	});
 
 	it("refuses when the run was refused or failed, with its reason and whether the application runs", () => {
@@ -436,14 +542,16 @@ describe("the Recovery Set before the update", () => {
 			preUpdateSet({
 				...TAKEN,
 				result: {
-					time: "2026-11-29T08:10:01.000Z",
-					set: "2026-11-29T081001Z",
-					result: "refused",
-					complete: false,
-					reason:
-						"the application is not running (inactive): no Recovery Set tonight, and the run leaves it as it is",
-					appRunning: false,
-					alerted: true,
+					value: {
+						time: "2026-11-29T08:10:01.000Z",
+						set: "2026-11-29T081001Z",
+						result: "refused",
+						complete: false,
+						reason:
+							"the application is not running (inactive): no Recovery Set tonight, and the run leaves it as it is",
+						appRunning: false,
+						alerted: true,
+					},
 				},
 			}),
 			{
@@ -455,14 +563,16 @@ describe("the Recovery Set before the update", () => {
 			preUpdateSet({
 				...TAKEN,
 				result: {
-					time: "2026-11-29T08:10:01.000Z",
-					set: "2026-11-29T081001Z",
-					result: "failed",
-					complete: false,
-					failedStep: "check",
-					reason: "the check exited 1; its errors are in the journal",
-					appRunning: true,
-					alerted: true,
+					value: {
+						time: "2026-11-29T08:10:01.000Z",
+						set: "2026-11-29T081001Z",
+						result: "failed",
+						complete: false,
+						failedStep: "check",
+						reason: "the check exited 1; its errors are in the journal",
+						appRunning: true,
+						alerted: true,
+					},
 				},
 			}),
 			{
@@ -474,7 +584,7 @@ describe("the Recovery Set before the update", () => {
 
 	it("refuses a result from before the update began: an earlier night's set", () => {
 		assert.deepEqual(
-			preUpdateSet({ ...TAKEN, result: { ...KEPT, time: "2026-11-29T08:09:59.999Z" } }),
+			preUpdateSet({ ...TAKEN, result: { value: { ...KEPT, time: "2026-11-29T08:09:59.999Z" } } }),
 			{
 				refusal:
 					"no pre-update Recovery Set: the newest result, 2026-11-29T08:09:59.999Z, is from before this update began at 2026-11-29T08:10:00.000Z",
@@ -487,14 +597,26 @@ describe("the Recovery Set before the update", () => {
 			refusal:
 				"no pre-update Recovery Set: ~/recovery-sets/2026-11-29T081001Z does not hold a set's three files",
 		};
-		assert.deepEqual(preUpdateSet({ ...TAKEN, setFiles: undefined }), missing);
-		assert.deepEqual(preUpdateSet({ ...TAKEN, setFiles: ["database.dump", "media.tar"] }), missing);
+		for (const files of [undefined, ["database.dump", "media.tar"]])
+			assert.deepEqual(preUpdateSet({ ...TAKEN, set: { files, serves: undefined } }), missing);
 	});
 
-	it("refuses a set taken while the unit pinned another image than the running one", () => {
-		assert.deepEqual(preUpdateSet({ ...TAKEN, serves: RC2_PIN }), {
-			refusal: `no pre-update Recovery Set: 2026-11-29T081001Z was taken while the unit pinned ${RC2_PIN}, not the running ${RC1_PIN}`,
+	it("refuses a set whose folder or manifest cannot be read as one, not as one that lacks its files", () => {
+		const error =
+			"/home/songhealth/recovery-sets/2026-11-29T081001Z/manifest.json cannot be read (EACCES): at readText";
+		assert.deepEqual(preUpdateSet({ ...TAKEN, set: { error } }), {
+			refusal: `no pre-update Recovery Set: ${error}`,
 		});
+	});
+
+	it("refuses a set taken while the unit pinned another image than the running one, or whose manifest names none", () => {
+		for (const [serves, named] of [
+			[RC2_PIN, RC2_PIN],
+			[undefined, "an unreadable image"],
+		] as const)
+			assert.deepEqual(preUpdateSet({ ...TAKEN, set: { files: FILES, serves } }), {
+				refusal: `no pre-update Recovery Set: 2026-11-29T081001Z was taken while the unit pinned ${named}, not the running ${RC1_PIN}`,
+			});
 	});
 });
 
@@ -566,6 +688,7 @@ describe("the units", () => {
 					"deploy/systemd/songhealth-watch.timer",
 				],
 				notInstalled: [],
+				unreadable: [],
 			},
 		);
 	});
@@ -580,7 +703,18 @@ describe("the units", () => {
 					installed: undefined,
 				},
 			]),
-			{ copy: [], notInstalled: ["deploy/systemd/songhealth-report.timer"] },
+			{ copy: [], notInstalled: ["deploy/systemd/songhealth-report.timer"], unreadable: [] },
+		);
+	});
+
+	it("neither copies nor calls uninstalled a unit whose installed copy cannot be read, of either kind", () => {
+		const [db, watch] = UNREADABLE;
+		assert.deepEqual(
+			installPlan([
+				{ path: db!.path, kind: "quadlet", source: "new", installed: { error: db!.error } },
+				{ path: watch!.path, kind: "systemd", source: "new", installed: { error: watch!.error } },
+			]),
+			{ copy: [], notInstalled: [], unreadable: UNREADABLE },
 		);
 	});
 
@@ -790,6 +924,8 @@ describe("what the deployment records", () => {
 				state: failed,
 				restore: true,
 				installedPin: RC1_PIN,
+				install: NOTHING,
+				environment: undefined,
 				previousImagePresent: true,
 				checkout: { changes: [], hasCommit: true },
 				nightRunning: false,
@@ -824,6 +960,8 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		state: UPDATED,
 		restore: false,
 		installedPin: RC2_PIN,
+		install: NOTHING,
+		environment: undefined,
 		previousImagePresent: true,
 		checkout: { changes: [], hasCommit: true },
 		nightRunning: false,
@@ -867,6 +1005,37 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 			`the unit pins ${other}, neither 1.0.0-rc.2's nor 1.0.0-rc.1's image the deployment records: it was changed by hand`,
 		]);
 		assert.deepEqual(rollbackRefusals({ ...CAN, installedPin: { error: "no unit" } }), ["no unit"]);
+	});
+
+	it("refuses each installed unit that cannot be read by a line of its own, the application's once, alone and with data", () => {
+		for (const restore of [false, true])
+			assert.deepEqual(
+				rollbackRefusals({
+					...CAN,
+					restore,
+					installedPin: { error: APP_UNREADABLE.error },
+					install: { ...NOTHING, unreadable: [APP_UNREADABLE, ...UNREADABLE] },
+				}),
+				[APP_UNREADABLE, ...UNREADABLE].map(({ error }) => error),
+			);
+	});
+
+	it("refuses when git could not read the previous commit's units, and when the application's environment file does not open, alone and with data", () => {
+		const error =
+			"/home/songhealth/.config/containers/systemd/songhealth-app.env cannot be read (EACCES): at openSync";
+		for (const restore of [false, true])
+			assert.deepEqual(
+				rollbackRefusals({
+					...CAN,
+					restore,
+					install: { error: "git show exited 128" },
+					environment: { error },
+				}),
+				[
+					"the units the checkout ~/songhealth-checkout holds at 9408599 could not be read (git show exited 128)",
+					error,
+				],
+			);
 	});
 
 	it("refuses when the previous image has left the host's storage", () => {
@@ -921,5 +1090,12 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 				`2026-11-29T081001Z was taken while the unit pinned ${RC2_PIN}, not 1.0.0-rc.1's ${RC1_PIN}`,
 			],
 		);
+	});
+
+	it("refuses the rollback with data when the set is there and cannot be read, and never says that it has gone; the image alone needs no set", () => {
+		const error =
+			"/home/songhealth/recovery-sets/2026-11-29T081001Z cannot be read (EACCES): at setFacts";
+		assert.deepEqual(rollbackRefusals({ ...CAN, set: { error } }), []);
+		assert.deepEqual(rollbackRefusals({ ...CAN, restore: true, set: { error } }), [error]);
 	});
 });
