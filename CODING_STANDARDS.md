@@ -376,11 +376,11 @@ A command whose output must carry no row content and no secret writes a failed t
 whole to an owner-only file beside the data it came from, and prints that file's path and the
 tool's exit status. Where another process reads the data's folder, as the nightly run's prune and
 the host's backup read a Recovery Set's, the file goes into a new private folder under the
-temporary directory instead (`scripts/validation-content.ts`, #461). Only where no such file can be
-written does it print the tool's text through a filter, and that filter names every message shape
-the tool writes, each with its source. In #221 a filter of `pg_restore`'s standard error met a new
-shape in each of four review rounds and still lets two through (`scripts/recovery-set/plan.ts`
-`errorTail`).
+temporary directory instead (`scripts/recovery-set.ts` `keepErrors`, #448;
+`scripts/validation-content.ts`, #461). Only where no such file can be written does it print the
+tool's text through a filter, and that filter names every message shape the tool writes, each with
+its source. In #221 a filter of `pg_restore`'s standard error met a new shape in each of four review
+rounds and still let two through, until #448 replaced it with the file.
 
 Such a command writes an error it did not expect as the error's code, or its name, and its first
 stack frames, never its message. The message can quote what the command read: Node's `JSON.parse`
