@@ -1644,10 +1644,11 @@ node scripts/validation-content.ts ~/recovery-sets/<that set> /_emdash/api/media
 It searches every row of the set's database for the validation tagline and the picture's key,
 and its media files for the picture's SHA-256 and key, naming each finding's table or file and
 never a row's content; it exits 0 with `PASS: no validation content and no validation media
-remain …`, 1 when some remains, and 2 when it could not read the set to the end, whatever the
-error; when pg_restore fails, it prints only the path of a new owner-only file under the temporary
-folder that holds pg_restore's own text (CODING_STANDARDS "Exposure") (Product Owner, #461 comment
-7217954182 item 4).
+remain …`, 1 when some remains, and 2 when it refused: the set cannot be read or does not match its
+manifest, pg_restore failed, or the command met an error it did not expect, so nothing is said about
+the content. When pg_restore fails, it prints how pg_restore ended and the path of a new owner-only
+file under the temporary folder that holds pg_restore's own text, never the text (CODING_STANDARDS
+"Exposure") (Product Owner, #461 comment 7217954182 item 4).
 
 **Measured on the Production host** (#469, 2026-12-13, the real content: a set of 685,120,899
 bytes, 995 media files): **312 s from "stores gone" to "ready"**, against the target of one hour on

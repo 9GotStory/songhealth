@@ -12,14 +12,18 @@
 // its SHA-256 and by its key. Each finding names its table or file path, never a row's content; the
 // rules are in scripts/validation-content/plan.ts.
 //
-// Exits: 0 PASS; 1 FAIL, validation content remains; 2 refused, the set was not read to the end,
-// which any error the command did not expect ends in too (#571). 0 and 1 are given only once the
-// dump matched the manifest, was read without an error and pg_restore ended with 0. All three hold
-// when the command's own output cannot be written: it exits right after its last write, before Node
-// tells of a failed one. Run it on the host as the Deployment account, from the deployed checkout,
-// while the database runs; it changes nothing in the set or the runtime and needs no credential
-// (production-foundation.md §7.10). When pg_restore fails, its own text goes into a new owner-only
-// file under the temporary folder, and only that file's path is printed.
+// Exits: 0 PASS; 1 FAIL, validation content remains; 2 refused: the arguments are wrong, the set
+// cannot be read or does not match its manifest, pg_restore failed, or the command met an error it
+// did not expect once its modules were loaded (#571). 0 and 1 are given only once the dump matched
+// the manifest and was read without an error, and pg_restore ended with 0, which counts as the dump
+// read to its end (Product Owner, #571's triage comment). All three hold when the command's own
+// output cannot be written: it exits right after its last write, before the failed one's `error`
+// event (Node 26.13.0; scripts/command-failure.ts `outputFailed`).
+//
+// Run it on the host as the Deployment account, from the deployed checkout, while the database
+// runs; it changes nothing in the set or the runtime and needs no credential
+// (production-foundation.md §7.10). When pg_restore fails, the command prints how it ended and the
+// path of a new owner-only file under the temporary folder that holds its own text, never the text.
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -36,13 +40,15 @@ function refuse(message: string): never {
 	process.exit(2);
 }
 
-// Node's own exit for an error nobody catches is 1, this command's "validation content remains".
-// This hears a throw anywhere below and an `error` event no stream's listener takes.
+// Node's own exit for an error nobody catches is 1 (Node 26.13.0's doc/api/process.md, "Exit
+// codes"), this command's "validation content remains". This hears a throw anywhere below and an
+// `error` event no stream's listener takes.
 process.on("uncaughtException", (error) => refuse(failureText(error)));
 
 /**
- * The dump's bytes. A read that fails ends the command at once: `pipe` does not pass the error on,
- * and pg_restore would wait for the rest of its input.
+ * The dump's bytes. A read that fails ends the command at once: `pipe` leaves its destination open
+ * then (Node 26.13.0's doc/api/stream.md, `readable.pipe`), and pg_restore would wait for the rest
+ * of its input.
  */
 function readDump(path: string): ReadStream {
 	return createReadStream(path).on("error", (error) =>
