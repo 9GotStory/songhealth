@@ -1129,7 +1129,7 @@ require_container_gate_identity_for_unit() {
 	# overmounted or replaced /app/tests or /app/package.json can satisfy
 	# the wiring. Digests and identities only; no secret values.
 	local label="$1" unit_file="$2"
-	local pinned='' actual='' cont_sums='' line='' c='' h=''
+	local pinned='' actual='' cont_sums='' c='' h=''
 	local repository='' reported='' image_id='' tags=''
 	pinned="$(grep -oE "${APP_IMAGE}@sha256:[0-9a-f]{64}" "$unit_file" | head -1 || true)"
 	if [ -z "$pinned" ]; then
