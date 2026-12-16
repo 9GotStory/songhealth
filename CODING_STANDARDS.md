@@ -409,7 +409,9 @@ whole. The grep misses an error nobody catches: for each such command, review na
 or a stream's `error` event ends that no handler of the command's takes, and checks that exit 1,
 Node's own, is not a documented answer there. In #566 both reviews passed
 `scripts/validation-content.ts`, which says "validation content remains" by exit 1 and so said it of
-a dump it could not open (#566 retro).
+a dump it could not open (#566 retro). A module the command cannot load ends in Node's exit 1 before
+any handler of the command's: that stands when the command's header states the limit (Product Owner,
+#571 comment 7759295867).
 
 ## Operator commands
 
