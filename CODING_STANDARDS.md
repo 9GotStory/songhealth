@@ -394,7 +394,16 @@ The command's exit status keeps its documented meaning on every failure path: th
 starting, the tool ending before it has read all its input (a broken pipe into it), and the file
 not being written each end in the command's own refusal. In #461 a database container that was not
 running ended `podman exec` first, and the uncaught `EPIPE` exited 1, the code for "validation
-content remains"; the first review read the success path only.
+content remains"; the first review read the success path only. The command's own output not being
+written (a full disk, a closed pipe) is such a path, reported by the exit status alone: it is an
+`error` event on the stream, which no `catch` around the command sees, and Node exits 1 (Node
+26.13.0, writing to `/dev/full`; #448 retro).
+
+A change that brings one command under this section reads its siblings too: review runs
+`git grep -n -e '\.stderr' -e 'error\.message' -- 'scripts/*.ts'`, and each hit in a command whose
+output this section covers is fixed or named in an issue. #448 fixed the Recovery Set command, and
+two reviews of it did not see that `scripts/admin-recovery.ts` printed `psql`'s standard error
+whole.
 
 ## Operator commands
 
