@@ -123,8 +123,8 @@ function run(
 	args: readonly string[],
 	options: SpawnSyncOptions & { tool: string; doing: string; fail?: typeof Refusal },
 ): string {
-	const { fail = Refusal, ...tool } = options;
-	const ran = runTool("recovery-set", command, args, { env: ENV, ...tool });
+	const { fail = Refusal, ...rest } = options;
+	const ran = runTool("recovery-set", command, args, { env: ENV, ...rest });
 	if ("failure" in ran) throw new fail(ran.failure);
 	return ran.output;
 }

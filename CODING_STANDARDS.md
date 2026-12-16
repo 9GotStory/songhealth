@@ -397,8 +397,9 @@ running ended `podman exec` first, and the uncaught `EPIPE` exited 1, the code f
 content remains"; the first review read the success path only. The command's own output not being
 written (a full disk, a closed pipe) is such a path, reported by the exit status alone: it is an
 `error` event on the stream, which no `catch` around the command sees, and Node exits 1 (Node
-26.13.0, writing to `/dev/full`; #448 retro). `scripts/command-failure.ts` `outputLost` hears it:
-before the first change the command stops, and once it has begun one it runs to its end (#566).
+26.13.0, writing to `/dev/full`; #448 retro). `scripts/command-failure.ts` `outputLost` hears it,
+so the command runs on and exits by its result, and `outputFailed`, asked just before the first
+change, lets it stop there (#566).
 
 A change that brings one command under this section reads its siblings too: review runs
 `git grep -n -e '\.stderr' -e 'error\.message' -- 'scripts/*.ts'`, and each hit in a command whose

@@ -93,7 +93,7 @@ made from the computer's browser through its sign-in with a phone (#466 comment 
 | It says | What to do |
 |---|---|
 | `<file> exists: give a new file` | name a file that does not exist yet |
-| `<folder> is not a folder here` | nothing was asked or written: name a file in a folder that exists and that the Deployment account can open |
+| `<folder> is not a folder this account can write in` | nothing was asked or written: name a file in a folder that exists and that the Deployment account can write in |
 | `no account has the email …` | check the email; the script lowercases it, as EmDash does |
 | `… is not an Administrator (role N)` | the link is only for an Administrator's account |
 | `… is disabled` | a disabled account cannot sign in; the Operator decides what comes first |
@@ -103,18 +103,19 @@ made from the computer's browser through its sign-in with a phone (#466 comment 
 | `<tool> failed while …` | nothing is left written: a row whose link could not be kept is deleted again. If that delete fails too, the message says so: the row stays, unusable since nobody holds its link, until it expires 15 minutes later. The tool's own text is in the file the message names (below) |
 | `an unexpected error (…)` | nothing is left written, as above; the message gives the error's code or name and where it was thrown, never its text |
 
-**A failed tool's text.** When `psql` or `podman` fails, the script prints the tool, how it ended
-and a file's path, and none of the tool's text (no path when the tool never started, or when the
-file could not be written). The file holds the tool's whole standard error, which can quote the
-account's email and the link's hash: read it on the host, and keep it out of chat, issues, pull
-requests and evidence. It is owner-only (mode 0600), in a new private folder (mode 0700)
-`songhealth-admin-recovery-*` under the temporary directory (`/tmp`), and it stays until the system
-clears that directory (#566).
+**A failed tool's text.** When a tool the script runs fails, such as `psql` or `podman`, it prints
+the tool, how it ended and a file's path, and none of the tool's text (no path when the tool never
+started, or when the file could not be written). The file holds the tool's whole standard error,
+which can quote the account's email and the link's hash: read it on the host, and keep it out of
+chat, issues, pull requests and evidence. It is owner-only (mode 0600), in a new private folder
+(mode 0700) `songhealth-admin-recovery-*` under the temporary directory (`/tmp`), and it stays until
+the system clears that directory (#566).
 
 The exit code is 0 when the row and the link file are written, and 1 for every refusal and failure.
-It holds when the script's own output is lost (a full disk, a closed connection's pipe): lost before
+It holds when the script's own output cannot be written (a full disk, a closed pipe): lost before
 the `yes` is taken, it stops the script with 1 and nothing written; lost after it, the script
-finishes, and the exit code alone says which it was (#566).
+finishes, and the exit code alone says which it was (#566). A terminal session that closes is
+another case: its hang-up ends the script at once, wherever it is, with no exit code of its own.
 
 If the link has expired or the Continue page says "This sign-in link is invalid or has already been
 used", run the script again, after a new approval.

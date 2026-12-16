@@ -15,6 +15,7 @@ import {
 	keepErrors,
 	outputFailed,
 	outputLost,
+	runTool,
 	thrownWhere,
 	toolFailure,
 } from "../../scripts/command-failure.ts";
@@ -47,6 +48,39 @@ describe("keepErrors", () => {
 			else process.env.TMPDIR = before;
 			rmSync(scratch, { recursive: true });
 		}
+	});
+});
+
+describe("runTool", () => {
+	const node = (script: string) =>
+		runTool("recovery-set", process.execPath, ["-e", script], {
+			tool: "psql",
+			doing: "reading the migrations",
+		});
+
+	it("gives a tool's output when it exits 0, whatever it wrote to its standard error", () => {
+		assert.deepEqual(node('console.error("a notice"); console.log("001_initial")'), {
+			output: "001_initial\n",
+		});
+	});
+
+	it("gives a failed tool by its name and the file that keeps its text, never the text", () => {
+		const ran = node('console.error("a-value"); process.exit(3)');
+		assert.ok("failure" in ran);
+		const file =
+			/^psql failed while reading the migrations \(exit 3\); its standard error is in (\S+), owner-only$/.exec(
+				ran.failure,
+			)?.[1];
+		assert.ok(file, ran.failure);
+		assert.equal(readFileSync(file, "utf8"), "a-value\n");
+		rmSync(dirname(file), { recursive: true });
+	});
+
+	it("names the program, and no file, when the program never started", () => {
+		assert.deepEqual(
+			runTool("recovery-set", "/nowhere/podman", [], { tool: "psql", doing: "reading a name" }),
+			{ failure: "/nowhere/podman failed while reading a name (not started, Error [ENOENT])" },
+		);
 	});
 });
 
@@ -210,7 +244,7 @@ describe("a command's own output", () => {
 		assert.equal(await outputFailed(lost), false);
 	});
 
-	it("is lost once either stream fails, and the command goes on to say so itself", async () => {
+	it("is lost once either stream fails, and not before", async () => {
 		for (const at of [0, 1]) {
 			const streams = [good(), good()];
 			streams[at] = full();

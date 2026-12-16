@@ -139,7 +139,7 @@ export function runTool(
  * and tells it by the signal. The failed write is an `error` event on the stream, which no `catch`
  * sees, and unheard it ends Node with exit 1 whatever the command did (Node 26.13.0). Once the
  * command has begun to change something it runs to its end, and its exit status alone reports the
- * result (Product Owner, #566, 2026-12-16).
+ * result (Product Owner, #566 comment 7758190147).
  */
 export function outputLost(streams: readonly Writable[]): AbortSignal {
 	const lost = new AbortController();
@@ -150,8 +150,7 @@ export function outputLost(streams: readonly Writable[]): AbortSignal {
 /**
  * Whether a write made so far has failed: asked just before the first change, which an output that
  * is already lost stops. A failed write is told after the call that made it, and when two answers
- * arrive together the second is read before that, so this waits a turn of the event loop (#566: a
- * restore began its reset without the wait).
+ * arrive together the second is read before that, so this waits a turn of the event loop.
  */
 export async function outputFailed(lost: AbortSignal): Promise<boolean> {
 	await new Promise((done) => setImmediate(done));

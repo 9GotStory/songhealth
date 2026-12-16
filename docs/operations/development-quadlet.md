@@ -534,10 +534,8 @@ node scripts/recovery-set.ts check dev "$SET"       # the integrity check on its
   `songhealth-recovery-set-*` under the temporary directory (`/tmp`), and stays until the system
   clears that directory (#448).
 - **A lost output.** The exit status holds when the command's own output cannot be written (a full
-  disk, a closed pipe). Before the reset that stops a restore with 1 and nothing changed; after it
-  the restore runs to its end and exits 0 when it and its integrity check passed, 3 when it failed.
-  `backup` and `check` run to their end and exit 0 for a complete set or a runtime that matches, 1
-  otherwise (#566).
+  disk, a closed pipe), as `production-foundation.md` §7.6 says: 3 still means a partial runtime,
+  and 1 that nothing was changed (#566).
 - **Sets from before #221.** The `backups/` folders of four files (`qdev-db-*.dump`,
   `qdev-media-*.tar`, `qdev-checksums-*.sha256`, `qdev-meta-*.txt`) are restored by their own
   commit's restore (the rollback steps above).

@@ -1046,8 +1046,10 @@ passes. The exit status holds when the command's own output is lost (a full disk
 before the reset that stops the restore with 1 and nothing changed, and after it the restore runs to
 its end and exits 0 when it and its integrity check passed, 3 when it failed. `backup` and `check`
 run to their end too, and exit 0 for a complete set or a runtime that matches, 1 otherwise (#566).
-The restore works the same on a database that Quadlet has just created and §5 has just
-provisioned, with the marker in place, which is how T028 drills a recreated runtime.
+A terminal session that closes is another case: its hang-up ends the command at once, and a restore
+whose reset had begun leaves the runtime partial. The restore works the same on a database that
+Quadlet has just created and §5 has just provisioned, with the marker in place, which is how T028
+drills a recreated runtime.
 
 When a tool the command runs fails, such as `pg_dump`, `pg_restore`, `psql`, `tar` or `podman`, it
 prints the tool, how it ended and a file's path, and none of the tool's text (no path when the tool

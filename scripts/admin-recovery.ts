@@ -31,7 +31,9 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
+	accessSync,
 	closeSync,
+	constants,
 	fsyncSync,
 	lstatSync,
 	openSync,
@@ -82,9 +84,10 @@ function podman(args: readonly string[], tool: string, doing: string, input?: st
 	return ran.output;
 }
 
-/** Whether the path is a folder; one that cannot be read is none here. */
-function isFolder(path: string): boolean {
+/** Whether the path is a folder this account can make a file in. */
+function takesFiles(path: string): boolean {
 	try {
+		accessSync(path, constants.W_OK | constants.X_OK);
 		return statSync(path).isDirectory();
 	} catch {
 		return false;
@@ -152,8 +155,10 @@ async function main(): Promise<void> {
 	const command = parseCommand(process.argv.slice(2));
 	if ("error" in command) throw new Refusal(command.error);
 	const { email, file } = command;
-	if (!isFolder(dirname(file))) {
-		throw new Refusal(`${dirname(file)} is not a folder here: give a file in one that exists`);
+	if (!takesFiles(dirname(file))) {
+		throw new Refusal(
+			`${dirname(file)} is not a folder this account can write in: give a file in one that is`,
+		);
 	}
 	if (lstatSync(file, { throwIfNoEntry: false })) {
 		throw new Refusal(
