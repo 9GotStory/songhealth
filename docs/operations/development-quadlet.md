@@ -526,6 +526,12 @@ node scripts/recovery-set.ts check dev "$SET"       # the integrity check on its
   it.
 - **`check`.** A difference prints `FAIL` with each table or path and exits 1, with nothing
   changed. While the app runs, the tables it writes differ.
+- **A failed tool.** When `pg_dump`, `pg_restore`, `psql`, `tar` or `podman` fails, the command
+  prints the tool, how it ended and a file's path, and none of the tool's text. The file holds the
+  tool's whole standard error, which can quote a row's content, so read it on this host and do not
+  paste it into an issue or a pull request. It is owner-only, in a new private folder
+  `songhealth-recovery-set-*` under the temporary directory (`/tmp`), and stays until the system
+  clears that directory (#448).
 - **Sets from before #221.** The `backups/` folders of four files (`qdev-db-*.dump`,
   `qdev-media-*.tar`, `qdev-checksums-*.sha256`, `qdev-meta-*.txt`) are restored by their own
   commit's restore (the rollback steps above).

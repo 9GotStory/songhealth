@@ -1045,6 +1045,14 @@ partial, and names the set to restore from again: keep the application stopped u
 passes. The restore works the same on a database that Quadlet has just created and §5 has just
 provisioned, with the marker in place, which is how T028 drills a recreated runtime.
 
+When a tool the command runs fails (`pg_dump`, `pg_restore`, `psql`, `tar`, `podman`), it prints
+the tool, how it ended and a file's path, and none of the tool's text. The file holds the tool's
+whole standard error, which can quote a row's content: read it on the host, and keep it out of
+issues, pull requests and messages. It is owner-only (mode 0600), in a new private folder (mode
+0700) `songhealth-recovery-set-*` under the temporary directory (`/tmp`), outside the sets' folder
+that the nightly run's prune and the host's backup read, and it stays until the system clears that
+directory (#448). After a nightly run, the path is in the journal (§7.9).
+
 `node scripts/recovery-set.ts check production "$SET"` runs the integrity check on its own; while
 the application runs, the tables it writes differ.
 
