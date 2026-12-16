@@ -85,8 +85,8 @@ function say(line: string): void {
 
 /**
  * Runs a command, its output and errors to the journal. The reason it returns names how it ended
- * and never quotes the errors: the reason reaches the alert, and recovery-set.ts's errors can carry
- * a row's text (CODING_STANDARDS.md "Exposure").
+ * and never quotes the errors: the reason reaches the alert, which leaves the host, and
+ * recovery-set.ts's errors name paths on it.
  */
 function command(file: string, args: readonly string[], what: string): string | undefined {
 	const result = spawnSync(file, args, {

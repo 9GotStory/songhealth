@@ -751,44 +751,54 @@ export function listStore(
 }
 
 /**
- * A line that starts a message, in the shapes the command's tools write: a tool's name and ": "
- * (`psql:<stdin>:3:` too), libpq's label and two spaces, or podman's and Node's "Error: ".
+ * How a tool ended: its exit status or its signal, and the name of an error Node met running it.
  */
-const A_MESSAGE =
-	/^(?:(?:recovery-set|pg_restore|pg_dump|tar|find|rm|cat|podman): |psql:|(?:ERROR|WARNING|NOTICE|HINT|FATAL|PANIC): {2}|[A-Z]?\w*Error(?: \[[A-Z_]+\])?: )/;
-/** A server message's text, after libpq's label, up to a value it quotes after a colon. */
-const QUOTED_VALUE = /((?:ERROR|WARNING|NOTICE|HINT|FATAL|PANIC): {2}.*?): ".*$/;
-/**
- * PostgreSQL's DETAIL and CONTEXT, which can quote a row (a failing COPY's column, a failing row).
- */
-const QUOTES_A_ROW = /^(?:(?:pg_restore|pg_dump): )?(?:detail|context):/i;
+export interface ToolEnd {
+	status: number | null;
+	signal: string | null;
+	error: string | undefined;
+}
+
+/** An error by its name, and its code when it has one: its message can quote what was read. */
+export function errorName(error: unknown): string {
+	if (!(error instanceof Error)) return "unknown error";
+	const { code } = error as NodeJS.ErrnoException;
+	return code === undefined ? error.name : `${error.name} [${code}]`;
+}
 
 /**
- * The last messages of a failed command's standard error for the Operator, without what can quote
- * a row's values. It keeps only the lines that start a message, never a DETAIL or CONTEXT, so the
- * further lines of a value that holds a newline go too. In a server message it cuts a value quoted
- * after a colon to the line's end, as in `for type integer: "…"`, since PostgreSQL escapes nothing
- * inside the quotes; a host's message, such as podman's `exec: "tar"`, keeps its names. Two risks
- * remain: a value line that itself starts like a message, and a value a server message quotes with
- * no colon before it (`value "…" is out of range for type integer`).
+ * What the command prints of a failed tool: the tool, what it was doing, how it ended and the
+ * owner-only file that holds its standard error, or why no file does. A tool that was never
+ * started wrote none. The tool's own text can quote a row, so it is never printed
+ * (CODING_STANDARDS "Exposure").
  */
-export function errorTail(stderr: string, lines = 8): string[] {
-	return stderr
-		.trim()
-		.split("\n")
-		.filter((line) => A_MESSAGE.test(line) && !QUOTES_A_ROW.test(line))
-		.map((line) => line.replace(QUOTED_VALUE, '$1: "…"'))
-		.slice(-lines);
+export function toolFailure(
+	tool: string,
+	doing: string,
+	end: ToolEnd,
+	kept: { file: string } | { error: string } | undefined,
+): string {
+	const how =
+		end.status !== null
+			? `exit ${end.status}`
+			: end.signal !== null
+				? `signal ${end.signal}`
+				: "not started";
+	const failed = `${tool} failed while ${doing} (${how}${end.error === undefined ? "" : `, ${end.error}`})`;
+	if (kept === undefined) return failed;
+	return "file" in kept
+		? `${failed}; its standard error is in ${kept.file}, owner-only`
+		: `${failed}; its standard error could not be kept (${kept.error})`;
 }
 
 /** The command's exit codes: a refusal changes nothing, nor does a check that finds a difference;
  * a failure after the reset began leaves the target partial, which the Operator must tell apart. */
 export const EXIT = { ok: 0, refused: 1, partial: 3 } as const;
 
-/** What a failure after the reset began tells the Operator. */
-export function partialTarget(runtime: Runtime, setDir: string): string {
+/** What a failure after the reset began tells the Operator: the failure, then what to do. */
+export function partialTarget(runtime: Runtime, setDir: string, failure: string): string {
 	return (
-		`the ${runtime.name} runtime is partial now: keep ${runtime.appService} stopped, and restore it from ${setDir} again ` +
+		`${failure}\nthe ${runtime.name} runtime is partial now: keep ${runtime.appService} stopped, and restore it from ${setDir} again ` +
 		"(or from the Recovery Set taken before it)"
 	);
 }

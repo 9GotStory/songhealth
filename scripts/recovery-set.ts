@@ -31,6 +31,10 @@
 //   media file, against the set's manifest. It names each difference by table or path, and prints
 //   no row content.
 //
+// When a tool it runs fails, the command prints the tool, how it ended and the path of a file that
+// holds the tool's whole standard error, which can quote a row: mode 0600, in a new private folder
+// songhealth-recovery-set-* under the temporary directory, until the system clears that (#448).
+//
 // Exits: 0 done; 1 refused or failed with nothing changed; 3 failed after the restore's reset
 // began, so the target is partial (plan.ts EXIT). No secret is read, printed or stored: the
 // database is reached through `podman exec` on the container's local socket, and production's app
@@ -47,6 +51,7 @@ import {
 	fsyncSync,
 	linkSync,
 	lstatSync,
+	mkdtempSync,
 	openSync,
 	readdirSync,
 	readFileSync,
@@ -55,9 +60,10 @@ import {
 	statSync,
 	type Stats,
 	unlinkSync,
+	writeFileSync,
 	writeSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -71,7 +77,7 @@ import {
 	describeTotals,
 	databaseRefusal,
 	directoryRefusal,
-	errorTail,
+	errorName,
 	EXIT,
 	type Holdings,
 	listStore,
@@ -91,6 +97,7 @@ import {
 	recordedHoldings,
 	type Runtime,
 	serializeManifest,
+	toolFailure,
 	walkUstar,
 } from "./recovery-set/plan.ts";
 
@@ -111,27 +118,45 @@ function say(line: string): void {
 	process.stdout.write(`recovery-set: ${line}\n`);
 }
 
-/** Runs a command and returns its output; a failure throws the given kind with its stderr. */
+/**
+ * Keeps a failed tool's standard error whole, in a new owner-only file. Not beside the set: the
+ * nightly run's prune and the host's backup read the sets' folder (CODING_STANDARDS "Exposure").
+ */
+function keepErrors(tool: string, stderr: Uint8Array): { file: string } | { error: string } {
+	try {
+		const file = join(mkdtempSync(join(tmpdir(), "songhealth-recovery-set-")), `${tool}.txt`);
+		writeFileSync(file, stderr, { mode: 0o600, flag: "wx" });
+		return { file };
+	} catch (error) {
+		return { error: errorName(error) };
+	}
+}
+
+/**
+ * Runs a command and returns its output. A failure throws the given kind, naming the tool the
+ * command runs, what it was doing and the file that keeps its standard error.
+ */
 function run(
 	command: string,
 	args: readonly string[],
-	what: string,
-	options: SpawnSyncOptions & { fail?: typeof Refusal } = {},
+	options: SpawnSyncOptions & { tool: string; doing: string; fail?: typeof Refusal },
 ): string {
-	const { fail = Refusal, ...spawn } = options;
-	const result = spawnSync(command, args, {
-		encoding: "utf8",
-		env: ENV,
-		maxBuffer: 1 << 28,
-		...spawn,
-	});
+	const { tool, doing, fail = Refusal, ...spawn } = options;
+	const result = spawnSync(command, args, { env: ENV, maxBuffer: 1 << 28, ...spawn });
 	if (result.error !== undefined || result.status !== 0) {
-		// A spawn error is the host's own message; a tool's stderr can quote a row.
-		const detail = (
-			result.error === undefined ? errorTail(String(result.stderr ?? "")) : [result.error.message]
-		).join("\n  ");
+		const { status, signal } = result;
+		const started = status !== null || signal !== null;
 		throw new fail(
-			`${what} failed (exit ${result.status ?? "none"})${detail === "" ? "" : `:\n  ${detail}`}`,
+			toolFailure(
+				tool,
+				doing,
+				{
+					status,
+					signal,
+					error: result.error === undefined ? undefined : errorName(result.error),
+				},
+				started ? keepErrors(tool, Buffer.from(result.stderr ?? "")) : undefined,
+			),
 		);
 	}
 	return String(result.stdout ?? "");
@@ -191,11 +216,10 @@ function readStore(root: string, marker: string): ReturnType<typeof listStore> {
 }
 
 function mountpoint(volume: string): string {
-	const path = run(
-		"podman",
-		["volume", "inspect", "--format", "{{.Mountpoint}}", volume],
-		`podman volume inspect ${volume}`,
-	).trim();
+	const path = run("podman", ["volume", "inspect", "--format", "{{.Mountpoint}}", volume], {
+		tool: "podman",
+		doing: `inspecting the volume ${volume}`,
+	}).trim();
 	if (path === "") throw new Refusal(`the volume ${volume} has no mountpoint`);
 	return path;
 }
@@ -204,8 +228,7 @@ function storeFiles(runtime: Runtime, root: string, fail: typeof Refusal): Media
 	const out = run(
 		"podman",
 		["unshare", process.execPath, SELF, "media-list", root, runtime.mediaMarker],
-		"reading the media store",
-		{ fail },
+		{ tool: "node", doing: "reading the media store", fail },
 	);
 	const listed = JSON.parse(out) as { files: MediaEntry[] } | { error: string };
 	if ("error" in listed) throw new fail(listed.error);
@@ -229,11 +252,10 @@ interface Names {
 
 function names(runtime: Runtime): Names {
 	const env = parseDatabaseNames(
-		run(
-			"podman",
-			["exec", runtime.dbContainer, "printenv", "POSTGRES_DB", "POSTGRES_USER"],
-			"reading the db container's names",
-		),
+		run("podman", ["exec", runtime.dbContainer, "printenv", "POSTGRES_DB", "POSTGRES_USER"], {
+			tool: "printenv",
+			doing: "reading the db container's names",
+		}),
 	);
 	if ("error" in env) throw new Refusal(env.error);
 	if (runtime.appRole.kind === "fixed") return { ...env, app: runtime.appRole.name };
@@ -251,7 +273,7 @@ function psql(
 	runtime: Runtime,
 	db: Names,
 	script: string,
-	what: string,
+	doing: string,
 	fail: typeof Refusal = Refusal,
 ): string {
 	return run(
@@ -275,8 +297,7 @@ function psql(
 			"-f",
 			"-",
 		],
-		what,
-		{ input: script, fail },
+		{ tool: "psql", doing, input: script, fail },
 	);
 }
 
@@ -369,7 +390,7 @@ function emdashVersion(runtime: Runtime, served: string): string {
 						served,
 						"/app/node_modules/emdash/package.json",
 					],
-					"reading EmDash's version from the image",
+					{ tool: "podman", doing: "reading EmDash's version from the image" },
 				);
 	const version = (JSON.parse(json) as { version?: unknown }).version;
 	if (typeof version !== "string") throw new Refusal("EmDash's package.json gives no version");
@@ -444,11 +465,10 @@ function backup(runtime: Runtime, dir: string): void {
 	const staged = `/tmp/songhealth-recovery-${process.pid}.dump`;
 	try {
 		const versions = {
-			pgDump: run(
-				"podman",
-				["exec", runtime.dbContainer, "pg_dump", "--version"],
-				"pg_dump --version",
-			).trim(),
+			pgDump: run("podman", ["exec", runtime.dbContainer, "pg_dump", "--version"], {
+				tool: "pg_dump",
+				doing: "reading its version",
+			}).trim(),
 			server: psql(runtime, db, "SHOW server_version;", "reading the server's version").trim(),
 			emdash: emdashVersion(runtime, served),
 		};
@@ -467,16 +487,17 @@ function backup(runtime: Runtime, dir: string): void {
 				"-f",
 				staged,
 			],
-			"pg_dump",
+			{ tool: "pg_dump", doing: "taking the dump" },
 		);
-		run(
-			"podman",
-			["exec", runtime.dbContainer, "pg_restore", "--list", staged],
-			"reading the dump back (pg_restore --list)",
-		);
+		run("podman", ["exec", runtime.dbContainer, "pg_restore", "--list", staged], {
+			tool: "pg_restore",
+			doing: "reading the dump back",
+		});
 		const dumpFd = create(DATABASE_FILE);
 		try {
-			run("podman", ["exec", runtime.dbContainer, "cat", staged], "copying the dump out", {
+			run("podman", ["exec", runtime.dbContainer, "cat", staged], {
+				tool: "cat",
+				doing: "copying the dump out",
 				stdio: ["ignore", dumpFd, "pipe"],
 			});
 			fsyncSync(dumpFd);
@@ -500,8 +521,11 @@ function backup(runtime: Runtime, dir: string): void {
 					`--exclude=./${runtime.mediaMarker}`,
 					".",
 				],
-				"archiving the media store",
-				{ stdio: ["ignore", mediaFd, "pipe"] },
+				{
+					tool: "tar",
+					doing: "archiving the media store",
+					stdio: ["ignore", mediaFd, "pipe"],
+				},
 			);
 			fsyncSync(mediaFd);
 		} finally {
@@ -675,16 +699,14 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 	const staged = `/tmp/songhealth-restore-${process.pid}.dump`;
 	let changing = false;
 	try {
-		run(
-			"podman",
-			["cp", dumpPath!, `${runtime.dbContainer}:${staged}`],
-			"copying the dump into the db container",
-		);
-		run(
-			"podman",
-			["exec", runtime.dbContainer, "pg_restore", "--list", staged],
-			"reading the dump (pg_restore --list)",
-		);
+		run("podman", ["cp", dumpPath!, `${runtime.dbContainer}:${staged}`], {
+			tool: "podman",
+			doing: "copying the dump into the db container",
+		});
+		run("podman", ["exec", runtime.dbContainer, "pg_restore", "--list", staged], {
+			tool: "pg_restore",
+			doing: "reading the dump",
+		});
 		say(
 			`the set ${dir} was admitted: ${runtime.name}'s, taken ${manifest.createdUtc} while it served ${manifest.serves}`,
 		);
@@ -722,8 +744,7 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 				"--single-transaction",
 				staged,
 			],
-			"pg_restore",
-			{ fail: Partial },
+			{ tool: "pg_restore", doing: "restoring the dump", fail: Partial },
 		);
 		const owners = psql(
 			runtime,
@@ -756,10 +777,11 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 				"{}",
 				"+",
 			],
-			"emptying the media volume",
-			{ fail: Partial },
+			{ tool: "find", doing: "emptying the media volume", fail: Partial },
 		);
-		run("podman", ["unshare", "tar", "-xf", mediaPath!, "-C", store], "extracting the media", {
+		run("podman", ["unshare", "tar", "-xf", mediaPath!, "-C", store], {
+			tool: "tar",
+			doing: "extracting the media",
 			fail: Partial,
 		});
 
@@ -776,7 +798,7 @@ async function restore(runtime: Runtime, dir: string): Promise<void> {
 	} catch (error) {
 		if (!changing) throw error;
 		const message = error instanceof Error ? error.message : String(error);
-		throw new Partial(`${message}\n${partialTarget(runtime, dir)}`);
+		throw new Partial(partialTarget(runtime, dir, message));
 	} finally {
 		spawnSync("podman", ["exec", runtime.dbContainer, "rm", "-f", staged], { env: ENV });
 	}

@@ -47,7 +47,7 @@ import {
 	buildManifest,
 	compareHoldings,
 	directoryRefusal,
-	errorTail,
+	errorName,
 	EXIT,
 	listStore,
 	markerRefusal,
@@ -61,6 +61,7 @@ import {
 	partialTarget,
 	RUNTIMES,
 	serializeManifest,
+	toolFailure,
 	totals,
 	type StoreReads,
 	walkUstar,
@@ -729,65 +730,73 @@ describe("markerRefusal", () => {
 	});
 });
 
-describe("errorTail", () => {
-	it("keeps a failed command's last eight messages, without PostgreSQL's DETAIL and CONTEXT lines, which can quote a row", () => {
-		const stderr = [
-			...Array.from({ length: 9 }, (_, i) => `pg_restore: processing item ${i}`),
-			'pg_restore: error: COPY failed for table "options": ERROR:  invalid input syntax for type json',
-			'DETAIL:  Token "a-value" is invalid.',
-			'CONTEXT:  COPY options, line 3, column value: "a-value"',
-			"pg_restore: detail: Key (name)=(a-value) already exists.",
-			"",
-		].join("\n");
-		assert.deepEqual(errorTail(stderr), [
-			"pg_restore: processing item 2",
-			"pg_restore: processing item 3",
-			"pg_restore: processing item 4",
-			"pg_restore: processing item 5",
-			"pg_restore: processing item 6",
-			"pg_restore: processing item 7",
-			"pg_restore: processing item 8",
-			'pg_restore: error: COPY failed for table "options": ERROR:  invalid input syntax for type json',
-		]);
+describe("toolFailure", () => {
+	const file = "/tmp/songhealth-recovery-set-a1B2c3/pg_restore.txt";
+
+	it("names the tool, its exit status and the owner-only file that holds its standard error", () => {
+		assert.equal(
+			toolFailure(
+				"pg_restore",
+				"reading the dump back",
+				{ status: 1, signal: null, error: undefined },
+				{ file },
+			),
+			"pg_restore failed while reading the dump back (exit 1); " +
+				"its standard error is in /tmp/songhealth-recovery-set-a1B2c3/pg_restore.txt, owner-only",
+		);
 	});
 
-	it("keeps only the lines that start a message, and cuts a value an error quotes after a colon to its end", () => {
-		const stderr = [
-			"pg_restore: error: could not execute query: ERROR:  invalid input syntax for type json",
-			"CONTEXT:  JSON data, line 1: a-value",
-			'COPY options, line 3, column value: "a-value"',
-			"DETAIL:  Failing row contains (7, first line",
-			"Error codes below are a-value).",
-			'psql:<stdin>:3: ERROR:  invalid input syntax for type integer: "C:\\"',
-			'psql:<stdin>:4: ERROR:  invalid input syntax for type integer: "a"b"',
-			"tar: ./2026/x.jpg: Cannot open: Permission denied",
-			'ERROR:  "media" is not a view',
-			'HINT:  relation "media" stays',
-		].join("\n");
-		assert.deepEqual(errorTail(stderr), [
-			"pg_restore: error: could not execute query: ERROR:  invalid input syntax for type json",
-			'psql:<stdin>:3: ERROR:  invalid input syntax for type integer: "…"',
-			'psql:<stdin>:4: ERROR:  invalid input syntax for type integer: "…"',
-			"tar: ./2026/x.jpg: Cannot open: Permission denied",
-			'ERROR:  "media" is not a view',
-			'HINT:  relation "media" stays',
-		]);
+	it("names the signal that ended the tool, and the code of an error met while it ran", () => {
+		const failed = (signal: string, error?: string) =>
+			toolFailure(
+				"tar",
+				"archiving the media store",
+				{ status: null, signal, error },
+				{ file: "/tmp/x/tar.txt" },
+			);
+		assert.deepEqual(
+			[failed("SIGKILL"), failed("SIGTERM", "Error [ENOBUFS]")],
+			[
+				"tar failed while archiving the media store (signal SIGKILL); its standard error is in /tmp/x/tar.txt, owner-only",
+				"tar failed while archiving the media store (signal SIGTERM, Error [ENOBUFS]); its standard error is in /tmp/x/tar.txt, owner-only",
+			],
+		);
 	});
 
-	it("keeps the command's own and Node's error lines, and a host error's quoted name whole", () => {
-		const stderr = [
-			"file:///op/scripts/recovery-set.ts:210",
-			"    throw error;",
-			'TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string',
-			"    at readdirSync (node:fs:1:1)",
-			"recovery-set: REFUSED: the media store cannot be read",
-			'Error: exec: "tar": executable file not found in $PATH',
-		].join("\n");
-		assert.deepEqual(errorTail(stderr), [
-			'TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string',
-			"recovery-set: REFUSED: the media store cannot be read",
-			'Error: exec: "tar": executable file not found in $PATH',
-		]);
+	it("says the tool was not started, and names no file, when there was no process to write one", () => {
+		assert.equal(
+			toolFailure(
+				"podman",
+				"inspecting the volume songhealth-qdev-media",
+				{ status: null, signal: null, error: "Error [ENOENT]" },
+				undefined,
+			),
+			"podman failed while inspecting the volume songhealth-qdev-media (not started, Error [ENOENT])",
+		);
+	});
+
+	it("says why the standard error could not be kept, and still how the tool ended", () => {
+		assert.equal(
+			toolFailure(
+				"psql",
+				"resetting the schema",
+				{ status: 3, signal: null, error: undefined },
+				{ error: "Error [ENOSPC]" },
+			),
+			"psql failed while resetting the schema (exit 3); its standard error could not be kept (Error [ENOSPC])",
+		);
+	});
+});
+
+describe("errorName", () => {
+	it("gives an error's name, and its code when it has one, never its message", () => {
+		const coded = Object.assign(new Error("EACCES: permission denied, mkdtemp '/a-path'"), {
+			code: "EACCES",
+		});
+		assert.deepEqual(
+			[errorName(coded), errorName(new TypeError("a-value")), errorName("a-value")],
+			["Error [EACCES]", "TypeError", "unknown error"],
+		);
 	});
 });
 
@@ -995,8 +1004,18 @@ describe("exits", () => {
 	it("exits 1 for a refusal before any change, and 3 once the reset began, naming the set to restore from", () => {
 		assert.deepEqual(EXIT, { ok: 0, refused: 1, partial: 3 });
 		assert.equal(
-			partialTarget(RUNTIMES.dev, "/home/op/sets/one"),
-			"the dev runtime is partial now: keep songhealth-dev-app.service stopped, and restore it from /home/op/sets/one again " +
+			partialTarget(
+				RUNTIMES.dev,
+				"/home/op/sets/one",
+				toolFailure(
+					"pg_restore",
+					"restoring the dump",
+					{ status: 1, signal: null, error: undefined },
+					{ file: "/tmp/x/pg_restore.txt" },
+				),
+			),
+			"pg_restore failed while restoring the dump (exit 1); its standard error is in /tmp/x/pg_restore.txt, owner-only\n" +
+				"the dev runtime is partial now: keep songhealth-dev-app.service stopped, and restore it from /home/op/sets/one again " +
 				"(or from the Recovery Set taken before it)",
 		);
 	});
