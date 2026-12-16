@@ -132,6 +132,8 @@ export function databaseRefusal(runtime: Runtime, running: string): string | und
 export interface DirectoryFacts {
 	path: string;
 	realPath: string;
+	/** Why one that is there could not be looked at or listed (`thrownWhere`), or undefined. */
+	unreadable: string | undefined;
 	isDirectory: boolean | undefined;
 	entries: number;
 	mode: number;
@@ -144,6 +146,7 @@ export interface DirectoryFacts {
  * Operator's that only they can open, outside the runtime's two volumes. */
 export function directoryRefusal(dir: DirectoryFacts): string | undefined {
 	const { path } = dir;
+	if (dir.unreadable !== undefined) return `${path} cannot be read ${dir.unreadable}`;
 	if (dir.isDirectory === undefined) {
 		return `${path} does not exist: make it first, mode 0700 (install -d -m 0700 ${path})`;
 	}

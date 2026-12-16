@@ -5,7 +5,7 @@
 // along (docs/operations/administrator-recovery.md "Steps").
 
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Writable } from "node:stream";
@@ -58,6 +58,35 @@ export function thrownWhere(error: unknown): string {
 					.filter((frame) => frame !== "")
 					.slice(0, 3);
 	return `(${code ?? error.name})${frames.length === 0 ? "" : `: ${frames.join("; ")}`}`;
+}
+
+/**
+ * Whether a file or a folder that could not be read is not there: ENOENT alone says so, and any
+ * other error is of one that is there (CODING_STANDARDS "Exposure").
+ */
+export function isMissing(error: unknown): boolean {
+	return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+}
+
+/**
+ * What a refusal that names a file adds at its end: nothing when the file is not there, or the
+ * error's code and frames.
+ */
+export function whereThere(error: unknown): string {
+	return isMissing(error) ? "" : ` ${thrownWhere(error)}`;
+}
+
+/**
+ * Why a file that is there does not open, by the error's code and frames; nothing for one that
+ * opens, whose content is not read, and for one that is not there.
+ */
+export function openFailure(path: string): string | undefined {
+	try {
+		closeSync(openSync(path, "r"));
+		return undefined;
+	} catch (error) {
+		return isMissing(error) ? undefined : thrownWhere(error);
+	}
 }
 
 /**

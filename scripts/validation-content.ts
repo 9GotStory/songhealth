@@ -31,7 +31,14 @@ import { createReadStream, readFileSync, type ReadStream, statSync } from "node:
 import { basename, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
-import { errorName, failureText, keepErrors, thrownWhere, toolFailure } from "./command-failure.ts";
+import {
+	errorName,
+	failureText,
+	keepErrors,
+	thrownWhere,
+	toolFailure,
+	whereThere,
+} from "./command-failure.ts";
 import { DATABASE_FILE, MANIFEST_FILE, parseManifest, RUNTIMES } from "./recovery-set/plan.ts";
 import { dumpScan, mediaFindings, parseCheckArgs, report } from "./validation-content/plan.ts";
 
@@ -69,8 +76,8 @@ const dir = resolve(args.set);
 let manifestText: string;
 try {
 	manifestText = readFileSync(join(dir, MANIFEST_FILE), "utf8");
-} catch {
-	refuse(`${dir} has no readable ${MANIFEST_FILE}: not a Recovery Set`);
+} catch (error) {
+	refuse(`${dir} has no readable ${MANIFEST_FILE}: not a Recovery Set${whereThere(error)}`);
 }
 const parsed = parseManifest(manifestText);
 if ("error" in parsed) refuse(parsed.error);
@@ -81,8 +88,8 @@ const recorded = manifest.archives.database;
 let size: number;
 try {
 	size = statSync(dumpPath).size;
-} catch {
-	refuse(`${dir} has no readable ${DATABASE_FILE}`);
+} catch (error) {
+	refuse(`${dir} has no readable ${DATABASE_FILE}${whereThere(error)}`);
 }
 if (size !== recorded.size || (await sha256Of(dumpPath)) !== recorded.sha256) {
 	refuse(`${DATABASE_FILE} is not the one the manifest records (size or SHA-256 differs)`);

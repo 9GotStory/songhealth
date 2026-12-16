@@ -69,7 +69,17 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { failureText, OUTPUT_LOST, outputFailed, outputLost, runTool } from "./command-failure.ts";
+import {
+	failureText,
+	isMissing,
+	openFailure,
+	OUTPUT_LOST,
+	outputFailed,
+	outputLost,
+	runTool,
+	thrownWhere,
+	whereThere,
+} from "./command-failure.ts";
 import {
 	admitSet,
 	appStateRefusal,
@@ -217,6 +227,16 @@ interface Names {
 	app: string;
 }
 
+/**
+ * Refuses a file that is there and does not open, by its name, before a read that would not name
+ * it. A file that is not there passes: what reads it says so (Product Owner, #585 comment
+ * 7773816468, decision 2).
+ */
+function refuseUnreadable(path: string): void {
+	const unopened = openFailure(path);
+	if (unopened !== undefined) throw new Refusal(`${path} cannot be read ${unopened}`);
+}
+
 function names(runtime: Runtime): Names {
 	const env = parseDatabaseNames(
 		run("podman", ["exec", runtime.dbContainer, "printenv", "POSTGRES_DB", "POSTGRES_USER"], {
@@ -228,6 +248,7 @@ function names(runtime: Runtime): Names {
 	if (runtime.appRole.kind === "fixed") return { ...env, app: runtime.appRole.name };
 	// grep prints the PGUSER line alone: PGPASSWORD never reaches this process.
 	const file = join(HOME, runtime.appRole.path);
+	refuseUnreadable(file);
 	const lines =
 		spawnSync("grep", ["-E", "^PGUSER=", file], { encoding: "utf8", env: ENV }).stdout ?? "";
 	const app = parseAppRole(lines, runtime.appRole.path);
@@ -331,9 +352,9 @@ function serves(runtime: Runtime): string {
 	let text: string;
 	try {
 		text = readFileSync(path, "utf8");
-	} catch {
+	} catch (error) {
 		throw new Refusal(
-			`${path} cannot be read: is the ${runtime.name} runtime installed on this host?`,
+			`${path} cannot be read: is the ${runtime.name} runtime installed on this host?${whereThere(error)}`,
 		);
 	}
 	const served = parseServes(runtime, text);
@@ -401,16 +422,23 @@ function backup(runtime: Runtime, dir: string): void {
 		mountpoint: realpathSync(mountpoint(name)),
 	}));
 	let facts: Stats | undefined;
+	let realPath = dir;
+	let entries = 0;
+	let unreadable: string | undefined;
 	try {
 		facts = statSync(dir);
-	} catch {
-		facts = undefined;
+		realPath = realpathSync(dir);
+		if (facts.isDirectory()) entries = readdirSync(dir).length;
+	} catch (error) {
+		if (isMissing(error)) facts = undefined;
+		else unreadable = thrownWhere(error);
 	}
 	const refusal = directoryRefusal({
 		path: dir,
-		realPath: facts === undefined ? dir : realpathSync(dir),
+		realPath,
+		unreadable,
 		isDirectory: facts?.isDirectory(),
-		entries: facts?.isDirectory() ? readdirSync(dir).length : 0,
+		entries,
 		mode: facts?.mode ?? 0,
 		uid: facts?.uid ?? -1,
 		userUid: process.getuid?.() ?? -1,
@@ -578,8 +606,10 @@ function manifestToCheck(runtime: Runtime, dir: string): Manifest {
 	let text: string;
 	try {
 		text = readFileSync(join(dir, MANIFEST_FILE), "utf8");
-	} catch {
-		throw new Refusal(`${join(dir, MANIFEST_FILE)} cannot be read: is ${dir} a Recovery Set?`);
+	} catch (error) {
+		throw new Refusal(
+			`${join(dir, MANIFEST_FILE)} cannot be read: is ${dir} a Recovery Set?${whereThere(error)}`,
+		);
 	}
 	const parsed = parseManifest(text);
 	if ("error" in parsed) throw new Refusal(parsed.error);
@@ -632,10 +662,15 @@ async function restore(runtime: Runtime, dir: string, lost: AbortSignal): Promis
 	let entries: string[];
 	try {
 		entries = readdirSync(dir);
-	} catch {
-		throw new Refusal(`${dir} cannot be read: is it a Recovery Set?`);
+	} catch (error) {
+		throw new Refusal(`${dir} cannot be read: is it a Recovery Set?${whereThere(error)}`);
 	}
-	const read = (file: string) => (entries.includes(file) ? join(dir, file) : undefined);
+	const read = (file: string) => {
+		if (!entries.includes(file)) return undefined;
+		const path = join(dir, file);
+		refuseUnreadable(path);
+		return path;
+	};
 	const dumpPath = read(DATABASE_FILE);
 	const mediaPath = read(MEDIA_FILE);
 	const manifestPath = read(MANIFEST_FILE);

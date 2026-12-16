@@ -1966,6 +1966,11 @@ watch's does there (§7.11).
   `deploymentConfigCommit`;
 - a folder without the archive or its `.sha256`;
 - an installed unit that already pins the version, or whose pin cannot be read;
+- an installed unit that is there and cannot be read: the application's, another Quadlet unit or a
+  timer's unit, each on a line of its own with its file and the error's code. Give the account its
+  read permission back first. A timer's unit that is not installed refuses nothing, and stays so
+  (Product Owner, #585; in the checkout from the first Release whose `deploymentConfigCommit`
+  carries #585, as the other lines of this section that name #585 are);
 - a commit whose application unit does not pin the record's image;
 - a `~/songhealth-checkout` with uncommitted changes, or without the commit;
 - the night's run running, or less than 30 minutes away (asked again once the `yes` is typed);
@@ -1997,12 +2002,14 @@ nothing changed.
    night's run by hand (`systemctl --user start songhealth-recovery-set.service`, §7.9), which
    takes the Recovery Set before the update. It refuses when that run is refused or
    fails, leaves no result newer than the update's start, leaves a set without its three files,
-   or took its set while the unit pinned another image. The update's record is written here, and
+   or took its set while the unit pinned another image, and when its result, the set's folder or the
+   set's manifest is there and cannot be read (#585). The update's record is written here, and
    from here the rollback is the way back.
 4. **stop:** `systemctl --user stop songhealth-app.service`.
 5. **checkout:** moves `~/songhealth-checkout` to the record's `deploymentConfigCommit`.
 6. **install:** copies each Quadlet unit that differs from the checkout's (§4.1). It does the same
-   for the timers' units already installed (§7.9, §7.11). When it copied any, it runs
+   for the timers' units already installed (§7.9, §7.11). An installed copy that can no longer be
+   read since the approval fails the step before it copies any (#585). When it copied any, it runs
    `systemctl --user daemon-reload`. Then it checks that the installed application unit pins the
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
@@ -2108,13 +2115,15 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 - no record of a deployment, or one it cannot read;
 - a record with no Release to go back to (a rollback goes back once);
 - an installed unit that pins neither image the record names, which means it was changed by hand;
+- an installed unit that is there and cannot be read, as before an update (#585);
 - a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3);
 - a checkout with uncommitted changes, or without the previous commit;
 - the night's run running, or less than 30 minutes away;
 - the image alone after a migration;
 - with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
   are kept, so the update's set is gone seven nights later), or the set was taken under another
-  image.
+  image, or its folder or one of its three files is there and cannot be read, which is not a set
+  that has gone (#585).
 
 Before it asks, it shows:
 - what runs now and what will run;

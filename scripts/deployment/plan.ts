@@ -7,6 +7,15 @@ import { paths as nightPaths } from "../nightly-recovery-set/plan.ts";
 import { DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE } from "../recovery-set/plan.ts";
 import { archiveName, pinnedImage, recordFailures, type ReleaseRecord } from "../release/plan.ts";
 
+/**
+ * A file as the command read it: its text, nothing when it is not there, or the line that names one
+ * that is there and cannot be read (CODING_STANDARDS "Exposure").
+ */
+export type TextRead = string | undefined | { error: string };
+
+/** The application's unit in the checkout. */
+export const APP_UNIT = "deploy/quadlet/songhealth-app.container";
+
 /** The checkout the host's units run from (production-foundation.md §7.9 "Installing it"). */
 const CHECKOUT = "~/songhealth-checkout";
 
@@ -157,6 +166,8 @@ export interface UpdateFacts {
 	folderFiles: string[];
 	/** The image the installed application unit pins, or why it cannot be read. */
 	installedPin: string | { error: string };
+	/** The installed units that cannot be read (`installPlan`). */
+	unreadableUnits: readonly UnreadableUnit[];
 	/**
 	 * The image the application unit pins at the record's deployment-configuration commit; undefined
 	 * when the checkout does not hold that commit, which its own refusal names.
@@ -170,6 +181,21 @@ export interface UpdateFacts {
 	now: Date;
 	/** The deployment's record: "none" before its first update on this host. */
 	state: StateRead;
+}
+
+/**
+ * The refusals for the installed units that cannot be read, one line each, refused before the
+ * approval since the install step would fail on them after the stop (Product Owner, #585 "Agent
+ * Brief", decision 2). The application's is left out when the read of its pin already refuses it.
+ */
+function unitRefusals(facts: {
+	installedPin: string | { error: string };
+	unreadableUnits: readonly UnreadableUnit[];
+}): string[] {
+	const pinRefused = typeof facts.installedPin !== "string";
+	return facts.unreadableUnits
+		.filter(({ path }) => !(pinRefused && path === APP_UNIT))
+		.map(({ error }) => error);
 }
 
 /**
@@ -189,6 +215,7 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	if (typeof facts.installedPin !== "string") refusals.push(facts.installedPin.error);
 	else if (facts.installedPin === pinnedImage(record))
 		refusals.push(`the unit already pins ${facts.installedPin}: ${record.version} is deployed`);
+	refusals.push(...unitRefusals(facts));
 	if (record.deploymentConfigCommit !== null) {
 		if (facts.targetPin === undefined) {
 			// The checkout's refusal below names the missing commit.
@@ -232,18 +259,21 @@ export interface ArchiveRead {
  */
 export function checksumFailures(input: {
 	record: ReleaseRecord;
-	sumsFile: string;
+	sumsFile: TextRead;
 	actual: ArchiveRead;
 }): string[] {
 	const { record, actual } = input;
 	const file = record.archive.file;
 	const failures: string[] = [];
-	const lines = input.sumsFile.split("\n").filter((line) => line !== "");
-	const named = lines.length === 1 ? /^([0-9a-f]{64}) {2}(.+)$/.exec(lines[0]!) : null;
-	if (named === null || named[2] !== file)
-		failures.push(`${file}.sha256 is not one line of sha256sum -c naming ${file}`);
-	else if (named[1] !== record.archive.sha256)
-		failures.push(`${file}.sha256 names ${named[1]}, not the record's ${record.archive.sha256}`);
+	if (typeof input.sumsFile === "object") failures.push(input.sumsFile.error);
+	else {
+		const lines = (input.sumsFile ?? "").split("\n").filter((line) => line !== "");
+		const named = lines.length === 1 ? /^([0-9a-f]{64}) {2}(.+)$/.exec(lines[0]!) : null;
+		if (named === null || named[2] !== file)
+			failures.push(`${file}.sha256 is not one line of sha256sum -c naming ${file}`);
+		else if (named[1] !== record.archive.sha256)
+			failures.push(`${file}.sha256 names ${named[1]}, not the record's ${record.archive.sha256}`);
+	}
 	if (actual.sha256 !== record.archive.sha256)
 		failures.push(
 			`the archive's SHA-256 is ${actual.sha256}, not the record's ${record.archive.sha256}: the copy differs`,
@@ -269,6 +299,16 @@ const NIGHT = nightPaths("~");
 /** A set's three files, in name order. */
 const SET_FILES = [DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE].sort();
 
+/** A set in ~/recovery-sets as read, or the line that names what of it cannot be read. */
+export type SetRead =
+	| {
+			/** The names in its folder, or undefined when there is no such folder. */
+			files: readonly string[] | undefined;
+			/** Its manifest's `serves`, or undefined when there is none to read in it. */
+			serves: string | undefined;
+	  }
+	| { error: string };
+
 /** Whether a folder's names are a set's three files, no more and no fewer. */
 function isWholeSet(files: readonly string[] | undefined): boolean {
 	return files !== undefined && [...files].sort().join("/") === SET_FILES.join("/");
@@ -285,17 +325,20 @@ function isWholeSet(files: readonly string[] | undefined): boolean {
 export function preUpdateSet(input: {
 	/** When the update began, before the run. */
 	began: Date;
-	/** The run's result file as read: its JSON, or `{ error }` when missing or unreadable. */
-	result: unknown;
-	/** The names in `~/recovery-sets/<set>`, or undefined when there is no such folder. */
-	setFiles: readonly string[] | undefined;
-	/** The set's manifest's `serves`, or undefined when it cannot be read. */
-	serves: string | undefined;
+	/**
+	 * The run's result file: its JSON, apart from what the command says of one it could not read;
+	 * undefined when it is missing or not JSON.
+	 */
+	result: { value: unknown } | { error: string } | undefined;
+	/** The set the result names. */
+	set: SetRead;
 	/** The image the installed unit pins. */
 	running: string;
 }): { set: string } | { refusal: string } {
 	const missing = (why: string) => ({ refusal: `no pre-update Recovery Set: ${why}` });
-	const night = input.result as Record<string, unknown> | null;
+	const { result, set } = input;
+	if (result !== undefined && "error" in result) return missing(result.error);
+	const night = (result?.value ?? null) as Record<string, unknown> | null;
 	const time = typeof night?.time === "string" ? new Date(night.time) : undefined;
 	if (
 		night === null ||
@@ -321,11 +364,12 @@ export function preUpdateSet(input: {
 		return missing(
 			`the newest result, ${night.time as string}, is from before this update began at ${input.began.toISOString()}`,
 		);
-	if (!isWholeSet(input.setFiles))
+	if ("error" in set) return missing(set.error);
+	if (!isWholeSet(set.files))
 		return missing(`${NIGHT.finished}/${night.set} does not hold a set's three files`);
-	if (input.serves !== input.running)
+	if (set.serves !== input.running)
 		return missing(
-			`${night.set} was taken while the unit pinned ${input.serves ?? "an unreadable image"}, not the running ${input.running}`,
+			`${night.set} was taken while the unit pinned ${set.serves ?? "an unreadable image"}, not the running ${input.running}`,
 		);
 	return { set: night.set };
 }
@@ -357,28 +401,40 @@ export interface UnitFile {
 	 */
 	kind: "quadlet" | "systemd";
 	source: string;
-	/** The installed copy's text, or undefined when none is installed. */
-	installed: string | undefined;
+	/** The installed copy, undefined when none is installed. */
+	installed: TextRead;
+}
+
+/** A unit whose installed copy is there and cannot be read, and the line that says so. */
+interface UnreadableUnit {
+	/** Its path in the checkout. */
+	path: string;
+	error: string;
+}
+
+/** What the deployment does with each unit of the checkout, by its path there. */
+export interface InstallPlan {
+	copy: string[];
+	notInstalled: string[];
+	unreadable: UnreadableUnit[];
 }
 
 /**
  * Which units the deployment copies from the checkout: each Quadlet unit that differs or is
  * missing, and each timer's unit that is installed and differs (#460's and #462's notes on #463).
  * A timer's unit that is not installed stays so and is named: installing and enabling it is its own
- * section's step.
+ * section's step. One whose installed copy cannot be read is neither: the deployment does not go on
+ * with it.
  */
-export function installPlan(files: readonly UnitFile[]): {
-	copy: string[];
-	notInstalled: string[];
-} {
-	const copy: string[] = [];
-	const notInstalled: string[] = [];
-	for (const file of files) {
-		if (file.installed === file.source) continue;
-		if (file.kind === "systemd" && file.installed === undefined) notInstalled.push(file.path);
-		else copy.push(file.path);
+export function installPlan(files: readonly UnitFile[]): InstallPlan {
+	const plan: InstallPlan = { copy: [], notInstalled: [], unreadable: [] };
+	for (const { path, kind, source, installed } of files) {
+		if (installed === source) continue;
+		if (typeof installed === "object") plan.unreadable.push({ path, error: installed.error });
+		else if (kind === "systemd" && installed === undefined) plan.notInstalled.push(path);
+		else plan.copy.push(path);
 	}
-	return { copy, notInstalled };
+	return plan;
 }
 
 /**
@@ -391,7 +447,8 @@ export function installPlan(files: readonly UnitFile[]): {
  */
 export function deployChanges(input: {
 	diff: readonly string[];
-	install: ReturnType<typeof installPlan>;
+	/** With no unit that cannot be read, which is refused before the plan is shown. */
+	install: Pick<InstallPlan, "copy" | "notInstalled">;
 }): string[] {
 	const site = input.diff
 		.filter((path) => path.startsWith("deploy/caddy/"))
@@ -611,14 +668,16 @@ export interface RollbackFacts {
 	restore: boolean;
 	/** The image the installed application unit pins, or why it cannot be read. */
 	installedPin: string | { error: string };
+	/** The installed units that cannot be read (`installPlan`). */
+	unreadableUnits: readonly UnreadableUnit[];
 	/** Whether the previous Release's image is in the host's storage, by its digest. */
 	previousImagePresent: boolean;
 	/** The checkout, and whether it holds the previous Release's commit. */
 	checkout: CheckoutFacts;
 	nightRunning: boolean;
 	now: Date;
-	/** The update's set in ~/recovery-sets: its file names, and its manifest's `serves`. */
-	set: { files: readonly string[] | undefined; serves: string | undefined };
+	/** The update's set. */
+	set: SetRead;
 }
 
 /**
@@ -641,6 +700,7 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 		refusals.push(
 			`the unit pins ${pin}, neither ${current.version}'s nor ${previous.version}'s image the deployment records: it was changed by hand`,
 		);
+	refusals.push(...unitRefusals(facts));
 	if (!facts.previousImagePresent)
 		refusals.push(
 			`the previous image ${previous.image} is not in the host's storage: load its Release's archive first (production-foundation.md §4.7 step 3)`,
@@ -663,6 +723,7 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 	}
 	const set = state.preUpdateSet;
 	if (set === null) refusals.push("the deployment records no Recovery Set taken before the update");
+	else if ("error" in facts.set) refusals.push(facts.set.error);
 	else if (!isWholeSet(facts.set.files))
 		refusals.push(
 			`${NIGHT.finished}/${set} does not hold a set's three files: the nightly run keeps seven sets, and an older one has gone`,

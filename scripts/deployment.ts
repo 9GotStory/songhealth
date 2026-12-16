@@ -49,8 +49,16 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { OUTPUT_LOST, outputFailed, outputLost, thrownWhere } from "./command-failure.ts";
 import {
+	isMissing,
+	openFailure,
+	OUTPUT_LOST,
+	outputFailed,
+	outputLost,
+	thrownWhere,
+} from "./command-failure.ts";
+import {
+	APP_UNIT,
 	approved,
 	checksumFailures,
 	deployChanges,
@@ -61,6 +69,7 @@ import {
 	exitStatus,
 	gateOutcome,
 	imagePlan,
+	type InstallPlan,
 	installPlan,
 	type ListedImage,
 	nextStep,
@@ -73,16 +82,18 @@ import {
 	rollbackRefusals,
 	rollbackSteps,
 	rollingBack,
+	type SetRead,
 	type StateRead,
 	type Step,
 	startedUpdate,
+	type TextRead,
 	type UnitFile,
 	UPDATE_STEPS,
 	updateRefusals,
 	versionOf,
 } from "./deployment/plan.ts";
 import { paths as nightPaths } from "./nightly-recovery-set/plan.ts";
-import { MANIFEST_FILE } from "./recovery-set/plan.ts";
+import { DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE } from "./recovery-set/plan.ts";
 import { pinnedImage, type ReleaseRecord } from "./release/plan.ts";
 import { siteAnswer } from "./watch/site-answer.ts";
 
@@ -165,11 +176,16 @@ function git(...args: string[]): { stdout: string } | { error: string } {
 	return run("git", ["-C", CHECKOUT, ...args]);
 }
 
-function readText(path: string): string | undefined {
+/** The line that names a file or a folder that is there and cannot be read. */
+function unreadable(path: string, error: unknown): { error: string } {
+	return { error: `${path} cannot be read ${thrownWhere(error)}` };
+}
+
+function readText(path: string): TextRead {
 	try {
 		return readFileSync(path, "utf8");
-	} catch {
-		return undefined;
+	} catch (error) {
+		return isMissing(error) ? undefined : unreadable(path, error);
 	}
 }
 
@@ -198,9 +214,9 @@ function answer(question: string): string | undefined {
 }
 
 function installedPin(): string | { error: string } {
-	const unit = readText(join(QUADLET_DIR, "songhealth-app.container"));
+	const unit = readText(installedPath(APP_UNIT));
 	if (unit === undefined) return { error: `no application unit is installed in ${QUADLET_DIR}` };
-	return pinnedOf(unit);
+	return typeof unit === "string" ? pinnedOf(unit) : unit;
 }
 
 /** The checkout's uncommitted changes, and whether it holds a commit (none for an empty name). */
@@ -254,8 +270,13 @@ function nightRunning(): boolean {
 }
 
 function readState(): StateRead {
-	const text = readText(STATE_PATH);
-	if (text === undefined) return existsSync(STATE_PATH) ? { error: "cannot be read" } : "none";
+	let text: string;
+	try {
+		text = readFileSync(STATE_PATH, "utf8");
+	} catch (error) {
+		// The planning module names the record itself.
+		return isMissing(error) ? "none" : { error: `cannot be read ${thrownWhere(error)}` };
+	}
 	return parseState(text);
 }
 
@@ -266,25 +287,52 @@ function writeState(state: DeploymentState): void {
 	renameSync(`${STATE_PATH}.partial`, STATE_PATH);
 }
 
+/** The night's result: its JSON, undefined when it is missing or not JSON, or why it is unread. */
+function nightResult(): { value: unknown } | { error: string } | undefined {
+	const text = readText(NIGHT.result);
+	if (typeof text !== "string") return text;
+	try {
+		return { value: JSON.parse(text) as unknown };
+	} catch {
+		return undefined;
+	}
+}
+
 /** A set in ~/recovery-sets: its file names, and its manifest's `serves`. */
-function setFacts(set: string): { files: string[] | undefined; serves: string | undefined } {
+function setFacts(set: string): SetRead {
 	const folder = join(NIGHT.finished, set);
 	let files: string[] | undefined;
 	try {
 		files = readdirSync(folder);
-	} catch {
-		files = undefined;
+	} catch (error) {
+		if (!isMissing(error)) return unreadable(folder, error);
 	}
+	const manifest = readText(join(folder, MANIFEST_FILE));
+	if (typeof manifest === "object") return manifest;
 	let serves: string | undefined;
 	try {
-		const value = (
-			JSON.parse(readFileSync(join(folder, MANIFEST_FILE), "utf8")) as { serves?: unknown }
-		).serves;
+		const value = (JSON.parse(manifest ?? "") as { serves?: unknown }).serves;
 		serves = typeof value === "string" ? value : undefined;
 	} catch {
 		serves = undefined;
 	}
 	return { files, serves };
+}
+
+/**
+ * The set a rollback restores, whose two archives must open as well, though nothing here checks
+ * them: the restore would refuse one it cannot read once the application is stopped (Product Owner,
+ * #585 comment 7773816468, decision 1).
+ */
+function setToRestore(set: string): SetRead {
+	const facts = setFacts(set);
+	if ("error" in facts) return facts;
+	for (const file of [DATABASE_FILE, MEDIA_FILE]) {
+		const path = join(NIGHT.finished, set, file);
+		const unopened = openFailure(path);
+		if (unopened !== undefined) return { error: `${path} cannot be read ${unopened}` };
+	}
+	return facts;
 }
 
 function listedImages(): ListedImage[] | { error: string } {
@@ -311,17 +359,31 @@ function imagesBytes(): number | undefined {
 }
 
 /**
+ * What the install will do at a commit, or why the checkout's units there could not be read. Read
+ * once, so that the refusals and the plan say the same.
+ */
+function installAt(commit: string): InstallPlan | { error: string } {
+	const files = unitFiles(commit);
+	return "error" in files ? files : installPlan(files);
+}
+
+/** The installed units that cannot be read, where the checkout holds the commit they compare to. */
+function unreadableUnits(
+	install: InstallPlan | { error: string } | undefined,
+): InstallPlan["unreadable"] {
+	return install === undefined || "error" in install ? [] : install.unreadable;
+}
+
+/**
  * The plan's lines for what the deployment changes: the units of the target commit against their
  * installed copies, and the site file between the checkout's two commits.
  */
-function sayChanges(from: string, to: string): void {
+function sayChanges(from: string, to: string, install: InstallPlan | { error: string }): void {
 	const unread = (error: string) =>
 		say(`what changes at ${to.slice(0, 7)} could not be read (${error})`);
 	const diff = git("diff", "--name-only", from, to, "--", "deploy");
 	if ("error" in diff) return unread(diff.error);
-	const files = unitFiles(to);
-	if ("error" in files) return unread(files.error);
-	const install = installPlan(files);
+	if ("error" in install) return unread(install.error);
 	for (const line of deployChanges({ diff: diff.stdout.split("\n").filter(Boolean), install }))
 		say(line);
 }
@@ -382,7 +444,9 @@ function commonSteps(input: {
 		install: async () => {
 			const files = unitFiles();
 			if ("error" in files) return files.error;
-			const { copy, notInstalled } = installPlan(files);
+			const { copy, notInstalled, unreadable: unread } = installPlan(files);
+			// Read before the approval too: this copy became unreadable since.
+			if (unread.length > 0) return unread.map(({ error }) => error).join("; ");
 			for (const path of copy) {
 				const target = installedPath(path);
 				copyFileSync(join(CHECKOUT, path), target);
@@ -530,8 +594,8 @@ function closeRecord(write: () => void): boolean {
 async function update(folder: string): Promise<number> {
 	const began = new Date();
 	const recordText = readText(join(folder, "record.json"));
-	if (recordText === undefined) {
-		say(`REFUSED: ${join(folder, "record.json")} cannot be read`);
+	if (typeof recordText !== "string") {
+		say(`REFUSED: ${recordText?.error ?? `${join(folder, "record.json")} cannot be read`}`);
 		return 1;
 	}
 	let record: ReleaseRecord;
@@ -544,13 +608,13 @@ async function update(folder: string): Promise<number> {
 	const commit = record.deploymentConfigCommit ?? "";
 	const checkout = checkoutFacts(commit);
 	const running = installedPin();
-	const targetUnit = checkout.hasCommit
-		? git("show", `${commit}:deploy/quadlet/songhealth-app.container`)
-		: undefined;
+	const targetUnit = checkout.hasCommit ? git("show", `${commit}:${APP_UNIT}`) : undefined;
+	const install = checkout.hasCommit ? installAt(commit) : undefined;
 	const refusals = updateRefusals({
 		record,
 		folderFiles: existsSync(folder) ? readdirSync(folder) : [],
 		installedPin: running,
+		unreadableUnits: unreadableUnits(install),
 		targetPin:
 			targetUnit === undefined
 				? undefined
@@ -563,7 +627,7 @@ async function update(folder: string): Promise<number> {
 		now: began,
 		state: readState(),
 	});
-	if (refusals.length > 0 || typeof running !== "string") {
+	if (refusals.length > 0 || typeof running !== "string" || install === undefined) {
 		for (const refusal of refusals) say(`REFUSED: ${refusal}`);
 		return 1;
 	}
@@ -572,7 +636,7 @@ async function update(folder: string): Promise<number> {
 	const images = listedImages();
 	say(`update from ${running}, the checkout at ${before.slice(0, 7)},`);
 	say(`        to ${target}, the checkout at ${commit.slice(0, 7)}`);
-	sayChanges(before, commit);
+	sayChanges(before, commit, install);
 	if ("error" in images)
 		say(`the images to remove after the update could not be listed (${images.error})`);
 	else
@@ -596,7 +660,7 @@ async function update(folder: string): Promise<number> {
 		checksum: async () => {
 			const failures = checksumFailures({
 				record,
-				sumsFile: readText(`${archive}.sha256`) ?? "",
+				sumsFile: readText(`${archive}.sha256`),
 				actual: { sha256: await fileSha256(archive), bytes: statSync(archive).size },
 			});
 			if (failures.length === 0) say(`${record.archive.file}: OK, the record's SHA-256 and size`);
@@ -627,23 +691,15 @@ async function update(folder: string): Promise<number> {
 			);
 			const night = step("systemctl", ["--user", "start", NIGHT_SERVICE]);
 			if (night !== undefined) say(`the night's run: ${night}`);
-			const resultText = readText(NIGHT.result);
-			let result: unknown = { error: "missing" };
-			try {
-				if (resultText !== undefined) result = JSON.parse(resultText);
-			} catch {
-				result = { error: "unreadable" };
-			}
-			const set =
-				typeof (result as { set?: unknown })?.set === "string"
-					? (result as { set: string }).set
-					: "";
-			const facts = setFacts(set);
+			const result = nightResult();
+			const named =
+				result !== undefined && "value" in result
+					? (result.value as { set?: unknown } | null)?.set
+					: undefined;
 			const taken = preUpdateSet({
 				began,
 				result,
-				setFiles: facts.files,
-				serves: facts.serves,
+				set: setFacts(typeof named === "string" ? named : ""),
 				running,
 			});
 			if ("refusal" in taken) return taken.refusal;
@@ -704,20 +760,29 @@ async function rollback(restore: boolean): Promise<number> {
 	const recorded = typeof state === "object" && !("error" in state) ? state : undefined;
 	const previous = recorded?.previous ?? undefined;
 	const set = recorded?.preUpdateSet ?? undefined;
+	const checkout = checkoutFacts(previous?.checkout ?? "");
+	const install =
+		previous !== undefined && checkout.hasCommit ? installAt(previous.checkout) : undefined;
 	const refusals = rollbackRefusals({
 		state,
 		restore,
 		installedPin: installedPin(),
+		unreadableUnits: unreadableUnits(install),
 		previousImagePresent:
 			previous !== undefined &&
 			"stdout" in
 				run("podman", ["image", "exists", `localhost/songhealth-app@${digestOf(previous.image)}`]),
-		checkout: checkoutFacts(previous?.checkout ?? ""),
+		checkout,
 		nightRunning: nightRunning(),
 		now: began,
-		set: set === undefined ? { files: undefined, serves: undefined } : setFacts(set),
+		set: set === undefined ? { files: undefined, serves: undefined } : setToRestore(set),
 	});
-	if (refusals.length > 0 || recorded === undefined || previous === undefined) {
+	if (
+		refusals.length > 0 ||
+		recorded === undefined ||
+		previous === undefined ||
+		install === undefined
+	) {
 		for (const refusal of refusals) say(`REFUSED: ${refusal}`);
 		return 1;
 	}
@@ -727,7 +792,7 @@ async function rollback(restore: boolean): Promise<number> {
 		say(
 			`with the Recovery Set ${join(NIGHT.finished, set)} restored: what was written after it was taken is lost`,
 		);
-	sayChanges(head() ?? "", previous.checkout);
+	sayChanges(head() ?? "", previous.checkout, install);
 	say(
 		"the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile",
 	);

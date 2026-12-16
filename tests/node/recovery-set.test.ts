@@ -200,6 +200,7 @@ describe("directoryRefusal", () => {
 	const fit = {
 		path: "/home/op/sets/one",
 		realPath: "/home/op/sets/one",
+		unreadable: undefined,
 		isDirectory: true,
 		entries: 0,
 		mode: 0o700,
@@ -219,6 +220,14 @@ describe("directoryRefusal", () => {
 
 	it("takes an existing, empty, owner-only directory of the Operator's outside both volumes", () => {
 		assert.equal(directoryRefusal(fit), undefined);
+	});
+
+	it("refuses a directory it cannot look at or list as one, without the advice to make it", () => {
+		for (const isDirectory of [undefined, true])
+			assert.equal(
+				directoryRefusal({ ...fit, isDirectory, unreadable: "(EACCES): at statSync" }),
+				"/home/op/sets/one cannot be read (EACCES): at statSync",
+			);
 	});
 
 	it("refuses a missing, non-empty, shared or foreign directory, or one inside a volume, and says why", () => {
