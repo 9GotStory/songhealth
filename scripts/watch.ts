@@ -13,8 +13,8 @@
 // alert command, named in ~/.config/songhealth/host.env: one when a check starts failing or fails
 // in a new way, one when it passes again, nothing while it stays as it was; a message the command
 // refuses is tried again at the next check. The weekly report goes out on Monday at 08:00
-// Asia/Bangkok, or at the first check after. Without host.env or an alert command it can report
-// to no one: this journal is the only report.
+// Asia/Bangkok, or at the first check after. Without a host.env it can read or an alert command it
+// can report to no one: this journal is the only report.
 //
 // It reads, as the account and without sudo: `systemctl --user show`, its own user journal
 // (`journalctl --user`), `podman container inspect`, the night's result, the backup's status file,
@@ -71,6 +71,7 @@ import {
 	DB_SERVICE,
 	dbHealthFinding,
 	type Finding,
+	type FinishedSets,
 	http5xxFinding,
 	inCheckOrder,
 	type JournalEntry,
@@ -163,8 +164,12 @@ function hostConfig(): HostConfig {
 	let text: string;
 	try {
 		text = readFileSync(NIGHT.hostConfig, "utf8");
-	} catch {
-		say(`no ${NIGHT.hostConfig}: the host names nothing, and no message can go out`);
+	} catch (error) {
+		say(
+			fileError(error) === "missing"
+				? `no ${NIGHT.hostConfig}: the host names nothing, and no message can go out`
+				: `${NIGHT.hostConfig} could not be read, so no message can go out ${thrownWhere(error)}`,
+		);
 		return {};
 	}
 	const config = parseHostConfig(text);
@@ -179,8 +184,12 @@ function loadState(now: Date): WatchState {
 	let text: string;
 	try {
 		text = readFileSync(STATE_FILE, "utf8");
-	} catch {
-		say("no state yet: this is the watch's first check");
+	} catch (error) {
+		say(
+			fileError(error) === "missing"
+				? "no state yet: this is the watch's first check"
+				: `${STATE_FILE} could not be read: the watch starts again from this check ${thrownWhere(error)}`,
+		);
 		return newState(now);
 	}
 	const state = parseState(text);
@@ -329,11 +338,15 @@ function appJournal(cursor: string | undefined): JournalEntry[] | { error: strin
 	return "error" in read ? read : parseJournal(read.stdout);
 }
 
-function finishedSets(): string[] {
+/** The finished sets' names: none when there is no such folder, or that it cannot be read. */
+function finishedSets(): FinishedSets {
 	try {
 		return readdirSync(NIGHT.finished).filter(isSetName);
-	} catch {
-		return [];
+	} catch (error) {
+		const why = fileError(error);
+		if (why === "missing") return [];
+		say(`${NIGHT.finished} could not be read ${thrownWhere(error)}`);
+		return { error: why };
 	}
 }
 
