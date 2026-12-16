@@ -158,16 +158,26 @@ export function nightRefusal(
 	return undefined;
 }
 
+/** What an update and a rollback both read of what their steps after the stop need. */
+interface NeededReads {
+	/** The image the installed application unit pins, or why it cannot be read. */
+	installedPin: string | { error: string };
+	/**
+	 * What the install will do at the commit the deployment moves to, or how git failed to read the
+	 * units there; undefined when the checkout does not hold that commit, which its own refusal
+	 * names.
+	 */
+	install: InstallPlan | { error: string } | undefined;
+	/** The line that names the application's environment file when it does not open. */
+	environment: { error: string } | undefined;
+}
+
 /** What an update reads before it asks for the Operator's approval. */
-export interface UpdateFacts {
+export interface UpdateFacts extends NeededReads {
 	/** The Release's `record.json`, as read from its folder. */
 	record: ReleaseRecord;
 	/** The names in the Release's folder. */
 	folderFiles: string[];
-	/** The image the installed application unit pins, or why it cannot be read. */
-	installedPin: string | { error: string };
-	/** The installed units that cannot be read (`installPlan`). */
-	unreadableUnits: readonly UnreadableUnit[];
 	/**
 	 * The image the application unit pins at the record's deployment-configuration commit; undefined
 	 * when the checkout does not hold that commit, which its own refusal names.
@@ -184,18 +194,26 @@ export interface UpdateFacts {
 }
 
 /**
- * The refusals for the installed units that cannot be read, one line each, refused before the
- * approval since the install step would fail on them after the stop (Product Owner, #585 "Agent
- * Brief", decision 2). The application's is left out when the read of its pin already refuses it.
+ * The refusals for what the steps after the stop need and cannot read, one line each: the installed
+ * units (Product Owner, #585 comment 7772870703, decision 2), the commit's own, without which no
+ * installed unit was compared, and the application's environment file, which its start and a
+ * restore read (comment 7774285980, decisions 3 and 4). The installed application unit is left out
+ * when the read of its pin already refuses it.
  */
-function unitRefusals(facts: {
-	installedPin: string | { error: string };
-	unreadableUnits: readonly UnreadableUnit[];
-}): string[] {
-	const pinRefused = typeof facts.installedPin !== "string";
-	return facts.unreadableUnits
-		.filter(({ path }) => !(pinRefused && path === APP_UNIT))
-		.map(({ error }) => error);
+function unreadRefusals(reads: NeededReads, commit: string): string[] {
+	const { installedPin, install, environment } = reads;
+	const refusals: string[] = [];
+	if (install !== undefined && "error" in install)
+		refusals.push(
+			`the units the checkout ${CHECKOUT} holds at ${commit.slice(0, 7)} could not be read (${install.error})`,
+		);
+	else {
+		const pinRefused = typeof installedPin !== "string";
+		for (const { path, error } of install?.unreadable ?? [])
+			if (!(pinRefused && path === APP_UNIT)) refusals.push(error);
+	}
+	if (environment !== undefined) refusals.push(environment.error);
+	return refusals;
 }
 
 /**
@@ -215,7 +233,7 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	if (typeof facts.installedPin !== "string") refusals.push(facts.installedPin.error);
 	else if (facts.installedPin === pinnedImage(record))
 		refusals.push(`the unit already pins ${facts.installedPin}: ${record.version} is deployed`);
-	refusals.push(...unitRefusals(facts));
+	refusals.push(...unreadRefusals(facts, record.deploymentConfigCommit ?? ""));
 	if (record.deploymentConfigCommit !== null) {
 		if (facts.targetPin === undefined) {
 			// The checkout's refusal below names the missing commit.
@@ -260,7 +278,8 @@ export interface ArchiveRead {
 export function checksumFailures(input: {
 	record: ReleaseRecord;
 	sumsFile: TextRead;
-	actual: ArchiveRead;
+	/** The archive, or the line that says it cannot be read. */
+	actual: ArchiveRead | { error: string };
 }): string[] {
 	const { record, actual } = input;
 	const file = record.archive.file;
@@ -274,6 +293,7 @@ export function checksumFailures(input: {
 		else if (named[1] !== record.archive.sha256)
 			failures.push(`${file}.sha256 names ${named[1]}, not the record's ${record.archive.sha256}`);
 	}
+	if ("error" in actual) return [...failures, actual.error];
 	if (actual.sha256 !== record.archive.sha256)
 		failures.push(
 			`the archive's SHA-256 is ${actual.sha256}, not the record's ${record.archive.sha256}: the copy differs`,
@@ -662,14 +682,10 @@ export function parseState(text: string): DeploymentState | { error: string } {
 }
 
 /** What a rollback reads before it asks for the Operator's approval. */
-export interface RollbackFacts {
+export interface RollbackFacts extends NeededReads {
 	state: StateRead;
 	/** Whether the update's set is restored as well (`--restore`). */
 	restore: boolean;
-	/** The image the installed application unit pins, or why it cannot be read. */
-	installedPin: string | { error: string };
-	/** The installed units that cannot be read (`installPlan`). */
-	unreadableUnits: readonly UnreadableUnit[];
 	/** Whether the previous Release's image is in the host's storage, by its digest. */
 	previousImagePresent: boolean;
 	/** The checkout, and whether it holds the previous Release's commit. */
@@ -700,7 +716,7 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 		refusals.push(
 			`the unit pins ${pin}, neither ${current.version}'s nor ${previous.version}'s image the deployment records: it was changed by hand`,
 		);
-	refusals.push(...unitRefusals(facts));
+	refusals.push(...unreadRefusals(facts, previous.checkout));
 	if (!facts.previousImagePresent)
 		refusals.push(
 			`the previous image ${previous.image} is not in the host's storage: load its Release's archive first (production-foundation.md §4.7 step 3)`,

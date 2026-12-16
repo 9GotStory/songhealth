@@ -3,7 +3,7 @@
 // #566). The module is scripts/command-failure.ts.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Writable } from "node:stream";
@@ -14,13 +14,13 @@ import {
 	failureText,
 	isMissing,
 	keepErrors,
-	openFailure,
+	openError,
 	outputFailed,
 	outputLost,
 	runTool,
 	thrownWhere,
 	toolFailure,
-	whereThere,
+	readErrorSuffix,
 } from "../../scripts/command-failure.ts";
 import { Differs, Partial, Refusal } from "../../scripts/recovery-set/plan.ts";
 
@@ -234,19 +234,26 @@ describe("a file that is missing, and one that cannot be read", () => {
 	});
 
 	it("adds nothing to a refusal of one that is not there, and the code and the frames of one that is", () => {
-		assert.equal(whereThere(thrown(() => readFileSync(missing))), "");
-		assert.match(whereThere(thrown(() => readFileSync(closed))), /^ \(EACCES\): at /);
+		assert.equal(readErrorSuffix(thrown(() => readFileSync(missing))), "");
+		assert.match(readErrorSuffix(thrown(() => readFileSync(closed))), /^ \(EACCES\): at /);
 	});
 
-	it("tells why a file that is there does not open, and nothing of one that opens or is not there", () => {
+	it("gives the error that keeps a file from being read, a folder in its place and a link to nothing included, and nothing for one that opens", () => {
 		const open = join(dir, "open");
 		writeFileSync(open, "x");
-		assert.equal(openFailure(open), undefined);
-		assert.equal(openFailure(missing), undefined);
-		const why = openFailure(closed);
-		assert.match(why ?? "", /^\(EACCES\): at /);
-		assert.doesNotMatch(why ?? "", /permission denied/);
-		assert.match(openFailure(inFile) ?? "", /^\(ENOTDIR\): at /);
+		assert.equal(openError(open), undefined);
+		const link = join(dir, "link");
+		symlinkSync(missing, link);
+		for (const [path, code] of [
+			[closed, "EACCES"],
+			[inFile, "ENOTDIR"],
+			[missing, "ENOENT"],
+			[link, "ENOENT"],
+			[dir, "EISDIR"],
+		] as const) {
+			const where = thrownWhere(openError(path));
+			assert.ok(where.startsWith(`(${code}): at `), where);
+		}
 	});
 });
 

@@ -37,7 +37,6 @@ import { createHash } from "node:crypto";
 import {
 	copyFileSync,
 	createReadStream,
-	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
@@ -51,7 +50,7 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import {
 	isMissing,
-	openFailure,
+	openError,
 	OUTPUT_LOST,
 	outputFailed,
 	outputLost,
@@ -60,6 +59,7 @@ import {
 import {
 	APP_UNIT,
 	approved,
+	type ArchiveRead,
 	checksumFailures,
 	deployChanges,
 	type DeploymentState,
@@ -213,6 +213,24 @@ function answer(question: string): string | undefined {
 	}
 }
 
+/** A folder's names, as `readText` gives a file's text. */
+function readNames(path: string): string[] | undefined | { error: string } {
+	try {
+		return readdirSync(path);
+	} catch (error) {
+		return isMissing(error) ? undefined : unreadable(path, error);
+	}
+}
+
+/**
+ * Whether the application's environment file opens; its content, which holds a secret, is unread.
+ */
+function environmentFile(): { error: string } | undefined {
+	const path = join(QUADLET_DIR, "songhealth-app.env");
+	const error = openError(path);
+	return error === undefined || isMissing(error) ? undefined : unreadable(path, error);
+}
+
 function installedPin(): string | { error: string } {
 	const unit = readText(installedPath(APP_UNIT));
 	if (unit === undefined) return { error: `no application unit is installed in ${QUADLET_DIR}` };
@@ -255,7 +273,10 @@ function activeState(unit: string): string {
 	return String(result.stdout ?? "").trim() || "unknown";
 }
 
-/** Whether the nightly Recovery Set runs: its service, or a live process holding its lock. */
+/**
+ * Whether the nightly Recovery Set runs: its service, or a live process holding its lock. A lock
+ * that cannot be read counts as none (Product Owner, #582 comment 7768893469, decision 3).
+ */
 function nightRunning(): boolean {
 	const active = activeState(NIGHT_SERVICE);
 	if (["active", "activating", "deactivating", "reloading"].includes(active)) return true;
@@ -301,12 +322,8 @@ function nightResult(): { value: unknown } | { error: string } | undefined {
 /** A set in ~/recovery-sets: its file names, and its manifest's `serves`. */
 function setFacts(set: string): SetRead {
 	const folder = join(NIGHT.finished, set);
-	let files: string[] | undefined;
-	try {
-		files = readdirSync(folder);
-	} catch (error) {
-		if (!isMissing(error)) return unreadable(folder, error);
-	}
+	const files = readNames(folder);
+	if (files !== undefined && "error" in files) return files;
 	const manifest = readText(join(folder, MANIFEST_FILE));
 	if (typeof manifest === "object") return manifest;
 	let serves: string | undefined;
@@ -322,15 +339,16 @@ function setFacts(set: string): SetRead {
 /**
  * The set a rollback restores, whose two archives must open as well, though nothing here checks
  * them: the restore would refuse one it cannot read once the application is stopped (Product Owner,
- * #585 comment 7773816468, decision 1).
+ * #585 comment 7773816468, decision 1). One the folder does not list is the set's to lack.
  */
 function setToRestore(set: string): SetRead {
 	const facts = setFacts(set);
 	if ("error" in facts) return facts;
 	for (const file of [DATABASE_FILE, MEDIA_FILE]) {
+		if (!facts.files?.includes(file)) continue;
 		const path = join(NIGHT.finished, set, file);
-		const unopened = openFailure(path);
-		if (unopened !== undefined) return { error: `${path} cannot be read ${unopened}` };
+		const error = openError(path);
+		if (error !== undefined) return unreadable(path, error);
 	}
 	return facts;
 }
@@ -367,23 +385,14 @@ function installAt(commit: string): InstallPlan | { error: string } {
 	return "error" in files ? files : installPlan(files);
 }
 
-/** The installed units that cannot be read, where the checkout holds the commit they compare to. */
-function unreadableUnits(
-	install: InstallPlan | { error: string } | undefined,
-): InstallPlan["unreadable"] {
-	return install === undefined || "error" in install ? [] : install.unreadable;
-}
-
 /**
  * The plan's lines for what the deployment changes: the units of the target commit against their
  * installed copies, and the site file between the checkout's two commits.
  */
-function sayChanges(from: string, to: string, install: InstallPlan | { error: string }): void {
-	const unread = (error: string) =>
-		say(`what changes at ${to.slice(0, 7)} could not be read (${error})`);
+function sayChanges(from: string, to: string, install: InstallPlan): void {
 	const diff = git("diff", "--name-only", from, to, "--", "deploy");
-	if ("error" in diff) return unread(diff.error);
-	if ("error" in install) return unread(install.error);
+	if ("error" in diff)
+		return say(`what changes at ${to.slice(0, 7)} could not be read (${diff.error})`);
 	for (const line of deployChanges({ diff: diff.stdout.split("\n").filter(Boolean), install }))
 		say(line);
 }
@@ -421,6 +430,16 @@ async function fileSha256(path: string): Promise<string> {
 	const hash = createHash("sha256");
 	for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
 	return hash.digest("hex");
+}
+
+/** The archive's SHA-256 and size, or the line that says it cannot be read. */
+async function archiveRead(path: string): Promise<ArchiveRead | { error: string }> {
+	try {
+		return { sha256: await fileSha256(path), bytes: statSync(path).size };
+	} catch (error) {
+		if (isMissing(error)) throw error;
+		return unreadable(path, error);
+	}
 }
 
 /** The steps both an update and a rollback end with: the checkout, the units, the start. */
@@ -605,6 +624,11 @@ async function update(folder: string): Promise<number> {
 		say(`REFUSED: ${join(folder, "record.json")} is not JSON`);
 		return 1;
 	}
+	const folderFiles = readNames(folder);
+	if (folderFiles !== undefined && "error" in folderFiles) {
+		say(`REFUSED: ${folderFiles.error}`);
+		return 1;
+	}
 	const commit = record.deploymentConfigCommit ?? "";
 	const checkout = checkoutFacts(commit);
 	const running = installedPin();
@@ -612,9 +636,10 @@ async function update(folder: string): Promise<number> {
 	const install = checkout.hasCommit ? installAt(commit) : undefined;
 	const refusals = updateRefusals({
 		record,
-		folderFiles: existsSync(folder) ? readdirSync(folder) : [],
+		folderFiles: folderFiles ?? [],
 		installedPin: running,
-		unreadableUnits: unreadableUnits(install),
+		install,
+		environment: environmentFile(),
 		targetPin:
 			targetUnit === undefined
 				? undefined
@@ -627,7 +652,12 @@ async function update(folder: string): Promise<number> {
 		now: began,
 		state: readState(),
 	});
-	if (refusals.length > 0 || typeof running !== "string" || install === undefined) {
+	if (
+		refusals.length > 0 ||
+		typeof running !== "string" ||
+		install === undefined ||
+		"error" in install
+	) {
 		for (const refusal of refusals) say(`REFUSED: ${refusal}`);
 		return 1;
 	}
@@ -661,7 +691,7 @@ async function update(folder: string): Promise<number> {
 			const failures = checksumFailures({
 				record,
 				sumsFile: readText(`${archive}.sha256`),
-				actual: { sha256: await fileSha256(archive), bytes: statSync(archive).size },
+				actual: await archiveRead(archive),
 			});
 			if (failures.length === 0) say(`${record.archive.file}: OK, the record's SHA-256 and size`);
 			return failures.length > 0 ? failures.join("; ") : undefined;
@@ -767,7 +797,8 @@ async function rollback(restore: boolean): Promise<number> {
 		state,
 		restore,
 		installedPin: installedPin(),
-		unreadableUnits: unreadableUnits(install),
+		install,
+		environment: environmentFile(),
 		previousImagePresent:
 			previous !== undefined &&
 			"stdout" in
@@ -781,7 +812,8 @@ async function rollback(restore: boolean): Promise<number> {
 		refusals.length > 0 ||
 		recorded === undefined ||
 		previous === undefined ||
-		install === undefined
+		install === undefined ||
+		"error" in install
 	) {
 		for (const refusal of refusals) say(`REFUSED: ${refusal}`);
 		return 1;

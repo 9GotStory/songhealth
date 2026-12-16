@@ -5,7 +5,7 @@
 // along (docs/operations/administrator-recovery.md "Steps").
 
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { closeSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Writable } from "node:stream";
@@ -61,31 +61,37 @@ export function thrownWhere(error: unknown): string {
 }
 
 /**
- * Whether a file or a folder that could not be read is not there: ENOENT alone says so, and any
- * other error is of one that is there (CODING_STANDARDS "Exposure").
+ * Whether a read failed because its file or folder is not there. ENOENT alone says so: after any
+ * other error the command could not look (CODING_STANDARDS "Exposure").
  */
 export function isMissing(error: unknown): boolean {
 	return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
 }
 
 /**
- * What a refusal that names a file adds at its end: nothing when the file is not there, or the
- * error's code and frames.
+ * What ends a refusal that has named what could not be read: the error's code and frames, or
+ * nothing when it is not there.
  */
-export function whereThere(error: unknown): string {
+export function readErrorSuffix(error: unknown): string {
 	return isMissing(error) ? "" : ` ${thrownWhere(error)}`;
 }
 
 /**
- * Why a file that is there does not open, by the error's code and frames; nothing for one that
- * opens, whose content is not read, and for one that is not there.
+ * The error that keeps a file from being read, found without reading its content, or nothing. A
+ * folder opens as a file does and fails at the read (Linux, read(2) EISDIR), so it is told here.
  */
-export function openFailure(path: string): string | undefined {
+export function openError(path: string): unknown {
 	try {
-		closeSync(openSync(path, "r"));
+		const fd = openSync(path, "r");
+		try {
+			if (fstatSync(fd).isDirectory())
+				throw Object.assign(new Error("a folder in a file's place"), { code: "EISDIR" });
+		} finally {
+			closeSync(fd);
+		}
 		return undefined;
 	} catch (error) {
-		return isMissing(error) ? undefined : thrownWhere(error);
+		return error;
 	}
 }
 

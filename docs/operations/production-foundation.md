@@ -1971,6 +1971,10 @@ watch's does there (§7.11).
   read permission back first. A timer's unit that is not installed refuses nothing, and stays so
   (Product Owner, #585; in the checkout from the first Release whose `deploymentConfigCommit`
   carries #585, as the other lines of this section that name #585 are);
+- units of that commit that git cannot list or read in `~/songhealth-checkout`, since no installed
+  unit can then be compared with them (#585);
+- a `songhealth-app.env` that is there and does not open, which the application's start reads. The
+  command opens it and does not read it (#585);
 - a commit whose application unit does not pin the record's image;
 - a `~/songhealth-checkout` with uncommitted changes, or without the commit;
 - the night's run running, or less than 30 minutes away (asked again once the `yes` is typed);
@@ -2115,7 +2119,8 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 - no record of a deployment, or one it cannot read;
 - a record with no Release to go back to (a rollback goes back once);
 - an installed unit that pins neither image the record names, which means it was changed by hand;
-- an installed unit that is there and cannot be read, as before an update (#585);
+- an installed unit that is there and cannot be read, units of the previous commit that git cannot
+  list or read, or a `songhealth-app.env` that does not open, as before an update (#585);
 - a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3);
 - a checkout with uncommitted changes, or without the previous commit;
 - the night's run running, or less than 30 minutes away;

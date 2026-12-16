@@ -37,7 +37,7 @@ import {
 	keepErrors,
 	thrownWhere,
 	toolFailure,
-	whereThere,
+	readErrorSuffix,
 } from "./command-failure.ts";
 import { DATABASE_FILE, MANIFEST_FILE, parseManifest, RUNTIMES } from "./recovery-set/plan.ts";
 import { dumpScan, mediaFindings, parseCheckArgs, report } from "./validation-content/plan.ts";
@@ -77,7 +77,7 @@ let manifestText: string;
 try {
 	manifestText = readFileSync(join(dir, MANIFEST_FILE), "utf8");
 } catch (error) {
-	refuse(`${dir} has no readable ${MANIFEST_FILE}: not a Recovery Set${whereThere(error)}`);
+	refuse(`${dir} has no readable ${MANIFEST_FILE}: not a Recovery Set${readErrorSuffix(error)}`);
 }
 const parsed = parseManifest(manifestText);
 if ("error" in parsed) refuse(parsed.error);
@@ -89,7 +89,7 @@ let size: number;
 try {
 	size = statSync(dumpPath).size;
 } catch (error) {
-	refuse(`${dir} has no readable ${DATABASE_FILE}${whereThere(error)}`);
+	refuse(`${dir} has no readable ${DATABASE_FILE}${readErrorSuffix(error)}`);
 }
 if (size !== recorded.size || (await sha256Of(dumpPath)) !== recorded.sha256) {
 	refuse(`${DATABASE_FILE} is not the one the manifest records (size or SHA-256 differs)`);

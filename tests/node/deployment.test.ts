@@ -30,6 +30,7 @@ import {
 	UPDATE_STEPS,
 	updateRefusals,
 	type DeploymentState,
+	type InstallPlan,
 	type RollbackFacts,
 	type UpdateFacts,
 } from "../../scripts/deployment/plan.ts";
@@ -56,12 +57,16 @@ const RECORD: ReleaseRecord = {
 
 const RC2_PIN = `${RECORD.image}@${RECORD.digest}`;
 
+/** An install that finds every unit as the checkout holds it. */
+const NOTHING: InstallPlan = { copy: [], notInstalled: [], unreadable: [] };
+
 /** An update every check before the approval admits, at 10:00 Asia/Bangkok. */
 const READY: UpdateFacts = {
 	record: RECORD,
 	folderFiles: ["record.json", RECORD.archive.file, `${RECORD.archive.file}.sha256`],
 	installedPin: RC1_PIN,
-	unreadableUnits: [],
+	install: NOTHING,
+	environment: undefined,
 	targetPin: RC2_PIN,
 	checkout: { changes: [], hasCommit: true },
 	nightRunning: false,
@@ -172,21 +177,34 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 
 	it("refuses each installed unit that cannot be read by a line of its own, the application's once", () => {
 		assert.deepEqual(
-			updateRefusals({ ...READY, unreadableUnits: UNREADABLE }),
+			updateRefusals({ ...READY, install: { ...NOTHING, unreadable: UNREADABLE } }),
 			UNREADABLE.map(({ error }) => error),
 		);
 		assert.deepEqual(
 			updateRefusals({
 				...READY,
 				installedPin: { error: APP_UNREADABLE.error },
-				unreadableUnits: [APP_UNREADABLE, ...UNREADABLE],
+				install: { ...NOTHING, unreadable: [APP_UNREADABLE, ...UNREADABLE] },
 			}),
 			[APP_UNREADABLE, ...UNREADABLE].map(({ error }) => error),
 		);
 		// Its pin was read, and its copy could not be a moment later.
-		assert.deepEqual(updateRefusals({ ...READY, unreadableUnits: [APP_UNREADABLE] }), [
-			APP_UNREADABLE.error,
+		assert.deepEqual(
+			updateRefusals({ ...READY, install: { ...NOTHING, unreadable: [APP_UNREADABLE] } }),
+			[APP_UNREADABLE.error],
+		);
+	});
+
+	it("refuses when git could not read the units at the commit: no installed unit was compared", () => {
+		assert.deepEqual(updateRefusals({ ...READY, install: { error: "git ls-tree exited 128" } }), [
+			`the units the checkout ~/songhealth-checkout holds at ${"d".repeat(7)} could not be read (git ls-tree exited 128)`,
 		]);
+	});
+
+	it("refuses an environment file of the application's that does not open, which its start reads", () => {
+		const error =
+			"/home/songhealth/.config/containers/systemd/songhealth-app.env cannot be read (EACCES): at openSync";
+		assert.deepEqual(updateRefusals({ ...READY, environment: { error } }), [error]);
 	});
 
 	it("reads no unit at a commit the checkout does not hold: the checkout's refusal names it", () => {
@@ -194,6 +212,7 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 			updateRefusals({
 				...READY,
 				targetPin: undefined,
+				install: undefined,
 				checkout: { changes: [], hasCommit: false },
 			}),
 			[
@@ -427,6 +446,12 @@ describe("the archive's checksum and the image's identity", () => {
 		assert.deepEqual(
 			checksumFailures({ record: RECORD, sumsFile: { error }, actual: { ...SAME, bytes: 1 } }),
 			[error, "the archive holds 1 bytes, not the record's 861600000: the copy differs"],
+		);
+		const archive =
+			"/home/songhealth/releases/1.0.0-rc.2/songhealth-app-1.0.0-rc.2.oci.tar cannot be read (EACCES)";
+		assert.deepEqual(
+			checksumFailures({ record: RECORD, sumsFile: { error }, actual: { error: archive } }),
+			[error, archive],
 		);
 	});
 
@@ -892,7 +917,8 @@ describe("what the deployment records", () => {
 				state: failed,
 				restore: true,
 				installedPin: RC1_PIN,
-				unreadableUnits: [],
+				install: NOTHING,
+				environment: undefined,
 				previousImagePresent: true,
 				checkout: { changes: [], hasCommit: true },
 				nightRunning: false,
@@ -927,7 +953,8 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		state: UPDATED,
 		restore: false,
 		installedPin: RC2_PIN,
-		unreadableUnits: [],
+		install: NOTHING,
+		environment: undefined,
 		previousImagePresent: true,
 		checkout: { changes: [], hasCommit: true },
 		nightRunning: false,
@@ -980,9 +1007,27 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 					...CAN,
 					restore,
 					installedPin: { error: APP_UNREADABLE.error },
-					unreadableUnits: [APP_UNREADABLE, ...UNREADABLE],
+					install: { ...NOTHING, unreadable: [APP_UNREADABLE, ...UNREADABLE] },
 				}),
 				[APP_UNREADABLE, ...UNREADABLE].map(({ error }) => error),
+			);
+	});
+
+	it("refuses when git could not read the previous commit's units, and when the application's environment file does not open, alone and with data", () => {
+		const error =
+			"/home/songhealth/.config/containers/systemd/songhealth-app.env cannot be read (EACCES): at openSync";
+		for (const restore of [false, true])
+			assert.deepEqual(
+				rollbackRefusals({
+					...CAN,
+					restore,
+					install: { error: "git show exited 128" },
+					environment: { error },
+				}),
+				[
+					"the units the checkout ~/songhealth-checkout holds at 9408599 could not be read (git show exited 128)",
+					error,
+				],
 			);
 	});
 

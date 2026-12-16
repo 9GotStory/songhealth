@@ -72,13 +72,13 @@ import { fileURLToPath } from "node:url";
 import {
 	failureText,
 	isMissing,
-	openFailure,
+	openError,
 	OUTPUT_LOST,
 	outputFailed,
 	outputLost,
 	runTool,
 	thrownWhere,
-	whereThere,
+	readErrorSuffix,
 } from "./command-failure.ts";
 import {
 	admitSet,
@@ -228,13 +228,11 @@ interface Names {
 }
 
 /**
- * Refuses a file that is there and does not open, by its name, before a read that would not name
- * it. A file that is not there passes: what reads it says so (Product Owner, #585 comment
- * 7773816468, decision 2).
+ * The refusal that names a file which does not open (Product Owner, #585 comment 7773816468,
+ * decision 2).
  */
-function refuseUnreadable(path: string): void {
-	const unopened = openFailure(path);
-	if (unopened !== undefined) throw new Refusal(`${path} cannot be read ${unopened}`);
+function unreadable(path: string, error: unknown): Refusal {
+	return new Refusal(`${path} cannot be read ${thrownWhere(error)}`);
 }
 
 function names(runtime: Runtime): Names {
@@ -248,7 +246,9 @@ function names(runtime: Runtime): Names {
 	if (runtime.appRole.kind === "fixed") return { ...env, app: runtime.appRole.name };
 	// grep prints the PGUSER line alone: PGPASSWORD never reaches this process.
 	const file = join(HOME, runtime.appRole.path);
-	refuseUnreadable(file);
+	// grep's failure reads as no line: a file that is not there is refused so, below.
+	const unopened = openError(file);
+	if (unopened !== undefined && !isMissing(unopened)) throw unreadable(file, unopened);
 	const lines =
 		spawnSync("grep", ["-E", "^PGUSER=", file], { encoding: "utf8", env: ENV }).stdout ?? "";
 	const app = parseAppRole(lines, runtime.appRole.path);
@@ -354,7 +354,7 @@ function serves(runtime: Runtime): string {
 		text = readFileSync(path, "utf8");
 	} catch (error) {
 		throw new Refusal(
-			`${path} cannot be read: is the ${runtime.name} runtime installed on this host?${whereThere(error)}`,
+			`${path} cannot be read: is the ${runtime.name} runtime installed on this host?${readErrorSuffix(error)}`,
 		);
 	}
 	const served = parseServes(runtime, text);
@@ -424,19 +424,19 @@ function backup(runtime: Runtime, dir: string): void {
 	let facts: Stats | undefined;
 	let realPath = dir;
 	let entries = 0;
-	let unreadable: string | undefined;
+	let unread: string | undefined;
 	try {
 		facts = statSync(dir);
 		realPath = realpathSync(dir);
 		if (facts.isDirectory()) entries = readdirSync(dir).length;
 	} catch (error) {
 		if (isMissing(error)) facts = undefined;
-		else unreadable = thrownWhere(error);
+		else unread = thrownWhere(error);
 	}
 	const refusal = directoryRefusal({
 		path: dir,
 		realPath,
-		unreadable,
+		unreadable: unread,
 		isDirectory: facts?.isDirectory(),
 		entries,
 		mode: facts?.mode ?? 0,
@@ -608,7 +608,7 @@ function manifestToCheck(runtime: Runtime, dir: string): Manifest {
 		text = readFileSync(join(dir, MANIFEST_FILE), "utf8");
 	} catch (error) {
 		throw new Refusal(
-			`${join(dir, MANIFEST_FILE)} cannot be read: is ${dir} a Recovery Set?${whereThere(error)}`,
+			`${join(dir, MANIFEST_FILE)} cannot be read: is ${dir} a Recovery Set?${readErrorSuffix(error)}`,
 		);
 	}
 	const parsed = parseManifest(text);
@@ -663,12 +663,13 @@ async function restore(runtime: Runtime, dir: string, lost: AbortSignal): Promis
 	try {
 		entries = readdirSync(dir);
 	} catch (error) {
-		throw new Refusal(`${dir} cannot be read: is it a Recovery Set?${whereThere(error)}`);
+		throw new Refusal(`${dir} cannot be read: is it a Recovery Set?${readErrorSuffix(error)}`);
 	}
 	const read = (file: string) => {
 		if (!entries.includes(file)) return undefined;
 		const path = join(dir, file);
-		refuseUnreadable(path);
+		const error = openError(path);
+		if (error !== undefined) throw unreadable(path, error);
 		return path;
 	};
 	const dumpPath = read(DATABASE_FILE);
