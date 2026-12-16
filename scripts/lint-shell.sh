@@ -11,7 +11,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 engine=$(command -v podman || command -v docker) || { echo "lint-shell: needs podman or docker" >&2; exit 2; }
 files=(scripts/dev-runtime-*.sh scripts/evidence-branch.sh scripts/lint-shell.sh scripts/check-node.sh
   scripts/production-image-check.sh scripts/rehearsal/*.sh scripts/host/*.sh
-  deploy/dev-quadlet/initdb/*.sh .githooks/pre-commit .githooks/commit-msg)
+  deploy/dev-quadlet/initdb/*.sh tests/operations/verify-foundation.sh
+  .githooks/pre-commit .githooks/commit-msg)
 # One check of its own first. The host scripts run on Ubuntu 26.04, whose uutils `install`
 # 0.10.0 cannot read a pipe through /dev/stdin, so they copy a temporary file instead, as
 # scripts/rehearsal/stand-in.sh `install_stdin` does (#462 retro: #460's host.env line failed

@@ -174,10 +174,6 @@ VOLUME_SNAPSHOT=''
 # Probe results of the most recent probe_readiness call.
 READINESS_STATE=''
 READINESS_LINE=''
-# The wiring form most recently accepted by gate_wiring_reason
-# (direct | mapped | container); consumed by the container-form runtime
-# identity binding.
-WIRING_FORM=''
 # STARTUP REFUSAL evidence context (C7, Product Owner decision 2026-10-09):
 # 'verified-omission' once the currently loaded unit definition provably
 # lacks the media attachment AND the current-invocation journal slice has
@@ -763,7 +759,6 @@ gate_wiring_reason() {
 	# without it. Kept as a pure reasoner over unit-definition text so the
 	# --self-test demonstrations exercise the identical logic.
 	local unit_file="$1" verdict='' out_reason="${2:-}" out_form="${3:-}"
-	WIRING_FORM=''
 	# Optional variable-name arguments (rework r2, finding 1): when given,
 	# the verdict is stored into the CALLER's variables with printf -v
 	# instead of being printed for command substitution - a form assigned
@@ -1085,7 +1080,6 @@ gate_wiring_reason() {
 	' "$unit_file" "$ROOT/package.json" "$ROOT" "$APP_IMAGE" "$APP_CONTAINER" "$MEDIA_MOUNT_TARGET" 2>/dev/null || true)"
 	case $verdict in
 	'accept direct' | 'accept mapped' | 'accept container')
-		WIRING_FORM="${verdict#accept }"
 		if [ -n "$out_form" ]; then
 			printf -v "$out_form" '%s' "${verdict#accept }"
 			printf -v "$out_reason" '%s' ''
@@ -1135,7 +1129,7 @@ require_container_gate_identity_for_unit() {
 	# overmounted or replaced /app/tests or /app/package.json can satisfy
 	# the wiring. Digests and identities only; no secret values.
 	local label="$1" unit_file="$2"
-	local pinned='' actual='' cont_sums='' host_sums='' line='' f='' c='' h=''
+	local pinned='' actual='' cont_sums='' line='' c='' h=''
 	local repository='' reported='' image_id='' tags=''
 	pinned="$(grep -oE "${APP_IMAGE}@sha256:[0-9a-f]{64}" "$unit_file" | head -1 || true)"
 	if [ -z "$pinned" ]; then
