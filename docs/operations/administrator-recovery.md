@@ -58,8 +58,8 @@ computer with Windows Hello that reaches the site under `https://songhealth.moph
 DNS switch, through the hosts-file entry of the
 [Windows client runbook](windows-client-runbook.md)); and a checkout of the deployed commit on the
 host, on the Node version `package.json` pins (26.13.0). Without a checkout, copy
-`scripts/admin-recovery.ts`, `scripts/admin-recovery/plan.ts` and `scripts/recovery-set/plan.ts` in
-that layout.
+`scripts/admin-recovery.ts`, `scripts/admin-recovery/plan.ts`, `scripts/recovery-set/plan.ts` and
+`scripts/command-failure.ts` in that layout.
 
 1. **The Operator approves** the run for that account. The Operator keeps the record of it (who
    approved, when, for which account) outside the repository.
@@ -93,14 +93,29 @@ made from the computer's browser through its sign-in with a phone (#466 comment 
 | It says | What to do |
 |---|---|
 | `<file> exists: give a new file` | name a file that does not exist yet |
+| `<folder> is not a folder this account can write in` | nothing was asked or written: name a file in a folder that exists and that the Deployment account can write in |
 | `no account has the email …` | check the email; the script lowercases it, as EmDash does |
 | `… is not an Administrator (role N)` | the link is only for an Administrator's account |
 | `… is disabled` | a disabled account cannot sign in; the Operator decides what comes first |
 | `the auth_tokens table has the columns […], not EmDash 1.1.0's […]` | the deployed EmDash is not 1.1.0: stop, and check the script against the new version first |
 | `not approved: nothing was written` | nothing happened; run again once approved |
-| `… failed: …` | nothing was written: a row whose link could not be kept is deleted again. If that delete fails too, the message says so: the row stays, unusable since nobody holds its link, until it expires 15 minutes later |
+| `the command's own output cannot be written` | nothing was written: the disk is full, or what read the output has gone; run it again where its output can be read |
+| `<tool> failed while …` | nothing is left written: a row whose link could not be kept is deleted again. If that delete fails too, the message says so: the row stays, unusable since nobody holds its link, until it expires 15 minutes later. The tool's own text is in the file the message names (below) |
+| `an unexpected error (…)` | nothing is left written, as above; the message gives the error's code or name and where it was thrown, never its text |
 
-The exit code is 0 when the link is written and 1 for every refusal.
+**A failed tool's text.** When a tool the script runs fails, such as `psql` or `podman`, it prints
+the tool, how it ended and a file's path, and none of the tool's text (no path when the tool never
+started, or when the file could not be written). The file holds the tool's whole standard error,
+which can quote the account's email and the link's hash: read it on the host, and keep it out of
+chat, issues, pull requests and evidence. It is owner-only (mode 0600), in a new private folder
+(mode 0700) `songhealth-admin-recovery-*` under the temporary directory (`/tmp`), and it stays until
+the system clears that directory (#566).
+
+The exit code is 0 when the row and the link file are written, and 1 for every refusal and failure.
+It holds when the script's own output cannot be written (a full disk, a closed pipe): lost before
+the `yes` is taken, it stops the script with 1 and nothing written; lost after it, the script
+finishes, and the exit code alone says which it was (#566). A terminal session that closes is
+another case: its hang-up ends the script at once, wherever it is, with no exit code of its own.
 
 If the link has expired or the Continue page says "This sign-in link is invalid or has already been
 used", run the script again, after a new approval.

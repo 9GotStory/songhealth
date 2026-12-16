@@ -533,6 +533,9 @@ node scripts/recovery-set.ts check dev "$SET"       # the integrity check on its
   paste it into an issue or a pull request. It is owner-only, in a new private folder
   `songhealth-recovery-set-*` under the temporary directory (`/tmp`), and stays until the system
   clears that directory (#448).
+- **A lost output.** The exit status holds when the command's own output cannot be written (a full
+  disk, a closed pipe), as `production-foundation.md` §7.6 says: 3 still means a partial runtime,
+  and 1 that nothing was changed (#566).
 - **Sets from before #221.** The `backups/` folders of four files (`qdev-db-*.dump`,
   `qdev-media-*.tar`, `qdev-checksums-*.sha256`, `qdev-meta-*.txt`) are restored by their own
   commit's restore (the rollback steps above).

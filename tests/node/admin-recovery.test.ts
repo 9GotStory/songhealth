@@ -18,6 +18,7 @@ import {
 	recoveryRow,
 	tokenAndHash,
 } from "../../scripts/admin-recovery/plan.ts";
+import { failureText } from "../../scripts/command-failure.ts";
 
 describe("the command", () => {
 	it("takes the locked-out Administrator's email and the file the link goes to", () => {
@@ -33,6 +34,8 @@ describe("the command", () => {
 			["admin@songhealth.invalid"],
 			["not-an-email", "f"],
 			["a@b", "f", "x"],
+			// A folder given as the file: the open would fail only after the yes.
+			["a@b", "folder/"],
 		]) {
 			const parsed = parseCommand(argv);
 			assert.ok("error" in parsed, argv.join(" "));
@@ -120,8 +123,15 @@ describe("the account a link is made for", () => {
 	});
 
 	it("refuses an output psql did not print as one row", () => {
-		assert.throws(() => parseAccount("01JX|50|0|2\n01JY|50|0|1\n"), /one row/);
-		assert.throws(() => parseAccount("01JX|admin|0|2\n"), /one row/);
+		for (const output of ["01JX|50|0|2\n01JY|50|0|1\n", "01JX|admin|0|2\n"]) {
+			// The command prints it in these words, so it is one of its own failures.
+			assert.throws(
+				() => parseAccount(output),
+				(error) =>
+					failureText(error) ===
+					"the account's query did not print one row of id|role|disabled|passkeys",
+			);
+		}
 	});
 
 	it("is an Administrator who is not disabled", () => {

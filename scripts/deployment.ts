@@ -44,6 +44,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { thrownWhere } from "./command-failure.ts";
 import {
 	approved,
 	checksumFailures,
@@ -79,7 +80,6 @@ import { paths as nightPaths } from "./nightly-recovery-set/plan.ts";
 import { MANIFEST_FILE } from "./recovery-set/plan.ts";
 import { pinnedImage, type ReleaseRecord } from "./release/plan.ts";
 import { siteAnswer } from "./watch/site-answer.ts";
-import { thrownWhere } from "./watch/plan.ts";
 
 const HOME = homedir();
 const CHECKOUT = join(HOME, "songhealth-checkout");
