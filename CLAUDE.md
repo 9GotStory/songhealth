@@ -48,7 +48,7 @@ ticket (or `/implement-spec`), which drives `/tdd` and closes with `/code-review
   change needs it), then the Product Owner's acceptance. A Claude Code PASS is never acceptance.
 - **Merges:** GitHub `9GotStory/songhealth` is the source of truth, and `main` is the integration
   branch. When a PR's checks pass and it stays in scope, merge it yourself:
-  - run `gh pr merge <n> --merge --match-head-commit <headRefOid>` as a standalone command;
+  - run `rtk gh pr merge <n> --merge --match-head-commit <headRefOid>` as a standalone command;
   - then verify the merged tree.
 
   A feature the Product Owner has not accepted goes into `main` only on their word.

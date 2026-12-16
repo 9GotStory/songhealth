@@ -399,11 +399,15 @@ written (a full disk, a closed pipe) is such a path, reported by the exit status
 `error` event on the stream, which no `catch` around the command sees, and Node exits 1 (Node
 26.13.0, writing to `/dev/full`; #448 retro). `scripts/command-failure.ts` `outputLost` hears it,
 so the command runs on and exits by its result, and `outputFailed`, asked just before the first
-change, lets it stop there (#566).
+change, lets it stop there (#566). A tool that holds the command's own output is ended by SIGPIPE
+once nobody reads it, also after its work was done, and its step then fails: such a tool is piped,
+and the command writes what it printed, unless the tool hears a lost output itself, as
+`recovery-set.ts` does (`scripts/deployment.ts` `piped`; #568 comment 7759888735).
 
 A change that brings one command under this section reads its siblings too: review runs
-`git grep -n -e '\.stderr' -e 'error\.message' -- 'scripts/*.ts'`, and each hit in a command whose
-output this section covers is fixed or named in an issue. #448 fixed the Recovery Set command, and
+`git grep -n -e '\.stderr' -e 'error\.message' -e 'inherit' -- 'scripts/*.ts'` and
+`git grep -L -e outputLost -- $(git grep -l -e command-failure.ts -- 'scripts/*.ts')`, and each hit
+in a command whose output this section covers is fixed or named in an issue. #448 fixed the Recovery Set command, and
 two reviews of it did not see that `scripts/admin-recovery.ts` printed `psql`'s standard error
 whole. The grep misses an error nobody catches: for each such command, review names where a throw
 or a stream's `error` event ends that no handler of the command's takes, and checks that exit 1,
@@ -440,6 +444,10 @@ missing from 1.0.0's `deploymentConfigCommit` (`12bbece`), the checkout `product
 §4.7 step 1 runs from. `pinned` refuses a second commit (`scripts/release/plan.ts`), and the gap
 reached `/pr` after two review rounds (#466 comment 7267709354). Review reads the path with
 `git ls-tree <deploymentConfigCommit> -- <path>`.
+
+Such a file also behaves as that checkout's version does: what a comment or a runbook says of it
+names the Release it holds from, read with `git show v<version>:<path>`. A rollback with data runs
+the previous Release's `recovery-set.ts`, and 1.1.0's has no #566 (#568 review).
 
 ## Documents
 
