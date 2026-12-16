@@ -51,9 +51,8 @@ import { join, resolve } from "node:path";
 import {
 	type Answer,
 	exitAnswer,
+	holdsObject,
 	isMissing,
-	OBJECT_QUESTION,
-	objectAnswer,
 	thrownWhere,
 	toolEnding,
 } from "./command-failure.ts";
@@ -150,12 +149,14 @@ async function fileSha256(path: string): Promise<string> {
 	return hash.digest("hex");
 }
 
-/** A file as a commit holds it. `git show` exits 128 also for one the commit does not hold. */
+/**
+ * A file as a commit holds it. `git show` exits 128 also for one the commit does not hold (git
+ * 2.56.1, #586), so that is asked first.
+ */
 function gitShow(commit: string, path: string): Buffer {
 	const name = `${commit}:${path}`;
 	const short = commit.slice(0, 7);
-	const question = { cwd: REPO, input: `${name}\n`, encoding: "utf8" } as const;
-	const held = objectAnswer(name, spawnSync("git", [...OBJECT_QUESTION], question));
+	const held = holdsObject(name, (args, input) => spawnSync("git", args, { cwd: REPO, input }));
 	if (typeof held === "object")
 		throw new Refused(`whether ${short} holds ${path} could not be told (${held.error})`);
 	if (!held) throw new Refused(`${short} holds no ${path}`);

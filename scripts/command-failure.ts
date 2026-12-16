@@ -6,7 +6,7 @@
 // (docs/operations/administrator-recovery.md "Steps").
 
 import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
-import { closeSync, fstatSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdtempSync, openSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Writable } from "node:stream";
@@ -175,14 +175,19 @@ export function runTool(
 }
 
 /** What a tool's answer is read from. */
-type ToolResult = Pick<SpawnSyncReturns<unknown>, "status" | "signal" | "error" | "stdout">;
+type ToolResult = Pick<SpawnSyncReturns<unknown>, "status" | "signal" | "error" | "stdout"> & {
+	stderr?: unknown;
+};
 
 /** A tool's yes or no, or the line that names a tool that could not answer, and how it ended. */
 export type Answer = boolean | { error: string };
 
+/** The options, git's and journalctl's, whose value is a word of its own. */
+const VALUED = new Set(["-C", "-u", "-o"]);
+
 /** What a tool was asked, in a few words: `git rev-parse`, `podman image exists`. */
 function asked(file: string, args: readonly string[]): string {
-	const words = args.filter((arg, i) => !arg.startsWith("-") && args[i - 1] !== "-C");
+	const words = args.filter((arg, i) => !arg.startsWith("-") && !VALUED.has(args[i - 1] ?? ""));
 	// podman's `image` and `system` name what they are asked by their second word.
 	const named = words[0] === "image" || words[0] === "system" ? 2 : 1;
 	return [file, ...words.slice(0, named)].join(" ");
@@ -234,21 +239,51 @@ export function printedState(
 	return { error: `${asked(file, args)} printed no state and ${ending(result)}` };
 }
 
-/** What asks git whether the repository holds an object, its name on the standard input. */
-export const OBJECT_QUESTION = ["cat-file", "--batch-check"] as const;
+const OBJECT_QUESTION = ["cat-file", "--batch-check"] as const;
 
 /**
- * Whether the repository holds the object `name`, from `OBJECT_QUESTION`'s end: with exit 0 git
- * prints the object, or the name and `missing` (git-cat-file(1) "BATCH OUTPUT"). `cat-file -e`
- * exits 128 both for an object that is not there and for a repository it cannot read (git 2.56.1,
- * #586's triage), so it cannot tell the two apart.
+ * Whether a repository holds the object `name`; `git` runs git in it. With exit 0
+ * `cat-file --batch-check` prints the object, or the name and `missing` (git-cat-file(1) "BATCH
+ * OUTPUT"). `cat-file -e` exits 128 both for a peeled name, `<commit>^{commit}`, that is not there
+ * and for a repository it cannot read, so it cannot tell the two apart.
+ *
+ * `missing` is a no only once git could read its packs: of an object in a pack it cannot read it
+ * prints `missing` too, with exit 0. It names a damaged pack or a closed folder of packs on its
+ * standard error, and a closed pack or index not at all (git 2.56.1, measured in #586's review).
  */
-export function objectAnswer(name: string, result: ToolResult): Answer {
+export function holdsObject(
+	name: string,
+	git: (args: readonly string[], input?: string) => ToolResult,
+): Answer {
+	const result = git(OBJECT_QUESTION, `${name}\n`);
 	if (result.status !== 0) return { error: toolEnding("git", OBJECT_QUESTION, result) };
 	const printed = String(result.stdout ?? "");
-	if (printed === `${name} missing\n`) return false;
 	if (/^[0-9a-f]{40,64} [a-z]+ \d+\n$/.test(printed)) return true;
-	return { error: `${asked("git", OBJECT_QUESTION)} gave no answer` };
+	const question = asked("git", OBJECT_QUESTION);
+	if (printed !== `${name} missing\n`) return { error: `${question} gave no answer` };
+	if (String(result.stderr ?? "") !== "")
+		return { error: `${question} reported an error and ${ending(result)}` };
+	const where = ["rev-parse", "--path-format=absolute", "--git-path", "objects/pack"];
+	const folder = git(where);
+	if (folder.status !== 0) return { error: toolEnding("git", where, folder) };
+	const unread = unreadPack(String(folder.stdout ?? "").trim());
+	return unread === undefined ? false : { error: unread };
+}
+
+/** The line that names a pack, or the folder of packs, that cannot be read. */
+function unreadPack(folder: string): string | undefined {
+	let names: string[];
+	try {
+		names = readdirSync(folder);
+	} catch (error) {
+		// A repository that has not packed its objects can have no such folder.
+		return isMissing(error) ? undefined : `${folder} cannot be read ${thrownWhere(error)}`;
+	}
+	for (const name of names.filter((n) => /\.(?:pack|idx)$/.test(n))) {
+		const error = openError(join(folder, name));
+		if (error !== undefined) return `${join(folder, name)} cannot be read ${thrownWhere(error)}`;
+	}
+	return undefined;
 }
 
 /**

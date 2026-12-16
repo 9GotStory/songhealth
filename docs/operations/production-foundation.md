@@ -1385,8 +1385,8 @@ prune has made room, so at most six then remain. Every night that does not keep 
 one that could not take its lock or read `host.env`, sends one message through the host's alert
 command, `<command> "<subject>"` with the body on standard input
 (contract item 4), which says which step failed, how it ended, and whether the application is
-running, or that its state could not be read; a failed command's own errors are only in the journal,
-since the message leaves the host.
+running, or that its state could not be read (#586); a failed command's own errors are only in the
+journal, since the message leaves the host.
 The text of a tool that `recovery-set.ts` ran is not in the journal either: that command's line
 names the file that holds it (§7.6). An error Node itself gave, such as a program that could not run
 or a folder that could not be written, is in the message by its name and code alone, as
@@ -1448,8 +1448,9 @@ where it was thrown:
 - `cat ~/.local/state/songhealth/nightly-recovery-set.json`: the night's `time` (UTC), its `set`,
   `result` (`ok`, `failed` or `refused`), `complete` (whether the set reached `~/recovery-sets`),
   `failedStep` and `reason` when it did not, `appRunning` at the end (`true`, `false`, or `null`
-  when `systemctl` could not say; from the first Release whose `deploymentConfigCommit` carries
-  #586; Product Owner, #586 "Decisions", 3), on a kept night
+  when `systemctl` could not say; Product Owner, #586 "Decisions", 3; this and the other lines of
+  this section that name #586 hold from the first Release whose `deploymentConfigCommit` carries
+  it), on a kept night
   `downtimeSeconds` (from the stop to the application healthy again) and `setBytes` (absent when
   the set's size could not be read), and on a night that did not keep its set `alerted`: whether
   the host's command accepted its message, written once it was tried and `false` as well when the

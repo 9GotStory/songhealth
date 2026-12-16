@@ -99,9 +99,14 @@ export function parseCommand(
  * the service is stopped. The database and the media are one state only while nobody writes, and
  * the Operator stops and starts the app (#221 decisions 6 and 14).
  */
-export function appStateRefusal(runtime: Runtime, state: string): string | undefined {
-	if (state === "inactive" || state === "failed") return undefined;
+export function appStateRefusal(
+	runtime: Runtime,
+	state: string | { error: string },
+): string | undefined {
 	const service = runtime.appService;
+	if (typeof state !== "string")
+		return `cannot tell whether ${service} runs (${state.error}): refusing`;
+	if (state === "inactive" || state === "failed") return undefined;
 	if (["active", "activating", "deactivating", "reloading", "refreshing"].includes(state)) {
 		return (
 			`${service} is ${state}: the database and the media are one state only while it is stopped.\n` +
@@ -109,7 +114,7 @@ export function appStateRefusal(runtime: Runtime, state: string): string | undef
 			`  start it after:   systemctl --user start ${service}`
 		);
 	}
-	return `cannot tell whether ${service} runs (systemctl says: ${state || "nothing"}): refusing`;
+	return `cannot tell whether ${service} runs (systemctl says: ${state}): refusing`;
 }
 
 /** The restore keeps the target's marker, so it refuses a media volume without one. */

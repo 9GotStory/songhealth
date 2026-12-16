@@ -51,9 +51,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import {
 	type Answer,
 	exitAnswer,
+	holdsObject,
 	isMissing,
-	OBJECT_QUESTION,
-	objectAnswer,
 	openError,
 	OUTPUT_LOST,
 	outputFailed,
@@ -244,9 +243,9 @@ function installedPin(): string | { error: string } {
 
 /** Whether the checkout holds a commit. */
 function holdsCommit(commit: string): Answer {
-	const name = `${commit}^{commit}`;
-	const args = ["-C", CHECKOUT, ...OBJECT_QUESTION];
-	return objectAnswer(name, piped("git", args, { input: `${name}\n`, stdio: "pipe" }));
+	return holdsObject(`${commit}^{commit}`, (args, input) =>
+		piped("git", ["-C", CHECKOUT, ...args], { input, stdio: "pipe" }),
+	);
 }
 
 /** The checkout as it is, and what moving it to the target commit changes ("" for no target). */
@@ -306,7 +305,7 @@ function lockHeld(): boolean {
 	}
 }
 
-/** Whether the host's storage holds an image: `podman image exists` exits 1 for one it lacks. */
+/** Whether the host's storage holds an image: 1 says no (podman-image-exists(1), Podman 6.2.1). */
 function imageExists(image: string): Answer {
 	const args = ["image", "exists", image];
 	return exitAnswer("podman", args, piped("podman", args), 1);
@@ -314,7 +313,7 @@ function imageExists(image: string): Answer {
 
 /** A loaded image's digest, undefined when the storage holds no such image, or why it is unread. */
 function digestOfLoaded(image: string): string | undefined | { error: string } {
-	// `podman image inspect` exits 125 also for an image that is not there.
+	// `podman image inspect` exits 125 also for an image that is not there (Podman 6.2.1, #586).
 	const there = imageExists(image);
 	if (there !== true) return there === false ? undefined : there;
 	const digest = run("podman", ["image", "inspect", image, "--format", "{{.Digest}}"]);

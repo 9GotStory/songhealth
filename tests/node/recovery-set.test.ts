@@ -177,8 +177,14 @@ describe("appStateRefusal", () => {
 
 	it("refuses when systemd cannot tell", () => {
 		assert.equal(
-			appStateRefusal(RUNTIMES.dev, ""),
-			"cannot tell whether songhealth-dev-app.service runs (systemctl says: nothing): refusing",
+			appStateRefusal(RUNTIMES.dev, {
+				error: "systemctl is-active printed no state and exited 1",
+			}),
+			"cannot tell whether songhealth-dev-app.service runs (systemctl is-active printed no state and exited 1): refusing",
+		);
+		assert.equal(
+			appStateRefusal(RUNTIMES.dev, "maintenance"),
+			"cannot tell whether songhealth-dev-app.service runs (systemctl says: maintenance): refusing",
 		);
 	});
 });

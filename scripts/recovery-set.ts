@@ -73,6 +73,7 @@ import {
 	failureText,
 	isMissing,
 	openError,
+	printedState,
 	OUTPUT_LOST,
 	outputFailed,
 	outputLost,
@@ -221,8 +222,9 @@ function storeFiles(runtime: Runtime, root: string, fail: typeof Refusal): Media
 }
 
 /**
- * Whether the store holds its marker. `test` exits 1 for no and 2 for an error of its own, and
- * `podman unshare` 125 to 127 when it could not run it (podman-unshare(1), Podman 6.2.1).
+ * Whether the store holds its marker. `test` exits 1 for no and 2 for an error of its own (POSIX
+ * test), and `podman unshare` 125 to 127 when it could not run it (podman-unshare(1), Podman
+ * 6.2.1).
  */
 function hasMarker(runtime: Runtime, root: string): boolean {
 	return ask("podman", ["unshare", "test", "-f", join(root, runtime.mediaMarker)], {
@@ -407,16 +409,15 @@ function emdashVersion(runtime: Runtime, served: string): string {
 // ----------------------------------------------------------------------------- refusals
 
 function requireStopped(runtime: Runtime): void {
-	const state = spawnSync("systemctl", ["--user", "is-active", runtime.appService], {
-		encoding: "utf8",
-		env: ENV,
-	});
-	const refusal = appStateRefusal(runtime, (state.stdout ?? "").trim());
+	const args = ["--user", "is-active", runtime.appService];
+	const state = printedState("systemctl", args, spawnSync("systemctl", args, { env: ENV }));
+	const refusal = appStateRefusal(runtime, state);
 	if (refusal !== undefined) throw new Refusal(refusal);
 }
 
 function requireDatabase(runtime: Runtime): void {
-	// `podman container inspect` exits 125 also for a container that is not there.
+	// `podman container inspect` exits 125 also for a container that is not there, and
+	// `podman container exists` 1 (podman-container-exists(1), Podman 6.2.1; #586).
 	const there = ask("podman", ["container", "exists", runtime.dbContainer], {
 		tool: "podman",
 		doing: `asking whether the container ${runtime.dbContainer} exists`,

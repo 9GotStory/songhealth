@@ -3,7 +3,15 @@
 // #566). The module is scripts/command-failure.ts.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Writable } from "node:stream";
@@ -13,9 +21,9 @@ import {
 	errorName,
 	exitAnswer,
 	failureText,
+	holdsObject,
 	isMissing,
 	keepErrors,
-	objectAnswer,
 	openError,
 	outputFailed,
 	outputLost,
@@ -193,6 +201,7 @@ describe("toolEnding", () => {
 				toolEnding("git", ["-C", "/a/checkout", "rev-parse", "HEAD"], ended(128)),
 				toolEnding("systemctl", ["--user", "is-active", "a.service"], ended(1)),
 				toolEnding("podman", ["images", "--format", "json"], ended(125)),
+				toolEnding("journalctl", ["--user", "-u", "a.service", "-o", "cat"], ended(1)),
 			],
 			[
 				"podman image exists exited 125",
@@ -201,6 +210,7 @@ describe("toolEnding", () => {
 				"git rev-parse exited 128",
 				"systemctl is-active exited 1",
 				"podman images exited 125",
+				"journalctl exited 1",
 			],
 		);
 	});
@@ -258,21 +268,55 @@ describe("a unit's state", () => {
 describe("whether a repository holds an object", () => {
 	// git 2.56.1's answers to one line on its standard input (`git cat-file --batch-check`): #586.
 	const NAME = `${"9".repeat(40)}^{commit}`;
-	const held = (result: ReturnType<typeof ended>, name = NAME) => objectAnswer(name, result);
+	const MISSING = `${NAME} missing\n`;
+	const packs = mkdtempSync(join(tmpdir(), "songhealth-test-"));
+	after(() => rmSync(packs, { recursive: true }));
+	/** Asks a git whose answer is given, and whose packs are in `folder`. */
+	const held = (
+		result: ReturnType<typeof ended> & { stderr?: string },
+		{ name = NAME, folder = packs, path = ended(0, `${folder}\n`) } = {},
+	) =>
+		holdsObject(name, (args, input) => {
+			if (args[0] === "rev-parse") return path;
+			assert.equal(input, `${name}\n`);
+			return result;
+		});
 
 	it("is yes when git prints the object, and no when it prints the name asked as missing", () => {
 		assert.equal(held(ended(0, "80643f744ea67f9491ea75684bb79a8d83b897a9 commit 134\n")), true);
-		assert.equal(held(ended(0, `${NAME} missing\n`)), false);
-		assert.equal(held(ended(0, "a:b missing\n"), "a:b"), false);
+		assert.equal(held(ended(0, MISSING)), false);
+		assert.equal(held(ended(0, "a:b missing\n"), { name: "a:b" }), false);
+		// A repository that never packed its objects has no folder for them.
+		assert.equal(held(ended(0, MISSING), { folder: join(packs, "none") }), false);
 	});
 
 	it("could not be told when git failed, or printed neither", () => {
 		assert.deepEqual(held(ended(128)), { error: "git cat-file exited 128" });
 		// A repository it cannot read can end it after a first line.
-		assert.deepEqual(held(ended(128, `${NAME} missing\n`)), { error: "git cat-file exited 128" });
+		assert.deepEqual(held(ended(128, MISSING)), { error: "git cat-file exited 128" });
 		assert.deepEqual(held(NOT_STARTED), { error: "git cat-file could not run (ENOENT)" });
 		for (const printed of ["", "another missing\n", "a\nb\n"])
 			assert.deepEqual(held(ended(0, printed)), { error: "git cat-file gave no answer" }, printed);
+	});
+
+	it("could not be told when git says missing and cannot read a pack, which can hold the object", () => {
+		// A damaged pack or a closed folder of packs: git says so on its standard error alone.
+		assert.deepEqual(held({ ...ended(0, MISSING), stderr: "error: a-value\n" }), {
+			error: "git cat-file reported an error and exited 0",
+		});
+		// A closed pack or index: git says nothing of it.
+		for (const name of ["pack-1.pack", "pack-1.idx"]) {
+			const file = join(packs, name);
+			writeFileSync(file, "x", { mode: 0o000 });
+			const answer = held(ended(0, MISSING));
+			chmodSync(file, 0o600);
+			rmSync(file);
+			assert.ok(typeof answer === "object", name);
+			assert.ok(answer.error.startsWith(`${file} cannot be read (EACCES)`), answer.error);
+		}
+		assert.deepEqual(held(ended(0, MISSING), { path: ended(128) }), {
+			error: "git rev-parse exited 128",
+		});
 	});
 });
 
