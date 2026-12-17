@@ -18,19 +18,19 @@
 // checkout, the units and the image the update replaced, and with --restore the update's set,
 // through recovery-set.ts restore, which asks for its own two "yes". An image-only rollback after
 // an update that applied a migration is refused (Product Owner, #463 comment 7252236864, decision
-// 2). Its record is ~/.local/state/songhealth/deployment.json. The rules are
-// scripts/deployment/plan.ts's. Exit status 0: done; 1: refused, not approved or stopped before the
-// application was stopped, which changed nothing that runs; 2: a wrong command line; 3: failed
-// after the application was stopped, when the runtime may be partial and the rollback is the way
-// back, or when the record could not be written at the end, when it still says "started"; 4: the
-// update's new Release runs and answers, but its images step failed, so an older image may stay.
-// They hold too when the command's own output cannot be written (a full disk, a closed pipe, #568).
-// It asks whether a write has failed after the typed "yes", and again just before an update takes
-// its Recovery Set, and stops there with 1; after that a lost output stops nothing, and the exit
-// status alone reports. A restore it runs is the previous Release's: from #566 on it asks for
-// itself and refuses before its reset, which ends the rollback with 3. An error thrown along the
-// way fails its step, named by its code and frames, never its message. It reads no secret and
-// prints none.
+// 2), and while the last rollback's restore may have left the database partial (#592). Its record
+// is ~/.local/state/songhealth/deployment.json. The rules are scripts/deployment/plan.ts's. Exit
+// status 0: done; 1: refused, not approved or stopped before the application was stopped, which
+// changed nothing that runs; 2: a wrong command line; 3: failed after the application was stopped,
+// when the runtime may be partial and the rollback is the way back, or when the record could not be
+// written at the end, when it still says "started"; 4: the update's new Release runs and answers,
+// but its images step failed, so an older image may stay. They hold too when the command's own
+// output cannot be written (a full disk, a closed pipe, #568). It asks whether a write has failed
+// after the typed "yes", and again just before an update takes its Recovery Set, and stops there
+// with 1; after that a lost output stops nothing, and the exit status alone reports. A restore it
+// runs is the previous Release's: from #566 on it asks for itself and refuses before its reset,
+// which ends the rollback with 3. An error thrown along the way fails its step, named by its code
+// and frames, never its message. It reads no secret and prints none.
 
 import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -97,6 +97,7 @@ import {
 	UPDATE_STEPS,
 	updateRefusals,
 	versionOf,
+	wayBack,
 } from "./deployment/plan.ts";
 import { paths as nightPaths } from "./nightly-recovery-set/plan.ts";
 import { DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE } from "./recovery-set/plan.ts";
@@ -614,8 +615,13 @@ async function approval(
 	return nightRefusal(new Date(), nightRunning(), action);
 }
 
-function ending(done: readonly Done[], what: string): number {
+/**
+ * Ends a run: closes its record, says how it ended and gives its exit status. The way back it names
+ * is the record's as it then stands, written or not.
+ */
+function ending(done: readonly Done[], what: string, close: () => void): number {
 	const status = exitStatus(done);
+	const unwritten = recordWrite(close);
 	const state = activeState(APP_SERVICE);
 	const app =
 		typeof state === "string"
@@ -630,24 +636,23 @@ function ending(done: readonly Done[], what: string): number {
 		);
 	else
 		say(
-			`FAILED after the application was stopped; ${app}. The way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)`,
+			`FAILED after the application was stopped; ${app}. The way back is ${wayBack(readState())} (production-foundation.md §7.12)`,
 		);
-	return status;
+	if (unwritten === undefined) return status;
+	// The record stays as the run left it, "started", and the run exits 3 whatever it did.
+	say(
+		`${unwritten} at the end: it still says "started"; the line above says how the run ended (production-foundation.md §7.12)`,
+	);
+	return 3;
 }
 
-/**
- * Writes the record's last state: true, or false when it could not be written, which leaves it as
- * the run left it, "started", and makes the run exit 3 whatever it did.
- */
-function closeRecord(write: () => void): boolean {
+/** Writes the record: undefined, or the words that say it could not be written. */
+function recordWrite(write: () => void): string | undefined {
 	try {
 		write();
-		return true;
+		return undefined;
 	} catch (error) {
-		say(
-			`the record ${STATE_PATH} could not be written at the end ${thrownWhere(error)}: it still says "started"; the line above says how the run ended (production-foundation.md §7.12)`,
-		);
-		return false;
+		return `the record ${STATE_PATH} could not be written ${thrownWhere(error)}`;
 	}
 }
 
@@ -804,20 +809,17 @@ async function update(folder: string): Promise<number> {
 		},
 	});
 	const status = exitStatus(done);
-	const code = ending(done, `${record.version} runs`);
 	const last = state;
-	// A start that never ran applied no migration; a failed images step leaves the new Release
-	// running, so the update ended well (exit 4).
-	const written =
-		last === undefined ||
-		closeRecord(() =>
-			save({
-				...last,
-				status: status === 0 || status === 4 ? "done" : "failed",
-				migrationsApplied: done.some(({ step: s }) => s === "start") ? count : 0,
-			}),
-		);
-	return written ? code : 3;
+	return ending(done, `${record.version} runs`, () => {
+		if (last === undefined) return;
+		// A start that never ran applied no migration; a failed images step leaves the new Release
+		// running, so the update ended well (exit 4).
+		save({
+			...last,
+			status: status === 0 || status === 4 ? "done" : "failed",
+			migrationsApplied: done.some(({ step: s }) => s === "start") ? count : 0,
+		});
+	});
 }
 
 async function rollback(restore: boolean): Promise<number> {
@@ -865,6 +867,15 @@ async function rollback(restore: boolean): Promise<number> {
 		"the application stops from the rollback's stop until its start ends; the site shows the proxy's notice meanwhile",
 	);
 	let migrations: number | null = null;
+	// The record as last written, once the yes is typed.
+	let last = rollingBack(recorded, began);
+	/** Records whether the restore began and has not passed: undefined, or why it could not. */
+	const markRestore = (restoreUnfinished: boolean) =>
+		recordWrite(() => {
+			const next = { ...last, restoreUnfinished };
+			writeState(next);
+			last = next;
+		});
 	const done = await runSteps(rollbackSteps(restore), {
 		approve: async () => {
 			const refused = await approval(
@@ -872,7 +883,7 @@ async function rollback(restore: boolean): Promise<number> {
 				"rollback",
 			);
 			// Recorded before anything changes, so a failed write leaves the runtime as it was.
-			if (refused === undefined) writeState(rollingBack(recorded, began));
+			if (refused === undefined) writeState(last);
 			return refused;
 		},
 		...commonSteps({
@@ -883,6 +894,9 @@ async function rollback(restore: boolean): Promise<number> {
 			},
 		}),
 		restore: async () => {
+			// Recorded before it begins, so that a run ended inside it leaves the fact (#592).
+			const unmarked = markRestore(true);
+			if (unmarked !== undefined) return `${unmarked}: the restore did not start`;
 			// It asks the Operator itself, so it holds the terminal. It is the previous Release's, and
 			// handles a lost output from #566 on.
 			const args = [
@@ -892,16 +906,23 @@ async function rollback(restore: boolean): Promise<number> {
 				join(NIGHT.finished, set ?? ""),
 			];
 			const restored = spawnSync(process.execPath, args, { env: ENV, stdio: "inherit" });
-			return failure(process.execPath, args, restored);
+			// Any other end leaves the fact: the exit status 1 of 1.1.0's and earlier Releases' restore
+			// can follow one that finished as well as one that did not (#568).
+			const failed = failure(process.execPath, args, restored);
+			if (failed !== undefined) return failed;
+			const stays = markRestore(false);
+			if (stays !== undefined)
+				say(
+					`the restore passed, but ${stays}: it still says that the restore has not passed, and a rollback of the image alone is refused until a rollback ends well`,
+				);
+			return undefined;
 		},
 	});
 	const status = exitStatus(done);
-	const code = ending(done, `${previous.version} runs again`);
-	const written = closeRecord(() => {
+	return ending(done, `${previous.version} runs again`, () => {
 		if (status === 0) writeState(rolledBack(recorded, { began, migrationsApplied: migrations }));
-		else if (status === 3) writeState({ ...rollingBack(recorded, began), status: "failed" });
+		else if (status === 3) writeState({ ...last, status: "failed" });
 	});
-	return written ? code : 3;
 }
 
 async function main(argv: readonly string[]): Promise<number> {
@@ -919,7 +940,7 @@ async function main(argv: readonly string[]): Promise<number> {
 		// record may still say "started" and the runtime may be partial (exit 3).
 		say(`FAILED: an unexpected error ${thrownWhere(error)}`);
 		if (!stopBegan) return 1;
-		say("the way back is node scripts/deployment.ts rollback (production-foundation.md §7.12)");
+		say(`the way back is ${wayBack(readState())} (production-foundation.md §7.12)`);
 		return 3;
 	}
 }

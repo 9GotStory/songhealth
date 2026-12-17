@@ -299,7 +299,7 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 		const target = state.action === "rollback" ? state.previous : state.current;
 		const ended = state.status === "started" ? "did not end" : `ended ${state.status}`;
 		refusals.push(
-			`the last ${state.action}, to ${target?.version ?? "an unrecorded Release"} at ${state.time}, ${ended}: finish it with a rollback first (node scripts/deployment.ts rollback)`,
+			`the last ${state.action}, to ${target?.version ?? "an unrecorded Release"} at ${state.time}, ${ended}: finish it with a rollback first (${wayBack(state)})`,
 		);
 	}
 	return refusals;
@@ -636,6 +636,11 @@ export interface DeploymentState {
 	preUpdateSet: string | null;
 	/** The migrations the action's start applied (gateOutcome); null until read. */
 	migrationsApplied: number | null;
+	/**
+	 * Whether a rollback's restore began and is not recorded as passed, while the database may be
+	 * empty or partial. A record of 1.1.0's or an earlier Release's has no such fact (#592).
+	 */
+	restoreUnfinished?: boolean;
 }
 
 export type StateRead = DeploymentState | "none" | { error: string };
@@ -675,16 +680,35 @@ export function startedUpdate(input: {
 		previous: { version: versionOf(input.running), image: input.running, checkout: input.checkout },
 		preUpdateSet: input.set,
 		migrationsApplied: null,
+		restoreUnfinished: false,
 	};
 }
 
 /**
+ * Whether the last rollback's restore began and has not passed, or nothing where that is not known:
+ * the record of a rollback that did not end well and says nothing of it (Product Owner, #592
+ * comment 7794371515, decision 2). An update restores nothing.
+ */
+function restoreUnfinished(state: DeploymentState): boolean | undefined {
+	if (state.restoreUnfinished !== undefined) return state.restoreUnfinished;
+	return state.action === "rollback" && state.status !== "done" ? undefined : false;
+}
+
+/**
  * What a rollback records when it begins changing things: the update's Releases, its set and its
- * count stay, so that one that fails, recorded `failed`, can be tried again, alone or with data,
- * and an update is refused until one ends well.
+ * count stay, so that one that fails, recorded `failed`, can be tried again, and an update is
+ * refused until one ends well. What an earlier rollback's restore left stays too, unknown included,
+ * until this one's own restore.
  */
 export function rollingBack(state: DeploymentState, began: Date): DeploymentState {
-	return { ...state, time: began.toISOString(), action: "rollback", status: "started" };
+	const unfinished = restoreUnfinished(state);
+	return {
+		...state,
+		time: began.toISOString(),
+		action: "rollback",
+		status: "started",
+		...(unfinished === undefined ? {} : { restoreUnfinished: unfinished }),
+	};
 }
 
 /**
@@ -703,6 +727,7 @@ export function rolledBack(
 		previous: null,
 		preUpdateSet: null,
 		migrationsApplied: input.migrationsApplied,
+		restoreUnfinished: false,
 	};
 }
 
@@ -735,8 +760,50 @@ export function parseState(text: string): DeploymentState | { error: string } {
 		isDeployed(s.current) &&
 		(s.previous === null || isDeployed(s.previous)) &&
 		(s.preUpdateSet === null || typeof s.preUpdateSet === "string") &&
-		(s.migrationsApplied === null || Number.isSafeInteger(s.migrationsApplied));
+		(s.migrationsApplied === null || Number.isSafeInteger(s.migrationsApplied)) &&
+		(s.restoreUnfinished === undefined || typeof s.restoreUnfinished === "boolean");
 	return valid ? s : { error: "is not a record the deployment wrote" };
+}
+
+const ROLLBACK = "node scripts/deployment.ts rollback";
+const ROLLBACK_WITH_DATA = `${ROLLBACK} --restore`;
+
+/**
+ * Why a rollback to the previous image alone is refused for what the record says of the database,
+ * one line each: a restore that may have left it partial (Product Owner, #592 comment 7794371515,
+ * decisions 1 and 2), and an update that applied a migration (#463 comment 7252236864, decision 2)
+ * or whose count was not read (comment 7253262881), since the previous image's startup gate refuses
+ * a database with a migration its build does not know (verify-startup.sh S3).
+ */
+function imageAloneRefusals(state: DeploymentState): string[] {
+	const withData = `roll back with data (${ROLLBACK_WITH_DATA})`;
+	const refusals: string[] = [];
+	const unfinished = restoreUnfinished(state);
+	if (unfinished !== false) {
+		const why =
+			unfinished === true
+				? "the last rollback's restore began and is not recorded as passed"
+				: "the record does not say whether the last rollback's restore passed";
+		refusals.push(`${why}, so the database may be empty or partial: ${withData}`);
+	}
+	const count = state.migrationsApplied;
+	if (count === null)
+		refusals.push(`no count of the migrations the update's start applied was read: ${withData}`);
+	else if (count > 0)
+		refusals.push(
+			`the update's start applied ${count} migration${count === 1 ? "" : "s"}, which ${state.previous?.version ?? "the previous Release"}'s startup gate refuses: ${withData}`,
+		);
+	return refusals;
+}
+
+/**
+ * The command that is the way back from what the record says: with data where the image alone is
+ * refused (Product Owner, #592 comment 7794371515, decision 3). With no record to read, the plain
+ * one, which names that and changes nothing.
+ */
+export function wayBack(state: StateRead): string {
+	if (state === "none" || "error" in state) return ROLLBACK;
+	return imageAloneRefusals(state).length > 0 ? ROLLBACK_WITH_DATA : ROLLBACK;
 }
 
 /** What a rollback reads before it asks for the Operator's approval. */
@@ -791,19 +858,7 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 	refusals.push(...checkoutRefusals(facts.checkout, previous.checkout));
 	const night = nightRefusal(facts.now, facts.nightRunning, "rollback");
 	if (night !== undefined) refusals.push(night);
-	const withData = "roll back with data (node scripts/deployment.ts rollback --restore)";
-	if (!facts.restore) {
-		// Product Owner, #463 comment 7252236864, decision 2 (a count above 0), and comment
-		// 7253262881 (a count that was not read): the previous image's startup gate refuses a
-		// database with a migration its build does not know (verify-startup.sh S3).
-		if (state.migrationsApplied === null)
-			refusals.push(`no count of the migrations the update's start applied was read: ${withData}`);
-		else if (state.migrationsApplied > 0)
-			refusals.push(
-				`the update's start applied ${state.migrationsApplied} migration${state.migrationsApplied === 1 ? "" : "s"}, which ${previous.version}'s startup gate refuses: ${withData}`,
-			);
-		return refusals;
-	}
+	if (!facts.restore) return [...refusals, ...imageAloneRefusals(state)];
 	const set = state.preUpdateSet;
 	if (set === null) refusals.push("the deployment records no Recovery Set taken before the update");
 	else if ("error" in facts.set) refusals.push(facts.set.error);
