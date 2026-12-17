@@ -271,7 +271,8 @@ verify 40 to 46 s (`astro dev`, so these are not production's figures).
    (#450 comment 7429490055).
 4. **WordPress's retirement (Product Owner).** `09` §18 keeps it NOT AUTHORIZED. Once it is authorized
    and done, the temporary tooling leaves the repository in one change: `scripts/migration.ts`,
-   `scripts/migration/`, `tests/node/migration*`, the leak check in `.githooks/pre-commit`,
+   `scripts/migration/`, `tests/node/migration*`, the leak check in `.githooks/pre-commit`, what
+   `scripts/leak-check.ts` and `scripts/capture-with-fixtures.ts` read of the export,
    `@emdash-cms/gutenberg-to-portable-text` in `devDependencies`, and the migration's exception in
    `CODING_STANDARDS.md` "Tests".
 

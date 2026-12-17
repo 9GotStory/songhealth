@@ -27,13 +27,12 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { onlyNamed } from "./capture-plan.ts";
 import { withFixtureKit, type FixtureKit } from "./fixture-kit.ts";
+import { newestExport } from "./migration/newest-export.ts";
 
 export type { FixtureKit };
 
@@ -57,19 +56,11 @@ if (fixturesPath === undefined || outDir === undefined || (only !== -1 && prefix
 	process.exit(2);
 }
 
-/** The folder the Legacy site's exports stay in, outside the repository (ADR 0008). */
-const EXPORTS = join(homedir(), ".local/state/songhealth-migration");
-/** The newest export, whose dated name sorts last, when this machine has one. */
-const newestExport = existsSync(EXPORTS)
-	? readdirSync(EXPORTS)
-			.filter((name) => /^WordPress\..*\.xml$/.test(name))
-			.sort()
-			.at(-1)
-	: undefined;
-if (newestExport !== undefined && existsSync("scripts/migration.ts")) {
+const siteExport = newestExport();
+if (siteExport !== undefined) {
 	const check = spawnSync(
 		"node",
-		["scripts/migration.ts", "leak-check", join(EXPORTS, newestExport), fixturesPath],
+		["scripts/migration.ts", "leak-check", siteExport, fixturesPath],
 		{ stdio: "inherit" },
 	);
 	if (check.status !== 0) {

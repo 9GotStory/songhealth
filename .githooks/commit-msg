@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # A commit's subject reads `type(scope): subject` (#185 retro: two heredocs in the wrong order
 # made an evidence line a commit's message). Git's own merge, revert and autosquash subjects pass.
+# The message holds no private name either (Product Owner, #527 comment 7797910399).
 # Enabled with pre-commit: git config core.hooksPath .githooks
 set -euo pipefail
+
+# First, since the next check prints the subject. The message's own path is not printed: a
+# worktree's names the account.
+if ! output=$(node scripts/leak-check.ts "$1" 2>&1); then
+  printf 'commit-msg: scripts/leak-check.ts stopped the commit\n%s\n' "${output//"$1"/the message}" >&2
+  exit 1
+fi
 
 shape='^([a-z]+(\([^)]+\))?!?: |Merge |Revert "|(fixup|squash|amend)! )'
 subject=$(grep -m1 -vE '^(#|[[:space:]]*$)' "$1" || true)

@@ -1,0 +1,85 @@
+// What scripts/leak-check.ts gives Gitleaks to read, and where its findings stand (#527). It
+// imports nothing, so node:test checks it directly (tests/node/leak-check-plan.test.ts).
+
+/** A line of a file, or a piece of one, under the line's own number: it holds no line break. */
+export interface Line {
+	file: string;
+	line: number;
+	text: string;
+}
+
+/**
+ * How many rules a Gitleaks configuration holds, each under its own `[[rules]]` line, as the README
+ * has them written.
+ */
+export function ruleCount(config: string): number {
+	return config.match(/^[ \t]*\[\[rules\]\]/gm)?.length ?? 0;
+}
+
+/** Whether two rules share an id. */
+export function sharesId(config: string): boolean {
+	const ids = [...config.matchAll(/^[ \t]*(["']?)id\1[ \t]*=[ \t]*(["'])(.*?)\2/gm)].map(
+		(m) => m[3],
+	);
+	return new Set(ids).size < ids.length;
+}
+
+/** A file's lines. */
+export function linesOf(file: string, text: string): Line[] {
+	return text.split("\n").map((line, index) => ({ file, line: index + 1, text: line }));
+}
+
+/** The lines a file gains in its own diff of `git diff --unified=0`. */
+export function addedLines(file: string, diff: string): Line[] {
+	const added: Line[] = [];
+	// What is left of the hunk: a line of a file can look like a diff's header.
+	let [removing, adding, next] = [0, 0, 0];
+	for (const line of diff.split("\n")) {
+		if (removing > 0 && line.startsWith("-")) removing--;
+		else if (adding > 0 && line.startsWith("+")) {
+			added.push({ file, line: next++, text: line.slice(1) });
+			adding--;
+		} else {
+			const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+			if (hunk !== null)
+				[removing, next, adding] = [Number(hunk[1] ?? 1), Number(hunk[2]), Number(hunk[3] ?? 1)];
+		}
+	}
+	return added;
+}
+
+/** The longest piece of a line, in characters, and how far each piece reaches into the next. */
+const PIECE = 4000;
+const OVERLAP = 200;
+
+/** The lines, each one longer than a piece cut into pieces that overlap. */
+export function piecesOf(lines: Line[]): Line[] {
+	return lines.flatMap((line) => {
+		const pieces = [{ ...line, text: line.text.slice(0, PIECE) }];
+		for (let end = PIECE; end < line.text.length; end += PIECE - OVERLAP)
+			pieces.push({ ...line, text: line.text.slice(end - OVERLAP, end - OVERLAP + PIECE) });
+		return pieces;
+	});
+}
+
+/** More bytes than a file's kind is read from. */
+const SIGNS = 40_000;
+
+/**
+ * The pieces as the one text Gitleaks reads on its standard input, a blank line before each.
+ * Gitleaks 8.30.1 cuts a long input at the first blank line after 100,000 bytes, or after 125,000
+ * wherever that falls, and misses a name across the cut. It also reads nothing of an input that
+ * looks like a file of some kinds, such as a PDF, by a sign at its start or as far in as byte
+ * 32,769: the spaces before the pieces keep that room (#527 comment 7798605921).
+ */
+export function inputOf(pieces: Line[]): string {
+	return " ".repeat(SIGNS) + pieces.map(({ text }) => `\n\n${text}`).join("");
+}
+
+/**
+ * The piece a line of `inputOf(pieces)` belongs to, counted from 1. A blank line has one too, so
+ * that no finding is lost.
+ */
+export function pieceAt(pieces: Line[], line: number): Line {
+	return pieces[Math.max(0, Math.ceil((line - 3) / 2))]!;
+}

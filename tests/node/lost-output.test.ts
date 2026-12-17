@@ -11,6 +11,8 @@ const SCRIPTS = new URL("../../scripts/", import.meta.url);
 
 /** Commands that need no `outputLost`, each with why its exit status holds without it. */
 const NOT_HEARD: Record<string, string> = {
+	"leak-check.ts":
+		"runs on the workstation, where Node's exit 1 on a lost output is its own refusal, so no commit passes by it (#527)",
 	"release.ts":
 		"runs on the workstation, where Node's exit 1 on a lost output is its own refused or failed (#586)",
 	"validation-content.ts": "exits right after its last write, before the failed one is told (#571)",
