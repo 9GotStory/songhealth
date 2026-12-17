@@ -1,0 +1,12 @@
+before-moit-1440.png	/search?q=MOIT@1440
+before-moit-2-1440.png	/search?q=MOIT%202@1440
+before-moit-2-375.png	/search?q=MOIT%202@375
+before-moit-375.png	/search?q=MOIT@375
+before-thai-digits-1440.png	/search?q=%E0%B9%92%E0%B9%95%E0%B9%97%E0%B9%90@1440
+before-thai-digits-375.png	/search?q=%E0%B9%92%E0%B9%95%E0%B9%97%E0%B9%90@375
+after-moit-1440.png	/search?q=MOIT@1440
+after-moit-2-1440.png	/search?q=MOIT%202@1440
+after-moit-2-375.png	/search?q=MOIT%202@375
+after-moit-375.png	/search?q=MOIT@375
+after-thai-digits-1440.png	/search?q=%E0%B9%92%E0%B9%95%E0%B9%97%E0%B9%90@1440
+after-thai-digits-375.png	/search?q=%E0%B9%92%E0%B9%95%E0%B9%97%E0%B9%90@375
