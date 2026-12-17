@@ -472,7 +472,7 @@ test("MOIT n lists that MOIT of every published year first, the newest year firs
 		);
 	const newer = await numbered("number-newer", NEXT_FISCAL_YEAR, 5);
 	const older = await numbered("number-older", FISCAL_YEAR, 5);
-	const fifteenth = await numbered("number-15", NEXT_FISCAL_YEAR, 15);
+	const fifteenth = await numbered("number-other", NEXT_FISCAL_YEAR, 15);
 	const news = await createDraft("news", `ข่าว MOIT 5 ${word}`, "number-news");
 	// Neither the ITA pages' order nor its reverse, and the News is the one dated result.
 	for (const moit of [fifteenth, newer, older]) await publish("moit", moit);
@@ -502,16 +502,17 @@ test("MOIT n lists that MOIT of every published year first, the newest year firs
 	const seen = [];
 	for (const q of queries) seen.push(await shown(q));
 
-	// The number alone, without the test's own word: page 1 opens with every MOIT 5 there is.
+	// The number alone, without the test's own word: on page 1 no MOIT 5 follows another MOIT.
 	await search(page, { q: "MOIT 5", group: "ita" });
 	const facts = await page
 		.getByRole("main")
 		.getByRole("article")
 		.evaluateAll((rows) => rows.map((row) => (row.textContent ?? "").replace(/\s+/g, " ").trim()));
 	const isFifth = facts.map((text) => /^MOIT 5\D/.test(text));
+	const firstOther = isFifth.indexOf(false);
 	expect({
 		seen,
-		fifthsFirst: isFifth.lastIndexOf(true) + 1 === isFifth.filter(Boolean).length,
+		fifthsFirst: firstOther >= 2 && !isFifth.includes(true, firstOther),
 		ownAmongThem: ownTitles(await listedTitles(page), [newer, older]),
 	}).toEqual({
 		seen: [

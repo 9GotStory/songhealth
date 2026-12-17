@@ -42,11 +42,11 @@ import {
 } from "../../src/lib/search-matcher.ts";
 import { fileBlock, linkBlock, requirementBlock } from "./ita.helpers.ts";
 
-/** A published entry as the search reads it: its kind, its text by tier, label and list date. */
+/** A published entry as the search reads it: its kind, its text by tier, name and list date. */
 function entry(
 	id: string,
 	text: { title: string | string[]; summary?: string | string[]; body?: string | string[] },
-	options: { kind?: SearchKind; date?: string | null; label?: string } = {},
+	options: { kind?: SearchKind; date?: string | null; name?: string } = {},
 ): Searchable & { id: string } {
 	const list = (value: string | string[] | undefined) =>
 		value === undefined ? [] : Array.isArray(value) ? value : [value];
@@ -55,13 +55,13 @@ function entry(
 		kind: options.kind ?? "news",
 		text: { title: list(text.title), summary: list(text.summary), body: list(text.body) },
 		listDate: options.date ?? null,
-		label: options.label,
+		name: options.name,
 	};
 }
 
 /** MOIT `number`, with no list date, as src/lib/search.ts reads one. */
 function moit(id: string, number: number, text: Parameters<typeof entry>[1]) {
-	return entry(id, text, { kind: "moit", label: `MOIT ${number}` });
+	return entry(id, text, { kind: "moit", name: `MOIT ${number}` });
 }
 
 /** The terms of `q`, which must be a query. */

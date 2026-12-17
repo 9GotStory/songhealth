@@ -230,7 +230,7 @@ const SOURCES: Source[] = [
 			href: moitPath(id),
 			title: data.title,
 			facts: [moitLabel(data.number), itaYearLabel(data.fiscal_year)],
-			label: moitLabel(data.number),
+			name: moitLabel(data.number),
 			text: {
 				title: texts(data.title),
 				summary: texts(data.summary),

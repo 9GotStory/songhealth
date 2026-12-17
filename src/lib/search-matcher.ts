@@ -147,9 +147,9 @@ export type ParsedQuery =
 	| { kind: "terms"; text: string; terms: string[] };
 
 /**
- * The query a `q` value asks for. Its text is normalised but keeps its letter case, so the page can
- * show it as typed, and is capped at MAX_QUERY_LENGTH characters. It splits on whitespace into its
- * terms, normalised and each kept once.
+ * The query a `q` value asks for. Its text is normalised but keeps its letter case and its digits,
+ * so the page can show it as typed, and is capped at MAX_QUERY_LENGTH characters. It splits on
+ * whitespace into its terms, normalised and each kept once.
  */
 export function parseQuery(raw: string | null): ParsedQuery {
 	if (raw === null) return { kind: "none" };
@@ -177,13 +177,13 @@ export function parseSearchRequest(params: URLSearchParams): SearchRequest {
 	};
 }
 
-/** A published entry as the search reads it: its kind, its text by tier, label and list date. */
+/** A published entry as the search reads it: its kind, its text by tier, name and list date. */
 export interface Searchable {
 	kind: SearchKind;
 	/** The entry's text by tier: its title and other names, its summary, its body as plain text. */
 	text: { title: string[]; summary: string[]; body: string[] };
-	/** What its result names it by and a search finds it by: a MOIT's "MOIT n" (labelHits). */
-	label?: string;
+	/** What its result names it by and a search finds it by: a MOIT's "MOIT n" (nameHits). */
+	name?: string;
 	/** The date the entry is listed by (ADR 0004); the newer entry wins a tie. */
 	listDate?: Date | string | null;
 }
@@ -208,15 +208,16 @@ function tiersOf(entry: Searchable): string[][] {
 }
 
 /**
- * The terms that are words of the entry's label, "MOIT 5": the word MOIT, and its number beside
+ * The terms that are words of the entry's name, "MOIT 5": the word MOIT, and its number beside
  * that word. A number alone is none, since it is more often a date or a year, and a term is the
  * whole word, so 5 is not MOIT 15's (Product Owner, 2026-12-17: #600 comment 7801213066, items 1
  * and 2).
  */
-function labelHits(label: string | undefined, terms: string[]): string[] {
-	if (label === undefined) return [];
-	const words = normalizeText(label).split(" ");
-	return terms.includes(words[0]) ? terms.filter((term) => words.includes(term)) : [];
+function nameHits(name: string | undefined, terms: string[]): { hits: string[]; whole: boolean } {
+	if (name === undefined) return { hits: [], whole: false };
+	const words = normalizeText(name).split(" ");
+	const hits = terms.includes(words[0]) ? terms.filter((term) => words.includes(term)) : [];
+	return { hits, whole: hits.length === words.length };
 }
 
 /**
@@ -245,14 +246,14 @@ function timeOf(value: Searchable["listDate"]): number | undefined {
 interface Ranked<E> {
 	entry: E;
 	tiers: string[][];
-	/** The terms its texts answer, without those its label does. */
+	/** The terms its texts answer, without those its name does. */
 	terms: string[];
 	score: number[];
 	time: number;
 }
 
 /**
- * Higher scores first: an entry whose whole label the query holds, then by title hits, then summary
+ * Higher scores first: an entry whose whole name the query holds, then by title hits, then summary
  * hits; a tie goes to the newer entry, and an entry without a date comes after those with one. The
  * sort is stable, so a full tie keeps the order given.
  */
@@ -375,8 +376,8 @@ function snippetOf(entry: Searchable, tiers: string[][], terms: string[]): strin
 
 /**
  * Page `page` (from 1) of the entries that match every term in `group`, best first. A term the
- * entry's label answers counts as a title hit and is not marked in the snippet, since the result
- * shows the label (Product Owner, 2026-12-17: #600 comment 7801213066, item 3).
+ * entry's name answers counts as a title hit and is not marked in the snippet, since the result
+ * shows the name (Product Owner, 2026-12-17: #600 comment 7801213066, item 3).
  */
 export function searchPage<E extends Searchable>(
 	entries: readonly E[],
@@ -387,16 +388,16 @@ export function searchPage<E extends Searchable>(
 	const ranked: Ranked<E>[] = [];
 	for (const entry of entries) {
 		const tiers = tiersOf(entry);
-		const named = labelHits(entry.label, terms);
-		const rest = terms.filter((term) => !named.includes(term));
+		const { hits, whole } = nameHits(entry.name, terms);
+		const rest = terms.filter((term) => !hits.includes(term));
 		const score = scoreOf(tiers, rest);
 		if (score === undefined) continue;
-		score[0] += named.length;
+		score[0] += hits.length;
 		ranked.push({
 			entry,
 			tiers,
 			terms: rest,
-			score: [Number(named.length > 1), ...score],
+			score: [Number(whole), ...score],
 			time: timeOf(entry.listDate) ?? Number.NEGATIVE_INFINITY,
 		});
 	}
