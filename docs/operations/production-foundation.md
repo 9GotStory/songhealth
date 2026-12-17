@@ -2075,8 +2075,8 @@ nothing changed.
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
    file is root's: a change to it is named in the plan, and the Operator installs it as root
-   (§4.7 step 1). Untried: 1.0.0-rc.2, rc.3, 1.0.1, 1.1.0 and 1.2.0 change no site file (#463, #470, #516), and
-   no ticket yet tries it.
+   (§10 "Installing a changed site file"). Untried within an update: no Release up to 1.2.0 changes
+   the site file (#463, #470, #516); #607 installed one on its own.
 7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
    `T013 startup acceptance gate: PASS`. Its S3 line,
@@ -2641,10 +2641,11 @@ closes #218's two findings (#458; rehearsal evidence on #218, and the Production
   consent page. They parse a body before they check who sent it, and one of 10 MiB could take all
   the application's memory (GHSA-mrhx-c7xc-m3w5, which neither zod 4.6.7 nor EmDash 1.8.0 closes;
   #607). The refusal is the same 413, and names 64 KiB.
-- **An address encoded twice.** Refused with 400 where a letter, a digit or one of `-._~%` is
-  encoded twice, such as `/_%2569mage`. Caddy decodes an address once and Astro until nothing
-  changes, so such an address passed the proxy's rules and then reached `/_image` (#607). A Thai
-  address encoded twice still opens its page.
+- **An address read two ways.** Refused with 400 where one decoding leaves a letter, a digit or one
+  of `-._~%` still encoded, such as `/_%2569mage`, or a dot segment, such as `/a/..%2Fb`. Caddy
+  decodes an address once and cleans it; Astro decodes it until nothing changes and keeps `%2F`. So
+  such an address passed the proxy's rules and then reached `/_image` or an open address (#607). A
+  Thai address encoded twice still reaches the site.
 - **The order.** The private-network snippet runs first, so a source outside the allowed network
   gets no answer of any kind, a redirect or a 413 included.
 - **The notice.** While the application is stopped for the night's Recovery Set (§7.9),
@@ -2659,19 +2660,22 @@ closes #218's two findings (#458; rehearsal evidence on #218, and the Production
   whenever the application does not, a failed start included.
 
 **Installing a changed site file.** The file is root's, so the Operator installs it; no Release's
-update does (§7.12 "Its steps", step 6). The application keeps running, and Caddy's reload closes no
-request. With the new `songhealth.caddy` copied to the host, as the Operator, from the folder that
-holds it:
+update does (§7.12 "Its steps", step 6). The application keeps running. On the
+rehearsal machine, where #607 ran both blocks below and a file Caddy refuses, an upload under way
+through the reload ended well. With the new `songhealth.caddy` copied to the host, as the Operator,
+from the folder that holds it:
 
 ```bash
-sudo cp -p <sites directory>/songhealth.caddy /root/songhealth.caddy.previous
+sudo cmp -s songhealth.caddy <sites directory>/songhealth.caddy ||
+  sudo cp -p <sites directory>/songhealth.caddy /root/songhealth.caddy.previous
 sudo install -m 0644 songhealth.caddy <sites directory>/songhealth.caddy
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
 ```
 
 `<sites directory>` is the one the host's Caddyfile imports (§4.7 step 1). Where `caddy validate`
-refuses the file, nothing is reloaded and Caddy serves on with the configuration it has. Then, or
-where the check below fails, put the previous file back at once, so that no later reload or start of
+refuses the file, nothing is reloaded and Caddy serves on with the configuration it has, as it does
+where the reload itself fails (Caddy's documentation; untried). Then, or where the check below
+fails, put the previous file back at once, so that no later reload or start of
 Caddy reads the refused one:
 
 ```bash

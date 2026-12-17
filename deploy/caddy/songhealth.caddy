@@ -11,7 +11,8 @@
 # The site answers songhealth.moph.go.th alone; closing every other name is the host's rule, kept
 # outside this file. It forwards to the application's loopback publication (production-foundation.md
 # §2), passing that name as a fixed Host, so the application never builds a request from a name a
-# client sent (#218's first finding). It limits the request body and refuses /_image (below).
+# client sent (#218's first finding). It limits the request body, refuses /_image, and
+# refuses an address that it and the application would read differently (below).
 # scripts/stack-check.ts checks all of it through the proxy at the site's name. Checked on Caddy
 # 2.11.9 from Caddy's official repository (10-system-blueprint.md §3.1 item 8).
 songhealth.moph.go.th {
@@ -26,13 +27,6 @@ songhealth.moph.go.th {
 	# anything else answers.
 	route {
 		import songhealth_private
-		# Caddy decodes an address once, where Astro decodes it until nothing changes (Astro 7.3.5
-		# astro/dist/core/util/pathname.js), so `/_%2569mage` passed the rules below and reached
-		# /_image (#607). An address that still holds an encoded letter, digit, `-`, `.`, `_`, `~` or
-		# `%` after one decoding is refused: no client encodes those twice. A Thai address encoded
-		# twice holds none of them, and goes on as before.
-		@twice path_regexp (?i)%(25|2[de]|3[0-9]|[46][1-9a-f]|[57][0-9a]|5f|7e)
-		respond @twice "Songhealth: an address encoded twice is refused at the proxy (#607)." 400
 		# 51 MiB: the Admin's largest upload, 50 MiB (EmDash 1.1.0's default `maxUploadSize`,
 		# src/api/schemas/media.ts `DEFAULT_MAX_UPLOAD_SIZE`, which astro.config.mjs keeps), with
 		# 1 MiB for a multipart form's framing. A larger body is refused before it reaches the
@@ -66,6 +60,15 @@ songhealth.moph.go.th {
 		redir @image_original {query.href} 302
 		@image path /_image*
 		respond @image "Songhealth: /_image is refused at the proxy (#218)." 403
+		# Caddy matches an address it has decoded once and cleaned of its dot segments. Astro decodes
+		# it until nothing changes (Astro 7.3.5 astro/dist/core/util/pathname.js) and keeps `%2F`, so
+		# `/_%2569mage` reached /_image, and `/_emdash/api/comments/news/..%2F..%2Fz` its route, past
+		# the rules of this file (#607). Refused here: an address that after one decoding still holds
+		# an encoded letter, digit, `-`, `.`, `_`, `~` or `%`, or has a dot segment. A browser sends
+		# neither. A Thai address encoded twice holds neither, and goes on as before. `{path}` is the
+		# path decoded once and not cleaned.
+		@misread expression `{path}.matches("(?i)%(25|2[de]|3[0-9]|[46][1-9a-f]|[57][0-9a]|5f|7e)|(^|/)[.][.]?(/|$)")`
+		respond @misread "Songhealth: the proxy and the site would read this address differently (#607)." 400
 		reverse_proxy 127.0.0.1:4321 {
 			header_up Host songhealth.moph.go.th
 		}

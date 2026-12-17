@@ -14,6 +14,7 @@ import {
 	type Check,
 	IMAGE_REFUSAL_MARK,
 	judge,
+	MISREAD_REFUSAL_MARK,
 	NOTICE_MARK,
 	parseOptions,
 	plan,
@@ -312,36 +313,56 @@ describe("the site file the check reads", () => {
 		assert.match(site, /handle_errors 413 \{[^}]*"code":"REQUEST_BODY_TOO_LARGE"/);
 	});
 
-	it("refuses an address whose plain characters are encoded twice, and no other (#607)", () => {
-		for (const [id, path] of [
-			["E1", "/_%2569mage"],
-			["E2", "/_emdash/api/%2561uth/invite/complete"],
-		])
-			assert.deepEqual(
-				[byId(plan(OPTIONS), id).path, byId(plan(OPTIONS), id).expect],
-				[path, { kind: "status", status: 400 }],
-			);
-		const source = /@twice path_regexp (\S+)\n/.exec(site)?.[1];
-		assert.ok(source !== undefined && source.startsWith("(?i)"), "no @twice rule");
-		// Caddy matches the path it has decoded once.
-		const refused = (path: string) =>
-			new RegExp(source.slice(4), "i").test(decodeURIComponent(path));
-		for (let code = 0x20; code < 0x7f; code++) {
-			const plain = /[A-Za-z0-9._~-]/.test(String.fromCharCode(code));
-			const hex = code.toString(16);
-			if (plain)
-				assert.equal(refused(`/a%25${hex}b`) && refused(`/a%25${hex.toUpperCase()}b`), true, hex);
+	it("refuses an address Caddy and Astro read differently, and no other (#607)", () => {
+		const misread = { kind: "status", status: 400, mark: MISREAD_REFUSAL_MARK };
+		assert.deepEqual(
+			["E1", "E2", "E3"].map((id) => [
+				byId(plan(OPTIONS), id).path,
+				byId(plan(OPTIONS), id).expect,
+			]),
+			[
+				["/_%2569mage", misread],
+				["/_emdash/api/%2561uth/invite/complete", misread],
+				["/_emdash/api/comments/news/..%2F..%2Fstack-check", misread],
+			],
+		);
+		assert.match(site, new RegExp(`respond @misread "${MISREAD_REFUSAL_MARK}[^"]*" 400`));
+		const source = /@misread expression `\{path\}\.matches\("\(\?i\)(.+)"\)`\n/.exec(site)?.[1];
+		assert.ok(source, "no @misread rule");
+		// Caddy's {path} is the path decoded once, its dot segments kept.
+		const refused = (path: string) => new RegExp(source, "i").test(decodeURIComponent(path));
+		for (let code = 0x21; code < 0x7f; code++) {
+			const hex = code.toString(16).padStart(2, "0");
+			// decodeURI, which Astro repeats, leaves the encoded reserved characters as they are.
+			const decoded = decodeURI(`%${hex}`) !== `%${hex}`;
+			const plain = /[A-Za-z0-9._~%-]/.test(String.fromCharCode(code));
+			if (plain) assert.equal(decoded, true, hex);
+			for (const each of [hex, hex.toUpperCase()])
+				assert.equal(refused(`/a%25${each}b`), plain, `%25${each}`);
 		}
-		assert.equal(refused("/_%252569mage"), true);
 		for (const path of [
+			"/_%252569mage",
+			"/a/../b",
+			"/a/%2e%2E/b",
+			"/a/..%2Fb",
+			"/a/.",
+			"/./a",
+			"/..",
+		])
+			assert.equal(refused(path), true, path);
+		for (const path of [
+			"/",
 			"/_%69mage",
 			"/news/ข่าว",
 			encodeURI("/news/ข่าว"),
 			encodeURI(encodeURI("/ข่าว")),
+			"/.well-known/oauth-protected-resource",
+			"/_astro/a..b.js",
+			"/_emdash/api/media/file/01J.webp",
 		])
 			assert.equal(refused(path), false, path);
-		assert.ok(site.indexOf("import songhealth_private") < site.indexOf("respond @twice"));
-		assert.ok(site.indexOf("respond @twice") < site.indexOf("redir @image_original"));
+		assert.ok(site.indexOf("respond @image ") < site.indexOf("respond @misread"));
+		assert.ok(site.indexOf("respond @misread") < site.indexOf("reverse_proxy 127"));
 	});
 
 	it("holds every open EmDash address that takes a body to the smaller limit, the sign-in's and the upload's apart (#607)", () => {
