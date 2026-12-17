@@ -2000,7 +2000,7 @@ Internal Test CA, as the watch's does there (§7.11).
   command opens it and does not read it (#585);
 - a machine that has the Internal Test CA's file, as the rehearsal machine has, while
   `NODE_EXTRA_CA_CERTS` is unset or names any other path: the **site** step would fail after the
-  stop. The refusal gives the whole line to run, with the `--setenv=` above. A file that is there
+  stop (#470). The refusal gives the whole line to run, with the `--setenv=` above. A file that is there
   and cannot be read is refused too. The Production host has no such file, and nothing changes there
   (#534; in the checkout from the first Release whose `deploymentConfigCommit` carries #534);
 - a commit whose application unit does not pin the record's image;

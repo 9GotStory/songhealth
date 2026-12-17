@@ -210,7 +210,11 @@ interface NeededReads {
 	testCa: {
 		/** Whether the Internal Test CA's file is there. */
 		there: Answer;
-		/** `NODE_EXTRA_CA_CERTS`, the file whose certificates Node trusts as well. */
+		/**
+		 * `NODE_EXTRA_CA_CERTS`: the file whose certificates Node trusts besides its own, read only as
+		 * the process starts (Node 26.13.0 doc/api/cli.md); an empty value is as none
+		 * (src/crypto/crypto_context.cc `extra_root_certs_file`).
+		 */
 		named: string | undefined;
 	};
 }
@@ -273,7 +277,7 @@ function testCaRefusals({ there, named }: NeededReads["testCa"], command: string
 	if (typeof there === "object") return [there.error];
 	if (!there || named === TEST_CA_FILE) return [];
 	return [
-		`this machine has the Internal Test CA's file ${TEST_CA_FILE}, and NODE_EXTRA_CA_CERTS ${named ? "names another file" : "is not set"}: the site step would not trust the proxy's certificate. Run it in this form (production-foundation.md §7.12): systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run --setenv=NODE_EXTRA_CA_CERTS=${TEST_CA_FILE} ~/.local/bin/node scripts/deployment.ts ${command}`,
+		`this machine has the Internal Test CA's file ${TEST_CA_FILE}, and NODE_EXTRA_CA_CERTS ${named ? "names another file" : "is not set"}: the site step would not trust the proxy's certificate. Run it in this form (production-foundation.md §7.12): systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run --setenv=NODE_EXTRA_CA_CERTS=${TEST_CA_FILE} ~/.local/bin/${command}`,
 	];
 }
 
@@ -296,7 +300,9 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	else if (facts.installedPin === pinnedImage(record))
 		refusals.push(`the unit already pins ${facts.installedPin}: ${record.version} is deployed`);
 	refusals.push(...unreadRefusals(facts, record.deploymentConfigCommit ?? ""));
-	refusals.push(...testCaRefusals(facts.testCa, `update ${facts.folder}`));
+	refusals.push(
+		...testCaRefusals(facts.testCa, `node scripts/deployment.ts update ${facts.folder}`),
+	);
 	if (record.deploymentConfigCommit !== null) {
 		if (facts.targetPin === undefined) {
 			// The commit that is missing, or whose units git could not read, has its own refusal.
@@ -890,7 +896,7 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 			`the unit pins ${pin}, neither ${current.version}'s nor ${previous.version}'s image the deployment records: it was changed by hand`,
 		);
 	refusals.push(...unreadRefusals(facts, previous.checkout));
-	refusals.push(...testCaRefusals(facts.testCa, `rollback${facts.restore ? " --restore" : ""}`));
+	refusals.push(...testCaRefusals(facts.testCa, facts.restore ? ROLLBACK_WITH_DATA : ROLLBACK));
 	if (typeof facts.previousImagePresent === "object")
 		refusals.push(
 			`whether the previous image ${previous.image} is in the host's storage could not be told (${facts.previousImagePresent.error})`,
