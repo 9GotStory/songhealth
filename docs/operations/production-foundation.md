@@ -955,6 +955,12 @@ taxonomy and menu APIs:
    that differs from the seed's, changes nothing and needs a Product Owner decision.
 3. Verify the public and Admin paths.
 
+A change the check prints as "delete, with its stored values" takes those values with it. Where the
+new model needs them in another form, read and keep them before step 2, and enter them after it: the
+pages lack them in between. Only a Recovery Set brings them back. On a host that serves, the step
+belongs to a Release's update, and §7.12 "A Release that changes the content model" gives its order
+and what a rollback then does.
+
 The development runtime runs the same step through `scripts/dev-runtime-model-update.sh`
 (`development-quadlet.md`).
 
@@ -1104,7 +1110,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.1.0` for the next one, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.2.0` for the next one, `v1.1.0` for 1.2.0, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
@@ -1880,6 +1886,16 @@ user named the domain twice. Each time the secret and its two lines were removed
 and the application was restarted (§7.1); the third was sent (#516 comments 7682318234 and
 7682373348).
 
+**1.2.0 on both machines** (2026-12-17, PRs #604 and #605), the first Release whose content model
+differs from its predecessor's on a host that serves. The Product Owner approved the plan the
+command showed before the `yes` on the Production host. The update of 1.2.0 over 1.1.0 ended "done"
+on each machine, with the startup gate passed, 0 migrations and the site at 200. On the Production
+host it took 46.2 s from the stop to readiness, and 73.3 s from the set's step to the stop. The
+content model update followed there ("A Release that changes the content model" below), and
+`stack-check --public` passed its 28 checks. The rehearsal machine ran the update and the model
+update first, then the rollback with data, both updates again, the rollback of the image alone after
+the model update, and the T016 harness on `4facf88`, 1.2.0's build commit (exit 0, 42 stage verdicts PASS).
+
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
 neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
@@ -2059,7 +2075,7 @@ nothing changed.
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
    file is root's: a change to it is named in the plan, and the Operator installs it as root
-   (§4.7 step 1). Untried: 1.0.0-rc.2, rc.3, 1.0.1 and 1.1.0 change no site file (#463, #470, #516), and
+   (§4.7 step 1). Untried: 1.0.0-rc.2, rc.3, 1.0.1, 1.1.0 and 1.2.0 change no site file (#463, #470, #516), and
    no ticket yet tries it.
 7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
@@ -2111,8 +2127,7 @@ After a closed terminal session, §7.13 says how to read the result.
 **After the update**, once it ends `done`, the account runs the Feedback form's sign-in check
 (Product Owner, #540 comment 7684434676): Feature 018 runs from 1.1.0 on, and its first two real
 Feedbacks were the credential's first test (#516). The check is in `~/songhealth-deployment` from
-the first Release whose `deploymentConfigCommit` carries #540: 1.1.0's `c4bb923` has none, so the
-update to that Release is the first that runs it. It runs nodemailer's
+the first Release whose `deploymentConfigCommit` carries #540, 1.2.0 (`f5a35f1`). It runs nodemailer's
 `verify()` inside the running application container, with the container's own
 `FEEDBACK_SMTP_URL` as the application builds its transport. It signs in and quits, and sends no
 mail:
@@ -2128,9 +2143,45 @@ value. Exit 2 means it could not run: no running application container, or no `s
 in it. A refused sign-in is fixed as step 6 says for a value entered wrongly, and the check runs
 again after the restart. On the rehearsal machine, fed to `bash -s` as the account from the
 workstation's tree, it printed `OK` for the sending account's value and the two lines above for
-dummy values, and nothing that `gitleaks --redact=100` flags (#540). Untried as written: the
-command from `~/songhealth-deployment`, which no Release holds yet. Its exit 2 ran on the
+dummy values, and nothing that `gitleaks --redact=100` flags (#540). As written, from
+`~/songhealth-deployment`, it ran after 1.2.0's update on each machine (2026-12-17): `OK` on the
+Production host, and the `EDNS` line for the rehearsal machine's dummy host. Its exit 2 ran on the
 workstation without the container; the one for a missing value ran only outside a container.
+
+**A Release that changes the content model** needs the step of §7.4 as well, in the same window.
+`deployment.ts` does not know of it: its plan names no model change, and its record keeps none.
+Before the window, the workstation runs §7.4's `--check` from a checkout at the Release's commit
+against the site. It names the changes to the seed's model and changes nothing. A plugin's settings
+are no part of that model, so a Release that changes them, as 1.2.0 did Office Contact's, names
+that itself. The Operator's approval covers them, with any stored value they
+delete. Staff save no content from the update's `yes` until the step and its checks are done. Once
+the update has ended `done` and the sign-in check has run:
+
+1. Take a Recovery Set under the new Release, with the night's run by hand (§7.9). The update's own
+   set is the earlier Release's, for `rollback --restore`; this one is for a model update that goes
+   wrong. The site stops a third time for it.
+2. Read and keep each stored value the change deletes and the new model needs.
+3. Run §7.4 steps 2 and 3, and enter those values again.
+4. Revoke the token and remove its file. A set restored later brings back the tokens it held, so
+   revoke it again after a restore of a set taken while it was valid.
+
+1.2.0 replaced the Health Services' `latitude` and `longitude` with one field, `coordinates`, and
+Office Contact's two settings with one. Until the values were entered again, the pages showed no
+"เปิดแผนที่" link. On the Production host the set took 72 s, and the model update with the 16
+Health Services' coordinates 11 s, by a script that wrote and published each entry through the
+content API, for which the token also needs `content:write`. Office Contact's value was typed in
+the Admin, since plugin settings take an `admin` token.
+
+**A rollback after the model update**, tried on the rehearsal machine from 1.2.0 to 1.1.0:
+- **The image alone** is accepted, since no migration was applied, and the content model stays the
+  new one. Whether the earlier Release serves on it depends on the change, so it is tried on the
+  rehearsal machine before each such Release. 1.1.0 answered 200 on the five pages read, without
+  the map links, and kept the new values. The update back to 1.2.0 showed them again with no model
+  step.
+- **With data**, the update's set brings back the earlier model and its values, and what was
+  written since the set is lost. 1.1.0 showed its map links again. An update after it needs the
+  model step again, and a token made after the set is gone with the restored database, so that step
+  needs a new one.
 
 **Its record**, `~/.local/state/songhealth/deployment.json`, holds:
 - the last action, `update` or `rollback`, its UTC time and its status (`started`, `done` or
@@ -2164,7 +2215,8 @@ systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator
 ```
 
 - **The image alone** when the update's start applied no migration. The data stays as it is, with
-  everything written since the update.
+  everything written since the update. A content model update since then stays too ("A rollback
+  after the model update" above).
 - **With data** when the start applied a migration, or its count was not read. The previous
   image's startup gate refuses a database that holds a migration its build does not know (§6.2,
   S3), so the image alone is refused, and the refusal names `--restore` (Product Owner, #463
@@ -2201,7 +2253,8 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 - the image alone after a migration, or while the last rollback's restore has not passed or the
   record does not say (#592);
 - with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
-  are kept, so the update's set is gone seven nights later), or the set was taken under another
+  are kept, so the update's set is gone seven nights later, and one night sooner for each set taken
+  by hand since), or the set was taken under another
   image, or its folder or one of its three files is there and cannot be read, which is not a set
   that has gone (#585).
 
@@ -2256,7 +2309,7 @@ from the copy off the host, which keeps 30 daily and 12 monthly sets (§7.9 "Off
 
 **What a rollback leaves.** After one that did not end well, an update is refused until one ends
 well. The rollback removes no image: the next update removes the older one. A unit that the later Release added and the
-earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1 and 1.1.0 add no unit (#463, #470, #516), and no ticket
+earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1, 1.1.0 and 1.2.0 add no unit (#463, #470, #516), and no ticket
 yet tries it.
 
 **When a start fails**, the way back is the rollback. A start that fails part-way can leave the
@@ -2448,8 +2501,8 @@ a stopped unit and `--setenv=` were read there with a command that did nothing e
 | rollback with data | its stop (1.1.0's too) | not tried | not tried |
 | restore | its question, after its reset (1.1.0's too) | its question, after its reset | after its reset |
 
-**Untried:** an update or a rollback in the unit on a host past its question, up to which both ran on
-the rehearsal machine, answered `no` (#534); a connection that goes silent without closing; a host
+On a host, 1.2.0's updates and rollbacks ran whole in the unit with their output kept (§7.12).
+**Untried:** on a host past the question, one whose output is lost; a connection that goes silent without closing; a host
 that restarts during a run; a unit stopped on a host while a tool works inside the database's
 container, which may go on there for a while.
 
@@ -2696,7 +2749,7 @@ rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064
 T028 evidence.
 
 **What Feature 016 built** (spec #450). The Production host runs the Release that §4.5 names (§4.7):
-1.0.0 from #466, 1.0.1 from #470, 1.1.0, Feature 018's, from #516 (§7.12). Since the go-live of
+1.0.0 from #466, 1.0.1 from #470, 1.1.0, Feature 018's, from #516, 1.2.0 from 2026-12-17 (§7.12). Since the go-live of
 2026-12-05 it serves the imported content to the public under the site's
 name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
 night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
