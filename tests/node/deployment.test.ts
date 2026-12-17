@@ -26,6 +26,7 @@ import {
 	rollbackRefusals,
 	rollingBack,
 	rollbackSteps,
+	setRestored,
 	startedUpdate,
 	UPDATE_STEPS,
 	updateRefusals,
@@ -1333,6 +1334,16 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 	it("admits the image alone after a rollback that did not end well once its restore had passed", () => {
 		for (const status of ["failed", "started"] as const)
 			assert.deepEqual(rollbackRefusals({ ...CAN, state: restored(status, false) }), [], status);
+	});
+
+	it("admits the image alone once the restore has passed, whatever the update's start had applied: the set holds none of it", () => {
+		for (const migrationsApplied of [0, 2, null]) {
+			const before = { ...restored("started", true), migrationsApplied };
+			const after = setRestored(before);
+			assert.deepEqual(after, { ...before, restoreUnfinished: false, migrationsApplied: 0 });
+			assert.deepEqual(rollbackRefusals({ ...CAN, state: { ...after, status: "failed" } }), []);
+			assert.equal(wayBack(after), "node scripts/deployment.ts rollback");
+		}
 	});
 
 	it("refuses the image alone after a rollback that did not end well whose record says nothing of a restore, and reads an update's as before", () => {

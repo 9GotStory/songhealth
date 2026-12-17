@@ -640,7 +640,10 @@ export interface DeploymentState {
 	previous: Deployed | null;
 	/** The set in ~/recovery-sets taken before the update, which a rollback with data restores. */
 	preUpdateSet: string | null;
-	/** The migrations the action's start applied (gateOutcome); null until read. */
+	/**
+	 * The migrations the action's start applied (gateOutcome); null until read, and 0 once a rollback
+	 * has restored the update's set, which holds none of them.
+	 */
 	migrationsApplied: number | null;
 	/**
 	 * Whether a rollback's restore began and is not recorded as passed, while the database may be
@@ -715,6 +718,15 @@ export function rollingBack(state: DeploymentState, began: Date): DeploymentStat
 		status: "started",
 		...(unfinished === undefined ? {} : { restoreUnfinished: unfinished }),
 	};
+}
+
+/**
+ * What a rollback records once its restore has passed. The set was taken before the update, and the
+ * restore has compared the migrations with the set's, so the update's count refuses nothing any
+ * more (Product Owner, #592 comment 7794924851).
+ */
+export function setRestored(state: DeploymentState): DeploymentState {
+	return { ...state, restoreUnfinished: false, migrationsApplied: 0 };
 }
 
 /**

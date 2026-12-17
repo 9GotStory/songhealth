@@ -2129,7 +2129,9 @@ workstation without the container; the one for a missing value ran only outside 
   `failed`);
 - the Release that is current and the previous one, each by version, image and checkout commit;
 - the set taken before the update;
-- the migrations the update's start applied;
+- `migrationsApplied`, the migrations the update's start applied, which a restore that passed sets to
+  0: the set was taken before the update and holds none of them (Product Owner, #592 comment
+  7794924851);
 - `restoreUnfinished`, from the first Release after 1.1.0 (#592): `true` from just before a
   rollback's restore begins until it has passed, when the database may be empty or partial, and
   `false` otherwise. Where it cannot be written before the restore, the restore does not start.
@@ -2166,11 +2168,10 @@ systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator
   start the application on an empty or partial database. It is refused, and the refusal names
   `--restore` (Product Owner, #592 comment 7794371515, decision 1). Once the restore has passed it
   is `false`: where a later step then fails, or the record cannot be closed, the image alone is
-  accepted when the update had applied no migration, since the site may be in use and a second
-  restore would lose what was written. The update's count stays in the record, so after a migration
-  the image alone is still refused. A rollback that did not end well and whose record lacks the
-  fact, as 1.1.0's and earlier ones' do, is refused the same way; an update's record without it is
-  read as `false` (decision 2).
+  accepted, whatever the update had applied (`migrationsApplied` is 0 then), since the site may be
+  in use and a second restore would lose what was written. A rollback that did not end well and
+  whose record lacks the fact, as 1.1.0's and earlier ones' do, is refused the same way; an update's
+  record without it is read as `false` (decision 2).
 
 Before it asks, it refuses, with exit 1 and nothing changed:
 - no record of a deployment, or one it cannot read;

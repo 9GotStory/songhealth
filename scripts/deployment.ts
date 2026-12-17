@@ -88,6 +88,7 @@ import {
 	rollbackRefusals,
 	rollbackSteps,
 	rollingBack,
+	setRestored,
 	type SetRead,
 	type StateRead,
 	type Step,
@@ -869,16 +870,11 @@ async function rollback(restore: boolean): Promise<number> {
 	let migrations: number | null = null;
 	// The record as last written, once the yes is typed.
 	let last = rollingBack(recorded, began);
-	/** Records whether the restore began and has not passed: undefined, or why it could not. */
-	const markRestore = (restoreUnfinished: boolean) =>
-		recordWrite(
-			restoreUnfinished ? "before the restore" : "after the restore, which passed",
-			() => {
-				const next = { ...last, restoreUnfinished };
-				writeState(next);
-				last = next;
-			},
-		);
+	const record = (when: string, next: DeploymentState) =>
+		recordWrite(when, () => {
+			writeState(next);
+			last = next;
+		});
 	const done = await runSteps(rollbackSteps(restore), {
 		approve: async () => {
 			const refused = await approval(
@@ -898,7 +894,7 @@ async function rollback(restore: boolean): Promise<number> {
 		}),
 		restore: async () => {
 			// Recorded before it begins, so that a run ended inside it leaves the fact (#592).
-			const unmarked = markRestore(true);
+			const unmarked = record("before the restore", { ...last, restoreUnfinished: true });
 			if (unmarked !== undefined) return `${unmarked}: the restore did not start`;
 			// It asks the Operator itself, so it holds the terminal. It is the previous Release's, and
 			// handles a lost output from #566 on.
@@ -913,7 +909,7 @@ async function rollback(restore: boolean): Promise<number> {
 			// can follow one that finished as well as one that did not (#568).
 			const failed = failure(process.execPath, args, restored);
 			if (failed !== undefined) return failed;
-			const unlowered = markRestore(false);
+			const unlowered = record("after the restore, which passed", setRestored(last));
 			if (unlowered !== undefined)
 				say(
 					`${unlowered}: it still says that the restore has not passed, and a rollback of the image alone is refused until a rollback ends well`,
