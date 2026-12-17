@@ -286,12 +286,20 @@ verify 40 to 46 s (`astro dev`, so these are not production's figures).
 The restore, from the set's directory on the host (`production-foundation.md` §7.6):
 
 ```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd <the checkout at the deployed commit, such as ~/songhealth-checkout>
+STATE=<the folder that "Setup for the commands" names>
+SET=<the last one that ls -d "$STATE"/recovery-set-* lists>
 systemctl --user stop songhealth-app.service
-node scripts/recovery-set.ts restore production "$SET"   # type yes for the database, then for the media
-systemctl --user start songhealth-app.service
+systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
+  ~/.local/bin/node scripts/recovery-set.ts restore production "$SET"   # asks for "yes" twice
+systemctl --user start songhealth-app.service   # only once the restore has passed
 ```
 
 It changes nothing until both answers, and refuses a set of another runtime or of another image.
-Exit 3 means it stopped after the reset began: keep the app stopped and run the restore again.
+Exit 3 means it stopped after the reset began: keep the app stopped and run the restore again. It
+runs as a unit that a closed terminal does not end; Ctrl-C does not end it either.
+`production-foundation.md` §7.13 says how to stop it, and how to read its result after a lost
+connection.
 
 Rollback is practical recovery, not a distributed transaction (`09` §15).
