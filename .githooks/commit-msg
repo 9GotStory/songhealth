@@ -5,15 +5,16 @@
 # Enabled with pre-commit: git config core.hooksPath .githooks
 set -euo pipefail
 
+# First, since the next check prints the subject. The message's own path is not printed: a
+# worktree's names the account.
+if ! output=$(node scripts/leak-check.ts "$1" 2>&1); then
+  printf 'commit-msg: scripts/leak-check.ts stopped the commit\n%s\n' "${output//"$1"/the message}" >&2
+  exit 1
+fi
+
 shape='^([a-z]+(\([^)]+\))?!?: |Merge |Revert "|(fixup|squash|amend)! )'
 subject=$(grep -m1 -vE '^(#|[[:space:]]*$)' "$1" || true)
 if [[ ! $subject =~ $shape ]]; then
   printf 'commit-msg: the subject should read type(scope): subject, but reads: %s\n' "$subject" >&2
-  exit 1
-fi
-
-# The message's own path is not printed: a worktree's names the account.
-if ! output=$(node scripts/leak-check.ts "$1" 2>&1); then
-  printf 'commit-msg: scripts/leak-check.ts stopped the commit\n%s\n' "${output//"$1"/the message}" >&2
   exit 1
 fi

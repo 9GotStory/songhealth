@@ -446,6 +446,7 @@ describe("the leak-check command", () => {
 describe("the check before a comment, scripts/leak-check.ts", () => {
 	const COMMAND = fileURLToPath(new URL("../../scripts/leak-check.ts", import.meta.url));
 	const OLDER = "aB7cD-1600000000.pdf";
+	const gitleaks = spawnSync("gitleaks", ["version"]).status === 0;
 
 	/** Runs `use` in a new home folder that holds no private rules, then removes it. */
 	async function inHome(
@@ -495,6 +496,20 @@ describe("the check before a comment, scripts/leak-check.ts", () => {
 			assert.match(stderr, /no private rules read/);
 			assert.equal(`${stdout}${stderr}`.includes(NAME), false);
 		}));
+
+	it("prints no file name that the private rules hold", { skip: !gitleaks }, () =>
+		inHome(async (home, run) => {
+			await writeExports(home);
+			await mkdir(join(home, ".config/songhealth"), { recursive: true });
+			const rules = `[[rules]]\nid = "a"\nregex = '''(?i)zebrafjord'''\n`;
+			await writeFile(join(home, ".config/songhealth/private-rules.toml"), rules, { mode: 0o600 });
+			await writeFile(join(home, "ZebraFJORD.md"), `It quotes ${NAME}.\n`);
+			const { status, stdout, stderr } = run("ZebraFJORD.md");
+			assert.equal(status, 1);
+			assert.match(stderr, /^file 1 of those given: the file name of attachment 11$/m);
+			assert.equal(`${stdout}${stderr}`.toLowerCase().includes("zebrafjord"), false);
+		}),
+	);
 
 	it("reads the tracked files against it with --tree, and no export with --staged", () =>
 		inHome(async (home, run) => {

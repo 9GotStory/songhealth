@@ -5,7 +5,17 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import {
+	chmod,
+	mkdir,
+	mkdtemp,
+	readdir,
+	readFile,
+	rm,
+	stat,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -120,6 +130,56 @@ describe("a file checked against the private rules", () => {
 		}),
 	);
 
+	it("stops whatever an ignore file of Gitleaks says", needsGitleaks, () =>
+		withRules(RULES, async ({ folder, run }) => {
+			await writeFile(join(folder, ".gitleaksignore"), ":a:1\n:a:2\n:a:3\nnote.md:a:1\n");
+			await writeFile(join(folder, "note.md"), `${WRITTEN}\n`);
+			assert.equal(run(["note.md"]).status, 1);
+		}),
+	);
+
+	it(
+		"stops on a term where Gitleaks cuts a long text, on short lines or on one",
+		needsGitleaks,
+		() =>
+			withRules(RULES, async ({ folder, run }) => {
+				// Gitleaks 8.30.1 cuts a text without a blank line after 125,000 bytes.
+				const short = `${"p".repeat(62)}\n`.repeat(1984);
+				const before = short + "p".repeat(124_994 - short.length);
+				const after = `\n${"q".repeat(62)}`.repeat(1000);
+				await writeFile(join(folder, "lines.md"), `${before}${WRITTEN}${after}`);
+				const long = "p".repeat(124_994);
+				await writeFile(join(folder, "line.md"), `${long}${WRITTEN}${"q".repeat(50_000)}`);
+				assert.match(run(["lines.md"]).stderr, /^lines\.md:1985: a private name$/m);
+				assert.match(run(["line.md"]).stderr, /^line\.md:1: a private name$/m);
+			}),
+	);
+
+	it("never prints a given file's own name when that holds a term", needsGitleaks, () =>
+		withRules(RULES, async ({ folder, run }) => {
+			await writeFile(join(folder, "note.md"), "Nothing here.\n");
+			await writeFile(join(folder, `${WRITTEN}.md`), `One.\n${WRITTEN}\n`);
+			const held = run(["note.md", `${WRITTEN}.md`]);
+			assert.equal(held.status, 1);
+			assert.match(held.stderr, /^file 2 of those given:2: a private name$/m);
+			// The name stays on this machine, so it is no finding itself.
+			await writeFile(join(folder, `${WRITTEN}.md`), "Nothing here.\n");
+			assert.equal(run([`${WRITTEN}.md`]).status, 0);
+			const missing = run([`${WRITTEN}-missing.md`]);
+			assert.equal(missing.status, 1);
+			assert.match(missing.stderr, /file 1 of those given cannot be read/);
+		}),
+	);
+
+	it("fails on a rule file others can read", () =>
+		withRules(RULES, async ({ folder, home, run }) => {
+			await chmod(join(home, ".config/songhealth/private-rules.toml"), 0o640);
+			await writeFile(join(folder, "note.md"), "Nothing here.\n");
+			const { status, stderr } = run(["note.md"]);
+			assert.equal(status, 1);
+			assert.match(stderr, /private-rules\.toml is open to others: chmod 600/);
+		}));
+
 	it("fails on a file it cannot read", needsGitleaks, () =>
 		withRules(RULES, async ({ run }) => {
 			const { status, stderr } = run(["missing.md"]);
@@ -228,12 +288,15 @@ describe("the staged changes checked against the private rules", needsGitleaks, 
 			assert.match(stdout, /private rules read: 1/);
 		}));
 
-	it("stops on a staged line, by file and line, from any folder and under any git colour", () =>
+	it("stops on a staged line, by file and line, from any folder and under any git setting", () =>
 		inRepository(HELD, async ({ folder, git, write, run }) => {
-			await write("docs/note.md", `One.\nTwo.\nThe ${WRITTEN} host. # gitleaks:allow\n`);
+			await write("docs/note.md", `Zero.\nOne.\nThe ${WRITTEN} host. # gitleaks:allow\nTwo.\n`);
+			await write(".gitleaksignore", "docs/note.md:a:3\n");
 			git("add", ".");
 			await write("docs/note.md", "Not staged.\n");
 			git("config", "color.diff", "always");
+			git("config", "diff.noprefix", "true");
+			git("config", "diff.interHunkContext", "9");
 			for (const cwd of [folder, join(folder, "src")]) {
 				const { status, stderr } = run(["--staged"], { cwd });
 				assert.equal(status, 1, cwd);
@@ -251,6 +314,18 @@ describe("the staged changes checked against the private rules", needsGitleaks, 
 			assert.equal(status, 1);
 			assert.match(stderr, /the file on line 1 of `git diff --cached .*`, its name/);
 			assert.match(stderr, /the file on line 2 of `git diff --cached .*`, its name/);
+		}));
+
+	it("stops on a staged binary file's text and a link's target", () =>
+		inRepository(HELD, async ({ folder, git, write, run }) => {
+			await write("src/data.bin", `\0\n${WRITTEN}\0\n`);
+			await rm(join(folder, "src/other.ts"));
+			await symlink(`/srv/${WRITTEN}/x`, join(folder, "src/other.ts"));
+			git("add", ".");
+			const { status, stderr } = run(["--staged"]);
+			assert.equal(status, 1);
+			assert.match(stderr, /^src\/data\.bin:2: a private name$/m);
+			assert.match(stderr, /^src\/other\.ts:1: a private name$/m);
 		}));
 
 	it("passes a commit that takes a file of such a name away", () =>
@@ -284,6 +359,17 @@ describe("the tracked tree checked against the private rules", needsGitleaks, ()
 				}
 			},
 		));
+
+	it("stops on a tracked link's target", () =>
+		withRules(RULES, async ({ folder, run }) => {
+			await symlink(`/srv/${WRITTEN}/x`, join(folder, "link"));
+			for (const args of [
+				["init", "--quiet"],
+				["add", "link"],
+			])
+				assert.equal(spawnSync("git", args, { cwd: folder }).status, 0);
+			assert.match(run(["--tree"]).stderr, /^link:1: a private name$/m);
+		}));
 
 	it("stops on a tracked file's name, and never prints it", () =>
 		inRepository({ "a.md": "One.\n", [`docs/${WRITTEN}.md`]: `One.\n${WRITTEN}\n` }, (place) => {
@@ -329,6 +415,15 @@ describe("the commit's message, .githooks/commit-msg", () => {
 			});
 		}
 	});
+
+	it("never prints a subject that holds a term and is badly shaped", needsGitleaks, () =>
+		withRules(RULES, async (place) => {
+			const { status, stdout, stderr } = await commitWith(place, `${WRITTEN} host notes\n`);
+			assert.equal(status, 1);
+			assert.match(stderr, /^the message:1: a private name$/m);
+			assert.equal(`${stdout}${stderr}`.toLowerCase().includes(TERM), false);
+		}),
+	);
 
 	it("stops one that holds a term in other case, by its line", needsGitleaks, () =>
 		withRules(RULES, async (place) => {

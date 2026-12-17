@@ -228,8 +228,9 @@ id = "1"
 regex = '''(?i)<the name, with a backslash before each . in it>'''
 ```
 
-Each rule has an `id` of its own. The command refuses a file that gives two rules one id, or that
-holds no rule, since Gitleaks would pass over them without a word.
+Each rule has an `id` of its own. The command refuses a file that gives two rules one id or holds no
+rule, since Gitleaks would pass over them without a word (#527 comment 7798605921), and one that
+others can read.
 
 ```bash
 node scripts/leak-check.ts <file>...   # a comment's or a pull request's body, before it is posted
@@ -238,12 +239,14 @@ node scripts/leak-check.ts --staged    # the staged changes: .githooks/pre-commi
 ```
 
 - **What it prints:** the file and the line of each finding, never the name. A file whose own name
-  holds one is given by its line in `git ls-files`.
+  holds one is given by its line in a list the message names, such as `git ls-files`.
+- **The commit's message:** `.githooks/commit-msg` runs the first one on it (Product Owner, #527
+  comment 7797910399).
 - **The Legacy site's export:** the first two also run `scripts/migration.ts leak-check` on the
-  newest export, while the repository holds it.
+  newest export, while the repository holds that script.
 - **Without the rule file,** as in CI, it passes and says that it read no private rules.
-- **What it cannot see:** a staged line git takes for binary, which `--tree` reads, and a picture's
-  contents.
+- **What it cannot see:** text in an encoding other than UTF-8, and what a picture shows or a
+  compressed file, such as a PDF, holds.
 
 ### Prototype workspace
 

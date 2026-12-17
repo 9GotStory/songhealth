@@ -1,71 +1,81 @@
-// What scripts/leak-check.ts gives Gitleaks to read and what it says of the answer (#527). It
+// What scripts/leak-check.ts gives Gitleaks to read, and where its findings stand (#527). It
 // imports nothing, so node:test checks it directly (tests/node/leak-check-plan.test.ts).
 
-/** A text Gitleaks reads, and the file it is shown under. */
-export interface Document {
-	file: string;
-	text: string;
-}
-
-/** Where a private name stands. */
-export interface Place {
+/** A line of a file, or a piece of one, under the line's own number. */
+export interface Line {
 	file: string;
 	line: number;
+	text: string;
 }
 
 /**
  * How many rules a Gitleaks configuration holds, each under its own `[[rules]]` line, as the README
- * has them written. Gitleaks passes a configuration without one, such as under `[[rule]]`.
+ * has them written.
  */
 export function ruleCount(config: string): number {
 	return config.match(/^[ \t]*\[\[rules\]\]/gm)?.length ?? 0;
 }
 
-/** Whether two rules share an id: Gitleaks 8.30.1 then reads the last one alone (the tests). */
+/** Whether two rules share an id. */
 export function sharesId(config: string): boolean {
-	const ids = [...config.matchAll(/^[ \t]*id[ \t]*=[ \t]*(["'])(.*?)\1/gm)].map(([, , id]) => id);
+	const ids = [...config.matchAll(/^[ \t]*(["']?)id\1[ \t]*=[ \t]*(["'])(.*?)\2/gm)].map(
+		(m) => m[3],
+	);
 	return new Set(ids).size < ids.length;
 }
 
-/**
- * The documents as the one text Gitleaks reads on its standard input. The line break before them
- * keeps a PDF from standing first: Gitleaks 8.30.1 reads nothing of an input that starts as one
- * (the tests).
- */
-export function inputOf(documents: Document[]): string {
-	return documents.map(({ text }) => `\n${text}`).join("");
+/** A file's lines. */
+export function linesOf(file: string, text: string): Line[] {
+	return text.split("\n").map((line, index) => ({ file, line: index + 1, text: line }));
+}
+
+/** The lines a file gains in its own diff of `git diff --unified=0`. */
+export function addedLines(file: string, diff: string): Line[] {
+	const added: Line[] = [];
+	// What is left of the hunk: a line of a file can look like a diff's header.
+	let [removing, adding, next] = [0, 0, 0];
+	for (const line of diff.split("\n")) {
+		if (removing > 0 && line.startsWith("-")) removing--;
+		else if (adding > 0 && line.startsWith("+")) {
+			added.push({ file, line: next++, text: line.slice(1) });
+			adding--;
+		} else {
+			const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+			if (hunk !== null)
+				[removing, next, adding] = [Number(hunk[1] ?? 1), Number(hunk[2]), Number(hunk[3] ?? 1)];
+		}
+	}
+	return added;
+}
+
+/** The longest piece of a line, in characters, and how far each piece reaches into the next. */
+const PIECE = 4000;
+const OVERLAP = 200;
+
+/** The lines, each one longer than a piece cut into pieces that overlap. */
+export function piecesOf(lines: Line[]): Line[] {
+	return lines.flatMap((line) => {
+		const pieces = [{ ...line, text: line.text.slice(0, PIECE) }];
+		for (let end = PIECE; end < line.text.length; end += PIECE - OVERLAP)
+			pieces.push({ ...line, text: line.text.slice(end - OVERLAP, end - OVERLAP + PIECE) });
+		return pieces;
+	});
 }
 
 /**
- * The place in its own document of each line of `inputOf(documents)`, counted from 1. Each line
- * given has a place, so that no finding is lost: the line before the first document is its first.
+ * The pieces as the one text Gitleaks reads on its standard input, a blank line before each.
+ * Gitleaks 8.30.1 cuts a long input at the first blank line after 100,000 bytes, or after 125,000
+ * wherever that falls, and misses a name across the cut; and it reads nothing of an input that
+ * starts as a PDF does (#527 comment 7798605921).
  */
-export function placesOf(documents: Document[], lines: number[]): Place[] {
-	let start = 1;
-	const starts = documents.map(({ file, text }) => {
-		const document = { file, start };
-		start += text.split("\n").length;
-		return document;
-	});
-	return lines.map((line) => {
-		const { file, start } = starts.findLast((document) => document.start < line) ?? starts[0]!;
-		return { file, line: Math.max(1, line - start) };
-	});
+export function inputOf(pieces: Line[]): string {
+	return pieces.map(({ text }) => `\n\n${text}`).join("");
 }
 
 /**
- * The lines that name each place once, and each of `names` that holds a term itself: `held` has
- * their lines in the list the command `list` prints, counted from 1. Such a file is named by that
- * line everywhere, since its name is never to be printed.
+ * The piece a line of `inputOf(pieces)` belongs to, counted from 1. A blank line has one too, so
+ * that no finding is lost.
  */
-export function linesOf(places: Place[], names: string[], held: number[], list: string): string[] {
-	const shown = (file: string) => {
-		const line = names.indexOf(file) + 1;
-		return held.includes(line) ? `the file on line ${line} of \`${list}\`` : file;
-	};
-	const found = [
-		...held.map((line) => `${shown(names[line - 1]!)}, its name`),
-		...places.map(({ file, line }) => `${shown(file)}:${line}`),
-	];
-	return [...new Set(found)].map((place) => `${place}: a private name`);
+export function pieceAt(pieces: Line[], line: number): Line {
+	return pieces[Math.max(0, Math.ceil((line - 3) / 2))]!;
 }

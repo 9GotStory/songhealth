@@ -1,9 +1,18 @@
-// How scripts/leak-check.ts reads Gitleaks' answer (#527; scripts/leak-check/plan.ts).
+// What scripts/leak-check.ts gives Gitleaks to read, and where its findings stand (#527;
+// scripts/leak-check/plan.ts).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { inputOf, linesOf, placesOf, ruleCount, sharesId } from "../../scripts/leak-check/plan.ts";
+import {
+	addedLines,
+	inputOf,
+	linesOf,
+	pieceAt,
+	piecesOf,
+	ruleCount,
+	sharesId,
+} from "../../scripts/leak-check/plan.ts";
 
 describe("the rules a configuration holds", () => {
 	it("counts each [[rules]] line, and no comment or other table", () => {
@@ -14,48 +23,98 @@ describe("the rules a configuration holds", () => {
 
 	it("share an id when one is written twice, in either quotes", () => {
 		assert.equal(sharesId(`[[rules]]\nid = "a"\n[[rules]]\n  id='a'\n`), true);
+		assert.equal(sharesId(`[[rules]]\n"id" = "a"\n[[rules]]\nid = "a"\n`), true);
 		assert.equal(sharesId(`[[rules]]\nid = "a"\n[[rules]]\nid = "b"\n# id = "a"\n`), false);
 	});
 });
 
-describe("the place of a finding", () => {
-	const documents = [
-		{ file: "a.md", text: "one\ntwo\n" },
-		{ file: "empty.md", text: "" },
-		{ file: "b.md", text: "one\ntwo" },
-	];
-
-	it("is the line in its own document", () => {
-		const lines = inputOf(documents).split("\n");
-		assert.deepEqual(lines, ["", "one", "two", "", "", "one", "two"]);
-		assert.deepEqual(placesOf(documents, [2, 3, 6, 7]), [
-			{ file: "a.md", line: 1 },
-			{ file: "a.md", line: 2 },
-			{ file: "b.md", line: 1 },
-			{ file: "b.md", line: 2 },
+describe("the lines a file gains", () => {
+	it("are numbered as the new file holds them, also one that looks like a diff", () => {
+		const diff = [
+			"diff --git a/x.md b/x.md",
+			"index 1111111..2222222 100644",
+			"--- a/x.md",
+			"+++ b/x.md",
+			"@@ -2 +2,2 @@ One.",
+			"--- an old rule",
+			"+++ a new rule",
+			"+@@ -1 +1 @@",
+			"@@ -9,2 +11,0 @@",
+			"-gone",
+			"-gone too",
+			"@@ -20,0 +21 @@",
+			"+last",
+			"\\ No newline at end of file",
+			"",
+		].join("\n");
+		assert.deepEqual(addedLines("x.md", diff), [
+			{ file: "x.md", line: 2, text: "++ a new rule" },
+			{ file: "x.md", line: 3, text: "@@ -1 +1 @@" },
+			{ file: "x.md", line: 21, text: "last" },
 		]);
 	});
 
-	it("is never lost, for a match that starts at the line break before the first document", () => {
-		assert.deepEqual(placesOf(documents, [1]), [{ file: "a.md", line: 1 }]);
+	it("are those of both parts when a file becomes a link", () => {
+		const diff = [
+			"diff --git a/x b/x",
+			"deleted file mode 100644",
+			"--- a/x",
+			"+++ /dev/null",
+			"@@ -1 +0,0 @@",
+			"-text",
+			"diff --git a/x b/x",
+			"new file mode 120000",
+			"--- /dev/null",
+			"+++ b/x",
+			"@@ -0,0 +1 @@",
+			"+target",
+		].join("\n");
+		assert.deepEqual(addedLines("x", diff), [{ file: "x", line: 1, text: "target" }]);
+	});
+
+	it("are none in an empty diff", () => {
+		assert.deepEqual(addedLines("x", ""), []);
 	});
 });
 
-describe("the lines that name what was found", () => {
-	const names = ["docs/plain.md", "docs/zebrafjord.md"];
+describe("what Gitleaks reads", () => {
+	const pieces = [...linesOf("a.md", "one\n\nthree"), ...linesOf("b.md", "one")];
 
-	it("gives a file and its line, once", () => {
-		const place = { file: "docs/plain.md", line: 3 };
-		assert.deepEqual(linesOf([place, place], names, [], "git ls-files"), [
-			"docs/plain.md:3: a private name",
-		]);
+	it("has a blank line before each line, which a finding's line leads back to", () => {
+		const input = inputOf(pieces).split("\n");
+		assert.deepEqual(input, ["", "", "one", "", "", "", "three", "", "one"]);
+		assert.deepEqual(
+			[3, 7, 9].map((line) => {
+				const { file, line: own, text } = pieceAt(pieces, line);
+				return [file, own, text === input[line - 1]];
+			}),
+			[
+				["a.md", 1, true],
+				["a.md", 3, true],
+				["b.md", 1, true],
+			],
+		);
 	});
 
-	it("gives a file whose name holds a term by its line in the list of names", () => {
-		const place = { file: "docs/zebrafjord.md", line: 3 };
-		assert.deepEqual(linesOf([place], names, [2], "git ls-files"), [
-			"the file on line 2 of `git ls-files`, its name: a private name",
-			"the file on line 2 of `git ls-files`:3: a private name",
-		]);
+	it("leads a finding on a blank line to a line of the files too", () => {
+		for (const line of [1, 2, 4, 8]) assert.ok(pieceAt(pieces, line), String(line));
+	});
+
+	it("is a long line in pieces that overlap, under its own number", () => {
+		const name = "zebrafjord";
+		for (const at of [0, 3795, 3995, 4000, 7795, 7990]) {
+			const text = `${"p".repeat(at)}${name}${"q".repeat(8000 - at - name.length)}`;
+			const cut = piecesOf([{ file: "a", line: 7, text }]);
+			assert.ok(
+				cut.every((piece) => piece.text.length <= 4000 && piece.line === 7),
+				String(at),
+			);
+			assert.ok(
+				cut.some((piece) => piece.text.includes(name)),
+				String(at),
+			);
+		}
+		assert.equal(piecesOf([{ file: "a", line: 1, text: "p".repeat(4000) }]).length, 1);
+		assert.equal(piecesOf([{ file: "a", line: 1, text: "" }]).length, 1);
 	});
 });

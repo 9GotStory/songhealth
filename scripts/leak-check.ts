@@ -5,24 +5,25 @@
 //   node scripts/leak-check.ts --tree
 //   node scripts/leak-check.ts --staged
 //
-// It reads each file, such as a comment's or a pull request's body, or with --tree every tracked
-// file's name and text, as the working tree holds them, or with --staged the lines and the names
-// the staged changes add, as .githooks/pre-commit does. It checks them against the private rules: a
-// Gitleaks configuration the Product Owner keeps outside the repository (README "Private names").
-// While the repository holds the migration script, the files and the tree are read against the
-// Legacy site's newest export too, through its leak-check, which prints its own findings.
-// It names the file and the line of each finding, never the term. Exit 0: nothing found, or no rule
-// file or export to read, which it says. Exit 1: a finding, or a check that could not be made. Exit
-// 2: a wrong use.
+// It reads each file, such as a comment's or a pull request's body; or with --tree every tracked
+// file's name and text, as the working tree holds them; or with --staged the lines the staged
+// changes add and the names of the files they change, as .githooks/pre-commit does. It checks them
+// against the private rules: a Gitleaks configuration the Product Owner keeps outside the
+// repository (README "Private names"). While the repository holds the migration script, the files
+// and the tree are read against the Legacy site's newest export too, through its leak-check.
 //
-// Gitleaks 8.30.1 passes, with exit 0, a file that is not there, a configuration without a rule, a
-// rule whose id a later one repeats, staged changes under git's color.diff=always and, from a
-// subfolder, the ones outside it (the tests). So the command reads the files itself, hands Gitleaks
-// their text, refuses such rules, and runs it on the staged changes from the root, with that colour
-// off. Of those it reads no line git takes for binary.
+// It prints the file and the line of each finding, never what a rule finds. Exit 0: nothing found,
+// or no rule file or export to read, which it says. Exit 1: a finding, or a check that could not be
+// made. Exit 2: a wrong use. It reads text in UTF-8 alone.
+//
+// Gitleaks 8.30.1 passes, with exit 0, what it did not read: a file that is not there, staged
+// changes under some of git's settings, a finding its ignore file or a `gitleaks:allow` names, a
+// configuration without a rule and a rule whose id a later one repeats (#527 comment 7798605921).
+// So the command reads the files and the staged changes itself, refuses such a configuration, and
+// runs Gitleaks on its standard input, in a folder without an ignore file.
 
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { lstatSync, readFileSync, readlinkSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,16 +34,19 @@ import {
 	isMissing,
 	keepErrors,
 	OwnWords,
+	runTool,
+	toolEnding,
 	toolFailure,
 } from "./command-failure.ts";
 import {
+	addedLines,
 	inputOf,
 	linesOf,
-	placesOf,
+	pieceAt,
+	piecesOf,
 	ruleCount,
 	sharesId,
-	type Document,
-	type Place,
+	type Line,
 } from "./leak-check/plan.ts";
 import { newestExport } from "./migration/newest-export.ts";
 
@@ -54,44 +58,87 @@ const RULES = ".config/songhealth/private-rules.toml";
 /** The exit asked of Gitleaks for a finding: its own, 1, is also its exit for a failure. */
 const FOUND = 3;
 
-/** A file's text, or the command's refusal. */
-function textOf(file: string): string {
-	try {
-		return readFileSync(file, "utf8");
-	} catch (error) {
-		throw new OwnWords(`${file} cannot be read: ${errorName(error)}`);
-	}
-}
-
-/** The refusal that names a failed tool, whose own text it keeps in an owner-only file. */
-function failed(tool: string, doing: string, result: SpawnSyncReturns<string>): OwnWords {
-	const { status, signal } = result;
-	const started = status !== null || signal !== null;
-	const error = result.error === undefined ? undefined : errorName(result.error);
-	const kept = started ? keepErrors("leak-check", tool, Buffer.from(result.stderr)) : undefined;
-	return new OwnWords(toolFailure(tool, doing, { status, signal, error }, kept));
+/** What is read: files, by name, and how. */
+interface Reading {
+	names: string[];
+	/**
+	 * What stands for the file of that number, counted from 1, when its name is not to be printed.
+	 */
+	unnamed: (number: number) => string;
+	/** Whether a name that holds a private one is a finding itself. */
+	namesCount: boolean;
+	lines: (name: string) => Line[];
 }
 
 /** What git prints for `args`, run in `cwd`. */
 function git(cwd: string, args: string[]): string {
-	const result = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
-	if (result.error !== undefined || result.status !== 0)
-		throw failed("git", "listing the files", result);
-	return result.stdout;
+	const doing = "listing what to read";
+	const result = runTool("leak-check", "git", args, { tool: "git", doing, cwd });
+	if ("failure" in result) throw new OwnWords(result.failure);
+	return result.output;
 }
 
-const repositoryRoot = () => git(".", ["rev-parse", "--show-toplevel"]).trimEnd();
+/** The names `args` lists in the repository, from its root. */
+const namesFrom = (root: string, args: string[]) =>
+	git(root, [...args, "-z"])
+		.split("\0")
+		.filter(Boolean);
+
+/** A tracked file's text as the working tree holds it: a link's is its target, as git keeps it. */
+function trackedText(path: string): string {
+	try {
+		return lstatSync(path).isSymbolicLink() ? readlinkSync(path) : readFileSync(path, "utf8");
+	} catch (error) {
+		// A file the working tree no longer holds has no text.
+		if (isMissing(error)) return "";
+		throw error;
+	}
+}
+
+/** What the arguments name to read. */
+function readingOf(args: string[]): Reading {
+	if (args[0] !== "--tree" && args[0] !== "--staged") {
+		return {
+			names: args,
+			unnamed: (number) => `file ${number} of those given`,
+			namesCount: false,
+			lines: (file) => linesOf(file, readFileSync(file, "utf8")),
+		};
+	}
+	const root = git(".", ["rev-parse", "--show-toplevel"]).trimEnd();
+	if (args[0] === "--tree") {
+		return {
+			names: namesFrom(root, ["ls-files"]),
+			unnamed: (number) => `the file on line ${number} of \`git ls-files\``,
+			namesCount: true,
+			lines: (file) => linesOf(file, trackedText(join(root, file))),
+		};
+	}
+	const list = ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=d"];
+	// Each option a git setting could change is given, and a binary file is read as text.
+	const diff = ["diff", "--cached", "--no-renames", "--unified=0", "--inter-hunk-context=0"];
+	const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--text"];
+	return {
+		names: namesFrom(root, list),
+		unnamed: (number) => `the file on line ${number} of \`git ${list.join(" ")}\``,
+		namesCount: true,
+		lines: (file) => addedLines(file, git(root, [...diff, ...plain, "--", `:(literal)${file}`])),
+	};
+}
 
 /** The private rules' file and how many it holds, or none when there is no such file. */
 function privateRules(): { file: string; count: number } | undefined {
 	const file = join(homedir(), RULES);
 	let config;
+	let mode;
 	try {
 		config = readFileSync(file, "utf8");
+		mode = statSync(file).mode;
 	} catch (error) {
 		if (isMissing(error)) return undefined;
 		throw new OwnWords(`~/${RULES} cannot be read: ${errorName(error)}`);
 	}
+	if ((mode & 0o077) !== 0) throw new OwnWords(`~/${RULES} is open to others: chmod 600`);
 	const count = ruleCount(config);
 	if (count === 0) throw new OwnWords(`~/${RULES} holds no [[rules]]`);
 	if (sharesId(config)) throw new OwnWords(`~/${RULES} gives two rules one id`);
@@ -99,112 +146,84 @@ function privateRules(): { file: string; count: number } | undefined {
 }
 
 /**
- * What Gitleaks finds with the private rules: each finding's file, which is empty for its standard
- * input, and line. Its own text can quote a rule, so it is never printed.
+ * The lines that hold a private name. Gitleaks' own text can quote a rule, so a failure's is kept
+ * in an owner-only file and never printed.
  */
-function gitleaks(rules: string, args: string[], run: { input?: string; cwd?: string }): Place[] {
+function heldIn(rules: string, lines: Line[]): Line[] {
+	const pieces = piecesOf(lines);
 	const options = ["--config", rules, "--redact=100", "--ignore-gitleaks-allow"];
 	const output = ["--no-banner", "--no-color", "--log-level=error", "--report-format=json"];
 	const result = spawnSync(
 		"gitleaks",
-		[...args, ...options, ...output, "--report-path=-", `--exit-code=${FOUND}`],
-		{
-			...run,
-			encoding: "utf8",
-			maxBuffer: 1 << 28,
-			env: {
-				...process.env,
-				GIT_CONFIG_COUNT: "1",
-				GIT_CONFIG_KEY_0: "color.diff",
-				GIT_CONFIG_VALUE_0: "never",
-			},
-		},
+		["stdin", ...options, ...output, "--report-path=-", `--exit-code=${FOUND}`],
+		{ cwd: "/", encoding: "utf8", input: inputOf(pieces), maxBuffer: 1 << 28 },
 	);
-	const { status, stderr } = result;
+	const { status, signal, stderr } = result;
 	if (result.error === undefined && (status === 0 || status === FOUND) && stderr === "") {
-		const findings = JSON.parse(result.stdout) as { File: string; StartLine: number }[];
-		return findings.map(({ File, StartLine }) => ({ file: File, line: StartLine }));
+		const findings = JSON.parse(result.stdout) as { StartLine: number }[];
+		return findings.map(({ StartLine }) => pieceAt(pieces, StartLine));
 	}
-	throw failed("gitleaks", "checking the private rules", result);
+	const started = status !== null || signal !== null;
+	const error = result.error === undefined ? undefined : errorName(result.error);
+	const kept = started ? keepErrors("leak-check", "gitleaks", Buffer.from(stderr)) : undefined;
+	const doing = "checking the private rules";
+	throw new OwnWords(toolFailure("gitleaks", doing, { status, signal, error }, kept));
 }
 
-/** The places in the documents that hold a private name. */
-function placesIn(rules: string, documents: Document[]): Place[] {
-	const found = gitleaks(rules, ["stdin"], { input: inputOf(documents) });
-	return placesOf(
-		documents,
-		found.map(({ line }) => line),
-	);
-}
-
-/** The lines that name what the private rules find in the files given. */
-function inFiles(rules: string, files: string[]): string[] {
-	const documents = files.map((file) => ({ file, text: textOf(file) }));
-	return linesOf(placesIn(rules, documents), [], [], "");
-}
-
-/** The lines of `names` that hold a private name, counted from 1. */
-const heldNames = (rules: string, names: string[]) =>
-	placesIn(rules, [{ file: "names", text: names.join("\n") }]).map(({ line }) => line);
-
-/** The lines that name what the private rules find in the tracked files. */
-function inTree(rules: string): string[] {
-	const root = repositoryRoot();
-	const names = git(root, ["ls-files", "-z"]).split("\0").filter(Boolean);
-	const documents = names.flatMap((file) => {
+/** Prints what the private rules find, and gives whether that is nothing. */
+function rulesPass(rules: string, reading: Reading, unnamed: Map<string, string>): boolean {
+	const shown = (name: string) => unnamed.get(name) ?? name;
+	const lines = reading.names.flatMap((name) => {
 		try {
-			return [{ file, text: readFileSync(join(root, file), "utf8") }];
+			return reading.lines(name);
 		} catch (error) {
-			// A file the working tree no longer holds has no text.
-			if (isMissing(error)) return [];
-			throw new OwnWords(`a tracked file cannot be read: ${errorName(error)}`);
+			if (error instanceof OwnWords) throw error;
+			throw new OwnWords(`${shown(name)} cannot be read: ${errorName(error)}`);
 		}
 	});
-	const places = documents.length === 0 ? [] : placesIn(rules, documents);
-	return linesOf(places, names, heldNames(rules, names), "git ls-files");
+	const found = new Set([
+		...(reading.namesCount ? [...unnamed.values()].map((name) => `${name}, its name`) : []),
+		...heldIn(rules, lines).map(({ file, line }) => `${shown(file)}:${line}`),
+	]);
+	for (const place of found) console.error(`${place}: a private name`);
+	if (found.size > 0)
+		console.error("leak-check: take each out, or write it without the name (README)");
+	return found.size === 0;
 }
 
-/** The lines that name what the private rules find in what the staged changes add. */
-function inStaged(rules: string): string[] {
-	const root = repositoryRoot();
-	const list = ["diff", "--cached", "--name-only", "--diff-filter=d"];
-	const names = git(root, [...list, "-z"])
-		.split("\0")
-		.filter(Boolean);
-	const places = gitleaks(rules, ["git", "--pre-commit", "--staged"], { cwd: root });
-	return linesOf(places, names, heldNames(rules, names), `git ${list.join(" ")}`);
-}
-
-/** The lines that name what the private rules find, or none when there is no rule file. */
-function privateNames(args: string[]): string[] {
-	const rules = privateRules();
-	if (rules === undefined) {
-		console.error(`leak-check: no private rules read: ~/${RULES} is not there`);
-		return [];
-	}
-	let found;
-	if (args[0] === "--tree") found = inTree(rules.file);
-	else if (args[0] === "--staged") found = inStaged(rules.file);
-	else found = inFiles(rules.file, args);
-	console.log(`leak-check: private rules read: ${rules.count}`);
-	return found;
-}
-
-/** Whether the newest export passes the files, or the tree with --tree, or there is none. */
-function exportPasses(args: string[]): boolean {
+/** Prints what the newest export's leak-check finds, and gives whether that is nothing. */
+function exportPasses(args: string[], unnamed: Map<string, string>): boolean {
 	const siteExport = newestExport();
 	if (siteExport === undefined) {
 		console.error("leak-check: no Legacy site export read: this machine holds none");
 		return true;
 	}
-	const result = spawnSync(
-		process.execPath,
-		[fileURLToPath(new URL("migration.ts", import.meta.url)), "leak-check", siteExport, ...args],
-		{ encoding: "utf8" },
-	);
-	if (result.error !== undefined) throw failed("migration.ts", "reading the export", result);
-	process.stderr.write(result.stderr);
+	const script = fileURLToPath(new URL("migration.ts", import.meta.url));
+	const run = [script, "leak-check", siteExport, ...args];
+	const result = spawnSync(process.execPath, run, { encoding: "utf8", maxBuffer: 1 << 28 });
+	let printed = result.stderr ?? "";
+	for (const [name, stand] of unnamed) printed = printed.replaceAll(name, stand);
+	process.stderr.write(printed);
+	if (result.status !== 0 && result.status !== 1)
+		throw new OwnWords(toolEnding("node", ["migration.ts"], result));
 	return result.status === 0;
+}
+
+function check(args: string[]): boolean {
+	const rules = privateRules();
+	const unnamed = new Map<string, string>();
+	let passes = true;
+	if (rules === undefined) {
+		console.error(`leak-check: no private rules read: ~/${RULES} is not there`);
+	} else {
+		const reading = readingOf(args);
+		const names = reading.names.map((text, index) => ({ file: text, line: index + 1, text }));
+		for (const { file, line } of heldIn(rules.file, names))
+			unnamed.set(file, reading.unnamed(line));
+		passes = rulesPass(rules.file, reading, unnamed);
+		console.log(`leak-check: private rules read: ${rules.count}`);
+	}
+	return (args[0] === "--staged" || exportPasses(args, unnamed)) && passes;
 }
 
 function main(args: string[]): number {
@@ -214,12 +233,7 @@ function main(args: string[]): number {
 		return 2;
 	}
 	try {
-		const passes = args[0] === "--staged" || exportPasses(args);
-		const found = privateNames(args);
-		for (const line of found) console.error(line);
-		if (found.length > 0)
-			console.error("leak-check: take each out, or write it without the name (README)");
-		return passes && found.length === 0 ? 0 : 1;
+		return check(args) ? 0 : 1;
 	} catch (error) {
 		console.error(`leak-check: ${failureText(error)}`);
 		return 1;
