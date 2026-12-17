@@ -575,6 +575,8 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 				{ label: "ยื่นเรื่องด้วยตนเองที่สำนักงาน" },
 				{ label: "โทรศัพท์ 054 000 000", url: "tel:054000000" },
 				{ label: "ดาวน์โหลดแบบคำร้อง", url: "/documents" },
+				// The site's own full address is a link on this site (#610).
+				{ label: "ติดต่อสำนักงาน", url: `${origin}/contact` },
 			],
 			eligibility: [portableTextBlock(text("ประชาชนทั่วไปที่ได้รับผลกระทบ"))],
 			steps: [
@@ -603,6 +605,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 		"ยื่นเรื่องด้วยตนเองที่สำนักงาน",
 		"โทรศัพท์ 054 000 000",
 		"ดาวน์โหลดแบบคำร้อง",
+		"ติดต่อสำนักงาน",
 	]);
 	await expect(channels.nth(0).getByRole("link"), "a channel without a link").toHaveCount(0);
 	const phone = channels.nth(1).getByRole("link", { name: "โทรศัพท์ 054 000 000" });
@@ -611,6 +614,11 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 	const onSite = channels.nth(2).getByRole("link", { name: "ดาวน์โหลดแบบคำร้อง", exact: true });
 	await expect(onSite).toHaveAttribute("href", "/documents");
 	await expect(onSite, "a link on this site opens no new tab").not.toHaveAttribute("target");
+	const ownAddress = channels.nth(3).getByRole("link", { name: "ติดต่อสำนักงาน", exact: true });
+	await expect(ownAddress).toHaveAttribute("href", `${origin}/contact`);
+	await expect(ownAddress, "the site's own full address opens no new tab").not.toHaveAttribute(
+		"target",
+	);
 
 	await expect(section("คุณสมบัติและเงื่อนไข")).toContainText(
 		text("ประชาชนทั่วไปที่ได้รับผลกระทบ"),
@@ -630,7 +638,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 	await expect(main.getByRole("link", { name: /เว็บไซต์ภายนอก/ })).toHaveCount(0);
 });
 
-test("the external service link and a channel on another website are marked as leaving the site and open with rel=noopener", async ({
+test("the external service link and a channel on another website are marked as leaving the site and open with rel=noopener, and an external link to the site's own full address is not", async ({
 	page,
 }) => {
 	const service = await createService("external", {
@@ -660,6 +668,18 @@ test("the external service link and a channel on another website are marked as l
 	await expect(channel).toHaveAccessibleName(/เว็บไซต์ภายนอก/);
 	await expect(channel).toHaveAttribute("target", "_blank");
 	await expect(channel).toHaveAttribute("rel", "noopener");
+
+	// The site's own full address is a link on this site (#610).
+	const own = await createService("external-own-address", {
+		data: { ownership_type: "external_digital", external_url: `${origin}/contact` },
+	});
+	await publish("services", own);
+	await page.goto(`/services/${own.slug}`);
+	const ownLink = main.getByRole("link", { name: /^ไปยังเว็บไซต์ของบริการ/ });
+	await expect(ownLink).toHaveAttribute("href", `${origin}/contact`);
+	await expect(ownLink).toHaveAccessibleName("ไปยังเว็บไซต์ของบริการ");
+	await expect(ownLink, "opens in place").not.toHaveAttribute("target");
+	await expect(main.getByText(/^ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงาน/)).toHaveCount(0);
 });
 
 /** A synthetic Document draft with `file`. */

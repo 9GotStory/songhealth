@@ -49,10 +49,10 @@
 // gives a responsive srcset where Astro's image service may transform the media, which is the
 // development server; a production build authorizes no media source, so the image service
 // returns the original file and sharp is never used (src/astro/integration/index.ts
-// buildImageRemotePatterns; astro 7.3.5 dist/assets/services/service.js getURL). Either way the
+// buildImageRemotePatterns; astro 7.4.14 dist/assets/services/service.js getURL). Either way the
 // card's CSS sets the picture's box, so a large or odd-shaped image never changes the card.
 // `sizes` tells the browser how wide the card is, so it picks a rendition near that width rather
-// than the full image (Astro keeps a given `sizes`: astro 7.3.5 dist/assets/internal.js), and a
+// than the full image (Astro keeps a given `sizes`: astro 7.4.14 dist/assets/internal.js), and a
 // `loading` attribute overrides the component's lazy default. The Homepage's sizes are for the
 // grid of five; with fewer than five a card can be wider from `lg`, and only the development
 // runtime makes renditions (ADR 0003). A picture whose media item was deleted in Admin is left out

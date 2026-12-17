@@ -5,7 +5,7 @@
 //     node scripts/measure-page-weight.ts <path>...
 //
 // A row gives the bytes that crossed the network: `encodedDataLength` of the DevTools protocol's
-// `Network.loadingFinished`, the response's headers and body. Nothing in @astrojs/node 11.1.6 or
+// `Network.loadingFinished`, the response's headers and body. Nothing in @astrojs/node 11.1.15 or
 // `deploy/` compresses a response, so these bytes are uncompressed; a reverse proxy in production
 // may compress the text (`10` "HTTPS/reverse proxy"). The first view is what loads before any
 // scrolling, lazy pictures Chromium fetches ahead of the screen included; the whole page is that

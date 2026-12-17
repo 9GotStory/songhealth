@@ -935,7 +935,7 @@ test("Noto Sans Thai comes from the site's own origin, in four weights, with fon
 	});
 	await page.goto("/");
 	// The faces of the family the page text is set in. Astro's Fonts API makes
-	// the family name unique, "Noto Sans Thai-<hash>" (astro 7.3.5
+	// the family name unique, "Noto Sans Thai-<hash>" (astro 7.4.14
 	// dist/assets/fonts/core/resolve-family.js, `uniqueName`), so a copy
 	// installed on the visitor's device can never stand in for the site's files.
 	const { family, faces } = await page.evaluate(async () => {

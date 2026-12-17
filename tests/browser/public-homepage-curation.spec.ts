@@ -103,6 +103,8 @@ const FEATURED_LABEL = "เรื่องเด่น";
 const CLOSED_AT = "2026-01-31T10:00:00.000Z";
 
 let admin: CmsActor;
+/** The site's origin, the one the runtime's EMDASH_SITE_URL gives. */
+let origin: string;
 /** The site title the settings name, the page's H1. */
 let siteTitle: string;
 
@@ -141,6 +143,7 @@ test.use({ viewport: DESKTOP_VIEWPORT });
 
 test.beforeAll(async () => {
 	admin = await devAdminActor();
+	origin = admin.baseUrl;
 	({ siteTitle } = await siteTitleParts(admin));
 });
 
@@ -1029,7 +1032,7 @@ test("at 1,024, 640 and 320 px the demo dataset's longest Service name and ค�
 	);
 });
 
-test("Quick Access shows up to 4 items in menu order, each to a page of the site or a published entry, as a label and an arrow", async ({
+test("Quick Access shows up to 4 items in menu order, each to a page of the site or a published entry, by its path or the site's full address, as a label and an arrow", async ({
 	page,
 }) => {
 	const document = await createSyntheticDocument(admin, "quick-access");
@@ -1048,7 +1051,8 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 				{ label: "ระบบภายนอก", url: "https://example.org/eservice" },
 				{ label: "หน้าที่ไม่มีอยู่", url: "/songhealth-unknown-quick-access" },
 				{ label: "ข่าวสุขภาพ", url: "/news/health" },
-				{ label: "ข้อมูลสุขภาพ", url: "/health" },
+				// The site's own full address is a page of the site (#610).
+				{ label: "ข้อมูลสุขภาพ", url: `${origin}/health` },
 				{ label: "ติดต่อเรา", url: "/contact" },
 			],
 		},
@@ -1060,7 +1064,7 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 				["เอกสารเผยแพร่", "/documents"],
 				[document.title, `/documents/${document.slug}`],
 				["ข่าวสุขภาพ", "/news/health"],
-				["ข้อมูลสุขภาพ", "/health"],
+				["ข้อมูลสุขภาพ", `${origin}/health`],
 			];
 			await expect(links).toHaveCount(expected.length);
 			for (const [index, [name, href]] of expected.entries()) {

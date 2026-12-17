@@ -4,8 +4,8 @@
 // kept in a template, which shows nothing, until a picture is opened (docs/design/DESIGN.md §5).
 // An Activity's photos and a Post page's picture each render it beside the links they mark with
 // `lightboxData` (src/lib/media.ts), so a page with neither has none of it. Astro writes a
-// component's script once a page, however often the component renders (astro 7.3.5
-// dist/runtime/server/render/common.js `renderedScripts`).
+// component's script once a page, however often the component renders (astro 7.4.14's
+// @astrojs/runtime 0.1.4 dist/internal/server/render/common.js `renderedScripts`).
 import ChevronLeft from "@lucide/astro/icons/chevron-left";
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import LoaderCircle from "@lucide/astro/icons/loader-circle";

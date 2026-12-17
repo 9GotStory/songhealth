@@ -44,7 +44,7 @@ const result = Astro.getActionResult(actions.feedback);
 // `parseRequestBody`; dist/core/config/schemas/defaults.js), a body that is no form data
 // (UNSUPPORTED_MEDIA_TYPE: the caller of `parseRequestBody` and `getFormServerHandler`), and a
 // handler that throws, such as a sender that cannot be built (INTERNAL_SERVER_ERROR: `callSafely`)
-// (astro 7.3.5 dist/actions/runtime/server.js). This form, its details at most 3,000 characters,
+// (astro 7.4.14 dist/actions/runtime/server.js). This form, its details at most 3,000 characters,
 // sends none of the first two. Each is a send that did not happen, with no values to keep; its
 // code is logged, and nothing the post carried.
 if (result?.error) console.error(`feedback: the Action answered ${result.error.code}`);

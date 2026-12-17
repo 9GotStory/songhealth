@@ -13,7 +13,8 @@
 // "ความดันโลหิต" and "ตรวจคัดกรอง" over "คัดกรอง", and every occurrence is kept. Two listed words
 // side by side stay two runs, so a line can still break between them, as the header's
 // "สำนักงานสาธารณสุข" / "อำเภอสอง" does. A run holds the title's characters as they are: the page
-// escapes each run as it renders it (astro 7.3.5 dist/runtime/server/render/any.js renderChild).
+// escapes each run as it renders it (astro 7.4.14's @astrojs/runtime 0.1.4
+// dist/internal/server/render/any.js renderChild).
 //
 // A listed word has at most 15 characters, so a kept run fits the narrowest card column. The list
 // is curated: a compound it does not name can still break, and a word that a reported bad break

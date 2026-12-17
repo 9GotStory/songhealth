@@ -32,7 +32,7 @@ function isMediaFile(path: string): boolean {
 
 /**
  * Whether `href` names a media file on the runtime, absolute as the pages give it or relative, and
- * in the form the URL parser leaves as it is. EmDash reads such a file from storage; Astro 7.3.5's
+ * in the form the URL parser leaves as it is. EmDash reads such a file from storage; Astro 7.4.14's
  * stock endpoint, which EmDash hands every other href, fetches a relative href from the server on
  * the request's origin and with its headers (astro dist/assets/endpoint/generic.js; emdash 1.1.0
  * src/astro/image-endpoint.ts), so `/_image?href=/_emdash/api/setup/dev-bypass` would apply the
@@ -54,7 +54,7 @@ function isMediaFileHref(href: string): boolean {
 }
 
 /**
- * A percent-encoded ASCII character. Astro 7.3.5 decodes a path with `decodeURI`, again until it
+ * A percent-encoded ASCII character. Astro 7.4.14 decodes a path with `decodeURI`, again until it
  * stops changing, before it matches a route (astro dist/core/routing/match-request.js
  * `safeDecodePathname`, dist/core/util/pathname.js `validateAndDecodePathname`), so
  * `/_%65mdash/admin` reaches the Admin. A path with Thai characters encodes only bytes from 0x80.
@@ -74,7 +74,7 @@ function isPlainPath(path: string): boolean {
 
 /**
  * Whether `path`, in lower case, is one only the runtime's dev server answers and no public page
- * loads. Vite 8.3.3 serves any file under its root, `/src` in the runtime, by its path and by
+ * loads. Vite 8.4.4 serves any file under its root, `/src` in the runtime, by its path and by
  * `/@fs/` and `/@id/` (vite dist/node/chunks/node.js `serveStaticMiddleware`,
  * `serveRawFsMiddleware`, `VALID_ID_PREFIX`), and the runtime keeps the media store at `/src/media`
  * (deploy/dev-quadlet/songhealth-dev-app.container), so it would serve stored files outside

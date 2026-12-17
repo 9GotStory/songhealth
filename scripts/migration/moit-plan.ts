@@ -158,7 +158,7 @@ function identityOf(post: LegacyItem) {
 /**
  * A post's address as EmDash's redirects meet it. The middleware matches `url.pathname` exactly
  * (emdash 1.1.0 src/astro/middleware/redirect.ts), and Astro decodes a request's path and sets it
- * back on that URL (astro 7.3.5 dist/core/fetch/fetch-state.js, its constructor's setPathname),
+ * back on that URL (astro 7.4.14 dist/core/fetch/fetch-state.js, its constructor's setPathname),
  * which writes a non-ASCII character in upper-case hex however the request wrote it. The export
  * writes a Thai slug in lower-case hex: stored so, its redirect would never match.
  */
