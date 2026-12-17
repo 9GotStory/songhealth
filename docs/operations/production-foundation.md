@@ -41,9 +41,10 @@ integrity check passed, and the Product Owner accepted it with its one deviation
 
 In scope here: installation, one-time provisioning, startup, start/stop/restart/recreation,
 the Recovery Set's backup and restore (§7.6), cutting a Release (§7.7, Feature 016), the nightly
-Recovery Set (§7.9, Feature 016), Songhealth's watch (§7.11, Feature 016), readiness
-interpretation, the private database boundary, and the external HTTPS/reverse-proxy boundary of the
-Feature 001 production baseline.
+Recovery Set (§7.9, Feature 016), Songhealth's watch (§7.11, Feature 016), an update and its
+rollback (§7.12, Feature 016), the unit that an update, a rollback and a restore run in (§7.13),
+readiness interpretation, the private database boundary, and the external HTTPS/reverse-proxy
+boundary of the Feature 001 production baseline.
 
 Out of scope of Feature 001's baseline: selecting a reverse-proxy or monitoring product (Feature 001 explicitly
 excludes both; §10 states the required boundary only), scheduled backups and keeping several
@@ -1024,10 +1025,15 @@ The database's name and its administrator's come from the database container's o
 `PGUSER=` line of `songhealth-app.env`, read by `grep` so that the command never holds
 `PGPASSWORD`. No credential is asked for, printed or stored.
 
+The restore, as the unit §7.13 describes, which a closed terminal does not end:
+
 ```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd <that checkout, such as ~/songhealth-checkout (§7.9)>
 systemctl --user stop songhealth-app.service
-node scripts/recovery-set.ts restore production "$SET"    # asks for "yes" twice
-systemctl --user start songhealth-app.service
+systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
+  ~/.local/bin/node scripts/recovery-set.ts restore production "$SET"   # asks for "yes" twice
+systemctl --user start songhealth-app.service   # only once the restore has passed
 ```
 
 The restore admits the whole set before it changes anything: its three files and no other, the
@@ -1046,10 +1052,11 @@ passes. The exit status holds when the command's own output is lost (a full disk
 before the reset that stops the restore with 1 and nothing changed, and after it the restore runs to
 its end and exits 0 when it and its integrity check passed, 3 when it failed. `backup` and `check`
 run to their end too, and exit 0 for a complete set or a runtime that matches, 1 otherwise (#566).
-A terminal session that closes is another case: its hang-up ends the command at once, and a restore
-whose reset had begun leaves the runtime partial. The restore works the same on a database that
-Quadlet has just created and §5 has just provisioned, with the marker in place, which is how T028
-drills a recreated runtime.
+A terminal session that closes is another case. A restore run as above, in its unit, goes on to its
+end, and §7.13 says how to read its result. Run outside the unit, the hang-up ends the command at
+once, and a restore whose reset had begun leaves the runtime partial. The restore works the same on
+a database that Quadlet has just created and §5 has just provisioned, with the marker in place,
+which is how T028 drills a recreated runtime.
 
 When a tool the command runs fails, such as `pg_dump`, `pg_restore`, `psql`, `tar` or `podman`, it
 prints the tool, how it ended and a file's path, and none of the tool's text (no path when the tool
@@ -1619,12 +1626,16 @@ step noting its UTC time (`date -u +%FT%TZ`):
    systemctl --user stop songhealth-app.service songhealth-db.service
    systemctl --user start songhealth-db.service
    ```
-8. **The restore** of the set brought back, which asks for "yes" twice (§7.6); its last line is
+8. **The restore** of the set brought back, which asks for "yes" twice (§7.6), run in the unit that
+   a closed terminal does not end (§7.13); it prints
    `PASS: restored the production runtime from <folder>, and the integrity check passed: …`, and a
    difference would name its table or file:
 
    ```bash
-   node scripts/recovery-set.ts restore production ~/recovery-fetched/<set>
+   export XDG_RUNTIME_DIR=/run/user/$(id -u)
+   cd ~/songhealth-checkout
+   systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
+     ~/.local/bin/node scripts/recovery-set.ts restore production ~/recovery-fetched/<set>
    ```
 9. **The application started and ready.** `systemctl --user start songhealth-app.service`
    returns once the application is healthy (§6.2); the time of the readiness answer below is
@@ -1958,17 +1969,19 @@ and `watch-journal`). Announce the window first.
    check ("After the update" below), which must print `OK`.
 
 **The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
-`~/.local/bin/node`, §4.7 step 2):
+`~/.local/bin/node`, §4.7 step 2), in the unit that a closed terminal does not end (§7.13):
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 cd ~/songhealth-deployment
-~/.local/bin/node scripts/deployment.ts update ~/releases/<version>
+systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
+  ~/.local/bin/node scripts/deployment.ts update ~/releases/<version>
 ```
 
-On the rehearsal machine, put `NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` before
-`~/.local/bin/node`. The request through the proxy then trusts the Internal Test CA, as the
-watch's does there (§7.11).
+On the rehearsal machine, put
+`--setenv=NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` before `~/.local/bin/node`:
+the unit takes no variable from the shell (§7.13). The request through the proxy then trusts the
+Internal Test CA, as the watch's does there (§7.11).
 
 **Before it asks**, it refuses, with exit 1 and nothing changed:
 - a record that fails its own checks (`release.ts`'s), or one that names no
@@ -2084,6 +2097,7 @@ A rollback with data whose output is lost after the `yes`, and before the restor
 3 and its record says `failed`, the application stopped: the restore refuses by itself (§7.6). That
 restore is the previous Release's, and 1.1.0's and earlier ones' do not yet: there a lost output
 ends the restore with 1 even when it had finished, and the rollback ends with 3 all the same (#568).
+After a closed terminal session, §7.13 says how to read the result.
 
 **After the update**, once it ends `done`, the account runs the Feedback form's sign-in check
 (Product Owner, #540 comment 7684434676): Feature 018 runs from 1.1.0 on, and its first two real
@@ -2116,14 +2130,18 @@ workstation without the container; the one for a missing value ran only outside 
 - the set taken before the update;
 - the migrations the update's start applied.
 
-**The rollback**, as the account, from the same checkout, with `NODE_EXTRA_CA_CERTS` before
-`~/.local/bin/node` on the rehearsal machine as above:
+**The rollback**, as the account, from the same checkout, in the same unit (§7.13), with the
+`--setenv=` before `~/.local/bin/node` on the rehearsal machine as above:
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 cd ~/songhealth-deployment
-~/.local/bin/node scripts/deployment.ts rollback             # the previous image alone
-~/.local/bin/node scripts/deployment.ts rollback --restore   # and the update's set restored
+# the previous image alone
+systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
+  ~/.local/bin/node scripts/deployment.ts rollback
+# or: the previous image, and the update's set restored
+systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
+  ~/.local/bin/node scripts/deployment.ts rollback --restore
 ```
 
 - **The image alone** when the update's start applied no migration. The data stays as it is, with
@@ -2169,7 +2187,8 @@ Its steps are approve, stop, checkout (back to the commit the update moved it fr
 start, ready and site. With data, the restore comes between the install and the start:
 `recovery-set.ts restore production ~/recovery-sets/<set>` (§7.6), run from that checkout. It
 admits the set only while the installed unit pins the image the set was taken with. It asks its own
-two `yes`, and it ends with the integrity check.
+two `yes`, and it ends with the integrity check. It runs inside the rollback's unit and needs none
+of its own.
 
 The rollback records its start as `started` once the `yes` is typed, before anything changes. One that ends well makes the previous Release
 current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
@@ -2217,6 +2236,120 @@ Release is first deployed there by this section. Then the harness runs there on 
 state (§7.8) and passes. Only then is the Release deployed on the Production host. A run there is
 a rehearsal, and writes no T022 evidence. The rehearsal machine is kept after Feature 016, shut
 down when not in use (Product Owner, #464 comment 7264314652).
+
+### 7.13 The unit an update, a rollback and a restore run in
+
+A terminal session that closes (a dropped SSH connection, a closed window) ends the command it runs
+at once, with the tools that command started. An update or a rollback ended so after its stop, or a
+restore after its reset, leaves the runtime partial. So the Operator runs each of them on the
+Production host as a transient user unit, which belongs to the account's user manager and not to the
+terminal (Product Owner, #569, "Agent Brief", decision 1). §7.6, §7.10 step 8, §7.12 and
+`wordpress-cutover.md` "Rollback" give their commands in this form:
+
+```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+cd <the checkout the command runs from>
+systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
+  ~/.local/bin/node scripts/<the command and its arguments>
+```
+
+- `--pipe` gives the unit the terminal's input and output: each `yes` is typed as before, and the
+  command's lines appear as before.
+- `--wait` keeps the prompt until the command ends, then prints how it ended. The command's exit
+  status is `systemd-run`'s own (`echo $?`).
+- `--same-dir` starts it in the folder the `cd` chose. Of the shell's variables the unit has none:
+  one that the command needs is given as `--setenv=<name>=<value>` before `~/.local/bin/node`.
+- `--unit=` is one name for all three, so a second run is refused while one still runs:
+  `Failed to start transient service unit: Unit songhealth-operator-run.service was already loaded or has a fragment file.`
+  With `--collect` a run that failed frees the name for the next.
+
+**Ctrl-C does not stop the run.** It ends `systemd-run` alone: the prompt comes back, and the
+command goes on and still writes to the terminal. To stop the command itself:
+
+```bash
+systemctl --user stop songhealth-operator-run.service
+```
+
+To refuse at a question, type `no`. After Ctrl-C there, the command still waits, and it and the
+shell each take some of what is typed next: stop the unit from another connection.
+
+Before a command's first `yes`, stopping the unit changes nothing. After an update's or a rollback's
+stop, or after a restore's reset, it leaves the runtime partial, as a closed terminal does outside
+the unit: roll back (§7.12), or run the restore again. A stopped run is not a finished one, though
+`systemd-run`, where it still waits, prints `Finished with result: success` for it and exits 0.
+
+**After a lost connection**, connect again as the account, start nothing, and go in this order:
+
+1. **Does it still run?**
+
+   ```bash
+   export XDG_RUNTIME_DIR=/run/user/$(id -u)
+   systemctl --user is-active songhealth-operator-run.service
+   systemctl --user status songhealth-operator-run.service --no-pager -n0
+   ```
+
+   `active`: it runs; wait, and ask again until it says `inactive`. A connection lost at a question
+   ends the command there, as an answer that is not `yes`. While the host has not noticed the loss,
+   though, the command still waits for that answer, and nobody can give it: `status` then lists Node
+   alone, with no tool such as `podman` beside it, and the same a minute later. Stop the unit, as
+   above.
+2. **How did it end?**
+
+   ```bash
+   journalctl --user -u songhealth-operator-run.service -t systemd -n 10 --no-pager
+   ```
+
+   Read the lines after the last `Started`, which names the command. `status=<n>` is the command's
+   exit status, as §7.6 or §7.12 gives it (systemd adds a name of its own to the number, such as
+   `3/NOTIMPLEMENTED`). `Stopped` means that the unit was stopped. An exit status of 0 leaves no
+   line that says so. The command's own lines went to the lost terminal and are not in the journal.
+   Without `-t systemd`, Podman's events fill the answer.
+3. **What to do**, by what the runtime shows and not by the journal alone:
+   - **A restore:** the application stays stopped until the integrity check, run from the same
+     checkout, has passed. The new shell has no `$SET`; the `Started` line names the set's folder:
+
+     ```bash
+     ~/.local/bin/node scripts/recovery-set.ts check production <the set's folder>
+     ```
+
+     `PASS`: the restore is complete; `systemctl --user start songhealth-app.service`. Anything
+     else: keep the application stopped and run the restore again, which replaces the same data from
+     the same set.
+   - **An update or a rollback:** read the record, `cat ~/.local/state/songhealth/deployment.json`
+     (§7.12 "Its record"). When its `action` and `time` (UTC, the run's start) are this run's,
+     `done` means that it ended well (after an update's exit status 4, with an older image to
+     remove). `failed`, or `started` once the unit is `inactive`, means a rollback, which after a
+     failed one is tried again. When they are an earlier run's, this one ended before it changed
+     anything that runs, and it can be run again.
+   - **A rollback with data** whose connection was lost before its restore's two questions ends with
+     3 and `failed`, the application stopped: run `rollback --restore` again.
+
+**A Release up to 1.1.0.** Its commands do not yet hold their exit status when their output is lost
+(#566, #568), and a closed terminal loses it. In the unit they go on, but end with 1. A restore that
+finished is told by its `check` alone, as above. An update or a rollback leaves its record `started`
+although the application runs, and an update leaves the older images: the next update refuses until
+a rollback has ended well.
+
+**Seen on the rehearsal machine** (#569, 2026-12-17; Ubuntu 26.04.1 LTS, systemd 259, Podman 5.7.0,
+Node 26.13.0, 1.1.0 installed, the commands of `b95d9b5` from a checkout of their own): §7.6's
+restore of a fresh set (82 tables, 246 media files, about 1 GB), typed into an SSH session with both
+`yes`. The SSH client was killed as the restore said that it was resetting the schema. The unit was
+`active` over a new connection, a second run was refused, and the restore ended about 9 s after the
+cut. The steps above then showed `inactive`, no failure in the journal, and a `check` that passed
+with the application still stopped; started, it reported ready. The three exit statuses 0, 1 and 3,
+a stopped unit and `--setenv=` were read there with a command that did nothing else.
+
+**Seen on the workstation alone** (systemd 262, the real commands with stand-ins for `podman` and
+`systemctl`, on a pseudo-terminal): the terminal closed at an update's question, set, stop and
+start, at a rollback's stop, with data and without, and at a restore's question and after its reset;
+Ctrl-C during an update and a restore, and at an update's question; the unit stopped during an
+update's start, a rollback's stop and a restore after its reset. 1.1.0's commands ran there with the
+terminal closed at an update's set, stop and start, a rollback's stop and a restore's question and
+after its reset.
+
+**Untried:** an update or a rollback in the unit on a host; a connection that goes silent without
+closing; a unit stopped on a host while a tool works inside the database's container, which may go
+on there for a while.
 
 ## 8. Readiness interpretation
 
@@ -2506,9 +2639,10 @@ Version-sensitive facts in this document were verified against current upstream 
 - **systemd** (project documentation and source, via Context7): per-user manager lifetime —
   `user@.service` runs while a login session is open and terminates after the last logout
   unless lingering is enabled, in which case it starts at boot and survives logout
-  (`systemd-run(1)`, logind); `ExecCondition` exit status 1–254 producing skip semantics —
-  skipped, not failed, not restarted (`systemd.service(5)`; `src/core/service.c`
-  `SERVICE_SKIP_CONDITION`); `EnvironmentFile` parsing — comments only as full lines starting
+  (`systemd-run(1)`, logind); `systemd-run`'s `--pipe`, `--wait`, `--collect` and `--same-dir`
+  (`systemd-run(1)` of systemd 262, #569, the basis of §7.13); `ExecCondition` exit status 1–254
+  producing skip semantics — skipped, not failed, not restarted (`systemd.service(5)`;
+  `src/core/service.c` `SERVICE_SKIP_CONDITION`); `EnvironmentFile` parsing — comments only as full lines starting
   with `#`/`;`, no inline comments; unquoted values run to end of line with surrounding
   whitespace trimmed and **every backslash escaping (and being consumed by) the following
   character**; double quotes preserve whitespace and escape only `\`, `"`, `` ` ``, `$`; single
