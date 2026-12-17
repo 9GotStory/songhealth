@@ -556,7 +556,7 @@ const S3_STATE =
  * (an S4 line or its PASS) without S3's line, leaves the count unknown, which refuses the
  * image-only rollback too (Product Owner, #463 comment 7253262881). Whether the gate passed is not
  * known either when the journal could not be read (#586), and one without a line was not: a start
- * leaves the user manager's own at least (Product Owner, #586 comment 7790951100).
+ * leaves the user manager's own at least (systemd 262; Product Owner, #586 comment 7790951100).
  */
 export function gateOutcome(lines: readonly string[] | { error: string }): {
 	passed: Answer;

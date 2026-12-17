@@ -250,6 +250,8 @@ const OBJECT_QUESTION = ["cat-file", "--batch-check"] as const;
  * `missing` is a no only once git could read its packs: of an object in a pack it cannot read it
  * prints `missing` too, with exit 0. It names a damaged pack or a closed folder of packs on its
  * standard error, and a closed pack or index not at all (git 2.56.1, measured in #586's review).
+ * Left unseen: a pack whose index is gone, or the reverse, and a closed pack of another repository
+ * this one borrows objects from (`git clone --shared`).
  */
 export function holdsObject(
 	name: string,
