@@ -152,7 +152,7 @@ integrated CMS/Admin, backed by PostgreSQL 18.6.
   officer's mailbox; the website keeps no copy (ADR 0010). The page shows a Reference number with
   a button to copy it. A honeypot, an hourly cap and an Origin check guard it, and a failed send
   raises the Operator's alert. `/complaint-compliment` leads to it (spec #512, tickets #513–#516).
-  Release 1.1.0 serves it on the Production host since 2026-12-13
+  The Production host serves it since 2026-12-13, from Release 1.1.0 on
   ([production-foundation.md](docs/operations/production-foundation.md) §7.12). The Product
   Owner accepted it on 2026-12-14 (#512 comment 7684076345), and it was merged into `main`.
 
