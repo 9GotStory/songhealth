@@ -312,6 +312,38 @@ describe("the site file the check reads", () => {
 		assert.match(site, /handle_errors 413 \{[^}]*"code":"REQUEST_BODY_TOO_LARGE"/);
 	});
 
+	it("refuses an address whose plain characters are encoded twice, and no other (#607)", () => {
+		for (const [id, path] of [
+			["E1", "/_%2569mage"],
+			["E2", "/_emdash/api/%2561uth/invite/complete"],
+		])
+			assert.deepEqual(
+				[byId(plan(OPTIONS), id).path, byId(plan(OPTIONS), id).expect],
+				[path, { kind: "status", status: 400 }],
+			);
+		const source = /@twice path_regexp (\S+)\n/.exec(site)?.[1];
+		assert.ok(source !== undefined && source.startsWith("(?i)"), "no @twice rule");
+		// Caddy matches the path it has decoded once.
+		const refused = (path: string) =>
+			new RegExp(source.slice(4), "i").test(decodeURIComponent(path));
+		for (let code = 0x20; code < 0x7f; code++) {
+			const plain = /[A-Za-z0-9._~-]/.test(String.fromCharCode(code));
+			const hex = code.toString(16);
+			if (plain)
+				assert.equal(refused(`/a%25${hex}b`) && refused(`/a%25${hex.toUpperCase()}b`), true, hex);
+		}
+		assert.equal(refused("/_%252569mage"), true);
+		for (const path of [
+			"/_%69mage",
+			"/news/ข่าว",
+			encodeURI("/news/ข่าว"),
+			encodeURI(encodeURI("/ข่าว")),
+		])
+			assert.equal(refused(path), false, path);
+		assert.ok(site.indexOf("import songhealth_private") < site.indexOf("respond @twice"));
+		assert.ok(site.indexOf("respond @twice") < site.indexOf("redir @image_original"));
+	});
+
 	it("holds every open EmDash address that takes a body to the smaller limit, the sign-in's and the upload's apart (#607)", () => {
 		const paths = /@open path (.+)\n/.exec(site)?.[1].split(" ") ?? [];
 		const open = (path: string) =>

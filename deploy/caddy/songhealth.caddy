@@ -26,6 +26,13 @@ songhealth.moph.go.th {
 	# anything else answers.
 	route {
 		import songhealth_private
+		# Caddy decodes an address once, where Astro decodes it until nothing changes (Astro 7.3.5
+		# astro/dist/core/util/pathname.js), so `/_%2569mage` passed the rules below and reached
+		# /_image (#607). An address that still holds an encoded letter, digit, `-`, `.`, `_`, `~` or
+		# `%` after one decoding is refused: no client encodes those twice. A Thai address encoded
+		# twice holds none of them, and goes on as before.
+		@twice path_regexp (?i)%(25|2[de]|3[0-9]|[46][1-9a-f]|[57][0-9a]|5f|7e)
+		respond @twice "Songhealth: an address encoded twice is refused at the proxy (#607)." 400
 		# 51 MiB: the Admin's largest upload, 50 MiB (EmDash 1.1.0's default `maxUploadSize`,
 		# src/api/schemas/media.ts `DEFAULT_MAX_UPLOAD_SIZE`, which astro.config.mjs keeps), with
 		# 1 MiB for a multipart form's framing. A larger body is refused before it reaches the

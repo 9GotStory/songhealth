@@ -11,6 +11,8 @@
 //   file so no rendition is made (R*; Product Owner, #458 comment 7209607314);
 // - the request body's limit (B1, B2), and the smaller one at an address open without sign-in
 //   (B3, B4; #607);
+// - that an address encoded twice is refused, which Astro would decode past both rules (E1, E2;
+//   #607);
 // - that the homepage and the Admin's sign-in page answer (S1, S2), and the private-network
 //   restriction from both sides (S1 from inside, P1 the same request from outside), with the
 //   redirect and the body limit closed from outside too (P2, P3), and the first Administrator's
@@ -443,6 +445,14 @@ export function plan(options: Options): Check[] {
 			...site,
 			expect: { kind: "bodyRefused" },
 		})),
+		get("E1", "/_image encoded twice", "/_%2569mage", {
+			kind: "status",
+			status: 400,
+		}),
+		get("E2", "an open address encoded twice", "/_emdash/api/%2561uth/invite/complete", {
+			kind: "status",
+			status: 400,
+		}),
 		get("D1", "the development sign-in bypass", "/_emdash/api/auth/dev-bypass", {
 			kind: "status",
 			status: 403,

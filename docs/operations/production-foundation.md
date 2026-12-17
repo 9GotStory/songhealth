@@ -2641,6 +2641,10 @@ closes #218's two findings (#458; rehearsal evidence on #218, and the Production
   consent page. They parse a body before they check who sent it, and one of 10 MiB could take all
   the application's memory (GHSA-mrhx-c7xc-m3w5, which neither zod 4.6.7 nor EmDash 1.8.0 closes;
   #607). The refusal is the same 413, and names 64 KiB.
+- **An address encoded twice.** Refused with 400 where a letter, a digit or one of `-._~%` is
+  encoded twice, such as `/_%2569mage`. Caddy decodes an address once and Astro until nothing
+  changes, so such an address passed the proxy's rules and then reached `/_image` (#607). A Thai
+  address encoded twice still opens its page.
 - **The order.** The private-network snippet runs first, so a source outside the allowed network
   gets no answer of any kind, a redirect or a 413 included.
 - **The notice.** While the application is stopped for the night's Recovery Set (§7.9),
