@@ -194,7 +194,8 @@ and their workflow:
 - **Commit checks:** `git config core.hooksPath .githooks`, once per clone, makes every commit
   pass `.githooks/pre-commit` (the pinned Node, formatting, Knip, typecheck, the
   invisible-character scan, and ShellCheck when a shell script is staged) and
-  `.githooks/commit-msg` (a `type(scope): ` subject). `scripts/check-node.sh` also stops
+  `.githooks/commit-msg` (a `type(scope): ` subject). Both also keep
+  [private names](#private-names) out. `scripts/check-node.sh` also stops
   `scripts/dev-runtime-env.sh`, and with it every runtime test, on another Node.
 - **Workspace and runtime:** source development happens in `/home/thanakorn/dev/songhealth`
   (user `thanakorn`, UID 1000). The single development runtime is the one below
@@ -209,6 +210,40 @@ and their workflow:
 - **Production:** rootless Podman + systemd Quadlet
   ([docs/operations/production-foundation.md](docs/operations/production-foundation.md)). Feature
   001's runtime gates T022 (#467) and T028 (#469) ran on the Production host.
+
+### Private names
+
+What goes into the repository, its issues and its pull requests holds no private name: the
+production host's address and names, its account names, the off-site store's provider, or another
+system's configuration names (`docs/agents/issue-tracker.md` "Write as if anyone could read it").
+`scripts/leak-check.ts` checks that with Gitleaks (8.30.1 on the workstation) and the **private
+rules**, `~/.config/songhealth/private-rules.toml` (#527).
+
+The Product Owner keeps that file, and it stays outside the repository with mode 0600. It holds one
+rule for each name, in this form, where `(?i)` ignores case:
+
+```toml
+[[rules]]
+id = "1"
+regex = '''(?i)<the name, with a backslash before each . in it>'''
+```
+
+Each rule has an `id` of its own. The command refuses a file that gives two rules one id, or that
+holds no rule, since Gitleaks would pass over them without a word.
+
+```bash
+node scripts/leak-check.ts <file>...   # a comment's or a pull request's body, before it is posted
+node scripts/leak-check.ts --tree      # every tracked file's name and text, such as after a new rule
+node scripts/leak-check.ts --staged    # the staged changes: .githooks/pre-commit runs this
+```
+
+- **What it prints:** the file and the line of each finding, never the name. A file whose own name
+  holds one is given by its line in `git ls-files`.
+- **The Legacy site's export:** the first two also run `scripts/migration.ts leak-check` on the
+  newest export, while the repository holds it.
+- **Without the rule file,** as in CI, it passes and says that it read no private rules.
+- **What it cannot see:** a staged line git takes for binary, which `--tree` reads, and a picture's
+  contents.
 
 ### Prototype workspace
 
@@ -248,7 +283,7 @@ prototype follows that ticket's scope.
 A prototype is published on a `prototype/<name>` branch outside `main`: its builders under
 `docs/prototypes/<name>/` and its record, `docs/prototypes/<name>.md`, in an ordinary commit that
 passes the pre-commit hook once the branch adds `docs/prototypes/**` to `knip.jsonc`'s `ignore`.
-Only what `scripts/migration.ts leak-check` passes goes there, as if anyone could read it
+Only what `scripts/leak-check.ts` passes goes there, as if anyone could read it
 (`docs/agents/issue-tracker.md` "Conventions"). Build
 a prototype on the demo dataset's content, or run the check on its data the day it is built: a
 prototype built on Legacy site content publishes its builders and record alone, and its spec says

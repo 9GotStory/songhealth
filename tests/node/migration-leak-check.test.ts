@@ -2,11 +2,12 @@
 // content in the repository; seam A). Every export here is synthetic.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { addedLinesOf, leaksIn } from "../../scripts/migration/leak-check.ts";
 import type { LegacyItem, LegacySite } from "../../scripts/migration/legacy-site.ts";
@@ -439,5 +440,74 @@ describe("the leak-check command", () => {
 				assert.equal(status, 2, args.join(" "));
 				assert.match(stderr, /usage/);
 			}
+		}));
+});
+
+describe("the check before a comment, scripts/leak-check.ts", () => {
+	const COMMAND = fileURLToPath(new URL("../../scripts/leak-check.ts", import.meta.url));
+	const OLDER = "aB7cD-1600000000.pdf";
+
+	/** Runs `use` in a new home folder that holds no private rules, then removes it. */
+	async function inHome(
+		use: (home: string, run: (...args: string[]) => SpawnSyncReturns<string>) => Promise<void>,
+	) {
+		const home = await mkdtemp(join(tmpdir(), "songhealth-leak-check-test-"));
+		const env = { ...process.env, HOME: home };
+		try {
+			await use(home, (...args) =>
+				spawnSync(process.execPath, [COMMAND, ...args], { cwd: home, encoding: "utf8", env }),
+			);
+		} finally {
+			await rm(home, { recursive: true });
+		}
+	}
+
+	/** Writes two exports into the home folder, the newer one naming NAME and the older OLDER. */
+	async function writeExports(home: string) {
+		const folder = join(home, ".local/state/songhealth-migration");
+		await mkdir(folder, { recursive: true });
+		for (const [date, name] of [
+			["2026-01-02", NAME],
+			["2026-01-01", OLDER],
+		]) {
+			const document = wxrDocument([attachment(11, `wp-content/uploads/2025/03/${name}`)]);
+			await writeFile(join(folder, `WordPress.${date}.xml`), document);
+		}
+	}
+
+	it("passes without an export, and says that it read none", () =>
+		inHome(async (home, run) => {
+			await writeFile(join(home, "note.md"), `It quotes ${NAME}.\n`);
+			const { status, stderr } = run("note.md");
+			assert.equal(status, 0, stderr);
+			assert.match(stderr, /no Legacy site export read/);
+		}));
+
+	it("reads a file against the newest export, without printing its string", () =>
+		inHome(async (home, run) => {
+			await writeExports(home);
+			await writeFile(join(home, "note.md"), `It quotes ${OLDER}.\n`);
+			assert.equal(run("note.md").status, 0);
+			await writeFile(join(home, "note.md"), `It quotes ${NAME}.\n`);
+			const { status, stdout, stderr } = run("note.md");
+			assert.equal(status, 1);
+			assert.match(stderr, /note\.md: the file name of attachment 11/);
+			assert.match(stderr, /no private rules read/);
+			assert.equal(`${stdout}${stderr}`.includes(NAME), false);
+		}));
+
+	it("reads the tracked files against it with --tree, and no export with --staged", () =>
+		inHome(async (home, run) => {
+			await writeExports(home);
+			await writeFile(join(home, "note.md"), `It quotes ${NAME}.\n`);
+			for (const args of [
+				["init", "--quiet"],
+				["add", "note.md"],
+			])
+				assert.equal(spawnSync("git", args, { cwd: home }).status, 0);
+			const { status, stderr } = run("--tree");
+			assert.equal(status, 1);
+			assert.match(stderr, /note\.md: the file name of attachment 11/);
+			assert.equal(run("--staged").status, 0);
 		}));
 });

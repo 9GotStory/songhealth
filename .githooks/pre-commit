@@ -11,7 +11,8 @@
 # by the hash `git stash list --format='%H %gs'` gives and drop it by that name. Every worktree of
 # the clone shares one stash, so a bare pop can take another session's (#436 retro). Where the
 # Legacy site's export exists, the leak check (#179 retro) reads the staged changes too, and every
-# tracked file's name and text (#289); CI holds no export. Enable once per clone:
+# tracked file's name and text (#289); CI holds no export. The staged changes are checked against
+# the private rules too (#527). Enable once per clone:
 #   git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -49,6 +50,12 @@ check node --test tests/node/invisible-characters.test.ts \
   tests/node/public-homepage-menus.test.ts tests/node/design-history.test.ts \
   tests/node/design-utilities.test.ts tests/node/public-media.test.ts \
   tests/node/public-width-variants.test.ts
+# The rule file stays outside the repository (README "Private names"). The command says on its
+# standard error what it found, or that it read no private rules.
+if ! node scripts/leak-check.ts --staged >/dev/null; then
+  printf 'pre-commit: scripts/leak-check.ts --staged failed\n' >&2
+  exit 1
+fi
 # The export stays outside the repository (ADR 0008), so CI has none, and the script leaves with
 # WordPress. The newest export's dated name sorts last. The whole tree is read, not only what the
 # commit adds: a file written before the newest export arrived may hold one of its texts (#289).
