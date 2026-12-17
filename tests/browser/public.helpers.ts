@@ -341,20 +341,28 @@ export async function expectAccessibleAtEachWidth(page: Page, label: string): Pr
 }
 
 /**
+ * The timeout of a test that reads axe and the keyboard's focus on some ten pages or states, twice
+ * Playwright's 30 s: 13 list pages passed 30 s while other work held the host, and no page was at
+ * fault (#600 retro).
+ */
+export const ACCESSIBILITY_WALK_TIMEOUT_MS = 60_000;
+
+/**
  * Declare the accessibility and reflow tests of a template's pages: at each of `VIEWPORTS`, every
  * path `paths` gives answers 200, axe reports no WCAG 2.2 AA violation on it, no icon on it is
  * exposed to assistive technology, and focus stays visible; at 320 px none scrolls sideways and
  * no text on it is cut off (`expectNoTextCutOff`).
  * `pages` names them in the test titles, such as "the News pages". `paths` is called when the
- * tests run, after the suite's fixtures exist. Each width's paths share one test and its 30 s
- * timeout, which held 13 list pages at the desktop width but not 30 (#67), so split a longer list
- * into several calls.
+ * tests run, after the suite's fixtures exist. Each width's paths share one test and its timeout,
+ * `ACCESSIBILITY_WALK_TIMEOUT_MS`, which 13 list pages fill to about a third at the host's usual
+ * load: split a much longer list into several calls.
  */
 export function testAccessibilityAndReflow(pages: string, paths: () => readonly string[]): void {
 	for (const [width, viewport] of Object.entries(VIEWPORTS)) {
 		test(`axe reports no WCAG 2.2 AA violation and focus stays visible on ${pages} at the ${width} width`, async ({
 			page,
 		}) => {
+			test.setTimeout(ACCESSIBILITY_WALK_TIMEOUT_MS);
 			await page.setViewportSize(viewport);
 			for (const path of paths()) {
 				const response = await page.goto(path);

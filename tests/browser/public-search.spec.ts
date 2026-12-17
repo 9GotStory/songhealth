@@ -60,6 +60,7 @@ import {
 	type DraftFixture,
 } from "./cms.helpers";
 import {
+	ACCESSIBILITY_WALK_TIMEOUT_MS,
 	boxOf,
 	cardList,
 	deepField,
@@ -1869,6 +1870,7 @@ test.describe("accessibility and reflow", () => {
 		test(`axe reports no WCAG 2.2 AA violation and focus stays visible on /search in each state at the ${width} width`, async ({
 			page,
 		}) => {
+			test.setTimeout(ACCESSIBILITY_WALK_TIMEOUT_MS);
 			await page.setViewportSize(viewport);
 			for (const { state, params } of states()) {
 				await search(page, params);

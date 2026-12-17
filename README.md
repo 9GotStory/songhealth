@@ -284,6 +284,8 @@ untracked file despite `node_modules/` in `.gitignore`, which makes source scans
 Success means an ignored dependency directory, followed by a passing build and typecheck. This
 follows CI's build-before-typecheck order (`.github/workflows/checks.yml`) to generate Astro types.
 Use `npm run format` to fix formatting: it includes the comment wrapper that Prettier alone omits.
+`scripts/local-checks.sh <out-dir>` then runs every check of CI's Linux job, each with its time and its
+output in a file.
 Record the prototype's question, verdict and source context with its ticket; publishing the
 prototype follows that ticket's scope.
 
@@ -338,8 +340,8 @@ scripts/dev-runtime-env.sh npm run test:browser -- tests/browser/<suite>.spec.ts
 # every suite that reads a Homepage section or opens the Homepage, before the review of a change
 # to the Homepage
 scripts/dev-runtime-env.sh npm run test:browser:homepage
-# the suites that name a page the change touches, or a page importing a changed component, with
-# the command that runs them (#339 retro)
+# the suites that name a page the change touches, or a page importing a changed component or
+# library module, with the command that runs them (#339 and #600 retros)
 node scripts/suites-for-change.ts <base>
 # the cases a change edits or reaches through a changed helper, as file:line, with the
 # `--repeat-each 3` command of the evidence round: before the full suite (#418 retro), or in its
