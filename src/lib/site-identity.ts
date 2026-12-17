@@ -57,6 +57,18 @@ export function configuredOrigin(): string | undefined {
 	return url.protocol === "http:" || url.protocol === "https:" ? url.origin : undefined;
 }
 
+/**
+ * This site's own origin, which tells a link on this site from one to another website: the
+ * configured EMDASH_SITE_URL, else the request's own (#610). The request's alone no longer does:
+ * astro 7.4.14 gives a request the address of `localhost` at the server's port unless its Host
+ * matches `security.allowedDomains` (dist/core/app/node.js createRequestFromNodeRequest, which
+ * @astrojs/node 11.1.15 dist/serve-app.js calls), and this site sets none, so the public name the
+ * proxy sends as the Host never reaches `Astro.url`.
+ */
+export function ownSiteOrigin(requestUrl: URL): string {
+	return configuredOrigin() ?? requestUrl.origin;
+}
+
 export async function getSiteIdentity(requestUrl: URL): Promise<SiteIdentity> {
 	const settings = await getSiteSettings();
 	const title = settings.title?.trim();

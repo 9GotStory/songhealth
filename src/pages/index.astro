@@ -141,7 +141,7 @@ import { readOfficeContact } from "../lib/office-contact";
 import { OFFICE_SUMMARY } from "../lib/office-summary";
 import { listHomepageLeadership } from "../lib/personnel";
 import { SERVICES_PATH, SERVICES_TITLE } from "../lib/service-catalog";
-import { getSiteIdentity } from "../lib/site-identity";
+import { getSiteIdentity, ownSiteOrigin } from "../lib/site-identity";
 import { offeredTerms } from "../lib/terms";
 
 /** One instant for the current Announcements, the status each states and the Featured item's. */
@@ -159,7 +159,7 @@ const [
 	{ contact },
 ] = await Promise.all([
 	getSiteIdentity(Astro.url),
-	readHomepageCuration(Astro.url.origin, now),
+	readHomepageCuration(ownSiteOrigin(Astro.url), now),
 	listHomepageLeadership(),
 	latestNews(6),
 	currentAnnouncements(5, now),
