@@ -288,6 +288,8 @@ The restore, from the set's directory on the host (`production-foundation.md` §
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 cd <the checkout at the deployed commit, such as ~/songhealth-checkout>
+STATE=<the folder that "Setup for the commands" names>
+SET=<the last one that ls -d "$STATE"/recovery-set-* lists>
 systemctl --user stop songhealth-app.service
 systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run \
   ~/.local/bin/node scripts/recovery-set.ts restore production "$SET"   # asks for "yes" twice
