@@ -1032,7 +1032,7 @@ test("at 1,024, 640 and 320 px the demo dataset's longest Service name and ค�
 	);
 });
 
-test("Quick Access shows up to 4 items in menu order, each to a page of the site or a published entry, by its path or the site's full address, as a label and an arrow", async ({
+test("Quick Access shows up to 4 items in menu order, each to a page of the site or a published entry, as a label and an arrow", async ({
 	page,
 }) => {
 	const document = await createSyntheticDocument(admin, "quick-access");
@@ -1051,8 +1051,7 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 				{ label: "ระบบภายนอก", url: "https://example.org/eservice" },
 				{ label: "หน้าที่ไม่มีอยู่", url: "/songhealth-unknown-quick-access" },
 				{ label: "ข่าวสุขภาพ", url: "/news/health" },
-				// The site's own full address is a page of the site (#610).
-				{ label: "ข้อมูลสุขภาพ", url: `${origin}/health` },
+				{ label: "ข้อมูลสุขภาพ", url: "/health" },
 				{ label: "ติดต่อเรา", url: "/contact" },
 			],
 		},
@@ -1064,7 +1063,7 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 				["เอกสารเผยแพร่", "/documents"],
 				[document.title, `/documents/${document.slug}`],
 				["ข่าวสุขภาพ", "/news/health"],
-				["ข้อมูลสุขภาพ", `${origin}/health`],
+				["ข้อมูลสุขภาพ", "/health"],
 			];
 			await expect(links).toHaveCount(expected.length);
 			for (const [index, [name, href]] of expected.entries()) {
@@ -1074,6 +1073,28 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 			for (const hidden of [withdrawn.title, "ระบบภายนอก", "หน้าที่ไม่มีอยู่", "ติดต่อเรา"]) {
 				await expect(quickAccess, hidden).not.toContainText(hidden);
 			}
+		},
+	);
+});
+
+test("a Quick Access item at the site's own full address is a page of the site", async ({
+	page,
+}) => {
+	// Without an entry, so the production image's read-only media takes it too (#610).
+	await withHomepageMenus(
+		admin,
+		{
+			quickAccess: [
+				{ label: "ข้อมูลสุขภาพ", url: `${origin}/health` },
+				{ label: "ติดต่อเรา", url: "/contact" },
+			],
+		},
+		async () => {
+			await page.goto("/");
+			const links = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("link");
+			await expect(links).toHaveCount(2);
+			await expect(links.nth(0)).toHaveAccessibleName("ข้อมูลสุขภาพ");
+			await expect(links.nth(0)).toHaveAttribute("href", `${origin}/health`);
 		},
 	);
 });

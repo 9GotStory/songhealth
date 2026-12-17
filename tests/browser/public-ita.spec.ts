@@ -208,8 +208,6 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 			fileBlock("1.2 นโยบายของผู้บริหาร", memo),
 			linkBlock("1.3 กฎหมายที่เกี่ยวข้องกับการดำเนินงาน", "https://stopcorruption.moph.go.th/"),
 			linkBlock("1.4 ช่องทางรับฟังความคิดเห็น", "mailto:saraban@example.go.th"),
-			// The site's own full address is a page of this site (#610).
-			linkBlock("1.5 ช่องทางการติดต่อ", `${origin}/contact`),
 			requirementBlock("2", "รายงานผลการดำเนินงานตามแผนปฏิบัติการประจำปี"),
 			requirementBlock("2.1", "รายงานครึ่งปีแรก"),
 			fileBlock("รายงานผลการดำเนินงานครึ่งปีแรก", report, {
@@ -229,7 +227,7 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText(moit.heading);
 	await expect(main.getByText(`ITA ปีงบประมาณ พ.ศ. ${FISCAL_YEAR}`)).toBeVisible();
 	await expect(main.getByText(summary)).toBeVisible();
-	await expect(main.getByText("หลักฐาน 7 รายการ ใน 2 ข้อ")).toContainText(
+	await expect(main.getByText("หลักฐาน 6 รายการ ใน 2 ข้อ")).toContainText(
 		`ปรับปรุงล่าสุด ${thaiDate(updatedOn)}`,
 	);
 	await expectBreadcrumb(
@@ -241,7 +239,7 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 	const entries = tableOfContents(page).getByRole("link");
 	await expect(entries).toHaveCount(2);
 	await expect(entries.nth(0)).toHaveAccessibleName(
-		/^1\s*ข้อมูลพื้นฐานที่เป็นปัจจุบัน\s*5 รายการ$/,
+		/^1\s*ข้อมูลพื้นฐานที่เป็นปัจจุบัน\s*4 รายการ$/,
 	);
 	await expect(entries.nth(1)).toHaveAccessibleName(
 		/^2\s*รายงานผลการดำเนินงานตามแผนปฏิบัติการประจำปี\s*2 รายการ$/,
@@ -252,13 +250,12 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 		"2. รายงานผลการดำเนินงานตามแผนปฏิบัติการประจำปี",
 	]);
 	const first = card(page, "1. ข้อมูลพื้นฐานที่เป็นปัจจุบัน");
-	await expect(first).toContainText("5 รายการ");
+	await expect(first).toContainText("4 รายการ");
 	await expect(first.getByRole("link")).toHaveText([
 		/1\.1 ข้อมูลผู้บริหาร แสดงรายนาม/,
 		/1\.2 นโยบายของผู้บริหาร/,
 		/1\.3 กฎหมายที่เกี่ยวข้องกับการดำเนินงาน/,
 		/1\.4 ช่องทางรับฟังความคิดเห็น/,
-		/1\.5 ช่องทางการติดต่อ/,
 	]);
 	// Each sub-Requirement's heading, then its own Evidence, in the order the card reads.
 	const second = card(page, "2. รายงานผลการดำเนินงานตามแผนปฏิบัติการประจำปี");
@@ -300,14 +297,6 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 	await expect(mail).not.toHaveAttribute("target");
 	await expect(mail).toContainText("saraban@example.go.th");
 
-	const ownAddress = first.getByRole("link", { name: /1\.5 ช่องทางการติดต่อ/ });
-	await expect(ownAddress).toHaveAttribute("href", `${origin}/contact`);
-	await expect(ownAddress, "the site's own full address opens in place").not.toHaveAttribute(
-		"target",
-	);
-	await expect(ownAddress).toContainText("หน้าเว็บของสำนักงาน");
-	await expect(ownAddress).not.toContainText("เว็บไซต์ภายนอก");
-
 	const firstHalf = second.getByRole("link", { name: /รายงานผลการดำเนินงานครึ่งปีแรก/ });
 	await expect(firstHalf).toContainText("รอบ 6 เดือน");
 	await expect(firstHalf, "the file's note").toContainText("ต.ค. 2569 – มี.ค. 2570");
@@ -319,6 +308,26 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 	expect(served.status(), "EmDash serves the file at that address").toBe(200);
 	expect(served.headers()["content-type"]).toBe("application/pdf");
 	expect(served.headers()["content-disposition"], "as a download").toMatch(/^attachment/);
+});
+
+test("a link block to the site's own full address leads to a page of this site and opens in place", async ({
+	page,
+}) => {
+	// Without a file, so the production image's read-only media takes it too (#610).
+	const moit = await createMoit("own-address", 3, [
+		requirementBlock("1", "ช่องทางการติดต่อ"),
+		linkBlock("1.1 ช่องทางการติดต่อสำนักงาน", `${origin}/contact`),
+	]);
+	await publish(moit);
+
+	await page.goto(`/ita/${moit.slug}`);
+	const ownAddress = card(page, "1. ช่องทางการติดต่อ").getByRole("link", {
+		name: /1\.1 ช่องทางการติดต่อสำนักงาน/,
+	});
+	await expect(ownAddress).toHaveAttribute("href", `${origin}/contact`);
+	await expect(ownAddress, "opens in place").not.toHaveAttribute("target");
+	await expect(ownAddress).toContainText("หน้าเว็บของสำนักงาน");
+	await expect(ownAddress).not.toContainText("เว็บไซต์ภายนอก");
 });
 
 /**
