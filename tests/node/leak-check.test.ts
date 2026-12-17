@@ -337,7 +337,7 @@ describe("the commit's message, .githooks/commit-msg", () => {
 				`docs(#1): a subject\n\nOn ${WRITTEN}.\n`,
 			);
 			assert.equal(status, 1);
-			assert.match(stderr, /COMMIT_EDITMSG:3: a private name/);
+			assert.match(stderr, /^the message:3: a private name$/m);
 			assert.equal(`${stdout}${stderr}`.toLowerCase().includes(TERM), false);
 		}),
 	);

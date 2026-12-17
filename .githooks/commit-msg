@@ -12,7 +12,8 @@ if [[ ! $subject =~ $shape ]]; then
   exit 1
 fi
 
+# The message's own path is not printed: a worktree's names the account.
 if ! output=$(node scripts/leak-check.ts "$1" 2>&1); then
-  printf 'commit-msg: scripts/leak-check.ts stopped the commit\n%s\n' "$output" >&2
+  printf 'commit-msg: scripts/leak-check.ts stopped the commit\n%s\n' "${output//"$1"/the message}" >&2
   exit 1
 fi
