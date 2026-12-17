@@ -621,7 +621,7 @@ async function approval(
  */
 function ending(done: readonly Done[], what: string, close: () => void): number {
 	const status = exitStatus(done);
-	const unwritten = recordWrite(close);
+	const unwritten = recordWrite("at the end", close);
 	const state = activeState(APP_SERVICE);
 	const app =
 		typeof state === "string"
@@ -641,18 +641,18 @@ function ending(done: readonly Done[], what: string, close: () => void): number 
 	if (unwritten === undefined) return status;
 	// The record stays as the run left it, "started", and the run exits 3 whatever it did.
 	say(
-		`${unwritten} at the end: it still says "started"; the line above says how the run ended (production-foundation.md §7.12)`,
+		`${unwritten}: it still says "started"; the line above says how the run ended (production-foundation.md §7.12)`,
 	);
 	return 3;
 }
 
-/** Writes the record: undefined, or the words that say it could not be written. */
-function recordWrite(write: () => void): string | undefined {
+/** Writes the record: undefined, or the words that say when and why it could not be written. */
+function recordWrite(when: string, write: () => void): string | undefined {
 	try {
 		write();
 		return undefined;
 	} catch (error) {
-		return `the record ${STATE_PATH} could not be written ${thrownWhere(error)}`;
+		return `the record ${STATE_PATH} could not be written ${when} ${thrownWhere(error)}`;
 	}
 }
 
@@ -871,11 +871,14 @@ async function rollback(restore: boolean): Promise<number> {
 	let last = rollingBack(recorded, began);
 	/** Records whether the restore began and has not passed: undefined, or why it could not. */
 	const markRestore = (restoreUnfinished: boolean) =>
-		recordWrite(() => {
-			const next = { ...last, restoreUnfinished };
-			writeState(next);
-			last = next;
-		});
+		recordWrite(
+			restoreUnfinished ? "before the restore" : "after the restore, which passed",
+			() => {
+				const next = { ...last, restoreUnfinished };
+				writeState(next);
+				last = next;
+			},
+		);
 	const done = await runSteps(rollbackSteps(restore), {
 		approve: async () => {
 			const refused = await approval(
@@ -910,10 +913,10 @@ async function rollback(restore: boolean): Promise<number> {
 			// can follow one that finished as well as one that did not (#568).
 			const failed = failure(process.execPath, args, restored);
 			if (failed !== undefined) return failed;
-			const stays = markRestore(false);
-			if (stays !== undefined)
+			const unlowered = markRestore(false);
+			if (unlowered !== undefined)
 				say(
-					`the restore passed, but ${stays}: it still says that the restore has not passed, and a rollback of the image alone is refused until a rollback ends well`,
+					`${unlowered}: it still says that the restore has not passed, and a rollback of the image alone is refused until a rollback ends well`,
 				);
 			return undefined;
 		},

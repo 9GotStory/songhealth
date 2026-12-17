@@ -253,9 +253,10 @@ function unreadRefusals(reads: NeededReads, commit: string): string[] {
  * Why an update refuses before it asks for the approval, one line each: none for one it may ask.
  */
 export function updateRefusals(facts: UpdateFacts): string[] {
-	const { record } = facts;
+	const { record, state } = facts;
 	const failures = recordFailures(record);
 	if (failures.length > 0) return failures;
+	const unfinished = state !== "none" && !("error" in state) && state.status !== "done";
 	const refusals: string[] = [];
 	if (record.deploymentConfigCommit === null)
 		refusals.push(
@@ -285,17 +286,22 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 		refusals.push(
 			`whether the application runs could not be read (${facts.appState.error}): an update first takes a Recovery Set, which the night's run takes of a running application only (production-foundation.md §7.9)`,
 		);
-	else if (facts.appState !== "active")
+	else if (facts.appState !== "active") {
+		// After a run that did not end well its own refusal names the way back, which no start is: the
+		// database may be partial (#592).
+		const start = unfinished
+			? ""
+			: `; start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`;
 		refusals.push(
-			`the application is not running (${facts.appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9); start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`,
+			`the application is not running (${facts.appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9)${start}`,
 		);
+	}
 	if ("error" in facts.images)
 		refusals.push(
 			`the images to remove after the update could not be listed (${facts.images.error})`,
 		);
-	const { state } = facts;
 	if (typeof state === "object" && "error" in state) refusals.push(stateError(state));
-	else if (state !== "none" && state.status !== "done") {
+	else if (unfinished) {
 		const target = state.action === "rollback" ? state.previous : state.current;
 		const ended = state.status === "started" ? "did not end" : `ended ${state.status}`;
 		refusals.push(
