@@ -287,11 +287,12 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 			`whether the application runs could not be read (${facts.appState.error}): an update first takes a Recovery Set, which the night's run takes of a running application only (production-foundation.md §7.9)`,
 		);
 	else if (facts.appState !== "active") {
-		// After a run that did not end well its own refusal names the way back, which no start is: the
-		// database may be partial (#592).
-		const start = unfinished
-			? ""
-			: `; start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`;
+		// After a run that did not end well, or with a record that cannot be read, the record's own
+		// refusal says what comes first, which no start is: the database may be partial (#592).
+		const start =
+			unfinished || (typeof state === "object" && "error" in state)
+				? ""
+				: `; start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`;
 		refusals.push(
 			`the application is not running (${facts.appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9)${start}`,
 		);

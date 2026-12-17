@@ -359,14 +359,20 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 			]);
 	});
 
-	it("gives no advice to start the application after a run that did not end well, whose database may be partial", () => {
+	it("gives no advice to start the application after a run that did not end well, or with a record that cannot be read: the database may be partial", () => {
+		const stopped =
+			"the application is not running (inactive): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9)";
+		assert.deepEqual(
+			updateRefusals({ ...READY, appState: "inactive", state: { error: "is not JSON" } }),
+			[stopped, "the deployment's record ~/.local/state/songhealth/deployment.json is not JSON"],
+		);
 		const refusals = updateRefusals({
 			...READY,
 			appState: "inactive",
 			state: restored("failed", true),
 		});
 		assert.deepEqual(refusals, [
-			"the application is not running (inactive): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9)",
+			stopped,
 			"the last rollback, to 1.0.0-rc.1 at 2026-11-29T08:30:00.000Z, ended failed: finish it with a rollback first (node scripts/deployment.ts rollback --restore)",
 		]);
 	});
@@ -1324,11 +1330,11 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		"the record does not say whether the last rollback's restore passed, so the database may be empty or partial: roll back with data (node scripts/deployment.ts rollback --restore)";
 
 	it("refuses the image alone while the last rollback's restore has not passed, with no migration applied, and admits the rollback with data (PO, #592 comment 7794371515)", () => {
-		for (const status of ["failed", "started"] as const) {
-			const state = restored(status, true);
-			assert.deepEqual(rollbackRefusals({ ...CAN, state, restore: true }), [], status);
-			assert.deepEqual(rollbackRefusals({ ...CAN, state }), [PARTIAL], status);
-		}
+		const states = [restored("failed", true), restored("started", true)];
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state, restore: true }), [], state.status);
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state }), [PARTIAL], state.status);
 	});
 
 	it("admits the image alone after a rollback that did not end well once its restore had passed", () => {
@@ -1353,11 +1359,11 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 				[],
 				status,
 			);
-		for (const status of ["failed", "started"] as const) {
-			const state = before592(restored(status, false));
-			assert.deepEqual(rollbackRefusals({ ...CAN, state, restore: true }), [], status);
-			assert.deepEqual(rollbackRefusals({ ...CAN, state }), [SILENT], status);
-		}
+		const states = [restored("failed", false), restored("started", false)].map(before592);
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state, restore: true }), [], state.status);
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state }), [SILENT], state.status);
 	});
 
 	it("names each reason against the image alone by a line of its own", () => {
