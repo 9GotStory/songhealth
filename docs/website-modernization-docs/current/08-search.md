@@ -1,9 +1,9 @@
 # Public Search / Search & Discovery — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 08-search
-> **Status:** CLEAN REBASELINE v2.5 — CURRENT native-first V1
-> **Version:** 2.5
-> **Last Updated:** 3 พฤศจิกายน 2569 (2026-11-03): Feature 004, ITA in V1
+> **Status:** CLEAN REBASELINE v2.6 — CURRENT native-first V1
+> **Version:** 2.6
+> **Last Updated:** 17 ธันวาคม 2569 (2026-12-17): #600, a MOIT by its number and Thai digits
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`, `04-homepage.md`, `05-admin-cms.md`, `06-roles-permissions.md`, `07-publishing-workflow.md`
 > **Purpose:** กำหนด Public Search ที่ใช้ง่ายสำหรับประชาชนโดยใช้ search capability ของ CMS/database ก่อน และไม่สร้าง search platform แยก
 
@@ -25,6 +25,10 @@
 > 6591248342):** published MOITs are searchable by their title, summary and Evidence labels (§2,
 > §5), under "ITA", the last group as #125 built it (§7), with their own tie order and result row
 > (§6, §8).
+
+> **A MOIT by its number, and Thai digits, decision (Product Owner, 2026-12-17; #600 comment
+> 7801213066):** a search finds a MOIT by the "MOIT n" its result shows (§5, §6, §8), which replaces
+> that part of #125 comment 6591248342, item 4, and reads Thai and Arabic digits as the same (§4).
 
 ---
 
@@ -71,6 +75,8 @@ Search implementation ต้องรองรับภาษาไทยโด�
 
 Version 1 ยอมรับ tokenizer/search mode ที่เหมาะกับข้อความไม่มี word separators และ substring matching.
 
+เลขไทยและเลขอารบิกถือเป็นตัวเดียวกันทั้งสองทาง: `๒๕๖๙` พบเท่ากับ `2569` และ `2569` พบข้อความที่เขียน ๒๕๖๙. หน้าแสดงคำค้นและข้อความตามที่เขียนไว้ (Product Owner, 2026-12-17: #600). ตัวกรองชื่อของ `/health-services` เทียบข้อความด้วยกฎเดียวกัน (#600 comment 7801213066, item 4).
+
 Short-query behavior ต้องชัดเจนใน UI. หาก search engine ที่เลือกต้องการอย่างน้อย 3 Unicode characters ให้ UI แจ้งผู้ใช้แทนการสร้าง fallback engine ทันที.
 
 หลัง UAT หากคำค้นสั้น 1–2 อักษรเป็น use case สำคัญ จึงค่อยเพิ่ม targeted fallback.
@@ -90,7 +96,13 @@ Short-query behavior ต้องชัดเจนใน UI. หาก search e
 
 Reference fields/relationships ไม่จำเป็นต้อง flatten เข้า search corpus หากไม่มี use case.
 
-MOIT ค้นด้วย title, summary และ "ชื่อหลักฐาน" ของ Evidence ทุกชิ้น (file และ link blocks ตามที่หน้า MOIT แสดง) โดย "ชื่อหลักฐาน" อยู่ระดับเดียวกับ body. MOIT ไม่ถูกค้นด้วย "MOIT n", ปีงบประมาณ, ถ้อยคำของ Requirement, ชื่อไฟล์ที่อัปโหลด หรือหมายเหตุ (Product Owner, 2026-11-03: #125 comment 6591248342, item 4).
+MOIT ค้นด้วย title, summary และ "ชื่อหลักฐาน" ของ Evidence ทุกชิ้น (file และ link blocks ตามที่หน้า MOIT แสดง) โดย "ชื่อหลักฐาน" อยู่ระดับเดียวกับ body. MOIT ไม่ถูกค้นด้วยปีงบประมาณ, ถ้อยคำของ Requirement, ชื่อไฟล์ที่อัปโหลด หรือหมายเหตุ (Product Owner, 2026-11-03: #125 comment 6591248342, item 4).
+
+MOIT ค้นด้วย "MOIT n" ที่ผลของมันแสดงได้ด้วย (Product Owner, 2026-12-17: #600 comment 7801213066, items 1 และ 2):
+
+- คำว่า `MOIT` ตรงกับ MOIT ทุกตัว
+- เลขตรงกับ MOIT เลขนั้นเมื่อคำค้นมีคำว่า `MOIT` ด้วย และต้องตรงทั้งเลข: `MOIT 5` ไม่ใช่เลขของ MOIT 15
+- เลขที่ไม่มีคำว่า `MOIT` เช่น `15` ค้นเฉพาะข้อความ
 
 ---
 
@@ -101,6 +113,8 @@ Version 1 ใช้ ranking ของ platform/search engine เป็น baseli
 Product requirement คือผลที่ match Title/Name โดยตรงควรมีประโยชน์ต่อผู้ใช้ ไม่ใช่การ Freeze score formula.
 
 MOIT ไม่มีวันที่ของรายการ (ผลอื่นที่อันดับเท่ากันเรียงตามวันที่ ใหม่ก่อน) จึงอยู่หลังผลที่มีวันที่ซึ่งอันดับเท่ากัน; MOIT ที่อันดับเท่ากันเรียงเหมือน `/ita` และหน้าปี: ปีงบประมาณใหม่ก่อน แล้วตามเลข MOIT (Product Owner, 2026-11-03: #125 comment 6591248342, item 2).
+
+`MOIT 5` แสดง MOIT 5 ของทุกปีที่เผยแพร่ก่อนผลอื่นทั้งหมด ปีใหม่ก่อน; ผลอื่นที่มีทั้งสองคำ เช่น MOIT 15 ที่ข้อความมีเลข 5 ตามมา. นอกจากนั้นคำว่า `MOIT` มีอันดับเท่ากับคำที่ตรงชื่อ (Product Owner, 2026-12-17: #600).
 
 ไม่สร้าง custom deterministic ranking pipeline, BM25 tuning layer, reranker หรือ ranking service ก่อน UAT.
 
@@ -149,7 +163,7 @@ Fiscal Year filter แสดงเฉพาะเมื่อเหมาะก�
 
 ไม่แสดง internal score, database ID, editor metadata หรือ private/internal fields.
 
-ผลของ MOIT แสดง "MOIT n • ปีงบประมาณ YYYY" แทนประเภท ตามด้วยชื่อที่ลิงก์ไป `/ita/{slug}` และ snippet จาก summary หรือ "ชื่อหลักฐาน" ที่ match; ไม่แสดงวันที่ (Product Owner, 2026-11-03: #125 comment 6591248342, item 1).
+ผลของ MOIT แสดง "MOIT n • ปีงบประมาณ YYYY" แทนประเภท ตามด้วยชื่อที่ลิงก์ไป `/ita/{slug}` และ snippet จาก summary หรือ "ชื่อหลักฐาน" ที่ match; ไม่แสดงวันที่ (Product Owner, 2026-11-03: #125 comment 6591248342, item 1). คำที่ตรงกับ "MOIT n" ไม่ถูกเน้นใน snippet: `MOIT 5` แสดง summary หรือ "ชื่อหลักฐาน" แรกถ้าไม่มี summary (Product Owner, 2026-12-17: #600 comment 7801213066, item 3).
 
 ---
 

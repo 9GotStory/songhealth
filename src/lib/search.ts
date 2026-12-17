@@ -1,4 +1,4 @@
-// Search on the public site (Feature 003 #63, Feature 004 #125; spec #51 "Search", spec #121
+// Search on the public site (Feature 003 #63, Feature 004 #125, #600; spec #51 "Search", spec #121
 // "Public routes", ADR 0002, `08`).
 //
 // EmDash's own search needs SQLite (emdash 1.1.0 src/search/fts-manager.ts), so a search reads the
@@ -12,7 +12,8 @@
 // "Search": no cache).
 //
 // Each collection's fields by tier follow spec #51 "Search" (Searchable collections), and a MOIT's
-// spec #121 "Public routes": its title, its summary and the labels of its Evidence. Personnel is
+// spec #121 "Public routes": its title, its summary and the labels of its Evidence. A MOIT is found
+// by its "MOIT n" too (Product Owner, 2026-12-17: #600 comment 7801213066). Personnel is
 // not searched, because it has no page of its own. Rich text is read as plain text through
 // EmDash's `extractPlainText` (emdash 1.1.0 src/search/text-extraction.ts), which needs no search
 // index. A result shows the date and status the list of its kind shows (Product Owner,
@@ -229,6 +230,7 @@ const SOURCES: Source[] = [
 			href: moitPath(id),
 			title: data.title,
 			facts: [moitLabel(data.number), itaYearLabel(data.fiscal_year)],
+			name: moitLabel(data.number),
 			text: {
 				title: texts(data.title),
 				summary: texts(data.summary),
