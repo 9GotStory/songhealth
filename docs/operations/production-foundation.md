@@ -2000,9 +2000,9 @@ Internal Test CA, as the watch's does there (§7.11).
   command opens it and does not read it (#585);
 - a machine that has the Internal Test CA's file, as the rehearsal machine has, while
   `NODE_EXTRA_CA_CERTS` is unset or names any other path: the **site** step would fail after the
-  stop (#470). The refusal gives the whole line to run, with the `--setenv=` above. A file that is there
-  and cannot be read is refused too. The Production host has no such file, and nothing changes there
-  (#534; in the checkout from the first Release whose `deploymentConfigCommit` carries #534);
+  stop (#470). The refusal gives the whole line to run, with the `--setenv=` above. A file that is
+  there and cannot be read is refused too. The Production host has no such file, and nothing changes
+  there (#534; in the checkout from the first Release whose `deploymentConfigCommit` carries #534);
 - a commit whose application unit does not pin the record's image;
 - a `~/songhealth-checkout` with uncommitted changes, or without the commit;
 - a `~/songhealth-checkout` that git cannot read: its changes, the commit it is at, whether it holds
@@ -2445,8 +2445,8 @@ a stopped unit and `--setenv=` were read there with a command that did nothing e
 | rollback with data | its stop (1.1.0's too) | not tried | not tried |
 | restore | its question, after its reset (1.1.0's too) | its question, after its reset | after its reset |
 
-**Untried:** an update or a rollback in the unit on a host; a connection that goes silent without
-closing; a host that restarts during a run; a unit stopped on a host while a tool works inside the
+**Untried:** an update or a rollback in the unit on a host past its question, up to which both ran on
+the rehearsal machine, answered `no` (#534); a connection that goes silent without closing; a host that restarts during a run; a unit stopped on a host while a tool works inside the
 database's container, which may go on there for a while.
 
 ## 8. Readiness interpretation
