@@ -243,6 +243,9 @@ node scripts/leak-check.ts --staged    # the staged changes: .githooks/pre-commi
   `git ls-files`.
 - **The commit's message:** `.githooks/commit-msg` runs the first one on it (Product Owner, #527
   comment 7797910399).
+- **A post to GitHub:** `scripts/post-check.ts`, a Claude Code hook on this workstation, runs the
+  first one on what a `gh` command posts, and stops the command when it does not pass (Product
+  Owner, #527 comment 7799633818). The Product Owner installs it in `.claude/settings.local.json`.
 - **The Legacy site's export:** the first two also run `scripts/migration.ts leak-check` on the
   newest export, while the repository holds that script.
 - **Without the rule file,** as in CI, it passes and says that it read no private rules.

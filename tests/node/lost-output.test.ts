@@ -13,6 +13,8 @@ const SCRIPTS = new URL("../../scripts/", import.meta.url);
 const NOT_HEARD: Record<string, string> = {
 	"leak-check.ts":
 		"runs on the workstation, where Node's exit 1 on a lost output is its own refusal, so no commit passes by it (#527)",
+	"post-check.ts":
+		"a Claude Code hook: once its output is lost no refusal reaches it, whatever the exit (#527 retro)",
 	"release.ts":
 		"runs on the workstation, where Node's exit 1 on a lost output is its own refused or failed (#586)",
 	"validation-content.ts": "exits right after its last write, before the failed one is told (#571)",
