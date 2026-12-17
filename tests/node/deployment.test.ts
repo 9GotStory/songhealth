@@ -60,6 +60,16 @@ const RC2_PIN = `${RECORD.image}@${RECORD.digest}`;
 /** An install that finds every unit as the checkout holds it. */
 const NOTHING: InstallPlan = { copy: [], notInstalled: [], unreadable: [] };
 
+/**
+ * A clean checkout that holds the commit asked for, and no change under deploy/ between the two.
+ */
+const CHECKOUT: UpdateFacts["checkout"] = {
+	changes: [],
+	commit: "9408599c6".padEnd(40, "0"),
+	hasCommit: true,
+	diff: [],
+};
+
 /** An update every check before the approval admits, at 10:00 Asia/Bangkok. */
 const READY: UpdateFacts = {
 	record: RECORD,
@@ -68,9 +78,10 @@ const READY: UpdateFacts = {
 	install: NOTHING,
 	environment: undefined,
 	targetPin: RC2_PIN,
-	checkout: { changes: [], hasCommit: true },
+	checkout: CHECKOUT,
 	nightRunning: false,
 	appState: "active",
+	images: [],
 	now: new Date("2026-11-29T03:00:00Z"),
 	state: "none",
 };
@@ -220,7 +231,7 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 				...READY,
 				targetPin: undefined,
 				install: undefined,
-				checkout: { changes: [], hasCommit: false },
+				checkout: { ...CHECKOUT, hasCommit: false, diff: undefined },
 			}),
 			[
 				`the checkout ~/songhealth-checkout does not hold ${"d".repeat(7)}: fetch the bundle into it first (production-foundation.md §7.9 "Installing it", step 1)`,
@@ -261,12 +272,63 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 
 	it("refuses a checkout with uncommitted changes, and one that does not hold the commit", () => {
 		assert.deepEqual(
-			updateRefusals({ ...READY, checkout: { changes: [" M scripts/watch.ts"], hasCommit: true } }),
+			updateRefusals({ ...READY, checkout: { ...CHECKOUT, changes: [" M scripts/watch.ts"] } }),
 			["the checkout ~/songhealth-checkout has uncommitted changes: scripts/watch.ts"],
 		);
-		assert.deepEqual(updateRefusals({ ...READY, checkout: { changes: [], hasCommit: false } }), [
+		assert.deepEqual(updateRefusals({ ...READY, checkout: { ...CHECKOUT, hasCommit: false } }), [
 			`the checkout ~/songhealth-checkout does not hold ${"d".repeat(7)}: fetch the bundle into it first (production-foundation.md §7.9 "Installing it", step 1)`,
 		]);
+	});
+
+	it("refuses each read of the checkout that git could not make by a line of its own, and never as its answer no", () => {
+		assert.deepEqual(
+			updateRefusals({
+				...READY,
+				targetPin: undefined,
+				install: undefined,
+				checkout: {
+					changes: { error: "git status exited 128" },
+					commit: { error: "git rev-parse exited 128" },
+					hasCommit: { error: "git cat-file exited 128" },
+					diff: undefined,
+				},
+			}),
+			[
+				"the changes in the checkout ~/songhealth-checkout could not be read (git status exited 128)",
+				"the checkout ~/songhealth-checkout's own commit could not be read (git rev-parse exited 128)",
+				`whether the checkout ~/songhealth-checkout holds ${"d".repeat(7)} could not be told (git cat-file exited 128)`,
+			],
+		);
+	});
+
+	it("refuses when git could not read what changes between the two commits: the plan is shown only whole", () => {
+		assert.deepEqual(
+			updateRefusals({
+				...READY,
+				checkout: { ...CHECKOUT, diff: { error: "git diff exited 128" } },
+			}),
+			[
+				`what changes in the checkout ~/songhealth-checkout between 9408599 and ${"d".repeat(7)} could not be read (git diff exited 128)`,
+			],
+		);
+	});
+
+	it("refuses when the images to remove could not be listed: the plan names each", () => {
+		assert.deepEqual(updateRefusals({ ...READY, images: { error: "podman images exited 125" } }), [
+			"the images to remove after the update could not be listed (podman images exited 125)",
+		]);
+	});
+
+	it("refuses an application whose state could not be read as one, without the advice to start it", () => {
+		assert.deepEqual(
+			updateRefusals({
+				...READY,
+				appState: { error: "systemctl is-active could not run (EACCES)" },
+			}),
+			[
+				"whether the application runs could not be read (systemctl is-active could not run (EACCES)): an update first takes a Recovery Set, which the night's run takes of a running application only (production-foundation.md §7.9)",
+			],
+		);
 	});
 
 	it("refuses while the application is not running, which the night's run takes no set of (PO, #463 comment 7254662611)", () => {
@@ -291,6 +353,18 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 			nightRefusal(new Date("2026-11-29T08:00:00Z"), true, "rollback"),
 			"the nightly Recovery Set is running: a rollback never overlaps it",
 		);
+	});
+
+	it("refuses when whether the night's run runs could not be read, an update and a rollback, at any hour", () => {
+		const unread = { error: "systemctl is-active printed no state and exited 1" };
+		for (const hour of ["08:00", "19:45"])
+			assert.equal(
+				nightRefusal(new Date(`2026-11-29T${hour}:00Z`), unread, "rollback"),
+				"whether the nightly Recovery Set runs could not be read (systemctl is-active printed no state and exited 1): a rollback never overlaps it",
+			);
+		assert.deepEqual(updateRefusals({ ...READY, nightRunning: unread }), [
+			"whether the nightly Recovery Set runs could not be read (systemctl is-active printed no state and exited 1): an update never overlaps it",
+		]);
 	});
 
 	it("refuses from 02:30 to 03:00 Asia/Bangkok, and admits the second before and 03:00 itself, when the run's own state decides", () => {
@@ -478,6 +552,12 @@ describe("the archive's checksum and the image's identity", () => {
 			"the archive loaded no localhost/songhealth-app:1.0.0-rc.2",
 		]);
 	});
+
+	it("refuses a loaded image that podman could not read as one, not as one the archive lacks", () => {
+		assert.deepEqual(digestFailures(RECORD, { error: "podman image inspect exited 125" }), [
+			"the loaded image localhost/songhealth-app:1.0.0-rc.2 could not be read (podman image inspect exited 125)",
+		]);
+	});
 });
 
 describe("the Recovery Set before the update", () => {
@@ -580,6 +660,29 @@ describe("the Recovery Set before the update", () => {
 					"no pre-update Recovery Set: the night's run by hand failed at check (the check exited 1; its errors are in the journal); the application runs",
 			},
 		);
+	});
+
+	it("says of a failed run whose result holds no state of the application that it could not be read", () => {
+		const { appRunning: _, ...without } = KEPT;
+		for (const value of [{ ...KEPT, appRunning: null }, without])
+			assert.deepEqual(
+				preUpdateSet({
+					...TAKEN,
+					result: {
+						value: {
+							...value,
+							result: "failed",
+							complete: false,
+							failedStep: "take",
+							reason: "why",
+						},
+					},
+				}),
+				{
+					refusal:
+						"no pre-update Recovery Set: the night's run by hand failed at take (why); the application's state could not be read",
+				},
+			);
 	});
 
 	it("refuses a result from before the update began: an earlier night's set", () => {
@@ -811,7 +914,18 @@ describe("the startup gate's lines in the application unit's journal", () => {
 	});
 
 	it("knows no count when the journal could not be read, or shows the gate past S3 without S3's line", () => {
-		assert.deepEqual(gateOutcome(undefined), { passed: false, migrationsApplied: null });
+		assert.deepEqual(gateOutcome({ error: "journalctl exited 1" }), {
+			passed: { error: "the startup gate's lines could not be read (journalctl exited 1)" },
+			migrationsApplied: null,
+		});
+		// A start leaves the user manager's own line at least, so an empty journal was not read.
+		assert.deepEqual(gateOutcome([]), {
+			passed: {
+				error:
+					"the startup gate's lines could not be read (the journal holds no line since the start)",
+			},
+			migrationsApplied: null,
+		});
 		const noS3 = START.filter((line) => !line.startsWith("t013: [S3]"));
 		assert.deepEqual(gateOutcome(noS3), { passed: true, migrationsApplied: null });
 		assert.deepEqual(gateOutcome(noS3.slice(0, 4)), { passed: false, migrationsApplied: null });
@@ -927,7 +1041,7 @@ describe("what the deployment records", () => {
 				install: NOTHING,
 				environment: undefined,
 				previousImagePresent: true,
-				checkout: { changes: [], hasCommit: true },
+				checkout: CHECKOUT,
 				nightRunning: false,
 				now: began,
 				set: { files: ["database.dump", "manifest.json", "media.tar"], serves: RC1_PIN },
@@ -963,7 +1077,7 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		install: NOTHING,
 		environment: undefined,
 		previousImagePresent: true,
-		checkout: { changes: [], hasCommit: true },
+		checkout: { ...CHECKOUT, commit: "d".repeat(40) },
 		nightRunning: false,
 		now: new Date("2026-11-29T08:30:00Z"),
 		set: { files: FILES, serves: RC1_PIN },
@@ -1044,9 +1158,70 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		]);
 	});
 
+	it("refuses when podman could not say whether the previous image is there, without the advice to load it", () => {
+		assert.deepEqual(
+			rollbackRefusals({
+				...CAN,
+				previousImagePresent: { error: "podman image exists exited 125" },
+			}),
+			[
+				`whether the previous image ${RC1_PIN} is in the host's storage could not be told (podman image exists exited 125)`,
+			],
+		);
+	});
+
+	it("refuses a record whose previous commit is empty, which names no commit to go back to, alone and with data", () => {
+		const state = { ...UPDATED, previous: { ...UPDATED.previous!, checkout: "" } };
+		for (const restore of [false, true])
+			assert.deepEqual(
+				rollbackRefusals({
+					...CAN,
+					state,
+					restore,
+					install: undefined,
+					checkout: { ...CAN.checkout, hasCommit: undefined, diff: undefined },
+				}),
+				[
+					"the deployment's record ~/.local/state/songhealth/deployment.json names no commit to go back to for 1.0.0-rc.1",
+				],
+			);
+	});
+
+	it("refuses each read of the checkout that git could not make, and what changes between the two commits, alone and with data", () => {
+		for (const restore of [false, true]) {
+			assert.deepEqual(
+				rollbackRefusals({
+					...CAN,
+					restore,
+					install: undefined,
+					checkout: {
+						changes: [],
+						commit: { error: "git rev-parse exited 128" },
+						hasCommit: { error: "git cat-file exited 128" },
+						diff: undefined,
+					},
+				}),
+				[
+					"the checkout ~/songhealth-checkout's own commit could not be read (git rev-parse exited 128)",
+					"whether the checkout ~/songhealth-checkout holds 9408599 could not be told (git cat-file exited 128)",
+				],
+			);
+			assert.deepEqual(
+				rollbackRefusals({
+					...CAN,
+					restore,
+					checkout: { ...CAN.checkout, diff: { error: "git diff exited 128" } },
+				}),
+				[
+					`what changes in the checkout ~/songhealth-checkout between ${"d".repeat(7)} and 9408599 could not be read (git diff exited 128)`,
+				],
+			);
+		}
+	});
+
 	it("refuses a checkout with uncommitted changes, or without the previous commit, and while the night's run runs", () => {
 		assert.deepEqual(
-			rollbackRefusals({ ...CAN, checkout: { changes: ["?? x"], hasCommit: false } }),
+			rollbackRefusals({ ...CAN, checkout: { ...CHECKOUT, changes: ["?? x"], hasCommit: false } }),
 			[
 				"the checkout ~/songhealth-checkout has uncommitted changes: x",
 				'the checkout ~/songhealth-checkout does not hold 9408599: fetch the bundle into it first (production-foundation.md §7.9 "Installing it", step 1)',

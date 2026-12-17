@@ -6,17 +6,18 @@
 //
 // - cut: turns a commit (the checkout's HEAD by default) into a Release. It refuses a checkout
 //   with uncommitted changes, a commit whose GitHub check runs have not all passed, and a version
-//   that already has a record, a tag or an image; a Release (a version with no pre-release part)
-//   also needs package.json to read its version and its commit to be on origin/main (Product
-//   Owner, #455 comment 7163433918). Then it builds deploy/Containerfile from a git archive of the
-//   commit as localhost/songhealth-app:<version>, its layers uncompressed so that the archive keeps
-//   its digest (Podman 6.2.0 compresses them by default; production-foundation.md §4.5); runs
-//   scripts/production-image-check.sh on that image, which stops the cut on a failure; checks that
-//   the image's package.json and startup script equal the commit's byte for byte; saves the image
-//   as an OCI archive with its SHA-256, loads the archive into an empty store to read its digest
-//   back; checks that no image left the workstation's storage and that Feature 001's image is still
-//   there; and writes record.json. A Release's annotated tag v<version> goes on the build commit
-//   before the record is written, its message naming the record; the person pushes it.
+//   that already has a record, a tag or an image, or of which that could not be told; a Release (a
+//   version with no pre-release part) also needs package.json to read its version and its commit to
+//   be on origin/main (Product Owner, #455 comment 7163433918). Then it builds deploy/Containerfile
+//   from a git archive of the commit as localhost/songhealth-app:<version>, its layers uncompressed
+//   so that the archive keeps its digest (Podman 6.2.0 compresses them by default;
+//   production-foundation.md §4.5); runs scripts/production-image-check.sh on that image, which
+//   stops the cut on a failure; checks that the image's package.json and startup script equal the
+//   commit's byte for byte; saves the image as an OCI archive with its SHA-256, loads the archive
+//   into an empty store to read its digest back; checks that no image left the workstation's
+//   storage and that Feature 001's image is still there; and writes record.json. A Release's
+//   annotated tag v<version> goes on the build commit before the record is written, its message
+//   naming the record; the person pushes it.
 // - pin: rewrites the checkout's deploy/quadlet/songhealth-app.container `Image=` line to the
 //   record's image and digest, for the second commit that is reviewed on its own.
 // - pinned: once that commit is merged into origin/main or an integration branch, checks that its
@@ -36,7 +37,6 @@ import { spawnSync, type SpawnSyncOptions } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	createReadStream,
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -48,6 +48,14 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import {
+	type Answer,
+	exitAnswer,
+	holdsObject,
+	isMissing,
+	thrownWhere,
+	toolEnding,
+} from "./command-failure.ts";
 import {
 	archiveFailures,
 	archiveName,
@@ -99,9 +107,36 @@ function run(command: string, args: string[], options: SpawnSyncOptions = {}): s
 	return String(result.stdout ?? "");
 }
 
-/** Whether a command exits 0, its output discarded. */
-function succeeds(command: string, args: string[]): boolean {
-	return spawnSync(command, args, { cwd: REPO, stdio: "ignore" }).status === 0;
+/**
+ * The answer a tool gives by its exit, `no` being the one that says no; its output is discarded.
+ */
+function ask(command: string, args: string[], no: number): Answer {
+	return exitAnswer(command, args, spawnSync(command, args, { cwd: REPO, stdio: "ignore" }), no);
+}
+
+/** podman-image-exists(1), Podman 6.2.1: 1 for an image that is not in the storage. */
+function imageExists(image: string): Answer {
+	return ask("podman", ["image", "exists", image], 1);
+}
+
+/** git-show-ref(1), git 2.56.1: 2 for a reference that does not exist, 1 for a failed look-up. */
+function tagExists(tag: string): Answer {
+	return ask("git", ["show-ref", "--exists", `refs/tags/${tag}`], 2);
+}
+
+/** git-merge-base(1), git 2.56.1: 1 for a commit that is not an ancestor. */
+function isAncestor(commit: string, of: string): Answer {
+	return ask("git", ["merge-base", "--is-ancestor", commit, of], 1);
+}
+
+/** Whether a folder is there: a path that cannot be looked at is not one that is missing. */
+function folderExists(path: string): Answer {
+	try {
+		statSync(path);
+		return true;
+	} catch (error) {
+		return isMissing(error) ? false : { error: `${path} cannot be read ${thrownWhere(error)}` };
+	}
 }
 
 function sha256(data: string | Buffer): string {
@@ -114,9 +149,21 @@ async function fileSha256(path: string): Promise<string> {
 	return hash.digest("hex");
 }
 
+/**
+ * A file as a commit holds it. `git show` exits 128 also for one the commit does not hold (git
+ * 2.56.1, #586), so that is asked first.
+ */
 function gitShow(commit: string, path: string): Buffer {
-	const shown = spawnSync("git", ["show", `${commit}:${path}`], { cwd: REPO, maxBuffer: 1 << 28 });
-	if (shown.status !== 0) throw new Refused(`${commit.slice(0, 7)} holds no ${path}`);
+	const name = `${commit}:${path}`;
+	const short = commit.slice(0, 7);
+	const held = holdsObject(name, (args, input) => spawnSync("git", args, { cwd: REPO, input }));
+	if (typeof held === "object")
+		throw new Refused(`whether ${short} holds ${path} could not be told (${held.error})`);
+	if (!held) throw new Refused(`${short} holds no ${path}`);
+	const args = ["show", name];
+	const shown = spawnSync("git", args, { cwd: REPO, maxBuffer: 1 << 28 });
+	if (shown.status !== 0)
+		throw new Refused(`${path} at ${short} could not be read (${toolEnding("git", args, shown)})`);
 	return shown.stdout;
 }
 
@@ -130,8 +177,23 @@ function releaseFolder(releases: string, version: string): string {
 
 function readRecord(releases: string, version: string): ReleaseRecord {
 	const path = join(releaseFolder(releases, version), "record.json");
-	if (!existsSync(path)) throw new Refused(`${version} has no record at ${path}`);
-	const record = JSON.parse(readFileSync(path, "utf8")) as ReleaseRecord;
+	let text: string;
+	try {
+		text = readFileSync(path, "utf8");
+	} catch (error) {
+		throw new Refused(
+			isMissing(error)
+				? `${version} has no record at ${path}`
+				: `${path} cannot be read ${thrownWhere(error)}`,
+		);
+	}
+	let record: ReleaseRecord;
+	try {
+		// A JSON null reads as a record that lacks every field.
+		record = (JSON.parse(text) ?? {}) as ReleaseRecord;
+	} catch {
+		throw new Refused(`${path} is not JSON`);
+	}
 	const failures = recordFailures(record);
 	if (record.version !== version) failures.unshift(`the record at ${path} is ${record.version}'s`);
 	if (failures.length > 0) throw new Refused(failures.join("\n"));
@@ -185,17 +247,17 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 	) as CheckRun[];
 	const folder = releaseFolder(releases, version);
 	const before = imageIds();
-	const feature001Present = succeeds("podman", ["image", "exists", FEATURE_001_IMAGE]);
+	const feature001Present = imageExists(FEATURE_001_IMAGE);
 	refuseOn([
 		...cutRefusals({
 			version,
 			treeChanges: run("git", ["status", "--porcelain"]).split("\n").filter(Boolean),
 			checkRuns,
-			recordExists: existsSync(folder),
-			tagExists: succeeds("git", ["rev-parse", "--verify", "--quiet", `refs/tags/v${version}`]),
-			imageExists: succeeds("podman", ["image", "exists", imageName(version)]),
+			recordExists: folderExists(folder),
+			tagExists: tagExists(`v${version}`),
+			imageExists: imageExists(imageName(version)),
 			packageVersion: String(JSON.parse(gitShow(commit, "package.json").toString("utf8")).version),
-			onMain: succeeds("git", ["merge-base", "--is-ancestor", commit, "origin/main"]),
+			onMain: isAncestor(commit, "origin/main"),
 		}),
 		...storageFailures({ before, after: before, feature001Present }),
 	]);
@@ -288,7 +350,7 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 			storageFailures({
 				before,
 				after: imageIds(),
-				feature001Present: succeeds("podman", ["image", "exists", FEATURE_001_IMAGE]),
+				feature001Present: imageExists(FEATURE_001_IMAGE),
 			}),
 		);
 		note("no image left the workstation's storage, and Feature 001's 0.0.1 is still there");
@@ -310,7 +372,7 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 			path = writeRecord(releases, record);
 		} catch (error) {
 			// The record's own error is the one reported; a tag that stays is refused on the next cut.
-			if (tag) succeeds("git", ["tag", "--delete", tag]);
+			if (tag) spawnSync("git", ["tag", "--delete", tag], { cwd: REPO, stdio: "ignore" });
 			throw error;
 		}
 		done = true;
@@ -326,7 +388,12 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 			} catch {
 				note(`could not remove ${folder}: remove it with podman unshare rm -rf`);
 			}
-			if (succeeds("podman", ["image", "exists", imageName(version)]))
+			const stays = imageExists(imageName(version));
+			if (typeof stays === "object")
+				note(
+					`the cut failed, and whether its image ${imageName(version)} stays could not be told (${stays.error}): one that does is removed by that name before cutting ${version} again`,
+				);
+			else if (stays)
 				note(
 					`the cut failed; its image ${imageName(version)} stays (the command removes no image): remove it by that name before cutting ${version} again`,
 				);
@@ -355,7 +422,7 @@ function pinned(version: string, ref: string, releases: string): void {
 		pinFailures(record, {
 			commit,
 			unit: gitShow(commit, UNIT).toString("utf8"),
-			descends: succeeds("git", ["merge-base", "--is-ancestor", record.buildCommit, commit]),
+			descends: isAncestor(record.buildCommit, commit),
 			merged:
 				run("git", [
 					"for-each-ref",

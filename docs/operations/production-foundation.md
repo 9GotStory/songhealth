@@ -1109,7 +1109,9 @@ node scripts/release.ts cut 1.0.0-rc.1 --sha <commit>     # or no --sha: the che
 It refuses a checkout with uncommitted changes, a commit whose GitHub check runs have not all
 passed, and a version that already has a record, a tag or an image. A Release (no pre-release part)
 also needs `package.json` to read its version at the commit, and the commit to be on `origin/main`
-(Product Owner, #455 comment 7163433918). Then, in order, each step stopping the cut on a failure:
+(Product Owner, #455 comment 7163433918). A question that `git`, `podman` or a closed folder leaves
+without an answer refuses the cut too, before it builds, and the refusal names what failed (#586).
+Then, in order, each step stopping the cut on a failure:
 
 1. builds `deploy/Containerfile` from a `git archive` of the commit as
    `localhost/songhealth-app:<version>`, with `--disable-compression=true` (§4.5) and the OCI
@@ -1153,8 +1155,10 @@ node scripts/release.ts pinned 1.0.0-rc.1 <the merged pin commit>
 `pinned` checks that the commit is not the build commit, descends from it and is on `origin/main`
 or an integration branch (its review merged it), that its unit pins the record's image and digest, and that its `package.json` and
 startup script are the build commit's; then it adds the commit to the record as
-`deploymentConfigCommit`. The build commit and the pin commit stay apart in the record. The
-update to the Release, and its rollback, are §7.12.
+`deploymentConfigCommit`. The build commit and the pin commit stay apart in the record. `pin` and
+`pinned` name a record they cannot read by the error's code, and `pinned` a `git` that gave no
+answer, apart from a record, a file or a descent that is not there (#586). The update to the
+Release, and its rollback, are §7.12.
 
 **The recovery instructions**, for a Release, once `pinned` has added its commit (Product Owner,
 #465 comment 7265750015): four documents, as that commit holds them, go into the Release's folder
@@ -1358,9 +1362,10 @@ planning module, in this order:
 
 1. **Before it stops anything**, it refuses when another run holds its lock, when the host's
    `~/.config/songhealth/host.env` names no alert command (`production-host-contract.md` items 3
-   and 4), or when the application is not running: someone stopped it, for a restore perhaps, or it
-   failed. That night has no set, the application is left as it was, and the refusal is reported
-   (a lock held by another run is only written to the journal).
+   and 4), when the application is not running (someone stopped it, for a restore perhaps, or it
+   failed), or when its state could not be read (#586). That night has no set, the application is
+   left as it was, and the refusal is reported (a lock held by another run is only written to the
+   journal).
 2. **stop:** `systemctl --user stop songhealth-app.service`. The database stays up; from here the
    proxy answers every address that reaches the application with its notice (§10).
 3. **take:** `recovery-set.ts backup production` (§7.6) into
@@ -1380,7 +1385,8 @@ prune has made room, so at most six then remain. Every night that does not keep 
 one that could not take its lock or read `host.env`, sends one message through the host's alert
 command, `<command> "<subject>"` with the body on standard input
 (contract item 4), which says which step failed, how it ended, and whether the application is
-running; a failed command's own errors are only in the journal, since the message leaves the host.
+running, or that its state could not be read (#586); a failed command's own errors are only in the
+journal, since the message leaves the host.
 The text of a tool that `recovery-set.ts` ran is not in the journal either: that command's line
 names the file that holds it (§7.6). An error Node itself gave, such as a program that could not run
 or a folder that could not be written, is in the message by its name and code alone, as
@@ -1441,7 +1447,10 @@ where it was thrown:
 
 - `cat ~/.local/state/songhealth/nightly-recovery-set.json`: the night's `time` (UTC), its `set`,
   `result` (`ok`, `failed` or `refused`), `complete` (whether the set reached `~/recovery-sets`),
-  `failedStep` and `reason` when it did not, `appRunning` at the end, on a kept night
+  `failedStep` and `reason` when it did not, `appRunning` at the end (`true`, `false`, or `null`
+  when `systemctl` could not say; Product Owner, #586 "Decisions", 3; this and the other lines of
+  this section that name #586 hold from the first Release whose `deploymentConfigCommit` carries
+  it), on a kept night
   `downtimeSeconds` (from the stop to the application healthy again) and `setBytes` (absent when
   the set's size could not be read), and on a night that did not keep its set `alerted`: whether
   the host's command accepted its message, written once it was tried and `false` as well when the
@@ -1977,7 +1986,16 @@ watch's does there (§7.11).
   command opens it and does not read it (#585);
 - a commit whose application unit does not pin the record's image;
 - a `~/songhealth-checkout` with uncommitted changes, or without the commit;
+- a `~/songhealth-checkout` that git cannot read: its changes, the commit it is at, whether it holds
+  the record's commit, or what changes between the two. The refusal names the git command that
+  failed, and the update waits until the checkout is repaired (Product Owner, #586 "Decisions", 2;
+  in the checkout from the first Release whose `deploymentConfigCommit` carries #586, as the other
+  lines of this section that name #586 are);
 - the night's run running, or less than 30 minutes away (asked again once the `yes` is typed);
+- a `systemctl` that cannot say whether the night's run or the application runs. It does not mean
+  that either is stopped: `systemctl --user is-active <unit>`, as the account, shows what fails
+  (#586);
+- the host's images that podman cannot list, since the plan names those the update removes (#586);
 - the application not running: the update's first step that changes anything is a Recovery Set,
   which the night's run takes of a running application only (§7.9). Start it, or roll back when
   its start fails ("When a start fails" below);
@@ -2000,8 +2018,9 @@ nothing changed.
 1. **checksum:** compares the archive's SHA-256 and size with the record, and its `.sha256` file
    (in `sha256sum -c` form) with the record. A copy that differs is refused.
 2. **load:** `podman load --input <archive>`, then compares the image's digest with the record's.
-   An image whose digest is not the record's is refused. The loaded image is left for the
-   Operator to look at, and its removal is named.
+   An image whose digest is not the record's is refused, and one podman cannot read, which is not an
+   archive without the image (#586). The loaded image is left for the Operator to look at, and its
+   removal is named.
 3. **set:** asks the night again, since the checksum and the load take minutes. Then it runs the
    night's run by hand (`systemctl --user start songhealth-recovery-set.service`, §7.9), which
    takes the Recovery Set before the update. It refuses when that run is refused or
@@ -2024,7 +2043,9 @@ nothing changed.
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
    `T013 startup acceptance gate: PASS`. Its S3 line,
    `migration state before apply: applied=… pending=… unknown=…`, gives the migrations the start
-   applied (its `pending` count), and the update records them for a rollback.
+   applied (its `pending` count), and the update records them for a rollback. A journal that cannot
+   be read, or that holds no line of the start, fails the step by that cause, and the count stays
+   unread (#586; Product Owner, comment 7790951100).
 8. **ready:** `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
    `ready`.
 9. **site:** sends one request to `https://songhealth.moph.go.th/` at the host's loopback, through
@@ -2121,9 +2142,15 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 - an installed unit that pins neither image the record names, which means it was changed by hand;
 - an installed unit that is there and cannot be read, units of the previous commit that git cannot
   list or read, or a `songhealth-app.env` that does not open, as before an update (#585);
-- a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3);
+- a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3), or
+  a podman that cannot say whether it is, which loading the archive does not mend (#586);
 - a checkout with uncommitted changes, or without the previous commit;
-- the night's run running, or less than 30 minutes away;
+- a checkout that git cannot read, as before an update: the rollback waits until it is repaired
+  (#586);
+- a record whose previous commit is empty, which an update before #586 could write when git failed:
+  it names no commit to go back to (#586);
+- the night's run running, or less than 30 minutes away, or a `systemctl` that cannot say whether it
+  runs (#586);
 - the image alone after a migration;
 - with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
   are kept, so the update's set is gone seven nights later), or the set was taken under another

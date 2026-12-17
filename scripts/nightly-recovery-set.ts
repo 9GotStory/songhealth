@@ -17,17 +17,18 @@
 // A failure at stop, take or check still starts the application; a failure at any step leaves the
 // night's set out of the folder and removes it. It refuses before it stops anything when another
 // run holds its lock, when the host names no alert command, or when the application is not
-// running, which it then leaves as it is. Every night past the lock writes its result to
-// ~/.local/state/songhealth/nightly-recovery-set.json; one that did not end with its set is
-// reported through the host's alert command (contract §4), named in ~/.config/songhealth/host.env,
-// and its result, written once that message has been tried, says whether the command accepted it
-// (`alerted`), so Songhealth's watch (#462) sends only what the night's own message did not.
-// A night refused at the lock writes nothing: the run that holds it reports, or the watch when the
-// lock itself could not be taken. A result that cannot be written is named in the journal, and the
-// watch reports the 03:00 night that left none. A failed command's own errors go to the journal
-// only; the result and the alert, which leaves the host, name the step. An error Node gives is
-// named there by its name and code, never its message, which can name a path; the journal also gets
-// where it was thrown. The rules are scripts/nightly-recovery-set/plan.ts's.
+// running or its state could not be read, and then leaves it as it is. Every night past the lock
+// writes its result to ~/.local/state/songhealth/nightly-recovery-set.json; one that did not end
+// with its set is reported through the host's alert command (contract §4), named in
+// ~/.config/songhealth/host.env, and its result, written once that message has been tried, says
+// whether the command accepted it (`alerted`), so Songhealth's watch (#462) sends only what the
+// night's own message did not. A night refused at the lock writes nothing: the run that holds it
+// reports, or the watch when the lock itself could not be taken. A result that cannot be written is
+// named in the journal, and the watch reports the 03:00 night that left none. A failed command's
+// own errors go to the journal only; the result and the alert, which leaves the host, name the
+// step. An error Node gives is named there by its name and code, never its message, which can name
+// a path; the journal also gets where it was thrown. The rules are
+// scripts/nightly-recovery-set/plan.ts's.
 //
 // Exits 0 when the night's set is kept, also when its result cannot be recorded, its size read or
 // the lock released, which the journal then says; 1 otherwise, its message sent also when the
@@ -59,7 +60,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { errorName, outputLost, thrownWhere } from "./command-failure.ts";
+import { errorName, outputLost, printedState, thrownWhere } from "./command-failure.ts";
 import {
 	alertMessage,
 	APP_SERVICE,
@@ -138,12 +139,17 @@ function application(verb: "stop" | "start", what: string): string | undefined {
 	return failure(what, result);
 }
 
-function appState(): string {
-	const result = spawnSync("systemctl", ["--user", "is-active", APP_SERVICE], {
-		encoding: "utf8",
-		env: ENV,
-	});
-	return (result.stdout ?? "").trim();
+/** The application's state, or how systemctl failed to say it, which the journal gets too. */
+function appState(): string | { error: string } {
+	const args = ["--user", "is-active", APP_SERVICE];
+	const state = printedState("systemctl", args, spawnSync("systemctl", args, { env: ENV }));
+	if (typeof state !== "string") say(`the application's state could not be read (${state.error})`);
+	return state;
+}
+
+/** Whether the application runs, as the night's result records it: null when that is not known. */
+function runs(state: ReturnType<typeof appState>): boolean | null {
+	return typeof state === "string" ? state === "active" : null;
 }
 
 /** Takes the run's lock, or says why it could not. A lock whose process has gone is taken over. */
@@ -346,7 +352,7 @@ function main(argv: readonly string[]): number {
 				startedAt,
 				set,
 				done: [],
-				appRunning: state === "active",
+				appRunning: runs(state),
 				reason: refusal,
 			});
 		}
@@ -423,7 +429,7 @@ function main(argv: readonly string[]): number {
 			startedAt,
 			set,
 			done,
-			appRunning: appState() === "active",
+			appRunning: runs(appState()),
 			...(reason === undefined ? {} : { reason }),
 			...(stoppedAt === undefined ? {} : { stoppedAt }),
 			...(startedAgainAt === undefined ? {} : { startedAgainAt }),

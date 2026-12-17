@@ -102,11 +102,21 @@ describe("whether the night's run goes ahead", () => {
 	});
 
 	it("takes no set and leaves the application as it is when it is not running (PO, #460)", () => {
-		for (const state of ["inactive", "failed", "activating", "deactivating", ""]) {
+		for (const state of ["inactive", "failed", "activating", "deactivating"]) {
 			const refusal = startRefusal({ appState: state, alertCommand: ALERT });
 			assert.ok(refusal?.includes("no Recovery Set tonight"), `${state}: ${refusal}`);
-			assert.ok(refusal?.includes(`(${state || "unknown"})`), `${state}: ${refusal}`);
+			assert.ok(refusal?.includes(`(${state})`), `${state}: ${refusal}`);
 		}
+	});
+
+	it("takes no set when the application's state could not be read, and says that, not that it is not running", () => {
+		assert.equal(
+			startRefusal({
+				appState: { error: "systemctl is-active printed no state and exited 1" },
+				alertCommand: ALERT,
+			}),
+			"the application's state could not be read (systemctl is-active printed no state and exited 1): no Recovery Set tonight, and the run leaves it as it is",
+		);
 	});
 
 	it("stops nothing when it could not report a failure: no alert command is named", () => {
@@ -339,6 +349,29 @@ describe("the night's result and its report", () => {
 		});
 		assert.equal(result.failedStep, "take");
 		assert.ok(alertMessage(result)?.body.includes("The application is NOT running"));
+	});
+
+	it("a night whose end could not read the application's state: null in the result, and an alert that says so and neither of the two", () => {
+		const night = {
+			startedAt,
+			set: "2026-11-27T200000Z",
+			appRunning: null,
+			reason: "take went wrong",
+		};
+		const failed = nightResult({ ...night, done: walk(["take"]) });
+		assert.equal(failed.result, "failed");
+		assert.equal(failed.appRunning, null);
+		const refused = nightResult({ ...night, done: [] });
+		assert.equal(refused.result, "refused");
+		for (const result of [failed, refused]) {
+			const body = alertMessage(result)?.body ?? "";
+			assert.ok(body.includes("The application's state could not be read"), body);
+			assert.doesNotMatch(body, /is running again|is NOT running/);
+		}
+		const kept = nightResult({ ...night, done: walk([]) });
+		assert.equal(kept.result, "ok");
+		assert.equal(kept.appRunning, null);
+		assert.equal(alertMessage(kept), undefined);
 	});
 
 	it("a refused night: no set, the reason, and an alert", () => {

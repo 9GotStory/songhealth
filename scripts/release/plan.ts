@@ -2,6 +2,8 @@
 // refuses, what a Release's record holds, and the pin that names its digest in the application
 // unit. No runtime import, so tests/node/release.test.ts loads it with plain node.
 
+import type { Answer } from "../command-failure.ts";
+
 /** The repository a Release's image is tagged in, as Feature 001's 0.0.1 was. */
 const IMAGE_REPOSITORY = "localhost/songhealth-app";
 
@@ -31,7 +33,10 @@ export interface CheckRun {
 	conclusion: string | null;
 }
 
-/** What the cut reads before it builds anything. */
+/**
+ * What the cut reads before it builds anything. An `Answer` that could not be told refuses the cut
+ * under that cause, never as a no (#586).
+ */
 export interface CutFacts {
 	version: string;
 	/** `git status --porcelain` of the checkout the command runs from, one line each. */
@@ -42,15 +47,15 @@ export interface CutFacts {
 	 * Whether the version's folder exists in the releases folder: its record, or what a cut that
 	 * could not remove its folder left.
 	 */
-	recordExists: boolean;
+	recordExists: Answer;
 	/** Whether the tag `v<version>` exists in the checkout. */
-	tagExists: boolean;
+	tagExists: Answer;
 	/** Whether the version's image exists in the workstation's storage. */
-	imageExists: boolean;
+	imageExists: Answer;
 	/** `package.json`'s version at the build commit. */
 	packageVersion: string;
 	/** Whether the build commit is on `origin/main`. */
-	onMain: boolean;
+	onMain: Answer;
 }
 
 /** The path a porcelain status line names: the new one of a rename. */
@@ -58,6 +63,13 @@ function changedPath(line: string): string {
 	const path = line.slice(3);
 	const arrow = path.indexOf(" -> ");
 	return arrow >= 0 ? path.slice(arrow + 4) : path;
+}
+
+/** The refusal of a question whose answer could not be told, or of one answered yes. */
+function unlessNo(answer: Answer, question: string, yes: string): string[] {
+	if (typeof answer === "object")
+		return [`whether ${question} could not be told (${answer.error})`];
+	return answer ? [yes] : [];
 }
 
 /** Why the cut refuses, one line each: none for a cut it may make. */
@@ -78,13 +90,21 @@ export function cutRefusals(facts: CutFacts): string[] {
 		else if (run.conclusion !== "success")
 			refusals.push(`the commit's checks have not passed: ${run.name} is ${run.conclusion}`);
 	}
-	if (facts.recordExists) refusals.push(`${version} already has a record`);
-	if (facts.tagExists) refusals.push(`${version} already has a tag`);
-	if (facts.imageExists) refusals.push(`${version} already has an image: ${imageName(version)}`);
+	const has = (what: string) => `${version} already has ${what}`;
+	const image = imageName(version);
+	refusals.push(
+		...unlessNo(facts.recordExists, has("a record"), has("a record")),
+		...unlessNo(facts.tagExists, has("a tag"), has("a tag")),
+		...unlessNo(facts.imageExists, has(`an image, ${image},`), has(`an image: ${image}`)),
+	);
 	if (!isCandidate(version)) {
 		if (facts.packageVersion !== version)
 			refusals.push(`package.json reads ${facts.packageVersion} at the commit, not ${version}`);
-		if (!facts.onMain)
+		if (typeof facts.onMain === "object")
+			refusals.push(
+				`${version} is a Release, and whether the commit is on origin/main could not be told (${facts.onMain.error})`,
+			);
+		else if (!facts.onMain)
 			refusals.push(`${version} is a Release, and the commit is not on origin/main`);
 	}
 	return refusals;
@@ -229,7 +249,7 @@ export interface PinFacts {
 	/** The application unit's text at that commit. */
 	unit: string;
 	/** Whether the commit descends from the build commit. */
-	descends: boolean;
+	descends: Answer;
 	/**
 	 * Whether origin/main or an integration branch of origin holds the commit: its review merged it.
 	 */
@@ -248,7 +268,11 @@ export function pinFailures(record: ReleaseRecord, facts: PinFacts): string[] {
 	if (facts.commit === record.buildCommit)
 		return ["the pin is the build commit: it is a second commit, reviewed on its own"];
 	const failures: string[] = [];
-	if (!facts.descends)
+	if (typeof facts.descends === "object")
+		failures.push(
+			`whether ${short(facts.commit)} descends from the build commit ${short(record.buildCommit)} could not be told (${facts.descends.error})`,
+		);
+	else if (!facts.descends)
 		failures.push(
 			`${short(facts.commit)} does not descend from the build commit ${short(record.buildCommit)}`,
 		);
@@ -312,15 +336,18 @@ export const FEATURE_001_IMAGE =
 export function storageFailures(storage: {
 	before: string[];
 	after: string[];
-	feature001Present: boolean;
+	feature001Present: Answer;
 }): string[] {
 	const after = new Set(storage.after);
 	const failures = storage.before
 		.filter((id) => !after.has(id))
 		.map((id) => `an image was removed during the cut: ${id}`);
-	if (!storage.feature001Present)
+	const feature001 = `the Feature 001 image ${FEATURE_001_IMAGE.slice(0, 46)}…`;
+	if (typeof storage.feature001Present === "object")
 		failures.push(
-			`the Feature 001 image ${FEATURE_001_IMAGE.slice(0, 46)}… is not in the workstation's storage`,
+			`whether ${feature001} is in the workstation's storage could not be told (${storage.feature001Present.error})`,
 		);
+	else if (!storage.feature001Present)
+		failures.push(`${feature001} is not in the workstation's storage`);
 	return failures;
 }

@@ -107,17 +107,21 @@ export function parseHostConfig(text: string): HostConfig | { error: string } {
 /**
  * Why the night's run stops before it touches anything, or nothing. It never stops an application
  * it could not report on, and it takes no set of an application that was not running: someone
- * stopped it, or it failed, and starting it could cut across their work (PO, #460 answer 2).
+ * stopped it, or it failed, and starting it could cut across their work (PO, #460 answer 2). Nor of
+ * one whose state it could not read (#586).
  */
 export function startRefusal(facts: {
-	appState: string;
+	appState: string | { error: string };
 	alertCommand: string | undefined;
 }): string | undefined {
 	if (facts.alertCommand === undefined) {
 		return "the host names no SONGHEALTH_ALERT_COMMAND in the account's host.env: the run stops nothing it could not report on";
 	}
+	if (typeof facts.appState !== "string") {
+		return `the application's state could not be read (${facts.appState.error}): no Recovery Set tonight, and the run leaves it as it is`;
+	}
 	if (facts.appState !== "active") {
-		return `the application is not running (${facts.appState || "unknown"}): no Recovery Set tonight, and the run leaves it as it is`;
+		return `the application is not running (${facts.appState}): no Recovery Set tonight, and the run leaves it as it is`;
 	}
 	return undefined;
 }
@@ -177,7 +181,8 @@ export interface NightResult {
 	complete: boolean;
 	failedStep?: Step;
 	reason?: string;
-	appRunning: boolean;
+	/** Null when the application's state could not be read (Product Owner, #586 "Decisions", 3). */
+	appRunning: boolean | null;
 	downtimeSeconds?: number;
 	setBytes?: number;
 	/** On a night with a message: whether the host's alert command accepted it (#462). */
@@ -188,7 +193,7 @@ export function nightResult(input: {
 	startedAt: Date;
 	set: string;
 	done: readonly Done[];
-	appRunning: boolean;
+	appRunning: boolean | null;
 	reason?: string;
 	stoppedAt?: Date;
 	startedAgainAt?: Date;
@@ -224,6 +229,15 @@ export function recordedResult(result: NightResult, accepted: boolean | undefine
 	return result.result === "ok" ? result : { ...result, alerted: accepted === true };
 }
 
+/** What the alert says of the application at the night's end. */
+function applicationLine(appRunning: boolean | null): string {
+	if (appRunning === null)
+		return `The application's state could not be read: ask it with systemctl --user is-active ${APP_SERVICE}, and look at the site.`;
+	return appRunning
+		? "The application is running again."
+		: "The application is NOT running: the site shows the notice or nothing.";
+}
+
 /** The alert a night that did not end with its set sends through the host's command, or nothing. */
 export function alertMessage(result: NightResult): { subject: string; body: string } | undefined {
 	if (result.result === "ok") return undefined;
@@ -237,9 +251,7 @@ export function alertMessage(result: NightResult): { subject: string; body: stri
 		result.result === "refused"
 			? "No set was taken, and the application was left as it was."
 			: `The set ${result.set} was not kept: the folder of finished sets holds only the earlier ones.`,
-		result.appRunning
-			? "The application is running again."
-			: "The application is NOT running: the site shows the notice or nothing.",
+		applicationLine(result.appRunning),
 		"Read the night: journalctl --user -u songhealth-recovery-set.service -t node, and ~/.local/state/songhealth/nightly-recovery-set.json (production-foundation.md §7.9).",
 		"",
 	].join("\n");
