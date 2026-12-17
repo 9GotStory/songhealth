@@ -2446,8 +2446,9 @@ a stopped unit and `--setenv=` were read there with a command that did nothing e
 | restore | its question, after its reset (1.1.0's too) | its question, after its reset | after its reset |
 
 **Untried:** an update or a rollback in the unit on a host past its question, up to which both ran on
-the rehearsal machine, answered `no` (#534); a connection that goes silent without closing; a host that restarts during a run; a unit stopped on a host while a tool works inside the
-database's container, which may go on there for a while.
+the rehearsal machine, answered `no` (#534); a connection that goes silent without closing; a host
+that restarts during a run; a unit stopped on a host while a tool works inside the database's
+container, which may go on there for a while.
 
 ## 8. Readiness interpretation
 
