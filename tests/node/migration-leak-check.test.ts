@@ -508,6 +508,16 @@ describe("the check before a comment, scripts/leak-check.ts", () => {
 			assert.equal(status, 1);
 			assert.match(stderr, /^file 1 of those given: the file name of attachment 11$/m);
 			assert.equal(`${stdout}${stderr}`.toLowerCase().includes("zebrafjord"), false);
+			// git quotes such a name in the diff the export's check reads.
+			await writeFile(join(home, 'ZebraFJORD "x".md'), `It quotes ${NAME}.\n`);
+			for (const args of [
+				["init", "--quiet"],
+				["add", 'ZebraFJORD "x".md'],
+			])
+				assert.equal(spawnSync("git", args, { cwd: home }).status, 0);
+			const tree = run("--tree");
+			assert.equal(tree.status, 1);
+			assert.equal(`${tree.stdout}${tree.stderr}`.toLowerCase().includes("zebrafjord"), false);
 		}),
 	);
 

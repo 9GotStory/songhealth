@@ -37,7 +37,7 @@ interface Place {
 	/** A folder for the case's files, outside any repository. */
 	folder: string;
 	/** Runs the command there, or in `cwd`. */
-	run: (args: string[], options?: { cwd?: string; path?: string }) => Output;
+	run: (args: string[], options?: { cwd?: string; path?: string; env?: object }) => Output;
 	/** Where the command puts a failed tool's text. */
 	temporary: string;
 	home: string;
@@ -66,11 +66,11 @@ async function withRules(rules: string | undefined, use: (place: Place) => Promi
 			folder,
 			temporary,
 			home,
-			run: (args, { cwd = folder, path = process.env["PATH"] } = {}) => {
+			run: (args, { cwd = folder, path = process.env["PATH"], env = {} } = {}) => {
 				const result = spawnSync(process.execPath, [COMMAND, ...args], {
 					cwd,
 					encoding: "utf8",
-					env: { ...process.env, HOME: home, TMPDIR: temporary, PATH: path },
+					env: { ...process.env, HOME: home, TMPDIR: temporary, PATH: path, ...env },
 				});
 				const printed = `${result.stdout}${result.stderr}`.toLowerCase();
 				assert.equal(printed.includes(TERM), false, "the output holds the term");
@@ -126,6 +126,20 @@ describe("a file checked against the private rules", () => {
 				const { status, stderr } = run([file]);
 				assert.equal(status, 1, file);
 				assert.ok(stderr.includes(`${file}:${line}: a private name`), stderr);
+			}
+		}),
+	);
+
+	it("stops in a text that looks like another kind of file", needsGitleaks, () =>
+		withRules(RULES, async ({ folder, run }) => {
+			// Gitleaks 8.30.1 reads nothing of a tar archive, a DICM picture or a disk image.
+			for (const [before, sign] of [
+				[255, "ustar"],
+				[126, "DICM"],
+				[32_767, "CD001"],
+			] as const) {
+				await writeFile(join(folder, "note.md"), `${"p".repeat(before)}${sign} ${WRITTEN}\n`);
+				assert.match(run(["note.md"]).stderr, /^note\.md:1: a private name$/m, sign);
 			}
 		}),
 	);
@@ -314,6 +328,28 @@ describe("the staged changes checked against the private rules", needsGitleaks, 
 			assert.equal(status, 1);
 			assert.match(stderr, /the file on line 1 of `git diff --cached .*`, its name/);
 			assert.match(stderr, /the file on line 2 of `git diff --cached .*`, its name/);
+		}));
+
+	it("stops on a staged line, by its number, whatever git's environment says", () =>
+		inRepository(HELD, async ({ git, write, run }) => {
+			await write("docs/note.md", `One.\nTwo.\n${WRITTEN}\n`);
+			git("add", ".");
+			for (const env of [{ GIT_LITERAL_PATHSPECS: "1" }, { GIT_DIFF_OPTS: "--unified=5" }]) {
+				const { stderr } = run(["--staged"], { env });
+				assert.match(stderr, /^docs\/note\.md:3: a private name$/m, Object.keys(env)[0]);
+			}
+		}));
+
+	it("never prints a held name beside one that holds a line break", () =>
+		inRepository(HELD, async ({ git, write, run }) => {
+			// Listed before the held name, whose number a line break in it must not move.
+			await write("A\nb.md", "Nothing here.\n");
+			await write(`${WRITTEN}.md`, `${WRITTEN}\n`);
+			await write("zz.md", "Nothing here.\n");
+			git("add", ".");
+			const { status, stderr } = run(["--staged"]);
+			assert.equal(status, 1);
+			assert.match(stderr, /^the file on line 2 of `git diff .*`:1: a private name$/m);
 		}));
 
 	it("stops on a staged binary file's text and a link's target", () =>

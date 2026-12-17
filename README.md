@@ -239,7 +239,8 @@ node scripts/leak-check.ts --staged    # the staged changes: .githooks/pre-commi
 ```
 
 - **What it prints:** the file and the line of each finding, never the name. A file whose own name
-  holds one is given by its line in a list the message names, such as `git ls-files`.
+  holds one is given by its number: among the files given, or in a list the message names, such as
+  `git ls-files`.
 - **The commit's message:** `.githooks/commit-msg` runs the first one on it (Product Owner, #527
   comment 7797910399).
 - **The Legacy site's export:** the first two also run `scripts/migration.ts leak-check` on the

@@ -16,11 +16,12 @@
 // or no rule file or export to read, which it says. Exit 1: a finding, or a check that could not be
 // made. Exit 2: a wrong use. It reads text in UTF-8 alone.
 //
-// Gitleaks 8.30.1 passes, with exit 0, what it did not read: a file that is not there, staged
-// changes under some of git's settings, a finding its ignore file or a `gitleaks:allow` names, a
-// configuration without a rule and a rule whose id a later one repeats (#527 comment 7798605921).
-// So the command reads the files and the staged changes itself, refuses such a configuration, and
-// runs Gitleaks on its standard input, in a folder without an ignore file.
+// Gitleaks 8.30.1 passes, with exit 0, what it did not read: a file that is not there, an input
+// that looks like a PDF or an archive, staged changes under some of git's settings, a finding its
+// ignore file or a `gitleaks:allow` names, a configuration without a rule and a rule whose id a
+// later one repeats (#527 comment 7798605921). So the command reads the files and the staged
+// changes itself, refuses such a configuration, and runs Gitleaks on its standard input, in a
+// folder without an ignore file.
 
 import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync, statSync } from "node:fs";
@@ -73,7 +74,9 @@ interface Reading {
 /** What git prints for `args`, run in `cwd`. */
 function git(cwd: string, args: string[]): string {
 	const doing = "listing what to read";
-	const result = runTool("leak-check", "git", args, { tool: "git", doing, cwd });
+	// It would override --unified (git 2.56.1, git(1) "GIT_DIFF_OPTS").
+	const env = { ...process.env, GIT_DIFF_OPTS: "" };
+	const result = runTool("leak-check", "git", args, { tool: "git", doing, cwd, env });
 	if ("failure" in result) throw new OwnWords(result.failure);
 	return result.output;
 }
@@ -116,13 +119,19 @@ function readingOf(args: string[]): Reading {
 	}
 	const list = ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=d"];
 	// Each option a git setting could change is given, and a binary file is read as text.
-	const diff = ["diff", "--cached", "--no-renames", "--unified=0", "--inter-hunk-context=0"];
-	const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--text"];
+	const diff = ["--literal-pathspecs", "diff", "--cached", "--no-renames", "--unified=0"];
+	const plain = [
+		"--inter-hunk-context=0",
+		"--no-color",
+		"--no-ext-diff",
+		"--no-textconv",
+		"--text",
+	];
 	return {
 		names: namesFrom(root, list),
 		unnamed: (number) => `the file on line ${number} of \`git ${list.join(" ")}\``,
 		namesCount: true,
-		lines: (file) => addedLines(file, git(root, [...diff, ...plain, "--", `:(literal)${file}`])),
+		lines: (file) => addedLines(file, git(root, [...diff, ...plain, "--", file])),
 	};
 }
 
@@ -202,7 +211,11 @@ function exportPasses(args: string[], unnamed: Map<string, string>): boolean {
 	const run = [script, "leak-check", siteExport, ...args];
 	const result = spawnSync(process.execPath, run, { encoding: "utf8", maxBuffer: 1 << 28 });
 	let printed = result.stderr ?? "";
-	for (const [name, stand] of unnamed) printed = printed.replaceAll(name, stand);
+	for (const [name, stand] of unnamed) {
+		// The check names a staged file as git's diff does, which quotes some as JSON would.
+		for (const written of [JSON.stringify(name).slice(1, -1), name])
+			printed = printed.replaceAll(written, stand);
+	}
 	process.stderr.write(printed);
 	if (result.status !== 0 && result.status !== 1)
 		throw new OwnWords(toolEnding("node", ["migration.ts"], result));
@@ -217,7 +230,11 @@ function check(args: string[]): boolean {
 		console.error(`leak-check: no private rules read: ~/${RULES} is not there`);
 	} else {
 		const reading = readingOf(args);
-		const names = reading.names.map((text, index) => ({ file: text, line: index + 1, text }));
+		const names = reading.names.map((file, index) => ({
+			file,
+			line: index + 1,
+			text: file.replaceAll("\n", " "),
+		}));
 		for (const { file, line } of heldIn(rules.file, names))
 			unnamed.set(file, reading.unnamed(line));
 		passes = rulesPass(rules.file, reading, unnamed);

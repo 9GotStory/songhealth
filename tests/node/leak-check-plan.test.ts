@@ -82,7 +82,11 @@ describe("what Gitleaks reads", () => {
 
 	it("has a blank line before each line, which a finding's line leads back to", () => {
 		const input = inputOf(pieces).split("\n");
-		assert.deepEqual(input, ["", "", "one", "", "", "", "three", "", "one"]);
+		assert.deepEqual(input.with(0, input[0]!.trim()), [
+			...["", "", "one"],
+			...["", "", "", "three"],
+			...["", "one"],
+		]);
 		assert.deepEqual(
 			[3, 7, 9].map((line) => {
 				const { file, line: own, text } = pieceAt(pieces, line);

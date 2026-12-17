@@ -1,7 +1,7 @@
 // What scripts/leak-check.ts gives Gitleaks to read, and where its findings stand (#527). It
 // imports nothing, so node:test checks it directly (tests/node/leak-check-plan.test.ts).
 
-/** A line of a file, or a piece of one, under the line's own number. */
+/** A line of a file, or a piece of one, under the line's own number: it holds no line break. */
 export interface Line {
 	file: string;
 	line: number;
@@ -62,14 +62,18 @@ export function piecesOf(lines: Line[]): Line[] {
 	});
 }
 
+/** More bytes than a file's kind is read from. */
+const SIGNS = 40_000;
+
 /**
  * The pieces as the one text Gitleaks reads on its standard input, a blank line before each.
  * Gitleaks 8.30.1 cuts a long input at the first blank line after 100,000 bytes, or after 125,000
- * wherever that falls, and misses a name across the cut; and it reads nothing of an input that
- * starts as a PDF does (#527 comment 7798605921).
+ * wherever that falls, and misses a name across the cut. It also reads nothing of an input that
+ * looks like a file of some kinds, such as a PDF, by a sign at its start or as far in as byte
+ * 32,769: the spaces before the pieces keep that room (#527 comment 7798605921).
  */
 export function inputOf(pieces: Line[]): string {
-	return pieces.map(({ text }) => `\n\n${text}`).join("");
+	return " ".repeat(SIGNS) + pieces.map(({ text }) => `\n\n${text}`).join("");
 }
 
 /**
