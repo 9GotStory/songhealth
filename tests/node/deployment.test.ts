@@ -26,9 +26,11 @@ import {
 	rollbackRefusals,
 	rollingBack,
 	rollbackSteps,
+	setRestored,
 	startedUpdate,
 	UPDATE_STEPS,
 	updateRefusals,
+	wayBack,
 	type DeploymentState,
 	type InstallPlan,
 	type RollbackFacts,
@@ -120,10 +122,25 @@ const UPDATING: DeploymentState = {
 	previous: { version: "1.0.0-rc.1", image: RC1_PIN, checkout: BEFORE },
 	preUpdateSet: "2026-11-29T081001Z",
 	migrationsApplied: null,
+	restoreUnfinished: false,
 };
 
 /** The same update once it ended well, its start having applied no migration. */
 const UPDATED: DeploymentState = { ...UPDATING, status: "done", migrationsApplied: 0 };
+
+/** When a rollback of that update began. */
+const BACK = new Date("2026-11-29T08:30:00.000Z");
+
+/** The same record as a Release before #592 wrote it, with no word of a restore. */
+function before592(state: DeploymentState): DeploymentState {
+	const { restoreUnfinished: _, ...rest } = state;
+	return rest;
+}
+
+/** A rollback's record once its restore began (true) or passed (false). */
+function restored(status: "started" | "failed", restoreUnfinished: boolean): DeploymentState {
+	return { ...rollingBack(UPDATED, BACK), status, restoreUnfinished };
+}
 
 describe("the command line", () => {
 	it("takes update with a Release's folder, rollback, and rollback --restore", () => {
@@ -254,7 +271,7 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 			"the last update, to 1.0.0-rc.2 at 2026-11-29T08:10:00.000Z, ended failed: finish it with a rollback first (node scripts/deployment.ts rollback)",
 		]);
 		assert.deepEqual(updateRefusals({ ...READY, state: UPDATING }), [
-			"the last update, to 1.0.0-rc.2 at 2026-11-29T08:10:00.000Z, did not end: finish it with a rollback first (node scripts/deployment.ts rollback)",
+			"the last update, to 1.0.0-rc.2 at 2026-11-29T08:10:00.000Z, did not end: finish it with a rollback first (node scripts/deployment.ts rollback --restore)",
 		]);
 		assert.deepEqual(
 			updateRefusals({
@@ -265,6 +282,9 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 				"the last rollback, to 1.0.0-rc.1 at 2026-11-29T08:30:00.000Z, ended failed: finish it with a rollback first (node scripts/deployment.ts rollback)",
 			],
 		);
+		assert.deepEqual(updateRefusals({ ...READY, state: restored("failed", true) }), [
+			"the last rollback, to 1.0.0-rc.1 at 2026-11-29T08:30:00.000Z, ended failed: finish it with a rollback first (node scripts/deployment.ts rollback --restore)",
+		]);
 		assert.deepEqual(updateRefusals({ ...READY, state: { error: "is not JSON" } }), [
 			"the deployment's record ~/.local/state/songhealth/deployment.json is not JSON",
 		]);
@@ -337,6 +357,24 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 			assert.deepEqual(updateRefusals({ ...READY, appState }), [
 				`the application is not running (${appState}): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9); start it (systemctl --user start songhealth-app.service), or roll back when its start fails (§7.12 "When a start fails")`,
 			]);
+	});
+
+	it("gives no advice to start the application after a run that did not end well, or with a record that cannot be read: the database may be partial", () => {
+		const stopped =
+			"the application is not running (inactive): an update first takes a Recovery Set, and the night's run takes none of an application that is not running (production-foundation.md §7.9)";
+		assert.deepEqual(
+			updateRefusals({ ...READY, appState: "inactive", state: { error: "is not JSON" } }),
+			[stopped, "the deployment's record ~/.local/state/songhealth/deployment.json is not JSON"],
+		);
+		const refusals = updateRefusals({
+			...READY,
+			appState: "inactive",
+			state: restored("failed", true),
+		});
+		assert.deepEqual(refusals, [
+			stopped,
+			"the last rollback, to 1.0.0-rc.1 at 2026-11-29T08:30:00.000Z, ended failed: finish it with a rollback first (node scripts/deployment.ts rollback --restore)",
+		]);
 	});
 
 	it("refuses while the night's run runs", () => {
@@ -1017,8 +1055,38 @@ describe("what the deployment records", () => {
 				previous: null,
 				preUpdateSet: null,
 				migrationsApplied: 0,
+				restoreUnfinished: false,
 			},
 		);
+	});
+
+	it("a rollback that ends well clears a restore that did not pass, and one the record says nothing of", () => {
+		const left = restored("failed", true);
+		for (const state of [left, before592(left)])
+			assert.equal(
+				rolledBack(state, { began: BACK, migrationsApplied: 0 }).restoreUnfinished,
+				false,
+			);
+	});
+
+	it("a later rollback under way keeps what the record says of the last one's restore: raised, passed, or nothing", () => {
+		const later = new Date("2026-11-29T09:00:00.000Z");
+		assert.equal(rollingBack(restored("failed", true), later).restoreUnfinished, true);
+		assert.equal(rollingBack(restored("started", true), later).restoreUnfinished, true);
+		assert.equal(rollingBack(restored("failed", false), later).restoreUnfinished, false);
+		for (const status of ["failed", "started"] as const) {
+			const silent = before592(restored(status, true));
+			assert.equal("restoreUnfinished" in rollingBack(silent, later), false, status);
+		}
+	});
+
+	it("the first rollback of an update recorded without the fact says that no restore began", () => {
+		for (const status of ["started", "failed", "done"] as const)
+			assert.equal(
+				rollingBack(before592({ ...UPDATED, status }), BACK).restoreUnfinished,
+				false,
+				status,
+			);
 	});
 
 	it("a rollback under way keeps the update's Releases, its set and its count, so that a failed one can be tried again, alone or with data", () => {
@@ -1052,6 +1120,12 @@ describe("what the deployment records", () => {
 
 	it("reads its own record back, and refuses one it did not write", () => {
 		assert.deepEqual(parseState(JSON.stringify(UPDATED)), UPDATED);
+		for (const state of [before592(UPDATED), before592(restored("failed", true))])
+			assert.deepEqual(parseState(JSON.stringify(state)), state);
+		for (const unfinished of [true, false]) {
+			const state = restored("started", unfinished);
+			assert.deepEqual(parseState(JSON.stringify(state)), state);
+		}
 		assert.deepEqual(parseState("{"), { error: "is not JSON" });
 		for (const broken of [
 			{ ...UPDATED, action: "install" },
@@ -1059,6 +1133,8 @@ describe("what the deployment records", () => {
 			{ ...UPDATED, current: { version: "1.0.0-rc.2" } },
 			{ ...UPDATED, previous: undefined },
 			{ ...UPDATED, migrationsApplied: "0" },
+			{ ...UPDATED, restoreUnfinished: "false" },
+			{ ...UPDATED, restoreUnfinished: null },
 		])
 			assert.deepEqual(
 				parseState(JSON.stringify(broken)),
@@ -1246,6 +1322,84 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 			rollbackRefusals({ ...CAN, restore: true, state: { ...UPDATED, migrationsApplied: 3 } }),
 			[],
 		);
+	});
+
+	const PARTIAL =
+		"the last rollback's restore began and is not recorded as passed, so the database may be empty or partial: roll back with data (node scripts/deployment.ts rollback --restore)";
+	const SILENT =
+		"the record does not say whether the last rollback's restore passed, so the database may be empty or partial: roll back with data (node scripts/deployment.ts rollback --restore)";
+
+	it("refuses the image alone while the last rollback's restore has not passed, with no migration applied, and admits the rollback with data (PO, #592 comment 7794371515)", () => {
+		const states = [restored("failed", true), restored("started", true)];
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state, restore: true }), [], state.status);
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state }), [PARTIAL], state.status);
+	});
+
+	it("admits the image alone after a rollback that did not end well once its restore had passed", () => {
+		for (const status of ["failed", "started"] as const)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state: restored(status, false) }), [], status);
+	});
+
+	it("admits the image alone once the restore has passed, whatever the update's start had applied: the set holds none of it", () => {
+		for (const migrationsApplied of [0, 2, null]) {
+			const before = { ...restored("started", true), migrationsApplied };
+			const after = setRestored(before);
+			assert.deepEqual(after, { ...before, restoreUnfinished: false, migrationsApplied: 0 });
+			assert.deepEqual(rollbackRefusals({ ...CAN, state: { ...after, status: "failed" } }), []);
+			assert.equal(wayBack(after), "node scripts/deployment.ts rollback");
+		}
+	});
+
+	it("refuses the image alone after a rollback that did not end well whose record says nothing of a restore, and reads an update's as before", () => {
+		for (const status of ["done", "failed", "started"] as const)
+			assert.deepEqual(
+				rollbackRefusals({ ...CAN, state: before592({ ...UPDATED, status }) }),
+				[],
+				status,
+			);
+		const states = [restored("failed", false), restored("started", false)].map(before592);
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state, restore: true }), [], state.status);
+		for (const state of states)
+			assert.deepEqual(rollbackRefusals({ ...CAN, state }), [SILENT], state.status);
+	});
+
+	it("names each reason against the image alone by a line of its own", () => {
+		const state = { ...restored("failed", true), migrationsApplied: 1 };
+		assert.deepEqual(rollbackRefusals({ ...CAN, state }), [
+			PARTIAL,
+			"the update's start applied 1 migration, which 1.0.0-rc.1's startup gate refuses: roll back with data (node scripts/deployment.ts rollback --restore)",
+		]);
+	});
+
+	it("names the way back with data where the record has the image alone refused, and the plain command otherwise", () => {
+		const plain = "node scripts/deployment.ts rollback";
+		const withData = "node scripts/deployment.ts rollback --restore";
+		// A record that cannot be read has both refused; the plain command names that, and loses
+		// nothing.
+		assert.equal(wayBack("none"), plain);
+		assert.equal(wayBack({ error: "is not JSON" }), plain);
+		const ended = before592(rolledBack(UPDATED, { began: BACK, migrationsApplied: 0 }));
+		assert.equal(wayBack(ended), plain, "a rollback before #592 that ended well");
+		const ways: [string, DeploymentState, string][] = [
+			["an update that applied none", { ...UPDATED, status: "failed" }, plain],
+			["an update before #592", before592({ ...UPDATED, status: "failed" }), plain],
+			["a restore that passed", restored("failed", false), plain],
+			[
+				"an update that applied one",
+				{ ...UPDATED, status: "failed", migrationsApplied: 1 },
+				withData,
+			],
+			["an update whose count was not read", UPDATING, withData],
+			["a restore that did not pass", restored("failed", true), withData],
+			["a rollback before #592", before592(restored("failed", false)), withData],
+		];
+		for (const [name, state, way] of ways) {
+			assert.equal(rollbackRefusals({ ...CAN, state }).length > 0, way === withData, name);
+			assert.equal(wayBack(state), way, name);
+		}
 	});
 
 	it("refuses the rollback with data without the update's set whole in ~/recovery-sets, or with a set taken under another image", () => {

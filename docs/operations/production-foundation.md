@@ -2080,9 +2080,9 @@ It exits:
 - 0 when done;
 - 1 when it was refused, not approved, or failed before the stop, so nothing that runs changed;
 - 2 on a wrong command line;
-- 3 when it failed after the stop, so the runtime may be partial, and the rollback is the way back;
-  and 3 as well when its record could not be written at the end, which then still says `started`;
-  the lines above it say how the run ended;
+- 3 when it failed after the stop, so the runtime may be partial, and the way back is the rollback
+  its last lines name (below); and 3 as well when its record could not be written at the end, which
+  then still says `started`; the lines above it say how the run ended;
 - 4 when the new Release runs and answers, but the images step failed. The record says `done`,
   and an older image that stays is removed by its digest by hand.
 
@@ -2129,7 +2129,17 @@ workstation without the container; the one for a missing value ran only outside 
   `failed`);
 - the Release that is current and the previous one, each by version, image and checkout commit;
 - the set taken before the update;
-- the migrations the update's start applied.
+- `migrationsApplied`, the migrations the update's start applied, which a restore that passed sets to
+  0: the set was taken before the update and holds none of them (Product Owner, #592 comment
+  7794924851);
+- `restoreUnfinished`, from the first Release after 1.1.0 (#592): `true` from just before a
+  rollback's restore begins until it has passed, when the database may be empty or partial, and
+  `false` otherwise. Where it cannot be written before the restore, the restore does not start.
+  Every other end of the restore leaves it `true`: one of its questions not answered `yes`, or an
+  exit status of 1, which 1.1.0's and earlier ones' restore can give after it had finished (#568).
+  A later rollback that fails before
+  its own restore leaves it as it was, and a rollback that ends well clears it. Where it cannot be
+  written once the restore has passed, the run says so, goes on to the start, and it stays `true`.
 
 **The rollback**, as the account, from the same checkout, in the same unit (§7.13), with the
 `--setenv=` before `~/.local/bin/node` on the rehearsal machine as above:
@@ -2154,6 +2164,14 @@ systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator
   loses everything written since the set was taken, just before
   the update. That is a restore that can lose data, and it needs the Operator's approval each
   time (spec #450).
+- **With data too while `restoreUnfinished` is `true`**, whatever the count: the image alone would
+  start the application on an empty or partial database. It is refused, and the refusal names
+  `--restore` (Product Owner, #592 comment 7794371515, decision 1). Once the restore has passed and
+  the record says so (`false`, with `migrationsApplied` 0), the image alone is accepted where a later
+  step fails or the record cannot be closed, whatever the update had applied: the site may be in use,
+  and a second restore would lose what was written. A rollback that did not end well and
+  whose record lacks the fact, as 1.1.0's and earlier ones' do, is refused the same way; an update's
+  record without it is read as `false` (decision 2).
 
 Before it asks, it refuses, with exit 1 and nothing changed:
 - no record of a deployment, or one it cannot read;
@@ -2170,7 +2188,8 @@ Before it asks, it refuses, with exit 1 and nothing changed:
   it names no commit to go back to (#586);
 - the night's run running, or less than 30 minutes away, or a `systemctl` that cannot say whether it
   runs (#586);
-- the image alone after a migration;
+- the image alone after a migration, or while the last rollback's restore has not passed or the
+  record does not say (#592);
 - with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
   are kept, so the update's set is gone seven nights later), or the set was taken under another
   image, or its folder or one of its three files is there and cannot be read, which is not a set
@@ -2191,14 +2210,42 @@ admits the set only while the installed unit pins the image the set was taken wi
 two `yes`, and it ends with the integrity check. It runs inside the rollback's unit and needs none
 of its own.
 
-The rollback records its start as `started` once the `yes` is typed, before anything changes. One that ends well makes the previous Release
-current, and leaves none to go back to. One that fails is recorded `failed`, and it can be tried
-again, alone or with data. **After one with data that did not end well, only `rollback --restore`
-again**, never `rollback` alone: the database may be empty or half restored, and the command accepts
-the image alone there when the update had applied no migration (#569, with stand-ins). A command that
-fails names its way back as `node scripts/deployment.ts rollback`: run it in the form above. An
-update is refused until a rollback ends well. The rollback removes
-no image: the next update removes the older one. A unit that the later Release added and the
+The rollback records its start as `started` once the `yes` is typed, before anything changes. One
+that ends well makes the previous Release current, and leaves none to go back to. One that fails is
+recorded `failed`, and it can be tried again, with data, or alone where the record allows it (above). A command that fails after the stop
+names its way back, `node scripts/deployment.ts rollback`, with `--restore` wherever its record has
+the image alone refused, and so does an update refused after a run that did not end well (#592,
+comment 7794371515, decision 3): run it in the form above.
+
+**The commands of 1.1.0 and earlier ones** do not know `restoreUnfinished`: one already in the record
+stays as it was, whatever their restore did, and they always name the plain `rollback`. After a
+rollback with data of theirs that did not end well, run **only `rollback --restore` again**, never
+`rollback` alone, whichever Release's command runs next: they accept it when the record counts no
+migration, and start the application on an empty or half restored database (#569, with stand-ins).
+
+**When `--restore` is refused because the set has gone** from `~/recovery-sets`, bring that set back
+from the copy off the host, which keeps 30 daily and 12 monthly sets (§7.9 "Off the host"), then run
+`rollback --restore` again (untried):
+
+1. Read the set's name: `preUpdateSet` in `~/.local/state/songhealth/deployment.json`.
+2. The Operator brings it back as §7.10 step 5 does, into `~/recovery-fetched/<set>`. That step's
+   last comparison, with the set on the host, has nothing to compare with here: the restore checks
+   each archive against the set's manifest before its reset (§7.6). Where the copy no longer holds
+   the set either, this command cannot go back with data.
+3. As the account, move it among the finished sets. A folder of that name that is still there is not
+   whole, and goes aside first (`mv ~/recovery-sets/<set> ~/recovery-fetched/<set>-not-whole`).
+
+   ```bash
+   test ! -e ~/recovery-sets/<set> &&
+     mv ~/recovery-fetched/<set> ~/recovery-sets/<set>
+   ls -l ~/recovery-sets/<set>      # database.dump, manifest.json and media.tar
+   ```
+4. Run `rollback --restore` in the form above before 02:30 Asia/Bangkok. The set is the oldest there,
+   so the next night that keeps its own set removes it again (§7.9 step 6); a night refuses, and
+   removes none, while the application is stopped.
+
+**What a rollback leaves.** After one that did not end well, an update is refused until one ends
+well. The rollback removes no image: the next update removes the older one. A unit that the later Release added and the
 earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1 and 1.1.0 add no unit (#463, #470, #516), and no ticket
 yet tries it.
 
@@ -2352,8 +2399,8 @@ A stopped run is not a finished one, though `systemd-run`, where it still waits,
    |---|---|
    | an earlier run's, or no file | the run ended before its stop, and nothing that runs changed: run it again |
    | this run's, `done` | it ended well; after an update's exit status 4, an older image is left to remove (§7.12) |
-   | this run's, `failed` | roll back (§7.12); when the `Started` line ends in `rollback --restore`, with `rollback --restore` and never with `rollback` alone |
-   | this run's, `started`, the unit `inactive` | the run did not close its record. Make the three checks below. When all three hold, the Release runs: leave it, and roll back only before the next update, which refuses until then. Otherwise do as for `failed` |
+   | this run's, `failed` | `rollback` (§7.12): where it must be with data, the command refuses and names `--restore`. With the commands of 1.1.0 or an earlier Release, when the `Started` line ends in `rollback --restore`: `rollback --restore`, never `rollback` alone |
+   | this run's, `started`, the unit `inactive` | the run did not close its record. Make the three checks below. When all three hold, the Release runs: leave it, and roll back only before the next update, which refuses until then; where its `restoreUnfinished` is `true`, or missing after a rollback, or its `migrationsApplied` is not 0, that rollback is with data (§7.12) and loses everything written since the set was taken, so the sooner it runs the less it loses. Otherwise do as for `failed` |
 
    The three checks, when the host has not restarted since: the installed unit pins the image the run
    was to start, readiness reports `ready`, and the site opens in a browser.
