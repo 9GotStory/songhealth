@@ -555,7 +555,8 @@ const S3_STATE =
  * applied none, since the apply is S4. An unreadable journal, or one that shows the gate past S3
  * (an S4 line or its PASS) without S3's line, leaves the count unknown, which refuses the
  * image-only rollback too (Product Owner, #463 comment 7253262881). Whether the gate passed is not
- * known either when the journal could not be read (#586).
+ * known either when the journal could not be read (#586), and one without a line was not: a start
+ * leaves the user manager's own at least (Product Owner, #586 comment 7790951100).
  */
 export function gateOutcome(lines: readonly string[] | { error: string }): {
 	passed: Answer;
@@ -566,6 +567,8 @@ export function gateOutcome(lines: readonly string[] | { error: string }): {
 			passed: { error: `the startup gate's lines could not be read (${lines.error})` },
 			migrationsApplied: null,
 		};
+	if (lines.length === 0)
+		return gateOutcome({ error: "the journal holds no line since the start" });
 	const counts = lines.flatMap((line) => S3_STATE.exec(line)?.[1] ?? []).map(Number);
 	const passed = lines.includes(GATE_PASS);
 	const pastS3 = passed || lines.some((line) => line.startsWith("t013: [S4]"));

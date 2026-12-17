@@ -2044,7 +2044,8 @@ nothing changed.
    `T013 startup acceptance gate: PASS`. Its S3 line,
    `migration state before apply: applied=… pending=… unknown=…`, gives the migrations the start
    applied (its `pending` count), and the update records them for a rollback. A journal that cannot
-   be read fails the step by that cause, and the count stays unread (#586).
+   be read, or that holds no line of the start, fails the step by that cause, and the count stays
+   unread (#586; Product Owner, comment 7790951100).
 8. **ready:** `podman exec systemd-songhealth-app node scripts/verify-readiness.mjs` reports
    `ready`.
 9. **site:** sends one request to `https://songhealth.moph.go.th/` at the host's loopback, through

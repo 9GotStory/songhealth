@@ -918,6 +918,14 @@ describe("the startup gate's lines in the application unit's journal", () => {
 			passed: { error: "the startup gate's lines could not be read (journalctl exited 1)" },
 			migrationsApplied: null,
 		});
+		// A start leaves the user manager's own line at least, so an empty journal was not read.
+		assert.deepEqual(gateOutcome([]), {
+			passed: {
+				error:
+					"the startup gate's lines could not be read (the journal holds no line since the start)",
+			},
+			migrationsApplied: null,
+		});
 		const noS3 = START.filter((line) => !line.startsWith("t013: [S3]"));
 		assert.deepEqual(gateOutcome(noS3), { passed: true, migrationsApplied: null });
 		assert.deepEqual(gateOutcome(noS3.slice(0, 4)), { passed: false, migrationsApplied: null });
