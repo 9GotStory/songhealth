@@ -26,6 +26,12 @@ check() {
 }
 
 check scripts/check-node.sh
+# Typecheck reads the types Astro generates; without them it blames the source's `astro:` imports
+# (#569 retro).
+if [[ ! -f .astro/types.d.ts ]]; then
+  printf 'pre-commit: this worktree was never built, and typecheck needs .astro/types.d.ts: run npm run build:check once, then commit again (README "Prototype workspace")\n' >&2
+  exit 1
+fi
 check npm run --silent format:check
 # Fail on comment formatting before the heavier checks (#193 retro, PO comment 6722771184).
 check node --test tests/node/comment-width.test.ts

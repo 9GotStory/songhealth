@@ -575,6 +575,13 @@ from the runbook alone (AC7), the rollback had none of the update's `export` and
 `<deploymentConfigCommit>` named no source, and the copy lacked the rehearsal machine's port and
 key.
 
+A step that sends the Operator to a command after a failure covers every state the failure can
+leave, and gives the command whole, its options included. Review holds each state against the code
+that refuses the command, such as `rollbackRefusals` in `scripts/deployment/plan.ts`, and asks what
+the command does where nothing refuses it. In #569 the step after a failed rollback said "roll
+back". After a failed `rollback --restore` the plain `rollback` was accepted, and it would have
+started the application on an empty or partial database (#592).
+
 A runbook or an evidence page in `docs/operations/` that says how a system behaves names the run
 that showed it: the ticket and its check, such as #457's W8. What no run showed is written as
 untried, with the ticket that will try it. A way of working the Product Owner approved as an
