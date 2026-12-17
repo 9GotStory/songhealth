@@ -1892,9 +1892,9 @@ command showed before the `yes` on the Production host. The update of 1.2.0 over
 on each machine, with the startup gate passed, 0 migrations and the site at 200. On the Production
 host it took 46.2 s from the stop to readiness, and 73.3 s from the set's step to the stop. The
 content model update followed there ("A Release that changes the content model" below), and
-`stack-check --public` passed its 28 checks. The rehearsal machine ran the same steps first, then
-the rollback with data, the rollback of the image alone after the model update, and the T016 harness
-on `4facf88`, 1.2.0's build commit (exit 0, 42 stage verdicts PASS).
+`stack-check --public` passed its 28 checks. The rehearsal machine ran the update and the model
+update first, then the rollback with data, both updates again, the rollback of the image alone after
+the model update, and the T016 harness on `4facf88`, 1.2.0's build commit (exit 0, 42 stage verdicts PASS).
 
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
@@ -2150,16 +2150,20 @@ workstation without the container; the one for a missing value ran only outside 
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.
-Before the window, §7.4's `--check` from a checkout at the Release's commit, against the site, names
-the changes; it changes nothing. The Operator's approval covers them, with any stored value they
+Before the window, the workstation runs §7.4's `--check` from a checkout at the Release's commit
+against the site. It names the changes to the seed's model and changes nothing. A plugin's settings
+are no part of that model, so a Release that changes them, as 1.2.0 did Office Contact's, names
+that itself. The Operator's approval covers them, with any stored value they
 delete. Staff save no content from the update's `yes` until the step and its checks are done. Once
 the update has ended `done` and the sign-in check has run:
 
 1. Take a Recovery Set under the new Release, with the night's run by hand (§7.9). The update's own
    set is the earlier Release's, for `rollback --restore`; this one is for a model update that goes
    wrong. The site stops a third time for it.
-2. Run §7.4 steps 2 and 3, and enter again the values the change needs.
-3. Revoke the token and remove its file.
+2. Read and keep each stored value the change deletes and the new model needs.
+3. Run §7.4 steps 2 and 3, and enter those values again.
+4. Revoke the token and remove its file. A set restored later brings back the tokens it held, so
+   revoke it again after a restore of a set taken while it was valid.
 
 1.2.0 replaced the Health Services' `latitude` and `longitude` with one field, `coordinates`, and
 Office Contact's two settings with one. Until the values were entered again, the pages showed no
@@ -2176,7 +2180,8 @@ the Admin, since plugin settings take an `admin` token.
   step.
 - **With data**, the update's set brings back the earlier model and its values, and what was
   written since the set is lost. 1.1.0 showed its map links again. An update after it needs the
-  model step again, and a token made after the set is gone with the restored database.
+  model step again, and a token made after the set is gone with the restored database, so that step
+  needs a new one.
 
 **Its record**, `~/.local/state/songhealth/deployment.json`, holds:
 - the last action, `update` or `rollback`, its UTC time and its status (`started`, `done` or
@@ -2248,7 +2253,8 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 - the image alone after a migration, or while the last rollback's restore has not passed or the
   record does not say (#592);
 - with data: the record names no set, or the set is no longer whole in `~/recovery-sets` (seven
-  are kept, so the update's set is gone seven nights later), or the set was taken under another
+  are kept, so the update's set is gone seven nights later, and one night sooner for each set taken
+  by hand since), or the set was taken under another
   image, or its folder or one of its three files is there and cannot be read, which is not a set
   that has gone (#585).
 
@@ -2495,8 +2501,8 @@ a stopped unit and `--setenv=` were read there with a command that did nothing e
 | rollback with data | its stop (1.1.0's too) | not tried | not tried |
 | restore | its question, after its reset (1.1.0's too) | its question, after its reset | after its reset |
 
-**Untried:** an update or a rollback in the unit on a host past its question, up to which both ran on
-the rehearsal machine, answered `no` (#534); a connection that goes silent without closing; a host
+On a host, 1.2.0's updates and rollbacks ran whole in the unit with their output kept (§7.12).
+**Untried:** on a host past the question, one whose output is lost; a connection that goes silent without closing; a host
 that restarts during a run; a unit stopped on a host while a tool works inside the database's
 container, which may go on there for a while.
 
