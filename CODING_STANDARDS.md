@@ -413,6 +413,14 @@ git grep -n -A3 -e 'status === 0' -e 'stdout ?? ""' -e '"stdout" in' \
 
 The search for `catch {` reaches none of the tools #586 lists (#585 retro).
 
+A tool that answers by what it prints answers "no" only once it could read its store.
+`git cat-file --batch-check` prints `missing`, with exit 0, for a commit in a pack it cannot open
+(git 2.56.1; `scripts/command-failure.ts` `holdsObject`), and `journalctl -o cat` prints nothing,
+with exit 0, when it has no line (systemd 262). For each "no" the change reads, review asks for two
+runs: the store closed in the form the host holds it, and exit 0 with nothing printed. In #586 the
+probes closed loose objects alone, while the host's checkout, cloned from a bundle, is one pack
+(#586 retro).
+
 The command's exit status keeps its documented meaning on every failure path: the tool not
 starting, the tool ending before it has read all its input (a broken pipe into it), and the file
 not being written each end in the command's own refusal. In #461 a database container that was not
