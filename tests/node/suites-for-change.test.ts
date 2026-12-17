@@ -51,6 +51,29 @@ describe("suitesFor", () => {
 		});
 	});
 
+	it("follows a library module, imported with its extension or without, and no other file of its name", () => {
+		const withLibrary: SourceFile[] = [
+			...sources,
+			{ path: "src/lib/search.ts", text: "" },
+			{ path: "src/lib/finder.ts", text: 'import {\n\tfind,\n} from "./search.ts";' },
+			{
+				path: "src/pages/health/index.astro",
+				text: 'import { finder } from "../../lib/finder";',
+			},
+			{
+				path: "src/pages/services/[slug].astro",
+				text: 'import Search from "@lucide/astro/icons/search";\nimport x from "../search";',
+			},
+		];
+		assert.deepEqual(suitesFor(["src/lib/search.ts"], withLibrary, suites), {
+			suites: [
+				{ path: "tests/browser/a.spec.ts", because: ["/health"] },
+				{ path: "tests/browser/d.spec.ts", because: ["/health"] },
+			],
+			unmatched: [],
+		});
+	});
+
 	it("lists an edited suite, and a source file that brings in none to read by hand", () => {
 		assert.deepEqual(
 			suitesFor(["tests/browser/b.spec.ts", "src/lib/dates.ts", "README.md"], sources, suites),

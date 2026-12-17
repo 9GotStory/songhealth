@@ -1,9 +1,12 @@
 // Which browser suites read what a change touches (#339 retro): scripts/suites-for-change.ts feeds
 // it the changed paths and the files' text. A page under src/pages/ is read by the suites that
-// name its address; a component or layout, by the suites that name the address of a page that
-// imports it, directly or through another component; a suite the change edits is listed as well.
+// name its address; a component, a layout or a library module, by the suites that name the address
+// of a page that imports it, directly or through other source files; a suite the change edits is
+// listed as well.
 // #339 changed HomeQuickLink for /health, and public-homepage-curation.spec.ts, which reads
 // /health, failed only in the full suite.
+
+import { posix } from "node:path";
 
 /** A file of the repository and its text. */
 export interface SourceFile {
@@ -31,6 +34,17 @@ export function addressOf(page: string): string | undefined {
 	return `/${parts.join("/")}`;
 }
 
+/**
+ * Whether `source` imports `file`, by the import's path from `source`, which may leave `.ts` out
+ * (#600 retro: matching the file's name missed every library module).
+ */
+function importsFile(source: SourceFile, file: string): boolean {
+	return [...source.text.matchAll(/from\s+["'](\.[^"']+)["']/g)].some(([, specifier]) => {
+		const path = posix.join(posix.dirname(source.path), specifier);
+		return path === file || `${path}.ts` === file;
+	});
+}
+
 /** The pages under src/pages/ that import `changed`, directly or through other source files. */
 function pagesImporting(changed: string, sources: SourceFile[]): string[] {
 	const pages = new Set<string>();
@@ -38,13 +52,8 @@ function pagesImporting(changed: string, sources: SourceFile[]): string[] {
 	const queue = [changed];
 	while (queue.length > 0) {
 		const file = queue.shift()!;
-		const name = file.slice(file.lastIndexOf("/") + 1);
 		for (const source of sources) {
-			if (seen.has(source.path)) continue;
-			const imports = source.text.match(/from\s+["'][^"']+["']/g) ?? [];
-			if (!imports.some((line) => line.endsWith(`/${name}"`) || line.endsWith(`/${name}'`))) {
-				continue;
-			}
+			if (seen.has(source.path) || !importsFile(source, file)) continue;
 			seen.add(source.path);
 			if (addressOf(source.path) === undefined) queue.push(source.path);
 			else pages.add(source.path);

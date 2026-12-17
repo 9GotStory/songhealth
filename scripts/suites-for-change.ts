@@ -5,8 +5,8 @@
 //
 // It reads the paths `git diff --name-only <base>` lists, committed or not, and prints each suite
 // under tests/browser/ that names the address of a changed page, or of a page that imports a
-// changed component or layout, with its reasons; then the changed source files that bring in no
-// suite, to read by hand (a style sheet, a helper, a library module); then the Playwright command.
+// changed component, layout or library module, with its reasons; then the changed source files that
+// bring in no suite, to read by hand (a style sheet, a middleware); then the Playwright command.
 // Read-only.
 
 import { execFileSync } from "node:child_process";
