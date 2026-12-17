@@ -327,7 +327,11 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   and `./astro.config.mjs` sets no other. A JSON body whose `Content-Length` is over 10 MiB is
   refused with 413 `PAYLOAD_TOO_LARGE` before it is read (`src/api/parse.ts` `MAX_BODY_SIZE`,
   `parseBody`). Songhealth's proxy refuses any body over 51 MiB with its own code,
-  `REQUEST_BODY_TOO_LARGE` (`./deploy/caddy/songhealth.caddy`, #458).
+  `REQUEST_BODY_TOO_LARGE` (`./deploy/caddy/songhealth.caddy`, #458), and any over 64 KiB at the
+  addresses open without sign-in (#607). `POST …/auth/invite/complete` and `…/auth/signup/complete`
+  parse the body before they check the token, and their credential's `transports` is an array with
+  no maximum (`src/api/schemas/auth.ts` `registrationCredential`), for which zod 4.5.4 keeps an issue
+  for every wrong member (GHSA-mrhx-c7xc-m3w5).
 - An upload whose form gives no usable type takes it from the file name's extension
   (`src/media/mime.ts` `resolveUploadMimeType`).
 - An upload of a file the library already holds answers that item with `deduplicated: true`

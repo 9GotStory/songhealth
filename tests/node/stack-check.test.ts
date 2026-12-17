@@ -9,10 +9,12 @@ import { describe, it } from "node:test";
 import {
 	ADMIN_UPLOAD_BYTES,
 	BODY_LIMIT_BYTES,
+	OPEN_BODY_LIMIT_BYTES,
 	type Answer,
 	type Check,
 	IMAGE_REFUSAL_MARK,
 	judge,
+	MISREAD_REFUSAL_MARK,
 	NOTICE_MARK,
 	parseOptions,
 	plan,
@@ -261,6 +263,21 @@ describe("the requests the check sends", () => {
 		assert.deepEqual(within.expect, { kind: "passedToApp" });
 	});
 
+	it("refuses a smaller body at an address open without sign-in, in an encoded spelling too (#607)", () => {
+		assert.deepEqual(
+			["B3", "B4"].map((id) => {
+				const { method, path, contentLength, expect } = byId(checks, id);
+				return [method, path, contentLength, expect];
+			}),
+			["/_emdash/api/auth/invite/complete", "/_emdash/api/%61uth/invite/complete"].map((path) => [
+				"POST",
+				path,
+				OPEN_BODY_LIMIT_BYTES + 1,
+				{ kind: "bodyRefused" },
+			]),
+		);
+	});
+
 	it("keeps the limit just above the Admin's 50 MiB upload, EmDash 1.1.0's default", () => {
 		assert.equal(ADMIN_UPLOAD_BYTES, 50 * 1024 * 1024);
 		assert.equal(BODY_LIMIT_BYTES, 51 * 1024 * 1024);
@@ -294,6 +311,83 @@ describe("the site file the check reads", () => {
 		assert.match(site, /max_size 51MiB\n/);
 		assert.equal(BODY_LIMIT_BYTES, 51 * 1024 * 1024);
 		assert.match(site, /handle_errors 413 \{[^}]*"code":"REQUEST_BODY_TOO_LARGE"/);
+	});
+
+	it("refuses an address Caddy and Astro read differently, and no other (#607)", () => {
+		const misread = { kind: "status", status: 400, mark: MISREAD_REFUSAL_MARK };
+		assert.deepEqual(
+			["E1", "E2", "E3"].map((id) => [
+				byId(plan(OPTIONS), id).path,
+				byId(plan(OPTIONS), id).expect,
+			]),
+			[
+				["/_%2569mage", misread],
+				["/_emdash/api/%2561uth/invite/complete", misread],
+				["/_emdash/api/comments/news/..%2F..%2Fstack-check", misread],
+			],
+		);
+		assert.match(site, new RegExp(`respond @misread "${MISREAD_REFUSAL_MARK}[^"]*" 400`));
+		const source = /@misread expression `\{path\}\.matches\("\(\?i\)(.+)"\)`\n/.exec(site)?.[1];
+		assert.ok(source, "no @misread rule");
+		// Caddy's {path} is the path decoded once, its dot segments kept.
+		const refused = (path: string) => new RegExp(source, "i").test(decodeURIComponent(path));
+		for (let code = 0x21; code < 0x7f; code++) {
+			const hex = code.toString(16).padStart(2, "0");
+			// decodeURI, which Astro repeats, leaves the encoded reserved characters as they are.
+			const decoded = decodeURI(`%${hex}`) !== `%${hex}`;
+			const plain = /[A-Za-z0-9._~%-]/.test(String.fromCharCode(code));
+			if (plain) assert.equal(decoded, true, hex);
+			for (const each of [hex, hex.toUpperCase()])
+				assert.equal(refused(`/a%25${each}b`), plain, `%25${each}`);
+		}
+		for (const path of [
+			"/_%252569mage",
+			"/a/../b",
+			"/a/%2e%2E/b",
+			"/a/..%2Fb",
+			"/a/.",
+			"/./a",
+			"/..",
+		])
+			assert.equal(refused(path), true, path);
+		for (const path of [
+			"/",
+			"/_%69mage",
+			"/news/ข่าว",
+			encodeURI("/news/ข่าว"),
+			encodeURI(encodeURI("/ข่าว")),
+			"/.well-known/oauth-protected-resource",
+			"/_astro/a..b.js",
+			"/_emdash/api/media/file/01J.webp",
+		])
+			assert.equal(refused(path), false, path);
+		assert.ok(site.indexOf("respond @image ") < site.indexOf("respond @misread"));
+		assert.ok(site.indexOf("respond @misread") < site.indexOf("reverse_proxy 127"));
+	});
+
+	it("holds every open EmDash address that takes a body to the smaller limit, the sign-in's and the upload's apart (#607)", () => {
+		const paths = /@open path (.+)\n/.exec(site)?.[1].split(" ") ?? [];
+		const open = (path: string) =>
+			paths.some((each) =>
+				each.endsWith("*") ? path.startsWith(each.slice(0, -1)) : path === each,
+			);
+		for (const path of [
+			"/_emdash/api/auth/invite/complete",
+			"/_emdash/api/auth/signup/complete",
+			"/_emdash/api/auth/passkey/verify",
+			"/_emdash/api/setup",
+			"/_emdash/api/setup/admin/verify",
+			"/_emdash/api/oauth/register",
+			"/_emdash/api/oauth/token",
+			"/_emdash/oauth/authorize",
+			"/_emdash/api/comments/news/01J",
+		])
+			assert.equal(open(path), true, path);
+		for (const path of ["/_emdash/api/media", "/_emdash/api/content/news", "/contact/feedback"])
+			assert.equal(open(path), false, path);
+		assert.match(site, /request_body @open \{\n\t+max_size 64KiB\n/);
+		assert.equal(OPEN_BODY_LIMIT_BYTES, 64 * 1024);
+		assert.ok(site.indexOf("import songhealth_private") < site.indexOf("request_body @open"));
 	});
 
 	it("redirects only a site media file's href, the way the plan's R and I cases expect", () => {
