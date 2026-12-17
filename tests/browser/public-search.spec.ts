@@ -1,4 +1,4 @@
-// Search (#63, #125; spec #51 "Search", spec #121 "Public routes", ADR 0002, `08`).
+// Search (#63, #125, #600; spec #51 "Search", spec #121 "Public routes", ADR 0002, `08`).
 //
 // A citizen searches all public content at /search. Thai matches as a substring without word
 // spaces, title matches rank above body-only matches, and results are grouped (ข่าวสาร,
@@ -7,9 +7,10 @@
 // links to its canonical address; the reserved Basic Pages link to their /about addresses. A MOIT
 // is found by its title, its summary or the label of a piece of its Evidence, its result names it
 // by its number and fiscal year instead of its kind, and MOITs that tie list the newest fiscal year
-// first. The query, group and page live in the address. Drafts, trashed and unpublished entries
-// never appear, even straight after an unpublish. A query that is too short and one that finds
-// nothing each say so in their own words.
+// first. "MOIT n" finds that MOIT of every year before any other result, and Thai digits read as
+// Arabic ones (#600). The query, group and page live in the address. Drafts, trashed and
+// unpublished entries never appear, even straight after an unpublish. A query that is too short and
+// one that finds nothing each say so in their own words.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -454,6 +455,72 @@ test("MOITs are found by their titles and by an Evidence label alone, under ITA 
 	await expect(groupLink(page, "ITA", 5)).toHaveAttribute("aria-current", "true");
 	await expect(page.getByRole("main")).toContainText("พบ 5 รายการในกลุ่ม ITA");
 	expect(ownTitles(await listedTitles(page), own)).toEqual(expected);
+});
+
+test("MOIT n lists that MOIT of every published year first, the newest year first, then what else holds the words, with its summary unmarked; and Thai digits find what Arabic ones do, the query and each text shown as written", async ({
+	page,
+}) => {
+	const word = thaiWord();
+	const summary = `${SYNTHETIC_FIXTURE_MARK} แผนปี ๒๕๖๕ ฉบับที่ 5`;
+	/** A MOIT of fiscal year `year`, numbered `number`, whose title carries the word. */
+	const numbered = (label: string, year: number, number: number) =>
+		createSyntheticMoit(
+			admin,
+			label,
+			{ year, number, name: `ตัวชี้วัด${word}`, evidence: [] },
+			{ data: { summary } },
+		);
+	const newer = await numbered("number-newer", NEXT_FISCAL_YEAR, 5);
+	const older = await numbered("number-older", FISCAL_YEAR, 5);
+	const fifteenth = await numbered("number-15", NEXT_FISCAL_YEAR, 15);
+	const news = await createDraft("news", `ข่าว MOIT 5 ${word}`, "number-news");
+	// Neither the ITA pages' order nor its reverse, and the News is the one dated result.
+	for (const moit of [fifteenth, newer, older]) await publish("moit", moit);
+	await publish("news", news);
+	const own = [newer, older, fifteenth, news];
+
+	/** What the page shows for `q`: the query, the suite's own results and the numbered snippet. */
+	const shown = async (q: string) => {
+		await search(page, { q });
+		const snippet = listedItem(page, newer.title).getByText("แผนปี");
+		return {
+			query: await searchBox(page).inputValue(),
+			titles: ownTitles(await listedTitles(page), own),
+			snippet: (await snippet.count()) === 1 ? await snippet.innerHTML() : undefined,
+		};
+	};
+	const byNumber = [newer.title, older.title, news.title, fifteenth.title];
+	const byYear = [newer.title, fifteenth.title, older.title];
+	const markedYear = summary.replace("๒๕๖๕", "<mark>๒๕๖๕</mark>");
+	const queries = [
+		`MOIT 5 ${word}`,
+		`moit 5 ${word}`,
+		`MOIT ๕ ${word}`,
+		`2565 ${word}`,
+		`๒๕๖๕ ${word}`,
+	];
+	const seen = [];
+	for (const q of queries) seen.push(await shown(q));
+
+	// The number alone, without the test's own word: page 1 opens with every MOIT 5 there is.
+	await search(page, { q: "MOIT 5", group: "ita" });
+	const facts = await page
+		.getByRole("main")
+		.getByRole("article")
+		.evaluateAll((rows) => rows.map((row) => (row.textContent ?? "").replace(/\s+/g, " ").trim()));
+	const isFifth = facts.map((text) => /^MOIT 5\D/.test(text));
+	expect({
+		seen,
+		fifthsFirst: isFifth.lastIndexOf(true) + 1 === isFifth.filter(Boolean).length,
+		ownAmongThem: ownTitles(await listedTitles(page), [newer, older]),
+	}).toEqual({
+		seen: [
+			...queries.slice(0, 3).map((query) => ({ query, titles: byNumber, snippet: summary })),
+			...queries.slice(3).map((query) => ({ query, titles: byYear, snippet: markedYear })),
+		],
+		fifthsFirst: true,
+		ownAmongThem: [newer.title, older.title],
+	});
 });
 
 test("drafts, trashed and unpublished entries never appear, even straight after an unpublish", async ({

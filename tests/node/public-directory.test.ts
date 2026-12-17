@@ -3,7 +3,9 @@
 //
 // - The name filter matches a substring of a Health Service's official name or display name.
 //   Both sides are compared in NFC, with Latin letters lower-cased, zero-width characters removed
-//   and whitespace collapsed, as the search normalises text (spec #51 "Search").
+//   and whitespace collapsed, as the search normalises text (spec #51 "Search"). Thai and Arabic
+//   digits compare as the same there too (Product Owner, 2026-12-17: #600 comment 7801213066,
+//   item 4).
 // - The Area filter matches the exact Area term, and offers only the Area terms Health Services
 //   use: the `area` taxonomy also classifies News, Activities and Health Reports.
 // - A Health Service is shown by its display name, else its official name, and the directory
@@ -80,6 +82,17 @@ describe("filterDirectory by name", () => {
 		assert.deepEqual(match("บ้าน \u200Bกลาง\uFEFF"), ["latin"], "zero-width characters removed");
 		assert.deepEqual(match("  บ้าน   กลาง  "), ["latin"], "whitespace collapsed and trimmed");
 		assert.deepEqual(match("บ้านกลาง"), [], "a space in the name still separates its words");
+	});
+
+	it("reads Thai and Arabic digits as the same", () => {
+		const entries = [
+			healthService("thai", "รพ.สต.บ้านกลาง หมู่ ๕"),
+			healthService("arabic", "รพ.สต.บ้านเหนือ หมู่ 5"),
+			healthService("other", "รพ.สต.บ้านใต้ หมู่ ๖"),
+		];
+		for (const name of ["หมู่ 5", "หมู่ ๕"]) {
+			assert.deepEqual(ids(filterDirectory(entries, { area: "", name })), ["thai", "arabic"], name);
+		}
 	});
 });
 

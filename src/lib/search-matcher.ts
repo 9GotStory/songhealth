@@ -1,4 +1,4 @@
-// The search's rules (Feature 003 #63, Feature 004 #125; spec #51 "Search", spec #121 "Public
+// The search's rules (Feature 003 #63, Feature 004 #125, #600; spec #51 "Search", spec #121 "Public
 // routes", ADR 0002, `08`).
 //
 // src/lib/search.ts reads the published entries of the searchable collections when a search is
@@ -111,17 +111,26 @@ function displayText(text: string): string {
 	return text.replace(ZERO_WIDTH, "").normalize("NFC").replace(/\s+/g, " ").trim();
 }
 
+const THAI_DIGITS = "๐๑๒๓๔๕๖๗๘๙";
+
+/** A character as the search compares it: lower-cased, and a Thai digit as the Arabic one. */
+function foldCharacter(character: string): string {
+	const digit = THAI_DIGITS.indexOf(character);
+	return digit === -1 ? character.toLowerCase() : String(digit);
+}
+
 /**
- * Text with each character lower-cased on its own, so the folded text maps back to the shown text
+ * Text with each character folded on its own, so the folded text maps back to the shown text
  * character by character. Thai has no letter case.
  */
 function fold(text: string): string {
-	return Array.from(text, (character) => character.toLowerCase()).join("");
+	return Array.from(text, foldCharacter).join("");
 }
 
 /**
  * Text as the search compares it: NFC, Latin letters lower-cased, zero-width characters removed
- * and whitespace collapsed (spec #51 "Search", Normalisation).
+ * and whitespace collapsed (spec #51 "Search", Normalisation), and Thai digits read as Arabic ones
+ * (Product Owner, 2026-12-17: #600).
  */
 export function normalizeText(text: string): string {
 	return fold(displayText(text));
@@ -168,11 +177,13 @@ export function parseSearchRequest(params: URLSearchParams): SearchRequest {
 	};
 }
 
-/** A published entry as the search reads it: its kind, its text by tier, and its list date. */
+/** A published entry as the search reads it: its kind, its text by tier, label and list date. */
 export interface Searchable {
 	kind: SearchKind;
 	/** The entry's text by tier: its title and other names, its summary, its body as plain text. */
 	text: { title: string[]; summary: string[]; body: string[] };
+	/** What its result names it by and a search finds it by: a MOIT's "MOIT n" (labelHits). */
+	label?: string;
 	/** The date the entry is listed by (ADR 0004); the newer entry wins a tie. */
 	listDate?: Date | string | null;
 }
@@ -194,6 +205,18 @@ export interface SearchPage<E> {
 function tiersOf(entry: Searchable): string[][] {
 	const { title, summary, body } = entry.text;
 	return [title, summary, body].map((texts) => texts.map(normalizeText));
+}
+
+/**
+ * The terms that are words of the entry's label, "MOIT 5": the word MOIT, and its number beside
+ * that word. A number alone is none, since it is more often a date or a year, and a term is the
+ * whole word, so 5 is not MOIT 15's (Product Owner, 2026-12-17: #600 comment 7801213066, items 1
+ * and 2).
+ */
+function labelHits(label: string | undefined, terms: string[]): string[] {
+	if (label === undefined) return [];
+	const words = normalizeText(label).split(" ");
+	return terms.includes(words[0]) ? terms.filter((term) => words.includes(term)) : [];
 }
 
 /**
@@ -222,14 +245,16 @@ function timeOf(value: Searchable["listDate"]): number | undefined {
 interface Ranked<E> {
 	entry: E;
 	tiers: string[][];
+	/** The terms its texts answer, without those its label does. */
+	terms: string[];
 	score: number[];
 	time: number;
 }
 
 /**
- * Higher scores first, by title hits, then summary hits; a tie goes to the newer entry, and an
- * entry without a date comes after those with one. The sort is stable, so a full tie keeps the
- * order given.
+ * Higher scores first: an entry whose whole label the query holds, then by title hits, then summary
+ * hits; a tie goes to the newer entry, and an entry without a date comes after those with one. The
+ * sort is stable, so a full tie keeps the order given.
  */
 function byRank<E>(a: Ranked<E>, b: Ranked<E>): number {
 	for (let tier = 0; tier < a.score.length; tier += 1) {
@@ -262,11 +287,11 @@ function hitsIn(text: string, terms: string[]): Span[] {
 	const sourceOf: Span[] = [];
 	for (let index = 0; index < text.length;) {
 		const character = String.fromCodePoint(text.codePointAt(index)!);
-		const lower = character.toLowerCase();
-		for (let unit = 0; unit < lower.length; unit += 1) {
+		const compared = foldCharacter(character);
+		for (let unit = 0; unit < compared.length; unit += 1) {
 			sourceOf.push({ start: index, end: index + character.length });
 		}
-		folded += lower;
+		folded += compared;
 		index += character.length;
 	}
 	const graphemes = boundaries(GRAPHEMES, text);
@@ -348,7 +373,11 @@ function snippetOf(entry: Searchable, tiers: string[][], terms: string[]): strin
 	return shown.end < text.length ? `${html}…` : html;
 }
 
-/** Page `page` (from 1) of the entries that match every term in `group`, best first. */
+/**
+ * Page `page` (from 1) of the entries that match every term in `group`, best first. A term the
+ * entry's label answers counts as a title hit and is not marked in the snippet, since the result
+ * shows the label (Product Owner, 2026-12-17: #600 comment 7801213066, item 3).
+ */
 export function searchPage<E extends Searchable>(
 	entries: readonly E[],
 	terms: string[],
@@ -358,9 +387,18 @@ export function searchPage<E extends Searchable>(
 	const ranked: Ranked<E>[] = [];
 	for (const entry of entries) {
 		const tiers = tiersOf(entry);
-		const score = scoreOf(tiers, terms);
+		const named = labelHits(entry.label, terms);
+		const rest = terms.filter((term) => !named.includes(term));
+		const score = scoreOf(tiers, rest);
 		if (score === undefined) continue;
-		ranked.push({ entry, tiers, score, time: timeOf(entry.listDate) ?? Number.NEGATIVE_INFINITY });
+		score[0] += named.length;
+		ranked.push({
+			entry,
+			tiers,
+			terms: rest,
+			score: [Number(named.length > 1), ...score],
+			time: timeOf(entry.listDate) ?? Number.NEGATIVE_INFINITY,
+		});
 	}
 	ranked.sort(byRank);
 	const counts = Object.fromEntries(
@@ -374,7 +412,7 @@ export function searchPage<E extends Searchable>(
 	return {
 		results: inGroup
 			.slice(start, start + SEARCH_PAGE_SIZE)
-			.map(({ entry, tiers }) => ({ entry, snippet: snippetOf(entry, tiers, terms) })),
+			.map(({ entry, tiers, terms: rest }) => ({ entry, snippet: snippetOf(entry, tiers, rest) })),
 		counts,
 		hasMore: inGroup.length > start + SEARCH_PAGE_SIZE,
 	};

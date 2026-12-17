@@ -4,7 +4,8 @@
 // The directory filters by Area and by name. EmDash's `where` offers equality, `IN` and ranges
 // but no substring match (emdash 1.1.0 src/loader.ts buildFieldConditions), so the list reads
 // every published Health Service and this module filters and orders them. Names are compared as
-// the search compares text (src/lib/search-matcher.ts normalizeText). The module imports no
+// the search compares text (src/lib/search-matcher.ts normalizeText), Thai digits included
+// (Product Owner, 2026-12-17: #600 comment 7801213066, item 4). The module imports no
 // runtime module, so node:test checks it directly; src/lib/health-services.ts reads through EmDash
 // and uses it.
 

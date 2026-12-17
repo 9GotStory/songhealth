@@ -1,9 +1,10 @@
-// Search (#63, #125; spec #51 "Search", spec #121 "Public routes", ADR 0002).
+// Search (#63, #125, #600; spec #51 "Search", spec #121 "Public routes", ADR 0002).
 //
 // - A query is normalised: Unicode NFC, Latin letters lower-cased, zero-width characters
 //   (U+200B–U+200D, U+FEFF) removed, whitespace collapsed and trimmed. It needs at least 2
 //   characters after that, else it is too short, and it is capped at 100 characters. The query,
-//   the group and the page come from the address.
+//   the group and the page come from the address. Thai and Arabic digits compare as the same
+//   (#600).
 // - The query splits on whitespace into terms, and an entry matches when every term appears as a
 //   substring of at least one of its fields, so Thai matches without word spaces.
 // - Results rank by the best tier each term hits (title, then summary, then body), and a tie goes
@@ -11,7 +12,8 @@
 //   The MOITs form the group ITA, the last of `08` §7.
 // - A MOIT is searched by its title, its summary and the labels of its Evidence: every file and
 //   link block's label, in the order its page shows them (src/lib/ita.ts groupEvidence), and
-//   nothing else of its blocks.
+//   nothing else of its blocks. The word MOIT finds every MOIT, and with it a MOIT's number finds
+//   that MOIT, before any other result (Product Owner, 2026-12-17: #600 comment 7801213066).
 // - A result's snippet is HTML-escaped plain text: the summary, or the text around the match, cut
 //   between words, with the terms marked.
 // - A search answers the start page, too short, nothing found or results. Any failure becomes the
@@ -40,11 +42,11 @@ import {
 } from "../../src/lib/search-matcher.ts";
 import { fileBlock, linkBlock, requirementBlock } from "./ita.helpers.ts";
 
-/** A published entry as the search reads it: its kind, its text by tier, and its list date. */
+/** A published entry as the search reads it: its kind, its text by tier, label and list date. */
 function entry(
 	id: string,
 	text: { title: string | string[]; summary?: string | string[]; body?: string | string[] },
-	options: { kind?: SearchKind; date?: string | null } = {},
+	options: { kind?: SearchKind; date?: string | null; label?: string } = {},
 ): Searchable & { id: string } {
 	const list = (value: string | string[] | undefined) =>
 		value === undefined ? [] : Array.isArray(value) ? value : [value];
@@ -53,7 +55,13 @@ function entry(
 		kind: options.kind ?? "news",
 		text: { title: list(text.title), summary: list(text.summary), body: list(text.body) },
 		listDate: options.date ?? null,
+		label: options.label,
 	};
+}
+
+/** MOIT `number`, with no list date, as src/lib/search.ts reads one. */
+function moit(id: string, number: number, text: Parameters<typeof entry>[1]) {
+	return entry(id, text, { kind: "moit", label: `MOIT ${number}` });
 }
 
 /** The terms of `q`, which must be a query. */
@@ -110,6 +118,14 @@ describe("parseQuery", () => {
 
 	it("keeps each term once", () => {
 		assert.deepEqual(termsOf("ข่าว ข่าว สอง"), ["ข่าว", "สอง"]);
+	});
+
+	it("reads Thai digits as Arabic ones in the terms, and keeps the query as typed", () => {
+		assert.deepEqual(parseQuery("ปี ๐๑๒๓๔๕๖๗๘๙ 0123456789"), {
+			kind: "terms",
+			text: "ปี ๐๑๒๓๔๕๖๗๘๙ 0123456789",
+			terms: ["ปี", "0123456789"],
+		});
 	});
 
 	it("caps the query at 100 characters", () => {
@@ -181,6 +197,20 @@ describe("searchPage matching", () => {
 		assert.deepEqual(found(stored, "วัคซีนเด็ก"), ["zero-width"]);
 	});
 
+	it("finds the same results in the same order for Thai and Arabic digits, whichever the text writes", () => {
+		const entries = [
+			entry("arabic-body", { title: "แผน", body: "ปีงบประมาณ 2569" }),
+			entry("thai-title", { title: "ประกาศปี ๒๕๖๙" }, { date: "2026-01-01T03:00:00Z" }),
+			entry("arabic-title", { title: "ประกาศปี 2569" }, { date: "2026-02-01T03:00:00Z" }),
+			entry("thai-summary", { title: "แผน", summary: "ปีงบประมาณ ๒๕๖๙" }),
+			entry("other-year", { title: "ประกาศปี ๒๕๖๘ และ 2567" }),
+		];
+		const expected = ["arabic-title", "thai-title", "thai-summary", "arabic-body"];
+		assert.deepEqual(found(entries, "2569"), expected);
+		assert.deepEqual(found(entries, "๒๕๖๙"), expected);
+		assert.deepEqual(found(entries, "๒๕69"), expected, "both in one number");
+	});
+
 	it("matches an entry only when every term appears in one of its fields", () => {
 		assert.deepEqual(found(all, "ไข้ สอง"), ["dengue", "vaccine"], "both have both");
 		assert.deepEqual(found(all, "ไข้เลือดออก สอง"), ["dengue"], "terms in different fields");
@@ -234,6 +264,94 @@ describe("searchPage ranking", () => {
 			"undated",
 			"undated-too",
 		]);
+	});
+});
+
+describe("a MOIT by the number its result shows (#600)", () => {
+	// In the ITA pages' order, as src/lib/search.ts hands them over: the newest year first, then by
+	// number. The older MOIT 5 holds both terms in its title, and only the order given puts it
+	// second.
+	const moits = [
+		moit("2570-1", 1, { title: "การเผยแพร่ข้อมูล", summary: "กรอบแนวทาง" }),
+		moit("2570-5", 5, { title: "แผนการจัดซื้อ", body: "1.1 บันทึกข้อความ" }),
+		moit("2570-15", 15, { title: "ชมรมจริยธรรม", body: "1.5 แผนของชมรม" }),
+		moit("2569-5", 5, { title: "การจัดซื้อตาม MOIT 5", summary: "รายงานผล" }),
+		moit("2569-15", 15, { title: "ชมรมจริยธรรม", body: "1.4 รายงาน" }),
+	];
+	const news = entry(
+		"news",
+		{ title: "เผยแพร่ผล MOIT 5 และ MOIT 15", summary: "MOIT 5" },
+		{ date: "2026-12-01T03:00:00Z" },
+	);
+	const all = [news, ...moits];
+
+	it("finds a MOIT by its title, its summary or its Evidence labels as it did", () => {
+		assert.deepEqual(found(all, "จัดซื้อ"), ["2570-5", "2569-5"], "a title");
+		assert.deepEqual(found(all, "กรอบแนวทาง"), ["2570-1"], "a summary");
+		assert.deepEqual(found(all, "รายงาน"), ["2569-5", "2569-15"], "a summary, then a label");
+	});
+
+	it("finds none by a number without the word MOIT", () => {
+		assert.deepEqual(found(all, "15"), ["news"]);
+		assert.deepEqual(found(all, "จัดซื้อ 5"), ["2569-5"], "the one whose title holds the 5");
+	});
+
+	it("lists each year's MOIT of that number first, in the order given, whatever else holds the words", () => {
+		const expected = ["2570-5", "2569-5", "news", "2570-15"];
+		assert.deepEqual(found(all, "MOIT 5"), expected);
+		assert.deepEqual(found(all, "moit 5"), expected, "in lower case");
+		assert.deepEqual(found(all, "MOIT ๕"), expected, "with a Thai digit");
+	});
+
+	it("takes the number whole", () => {
+		assert.deepEqual(found(all, "MOIT 15"), ["2570-15", "2569-15", "news"]);
+		assert.deepEqual(found(moits, "MOIT 1"), ["2570-1", "2570-5", "2570-15", "2569-15"]);
+		assert.deepEqual(found(moits, "MOIT 22"), []);
+	});
+
+	it("finds every MOIT by the word MOIT alone, and narrows them by any other word", () => {
+		assert.deepEqual(
+			found(moits, "MOIT"),
+			moits.map(({ id }) => id),
+		);
+		assert.deepEqual(found(moits, "moit แผน"), ["2570-5", "2570-15"], "a title, then a label");
+		assert.deepEqual(found(moits, "MOIT 5 รายงาน"), ["2569-5"], "every term still has to match");
+		assert.deepEqual(found(moits, "MOI"), ["2569-5"], "part of the word is not the word");
+	});
+
+	it("counts the word MOIT as a title hit, so a dated title that holds it comes before in a tie", () => {
+		const plan = entry(
+			"plan",
+			{ title: "ประกาศผล MOIT", summary: "แผน" },
+			{ date: "2026-12-01T03:00:00Z" },
+		);
+		assert.deepEqual(
+			found([plan, ...moits], "MOIT แผน"),
+			["2570-5", "plan", "2570-15"],
+			"two title hits, a title and a summary hit, a title and a label hit",
+		);
+		assert.deepEqual(found([...moits, plan], "MOIT"), ["plan", ...moits.map(({ id }) => id)]);
+	});
+
+	it("shows the MOIT's summary, else its first Evidence label, without marking its number", () => {
+		const snippets = (q: string, ...entries: typeof moits) =>
+			searchPage(entries, termsOf(q), parseGroup("ita"), 1).results.map(({ snippet }) => snippet);
+		const summary = "แผนจัดซื้อ ปีงบประมาณ 2565 ของ MOIT 5";
+		const body = ["1.1 บันทึก", "1.5 ฟอร์มเผยแพร่"];
+		const summarised = moit("summarised", 5, { title: "การจัดซื้อ", summary, body });
+		const labelled = moit("labelled", 5, { title: "การจัดซื้อ", summary: "", body });
+		assert.deepEqual(snippets("MOIT 5", summarised, labelled), [summary, "1.1 บันทึก"]);
+		assert.deepEqual(
+			snippets("MOIT 5 ฟอร์ม", summarised),
+			["1.5 <mark>ฟอร์ม</mark>เผยแพร่"],
+			"another word is marked where it is found",
+		);
+		const other = moit("other", 15, { title: "ชมรม", body });
+		assert.deepEqual(
+			snippets("MOIT 5", other),
+			["1.<mark>5</mark> ฟอร์มเผยแพร่"],
+			"a 5 that is not the MOIT's number is marked",
+		);
 	});
 });
 
@@ -454,6 +572,16 @@ describe("search snippets", () => {
 			"ตรวจ<mark>สุขภาพประจำ</mark>ปี",
 			"overlapping terms make one mark",
 		);
+	});
+
+	it("marks a number as the text writes it, whichever digits the query has", () => {
+		const summary = "แผนปี ๒๕๖๙ และ 2569";
+		const marked = "แผนปี <mark>๒๕๖๙</mark> และ <mark>2569</mark>";
+		assert.equal(snippet({ title: "แผน", summary }, "2569"), marked);
+		assert.equal(snippet({ title: "แผน", summary }, "๒๕๖๙"), marked);
+		const around = "ประกาศสำนักงานสาธารณสุขอำเภอสอง".repeat(10);
+		const cut = snippet({ title: "แผน", body: `${around} ๒๕๖๙ ${around}` }, "2569");
+		assert.match(cut, /^….+ <mark>๒๕๖๙<\/mark> .+…$/, "in a text that is cut");
 	});
 
 	it("never splits a character from its vowel or tone mark", () => {
