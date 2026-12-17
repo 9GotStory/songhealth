@@ -17,6 +17,10 @@
 songhealth.moph.go.th {
 	import songhealth_tls
 	import songhealth_log
+	# EmDash's API addresses that answer without sign-in and take a body (EmDash 1.1.0
+	# src/astro/middleware/auth.ts `PUBLIC_API_PREFIXES` and `PUBLIC_API_EXACT`), with its OAuth
+	# consent page. Matched as /_image is below: decoded, cleaned, without regard to case.
+	@open path /_emdash/api/auth/* /_emdash/api/setup* /_emdash/api/oauth/* /_emdash/oauth/* /_emdash/api/comments/*
 	# `route` keeps the order written here, where Caddy would otherwise sort the directives
 	# (https://caddyserver.com/docs/caddyfile/directives/route): the source is checked before
 	# anything else answers.
@@ -28,6 +32,14 @@ songhealth.moph.go.th {
 		# application; under it, EmDash's own limits answer.
 		request_body {
 			max_size 51MiB
+		}
+		# 64 KiB at the open addresses. They parse a body before they check who sent it, and zod
+		# 4.5.4 keeps an issue for every wrong member of an array with no maximum, so one request of
+		# 10 MiB, EmDash's own limit (EmDash 1.1.0 src/api/parse.ts `MAX_BODY_SIZE`), could take all
+		# the application's memory (GHSA-mrhx-c7xc-m3w5; #607). A passkey's answer or a comment is a few
+		# KiB. Staff upload at other addresses, which keep the limit above.
+		request_body @open {
+			max_size 64KiB
 		}
 		# /_image would make a rendition at any size a request names, and its stock endpoint fetches
 		# what the request points at (Astro 7.3.5 astro/dist/assets/endpoint/node.js, which
@@ -55,6 +67,7 @@ songhealth.moph.go.th {
 	handle_errors 413 {
 		header Content-Type "application/json; charset=utf-8"
 		respond `{"success":false,"error":{"code":"REQUEST_BODY_TOO_LARGE","message":"คำขอมีขนาดเกิน 51 MiB ที่เว็บไซต์รับได้ (the request body is larger than the site accepts: 51 MiB)"}}` 413
+		respond @open `{"success":false,"error":{"code":"REQUEST_BODY_TOO_LARGE","message":"คำขอมีขนาดเกิน 64 KiB ซึ่งเป็นขนาดสูงสุดของที่อยู่นี้ (the request body is larger than this address accepts: 64 KiB)"}}` 413
 	}
 	# While the application is stopped for the night's Recovery Set (#460; spec #450 "Recovery Sets,
 	# every night"), reverse_proxy cannot connect and raises a 502 error, which error routes handle;

@@ -2636,6 +2636,11 @@ closes #218's two findings (#458; rehearsal evidence on #218, and the Production
   `maxUploadSize`, which `astro.config.mjs` keeps), with 1 MiB for a multipart form's framing. A
   larger body is refused with 413 and EmDash's own error shape, code `REQUEST_BODY_TOO_LARGE`,
   before it reaches the application. Under the limit, EmDash's own limits answer.
+- **The body at an open address.** At most 64 KiB at EmDash's API addresses that answer without
+  sign-in and take a body: `/_emdash/api/auth/`, `setup`, `oauth/` and `comments/`, and the OAuth
+  consent page. They parse a body before they check who sent it, and one of 10 MiB could take all
+  the application's memory (GHSA-mrhx-c7xc-m3w5, which neither zod 4.6.7 nor EmDash 1.8.0 closes;
+  #607). The refusal is the same 413, and names 64 KiB.
 - **The order.** The private-network snippet runs first, so a source outside the allowed network
   gets no answer of any kind, a redirect or a 413 included.
 - **The notice.** While the application is stopped for the night's Recovery Set (§7.9),
@@ -2648,6 +2653,30 @@ closes #218's two findings (#458; rehearsal evidence on #218, and the Production
   `/_image` keeps its 403 and its redirect, and a source outside still gets no answer (Product
   Owner, #460 comment 7214747287). No maintenance mode or switch is added: the notice answers
   whenever the application does not, a failed start included.
+
+**Installing a changed site file.** The file is root's, so the Operator installs it; no Release's
+update does (§7.12 "Its steps", step 6). The application keeps running, and Caddy's reload closes no
+request. With the new `songhealth.caddy` copied to the host, as the Operator, from the folder that
+holds it:
+
+```bash
+sudo cp -p <sites directory>/songhealth.caddy /root/songhealth.caddy.previous
+sudo install -m 0644 songhealth.caddy <sites directory>/songhealth.caddy
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+```
+
+`<sites directory>` is the one the host's Caddyfile imports (§4.7 step 1). Where `caddy validate`
+refuses the file, nothing is reloaded and Caddy serves on with the configuration it has. Then, or
+where the check below fails, put the previous file back at once, so that no later reload or start of
+Caddy reads the refused one:
+
+```bash
+sudo install -m 0644 /root/songhealth.caddy.previous <sites directory>/songhealth.caddy
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
+```
+
+The next Release's update still names the file as changed, when it changed between the two Releases'
+commits: compare the installed copy with that Release's before installing it again.
 
 The deployed-stack check reads all of it from outside, through the proxy at the site's real name,
 on the rehearsal machine and on the Production host alike:

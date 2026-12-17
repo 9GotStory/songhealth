@@ -38,7 +38,7 @@ Each item gives:
   host chooses. That site
   answers `songhealth.moph.go.th` alone, forwards to
   Songhealth's loopback publication (`127.0.0.1:4321`, `production-foundation.md` §2, §10), passes the
-  name to the application as a fixed `Host`, limits the request body to 51 MiB, refuses `/_image`
+  name to the application as a fixed `Host`, limits the request body to 51 MiB, and to 64 KiB at EmDash's API addresses open without sign-in (#607), refuses `/_image`
   except a thumbnail of the site's own media file, which it redirects to that file (#458, `production-foundation.md` §10), and answers with a static HTML
   notice and HTTP 503 while the application is stopped for the night's Recovery Set (§3). Where the
   site must refer to something private, such as which addresses may reach it before the cutover, it

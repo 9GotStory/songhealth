@@ -9,7 +9,8 @@
 // - #218's second finding: `/_image` is refused in every spelling Astro routes to its endpoint
 //   (I*), except a request for one of the site's own media files, which is redirected to that
 //   file so no rendition is made (R*; Product Owner, #458 comment 7209607314);
-// - the request body's limit (B1, B2);
+// - the request body's limit (B1, B2), and the smaller one at an address open without sign-in
+//   (B3, B4; #607);
 // - that the homepage and the Admin's sign-in page answer (S1, S2), and the private-network
 //   restriction from both sides (S1 from inside, P1 the same request from outside), with the
 //   redirect and the body limit closed from outside too (P2, P3), and the first Administrator's
@@ -34,6 +35,10 @@ export const ADMIN_UPLOAD_BYTES = 50 * 1024 * 1024;
  * own upload with 1 MiB to spare for a multipart form's framing, so the application's own refusal
  * stays the answer staff see for any file it will not take. */
 export const BODY_LIMIT_BYTES = 51 * 1024 * 1024;
+
+/** The smaller limit for EmDash's API addresses that answer without sign-in (the `@open` matcher
+ * in deploy/caddy/songhealth.caddy): they parse a body before they check who sent it (#607). */
+export const OPEN_BODY_LIMIT_BYTES = 64 * 1024;
 
 /** The words of the proxy's `/_image` refusal (deploy/caddy/songhealth.caddy). */
 export const IMAGE_REFUSAL_MARK = "Songhealth: /_image is refused at the proxy";
@@ -258,6 +263,11 @@ export function plan(options: Options): Check[] {
 		contentLength: BODY_LIMIT_BYTES + 1,
 	} as const;
 
+	const openBodies: [string, string][] = [
+		["/_emdash/api/auth/invite/complete", ""],
+		["/_emdash/api/%61uth/invite/complete", ", at an encoded path"],
+	];
+
 	const refusedImages: [string, string][] = [
 		["/_image", "with no query"],
 		["/_image/", "with a trailing slash"],
@@ -423,6 +433,16 @@ export function plan(options: Options): Check[] {
 			...site,
 			expect: { kind: "passedToApp" },
 		},
+		...openBodies.map(([path, what], index): Check => ({
+			id: `B${index + 3}`,
+			what: `a body over the limit of an address open without sign-in${what}`,
+			from: "inside",
+			method: "POST",
+			path,
+			contentLength: OPEN_BODY_LIMIT_BYTES + 1,
+			...site,
+			expect: { kind: "bodyRefused" },
+		})),
 		get("D1", "the development sign-in bypass", "/_emdash/api/auth/dev-bypass", {
 			kind: "status",
 			status: 403,

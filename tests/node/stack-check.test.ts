@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import {
 	ADMIN_UPLOAD_BYTES,
 	BODY_LIMIT_BYTES,
+	OPEN_BODY_LIMIT_BYTES,
 	type Answer,
 	type Check,
 	IMAGE_REFUSAL_MARK,
@@ -261,6 +262,21 @@ describe("the requests the check sends", () => {
 		assert.deepEqual(within.expect, { kind: "passedToApp" });
 	});
 
+	it("refuses a smaller body at an address open without sign-in, in an encoded spelling too (#607)", () => {
+		assert.deepEqual(
+			["B3", "B4"].map((id) => {
+				const { method, path, contentLength, expect } = byId(checks, id);
+				return [method, path, contentLength, expect];
+			}),
+			["/_emdash/api/auth/invite/complete", "/_emdash/api/%61uth/invite/complete"].map((path) => [
+				"POST",
+				path,
+				OPEN_BODY_LIMIT_BYTES + 1,
+				{ kind: "bodyRefused" },
+			]),
+		);
+	});
+
 	it("keeps the limit just above the Admin's 50 MiB upload, EmDash 1.1.0's default", () => {
 		assert.equal(ADMIN_UPLOAD_BYTES, 50 * 1024 * 1024);
 		assert.equal(BODY_LIMIT_BYTES, 51 * 1024 * 1024);
@@ -294,6 +310,31 @@ describe("the site file the check reads", () => {
 		assert.match(site, /max_size 51MiB\n/);
 		assert.equal(BODY_LIMIT_BYTES, 51 * 1024 * 1024);
 		assert.match(site, /handle_errors 413 \{[^}]*"code":"REQUEST_BODY_TOO_LARGE"/);
+	});
+
+	it("holds every open EmDash address that takes a body to the smaller limit, the sign-in's and the upload's apart (#607)", () => {
+		const paths = /@open path (.+)\n/.exec(site)?.[1].split(" ") ?? [];
+		const open = (path: string) =>
+			paths.some((each) =>
+				each.endsWith("*") ? path.startsWith(each.slice(0, -1)) : path === each,
+			);
+		for (const path of [
+			"/_emdash/api/auth/invite/complete",
+			"/_emdash/api/auth/signup/complete",
+			"/_emdash/api/auth/passkey/verify",
+			"/_emdash/api/setup",
+			"/_emdash/api/setup/admin/verify",
+			"/_emdash/api/oauth/register",
+			"/_emdash/api/oauth/token",
+			"/_emdash/oauth/authorize",
+			"/_emdash/api/comments/news/01J",
+		])
+			assert.equal(open(path), true, path);
+		for (const path of ["/_emdash/api/media", "/_emdash/api/content/news", "/contact/feedback"])
+			assert.equal(open(path), false, path);
+		assert.match(site, /request_body @open \{\n\t+max_size 64KiB\n/);
+		assert.equal(OPEN_BODY_LIMIT_BYTES, 64 * 1024);
+		assert.ok(site.indexOf("import songhealth_private") < site.indexOf("request_body @open"));
 	});
 
 	it("redirects only a site media file's href, the way the plan's R and I cases expect", () => {
