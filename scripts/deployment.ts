@@ -93,9 +93,11 @@ import {
 	type StateRead,
 	type Step,
 	startedUpdate,
+	TEST_CA_FILE,
 	type TextRead,
 	type UnitFile,
 	UPDATE_STEPS,
+	type UpdateFacts,
 	updateRefusals,
 	versionOf,
 	wayBack,
@@ -235,6 +237,15 @@ function environmentFile(): { error: string } | undefined {
 	const path = join(QUADLET_DIR, "songhealth-app.env");
 	const error = openError(path);
 	return error === undefined || isMissing(error) ? undefined : unreadable(path, error);
+}
+
+/** Whether the Internal Test CA's file is there, and the file this command's Node was given. */
+function testCa(): UpdateFacts["testCa"] {
+	const error = openError(TEST_CA_FILE);
+	return {
+		there: error === undefined ? true : isMissing(error) ? false : unreadable(TEST_CA_FILE, error),
+		named: process.env.NODE_EXTRA_CA_CERTS,
+	};
 }
 
 function installedPin(): string | { error: string } {
@@ -683,10 +694,12 @@ async function update(folder: string): Promise<number> {
 	const images = listedImages();
 	const refusals = updateRefusals({
 		record,
+		folder,
 		folderFiles: folderFiles ?? [],
 		installedPin: running,
 		install,
 		environment: environmentFile(),
+		testCa: testCa(),
 		targetPin: pin,
 		checkout,
 		nightRunning: nightRunning(),
@@ -837,6 +850,7 @@ async function rollback(restore: boolean): Promise<number> {
 		installedPin: installedPin(),
 		install,
 		environment: environmentFile(),
+		testCa: testCa(),
 		previousImagePresent:
 			previous !== undefined && imageExists(`localhost/songhealth-app@${digestOf(previous.image)}`),
 		checkout,

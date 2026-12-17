@@ -72,13 +72,41 @@ const CHECKOUT: UpdateFacts["checkout"] = {
 	diff: [],
 };
 
+/** The Internal Test CA's certificate on the rehearsal machine (scripts/rehearsal/stand-in.sh). */
+const TEST_CA = "/usr/local/share/songhealth-test-ca.crt";
+
+/**
+ * The variable's values, unset included, beside a host without the file, as Production is, and the
+ * one value that names it: no refusal.
+ */
+const TRUSTED: UpdateFacts["testCa"][] = [
+	{ there: false, named: undefined },
+	{ there: false, named: "/etc/ssl/other.crt" },
+	{ there: false, named: TEST_CA },
+	{ there: true, named: TEST_CA },
+];
+
+/** The file is there and the variable does not name it, with the words the refusal has for each. */
+const UNTRUSTED: [named: string | undefined, says: string][] = [
+	[undefined, "is not set"],
+	["", "is not set"],
+	["/etc/ssl/other.crt", "names another file"],
+	[`${TEST_CA}.old`, "names another file"],
+];
+
+/** The refusal's line, which ends in the command to run (production-foundation.md §7.12). */
+const untrusted = (says: string, command: string) =>
+	`this machine has the Internal Test CA's file ${TEST_CA}, and NODE_EXTRA_CA_CERTS ${says}: the site step would not trust the proxy's certificate. Run it in this form (production-foundation.md §7.12): systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run --setenv=NODE_EXTRA_CA_CERTS=${TEST_CA} ~/.local/bin/node scripts/deployment.ts ${command}`;
+
 /** An update every check before the approval admits, at 10:00 Asia/Bangkok. */
 const READY: UpdateFacts = {
 	record: RECORD,
+	folder: "/home/songhealth/releases/1.0.0-rc.2",
 	folderFiles: ["record.json", RECORD.archive.file, `${RECORD.archive.file}.sha256`],
 	installedPin: RC1_PIN,
 	install: NOTHING,
 	environment: undefined,
+	testCa: { there: false, named: undefined },
 	targetPin: RC2_PIN,
 	checkout: CHECKOUT,
 	nightRunning: false,
@@ -240,6 +268,20 @@ describe("what an update refuses before it asks for the Operator's approval", ()
 		const error =
 			"/home/songhealth/.config/containers/systemd/songhealth-app.env cannot be read (EACCES): at openSync";
 		assert.deepEqual(updateRefusals({ ...READY, environment: { error } }), [error]);
+	});
+
+	it("refuses while the Internal Test CA's file is there and NODE_EXTRA_CA_CERTS does not name it, with the line to run, and admits it otherwise", () => {
+		for (const testCa of TRUSTED) assert.deepEqual(updateRefusals({ ...READY, testCa }), []);
+		for (const [named, says] of UNTRUSTED)
+			assert.deepEqual(updateRefusals({ ...READY, testCa: { there: true, named } }), [
+				untrusted(says, "update /home/songhealth/releases/1.0.0-rc.2"),
+			]);
+	});
+
+	it("refuses when the Internal Test CA's file could not be read, whatever the variable", () => {
+		const error = `${TEST_CA} cannot be read (EACCES): at openSync`;
+		for (const named of [undefined, TEST_CA])
+			assert.deepEqual(updateRefusals({ ...READY, testCa: { there: { error }, named } }), [error]);
 	});
 
 	it("reads no unit at a commit the checkout does not hold: the checkout's refusal names it", () => {
@@ -1108,6 +1150,7 @@ describe("what the deployment records", () => {
 				installedPin: RC1_PIN,
 				install: NOTHING,
 				environment: undefined,
+				testCa: { there: false, named: undefined },
 				previousImagePresent: true,
 				checkout: CHECKOUT,
 				nightRunning: false,
@@ -1152,6 +1195,7 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 		installedPin: RC2_PIN,
 		install: NOTHING,
 		environment: undefined,
+		testCa: { there: false, named: undefined },
 		previousImagePresent: true,
 		checkout: { ...CHECKOUT, commit: "d".repeat(40) },
 		nightRunning: false,
@@ -1226,6 +1270,30 @@ describe("what a rollback refuses before it asks for the Operator's approval", (
 					error,
 				],
 			);
+	});
+
+	it("refuses while the Internal Test CA's file is there and NODE_EXTRA_CA_CERTS does not name it, with the line to run, and admits it otherwise, alone and with data", () => {
+		for (const restore of [false, true])
+			for (const testCa of TRUSTED)
+				assert.deepEqual(rollbackRefusals({ ...CAN, restore, testCa }), []);
+		for (const [restore, command] of [
+			[false, "rollback"],
+			[true, "rollback --restore"],
+		] as const)
+			for (const [named, says] of UNTRUSTED)
+				assert.deepEqual(rollbackRefusals({ ...CAN, restore, testCa: { there: true, named } }), [
+					untrusted(says, command),
+				]);
+	});
+
+	it("refuses when the Internal Test CA's file could not be read, whatever the variable, alone and with data", () => {
+		const error = `${TEST_CA} cannot be read (EACCES): at openSync`;
+		for (const restore of [false, true])
+			for (const named of [undefined, TEST_CA])
+				assert.deepEqual(
+					rollbackRefusals({ ...CAN, restore, testCa: { there: { error }, named } }),
+					[error],
+				);
 	});
 
 	it("refuses when the previous image has left the host's storage", () => {

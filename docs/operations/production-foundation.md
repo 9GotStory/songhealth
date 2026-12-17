@@ -1998,6 +1998,11 @@ Internal Test CA, as the watch's does there (§7.11).
   unit can then be compared with them (#585);
 - a `songhealth-app.env` that is there and does not open, which the application's start reads. The
   command opens it and does not read it (#585);
+- a machine that has the Internal Test CA's file, as the rehearsal machine has, while
+  `NODE_EXTRA_CA_CERTS` is unset or names any other path: the **site** step would fail after the
+  stop (#470). The refusal gives the whole line to run, with the `--setenv=` above. A file that is
+  there and cannot be read is refused too. The Production host has no such file, and nothing changes
+  there (#534; in the checkout from the first Release whose `deploymentConfigCommit` carries #534);
 - a commit whose application unit does not pin the record's image;
 - a `~/songhealth-checkout` with uncommitted changes, or without the commit;
 - a `~/songhealth-checkout` that git cannot read: its changes, the commit it is at, whether it holds
@@ -2179,6 +2184,8 @@ Before it asks, it refuses, with exit 1 and nothing changed:
 - an installed unit that pins neither image the record names, which means it was changed by hand;
 - an installed unit that is there and cannot be read, units of the previous commit that git cannot
   list or read, or a `songhealth-app.env` that does not open, as before an update (#585);
+- a machine that has the Internal Test CA's file while `NODE_EXTRA_CA_CERTS` does not name it, or
+  that file there and not readable, as before an update (#534);
 - a previous image that is no longer in the host's storage (load its archive first, §4.7 step 3), or
   a podman that cannot say whether it is, which loading the archive does not mend (#586);
 - a checkout with uncommitted changes, or without the previous commit;
@@ -2296,8 +2303,9 @@ at once, with the tools that command started. An update or a rollback ended so a
 restore after its reset, leaves the runtime partial. So the Operator runs each of them on the
 Production host as a transient user unit, which belongs to the account's user manager and not to the
 terminal (Product Owner, #569, "Agent Brief", decision 1). §7.6, §7.10 step 8, §7.12 and
-`wordpress-cutover.md` "Rollback" give their commands in this form, which this section owns, so a
-change to it is made in each of them:
+`wordpress-cutover.md` "Rollback" give their commands in this form, and so does the refusal of
+`scripts/deployment/plan.ts` `testCaRefusals`. This section owns the form, so a change to it is made
+in each of them:
 
 ```bash
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -2437,9 +2445,10 @@ a stopped unit and `--setenv=` were read there with a command that did nothing e
 | rollback with data | its stop (1.1.0's too) | not tried | not tried |
 | restore | its question, after its reset (1.1.0's too) | its question, after its reset | after its reset |
 
-**Untried:** an update or a rollback in the unit on a host; a connection that goes silent without
-closing; a host that restarts during a run; a unit stopped on a host while a tool works inside the
-database's container, which may go on there for a while.
+**Untried:** an update or a rollback in the unit on a host past its question, up to which both ran on
+the rehearsal machine, answered `no` (#534); a connection that goes silent without closing; a host
+that restarts during a run; a unit stopped on a host while a tool works inside the database's
+container, which may go on there for a while.
 
 ## 8. Readiness interpretation
 

@@ -20,6 +20,12 @@ export const APP_UNIT = "deploy/quadlet/songhealth-app.container";
 /** The checkout the host's units run from (production-foundation.md §7.9 "Installing it"). */
 const CHECKOUT = "~/songhealth-checkout";
 
+/**
+ * The Internal Test CA's certificate, where the rehearsal machine's stand-in installs it
+ * (scripts/rehearsal/stand-in.sh). The Production host has none.
+ */
+export const TEST_CA_FILE = "/usr/local/share/songhealth-test-ca.crt";
+
 const USAGE = [
 	"usage: node scripts/deployment.ts update <the Release's folder>",
 	"       node scripts/deployment.ts rollback [--restore]",
@@ -200,12 +206,25 @@ interface NeededReads {
 	install: InstallPlan | { error: string } | undefined;
 	/** The line that names the application's environment file when it is there and does not open. */
 	environment: { error: string } | undefined;
+	/** What the site step's request needs on the rehearsal machine to trust the proxy (#534). */
+	testCa: {
+		/** Whether the Internal Test CA's file is there. */
+		there: Answer;
+		/**
+		 * `NODE_EXTRA_CA_CERTS`: the file whose certificates Node trusts besides its own, read only as
+		 * the process starts (Node 26.13.0 doc/api/cli.md); an empty value is as none
+		 * (src/crypto/crypto_context.cc `extra_root_certs_file`).
+		 */
+		named: string | undefined;
+	};
 }
 
 /** What an update reads before it asks for the Operator's approval. */
 export interface UpdateFacts extends NeededReads {
 	/** The Release's `record.json`, as read from its folder. */
 	record: ReleaseRecord;
+	/** The Release's folder, as the command reads it. */
+	folder: string;
 	/** The names in the Release's folder. */
 	folderFiles: string[];
 	/**
@@ -250,6 +269,19 @@ function unreadRefusals(reads: NeededReads, commit: string): string[] {
 }
 
 /**
+ * Why the site step could not trust the proxy's certificate, or nothing: on a machine that has the
+ * Internal Test CA's file, `NODE_EXTRA_CA_CERTS` must name it (#534). The line ends in the command
+ * to run, in the form production-foundation.md §7.13 owns.
+ */
+function testCaRefusals({ there, named }: NeededReads["testCa"], command: string): string[] {
+	if (typeof there === "object") return [there.error];
+	if (!there || named === TEST_CA_FILE) return [];
+	return [
+		`this machine has the Internal Test CA's file ${TEST_CA_FILE}, and NODE_EXTRA_CA_CERTS ${named ? "names another file" : "is not set"}: the site step would not trust the proxy's certificate. Run it in this form (production-foundation.md §7.12): systemd-run --user --pipe --wait --collect --same-dir --unit=songhealth-operator-run --setenv=NODE_EXTRA_CA_CERTS=${TEST_CA_FILE} ~/.local/bin/${command}`,
+	];
+}
+
+/**
  * Why an update refuses before it asks for the approval, one line each: none for one it may ask.
  */
 export function updateRefusals(facts: UpdateFacts): string[] {
@@ -268,6 +300,9 @@ export function updateRefusals(facts: UpdateFacts): string[] {
 	else if (facts.installedPin === pinnedImage(record))
 		refusals.push(`the unit already pins ${facts.installedPin}: ${record.version} is deployed`);
 	refusals.push(...unreadRefusals(facts, record.deploymentConfigCommit ?? ""));
+	refusals.push(
+		...testCaRefusals(facts.testCa, `node scripts/deployment.ts update ${facts.folder}`),
+	);
 	if (record.deploymentConfigCommit !== null) {
 		if (facts.targetPin === undefined) {
 			// The commit that is missing, or whose units git could not read, has its own refusal.
@@ -861,6 +896,7 @@ export function rollbackRefusals(facts: RollbackFacts): string[] {
 			`the unit pins ${pin}, neither ${current.version}'s nor ${previous.version}'s image the deployment records: it was changed by hand`,
 		);
 	refusals.push(...unreadRefusals(facts, previous.checkout));
+	refusals.push(...testCaRefusals(facts.testCa, facts.restore ? ROLLBACK_WITH_DATA : ROLLBACK));
 	if (typeof facts.previousImagePresent === "object")
 		refusals.push(
 			`whether the previous image ${previous.image} is in the host's storage could not be told (${facts.previousImagePresent.error})`,
