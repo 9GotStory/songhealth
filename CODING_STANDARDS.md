@@ -248,6 +248,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   fixtures lead in turn: `LeadingEntries` in `tests/browser/public.helpers.ts` holds them for the
   suite's `test.afterEach` (#314 retro: 2031 Announcements left published pushed the paging
   test's own off the first page, as #313's left `testFirstPageByCount`'s).
+- A case for a refusal reads the refusal's own message, such as the file and line it names, beside
+  its exit status: a command that crashes, or is not there yet, exits 1 too (#527 retro: "stops where
+  Gitleaks alone passes" passed in the red run, before the command existed).
 - A test of a precedence rule, such as the longest listed word first or the newest entry first,
   gives its input in an order the rule must overturn, so the test fails without the rule (#145
   retro: a list already sorted longest first passed with the sort removed). A page that reads
@@ -440,6 +443,13 @@ command is the exception: the nightly run and the watch leave it their output (P
 `tests/node/lost-output.test.ts` holds each command that uses `scripts/command-failure.ts` to both:
 it hears a lost output, and it pipes its tools but for those the test lists with a reason. Review
 reads a reason the change adds there, and whether a new host command belongs under this section.
+
+A check that rests on a tool, as `scripts/leak-check.ts` rests on Gitleaks, stops wherever the tool
+passes an input it did not read. Its change lists those inputs from a probe of the pinned or installed
+version, and each has a case or a line in the document that states the check's limits. Review tries to
+slip one through the real command, and to make it print what it must not. In #527 the probe had shown
+the tool's ignore file and a symlink before the first commit, the change answered them in part, and
+two reviews told to try found more than ten other inputs.
 
 A change that brings one command under this section reads its siblings too: review runs
 `git grep -n -e '\.stderr' -e 'error\.message' -- 'scripts/*.ts'`, and each hit in a command whose

@@ -377,7 +377,7 @@ host_env() {
 # takes each complete set it does not hold yet into a Restic repository on this machine, keeps 30
 # daily and 12 monthly by each set's own time, and writes its status where the account can read it.
 # The repository's password is made here and never leaves /root; the repository is thrown away with
-# the machine. No production data and no Google Drive are involved (#460).
+# the machine. No production data and no store off the host are involved (#460).
 backup_install() {
   apt-get install -y -qq restic >/dev/null
   install -d -m 0700 "$BACKUP_DIR"
