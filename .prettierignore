@@ -9,6 +9,7 @@ seed/
 
 # Local agent integrations, such as the Impeccable skill's scripts: .git/info/exclude keeps them
 # out of Git, and Prettier does not read it.
+.agents/
 .claude/
 
 # Accepted Feature 001 and 002 files keep their present formatting until a change
