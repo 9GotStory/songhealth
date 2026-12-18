@@ -1,4 +1,4 @@
-// Reports what this clone lacks for its commit checks (#617; README "Commit checks"):
+// Reports what this clone lacks for its commit checks (#617; README "Development workflow"):
 //
 //   node scripts/check-setup.ts
 //
@@ -10,7 +10,7 @@
 import { resolve } from "node:path";
 
 import { failureText, OwnWords, runTool } from "./command-failure.ts";
-import { versionRefusal } from "./secret-scan/plan.ts";
+import { versionProblem } from "./leak-check/gitleaks.ts";
 
 const COMMAND = "check-setup";
 
@@ -31,9 +31,7 @@ function lacks(): string[] {
 		missing.push(
 			`the commit hooks are not enabled (core.hooksPath is ${hooks === undefined ? "not set" : `"${hooks}"`}): run git config core.hooksPath .githooks`,
 		);
-	const doing = "reading its version";
-	const version = runTool(COMMAND, "gitleaks", ["version"], { tool: "gitleaks", doing });
-	const refusal = "failure" in version ? version.failure : versionRefusal(version.output);
+	const refusal = versionProblem(COMMAND);
 	if (refusal !== undefined) missing.push(`${refusal}: install Gitleaks at the pinned version`);
 	return missing;
 }

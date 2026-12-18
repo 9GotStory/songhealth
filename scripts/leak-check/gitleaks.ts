@@ -71,15 +71,19 @@ export interface Found extends Line {
 	rule: string;
 }
 
+/** Why the Gitleaks `program` runs is refused, or nothing when it is the pinned version (#617). */
+export function versionProblem(command: string, program = "gitleaks"): string | undefined {
+	const doing = "reading its version";
+	const result = runTool(command, program, ["version"], { tool: "gitleaks", doing });
+	return "failure" in result ? result.failure : versionRefusal(result.output);
+}
+
 let versionChecked = false;
 
-/** Stops when the Gitleaks on the PATH is not the pinned version (#617). */
+/** Stops when the Gitleaks on the PATH is not the pinned version. */
 function checkVersion(command: string): void {
 	if (versionChecked) return;
-	const doing = "reading its version";
-	const result = runTool(command, "gitleaks", ["version"], { tool: "gitleaks", doing });
-	if ("failure" in result) throw new OwnWords(result.failure);
-	const refusal = versionRefusal(result.output);
+	const refusal = versionProblem(command);
 	if (refusal !== undefined) throw new OwnWords(refusal);
 	versionChecked = true;
 }
@@ -95,7 +99,8 @@ export function findIn(command: string, lines: Line[], config?: string): Found[]
 	const rules = config === undefined ? [] : ["--config", config];
 	const options = [...rules, "--redact=100", "--ignore-gitleaks-allow"];
 	const output = ["--no-banner", "--no-color", "--log-level=error", "--report-format=json"];
-	// Without --config, Gitleaks would read a configuration these name before its default rules.
+	// Without --config, Gitleaks reads a configuration these name, then the folder's .gitleaks.toml,
+	// before its default rules (gitleaks 8.30.1, cmd/root.go `initConfig`); the folder is "/".
 	const env = { ...process.env };
 	delete env["GITLEAKS_CONFIG"];
 	delete env["GITLEAKS_CONFIG_TOML"];

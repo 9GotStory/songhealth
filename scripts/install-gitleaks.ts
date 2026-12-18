@@ -13,7 +13,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { errorName, failureText, OwnWords, runTool } from "./command-failure.ts";
-import { checksumRefusal, GITLEAKS, versionRefusal } from "./secret-scan/plan.ts";
+import { versionProblem } from "./leak-check/gitleaks.ts";
+import { checksumRefusal, GITLEAKS } from "./secret-scan/plan.ts";
 
 const COMMAND = "install-gitleaks";
 
@@ -50,12 +51,7 @@ async function install(dir: string, given: string | undefined): Promise<void> {
 	rmSync(file);
 	if ("failure" in tar) throw new OwnWords(tar.failure);
 	const binary = join(dir, "gitleaks");
-	const version = runTool(COMMAND, binary, ["version"], {
-		tool: "gitleaks",
-		doing: "reading its version",
-	});
-	if ("failure" in version) throw new OwnWords(version.failure);
-	const wrong = versionRefusal(version.output);
+	const wrong = versionProblem(COMMAND, binary);
 	if (wrong !== undefined) throw new OwnWords(wrong);
 	console.log(
 		`${COMMAND}: gitleaks ${GITLEAKS.version} in ${binary}, SHA-256 of its release checked`,

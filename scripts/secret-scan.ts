@@ -82,8 +82,11 @@ function report(findings: Finding[], fingerprints: Set<string>, read: string): b
 	return true;
 }
 
+/** The repository's root, from the current folder. */
+const rootOf = () => git(COMMAND, ".", ["rev-parse", "--show-toplevel"]).trimEnd();
+
 function scanStaged(): boolean {
-	const root = git(COMMAND, ".", ["rev-parse", "--show-toplevel"]).trimEnd();
+	const root = rootOf();
 	const fingerprints = exceptions(root);
 	const changes = stagedChanges(COMMAND, root);
 	const count = changes.names.length;
@@ -92,7 +95,7 @@ function scanStaged(): boolean {
 }
 
 function scanCommits(range: string): boolean {
-	const root = git(COMMAND, ".", ["rev-parse", "--show-toplevel"]).trimEnd();
+	const root = rootOf();
 	const fingerprints = exceptions(root);
 	const commits = commitsOf(root, range);
 	const findings = commits.flatMap((commit) =>

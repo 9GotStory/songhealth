@@ -290,12 +290,15 @@ node scripts/secret-scan.ts --ci                          # CI: each commit of t
 
   Agents never edit that file, nor skip the hook with `--no-verify` (ADR 0011): Claude Code drafts
   an exception and the Product Owner writes it.
-- **The whole history** (#617, 2026-12-18; each month from the monthly review): a mirror clone
-  outside the repository holds every branch, tag and pull request; then
-  `gitleaks git <mirror> --log-opts=--all --redact=100 --ignore-gitleaks-allow`, with the report
-  kept outside the repository, and the merges' own lines
-  (`git log --all --merges --cc -U0 | gitleaks stdin --redact=100`). The first scan's 26 findings
-  were no secret (#617 comment 7844977934).
+- **What it cannot see:** what no diff holds, such as a file's name, a commit's message or a
+  branch's name; text in an encoding other than UTF-8; and what a picture shows or a compressed
+  file, such as a PDF, holds.
+- **The whole history** (#617, 2026-12-18; the monthly review's own steps are spec #506's ticket
+  A): a mirror clone outside the repository holds every branch, tag and pull request; then
+  `gitleaks git <mirror> --log-opts=--all --redact=100 --ignore-gitleaks-allow --gitleaks-ignore-path <checkout>/.gitleaksignore`,
+  with the report kept outside the repository, and the merges' own lines
+  (`git log --all --merges --cc -U0 | gitleaks stdin --redact=100 --ignore-gitleaks-allow`). The
+  first scan's 26 findings were no secret (#617 comment 7844977934).
 
 ### Prototype workspace
 

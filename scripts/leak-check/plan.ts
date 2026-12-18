@@ -31,8 +31,9 @@ export function linesOf(file: string, text: string): Line[] {
 
 /**
  * The lines a file gains in its own diff of `--unified=0`. In a merge's combined diff (`--cc`),
- * where each line starts with one column for each parent, those are the lines the merge adds to
- * every parent (#617).
+ * where each line starts with one column for each parent and a hunk's header with one `@` more than
+ * the parents, those are the lines the merge adds to every parent, `+` in each column (#617; git
+ * 2.56.1, git-diff(1) "COMBINED DIFF FORMAT").
  */
 export function addedLines(file: string, diff: string): Line[] {
 	const added: Line[] = [];
