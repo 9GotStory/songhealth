@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { unchangedFields } from "../../scripts/red-run-unchanged/plan.ts";
+import { stoppedShort, unchangedFields } from "../../scripts/red-run-unchanged/plan.ts";
 
 /** A failure as the list reporter prints it, its lines indented by four spaces. */
 const failure = (diff: string[], title = "a row is white") =>
@@ -128,5 +128,31 @@ describe("unchangedFields", () => {
 				{ test: "the second", fields: ["links: 1"] },
 			],
 		);
+	});
+});
+
+describe("stoppedShort", () => {
+	// The block tests/browser/stopped-short-reporter.ts prints after a run (#610 retro: a red run's
+	// list was printed and not read, so the review found it).
+	const block = [
+		"  1 failed",
+		"",
+		'stopped short (in a red run, judge what the change creates last: CODING_STANDARDS "Tests"):',
+		"  failed at line 1095: 2 lines with an assertion after it",
+		"      public-x.spec.ts › the first",
+		"  failed at line 604: inside a loop, whose later cases did not run",
+		"      public-y.spec.ts › the second",
+		"playwright exit 1",
+	].join("\n");
+
+	it("gives each entry of the run's stopped-short list, its line and its test", () => {
+		assert.deepEqual(stoppedShort(block), [
+			"failed at line 1095: 2 lines with an assertion after it › public-x.spec.ts › the first",
+			"failed at line 604: inside a loop, whose later cases did not run › public-y.spec.ts › the second",
+		]);
+	});
+
+	it("gives none for a run without the list", () => {
+		assert.deepEqual(stoppedShort(failure(["  Object {", '    "links": 1,', "  }"])), []);
 	});
 });
