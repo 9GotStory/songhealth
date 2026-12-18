@@ -3,6 +3,10 @@
 // expected side, `+` the received one, and an unmarked line is a value both share: a field the
 // base already gives. Each such field is either behaviour the ticket keeps or a read that cannot
 // fail (#315 and #394 retros: the Spec reviewer found `facts.inside`, true on the old page too).
+//
+// It also gives the list tests/browser/stopped-short-reporter.ts prints after the run: a red run's
+// failed test that left assertions unrun, which CODING_STANDARDS "Tests" asks to reorder (#610
+// retro: the list was printed and not read, and the review found it).
 
 /** A failed test and each field its deep-equality diffs leave unmarked. */
 export interface Failure {
@@ -25,6 +29,11 @@ const HEADER = /^\s*\d+\) \[[^\]]+\] › (\S+?):(\d+):\d+ › (.+?)(?:\s+─+)?$
 const OPENER = /^(?:"([^"]+)": )?(?:[A-Za-z]+ )?([{[])$/;
 const CLOSER = /^[}\]],?$/;
 const LEAF = /^(?:"([^"]+)": )?(.+?),?$/;
+/** The line that opens the stopped-short reporter's list. */
+const STOPPED_SHORT = /^stopped short \(/;
+/** An entry's first line in that list, and its second, the test's file and title. */
+const STOPPED_AT = /^ {2}(failed at line .+)$/;
+const STOPPED_TEST = /^ {6}(\S.*)$/;
 /** What stands for the keys above a hunk's first line, which the diff leaves out. */
 const UNKNOWN = "…";
 
@@ -100,4 +109,22 @@ export function unchangedFields(text: string): Failure[] {
 		if (leaf) failure.fields.push(`${pathOf(levels, leaf[1])}: ${leaf[2]}`);
 	}
 	return failures;
+}
+
+/**
+ * Each entry of the run's stopped-short list, as "failed at line <n>: <what> › <file> › <title>",
+ * or none when the run printed no such list.
+ */
+export function stoppedShort(text: string): string[] {
+	const lines = text.split("\n");
+	const start = lines.findIndex((line) => STOPPED_SHORT.test(line));
+	if (start < 0) return [];
+	const entries: string[] = [];
+	for (let index = start + 1; index < lines.length; index += 2) {
+		const at = STOPPED_AT.exec(lines[index] ?? "");
+		const test = STOPPED_TEST.exec(lines[index + 1] ?? "");
+		if (!at || !test) break;
+		entries.push(`${at[1]} › ${test[1]}`);
+	}
+	return entries;
 }

@@ -49,7 +49,7 @@ check node --test tests/node/invisible-characters.test.ts \
   tests/node/removed-names.test.ts tests/node/suites-for-change.test.ts \
   tests/node/public-homepage-menus.test.ts tests/node/design-history.test.ts \
   tests/node/design-utilities.test.ts tests/node/public-media.test.ts \
-  tests/node/public-width-variants.test.ts
+  tests/node/public-width-variants.test.ts tests/node/own-site-origin.test.ts
 # The rule file stays outside the repository (README "Private names"). The command says on its
 # standard error what it found, or that it read no private rules.
 if ! node scripts/leak-check.ts --staged >/dev/null; then
