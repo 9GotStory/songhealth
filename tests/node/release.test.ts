@@ -39,7 +39,7 @@ const UNIT = readFileSync(
 const CLEAN: CutFacts = {
 	version: "1.0.0-rc.1",
 	treeChanges: [],
-	checkRuns: [{ name: "checks", status: "completed", conclusion: "success" }],
+	workflowRuns: [{ name: "checks", event: "push", status: "completed", conclusion: "success" }],
 	recordExists: false,
 	tagExists: false,
 	imageExists: false,
@@ -62,27 +62,38 @@ describe("what the cut refuses", () => {
 		);
 	});
 
-	it("refuses a commit with no check run, one still running and one that failed, each alone", () => {
-		assert.deepEqual(cutRefusals({ ...CLEAN, checkRuns: [] }), [
-			"the commit has no check run: its checks have not passed",
+	it("refuses a commit with no workflow run, one still running and one that failed, each alone, naming its event (#616)", () => {
+		assert.deepEqual(cutRefusals({ ...CLEAN, workflowRuns: [] }), [
+			"the commit has no workflow run: its checks have not passed",
 		]);
 		assert.deepEqual(
 			cutRefusals({
 				...CLEAN,
-				checkRuns: [{ name: "checks", status: "in_progress", conclusion: null }],
+				workflowRuns: [{ name: "checks", event: "push", status: "in_progress", conclusion: null }],
 			}),
-			["the commit's checks have not passed: checks is in_progress"],
+			["the commit's checks have not passed: checks (push) is in_progress"],
 		);
 		assert.deepEqual(
 			cutRefusals({
 				...CLEAN,
-				checkRuns: [
-					{ name: "checks", status: "completed", conclusion: "success" },
-					{ name: "lint", status: "completed", conclusion: "failure" },
+				workflowRuns: [
+					{ name: "checks", event: "push", status: "completed", conclusion: "success" },
+					{ name: "checks", event: "pull_request", status: "completed", conclusion: "failure" },
 				],
 			}),
-			["the commit's checks have not passed: lint is failure"],
+			["the commit's checks have not passed: checks (pull_request) is failure"],
 		);
+	});
+
+	it("refuses a workflow run that ended cancelled or skipped, as it refuses a failure (#616)", () => {
+		for (const conclusion of ["cancelled", "skipped"])
+			assert.deepEqual(
+				cutRefusals({
+					...CLEAN,
+					workflowRuns: [{ name: "checks", event: "push", status: "completed", conclusion }],
+				}),
+				[`the commit's checks have not passed: checks (push) is ${conclusion}`],
+			);
 	});
 
 	it("refuses a version that already has a record, a tag or an image, each alone", () => {

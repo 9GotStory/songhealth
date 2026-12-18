@@ -157,11 +157,11 @@ Songhealth's whole database and every media file, taken together while nobody wr
 _Avoid_: Production backup, snapshot (it is not atomic); "backup" for the Legacy site's own backup on the WordPress host
 
 **Operator** (ผู้ปฏิบัติการ):
-The person who approves every operational action on the Production host and answers for it; today the Product Owner. Anyone else, Claude Code included, acts there only under the Operator's approval.
+The person who approves and runs every operational action on the Production host and answers for it; today the Product Owner. They work from an account of their own on the workstation, which holds the production key; an AI agent has no way to act on Production and only prepares the commands (ADR 0011).
 _Avoid_: Administrator (an Admin role), sysadmin, the Deployment account
 
 **Deployment account** (บัญชี deployment):
-The one unprivileged account on the Production host that owns Songhealth's production runtime and through which all its operational work is done. It is a means and holds no authority: whoever works through it acts under the Operator's approval, and it reaches nothing of the host's other systems.
+The one unprivileged account on the Production host that owns Songhealth's production runtime and through which all its operational work is done. It is a means and holds no authority: only the Operator works through it, from their own account on the workstation (ADR 0011), and it reaches nothing of the host's other systems.
 _Avoid_: Service account, deploy user, Operator
 
 **Production host** (เครื่อง production):

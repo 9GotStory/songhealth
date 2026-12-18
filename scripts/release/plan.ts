@@ -26,9 +26,15 @@ export function imageName(version: string): string {
 	return `${IMAGE_REPOSITORY}:${version}`;
 }
 
-/** One GitHub check run at the build commit, as the check-runs API gives it. */
-export interface CheckRun {
+/**
+ * One GitHub Actions workflow run at the build commit, as the workflow runs API gives it. The cut
+ * reads workflow runs, not check runs: a fine-grained token, which agents use, cannot call the
+ * Checks API (#616; #506 comment 7274171721).
+ */
+export interface WorkflowRun {
 	name: string;
+	/** What started it, such as `push` or `pull_request`: one workflow can run once for each. */
+	event: string;
 	status: string;
 	conclusion: string | null;
 }
@@ -41,8 +47,8 @@ export interface CutFacts {
 	version: string;
 	/** `git status --porcelain` of the checkout the command runs from, one line each. */
 	treeChanges: string[];
-	/** Every check run GitHub holds for the build commit. */
-	checkRuns: CheckRun[];
+	/** Every workflow run GitHub holds for the build commit. */
+	workflowRuns: WorkflowRun[];
 	/**
 	 * Whether the version's folder exists in the releases folder: its record, or what a cut that
 	 * could not remove its folder left.
@@ -72,9 +78,14 @@ function unlessNo(answer: Answer, question: string, yes: string): string[] {
 	return answer ? [yes] : [];
 }
 
+/** A workflow run as the cut names it: the workflow and the event that started it. */
+export function runLabel(run: WorkflowRun): string {
+	return `${run.name} (${run.event})`;
+}
+
 /** Why the cut refuses, one line each: none for a cut it may make. */
 export function cutRefusals(facts: CutFacts): string[] {
-	const { version, treeChanges, checkRuns } = facts;
+	const { version, treeChanges, workflowRuns } = facts;
 	if (!SEMVER.test(version))
 		return [`${version} is not a SemVer version such as 1.0.0 or 1.0.0-rc.1`];
 	const refusals: string[] = [];
@@ -82,13 +93,14 @@ export function cutRefusals(facts: CutFacts): string[] {
 		refusals.push(
 			`the checkout has uncommitted changes: ${treeChanges.map(changedPath).join(", ")}`,
 		);
-	if (checkRuns.length === 0)
-		refusals.push("the commit has no check run: its checks have not passed");
-	for (const run of checkRuns) {
+	if (workflowRuns.length === 0)
+		refusals.push("the commit has no workflow run: its checks have not passed");
+	for (const run of workflowRuns) {
+		const name = runLabel(run);
 		if (run.status !== "completed")
-			refusals.push(`the commit's checks have not passed: ${run.name} is ${run.status}`);
+			refusals.push(`the commit's checks have not passed: ${name} is ${run.status}`);
 		else if (run.conclusion !== "success")
-			refusals.push(`the commit's checks have not passed: ${run.name} is ${run.conclusion}`);
+			refusals.push(`the commit's checks have not passed: ${name} is ${run.conclusion}`);
 	}
 	const has = (what: string) => `${version} already has ${what}`;
 	const image = imageName(version);
