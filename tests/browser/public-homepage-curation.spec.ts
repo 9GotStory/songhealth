@@ -87,6 +87,7 @@ import {
 	expectVisuallyHidden,
 	homepageSection,
 	itemsPerRow,
+	linkFacts,
 	occurrencesOf,
 	pressInside,
 	searchPillRings,
@@ -1092,9 +1093,11 @@ test("a Quick Access item at the site's own full address is a page of the site",
 		async () => {
 			await page.goto("/");
 			const links = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("link");
-			await expect(links).toHaveCount(2);
-			await expect(links.nth(0)).toHaveAccessibleName("ข้อมูลสุขภาพ");
-			await expect(links.nth(0)).toHaveAttribute("href", `${origin}/health`);
+			const seen = await Promise.all((await links.all()).map(linkFacts));
+			expect(seen).toEqual([
+				{ href: `${origin}/health`, text: "ข้อมูลสุขภาพ", target: null },
+				{ href: "/contact", text: "ติดต่อเรา", target: null },
+			]);
 		},
 	);
 });

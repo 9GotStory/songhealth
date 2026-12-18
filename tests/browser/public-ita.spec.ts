@@ -66,6 +66,7 @@ import {
 	readWholeAtTwoWidths,
 	ringsOverFieldUnbanded,
 	LIST_FIELD_LOOK,
+	linkFacts,
 	siteTitleParts,
 	sitemapLocations,
 	test,
@@ -321,13 +322,17 @@ test("a link block to the site's own full address leads to a page of this site a
 	await publish(moit);
 
 	await page.goto(`/ita/${moit.slug}`);
-	const ownAddress = card(page, "1. ช่องทางการติดต่อ").getByRole("link", {
-		name: /1\.1 ช่องทางการติดต่อสำนักงาน/,
-	});
-	await expect(ownAddress).toHaveAttribute("href", `${origin}/contact`);
-	await expect(ownAddress, "opens in place").not.toHaveAttribute("target");
-	await expect(ownAddress).toContainText("หน้าเว็บของสำนักงาน");
-	await expect(ownAddress).not.toContainText("เว็บไซต์ภายนอก");
+	const { href, text, target } = await linkFacts(
+		card(page, "1. ช่องทางการติดต่อ").getByRole("link", {
+			name: /1\.1 ช่องทางการติดต่อสำนักงาน/,
+		}),
+	);
+	expect({
+		href,
+		target,
+		sitePage: text.includes("หน้าเว็บของสำนักงาน"),
+		external: text.includes("เว็บไซต์ภายนอก"),
+	}).toEqual({ href: `${origin}/contact`, target: null, sitePage: true, external: false });
 });
 
 /**
