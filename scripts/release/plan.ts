@@ -78,6 +78,11 @@ function unlessNo(answer: Answer, question: string, yes: string): string[] {
 	return answer ? [yes] : [];
 }
 
+/** A workflow run as the cut names it: the workflow and the event that started it. */
+export function runLabel(run: WorkflowRun): string {
+	return `${run.name} (${run.event})`;
+}
+
 /** Why the cut refuses, one line each: none for a cut it may make. */
 export function cutRefusals(facts: CutFacts): string[] {
 	const { version, treeChanges, workflowRuns } = facts;
@@ -91,7 +96,7 @@ export function cutRefusals(facts: CutFacts): string[] {
 	if (workflowRuns.length === 0)
 		refusals.push("the commit has no workflow run: its checks have not passed");
 	for (const run of workflowRuns) {
-		const name = `${run.name} (${run.event})`;
+		const name = runLabel(run);
 		if (run.status !== "completed")
 			refusals.push(`the commit's checks have not passed: ${name} is ${run.status}`);
 		else if (run.conclusion !== "success")

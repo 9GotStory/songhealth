@@ -69,6 +69,7 @@ import {
 	pinnedImage,
 	pinUnit,
 	recordFailures,
+	runLabel,
 	storageFailures,
 	tagMessage,
 	tagName,
@@ -262,7 +263,7 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 		...storageFailures({ before, after: before, feature001Present }),
 	]);
 	note(
-		`checks at ${short}: ${workflowRuns.map((r) => `${r.name} (${r.event}) ${r.conclusion}`).join(", ")}`,
+		`checks at ${short}: ${workflowRuns.map((r) => `${runLabel(r)} ${r.conclusion}`).join(", ")}`,
 	);
 
 	mkdirSync(folder, { recursive: true, mode: 0o700 });
