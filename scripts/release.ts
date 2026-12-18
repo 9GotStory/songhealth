@@ -5,19 +5,19 @@
 //   node scripts/release.ts pinned <version> <commit> [--releases <folder>]
 //
 // - cut: turns a commit (the checkout's HEAD by default) into a Release. It refuses a checkout
-//   with uncommitted changes, a commit whose GitHub check runs have not all passed, and a version
-//   that already has a record, a tag or an image, or of which that could not be told; a Release (a
-//   version with no pre-release part) also needs package.json to read its version and its commit to
-//   be on origin/main (Product Owner, #455 comment 7163433918). Then it builds deploy/Containerfile
-//   from a git archive of the commit as localhost/songhealth-app:<version>, its layers uncompressed
-//   so that the archive keeps its digest (Podman 6.2.0 compresses them by default;
-//   production-foundation.md §4.5); runs scripts/production-image-check.sh on that image, which
-//   stops the cut on a failure; checks that the image's package.json and startup script equal the
-//   commit's byte for byte; saves the image as an OCI archive with its SHA-256, loads the archive
-//   into an empty store to read its digest back; checks that no image left the workstation's
-//   storage and that Feature 001's image is still there; and writes record.json. A Release's
-//   annotated tag v<version> goes on the build commit before the record is written, its message
-//   naming the record; the person pushes it.
+//   with uncommitted changes, a commit whose GitHub Actions workflow runs have not all passed, and
+//   a version that already has a record, a tag or an image, or of which that could not be told; a
+//   Release (a version with no pre-release part) also needs package.json to read its version and
+//   its commit to be on origin/main (Product Owner, #455 comment 7163433918). Then it builds
+//   deploy/Containerfile from a git archive of the commit as localhost/songhealth-app:<version>,
+//   its layers uncompressed so that the archive keeps its digest (Podman 6.2.0 compresses them by
+//   default; production-foundation.md §4.5); runs scripts/production-image-check.sh on that image,
+//   which stops the cut on a failure; checks that the image's package.json and startup script equal
+//   the commit's byte for byte; saves the image as an OCI archive with its SHA-256, loads the
+//   archive into an empty store to read its digest back; checks that no image left the
+//   workstation's storage and that Feature 001's image is still there; and writes record.json. A
+//   Release's annotated tag v<version> goes on the build commit before the record is written, its
+//   message naming the record; the person pushes it.
 // - pin: rewrites the checkout's deploy/quadlet/songhealth-app.container `Image=` line to the
 //   record's image and digest, for the second commit that is reviewed on its own.
 // - pinned: once that commit is merged into origin/main or an integration branch, checks that its
@@ -73,7 +73,7 @@ import {
 	tagMessage,
 	tagName,
 	withDeploymentCommit,
-	type CheckRun,
+	type WorkflowRun,
 	type HarnessSums,
 	type ReleaseRecord,
 } from "./release/plan.ts";
@@ -237,14 +237,14 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 		`cutting ${version} from ${short} (${run("git", ["log", "-1", "--format=%s", commit]).trim()})`,
 	);
 	run("git", ["fetch", "--quiet", "origin"]);
-	const checkRuns = JSON.parse(
+	const workflowRuns = JSON.parse(
 		run("gh", [
 			"api",
-			`repos/{owner}/{repo}/commits/${commit}/check-runs?per_page=100`,
+			`repos/{owner}/{repo}/actions/runs?head_sha=${commit}&per_page=100`,
 			"--jq",
-			"[.check_runs[] | {name, status, conclusion}]",
+			"[.workflow_runs[] | {name, event, status, conclusion}]",
 		]),
-	) as CheckRun[];
+	) as WorkflowRun[];
 	const folder = releaseFolder(releases, version);
 	const before = imageIds();
 	const feature001Present = imageExists(FEATURE_001_IMAGE);
@@ -252,7 +252,7 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 		...cutRefusals({
 			version,
 			treeChanges: run("git", ["status", "--porcelain"]).split("\n").filter(Boolean),
-			checkRuns,
+			workflowRuns,
 			recordExists: folderExists(folder),
 			tagExists: tagExists(`v${version}`),
 			imageExists: imageExists(imageName(version)),
@@ -261,7 +261,9 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 		}),
 		...storageFailures({ before, after: before, feature001Present }),
 	]);
-	note(`checks at ${short}: ${checkRuns.map((r) => `${r.name} ${r.conclusion}`).join(", ")}`);
+	note(
+		`checks at ${short}: ${workflowRuns.map((r) => `${r.name} (${r.event}) ${r.conclusion}`).join(", ")}`,
+	);
 
 	mkdirSync(folder, { recursive: true, mode: 0o700 });
 	let done = false;
