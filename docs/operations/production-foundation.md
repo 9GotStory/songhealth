@@ -565,8 +565,8 @@ goes into a file under `/tmp` the Operator's account owns, mode 0644, and holds 
 Made on 2026-12-18 (#616; the steps' output is in `docs/evidence/616-agent-access.md`), in this
 order. `<operator>` is the Operator's account, `<daily>` the daily account, `<old key>` the
 production key the daily account held. Each script names the account it must run as and stops in
-any other: #616's first run of step 2 went to the daily account, which then held a key nobody may
-use; it was deleted, and step 2 ran again in the Operator's login.
+any other: #616's first run of steps 3 and 4 went to the daily account, which then held a key
+nobody may use; it was deleted, and the steps ran again in the Operator's login.
 
 1. **The account**, in the daily account's terminal, the last sudo typed there:
 
