@@ -190,7 +190,8 @@ and their workflow:
   - the skills' configuration in `docs/agents/`.
 - **Who does what:** Claude Code implements, tests, self-reviews and merges in-scope PRs. The
   Product Owner decides scope, architecture, destructive operations, production deployment and
-  feature acceptance.
+  feature acceptance, and as the Operator runs every production command: an agent has no way to
+  act on Production ([ADR 0011](docs/adr/0011-agents-have-no-way-to-act-on-production.md)).
 - **Commit checks:** `git config core.hooksPath .githooks`, once per clone, makes every commit
   pass `.githooks/pre-commit` (the pinned Node, formatting, Knip, typecheck, the
   invisible-character scan, and ShellCheck when a shell script is staged) and

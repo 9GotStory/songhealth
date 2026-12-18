@@ -9,8 +9,11 @@ for the rehearsal machine, with the Windows Hello passkeys and the production st
 (Product Owner, Windows client, 2026-11-25: #450 comments 7160648899, 7160891011 and 7161099448);
 the account that carries the control channel, #456 comment 7164993353.
 
-**Who does what.** Claude Code runs every check, records PASS or FAIL with its evidence and
-assembles the result. The Product Owner does the setup steps that need them (the private network,
+**Who does what.** On the rehearsal machine, Claude Code runs every check, records PASS or FAIL
+with its evidence and assembles the result. On the Production host, from #616, the Product Owner
+runs the checks and hands the results to Claude Code to record: an agent has no way to act on
+Production, its Admin included (ADR 0011; Product Owner, #616 comment 7829590965). The control
+channel is never open while the computer reaches the Production host. The Product Owner does the setup steps that need them (the private network,
 Windows' administrator prompt), opens the browsers, gives each Windows Hello approval, and certifies
 the final result. Nothing beyond what Windows ships is installed on the computer, and Claude Code
 never holds an administrator login there.
@@ -231,6 +234,8 @@ authenticator never reaches this computer, so it left nothing here.
 ## 6. Production (#466)
 
 The steps on the Production host before the DNS switch, in the order #466 followed on 2026-12-03.
+The "Who" column is #466's: from #616 every step marked Claude Code there is the Product Owner's,
+with Claude Code recording what is handed over (ADR 0011).
 Steps 1, 3 and 4a ran otherwise there, as the record's Deviations say
 (`docs/evidence/466-production-host.md`); the steps below are as they are to be run.
 **PO** marks the Product Owner's own steps: Windows' administrator prompt, Windows Hello, and a

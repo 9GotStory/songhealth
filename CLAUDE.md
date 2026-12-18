@@ -200,3 +200,9 @@ tools before relying on it:
 
 Procedures are in `docs/operations/production-foundation.md` and
 `docs/operations/runtime-secret-recovery.md`. Docker, Compose and Kubernetes are not baselines.
+
+**Agents have no way to act on Production** (ADR 0011). An agent never connects to the Production
+host or signs in to its Admin, and holds no credential for either, in an incident too. It prepares
+commands, checklists and the Release record; the Operator runs them from their own account on the
+workstation (`production-foundation.md` §4.8) and hands the output back. On Development and
+Staging (the rehearsal machine) an agent works fully within its ticket.
