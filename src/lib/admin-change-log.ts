@@ -4,11 +4,12 @@
 // "Traceability").
 //
 // A request is under EmDash's API when the route Astro ran is, not its path (Product Owner, #115
-// comment 6560104841). astro 7.3.5 routes on the decoded path (dist/core/routing/match-request.js),
-// so a percent-encoded path such as /_emdash/%61pi/settings still reaches the settings route. And
-// for a method a route does not export, Astro runs the middleware again for the 404 page with the
-// same path (dist/runtime/server/endpoint.js, dist/core/errors/default-handler.js), which the path
-// would log twice. An API path that no route answers changes nothing and writes no line.
+// comment 6560104841). astro 7.4.14 routes on the decoded path
+// (dist/core/routing/match-request.js), so a percent-encoded path such as /_emdash/%61pi/settings
+// still reaches the settings route. And for a method a route does not export, Astro runs the
+// middleware again for the 404 page with the same path (dist/runtime/server/endpoint.js,
+// dist/core/errors/default-handler.js), which the path would log twice. An API path that no route
+// answers changes nothing and writes no line.
 
 const EMDASH_API = "/_emdash/api/";
 const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);

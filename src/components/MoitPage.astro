@@ -58,6 +58,7 @@ import {
 } from "../lib/ita";
 import { downloadableFile } from "../lib/media";
 import { publishedMoits, type MoitEntry } from "../lib/moits";
+import { ownSiteOrigin } from "../lib/site-identity";
 import DateText from "./DateText.astro";
 import DeepField from "./DeepField.astro";
 import EvidencePills from "./EvidencePills.astro";
@@ -77,7 +78,7 @@ const moit = entry.data;
 const label = moitLabel(moit.number);
 const [evidence, yearMoits] = await Promise.all([
 	moitEvidence(moit.evidence, {
-		siteOrigin: Astro.url.origin,
+		siteOrigin: ownSiteOrigin(Astro.url),
 		readFile: (file) => downloadableFile(file, Astro.locals.emdash),
 	}),
 	publishedMoits(moit.fiscal_year),

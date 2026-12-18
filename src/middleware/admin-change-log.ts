@@ -7,7 +7,7 @@
 // #115 comment 6559591057). It therefore sees the refusals EmDash's auth middleware answers
 // without calling `next()`, such as a missing session or CSRF header
 // (src/astro/middleware/auth.ts), which Astro's project middleware would not: it runs after every
-// `pre` middleware (astro 7.3.5 dist/core/middleware/vite-plugin.js). The middleware share one
+// `pre` middleware (astro 7.4.14 dist/core/middleware/vite-plugin.js). The middleware share one
 // context (dist/core/middleware/sequence.js), so by the time `next()` resolves, that auth
 // middleware has set `locals.user` for a signed-in request. A handler's error reaches this
 // middleware through `next()` (dist/core/middleware/astro-middleware.js). The role is named by

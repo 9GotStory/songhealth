@@ -10,7 +10,7 @@
 // installed package comes with that package's version in its comment block or the file's header
 // (#175 retro: two joined citations without one reached review). The check reads the files git
 // tracks or would track, so it sees a new file before it is staged (#115 retro). A package name
-// matches in any case, so "Astro 7.3.5" names astro. An EmDash source path that src/ or scripts/
+// matches in any case, so "Astro 7.4.14" names astro. An EmDash source path that src/ or scripts/
 // cites must also be recorded in docs/agents/emdash-1.1.0.md (#64 retro), whose own paths
 // tests/node/package-facts.test.ts checks.
 
@@ -66,7 +66,7 @@ function isComment(line: string, file: string): boolean {
 	return text.startsWith("//") || text.startsWith("/*") || text.startsWith("*");
 }
 
-/** The installed packages a comment line names, in any case: "Astro 7.3.5" names `astro`. */
+/** The installed packages a comment line names, in any case: "Astro 7.4.14" names `astro`. */
 function namedPackages(line: string): string[] {
 	return [...line.matchAll(PACKAGE_NAME)]
 		.map(([name]) => `node_modules/${name.toLowerCase()}/`)

@@ -43,7 +43,7 @@ songhealth.moph.go.th {
 			max_size 64KiB
 		}
 		# /_image would make a rendition at any size a request names, and its stock endpoint fetches
-		# what the request points at (Astro 7.3.5 astro/dist/assets/endpoint/node.js, which
+		# what the request points at (Astro 7.4.14 astro/dist/assets/endpoint/node.js, which
 		# @astrojs/node sets; #218's second finding). Public pages never ask for it in
 		# production (ADR 0003). The Admin asks it for thumbnails of the site's own media files: such
 		# a request is redirected to that original file, so no rendition is made and the picker's
@@ -61,7 +61,7 @@ songhealth.moph.go.th {
 		@image path /_image*
 		respond @image "Songhealth: /_image is refused at the proxy (#218)." 403
 		# Caddy matches an address it has decoded once and cleaned of its dot segments. Astro decodes
-		# it until nothing changes (Astro 7.3.5 astro/dist/core/util/pathname.js) and keeps `%2F`, so
+		# it until nothing changes (Astro 7.4.14 astro/dist/core/util/pathname.js) and keeps `%2F`, so
 		# `/_%2569mage` reached /_image, and `/_emdash/api/comments/news/..%2F..%2Fz` its route, past
 		# the rules of this file (#607). Refused here: an address that after one decoding still holds
 		# an encoded letter, digit, `-`, `.`, `_`, `~` or `%`, or has a dot segment. A browser sends

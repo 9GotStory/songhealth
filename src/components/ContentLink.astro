@@ -16,6 +16,7 @@
 import ArrowUpRight from "@lucide/astro/icons/arrow-up-right";
 import { isSafeHref } from "emdash";
 import { isExternalHref } from "../lib/links";
+import { ownSiteOrigin } from "../lib/site-identity";
 
 interface Props {
 	href: string;
@@ -26,7 +27,7 @@ interface Props {
 
 const { href, class: className, compact = false } = Astro.props;
 const linked = isSafeHref(href);
-const external = linked && isExternalHref(href, Astro.url.origin);
+const external = linked && isExternalHref(href, ownSiteOrigin(Astro.url));
 ---
 
 {!linked ? (

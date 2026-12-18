@@ -23,7 +23,7 @@
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
 > follows spec #512, built by #513 to #516. Feature 019's lightbox follows spec #551, built by
 > #552.
-> **Updated:** 2026-12-15 (#555); first drafted 2026-10-30
+> **Updated:** 2026-12-18 (#610); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -197,7 +197,7 @@ code and recorded here in the same pull request. A page that departs from this d
 pending confirmation for the Product Owner (CODING_STANDARDS "Public pages"). The Figma file is
 history: it is not edited, and no page is built from a fresh read of it.
 
-Engineering baseline: one server-rendered Astro 7.3.5 application with EmDash 1.1.0 as its
+Engineering baseline: one server-rendered Astro 7.4.14 application with EmDash 1.1.0 as its
 integrated CMS, TypeScript, PostgreSQL 18.6. The public UI creates no second frontend application,
 custom CMS or page builder.
 
@@ -4273,3 +4273,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   link between the press and its release. No token, component or measure changes. Authority: #555,
   which the Product Owner asked for on 2026-12-15 (#277 comment 7733421322, item 2), and the press
   after the keyboard's focus, accepted there (#555 comment 7735485563).
+- **v1.12 the engineering baseline names Astro 7.4.14 (2026-12-18, #610):** §1's engineering baseline
+  follows the upgrade of astro from 7.3.5 for three `npm audit` advisories. No token, component or
+  measure changes. Authority: #610, the Product Owner's option 1 of 2026-12-18.

@@ -100,6 +100,7 @@ import {
 	serviceCardParts,
 	serviceCardPartsAsSpecified,
 	shownWhole,
+	linkFacts,
 	siteTitleParts,
 	test,
 	testAccessibilityAndReflow,
@@ -630,7 +631,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 	await expect(main.getByRole("link", { name: /เว็บไซต์ภายนอก/ })).toHaveCount(0);
 });
 
-test("the external service link and a channel on another website are marked as leaving the site and open with rel=noopener", async ({
+test("the external service link and a channel on another website are marked as leaving the site and open with rel=noopener, while both at the site's own full address open in place unmarked", async ({
 	page,
 }) => {
 	const service = await createService("external", {
@@ -660,6 +661,31 @@ test("the external service link and a channel on another website are marked as l
 	await expect(channel).toHaveAccessibleName(/เว็บไซต์ภายนอก/);
 	await expect(channel).toHaveAttribute("target", "_blank");
 	await expect(channel).toHaveAttribute("rel", "noopener");
+
+	// The site's own full address is a link on this site (#610), read in one go and last.
+	const own = await createService("external-own-address", {
+		data: {
+			ownership_type: "external_digital",
+			external_url: `${origin}/contact`,
+			channels: [{ label: "ติดต่อสำนักงาน", url: `${origin}/contact` }],
+		},
+	});
+	await publish("services", own);
+	await page.goto(`/services/${own.slug}`);
+	const seen = {
+		external: await linkFacts(main.getByRole("link", { name: /^ไปยังเว็บไซต์ของบริการ/ })),
+		channel: await linkFacts(
+			main
+				.getByRole("region", { name: "ช่องทางรับบริการ" })
+				.getByRole("link", { name: /^ติดต่อสำนักงาน/ }),
+		),
+		leavingNotes: await main.getByText(/^ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงาน/).count(),
+	};
+	expect(seen).toEqual({
+		external: { href: `${origin}/contact`, text: "ไปยังเว็บไซต์ของบริการ", target: null },
+		channel: { href: `${origin}/contact`, text: "ติดต่อสำนักงาน", target: null },
+		leavingNotes: 0,
+	});
 });
 
 /** A synthetic Document draft with `file`. */

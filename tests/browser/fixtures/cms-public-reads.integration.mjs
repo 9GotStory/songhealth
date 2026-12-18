@@ -32,8 +32,8 @@
 // checked through Context7 (/withastro/docs, integrations reference — the
 // `astro:config:setup` hook receives `command: 'dev' | 'build' | 'preview' |
 // 'sync'` and an `injectRoute({ pattern, entrypoint, prerender? })` callback)
-// and then controlled by the PINNED astro@7.3.5 first-party package source
-// (node_modules/astro/dist/integrations/hooks.js:123–188): `command` is
+// and then controlled by the PINNED astro@7.4.14 first-party package source
+// (node_modules/astro/dist/integrations/hooks.js:105–185): `command` is
 // passed into the hook options and `injectRoute` records
 // `{ ...injectRoute, origin: "external" }` on the settings' injectedRoutes.
 // EmDash 1.1.0 registers its runtime/auth/request-context middleware with

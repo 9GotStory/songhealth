@@ -16,9 +16,9 @@
 // the field's edge.
 //
 // A slot that renders nothing counts as none, so an Announcement with no details row has no card.
-// `Astro.slots.has` tells only that a page passed the slot (astro 7.3.5
-// dist/core/render/slots.js), so the block renders each slot once with `Astro.slots.render` and
-// places that HTML, as PostColumns.astro does.
+// `Astro.slots.has` tells only that a page passed the slot (astro 7.4.14's
+// @astrojs/runtime 0.1.4 dist/internal/core/render/slots.js), so the block renders each slot once
+// with `Astro.slots.render` and places that HTML, as PostColumns.astro does.
 //
 // With motion allowed the card rises in 0.25 s after the header's text, as a Post page's frame does
 // (`hero-enter`, src/styles/global.css; spec #311 "Motion"); the text shows at once.

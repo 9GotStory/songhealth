@@ -87,6 +87,7 @@ import {
 	expectVisuallyHidden,
 	homepageSection,
 	itemsPerRow,
+	linkFacts,
 	occurrencesOf,
 	pressInside,
 	searchPillRings,
@@ -103,6 +104,8 @@ const FEATURED_LABEL = "เรื่องเด่น";
 const CLOSED_AT = "2026-01-31T10:00:00.000Z";
 
 let admin: CmsActor;
+/** The site's origin, the one the runtime's EMDASH_SITE_URL gives. */
+let origin: string;
 /** The site title the settings name, the page's H1. */
 let siteTitle: string;
 
@@ -141,6 +144,7 @@ test.use({ viewport: DESKTOP_VIEWPORT });
 
 test.beforeAll(async () => {
 	admin = await devAdminActor();
+	origin = admin.baseUrl;
 	({ siteTitle } = await siteTitleParts(admin));
 });
 
@@ -1070,6 +1074,30 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 			for (const hidden of [withdrawn.title, "ระบบภายนอก", "หน้าที่ไม่มีอยู่", "ติดต่อเรา"]) {
 				await expect(quickAccess, hidden).not.toContainText(hidden);
 			}
+		},
+	);
+});
+
+test("a Quick Access item at the site's own full address is a page of the site", async ({
+	page,
+}) => {
+	// Without an entry, so the production image's read-only media takes it too (#610).
+	await withHomepageMenus(
+		admin,
+		{
+			quickAccess: [
+				{ label: "ข้อมูลสุขภาพ", url: `${origin}/health` },
+				{ label: "ติดต่อเรา", url: "/contact" },
+			],
+		},
+		async () => {
+			await page.goto("/");
+			const links = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("link");
+			const seen = await Promise.all((await links.all()).map(linkFacts));
+			expect(seen).toEqual([
+				{ href: `${origin}/health`, text: "ข้อมูลสุขภาพ", target: null },
+				{ href: "/contact", text: "ติดต่อเรา", target: null },
+			]);
 		},
 	);
 });

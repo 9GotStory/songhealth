@@ -176,7 +176,7 @@ describe("adminChangeLine", () => {
 	});
 
 	it("decides by the route Astro ran, so a percent-encoded path is still logged", () => {
-		// astro 7.3.5 routes on the decoded path (dist/core/routing/match-request.js), while the
+		// astro 7.4.14 routes on the decoded path (dist/core/routing/match-request.js), while the
 		// request's own path keeps its encoding.
 		const line = loggedLine(
 			answered({ route: "/_emdash/api/settings", path: "/_emdash/%61pi/settings" }),
@@ -185,7 +185,7 @@ describe("adminChangeLine", () => {
 	});
 
 	it("writes nothing for an API path that no route answers, which changes nothing", () => {
-		// astro 7.3.5 answers it with the 404 page, through the middleware again for a method the
+		// astro 7.4.14 answers it with the 404 page, through the middleware again for a method the
 		// route does not export (dist/core/errors/default-handler.js); #115 comment 6560104841.
 		for (const path of ["/_emdash/api/mcp", "/_emdash/api/settings", `${ENTRY}/lock`]) {
 			assert.equal(

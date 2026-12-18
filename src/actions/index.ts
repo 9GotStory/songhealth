@@ -1,9 +1,9 @@
-// The site's Astro Actions (Astro 7.3.5, native).
+// The site's Astro Actions (Astro 7.4.14, native).
 //
 // `feedback` is the Feedback page's form, /contact/feedback (Feature 018 #513; spec #512
 // "Mechanism"). The form posts its data to the page itself (`action={actions.feedback}`), so it
 // works without JavaScript: Astro runs the Action before the page renders and hands it the result
-// (astro 7.3.5 dist/actions/handler.js: a form's result is set for the page, with no redirect and
+// (astro 7.4.14 dist/actions/handler.js: a form's result is set for the page, with no redirect and
 // no session). The Action is thin: src/lib/feedback.ts validates the form with zod, makes the
 // Reference number, builds the email and sends it through the sender the runtime settings give. It
 // always answers with an outcome, so a refusal or a failed send renders as the page's own state.

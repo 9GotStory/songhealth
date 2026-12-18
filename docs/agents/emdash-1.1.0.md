@@ -235,7 +235,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
     `matchInternalMediaKey`). The production container therefore
     answers `/_image` for media with a sharp rendition, though its pages never ask for one (#67
     comment 6558376075).
-  - Astro 7.3.5's stock endpoint fetches any other relative `href` from the server, on the
+  - Astro 7.4.14's stock endpoint fetches any other relative `href` from the server, on the
     request's own origin and with its headers (`astro/dist/assets/endpoint/generic.js`). In
     `astro dev`, `/_image?href=/_emdash/api/setup/dev-bypass&w=64` would therefore call that GET
     route, which applies the seed again. The Thai search UAT's proxy refuses every `/_image` whose
@@ -314,7 +314,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   can go when the dependency is next upgraded to 1.5.0 or later; the blurhash's `background`
   itself is as before there (`@unpic/placeholder` `^0.1.2`), so it still does not show.
 - For a value with a size, `Image` renders Astro's `<Image layout="constrained">`, which marks the
-  image `data-astro-image-fit="cover"` (`astro/dist/assets/internal.js`). Astro 7.3.5 adds the CSS
+  image `data-astro-image-fit="cover"` (`astro/dist/assets/internal.js`). Astro 7.4.14 adds the CSS
   for that mark only with `image.responsiveStyles`, which defaults to false
   (`astro/dist/core/config/schemas/defaults.js`, `astro/dist/assets/vite-plugin-assets.js`), and
   `./astro.config.mjs` leaves it off. A page's own `object-cover` or `object-contain` class
@@ -1070,7 +1070,7 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   miss, so a direct file address goes to the router and answers 404
   (`src/astro/middleware/redirect.ts`). Astro decodes a request's path and sets it back on that URL,
   so a non-ASCII character reaches the middleware in upper-case hex however the request wrote it, and
-  a source stored in lower-case hex, as WordPress writes a Thai slug, never matches (astro 7.3.5
+  a source stored in lower-case hex, as WordPress writes a Thai slug, never matches (astro 7.4.14
   `astro/dist/core/fetch/fetch-state.js`, its constructor's `setPathname`, read for #180).
   `POST /_emdash/api/redirects` answers `CONFLICT` for a source
   that exists, compared exactly (`src/api/handlers/redirects.ts` `handleRedirectCreate`), and needs
@@ -1111,9 +1111,14 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   (`src/astro/middleware/auth.ts:202` and `:227`, `grep -rn 'checkPublicCsrf(' src`).
   `checkPublicCsrf` accepts the request's origin or the public one (`getPublicOrigin`: the
   integration's `siteUrl`, then `EMDASH_SITE_URL` or `SITE_URL`), and lets a post with no `Origin`
-  through; Astro 7.3.5's check refuses a form post without one (`astro/dist/core/app/origin-check.js`
-  `isForbiddenCrossOriginRequest`). `./src/lib/feedback.ts` checks the Feedback Action's posts
-  itself, with the request's origin and `EMDASH_SITE_URL`, and refuses a missing `Origin` (#514).
+  through. Astro 7.4.14's own check lets a form post with neither `Origin` nor `Sec-Fetch-Site`
+  through, takes `Sec-Fetch-Site: same-origin` or `none` whatever the `Origin`, and refuses any
+  other `Sec-Fetch-Site` (`astro/dist/core/app/origin-check.js` `isForbiddenCrossOriginRequest`,
+  #610).
+  `./src/lib/feedback.ts` checks the Feedback Action's posts itself, with the request's origin and
+  `EMDASH_SITE_URL`, and refuses a missing `Origin` (#514). Behind the proxy the request's origin
+  is `localhost` at the server's port (astro 7.4.14, `./src/lib/site-identity.ts` `ownSiteOrigin`),
+  so `EMDASH_SITE_URL` is the one a browser's `Origin` matches (#610).
 - A create takes `references: { field: [id] }` and `taxonomies: { name: [slug] }`. Terms are created
   and deleted at `/_emdash/api/taxonomies/{name}/terms[/{slug}]`. `./tests/browser/cms.helpers.ts`
   wraps all of these. A selection names entries outside the trash, whatever their status, by ID or

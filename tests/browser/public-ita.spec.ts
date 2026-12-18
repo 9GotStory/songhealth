@@ -66,6 +66,7 @@ import {
 	readWholeAtTwoWidths,
 	ringsOverFieldUnbanded,
 	LIST_FIELD_LOOK,
+	linkFacts,
 	siteTitleParts,
 	sitemapLocations,
 	test,
@@ -308,6 +309,30 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 	expect(served.status(), "EmDash serves the file at that address").toBe(200);
 	expect(served.headers()["content-type"]).toBe("application/pdf");
 	expect(served.headers()["content-disposition"], "as a download").toMatch(/^attachment/);
+});
+
+test("a link block to the site's own full address leads to a page of this site and opens in place", async ({
+	page,
+}) => {
+	// Without a file, so the production image's read-only media takes it too (#610).
+	const moit = await createMoit("own-address", 3, [
+		requirementBlock("1", "ช่องทางการติดต่อ"),
+		linkBlock("1.1 ช่องทางการติดต่อสำนักงาน", `${origin}/contact`),
+	]);
+	await publish(moit);
+
+	await page.goto(`/ita/${moit.slug}`);
+	const { href, text, target } = await linkFacts(
+		card(page, "1. ช่องทางการติดต่อ").getByRole("link", {
+			name: /1\.1 ช่องทางการติดต่อสำนักงาน/,
+		}),
+	);
+	expect({
+		href,
+		target,
+		sitePage: text.includes("หน้าเว็บของสำนักงาน"),
+		external: text.includes("เว็บไซต์ภายนอก"),
+	}).toEqual({ href: `${origin}/contact`, target: null, sitePage: true, external: false });
 });
 
 /**

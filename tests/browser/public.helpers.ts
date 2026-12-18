@@ -3617,6 +3617,17 @@ export function homepageSection(page: Page, heading: string) {
 	return page.getByRole("region", { name: heading, exact: true });
 }
 
+/** What a link is: its address, its text with white space collapsed, and its target or null. */
+export function linkFacts(
+	link: Locator,
+): Promise<{ href: string | null; text: string; target: string | null }> {
+	return link.evaluate((element) => ({
+		href: element.getAttribute("href"),
+		text: (element.textContent ?? "").replace(/\s+/g, " ").trim(),
+		target: element.getAttribute("target"),
+	}));
+}
+
 /** The header's identity, the logo and the site title: its first link to the Homepage. */
 export function siteIdentityLink(page: Page) {
 	return page.getByRole("banner").locator('a[href="/"]').first();

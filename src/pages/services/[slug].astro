@@ -56,6 +56,7 @@ import {
 	servicesPath,
 } from "../../lib/service-catalog";
 import type { ServiceData } from "../../lib/services";
+import { ownSiteOrigin } from "../../lib/site-identity";
 import { termsOf } from "../../lib/terms";
 
 const slug = Astro.params.slug ?? "";
@@ -86,7 +87,7 @@ const hasDetails = !!ownership || !!provider || categories.length > 0;
 const externalUrl =
 	service.external_url && isSafeHref(service.external_url) ? service.external_url : undefined;
 const externalHost =
-	externalUrl && isExternalHref(externalUrl, Astro.url.origin)
+	externalUrl && isExternalHref(externalUrl, ownSiteOrigin(Astro.url))
 		? new URL(externalUrl).host
 		: undefined;
 
