@@ -15,17 +15,16 @@
 //
 // The limits (#514; Product Owner, #514 comment 7574802648) come before validation and store
 // nothing about a sender. A post whose `Origin` is not the site's own, or that has none, answers
-// "failed" with every value kept, as Astro 7.3.5's own origin check refused a form post
-// without the request's origin. Astro 7.4.14's check lets a post with neither `Origin` nor
-// `Sec-Fetch-Site` through (astro dist/core/app/origin-check.js `isForbiddenCrossOriginRequest`),
-// and EmDash 1.1.0 turns it off (docs/agents/emdash-1.1.0.md, the origin check), so this rule
-// stays the site's own (#610). A filled honeypot answers "sent" with a Reference number and sends
-// nothing. After validation, a site-wide cap of 20 sent Feedback in any 60 minutes
-// (FEEDBACK_HOURLY_CAP) answers "failed" past it, and logs one line on the first Feedback it turns
-// away, then at most one an hour while it stays full (#514 comment 7575334985), which the
-// Production host's watch takes by its `feedback: ` prefix. EmDash's own limiter does not serve
-// here: `checkRateLimit` counts per IP in a database table, sets no limit without the client's IP,
-// which this site does not pass, and is not among the package's exports (emdash 1.1.0
+// "failed" with every value kept. The rule is the site's own: Astro 7.4.14's origin check lets a
+// form post with neither `Origin` nor `Sec-Fetch-Site` through (astro
+// dist/core/app/origin-check.js `isForbiddenCrossOriginRequest`), and EmDash 1.1.0 turns that
+// check off (docs/agents/emdash-1.1.0.md, the origin check). A filled honeypot answers "sent" with
+// a Reference number and sends nothing. After validation, a site-wide cap of 20 sent Feedback in
+// any 60 minutes (FEEDBACK_HOURLY_CAP) answers "failed" past it, and logs one line on the first
+// Feedback it turns away, then at most one an hour while it stays full (#514 comment 7575334985),
+// which the Production host's watch takes by its `feedback: ` prefix. EmDash's own limiter does not
+// serve here: `checkRateLimit` counts per IP in a database table, sets no limit without the
+// client's IP, which this site does not pass, and is not among the package's exports (emdash 1.1.0
 // src/auth/rate-limit.ts; docs/agents/emdash-1.1.0.md, the magic-link route's rate limit;
 // package.json "exports"). Neither the honeypot nor the origin refusal logs anything, so a flood
 // does not become a flood of alerts. Each answers through the outcome, never by throwing: a thrown

@@ -1111,12 +1111,14 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   (`src/astro/middleware/auth.ts:202` and `:227`, `grep -rn 'checkPublicCsrf(' src`).
   `checkPublicCsrf` accepts the request's origin or the public one (`getPublicOrigin`: the
   integration's `siteUrl`, then `EMDASH_SITE_URL` or `SITE_URL`), and lets a post with no `Origin`
-  through. Astro 7.3.5's check refused a form post without one; Astro 7.4.14's lets a form post
-  with neither `Origin` nor `Sec-Fetch-Site` through, takes `Sec-Fetch-Site: same-origin` or
-  `none` whatever the `Origin`, and refuses any other `Sec-Fetch-Site`
-  (`astro/dist/core/app/origin-check.js` `isForbiddenCrossOriginRequest`, #610).
+  through. Astro 7.4.14's own check lets a form post with neither `Origin` nor `Sec-Fetch-Site`
+  through, takes `Sec-Fetch-Site: same-origin` or `none` whatever the `Origin`, and refuses any
+  other `Sec-Fetch-Site` (`astro/dist/core/app/origin-check.js` `isForbiddenCrossOriginRequest`,
+  #610).
   `./src/lib/feedback.ts` checks the Feedback Action's posts itself, with the request's origin and
-  `EMDASH_SITE_URL`, and refuses a missing `Origin` (#514).
+  `EMDASH_SITE_URL`, and refuses a missing `Origin` (#514). Behind the proxy the request's origin
+  is `localhost` at the server's port (astro 7.4.14, `./src/lib/site-identity.ts` `ownSiteOrigin`),
+  so `EMDASH_SITE_URL` is the one a browser's `Origin` matches (#610).
 - A create takes `references: { field: [id] }` and `taxonomies: { name: [slug] }`. Terms are created
   and deleted at `/_emdash/api/taxonomies/{name}/terms[/{slug}]`. `./tests/browser/cms.helpers.ts`
   wraps all of these. A selection names entries outside the trash, whatever their status, by ID or

@@ -59,7 +59,7 @@ export function configuredOrigin(): string | undefined {
 
 /**
  * This site's own origin, which tells a link on this site from one to another website: the
- * configured EMDASH_SITE_URL, else the request's own (#610). The request's alone no longer does:
+ * configured EMDASH_SITE_URL, else the request's own (#610). The request's alone cannot tell it:
  * astro 7.4.14 gives a request the address of `localhost` at the server's port unless its Host
  * matches `security.allowedDomains` (dist/core/app/node.js createRequestFromNodeRequest, which
  * @astrojs/node 11.1.15 dist/serve-app.js calls), and this site sets none, so the public name the
