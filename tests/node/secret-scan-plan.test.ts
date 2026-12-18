@@ -87,12 +87,14 @@ describe("the exceptions file", () => {
 	});
 
 	it("names a line that is not a fingerprint, and reads no exception from it", () => {
-		const text = ["# Reason: a word.", APPROVED, "docs/*.md", "docs/a.md:rule:x"].join("\n");
+		const lines = ["docs/*.md", "docs/a.md:rule:x", "docs/a:b.md:rule:1"];
+		const text = ["# Reason: a word.", APPROVED, ...lines].join("\n");
 		const { fingerprints, problems } = exceptionsOf(text);
-		assert.deepEqual(problems, [
-			"line 3: not a fingerprint (<commit>:<file>:<rule>:<line> or <file>:<rule>:<line>)",
-			"line 4: not a fingerprint (<commit>:<file>:<rule>:<line> or <file>:<rule>:<line>)",
-		]);
+		const problem = "not a fingerprint (<commit>:<file>:<rule>:<line> or <file>:<rule>:<line>)";
+		assert.deepEqual(
+			problems,
+			[3, 4, 5].map((line) => `line ${line}: ${problem}`),
+		);
 		assert.equal(fingerprints.size, 0);
 	});
 

@@ -37,8 +37,10 @@ interface Exceptions {
 
 const REASON = /^#\s*Reason:\s*\S/;
 const APPROVED = /^#\s*Approved:\s*Product Owner, #\d+ comment \d+/;
-// Gitleaks' own form (README "Secret scanning"): a commit's finding, or one in any commit.
-const FINGERPRINT = /^(?:[0-9a-f]{40}:)?[^:\s][^\n]*:[A-Za-z0-9_-]+:\d+$/;
+// Gitleaks' own form: `<commit>:<file>:<rule>:<line>` for a commit's finding,
+// `<file>:<rule>:<line>` for one in any commit; it splits a line at each colon, so a file's name
+// holds none (gitleaks 8.30.1, detect/detect.go `AddGitleaksIgnore` and `AddFinding`).
+const FINGERPRINT = /^(?:[0-9a-f]{40}:)?[^:]+:[A-Za-z0-9_-]+:\d+$/;
 
 /**
  * Reads the exceptions file: groups of lines between blank lines, each group's exceptions under a
