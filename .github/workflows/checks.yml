@@ -1,4 +1,5 @@
-# Songhealth checks: the production build, typecheck, node tests, the T016 harness's self-test,
+# Songhealth checks: the secret scan of every commit of the change with Gitleaks at the pinned
+# version (#617), the production build, typecheck, node tests, the T016 harness's self-test,
 # feedback-setup.sh's self-test, formatting, unused files, dependencies and exports (Knip),
 # duplicated code (jscpd, .jscpd.json), ShellCheck on the development-runtime scripts, and the
 # Windows client scripts on a Windows runner (job windows-client). They run on every pull request,
@@ -22,10 +23,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every commit of the change, for the secret scan, not only the last (#617).
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26.13.0
           cache: npm
+      # Gitleaks at the pinned version, its release refused unless its SHA-256 is the pinned one,
+      # then on the PATH for the scan and for the node tests that run it (#617).
+      - run: node scripts/install-gitleaks.ts "$RUNNER_TEMP/gitleaks"
+      - run: echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+      # Each commit of the pull request, or of the push, with Gitleaks' default rules and the
+      # exceptions in .gitleaksignore (README "Secret scanning").
+      - run: node scripts/secret-scan.ts --ci
       - run: npm install -g npm@12.2.1
       - run: npm ci
       # The build also generates the .astro/ types that typecheck reads. Its

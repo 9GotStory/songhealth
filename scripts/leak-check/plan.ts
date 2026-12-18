@@ -29,20 +29,34 @@ export function linesOf(file: string, text: string): Line[] {
 	return text.split("\n").map((line, index) => ({ file, line: index + 1, text: line }));
 }
 
-/** The lines a file gains in its own diff of `git diff --unified=0`. */
+/**
+ * The lines a file gains in its own diff of `--unified=0`. In a merge's combined diff (`--cc`),
+ * where each line starts with one column for each parent, those are the lines the merge adds to
+ * every parent (#617).
+ */
 export function addedLines(file: string, diff: string): Line[] {
 	const added: Line[] = [];
-	// What is left of the hunk: a line of a file can look like a diff's header.
-	let [removing, adding, next] = [0, 0, 0];
+	// What is left of the hunk, in each parent and in the new file: a line of a file can look like
+	// a diff's header.
+	let [parents, removing, adding, next] = [1, [0], 0, 0];
 	for (const line of diff.split("\n")) {
-		if (removing > 0 && line.startsWith("-")) removing--;
-		else if (adding > 0 && line.startsWith("+")) {
-			added.push({ file, line: next++, text: line.slice(1) });
-			adding--;
-		} else {
-			const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
-			if (hunk !== null)
-				[removing, next, adding] = [Number(hunk[1] ?? 1), Number(hunk[2]), Number(hunk[3] ?? 1)];
+		if (line.startsWith("\\")) continue;
+		if (adding > 0 || removing.some((left) => left > 0)) {
+			const columns = line.slice(0, parents);
+			for (const [index, column] of [...columns].entries()) if (column !== "+") removing[index]!--;
+			if (!columns.includes("-")) {
+				if (columns === "+".repeat(parents))
+					added.push({ file, line: next, text: line.slice(parents) });
+				next++;
+				adding--;
+			}
+			continue;
+		}
+		const hunk = /^(@@+) ((?:-\d+(?:,\d+)? )+)\+(\d+)(?:,(\d+))? \1/.exec(line);
+		if (hunk !== null) {
+			parents = hunk[1]!.length - 1;
+			removing = [...hunk[2]!.matchAll(/-\d+(?:,(\d+))?/g)].map((side) => Number(side[1] ?? 1));
+			[next, adding] = [Number(hunk[3]), Number(hunk[4] ?? 1)];
 		}
 	}
 	return added;

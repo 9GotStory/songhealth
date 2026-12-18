@@ -72,6 +72,32 @@ describe("the lines a file gains", () => {
 		assert.deepEqual(addedLines("x", diff), [{ file: "x", line: 1, text: "target" }]);
 	});
 
+	it("are, in a merge's combined diff, those the merge adds to every parent (#617)", () => {
+		const diff = [
+			"diff --cc f",
+			"index 7d2e724,2b1936b..eed457c",
+			"--- a/f",
+			"+++ b/f",
+			"@@@ -3,2 -2,2 +3,4 @@@",
+			"--b",
+			" +side",
+			"++EVIL",
+			"+ main",
+			"++@@@ -1 -1 +1 @@@",
+			"\\ No newline at end of file",
+			"",
+		].join("\n");
+		assert.deepEqual(addedLines("f", diff), [
+			{ file: "f", line: 4, text: "EVIL" },
+			{ file: "f", line: 6, text: "@@@ -1 -1 +1 @@@" },
+		]);
+	});
+
+	it("are those after a line without its newline, inside one hunk", () => {
+		const diff = ["@@ -1 +1 @@", "-old", "\\ No newline at end of file", "+new"].join("\n");
+		assert.deepEqual(addedLines("x", diff), [{ file: "x", line: 1, text: "new" }]);
+	});
+
 	it("are none in an empty diff", () => {
 		assert.deepEqual(addedLines("x", ""), []);
 	});
