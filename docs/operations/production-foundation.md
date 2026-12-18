@@ -309,13 +309,15 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:1.2.0@sha256:431dde8e26f91d5ffed7cc168536f0468de8dd47bdfc683339b398843f7da5d1`,
-  Release 1.2.0, the first that needs the content model update of §7.4 on a host that serves,
-  built from `4facf88` on `main` and tagged `v1.2.0` (PR #604; its record and archive: §7.7).
-  Before it, Release 1.1.0,
+- Application: `localhost/songhealth-app:1.2.1@sha256:2fd007ca24efcc831d759442f7c99d76694252902ac489977f96080c609be151`,
+  Release 1.2.1, astro 7.4.14 for three advisories (#610), built from `9ac92fe` on `main` and
+  tagged `v1.2.1` (PR #613; its record and archive: §7.7). Before it, Release 1.2.0,
+  `localhost/songhealth-app:1.2.0@sha256:431dde8e26f91d5ffed7cc168536f0468de8dd47bdfc683339b398843f7da5d1`,
+  the first that needs the content model update of §7.4 on a host that serves, built from
+  `4facf88` on `main` and tagged `v1.2.0` (PR #604). Before that, Release 1.1.0,
   `localhost/songhealth-app:1.1.0@sha256:12177fcc8a900b0de46815f07ad5416283f35285a957399697ef88262394abbf`,
   the first that carries Feature 018's Feedback page, built from `e5e1a7b` on `main` and tagged
-  `v1.1.0` (#516), for #516's update on the Production host (§7.12). Before that, Release 1.0.1,
+  `v1.1.0` (#516), for #516's update on the Production host (§7.12). Earlier, Release 1.0.1,
   `localhost/songhealth-app:1.0.1@sha256:21476df28b1d760767669dc9840824d37af70b6f202a82ee44d2df0f04005905`,
   built from `0f02bbf` on `main` and tagged `v1.0.1` (#470), for #470's update and rollback on the
   Production host (§7.12). Earlier still, Release 1.0.0,
@@ -333,7 +335,7 @@ Every production image is pinned by explicit version **and** immutable digest:
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
 - The application image's build base is itself digest-pinned inside the Containerfile
   (official Node 26.13.0 image since #101), on which the release candidates and every Release
-  from 1.0.0 to 1.2.0 were built; Feature 001's 0.0.1 was built on Node 24.21.0.
+  from 1.0.0 to 1.2.1 were built; Feature 001's 0.0.1 was built on Node 24.21.0.
 
 Podman resolves the digest against local image storage, so any other or rebuilt image fails
 container creation closed. Two consequences for operators:
