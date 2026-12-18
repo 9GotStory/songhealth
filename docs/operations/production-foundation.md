@@ -1112,7 +1112,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.2.0` for the next one, `v1.1.0` for 1.2.0, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.2.1` for the next one, `v1.2.0` for 1.2.1, `v1.1.0` for 1.2.0, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
@@ -1898,6 +1898,16 @@ content model update followed there ("A Release that changes the content model" 
 update first, then the rollback with data, both updates again, the rollback of the image alone after
 the model update, and the T016 harness on `4facf88`, 1.2.0's build commit (exit 0, 42 stage verdicts PASS).
 
+**1.2.1 on both machines** (2026-12-18, PRs #613 and #614), astro 7.4.14 for three advisories
+(#610), with no migration and no content model update. The update of 1.2.1 over 1.2.0 ended "done"
+on each machine, with the startup gate passed, 0 migrations and the site at 200. On the Production
+host it took 36.6 s from the stop to readiness, and 70.5 s from the set's step to the stop, after
+the Product Owner approved the plan it showed. `stack-check --public` passed its 33 checks. The
+rehearsal machine ran the update, the rollback of the image alone, and the update again. The T016
+harness did not run, on the Product Owner's word: for a Release that changes the framework alone,
+the update, the rollback and `stack-check` (39 PASS there) stood in for it. The update's plan named the site file's change
+since 1.2.0: #607's file, which the Operator had installed on each machine before.
+
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
 neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
@@ -2077,8 +2087,8 @@ nothing changed.
    record's image. A timer's unit that is not installed stays so, since installing it is its own
    section's step. The boot drop-in (§4.6) and the environment files are not touched. The site
    file is root's: a change to it is named in the plan, and the Operator installs it as root
-   (§10 "Installing a changed site file"). Untried within an update: no Release up to 1.2.0 changes
-   the site file (#463, #470, #516); #607 installed one on its own.
+   (§10 "Installing a changed site file"). Untried within an update: no Release up to 1.2.1 changes
+   the site file (#463, #470, #516); #607 installed one on its own, which 1.2.1's plan named.
 7. **start:** `systemctl --user start songhealth-app.service`, which returns once the application
    is healthy (§6.2). The unit's journal since that start must hold the startup gate's
    `T013 startup acceptance gate: PASS`. Its S3 line,
@@ -2311,7 +2321,7 @@ from the copy off the host, which keeps 30 daily and 12 monthly sets (§7.9 "Off
 
 **What a rollback leaves.** After one that did not end well, an update is refused until one ends
 well. The rollback removes no image: the next update removes the older one. A unit that the later Release added and the
-earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1, 1.1.0 and 1.2.0 add no unit (#463, #470, #516), and no ticket
+earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1, 1.1.0, 1.2.0 and 1.2.1 add no unit (#463, #470, #516), and no ticket
 yet tries it.
 
 **When a start fails**, the way back is the rollback. A start that fails part-way can leave the
@@ -2788,7 +2798,7 @@ rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064
 T028 evidence.
 
 **What Feature 016 built** (spec #450). The Production host runs the Release that §4.5 names (§4.7):
-1.0.0 from #466, 1.0.1 from #470, 1.1.0, Feature 018's, from #516, 1.2.0 from 2026-12-17 (§7.12). Since the go-live of
+1.0.0 from #466, 1.0.1 from #470, 1.1.0, Feature 018's, from #516, 1.2.0 from 2026-12-17, 1.2.1 from 2026-12-18 (§7.12). Since the go-live of
 2026-12-05 it serves the imported content to the public under the site's
 name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
 night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
