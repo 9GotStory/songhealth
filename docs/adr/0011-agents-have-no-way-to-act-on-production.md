@@ -10,7 +10,7 @@ owner's GitHub login and a sudo that the Product Owner typed in the same account
 rule that the Operator (`GLOSSARY.md`) runs every production command rested on the agent following
 an instruction. The Product Owner decided agent access by environment in the grill of 2026-11-30
 (spec #506, D27 to D29, S2, S9; #506 comment 7273987180) and the details in #616 (comments
-7829590965 and 7829739430).
+7829590965, 7829739430 and 7840735563).
 
 **Decision.** Agents work fully on Development and on Staging (the rehearsal machine) and have no
 way to act on Production, with no exception for an incident:
@@ -19,7 +19,9 @@ way to act on Production, with no exception for an incident:
 - **Staging:** full access within the assigned work, destructive tests included.
 - **Production:** none. An agent analyses, plans and prepares commands, checklists and the
   Release record, and reads what the Operator hands over. It never connects to the Production
-  host, signs in to its Admin, or holds a credential for either.
+  host, signs in to its Admin, or holds a credential for either. Reading the public site as any
+  visitor does, with no credential and no change of state, is not acting on it: `stack-check
+  --public` and the address probe after a Release stay an agent's (#616 comment 7840735563).
 
 The boundary is the operating system's and the host's, not an instruction:
 

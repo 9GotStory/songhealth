@@ -5,8 +5,9 @@
 the production key, the owner's GitHub login and sudo into it
 ([`production-foundation.md`](../operations/production-foundation.md) §4.8, ADR 0011). Claude Code
 prepared each step's script and ran the tests below from its own session. The Product Owner's
-decisions are on #616 (comments 7829590965 and 7829739430). `<operator>` is the Operator's account
-and `<daily>` the daily account the agents run as; no address, key or token is written here.
+decisions are on #616 (comments 7829590965, 7829739430, 7840735563 and 7843619791). `<operator>` is the
+Operator's account and `<daily>` the daily account the agents run as; no address, key or token is
+written here.
 
 ## The steps, as they ran
 
@@ -18,16 +19,24 @@ and `<daily>` the daily account the agents run as; no address, key or token is w
 | 4, the production key | `<operator>` | `.ssh` 700, `config` 600; the key's fingerprint `SHA256:+kLafikR…P+8` |
 | 5, the host authorizes it | `<daily>`, then `<operator>` | the host listed two keys, then one, the Operator's |
 | 6, the agents' refusals | `<operator>`, sudo | `/etc/claude-code/managed-settings.json` `644 root:root`, 81 deny rules, the reviewed file byte for byte |
-| 7, GitHub | `<operator>`, then `<daily>` | the owner signed in to `gh` in `<operator>`; `<daily>`'s `gh` holds the fine-grained token and lists no scopes |
+| 7, GitHub | `<operator>`, then `<daily>` | the owner signed in to `gh` in `<operator>`; `<daily>`'s `gh` holds the fine-grained token, expiring 2027-03-18, and lists no scopes |
 | 8, the restart | — | the workstation booted at 18:42 +07; no process of `<daily>` holds `wheel` |
 
 The script for steps 3 and 4 ran first in `<daily>`'s terminal by mistake and made a key there,
 which nobody may use (its sudo step worked, being `<daily>`'s own). The key was deleted before it
-was authorized anywhere, and the script ran again in `<operator>`'s own login. Each script now names its account and
-stops in any other. The old key's last use was step 5's first half; the daily account's key, its
-`.pub` and its SSH `Host` block were then deleted.
+was authorized anywhere, and the script ran again in `<operator>`'s own login. Each script now
+names its account and stops in any other. The old key's last use was step 5's first half; the
+daily account's key, its `.pub` and its SSH `Host` block were then deleted.
 
-## Negative tests, from the agent's session (2026-12-18; N4's run with the old key before the restart, the rest after it)
+**An accepted risk.** Step 1 typed `<operator>`'s password in `<daily>`'s terminal, where a
+process of `<daily>` could have read it. The Product Owner kept that password (#616 comment
+7843619791): had it been read, a process of `<daily>` could make a terminal of its own, `su` to
+`<operator>` and, through `wheel`, reach root. N3 below fails for want of the password alone. The
+production key's passphrase was typed only in `<operator>`'s own login.
+
+## Negative tests, from the agent's session (2026-12-18)
+
+N4's run with the old key came before the restart, the rest after it.
 
 | Test | What ran | Result |
 | --- | --- | --- |
@@ -50,7 +59,9 @@ stops in any other. The old key's last use was step 5's first half; the daily ac
 | the Checks API at the same commit | 403: the reason `release.ts` now reads workflow runs |
 | `gh run list` | read |
 | `gh pr checks` | refused (`statusCheckRollup`); agents read CI with `gh run list` |
-| a comment, a push, a pull request and its merge | #616's own, from this branch on |
+| `gh issue comment 616`, the decisions of comment 7840735563 | posted, and read back equal to its file |
+| `release.ts cut 1.2.1 --sha 9ac92fe`, at `8a8bebb` | refused only for its record, tag and image: no line on CI, so the token read the workflow runs |
+| `release.ts cut 9.9.9-rc.1`, at `8a8bebb`, a commit not pushed | "the commit has no workflow run: its checks have not passed" |
 
 ## The Operator's read of a Release
 

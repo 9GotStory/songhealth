@@ -447,7 +447,8 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
 - **Before step 1,** by the Operator, from any account but root. A package that step 1 installs may
   still be missing. A log folder closed to that account fails the `log` line with that reason, and
   the second run reads it.
-- **As the Deployment account,** with `--account`, once step 4 has authorized the Operator's key (§4.8; #466 authorized Claude Code's, before ADR 0011) and
+- **As the Deployment account,** with `--account`, once step 4 has authorized the Operator's key
+  (§4.8; #466 authorized Claude Code's, before ADR 0011) and
   before step 6 installs the site file. It reads the same items, with every package installed, and
   what only the account shows:
   - no sudo group, and `sudo -n true` refused (sudo logs the refused attempt);
@@ -463,7 +464,8 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
   run as root, creates it as root's, and the reload then fails.
 
 1. **Root steps, by the Operator.** From a checkout at the Release record's
-   `deploymentConfigCommit` (§7.7), with Songhealth's site file and the public key of the Operator's account (§4.8)
+   `deploymentConfigCommit` (§7.7), with Songhealth's site file and the public key of the
+   Operator's account (§4.8)
    copied to the host (the Operator's own copy, by their own means):
 
    ```bash
@@ -482,7 +484,8 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
    connection string not echoed) from the mail provider's account (§4.4), and the site file placed
    and Caddy reloaded; a site file Caddy refuses is taken out again before any reload. It prints no
    secret and replaces none that exists.
-   From here on the Operator works as the account over SSH, from their account (§4.8), and copies `install-node.sh`,
+   From here on the Operator works as the account over SSH, from their account (§4.8), and copies
+   `install-node.sh`,
    `provision-stores.sh`, the Release's folder and the units from the same checkout to the
    account's home with `scp`.
 2. **Node, as the account.** `bash install-node.sh <version>` with the version `package.json`
@@ -572,7 +575,7 @@ nobody may use; it was deleted, and the steps ran again in the Operator's login.
 
    ```bash
    sudo useradd --create-home --comment 'Songhealth Operator' <operator>
-   sudo passwd <operator>
+   sudo passwd <operator>     # a temporary password: step 3 replaces it in the account's own login
    sudo usermod -aG wheel <operator>
    stat -c '%a %U:%G %n' /home/<operator>     # 700 <operator>:<operator>
    ```
@@ -587,18 +590,25 @@ nobody may use; it was deleted, and the steps ran again in the Operator's login.
    `release.ts cut` makes each new version's folder with mode 0700, so after a cut the same
    `setfacl -R` line runs again before §7.12's step 3 (a default ACL would be masked by that
    mode).
-3. **Sudo moves**, in the Operator's login: `sudo -v`, then `sudo gpasswd -d <daily> wheel`;
+3. **Sudo moves**, in the Operator's login: first `passwd`, since step 1 typed the password in the
+   daily account's terminal (#616 kept the password step 1 set, an accepted risk: Product Owner,
+   #616 comment 7843619791); then `sudo -v` and
+   `sudo gpasswd -d <daily> wheel`;
    `id -nG <daily>` prints no `wheel`. Processes started before it keep the group until the daily
    account's next login, so the workstation restarts once after this step (step 8).
 4. **The production key**, in the Operator's login: `ssh-keygen -t ed25519 -f
    ~/.ssh/songhealth-production_ed25519`, with a passphrase, and a `Host songhealth-production`
    block in `~/.ssh/config` (mode 0600) naming the host's address, the Deployment account, that
-   key and `IdentitiesOnly yes`.
+   key and `IdentitiesOnly yes`. The public key's line goes into a file under `/tmp` the account
+   owns, mode 0644 (#616: `/tmp/songhealth-616-p2.txt`), for step 5.
 5. **The host authorizes it**, the old key's last use, from the daily account's terminal: the
    public key line is read from step 4's output file and appended with
-   `ssh <host> 'cat >> ~/.ssh/authorized_keys && ssh-keygen -lf ~/.ssh/authorized_keys'`. Then,
-   in the Operator's login, the first connection's host key is compared with the daily account's
-   `ssh-keygen -l -F <address>`, and the old key's line is taken out:
+   `ssh <host> 'cat >> ~/.ssh/authorized_keys && ssh-keygen -lf ~/.ssh/authorized_keys'`, after
+   checking that the file is the Operator's account's (`stat -c %U`) and holds one key line. Then,
+   in the Operator's login, the first connection asks to trust the host's key: its fingerprint is
+   compared with the one the daily account knows (`ssh-keygen -l -F <address>` there; #616's
+   hand-off gave it, and the output kept no line of the comparison), and the old key's line is
+   taken out:
 
    ```bash
    ssh songhealth-production 'set -e; cd ~/.ssh; cp authorized_keys ak.before-616
@@ -630,7 +640,15 @@ nobody may use; it was deleted, and the steps ran again in the Operator's login.
    unset t
    ```
 
-   Every browser of the daily account then signs out of GitHub and of the Production host's Admin.
+   #616 made the token in the daily account's browser, the owner still signed in there, since
+   clipboards do not cross accounts. A later one is made in the Operator's login and reaches the
+   daily account through a file under `/tmp` the Operator owns, mode 0600 with
+   `setfacl -m u:<daily>:r`, read by `gh auth login ... --with-token < <file>` there and then
+   deleted by the Operator: untried as written.
+
+   Every browser of the daily account then signs out of GitHub and of the Production host's Admin,
+   its github.com cookies removed: #616's first count after the sign-out still found GitHub's
+   session in two browsers.
 8. **The restart**, so that no process of the daily account keeps `wheel`, and Claude Code starts
    again under the managed settings. Then the negative tests (`docs/evidence/616-agent-access.md`)
    run from an agent's session; a failed one means the agents' access is not switched on.
@@ -1215,7 +1233,8 @@ node scripts/release.ts cut 1.0.0-rc.1 --sha <commit>     # or no --sha: the che
 
 It refuses a checkout with uncommitted changes, a commit whose GitHub Actions workflow runs have not
 all passed (it reads workflow runs, which the agents' fine-grained token can read and the Checks
-API is closed to, #616), and a version that already has a record, a tag or an image. A Release (no pre-release part)
+API is closed to, #616), and a version that already has a record, a tag or an image. A Release (no
+pre-release part)
 also needs `package.json` to read its version at the commit, and the commit to be on `origin/main`
 (Product Owner, #455 comment 7163433918). A question that `git`, `podman` or a closed folder leaves
 without an answer refuses the cut too, before it builds, and the refusal names what failed (#586).
@@ -1355,7 +1374,8 @@ below are the ones run there.
    the site during the run; while the application is down the proxy answers the nightly set's
    notice with 503 (§10, #460).
 3. **The checkout**: a git checkout at the Release record's `buildCommit` (§7.7) in the account's
-   home, made from a bundle the Operator copies over SSH from their account (§4.8), so that the host needs no access to
+   home, made from a bundle the Operator copies over SSH from their account (§4.8), so that the
+   host needs no access to
    GitHub (`git bundle create <file> <branch>` on the workstation; on the host
    `git clone --no-checkout <file> <dir>` and `git -C <dir> checkout --detach <buildCommit>`).
    The transcript's last lines name its commit by `git rev-parse HEAD`; a tree without `.git`
@@ -1937,8 +1957,10 @@ An update replaces the Release that runs on the host with a later one, in the or
 (spec #450 "Releases"). A rollback goes back once, to the Release the update replaced: with its
 image alone, or with the Recovery Set the update took first restored as well. Both run on the host
 as the Deployment account through [`scripts/deployment.ts`](../../scripts/deployment.ts), whose
-rules are in its planning module, `scripts/deployment/plan.ts` (#463). Both are the Operator's, from their
-account on the workstation (§4.8, ADR 0011): a person in a terminal on the host runs every step below. **Each update and each rollback needs
+rules are in its planning module, `scripts/deployment/plan.ts` (#463). Both are the Operator's,
+from their
+account on the workstation (§4.8, ADR 0011): a person in a terminal on the host runs every step
+below. **Each update and each rollback needs
 the Operator's approval**, given for that version before its archive moves (spec #450, step 5) and
 typed as `yes` once the command has shown what it will do. A version, a cut or a pin is not that
 approval (§7.7).
@@ -2018,7 +2040,8 @@ and `watch-journal`). Announce the window first.
    holds the pin commit goes with it, into the account's home. The Operator copies both from
    their account (§4.8): the folder through §4.8 step 2's read access, once its `setfacl -R` line
    has run again for the new version, and the bundle from the Operator's own clone. Untried as
-   written: #616 made the account, and the next Release's update is the first copy from it. `<releases>` is where the cut wrote the folder (§7.7; by default
+   written: #616 made the account, and the next Release's update is the first copy from it.
+   `<releases>` is where the cut wrote the folder (§7.7; by default
    `~/.local/share/songhealth/releases`):
 
    ```bash
