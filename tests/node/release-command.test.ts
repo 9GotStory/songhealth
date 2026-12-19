@@ -28,23 +28,25 @@ class ReleaseBox extends Sandbox {
 	readonly repo = this.path("repo");
 	constructor(version: string) {
 		super("release");
-		this.folders("bin", "home", "tmp", "releases", "repo");
-		cpSync(join(ROOT, "scripts"), join(this.repo, "scripts"), { recursive: true });
-		for (const file of [
-			...HARNESS_FILES,
-			"deploy/Containerfile",
-			"deploy/quadlet/songhealth-app.container",
-		])
-			cpSync(join(ROOT, file), join(this.repo, file));
-		this.write("repo/package.json", JSON.stringify({ type: "module", version }));
-		this.script("repo/scripts/production-image-check.sh", "exit 0");
-		this.git("init", "-q");
-		this.git("add", ".");
-		this.git("commit", "-qm", "first");
-		gitIn(this.top, this.top, "init", "-q", "--bare", this.path("origin.git"));
-		this.git("remote", "add", "origin", this.path("origin.git"));
-		this.git("push", "-q", "origin", "HEAD:refs/heads/main");
-		this.git("fetch", "-q", "origin");
+		this.setUp(() => {
+			this.folders("bin", "home", "tmp", "releases", "repo");
+			cpSync(join(ROOT, "scripts"), join(this.repo, "scripts"), { recursive: true });
+			for (const file of [
+				...HARNESS_FILES,
+				"deploy/Containerfile",
+				"deploy/quadlet/songhealth-app.container",
+			])
+				cpSync(join(ROOT, file), join(this.repo, file));
+			this.write("repo/package.json", JSON.stringify({ type: "module", version }));
+			this.script("repo/scripts/production-image-check.sh", "exit 0");
+			this.git("init", "-q");
+			this.git("add", ".");
+			this.git("commit", "-qm", "first");
+			gitIn(this.top, this.top, "init", "-q", "--bare", this.path("origin.git"));
+			this.git("remote", "add", "origin", this.path("origin.git"));
+			this.git("push", "-q", "origin", "HEAD:refs/heads/main");
+			this.git("fetch", "-q", "origin");
+		});
 	}
 
 	git(...args: string[]): string {
@@ -55,7 +57,8 @@ class ReleaseBox extends Sandbox {
 	 * gh that reports every check passed; podman whose `image exists` runs `feature` for Feature
 	 * 001's image and `image` for any other, with `$n` the count of `image exists` calls so far, and
 	 * whose image runs print the harness files' hashes; a git that runs `fails[1]` on the calls
-	 * whose arguments hold `fails[0]`.
+	 * whose arguments hold `fails[0]`. These answers are #586's stand-in's, which names no run of
+	 * the real tools: their forms are untried against them.
 	 */
 	tools(feature: string, image: string, fails?: readonly [string, string]): void {
 		const sums = HARNESS_FILES.map(
@@ -90,6 +93,8 @@ esac`,
 			join(this.repo, "scripts/release.ts"),
 			[...args, "--releases", this.path("releases")],
 			{
+				// git, gh and podman are the sandbox's; bash, rm and the other system tools the cut
+				// runs are /usr/bin's, as on the workstation and CI's Ubuntu runner.
 				PATH: `${this.path("bin")}:/usr/bin`,
 				HOME: this.path("home"),
 				TMPDIR: this.path("tmp"),

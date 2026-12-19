@@ -1,8 +1,7 @@
 // The host commands run whole, with stand-ins for the tools they call (#590): each case starts a
 // real command of `scripts/` as a child process, on a private PATH, HOME and TMPDIR inside a
-// throwaway folder, and judges what it did. The stand-ins and the sandbox are those of the
-// workstation's cases that #568, #585, #586 and #592 wrote; no runtime, network, container, systemd
-// user manager or mount namespace is used, and every case removes its folder.
+// throwaway folder, and judges what it did. No runtime, network, container, systemd user manager or
+// mount namespace is used, and every case removes its folder, a sandbox whose setup failed too.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -110,9 +109,18 @@ export class Sandbox {
 		notRoot();
 		chmodSync(this.path(rel), mode);
 	}
-	/** Opens every file again, as the cases' Python did before reading what a run left. */
+	/** Makes every file readable again, so the case can read what a run left and remove it. */
 	open(): void {
 		execFileSync(CHMOD, ["-R", "u+rwX", this.top]);
+	}
+	/** Runs a subclass's setup; a setup that throws removes the folder before the error goes on. */
+	protected setUp(steps: () => void): void {
+		try {
+			steps();
+		} catch (error) {
+			this.remove();
+			throw error;
+		}
 	}
 	remove(): void {
 		this.open();
@@ -122,8 +130,8 @@ export class Sandbox {
 
 /**
  * A tool that, on the calls whose arguments hold `match` and that `when` (a shell arithmetic test
- * of that call's number n, counted from 1) picks, does `then`; it is itself otherwise (#586's
- * `wrap`). Wraps stack: the second wraps the first.
+ * of that call's number n, counted from 1) picks, does `then`; it is itself otherwise. Wraps
+ * stack: the second wraps the first.
  */
 export function wrap(
 	box: Sandbox,
@@ -154,7 +162,7 @@ exec ${real} "$@"
 }
 
 /**
- * A shell step after a stand-in, once it has run with `when` among its arguments (#585's `hook`).
+ * A shell step after a stand-in, once it has run with `when` among its arguments.
  * Gives back the step that takes the hook away.
  */
 export function hook(box: Sandbox, name: string, when: string, after: string): () => void {
@@ -274,7 +282,7 @@ const IMAGES: Record<string, string> = {
 
 /**
  * The stand-in for podman, systemctl and journalctl, by the name it is called by; it never calls
- * the real tools. Its answers are #568's stand-in's (the workstation's `.tmp/568/stand-in.py`): the
+ * the real tools. Its answers are #568's stand-in's, which the workstation keeps outside git: the
  * journal's two lines of a start that passed its gate, `podman images` of three Releases, and the
  * nightly unit's start writing a whole set and its result. That stand-in names no run of the real
  * tools, so these forms are untried against them; the cases read what the commands make of them.
@@ -420,59 +428,61 @@ export class DeploymentBox extends Sandbox {
 	 */
 	constructor({ units = true }: { units?: boolean } = {}) {
 		super("hosts");
-		this.folders(
-			"bin",
-			"tmp",
-			"stand",
-			SETS,
-			STATE,
-			QUADLET,
-			"home/.config/songhealth",
-			RELEASE,
-			...(units ? [SYSTEMD] : []),
-		);
-		for (const name of ["podman", "systemctl", "journalctl"])
-			this.script(`bin/${name}`, deploymentTools());
-		symlinkSync(GIT, this.path("bin/git"));
-		const repo = this.path(CHECKOUT);
-		const home = this.path("home");
-		mkdirSync(repo, { recursive: true });
-		gitIn(repo, home, "init", "-q");
-		this.write(`${CHECKOUT}/scripts/recovery-set.ts`, restoreStub());
-		const commits = [OLD, NEW].map((pin) => {
-			this.write(`${CHECKOUT}/deploy/quadlet/songhealth-app.container`, `Image=${pin}\n`);
-			if (units) {
-				this.write(`${CHECKOUT}/deploy/quadlet/songhealth-db.container`, `# ${pin}\n`);
-				this.write(`${CHECKOUT}/deploy/systemd/songhealth-watch.service`, `# ${pin}\n`);
-			}
-			gitIn(repo, home, "add", ".");
-			gitIn(repo, home, "commit", "-qm", "x");
-			return gitIn(repo, home, "rev-parse", "HEAD");
+		this.setUp(() => {
+			this.folders(
+				"bin",
+				"tmp",
+				"stand",
+				SETS,
+				STATE,
+				QUADLET,
+				"home/.config/songhealth",
+				RELEASE,
+				...(units ? [SYSTEMD] : []),
+			);
+			for (const name of ["podman", "systemctl", "journalctl"])
+				this.script(`bin/${name}`, deploymentTools());
+			symlinkSync(GIT, this.path("bin/git"));
+			const repo = this.path(CHECKOUT);
+			const home = this.path("home");
+			mkdirSync(repo, { recursive: true });
+			gitIn(repo, home, "init", "-q");
+			this.write(`${CHECKOUT}/scripts/recovery-set.ts`, restoreStub());
+			const commits = [OLD, NEW].map((pin) => {
+				this.write(`${CHECKOUT}/deploy/quadlet/songhealth-app.container`, `Image=${pin}\n`);
+				if (units) {
+					this.write(`${CHECKOUT}/deploy/quadlet/songhealth-db.container`, `# ${pin}\n`);
+					this.write(`${CHECKOUT}/deploy/systemd/songhealth-watch.service`, `# ${pin}\n`);
+				}
+				gitIn(repo, home, "add", ".");
+				gitIn(repo, home, "commit", "-qm", "x");
+				return gitIn(repo, home, "rev-parse", "HEAD");
+			});
+			gitIn(repo, home, "checkout", "-q", "--detach", commits[0]!);
+			this.write(APP_UNIT, `Image=${OLD}\n`);
+			if (units) for (const unit of [DB_UNIT, WATCH_UNIT]) this.write(unit, `# ${OLD}\n`);
+			const archive = Buffer.from("archive");
+			const name = "songhealth-app-1.1.0.oci.tar";
+			const sha256 = createHash("sha256").update(archive).digest("hex");
+			this.write(`${RELEASE}/${name}`, archive);
+			this.write(`${RELEASE}/${name}.sha256`, `${sha256}  ${name}\n`);
+			const [image, digest] = NEW.split("@");
+			this.write(
+				`${RELEASE}/record.json`,
+				JSON.stringify({
+					version: "1.1.0",
+					buildCommit: "c".repeat(40),
+					image,
+					digest,
+					archive: { file: name, sha256, bytes: archive.length },
+					tag: "v1.1.0",
+					cutAt: "2026-12-13T00:00:00Z",
+					deploymentConfigCommit: commits[1],
+				}),
+			);
+			this.write("stand/app", "active");
+			this.write("stand/site.mjs", SITE);
 		});
-		gitIn(repo, home, "checkout", "-q", "--detach", commits[0]!);
-		this.write(APP_UNIT, `Image=${OLD}\n`);
-		if (units) for (const unit of [DB_UNIT, WATCH_UNIT]) this.write(unit, `# ${OLD}\n`);
-		const archive = Buffer.from("archive");
-		const name = "songhealth-app-1.1.0.oci.tar";
-		const sha256 = createHash("sha256").update(archive).digest("hex");
-		this.write(`${RELEASE}/${name}`, archive);
-		this.write(`${RELEASE}/${name}.sha256`, `${sha256}  ${name}\n`);
-		const [image, digest] = NEW.split("@");
-		this.write(
-			`${RELEASE}/record.json`,
-			JSON.stringify({
-				version: "1.1.0",
-				buildCommit: "c".repeat(40),
-				image,
-				digest,
-				archive: { file: name, sha256, bytes: archive.length },
-				tag: "v1.1.0",
-				cutAt: "2026-12-13T00:00:00Z",
-				deploymentConfigCommit: commits[1],
-			}),
-		);
-		this.write("stand/app", "active");
-		this.write("stand/site.mjs", SITE);
 	}
 
 	/** The account's environment: the stand-ins alone on PATH, the site's answer preloaded. */
@@ -574,7 +584,11 @@ export interface PodmanAnswers {
  * A host where the database container exists and runs, its media volume is a folder of the sandbox
  * and holds its marker, and the application's environment file names a role, a password that no
  * output may hold and the site's address. psql answers each query `true|false`; every other podman
- * call exits 9, so a command that goes past its refusals stops at its first real tool step.
+ * call exits 9, so a command that goes past its refusals stops at its first real tool step. psql
+ * reads what the command writes to it before it answers, as the real one does: one that answered
+ * first would end the command's write with EPIPE. These
+ * answers are #586's stand-in's, which names no run of the real tools: their forms are untried
+ * against them.
  */
 export class HostBox extends Sandbox {
 	constructor({
@@ -588,35 +602,37 @@ export class HostBox extends Sandbox {
 		grep?: string | null;
 	} = {}) {
 		super("hostcmd");
-		this.folders("bin", QUADLET, "tmp", "volume", "set", "out");
-		const t: PodmanAnswers = {
-			exists: "exit 0",
-			inspect: "echo true",
-			volume: `echo ${this.path("volume")}`,
-			test: "exit 0",
-			other: "exit 9",
-			...podman,
-		};
-		this.script(
-			"bin/podman",
-			`case "$*" in
+		this.setUp(() => {
+			this.folders("bin", QUADLET, "tmp", "volume", "set", "out");
+			const t: PodmanAnswers = {
+				exists: "exit 0",
+				inspect: "echo true",
+				volume: `echo ${this.path("volume")}`,
+				test: "exit 0",
+				other: "exit 9",
+				...podman,
+			};
+			this.script(
+				"bin/podman",
+				`case "$*" in
 "container exists "*) ${t.exists};;
 "container inspect "*) ${t.inspect};;
 "volume inspect "*) ${t.volume};;
 "unshare test "*) ${t.test};;
 *printenv*) printf 'songhealth\\nsonghealth_admin\\n';;
-*psql*) echo 'true|false';;
+*psql*) ${tool("cat")} > /dev/null; echo 'true|false';;
 *) ${t.other};;
 esac`,
-		);
-		this.script("bin/systemctl", systemctl);
-		if (grep === null) this.write("bin/grep", "#!/bin/sh\n", 0o600);
-		else this.script("bin/grep", grep);
-		this.write(
-			APP_ENV,
-			`PGUSER=songhealth_app\nPGPASSWORD=${SECRET}\nEMDASH_SITE_URL=https://example.org\n`,
-		);
-		this.write(APP_UNIT, `Image=${OLD}\n`);
+			);
+			this.script("bin/systemctl", systemctl);
+			if (grep === null) this.write("bin/grep", "#!/bin/sh\n", 0o600);
+			else this.script("bin/grep", grep);
+			this.write(
+				APP_ENV,
+				`PGUSER=songhealth_app\nPGPASSWORD=${SECRET}\nEMDASH_SITE_URL=https://example.org\n`,
+			);
+			this.write(APP_UNIT, `Image=${OLD}\n`);
+		});
 	}
 
 	/** `node scripts/<script> <args>`, each `@/` in them the sandbox's top, stdin closed. */

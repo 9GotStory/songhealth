@@ -616,6 +616,17 @@ const DONE = "done: 1.0.0 runs again; the application is active";
 const NOTHING_BACK =
 	"REFUSED: the deployment records no Release before 1.0.0: a rollback goes back once";
 const DATA = "rollback --restore";
+/** A rollback refused after one that ended well: the record names no Release to go back to. */
+const nothingBack = (args: string): Step => ({
+	args,
+	want: 1,
+	asked: false,
+	app: "active",
+	record: ["rollback", "done", false, 0],
+	restoreAsked: false,
+	noCalls: true,
+	has: [NOTHING_BACK],
+});
 
 /**
  * The plain rollback refused on what a restore that did not pass left, and the one with data after.
@@ -767,16 +778,8 @@ const AFTER_592: { name: string; steps: (Step | Between)[] }[] = [
 				restoreAsked: true,
 				has: [notAfter, DONE],
 			},
-			{
-				args: "rollback",
-				want: 1,
-				asked: false,
-				app: "active",
-				record: ["rollback", "done", false, 0],
-				restoreAsked: false,
-				noCalls: true,
-				has: [NOTHING_BACK],
-			},
+			nothingBack("rollback"),
+			nothingBack(DATA),
 		],
 	},
 	{
@@ -916,8 +919,8 @@ const AFTER_592: { name: string; steps: (Step | Between)[] }[] = [
 
 /**
  * A #592 case: the update, then each step in turn. After each run, the hooks set before it are
- * taken away and a folder left where the record is written is removed, as #592's cases did before
- * the plain rollback.
+ * taken away and a folder left where the record is written is removed, so that the next run reads
+ * the record the last one left.
  */
 async function caseAfter592(steps: (Step | Between)[]): Promise<void> {
 	const box = new DeploymentBox({ units: false });
