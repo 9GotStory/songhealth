@@ -43,14 +43,16 @@ check npm run --silent jscpd
 # The node tests that read the repository's own files; a fixed list, so a test that reads the tree
 # joins it (#371 retro: suites-for-change.test.ts went stale with a suite's edit, unseen until the
 # full test:node of the evidence round; #394 retro: a DESIGN.md change-history entry failed
-# design-history.test.ts one commit after it was committed).
+# design-history.test.ts one commit after it was committed; #617 retro: lost-output.test.ts failed
+# on three new commands, unseen until test:node).
 check node --test tests/node/invisible-characters.test.ts \
   tests/node/cited-source-paths.test.ts tests/node/package-facts.test.ts \
   tests/node/document-versions.test.ts tests/node/public-titles.test.ts \
   tests/node/removed-names.test.ts tests/node/suites-for-change.test.ts \
   tests/node/public-homepage-menus.test.ts tests/node/design-history.test.ts \
   tests/node/design-utilities.test.ts tests/node/public-media.test.ts \
-  tests/node/public-width-variants.test.ts tests/node/own-site-origin.test.ts
+  tests/node/public-width-variants.test.ts tests/node/own-site-origin.test.ts \
+  tests/node/lost-output.test.ts
 # The rule file stays outside the repository (README "Private names"). The command says on its
 # standard error what it found, or that it read no private rules.
 if ! node scripts/leak-check.ts --staged >/dev/null; then
