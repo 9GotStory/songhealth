@@ -27,6 +27,6 @@
 	// The host's own commands: podman, which scripts/dev-runtime-opened.ts runs to read the app's
 	// log, NSS's certutil, which scripts/rehearsal-admins/browser.ts runs to trust the test CA,
 	// tailscale, which scripts/windows-drive.ts asks for the Windows computer, and gitleaks, which
-	// scripts/leak-check.ts runs on the workstation.
+	// scripts/leak-check.ts and scripts/secret-scan.ts run.
 	"ignoreBinaries": ["podman", "certutil", "tailscale", "gitleaks"],
 }

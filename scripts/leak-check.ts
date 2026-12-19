@@ -16,12 +16,9 @@
 // or no rule file or export to read, which it says. Exit 1: a finding, or a check that could not be
 // made. Exit 2: a wrong use. It reads text in UTF-8 alone.
 //
-// Gitleaks 8.30.1 passes, with exit 0, what it did not read: a file that is not there, an input
-// that looks like a PDF or an archive, staged changes under some of git's settings, a finding its
-// ignore file or a `gitleaks:allow` names, a configuration without a rule and a rule whose id a
-// later one repeats (#527 comment 7798605921). So the command reads the files and the staged
-// changes itself, refuses such a configuration, and runs Gitleaks on its standard input, in a
-// folder without an ignore file.
+// Gitleaks 8.30.1 passes without a word what it did not read (scripts/leak-check/gitleaks.ts), so
+// the command reads the files and the staged changes itself, refuses a configuration Gitleaks
+// would pass over, and runs the pinned Gitleaks on its standard input.
 
 import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync, statSync } from "node:fs";
@@ -29,35 +26,15 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-	errorName,
-	failureText,
-	isMissing,
-	keepErrors,
-	OwnWords,
-	runTool,
-	toolEnding,
-	toolFailure,
-} from "./command-failure.ts";
-import {
-	addedLines,
-	inputOf,
-	linesOf,
-	pieceAt,
-	piecesOf,
-	ruleCount,
-	sharesId,
-	type Line,
-} from "./leak-check/plan.ts";
+import { errorName, failureText, isMissing, OwnWords, toolEnding } from "./command-failure.ts";
+import { findIn, git, namesFrom, stagedChanges } from "./leak-check/gitleaks.ts";
+import { linesOf, ruleCount, sharesId, type Line } from "./leak-check/plan.ts";
 import { newestExport } from "./migration/newest-export.ts";
 
 const USAGE = `usage: node scripts/leak-check.ts <file>...
        node scripts/leak-check.ts --tree | --staged`;
 
 const RULES = ".config/songhealth/private-rules.toml";
-
-/** The exit asked of Gitleaks for a finding: its own, 1, is also its exit for a failure. */
-const FOUND = 3;
 
 /** What is read: files, by name, and how. */
 interface Reading {
@@ -70,22 +47,6 @@ interface Reading {
 	namesCount: boolean;
 	lines: (name: string) => Line[];
 }
-
-/** What git prints for `args`, run in `cwd`. */
-function git(cwd: string, args: string[]): string {
-	const doing = "listing what to read";
-	// It would override --unified (git 2.56.1, git(1) "GIT_DIFF_OPTS").
-	const env = { ...process.env, GIT_DIFF_OPTS: "" };
-	const result = runTool("leak-check", "git", args, { tool: "git", doing, cwd, env });
-	if ("failure" in result) throw new OwnWords(result.failure);
-	return result.output;
-}
-
-/** The names `args` lists in the repository, from its root. */
-const namesFrom = (root: string, args: string[]) =>
-	git(root, [...args, "-z"])
-		.split("\0")
-		.filter(Boolean);
 
 /** A tracked file's text as the working tree holds it: a link's is its target, as git keeps it. */
 function trackedText(path: string): string {
@@ -108,30 +69,21 @@ function readingOf(args: string[]): Reading {
 			lines: (file) => linesOf(file, readFileSync(file, "utf8")),
 		};
 	}
-	const root = git(".", ["rev-parse", "--show-toplevel"]).trimEnd();
+	const root = git("leak-check", ".", ["rev-parse", "--show-toplevel"]).trimEnd();
 	if (args[0] === "--tree") {
 		return {
-			names: namesFrom(root, ["ls-files"]),
+			names: namesFrom("leak-check", root, ["ls-files"]),
 			unnamed: (number) => `the file on line ${number} of \`git ls-files\``,
 			namesCount: true,
 			lines: (file) => linesOf(file, trackedText(join(root, file))),
 		};
 	}
-	const list = ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=d"];
-	// Each option a git setting could change is given, and a binary file is read as text.
-	const diff = ["--literal-pathspecs", "diff", "--cached", "--no-renames", "--unified=0"];
-	const plain = [
-		"--inter-hunk-context=0",
-		"--no-color",
-		"--no-ext-diff",
-		"--no-textconv",
-		"--text",
-	];
+	const staged = stagedChanges("leak-check", root);
 	return {
-		names: namesFrom(root, list),
-		unnamed: (number) => `the file on line ${number} of \`git ${list.join(" ")}\``,
+		names: staged.names,
+		unnamed: (number) => `the file on line ${number} of \`${staged.list}\``,
 		namesCount: true,
-		lines: (file) => addedLines(file, git(root, [...diff, ...plain, "--", file])),
+		lines: staged.lines,
 	};
 }
 
@@ -154,30 +106,8 @@ function privateRules(): { file: string; count: number } | undefined {
 	return { file, count };
 }
 
-/**
- * The lines that hold a private name. Gitleaks' own text can quote a rule, so a failure's is kept
- * in an owner-only file and never printed.
- */
-function heldIn(rules: string, lines: Line[]): Line[] {
-	const pieces = piecesOf(lines);
-	const options = ["--config", rules, "--redact=100", "--ignore-gitleaks-allow"];
-	const output = ["--no-banner", "--no-color", "--log-level=error", "--report-format=json"];
-	const result = spawnSync(
-		"gitleaks",
-		["stdin", ...options, ...output, "--report-path=-", `--exit-code=${FOUND}`],
-		{ cwd: "/", encoding: "utf8", input: inputOf(pieces), maxBuffer: 1 << 28 },
-	);
-	const { status, signal, stderr } = result;
-	if (result.error === undefined && (status === 0 || status === FOUND) && stderr === "") {
-		const findings = JSON.parse(result.stdout) as { StartLine: number }[];
-		return findings.map(({ StartLine }) => pieceAt(pieces, StartLine));
-	}
-	const started = status !== null || signal !== null;
-	const error = result.error === undefined ? undefined : errorName(result.error);
-	const kept = started ? keepErrors("leak-check", "gitleaks", Buffer.from(stderr)) : undefined;
-	const doing = "checking the private rules";
-	throw new OwnWords(toolFailure("gitleaks", doing, { status, signal, error }, kept));
-}
+/** The lines that hold a private name. */
+const heldIn = (rules: string, lines: Line[]): Line[] => findIn("leak-check", lines, rules);
 
 /** Prints what the private rules find, and gives whether that is nothing. */
 function rulesPass(rules: string, reading: Reading, unnamed: Map<string, string>): boolean {

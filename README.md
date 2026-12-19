@@ -196,7 +196,9 @@ and their workflow:
   pass `.githooks/pre-commit` (the pinned Node, formatting, Knip, typecheck, the
   invisible-character scan, and ShellCheck when a shell script is staged) and
   `.githooks/commit-msg` (a `type(scope): ` subject). Both also keep
-  [private names](#private-names) out. `scripts/check-node.sh` also stops
+  [private names](#private-names) out, and the first keeps [secrets](#secret-scanning) out.
+  `node scripts/check-setup.ts` reports a clone whose hooks are not enabled or whose Gitleaks is
+  not the pinned version; `scripts/local-checks.sh` runs it. `scripts/check-node.sh` also stops
   `scripts/dev-runtime-env.sh`, and with it every runtime test, on another Node.
 - **Workspace and runtime:** source development happens in `/home/thanakorn/dev/songhealth`
   (user `thanakorn`, UID 1000). The single development runtime is the one below
@@ -252,6 +254,51 @@ node scripts/leak-check.ts --staged    # the staged changes: .githooks/pre-commi
 - **Without the rule file,** as in CI, it passes and says that it read no private rules.
 - **What it cannot see:** text in an encoding other than UTF-8, and what a picture shows or a
   compressed file, such as a PDF, holds.
+
+### Secret scanning
+
+GitHub scans no private repository on GitHub Free, so Gitleaks does, with its default rules and
+`--redact=100` (#617; spec #506 D17). One version runs everywhere: `GITLEAKS` in
+`scripts/secret-scan/plan.ts`, Fedora's package on the workstation and the release's own archive in
+CI, refused unless its SHA-256 is the pinned one (`scripts/install-gitleaks.ts`).
+`scripts/leak-check.ts` and `scripts/secret-scan.ts` refuse any other version.
+
+```bash
+node scripts/secret-scan.ts --staged                      # the staged changes: .githooks/pre-commit runs this
+node scripts/secret-scan.ts --commits origin/main..HEAD   # each commit of a range, a merge's own lines too
+node scripts/secret-scan.ts --ci                          # CI: each commit of the pull request or the push
+```
+
+- **What it prints:** the file, the line and the rule of each finding, and its commit in a range,
+  never what was found. A finding, or a scan that could not be made, stops the commit or fails CI.
+- **A secret found** is treated as leaked, since the repository was public from 2026-10-29 to
+  2026-12-16: take it out, and the Product Owner decides its rotation
+  ([runtime secret recovery](docs/operations/runtime-secret-recovery.md)). Taking it out of the
+  history never replaces that.
+- **A finding that is no secret** passes only as an exception in `.gitleaksignore`, Gitleaks' own
+  file, which the history scan reads too. Each group of lines between blank lines names its reason
+  and the Product Owner's approval, then its findings by fingerprint: `<commit>:<file>:<rule>:<line>`
+  for one commit, or `<file>:<rule>:<line>` for any commit and the staged changes, the line counted
+  in the new file. The command reads nothing while one lacks its grounds, and an inline
+  `gitleaks:allow` excepts nothing.
+
+  ```text
+  # Reason: a sentinel value made up to prove non-disclosure.
+  # Approved: Product Owner, #617 comment 7844977934.
+  tests/node/example.test.ts:generic-api-key:12
+  ```
+
+  Agents never edit that file, nor skip the hook with `--no-verify` (ADR 0011): Claude Code drafts
+  an exception and the Product Owner writes it.
+- **What it cannot see:** what no diff holds, such as a file's name, a commit's message or a
+  branch's name; text in an encoding other than UTF-8; and what a picture shows or a compressed
+  file, such as a PDF, holds.
+- **The whole history** (#617, 2026-12-18; the monthly review's own steps are spec #506's ticket
+  A): a mirror clone outside the repository holds every branch, tag and pull request; then
+  `gitleaks git <mirror> --log-opts=--all --redact=100 --ignore-gitleaks-allow --gitleaks-ignore-path <checkout>/.gitleaksignore`,
+  with the report kept outside the repository, and the merges' own lines
+  (`git log --all --merges --cc -U0 | gitleaks stdin --redact=100 --ignore-gitleaks-allow`). The
+  first scan's 26 findings were no secret (#617 comment 7844977934).
 
 ### Prototype workspace
 

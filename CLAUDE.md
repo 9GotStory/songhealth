@@ -64,10 +64,12 @@ The feedback loop for `/implement` and `/tdd` (Node 26.13.0, npm 12.2.1, as `pac
 - the browser suites against the development runtime, through `scripts/dev-runtime-env.sh`
   (`README.md`); the public-read suite runs through `tests/browser/run-cms-public-reads.mjs`.
 
-CI (`.github/workflows/checks.yml`) runs the build, typecheck, node tests, the T016 harness's
-`--self-test`, `feedback-setup.sh --self-test`, `format:check`, `knip`, `jscpd`, `lint:shell` and, on a Windows runner, the
-Windows client's self-test (`scripts/windows/ci-selftest.ps1`) on every pull request; the browser
-suites stay local to the development runtime.
+CI (`.github/workflows/checks.yml`) runs the secret scan of every commit of the change
+(`scripts/secret-scan.ts --ci`, Gitleaks at the pinned version), the build, typecheck, node tests,
+the T016 harness's `--self-test`, `feedback-setup.sh --self-test`, `format:check`, `knip`, `jscpd`,
+`lint:shell` and, on a Windows runner, the Windows client's self-test
+(`scripts/windows/ci-selftest.ps1`) on every pull request; the browser suites stay local to the
+development runtime.
 
 `/tdd`'s agreed seams are the public browser suites on the development runtime, node:test on a
 `src/lib` module or a script's planning module without runtime imports, and the runtime's verify

@@ -1,7 +1,7 @@
 // What keeps private names out of the repository (#527): scripts/leak-check.ts, which the hooks run
 // on a commit and which runs before a comment or a pull request's body. The rule files here hold a
-// made-up term, in a home folder of their own. CI has no Gitleaks, so the cases that need it are
-// skipped there.
+// made-up term, in a home folder of their own. CI installs the pinned Gitleaks (#617); where none
+// is installed, the cases that need it are skipped.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -233,6 +233,17 @@ describe("a file checked against the private rules", () => {
 			const { status, stderr } = run(["note.md"], { path: folder });
 			assert.equal(status, 1);
 			assert.match(stderr, /gitleaks failed .*not started/);
+		}));
+
+	it("fails on a Gitleaks other than the pinned version, before it reads (#617)", () =>
+		withRules(RULES, async ({ folder, run }) => {
+			await writeFile(join(folder, "note.md"), `The ${WRITTEN} host.\n`);
+			const shim = join(folder, "bin");
+			await mkdir(shim);
+			await writeFile(join(shim, "gitleaks"), "#!/bin/sh\necho 8.31.0\n", { mode: 0o755 });
+			const { status, stderr } = run(["note.md"], { path: `${shim}:/usr/bin:/bin` });
+			assert.equal(status, 1);
+			assert.match(stderr, /gitleaks 8\.31\.0 is not the pinned 8\.30\.1/);
 		}));
 
 	it("fails on a rule Gitleaks cannot read, whose text it keeps to the owner", needsGitleaks, () =>

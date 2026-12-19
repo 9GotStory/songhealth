@@ -1,0 +1,50 @@
+# Gitleaks exceptions (#617). Each group names its reason and the Product Owner's approval;
+# agents never edit this file (ADR 0011, #506 D17). Format: README "Secret scanning".
+
+# Reason: an 18-character word in a sentence of the system blueprint and its archived copies.
+# Approved: Product Owner, #617 comment 7844977934 (history scan of 2026-12-18).
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-stale-regression-2026-08-14-pre-rich-text-refinement.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-regressed-before-identity-refinement-2026-08-14.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-2026-08-14-pre-rich-text-xss-controlled-embed.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-pre-identity-admin-safety-2026-08-14.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-pre-announcement-expiry-2026-08-14.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-pre-google-oidc-2026-08-14.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-pre-privacy-cookie-third-party-2026-08-14.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-2026-08-14-pre-final-refinement-8.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-pre-final-consistency-freeze-2026-08-14.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v0.1-pre-public-search-bounds-2026-08-14.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/archive/10-system-blueprint-v1.0-pre-podman-environment-amendment-2026-08-15.md:generic-api-key:548
+19530b6e7bd8ad8fe1ce6a2d7cea6705fe784d27:docs/website-modernization-docs/current/10-system-blueprint.md:generic-api-key:559
+
+# Reason: a 14-character word in a list of excluded files.
+# Approved: Product Owner, #617 comment 7844977934 (history scan of 2026-12-18).
+49f90709d6c902a6ebccfd98fee9b978e34131fb:maintenance/t021-runtime-gate-a/bundle-manifest.json:generic-api-key:140
+49f90709d6c902a6ebccfd98fee9b978e34131fb:maintenance/t021-runtime-gate-a/maintenance-contract.json:generic-api-key:72
+
+# Reason: a sentinel value made up to prove non-disclosure, in tests and Feature 001's evidence.
+# Approved: Product Owner, #617 comment 7844977934 (history scan of 2026-12-18).
+23e30d2a7129cd7c4a50941cda39a4c2b496d6f3:specs/001-platform-foundation/evidence/T015-us1-canonical-platform.md:generic-api-key:353
+43784b7ec33a7ac0c7bd8012160b03aafc05edc7:specs/001-platform-foundation/evidence/T015-us1-canonical-platform.md:generic-api-key:301
+43784b7ec33a7ac0c7bd8012160b03aafc05edc7:specs/001-platform-foundation/evidence/T015-us1-canonical-platform.md:generic-api-key:309
+2ab0d37999a4486988caced492ab53d7e419e2f0:specs/001-platform-foundation/evidence/T015-us1-canonical-platform.md:generic-api-key:302
+a48b43d8fa407441b11edd1ebe881767104ac132:apps/server/src/health.test.ts:generic-api-key:520
+3113d08d9b357293aeb1d7b1c89ff1f809060076:apps/server/src/bootstrap.test.ts:generic-api-key:87
+
+# Reason: a synthetic encryption key in a test, marked as such.
+# Approved: Product Owner, #617 comment 7844977934 (history scan of 2026-12-18).
+799f86b4f03e7f833821339768712bb4ae0993ec:tests/node/config.test.ts:generic-api-key:44
+6da0cce9427cd63815b756b606b6a6d61e45a054:tests/node/foundation.test.ts:generic-api-key:119
+
+# Reason: a media key (a ULID with its extension) or a Portable Text _key in a test.
+# Approved: Product Owner, #617 comment 7844977934 (history scan of 2026-12-18).
+867ab6f77d04d8d681a5a61e6fd3c1298471674c:tests/node/validation-content.test.ts:generic-api-key:21
+3c26024eb5b637aaaa61f413558840bc26d8977c:tests/node/migration-import.test.ts:generic-api-key:815
+3c26024eb5b637aaaa61f413558840bc26d8977c:tests/node/migration-import.test.ts:generic-api-key:818
+
+# Reason: the public fingerprint of Ubuntu's image signing key.
+# Approved: Product Owner, #617 comment 7844977934 (history scan of 2026-12-18).
+db7b5c76c2fef186b4e194720cd4b64f6c7a6ae4:scripts/rehearsal/vm.sh:generic-api-key:41
+
+# Reason: the fake key #617's throwaway pull request #619 planted, made up when it ran and never real.
+# Approved: Product Owner, #617 comment 7844977934 (answer 4, the throwaway pull request).
+b8b09c4a47a8fc07d732eed9e58406756cc6e565:docs/secret-probe-617.md:github-pat:5

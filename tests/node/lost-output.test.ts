@@ -13,6 +13,12 @@ const SCRIPTS = new URL("../../scripts/", import.meta.url);
 const NOT_HEARD: Record<string, string> = {
 	"leak-check.ts":
 		"runs on the workstation, where Node's exit 1 on a lost output is its own refusal, so no commit passes by it (#527)",
+	"secret-scan.ts":
+		"runs in the commit hook and in CI, where Node's exit 1 on a lost output stops the commit or fails the job (#617)",
+	"check-setup.ts":
+		"runs on the workstation, where Node's exit 1 on a lost output reads as a setup to look at (#617)",
+	"install-gitleaks.ts":
+		"runs in CI, where Node's exit 1 on a lost output fails the job before the scan (#617)",
 	"post-check.ts":
 		"a Claude Code hook: once its output is lost no refusal reaches it, whatever the exit (#527 retro)",
 	"release.ts":

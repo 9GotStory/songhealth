@@ -12,7 +12,8 @@
 # the clone shares one stash, so a bare pop can take another session's (#436 retro). Where the
 # Legacy site's export exists, the leak check (#179 retro) reads the staged changes too, and every
 # tracked file's name and text (#289); CI holds no export. The staged changes are checked against
-# the private rules too (#527). Enable once per clone:
+# the private rules too (#527), and against Gitleaks' default rules for secrets (#617). Enable once
+# per clone; scripts/check-setup.ts reports a clone that has not:
 #   git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -54,6 +55,12 @@ check node --test tests/node/invisible-characters.test.ts \
 # standard error what it found, or that it read no private rules.
 if ! node scripts/leak-check.ts --staged >/dev/null; then
   printf 'pre-commit: scripts/leak-check.ts --staged failed\n' >&2
+  exit 1
+fi
+# A finding or a scan that could not be made, such as a Gitleaks other than the pinned version,
+# stops the commit; the command prints each finding's file, line and rule, never the value (#617).
+if ! node scripts/secret-scan.ts --staged >/dev/null; then
+  printf 'pre-commit: scripts/secret-scan.ts --staged failed\n' >&2
   exit 1
 fi
 # The export stays outside the repository (ADR 0008), so CI has none, and the script leaves with
