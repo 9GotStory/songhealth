@@ -79,15 +79,7 @@ const OVERALL_BOUND_MS = 8_000;
 // The migration URL, public origin, and encryption key are startup-gate
 // inputs validated at the configuration boundary (T008), not recurring
 // readiness dependencies.
-const REQUIRED_INPUTS = [
-  "HOST",
-  "PORT",
-  "PGHOST",
-  "PGPORT",
-  "PGDATABASE",
-  "PGUSER",
-  "PGPASSWORD",
-];
+const REQUIRED_INPUTS = ["HOST", "PORT", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD"];
 
 function isMissingInput(value) {
   return typeof value !== "string" || value.trim() === "";
@@ -190,17 +182,29 @@ async function evaluateReadiness() {
     }
   }
   if (!isLoopbackHost(process.env.HOST.trim())) {
-    return { ready: false, detail: "invalid input: HOST must designate the loopback application address" };
+    return {
+      ready: false,
+      detail: "invalid input: HOST must designate the loopback application address",
+    };
   }
 
   if (!(await checkRuntimeDependency())) {
-    return { ready: false, detail: "failed dependency: runtime (loopback SSR verification failed)" };
+    return {
+      ready: false,
+      detail: "failed dependency: runtime (loopback SSR verification failed)",
+    };
   }
   if (!(await checkDatabaseDependency())) {
-    return { ready: false, detail: "failed dependency: database (PostgreSQL connectivity check failed)" };
+    return {
+      ready: false,
+      detail: "failed dependency: database (PostgreSQL connectivity check failed)",
+    };
   }
   if (!(await checkMediaDependency())) {
-    return { ready: false, detail: "failed dependency: media (expected media mount missing or unreadable)" };
+    return {
+      ready: false,
+      detail: "failed dependency: media (expected media mount missing or unreadable)",
+    };
   }
   return { ready: true, detail: null };
 }
@@ -214,7 +218,14 @@ async function evaluateReadiness() {
 async function main() {
   let watchdog;
   const deadline = new Promise((resolve) => {
-    watchdog = setTimeout(() => resolve({ ready: false, detail: "failed dependency: a readiness check exceeded its overall time bound" }), OVERALL_BOUND_MS);
+    watchdog = setTimeout(
+      () =>
+        resolve({
+          ready: false,
+          detail: "failed dependency: a readiness check exceeded its overall time bound",
+        }),
+      OVERALL_BOUND_MS,
+    );
   });
   let result;
   try {
