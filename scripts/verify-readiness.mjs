@@ -1,51 +1,12 @@
-// T012 — Private, repeatable, on-demand, non-mutating aggregate readiness
-// helper (Feature 001, User Story 1).
-//
-// Authority:
-// - specs/001-platform-foundation/tasks.md T012 and T009 (dependency graph
-//   T009 -> T012; the readiness helper is the ONLY demonstrated Songhealth
-//   extension, per the Scope Guardrails and blueprint §22 extension gate)
-// - specs/001-platform-foundation/spec.md FR-003 (private, repeatable, on
-//   demand, non-mutating; no public health endpoint), FR-007 (no secret values
-//   in readiness/failure output), FR-011 (readiness distinguishes a usable
-//   platform from a merely running process; recurring checks stay
-//   non-mutating), FR-012 (actionable failures without sensitive disclosure
-//   or false readiness), FR-015/FR-016, FR-018, FR-019
-// - specs/001-platform-foundation/plan.md "Runtime verification and
-//   readiness" (loopback `/` with the expected SSR marker, bounded PostgreSQL
-//   connectivity check, expected-media-mount presence/readability, redacted
-//   evidence only; not a health API, monitoring framework, service layer, or
-//   plugin framework)
-// - specs/001-platform-foundation/data-model.md §1 (output may name the
-//   missing field or dependency but must not print values), §4 (media
-//   recurring check is presence/readability without mutation; no silent
-//   empty-directory substitution), §5 (Readiness Result: overall state
-//   exactly `ready`/`not-ready`, ISO 8601 timestamp context, safe dependency
-//   name on failure)
-// - specs/001-platform-foundation/quickstart.md §3.1 (expected result table)
-// - docs/website-modernization-docs/current/10-system-blueprint.md §20.1
-//   (native runtime configuration contract: HOST/PORT application server,
-//   PG* PostgreSQL runtime inputs, stable `./media` mount path)
-// - tests/node/foundation.test.ts — the accepted executable T009 contract
-//   this helper must satisfy (black-box: child process, curated environment,
-//   disposable working directory, loopback fixtures).
-//
-// Deliberate constraints:
-// - Operational verification only. No endpoint, no health API, no monitoring
-//   framework, no service/repository layer, no Product logic, no migration
-//   status/apply/check gate, and no media write/read/remove probe — those
-//   startup-acceptance gates belong to T013.
-// - Output is a state token, an ISO 8601 timestamp, and at most a safe
-//   field/dependency name. Configured values, URLs, identity components,
-//   secrets, response bodies, raw error text, and stack traces are never
-//   printed; raw errors are mapped to a generic dependency failure.
-// - Every dependency check is individually bounded, and the whole run has an
-//   overall wall-clock bound, so a dependency that accepts connections but
-//   never responds still produces a deterministic self-terminated not-ready
-//   result (T009's bound).
-// - Media checking is presence/readability only (stat + readdir): nothing is
-//   ever created, written, chmodded, deleted, or replaced, so a missing mount
-//   remains missing.
+// The readiness check (Feature 001 T012; specs/001-platform-foundation/spec.md FR-003, FR-007,
+// FR-011, FR-012): private, on demand and non-mutating. It reads the runtime inputs, then the
+// loopback page's SSR marker, PostgreSQL and the media mount, and prints `ready` or `not-ready`, an
+// ISO 8601 time and at most a safe field or dependency name (data-model.md §5): never a configured
+// value, raw error text or a stack trace. Each check has its own time bound and the run an overall
+// one, so a dependency that never answers still ends not-ready. The media check only stats and
+// lists the mount: nothing is created, written or removed. The Quadlet's HealthCmd
+// (deploy/quadlet/songhealth-app.container) and scripts/deployment.ts's ready step run it;
+// tests/node/foundation.test.ts holds its contract.
 
 import { readdir, stat } from "node:fs/promises";
 import pg from "pg";
