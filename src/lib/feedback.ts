@@ -155,7 +155,7 @@ export function feedbackCap(settings: FeedbackSettings): FeedbackCap {
  * two Feedback at once cannot both pass the last slot; a send that fails gives it back.
  */
 function takeSlot(cap: FeedbackCap, time: number): boolean {
-	while (cap.sentAt.length > 0 && cap.sentAt[0]! <= time - HOUR) cap.sentAt.shift();
+	while (cap.sentAt.length > 0 && cap.sentAt[0] <= time - HOUR) cap.sentAt.shift();
 	if (cap.sentAt.length >= cap.limit) return false;
 	cap.sentAt.push(time);
 	return true;

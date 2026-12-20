@@ -107,7 +107,7 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 				facility_type: [await term("facility_type", healthService.type)],
 				area: areas,
 			},
-			references: { offered_services: healthService.offers.map((index) => services[index]!) },
+			references: { offered_services: healthService.offers.map((index) => services[index]) },
 		});
 		if (!entry.result.ok)
 			throw new Error(`health service: ${helpers.nativeRefusalOf(entry.result)}`);

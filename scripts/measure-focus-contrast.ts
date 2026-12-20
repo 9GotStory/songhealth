@@ -164,20 +164,20 @@ async function readRing(
 	const color = rgbOf(ring.color);
 	const [under, beside] = [new Reading(), new Reading()];
 	let covered = 0;
-	for (let at = 0; at < after!.data.length; at += 4) {
+	for (let at = 0; at < after.data.length; at += 4) {
 		const index = at / 4;
 		// The pixel's centre; a pixel the band's edge crosses is left out, as a blend.
-		const px = (index % after!.width) + 0.5;
-		const py = Math.floor(index / after!.width) + 0.5;
+		const px = (index % after.width) + 0.5;
+		const py = Math.floor(index / after.width) + 0.5;
 		const inner = outside(px, py, ring.offset);
 		const outer = outside(px, py, ring.offset + ring.width);
 		if (inner >= 0.5 && outer <= -0.5) {
-			const shown = pixelAt(after!, at);
+			const shown = pixelAt(after, at);
 			if (distance(shown, color) > 24) covered++;
-			under.add(contrast(color, pixelAt(before!, at)));
+			under.add(contrast(color, pixelAt(before, at)));
 		} else if ((inner <= -0.5 && inner >= -1.5) || (outer >= 0.5 && outer <= 1.5)) {
 			// The pixel next to the ring on either side, as the page shows it with focus.
-			beside.add(contrast(color, pixelAt(after!, at)));
+			beside.add(contrast(color, pixelAt(after, at)));
 		}
 	}
 	if (under.pixels === 0) return `${measured}: no ring pixel found`;

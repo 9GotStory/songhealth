@@ -54,7 +54,7 @@ function* startTags(source: string): Generator<{ tag: string; index: number }> {
 		let quote: string | undefined;
 		let depth = 0;
 		for (let at = open.index + 1; at < source.length; at++) {
-			const char = source[at]!;
+			const char = source[at];
 			if (quote) {
 				if (char === "\\") at++;
 				else if (char === quote) quote = undefined;

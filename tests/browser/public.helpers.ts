@@ -525,9 +525,9 @@ export async function partsOverFieldEdge(page: Page, field: Locator) {
 	return (await field.count()) === 1
 		? page.getByRole("main").evaluate(
 				(main, fieldElement) => {
-					const edge = fieldElement!.getBoundingClientRect().bottom;
+					const edge = fieldElement.getBoundingClientRect().bottom;
 					return [...main.querySelectorAll("*")]
-						.filter((part) => !fieldElement!.contains(part))
+						.filter((part) => !fieldElement.contains(part))
 						.filter((part) => {
 							const box = part.getBoundingClientRect();
 							return box.width * box.height > 0 && box.top < edge - 0.5;
@@ -672,8 +672,8 @@ export async function expectImageLoaded(image: Locator, label: string): Promise<
 		for (const entry of sizes.split(",").map((part) => part.trim())) {
 			const conditional = /^(\(.*\))\s+(\S+)$/.exec(entry);
 			if (!conditional) return { asked: px(entry), box: element.getBoundingClientRect().width };
-			if (window.matchMedia(conditional[1]!).matches) {
-				return { asked: px(conditional[2]!), box: element.getBoundingClientRect().width };
+			if (window.matchMedia(conditional[1]).matches) {
+				return { asked: px(conditional[2]), box: element.getBoundingClientRect().width };
 			}
 		}
 		return undefined;
@@ -721,8 +721,8 @@ export async function expectPictureWhole(
 			"scale-down": [Math.min(1, contain), Math.min(1, contain)],
 		}[style.objectFit] ?? [width / natural, height / naturalHeight];
 		const inView = {
-			width: Math.min(natural * x!, width),
-			height: Math.min(naturalHeight * y!, height),
+			width: Math.min(natural * x, width),
+			height: Math.min(naturalHeight * y, height),
 		};
 		return { natural: natural / naturalHeight, rendered: inView.width / inView.height, ...inView };
 	});
@@ -2203,7 +2203,7 @@ export async function ringsOverFieldUnbanded(
 	const fieldElement = await field.elementHandle();
 	return block.evaluate(
 		(root, [fieldElement, band]) => {
-			const fieldBottom = fieldElement!.getBoundingClientRect().bottom;
+			const fieldBottom = fieldElement.getBoundingClientRect().bottom;
 			const opaque = (element: Element) =>
 				!/^rgba\(.*,\s*0\)$|^transparent$/.test(getComputedStyle(element).backgroundColor);
 			const unbanded: string[] = [];
@@ -2269,17 +2269,17 @@ export async function expectBlocksOverFieldEdge(
 		for (const [name, block] of blocks) boxes.push(await boxOf(block, name));
 		for (const [index, box] of boxes.entries()) {
 			if (index === 0) continue;
-			const above = boxes[index - 1]!;
+			const above = boxes[index - 1];
 			expect(
 				box.y - (above.y + above.height),
-				`${blocks[index]![0]} is 32 px under ${blocks[index - 1]![0]} at ${width} px`,
+				`${blocks[index][0]} is 32 px under ${blocks[index - 1][0]} at ${width} px`,
 			).toBeCloseTo(32, 0);
 		}
 		const fieldBox = await boxOf(field, "the deep field");
 		const edge = fieldBox.y + fieldBox.height;
 		expect(
-			edge - boxes[0]!.y,
-			`${blocks[0]![0]} starts ${overlap} px above the field's edge at ${width} px`,
+			edge - boxes[0].y,
+			`${blocks[0][0]} starts ${overlap} px above the field's edge at ${width} px`,
 		).toBeCloseTo(overlap, 0);
 		const ends = [];
 		for (const part of fieldContent) {
@@ -2538,38 +2538,32 @@ async function expectFirstPageLayout(page: Page, path: string, count: number): P
 		const [large, next, third] = boxes;
 		const beside = width >= 1024 && count >= 2;
 		if (beside) {
-			const column = next!.width;
-			expect(large!.width, `the large card is two columns wide ${at}`).toBeCloseTo(
+			const column = next.width;
+			expect(large.width, `the large card is two columns wide ${at}`).toBeCloseTo(
 				2 * column + gap,
 				0,
 			);
-			expect(next!.x - (large!.x + large!.width), `the next card beside it ${at}`).toBeCloseTo(
-				gap,
-				0,
-			);
-			expect(next!.y, `the next card level with it ${at}`).toBeCloseTo(large!.y, 0);
+			expect(next.x - (large.x + large.width), `the next card beside it ${at}`).toBeCloseTo(gap, 0);
+			expect(next.y, `the next card level with it ${at}`).toBeCloseTo(large.y, 0);
 			if (count === 2) {
-				expect(large!.height, `as high as the card beside it ${at}`).toBeCloseTo(next!.height, 0);
-				expect(large!.height, `380 px or more ${at}`).toBeGreaterThanOrEqual(380);
+				expect(large.height, `as high as the card beside it ${at}`).toBeCloseTo(next.height, 0);
+				expect(large.height, `380 px or more ${at}`).toBeGreaterThanOrEqual(380);
 			} else {
-				expect(third!.x, `the third card under the second ${at}`).toBeCloseTo(next!.x, 0);
-				expect(third!.y - (next!.y + next!.height), `the second and third ${at}`).toBeCloseTo(
-					gap,
+				expect(third.x, `the third card under the second ${at}`).toBeCloseTo(next.x, 0);
+				expect(third.y - (next.y + next.height), `the second and third ${at}`).toBeCloseTo(gap, 0);
+				expect(large.y + large.height, `two rows high ${at}`).toBeCloseTo(
+					third.y + third.height,
 					0,
 				);
-				expect(large!.y + large!.height, `two rows high ${at}`).toBeCloseTo(
-					third!.y + third!.height,
-					0,
-				);
-				expect(large!.height, `520 px or more ${at}`).toBeGreaterThanOrEqual(520);
+				expect(large.height, `520 px or more ${at}`).toBeGreaterThanOrEqual(520);
 			}
 		} else {
-			expect(large!.width, `the large card spans the row ${at}`).toBeCloseTo(row.width, 0);
+			expect(large.width, `the large card spans the row ${at}`).toBeCloseTo(row.width, 0);
 			const least = width >= 1024 ? 440 : width >= 640 ? 380 : 300;
-			expect(large!.height, `${least} px or more ${at}`).toBeGreaterThanOrEqual(least);
+			expect(large.height, `${least} px or more ${at}`).toBeGreaterThanOrEqual(least);
 			if (next) {
 				expect(
-					next.y - (large!.y + large!.height),
+					next.y - (large.y + large.height),
 					`the next row ${gap} px under it ${at}`,
 				).toBeCloseTo(gap, 0);
 			}
@@ -2646,7 +2640,7 @@ export function testFirstPageByCount(list: FirstPageByCount): void {
 					const newestFirst = published.toReversed().map((item) => item.title);
 					await expect(large, `one large card with ${count} ${noun}`).toHaveCount(1);
 					await expect(large.getByRole("heading", { level: 2 }), "the newest is large").toHaveText(
-						newestFirst[0]!,
+						newestFirst[0],
 					);
 					expect(await listedTitles(page), `each item once, newest first, with ${count}`).toEqual(
 						newestFirst,
@@ -2663,7 +2657,7 @@ export function testFirstPageByCount(list: FirstPageByCount): void {
 				await page.goto(`${path}?page=2`);
 				await expect(cards, `the second page shows the oldest ${noun}`).toHaveCount(1);
 				await expect(large, "no large card on the second page").toHaveCount(0);
-				expect(await listedTitles(page)).toEqual([published[0]!.title]);
+				expect(await listedTitles(page)).toEqual([published[0].title]);
 			});
 		} finally {
 			for (const item of published) {
@@ -2843,9 +2837,9 @@ export function testFilteredListOnField(list: FilteredListOnField): void {
 		await page.goto(path);
 		await expect(large, "one large card").toHaveCount(1);
 		await expect(cards.first(), "the large card leads the cards").toHaveText(
-			new RegExp(RegExp.escape(newestFirst[0]!)),
+			new RegExp(RegExp.escape(newestFirst[0])),
 		);
-		await expect(large.getByRole("heading", { level: 2 })).toHaveText(newestFirst[0]!);
+		await expect(large.getByRole("heading", { level: 2 })).toHaveText(newestFirst[0]);
 		const titles = await listedTitles(page);
 		expect(ownTitles(titles, items), "each item once, newest first").toEqual(
 			newestFirst.slice(0, list.pageSize),
@@ -3412,21 +3406,21 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 				items.map((item) => Math.round(item.getBoundingClientRect().width)),
 			);
 			expect(
-				widths.filter((cellWidth) => cellWidth !== Math.round(boxes[0]!.width)),
+				widths.filter((cellWidth) => cellWidth !== Math.round(boxes[0].width)),
 				`every card, a last row's too, takes one column at ${width} px`,
 			).toEqual([]);
 			expect(
 				rows.filter((top) => top === rows[0]).length,
 				`${perRow} to a row at ${width} px`,
 			).toBe(perRow);
-			const next = boxes[perRow]!;
-			expect(next.y - (boxes[0]!.y + boxes[0]!.height), `the rows' gap at ${width} px`).toBeCloseTo(
+			const next = boxes[perRow];
+			expect(next.y - (boxes[0].y + boxes[0].height), `the rows' gap at ${width} px`).toBeCloseTo(
 				gap,
 				0,
 			);
 			if (perRow > 1) {
 				expect(
-					boxes[1]!.x - (boxes[0]!.x + boxes[0]!.width),
+					boxes[1].x - (boxes[0].x + boxes[0].width),
 					`the cards' gap at ${width} px`,
 				).toBeCloseTo(gap, 0);
 			}
@@ -3871,7 +3865,7 @@ export async function readDestinationCards(
 		const boxes = [];
 		for (const item of await items.all()) boxes.push(await boxOf(item, `a card at ${width} px`));
 		const rows = await itemsPerRow(items);
-		const below = boxes[rows[0]!];
+		const below = boxes[rows[0]];
 		const parts = [];
 		for (const item of await items.all()) parts.push(await serviceCardParts(item, phone));
 		const nameLines = [];
@@ -3883,8 +3877,8 @@ export async function readDestinationCards(
 				() => document.documentElement.scrollWidth > document.documentElement.clientWidth,
 			),
 			rows,
-			across: rows[0]! > 1 ? Math.round(boxes[1]!.x - boxes[0]!.x - boxes[0]!.width) : undefined,
-			down: below ? Math.round(below.y - boxes[0]!.y - boxes[0]!.height) : undefined,
+			across: rows[0] > 1 ? Math.round(boxes[1].x - boxes[0].x - boxes[0].width) : undefined,
+			down: below ? Math.round(below.y - boxes[0].y - boxes[0].height) : undefined,
 			parts,
 			nameLines,
 		};
@@ -3909,7 +3903,7 @@ export async function readDestinationCards(
 		expected[width] = {
 			scrolls: false,
 			rows: rowsExpected,
-			across: rowsExpected[0]! > 1 ? gap : undefined,
+			across: rowsExpected[0] > 1 ? gap : undefined,
 			down: rowsExpected.length > 1 ? gap : undefined,
 			parts: partsExpected,
 			// Every name takes one line from 320 to 1,440 px (spec #417 "Measured in the prototype").
@@ -4267,11 +4261,11 @@ export async function readHeaderOnField(page: Page, header: HeaderOnField) {
 		const title = await boxOf(parts.title, `${at}: the title`);
 		const boxes: Array<Awaited<ReturnType<typeof boxOf>>> = [];
 		for (const [index, pill] of pills.entries()) {
-			boxes.push(await boxOf(pill, `${at}: ${header.pills[index]!.words}'s pill`));
+			boxes.push(await boxOf(pill, `${at}: ${header.pills[index].words}'s pill`));
 		}
 		const styles = [];
 		for (const pill of pills) styles.push(await pillStyle(pill));
-		const above = boxes.length > 0 ? boxes[0]! : title;
+		const above = boxes.length > 0 ? boxes[0] : title;
 		seen[viewport.width] = {
 			onField: [crumbs, ...boxes, title].every(
 				(box) => box.y >= field.y && box.y + box.height <= field.y + field.height,
@@ -4280,10 +4274,10 @@ export async function readHeaderOnField(page: Page, header: HeaderOnField) {
 			// Each pill follows the one before it 8 px beside it, or starts the next row at the row's
 			// start 8 px under it.
 			pillsInRow: boxes.slice(1).map((box, index) => {
-				const before = boxes[index]!;
+				const before = boxes[index];
 				return Math.abs(box.y - before.y) <= 1
 					? Math.round(box.x - before.x - before.width) === 8
-					: Math.round(box.x - boxes[0]!.x) === 0 &&
+					: Math.round(box.x - boxes[0].x) === 0 &&
 							Math.round(box.y - before.y - before.height) === 8;
 			}),
 			titleUnderPills: boxes.every((box) => title.y >= box.y + box.height),
@@ -4336,7 +4330,7 @@ export async function readHeaderOnField(page: Page, header: HeaderOnField) {
 
 	if (header.under) {
 		await page.setViewportSize(DESKTOP_VIEWPORT);
-		const under = parts.header.getByText(header.under.text.split("\n")[0]!);
+		const under = parts.header.getByText(header.under.text.split("\n")[0]);
 		const shown = (await under.count()) === 1;
 		seen.under = shown && {
 			text: await under.innerText(),
@@ -4510,7 +4504,7 @@ export async function fileBlockAt(block: FileBlock, lines: Locator[], width: num
 	const inner = { left: cardBox.x + 20, width: cardBox.width - 40 };
 	const textRight = Math.max(...text.map((box) => box.x + box.width));
 	const last = text.at(-1)!;
-	const textTop = text[0]!.y;
+	const textTop = text[0].y;
 	const textEnd = last.y + last.height;
 	const fileEnd = Math.max(tileBox.y + tileBox.height, downloadBox.y + downloadBox.height, textEnd);
 	return {
@@ -4520,10 +4514,10 @@ export async function fileBlockAt(block: FileBlock, lines: Locator[], width: num
 		],
 		tileCentred: Math.abs(tileBox.y + tileBox.height / 2 - (textTop + textEnd) / 2) <= 1,
 		tile: await rowTileShape(block.tile),
-		headingBesideTile: Math.round(text[0]!.x - tileBox.x - tileBox.width),
+		headingBesideTile: Math.round(text[0].x - tileBox.x - tileBox.width),
 		linesUnderHeading: text
 			.slice(1)
-			.map((box, index) => Math.round(box.y - text[index]!.y - text[index]!.height)),
+			.map((box, index) => Math.round(box.y - text[index].y - text[index].height)),
 		download: wide
 			? {
 					right: Math.round(inner.left + inner.width - downloadBox.x - downloadBox.width),

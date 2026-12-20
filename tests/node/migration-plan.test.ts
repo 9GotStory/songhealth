@@ -353,7 +353,7 @@ describe("the Classification list's file", () => {
 		const { rows, list } = await planOf([
 			newsItem(1, { categories: [ACTIVITY], title: 'ประชุม "อสม." ครั้งที่ 1, 2568' }),
 		]);
-		assert.equal(rows[0]!.title, 'ประชุม "อสม." ครั้งที่ 1, 2568');
+		assert.equal(rows[0].title, 'ประชุม "อสม." ครั้งที่ 1, 2568');
 		assert.match(list, /,"ประชุม ""อสม\.""\ ครั้งที่ 1, 2568",/);
 	});
 });
@@ -521,7 +521,7 @@ describe("plan's merge with an earlier list", () => {
 	it("reads a list a spreadsheet saved with a byte order mark, CRLF and quoted line breaks", async () => {
 		const earlier = `${String.fromCharCode(0xfeff)}${HEADER}\r\npublic-new,news-1,1,,2025-01-01,2568,กิจกรรม,,Activity,,,,"บรรทัดแรก\r\nบรรทัดที่ ""สอง"""\r\n`;
 		const { rows } = await planOf([newsItem(1, { categories: [ACTIVITY] })], [], earlier);
-		assert.equal(rows[0]!.summary, 'บรรทัดแรก\r\nบรรทัดที่ "สอง"');
+		assert.equal(rows[0].summary, 'บรรทัดแรก\r\nบรรทัดที่ "สอง"');
 	});
 
 	it("refuses an earlier list that lacks a column, or holds a WordPress ID twice", async () => {

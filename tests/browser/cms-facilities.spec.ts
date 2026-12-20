@@ -806,7 +806,7 @@ test.beforeAll(async () => {
 			);
 		} else {
 			const subFields = Array.isArray(channels.validation?.subFields)
-				? (channels.validation!.subFields as SchemaField[])
+				? (channels.validation.subFields as SchemaField[])
 				: [];
 			const bySlug = new Map<string, SchemaField>();
 			for (const subField of subFields) {
@@ -1173,7 +1173,7 @@ test("facility_services precondition: exactly one reciprocal edge set, bound on 
 		connecting.length,
 		`exactly one relation may connect ${HEALTH_SERVICE_COLLECTION} and ${SERVICE_COLLECTION} (a duplicated backlink edge set is not the approved model)`,
 	).toBe(1);
-	const declared = connecting[0]!;
+	const declared = connecting[0];
 	expect(
 		declared.slug,
 		"the single connecting relation must be the declared facility_services edge set",

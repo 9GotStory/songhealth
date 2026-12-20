@@ -47,7 +47,7 @@ const fixtures: Fixtures = async ({ admin, helpers, picture }) => {
 	for (const [index, from] of COLOURS.entries()) {
 		const caption = `ภาพกิจกรรมที่ ${index + 1}`;
 		gallery.push({
-			image: await focused(caption, from, COLOURS[(index + 2) % COLOURS.length]!),
+			image: await focused(caption, from, COLOURS[(index + 2) % COLOURS.length]),
 			caption,
 		});
 	}

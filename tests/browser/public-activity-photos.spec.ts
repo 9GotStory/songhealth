@@ -379,7 +379,7 @@ test.beforeAll(async ({ browser }) => {
 			canvas.width = 600;
 			canvas.height = 400;
 			canvas.getContext("2d")!.fillRect(0, 0, 600, 200);
-			return canvas.toDataURL("image/jpeg").split(",")[1]!;
+			return canvas.toDataURL("image/jpeg").split(",")[1];
 		}),
 		"base64",
 	);
@@ -496,7 +496,7 @@ test.describe("without JavaScript", () => {
 
 	test("a thumbnail opens its photo's file", async ({ page }) => {
 		await page.goto(many.path);
-		await expectFileOpens(page, photoLink(page, PHOTOS[0]!.alt));
+		await expectFileOpens(page, photoLink(page, PHOTOS[0].alt));
 	});
 });
 
@@ -580,7 +580,7 @@ test("the thumbnails are square, cropped around their middle or around a photo's
 			expect(Math.abs(shape.width - shape.height), `${label} is square`).toBeLessThan(1);
 			expect(shape.crop[0], `${label} is cropped, not squashed`).toBe("cover");
 			// The others have no focal point.
-			if (index === 1) focusedCrops.push(shape.crop[1]!);
+			if (index === 1) focusedCrops.push(shape.crop[1]);
 			else expect(shape.crop[1], `${label} is cropped around its middle`).toBe("50% 50%");
 		}
 		await controlOf(photos, TWENTY.open).click();
@@ -622,7 +622,7 @@ test("each caption shows under its thumbnail, on two lines at most, at 375 and 1
 				["its caption", figure.getByText(photo.caption, { exact: true })],
 			]);
 		}
-		const long = photos.getByText(PHOTOS[0]!.caption, { exact: true });
+		const long = photos.getByText(PHOTOS[0].caption, { exact: true });
 		const lines = await long.evaluate((caption) => ({
 			shown: caption.clientHeight / Number.parseFloat(getComputedStyle(caption).lineHeight),
 			cut: caption.scrollHeight > caption.clientHeight + 1,
@@ -651,9 +651,9 @@ test.describe("the lightbox", () => {
 		const { dialog, picture, counter, previous, next, close } = lightboxOf(page);
 		const shows = async (number: number, label: string) => {
 			await expect(counter, label).toHaveText(`${number} / 20`);
-			await expect(picture, label).toHaveAccessibleName(PHOTOS[number - 1]!.alt);
+			await expect(picture, label).toHaveAccessibleName(PHOTOS[number - 1].alt);
 		};
-		await photoLink(page, PHOTOS[2]!.alt).click();
+		await photoLink(page, PHOTOS[2].alt).click();
 		await shows(3, "the third thumbnail");
 		await expect(page, "the page stays").toHaveURL((url) => url.pathname === many.path);
 		await expect(dialog.getByText(/คำบรรยาย/), "no caption in the lightbox").toHaveCount(0);
@@ -676,7 +676,7 @@ test.describe("the lightbox", () => {
 
 		await controlOf(photos, TWENTY.closed).click();
 		await expectShown(photos, PHOTOS, "unfolded");
-		await photoLink(page, PHOTOS[11]!.alt).click();
+		await photoLink(page, PHOTOS[11].alt).click();
 		await shows(12, "the twelfth, unfolded");
 	});
 
@@ -702,8 +702,8 @@ test.describe("the lightbox", () => {
 		await expect(counter, "nothing after the last").toHaveText("2 / 2");
 
 		await page.goto(single.path);
-		await photoLink(page, PHOTOS[0]!.alt).click();
-		await expect(picture).toHaveAccessibleName(PHOTOS[0]!.alt);
+		await photoLink(page, PHOTOS[0].alt).click();
+		await expect(picture).toHaveAccessibleName(PHOTOS[0].alt);
 		for (const part of [counter, previous, next]) await expect(part).toBeHidden();
 		await expect(zoom, "shown at its full size, it has no zoom button").toHaveCount(0);
 
@@ -837,9 +837,9 @@ test.describe("the lightbox", () => {
 	}) => {
 		await page.goto(many.path);
 		const { dialog, picture, counter, next, previous } = lightboxOf(page);
-		const href = (await photoLink(page, PHOTOS[1]!.alt).getAttribute("href"))!;
+		const href = (await photoLink(page, PHOTOS[1].alt).getAttribute("href"))!;
 		const { lost, secondTry } = await failOnce(page, href);
-		await photoLink(page, PHOTOS[0]!.alt).click();
+		await photoLink(page, PHOTOS[0].alt).click();
 		await lost;
 		await next.click();
 		const failed = dialog.getByText(PICTURE_FAILED, { exact: true });
@@ -853,7 +853,7 @@ test.describe("the lightbox", () => {
 			await previous.click();
 			await expect(counter).toHaveText(`${number} / 20`);
 		}
-		await expect(picture, "the photo shows").toHaveAccessibleName(PHOTOS[1]!.alt);
+		await expect(picture, "the photo shows").toHaveAccessibleName(PHOTOS[1].alt);
 		await settledBox(picture, "the photo");
 		await expect(failed, "no message beside it").toHaveCount(0);
 	});
@@ -878,7 +878,7 @@ test.describe("the lightbox", () => {
 		for (const [way, back, act] of ways) {
 			await page.goto(none.path);
 			await page.goto(many.path);
-			const link = photoLink(page, PHOTOS[6]!.alt);
+			const link = photoLink(page, PHOTOS[6].alt);
 			await link.evaluate((element) => element.scrollIntoView({ block: "center" }));
 			const href = await link.getAttribute("href");
 			const before = await standing(page);
@@ -910,7 +910,7 @@ test.describe("the lightbox", () => {
 	}) => {
 		const { picture, close } = lightboxOf(page);
 		await page.goto(many.path);
-		const link = photoLink(page, PHOTOS[2]!.alt);
+		const link = photoLink(page, PHOTOS[2].alt);
 		await link.evaluate((element) => element.scrollIntoView({ block: "center" }));
 		await link.click();
 		await settledBox(picture, "the photo");
@@ -939,7 +939,7 @@ test.describe("the lightbox", () => {
 		for (const again of ["loaded again", "come back to"]) {
 			await page.goto(none.path);
 			await page.goto(many.path);
-			await photoLink(page, PHOTOS[0]!.alt).click();
+			await photoLink(page, PHOTOS[0].alt).click();
 			await expect(picture, again).toBeVisible();
 			if (again === "loaded again") await page.reload();
 			else {
@@ -959,7 +959,7 @@ test.describe("the lightbox", () => {
 		context,
 	}) => {
 		await page.goto(many.path);
-		const link = photoLink(page, PHOTOS[0]!.alt);
+		const link = photoLink(page, PHOTOS[0].alt);
 		const href = (await link.getAttribute("href"))!;
 		const [tab] = await Promise.all([
 			context.waitForEvent("page"),
@@ -986,7 +986,7 @@ test.describe("the lightbox", () => {
 			(url) => isLibrary(url.href),
 			(route) => route.fulfill({ contentType: "text/javascript", body: "export const = ;" }),
 		);
-		await expectFileOpens(page, photoLink(page, PHOTOS[0]!.alt));
+		await expectFileOpens(page, photoLink(page, PHOTOS[0].alt));
 	});
 
 	test("a thumbnail opens its file when the lightbox's code has not come within five seconds", async ({
@@ -998,7 +998,7 @@ test.describe("the lightbox", () => {
 			(url) => isLibrary(url.href),
 			() => undefined,
 		);
-		const link = photoLink(page, PHOTOS[0]!.alt);
+		const link = photoLink(page, PHOTOS[0].alt);
 		const href = (await link.getAttribute("href"))!;
 		await link.click();
 		await page.waitForTimeout(1_000);
@@ -1105,7 +1105,7 @@ test.describe("the lightbox", () => {
 		for (const viewport of [PHONE_VIEWPORT, MOBILE_VIEWPORT]) {
 			await page.setViewportSize(viewport);
 			await page.goto(many.path);
-			await photoLink(page, PHOTOS[1]!.alt).click();
+			await photoLink(page, PHOTOS[1].alt).click();
 			await previous.click();
 			await previous.click();
 			await expect(counter).toHaveText("20 / 20");
@@ -1133,8 +1133,8 @@ test.describe("the lightbox", () => {
 				return new Set([...text.getClientRects()].map(({ top }) => Math.round(top))).size;
 			});
 			expect(lines, `${at}: the counter's one line`).toBe(1);
-			expect(boxes[0]!.x + boxes[0]!.width, `${at}: counter, zoom`).toBeLessThan(boxes[1]!.x);
-			expect(boxes[1]!.x + boxes[1]!.width, `${at}: zoom, close`).toBeLessThan(boxes[2]!.x);
+			expect(boxes[0].x + boxes[0].width, `${at}: counter, zoom`).toBeLessThan(boxes[1].x);
+			expect(boxes[1].x + boxes[1].width, `${at}: zoom, close`).toBeLessThan(boxes[2].x);
 		}
 	});
 
@@ -1196,7 +1196,7 @@ test.describe("the lightbox", () => {
 			.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
 		expect(files.length, "the photos' files").toBe(20);
 		const { counter, next } = lightboxOf(page);
-		await photoLink(page, PHOTOS[0]!.alt).click();
+		await photoLink(page, PHOTOS[0].alt).click();
 		for (const number of [2, 3, 4]) {
 			await next.click();
 			await expect(counter).toHaveText(`${number} / 20`);

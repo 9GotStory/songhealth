@@ -319,7 +319,7 @@ describe("the leak-check command", () => {
 	const named = (...texts: string[]) =>
 		withExport(async (folder, exportFile) => {
 			const files = texts.map((_, index) => join(folder, `note-${index}.md`));
-			await Promise.all(files.map((file, index) => writeFile(file, texts[index]!)));
+			await Promise.all(files.map((file, index) => writeFile(file, texts[index])));
 			return runMigrationIn(folder, "leak-check", exportFile, ...files);
 		});
 

@@ -417,7 +417,7 @@ function readMoitRow(row: Locator) {
 				}),
 			gaps: parts
 				.slice(1)
-				.map((part, index) => Math.round(box(part).left - box(parts[index]!).right)),
+				.map((part, index) => Math.round(box(part).left - box(parts[index]).right)),
 			moitForAssistiveTechnologyAlone: inLink
 				? Math.max(box(inLink).width, box(inLink).height) <= 1
 				: "no MOIT n in the link",
@@ -755,8 +755,8 @@ test("the ITA landing lays its year cards one to a row at 320 and 639 px, two at
 						expectedAt.gap = gap;
 					}
 					if (count > perRow) {
-						const below = boxes[perRow]!;
-						read.down = Math.round(below.y - boxes[0]!.y - boxes[0]!.height);
+						const below = boxes[perRow];
+						read.down = Math.round(below.y - boxes[0].y - boxes[0].height);
 						expectedAt.down = gap;
 					}
 					if (width === 320) {
@@ -923,7 +923,7 @@ test("a fiscal year's page lists its MOITs over the field's lower edge in an ord
 			);
 		seen[`apart at ${width}`] = boxes
 			.slice(1)
-			.map(([top], index) => Math.round(top! - boxes[index]![1]!));
+			.map(([top], index) => Math.round(top - boxes[index][1]));
 		expected[`apart at ${width}`] = [14, 14];
 	}
 	const edge = await readOverFieldEdge(page, listHeading(page, NEWER_HEADING), rows);

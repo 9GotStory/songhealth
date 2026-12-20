@@ -56,7 +56,7 @@ function citedPaths(text: string): string[] {
  */
 function resolveCited(path: string, name: string, pinned: ReadonlySet<string>): URL {
 	if (path.startsWith("./")) return new URL(path, ROOT);
-	if (path.startsWith("@") || pinned.has(path.split("/")[0]!)) {
+	if (path.startsWith("@") || pinned.has(path.split("/")[0])) {
 		return new URL(`node_modules/${path}`, ROOT);
 	}
 	return new URL(`node_modules/${name}/${path}`, ROOT);

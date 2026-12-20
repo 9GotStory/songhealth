@@ -44,13 +44,13 @@ if (args[0] === "--lowest") {
 	const ticket = [];
 	const round = [];
 	for (let at = 0; at < dirs.length; at += 2) {
-		const label = basename(dirs[at + 1]!);
-		ticket.push(...read(dirs[at]!, label));
-		round.push(...read(dirs[at + 1]!, label));
+		const label = basename(dirs[at + 1]);
+		ticket.push(...read(dirs[at], label));
+		round.push(...read(dirs[at + 1], label));
 	}
 	for (const line of compareFolders(ticket, round)) console.log(line);
 } else {
 	if (args.length !== 2) usage();
-	const [ticket, round] = args.map((file) => readFileSync(file!, "utf8"));
-	for (const line of compareOutputs(ticket!, round!)) console.log(line);
+	const [ticket, round] = args.map((file) => readFileSync(file, "utf8"));
+	for (const line of compareOutputs(ticket, round)) console.log(line);
 }

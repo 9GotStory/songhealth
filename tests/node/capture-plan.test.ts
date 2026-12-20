@@ -29,7 +29,7 @@ describe("the screenshots a target takes", () => {
 				["about-320.png", undefined],
 			],
 		);
-		assert.equal(shots[1]!.menu!.target, "/news/a@375 menu open");
+		assert.equal(shots[1].menu!.target, "/news/a@375 menu open");
 	});
 
 	it("records a click after the path, and names a bare path at one width by its stem and width", () => {
@@ -44,7 +44,7 @@ describe("a form sent before the capture", () => {
 	it("reads ~name after the path as a named filling, kept in the target, at one width and at three", () => {
 		const [one] = planShots(["sent=/contact/feedback~feedback-complete@375"]);
 		assert.deepEqual(
-			[one!.file, one!.target, one!.path, one!.form],
+			[one.file, one.target, one.path, one.form],
 			[
 				"sent.png",
 				"/contact/feedback~feedback-complete@375",
@@ -57,7 +57,7 @@ describe("a form sent before the capture", () => {
 			["refused-375.png", "/contact/feedback~feedback-refused@375"],
 			["refused-320.png", "/contact/feedback~feedback-refused@320"],
 		]);
-		assert.equal(planShots(["/contact/feedback"])[0]!.form, undefined);
+		assert.equal(planShots(["/contact/feedback"])[0].form, undefined);
 	});
 
 	it("refuses a filling it does not know, naming the ones it has", () => {

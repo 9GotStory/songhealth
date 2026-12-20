@@ -127,7 +127,7 @@ export function clashes(tokens: readonly ClassToken[]): string[] {
 
 async function themeColors(): Promise<Set<string>> {
 	const css = await readFile(new URL("../../src/styles/global.css", import.meta.url), "utf8");
-	return new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((match) => match[1]!));
+	return new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((match) => match[1]));
 }
 
 describe("a property set at some widths and in some states", () => {

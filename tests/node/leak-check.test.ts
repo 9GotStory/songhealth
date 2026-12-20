@@ -252,7 +252,7 @@ describe("a file checked against the private rules", () => {
 			const { status, stderr } = run(["note.md"]);
 			assert.equal(status, 1);
 			const [kept] = await readdir(temporary);
-			const file = join(temporary, kept!, "gitleaks.txt");
+			const file = join(temporary, kept, "gitleaks.txt");
 			assert.ok(stderr.includes(file), stderr);
 			assert.equal((await stat(file)).mode & 0o777, 0o600);
 			assert.ok((await readFile(file, "utf8")).includes(TERM));

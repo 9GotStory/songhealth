@@ -167,8 +167,8 @@ async function lowestContrast(page: Page, selector: string, name: string): Promi
 	const [seen, behind] = await decode(page, [withText, withoutText]);
 	let lowest = Infinity;
 	let covered = 0;
-	for (let at = 0; at < behind!.data.length; at += 4) {
-		const [shown, field] = [pixelAt(seen!, at), pixelAt(behind!, at)];
+	for (let at = 0; at < behind.data.length; at += 4) {
+		const [shown, field] = [pixelAt(seen, at), pixelAt(behind, at)];
 		if (distance(shown, field) < 60) continue;
 		covered++;
 		lowest = Math.min(lowest, contrast(text, field));

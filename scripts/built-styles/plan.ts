@@ -20,7 +20,7 @@ export const holdsLightbox = (css: string): boolean => /\.pswp\b/.test(css);
  */
 export function droppedAnimations(css: string): string[] {
 	return [...css.matchAll(/(?<![-\w])animation\s*:\s*([^;}]*)/g)]
-		.map(([, value]) => value!.trim())
+		.map(([, value]) => value.trim())
 		.filter((value) => /\b(?:view|scroll)\(/.test(value))
 		.map((value) => `animation: ${value}`);
 }

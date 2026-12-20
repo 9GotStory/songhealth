@@ -37,8 +37,8 @@ const fixtures: Fixtures = async ({ admin, helpers, picture }) => {
 	const title = "[ตัวอย่าง] อบรมฟื้นฟูความรู้อาสาสมัครสาธารณสุขประจำหมู่บ้าน อำเภอสอง ประจำปี 2569";
 	const gallery = [];
 	for (const [index, caption] of CAPTIONS.entries()) {
-		const from = COLOURS[index % COLOURS.length]!;
-		const to = COLOURS[(index * 3 + 1) % COLOURS.length]!;
+		const from = COLOURS[index % COLOURS.length];
+		const to = COLOURS[(index * 3 + 1) % COLOURS.length];
 		gallery.push({ image: { id: await picture(caption, from, to) }, caption });
 	}
 	const slug = helpers.syntheticSlug("shot");

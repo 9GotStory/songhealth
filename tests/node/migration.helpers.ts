@@ -372,11 +372,11 @@ const csvCell = (value: string) =>
 /** The list `text` with what reviewers wrote, by slug. Synthetic cells hold no comma or quote. */
 function reviewed(text: string, reviews: Record<string, Review>): string {
 	const [header, ...rows] = text.trimEnd().split("\r\n");
-	const columns = header!.split(",");
+	const columns = header.split(",");
 	const at = (name: string) => columns.indexOf(name);
 	const lines = rows.map((line) => {
 		const cells = line.split(",");
-		for (const [column, value] of Object.entries(reviews[cells[at("slug")]!] ?? {})) {
+		for (const [column, value] of Object.entries(reviews[cells[at("slug")]] ?? {})) {
 			cells[at(column)] = csvCell(value);
 		}
 		return cells.join(",");

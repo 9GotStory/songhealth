@@ -22,7 +22,7 @@ describe("the stylesheet's utilities", () => {
 		]);
 		const rule = design.match(RULE_3)?.[0];
 		assert.ok(rule, "DESIGN.md §3 has its rule 3 on the stylesheet");
-		const utilities = [...stylesheet.matchAll(/^@utility\s+([\w-]+)/gm)].map(([, name]) => name!);
+		const utilities = [...stylesheet.matchAll(/^@utility\s+([\w-]+)/gm)].map(([, name]) => name);
 		assert.ok(utilities.length > 0, "the stylesheet defines utilities");
 		assert.deepEqual(
 			utilities.filter((name) => !rule.includes(`\`${name}\``)),

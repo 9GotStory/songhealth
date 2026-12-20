@@ -57,9 +57,9 @@ export function testSpans(text: string): { line: number; end: number }[] {
 	lines.forEach((line, index) => {
 		const opening = /^(\s*)test(?:\.(?:only|skip|fixme|fail))?\((.*)$/.exec(line);
 		if (opening === null) return;
-		const rest = opening[2]!;
+		const rest = opening[2];
 		if (!(TITLE.test(rest) || (rest.trim() === "" && TITLE.test(lines[index + 1] ?? "")))) return;
-		const indent = opening[1]!;
+		const indent = opening[1];
 		if (/\}\);?\s*$/.test(line) && !line.trimEnd().endsWith("{")) {
 			spans.push({ line: index + 1, end: index + 1 });
 			return;
@@ -95,7 +95,7 @@ interface Source {
 function statementEnd(lines: string[], at: number): number {
 	let end = at;
 	for (let index = at + 1; index < lines.length; index++) {
-		const line = lines[index]!;
+		const line = lines[index];
 		if (line === "") continue;
 		if (!/^[\s)}\]]/.test(line)) break;
 		end = index;
@@ -213,7 +213,7 @@ export function changedTests(hunks: Hunk[], files: SuiteFile[]) {
 
 	const place = (test: string) => {
 		const [path, line] = test.split(":");
-		return { path: path!, line: Number(line ?? 0) };
+		return { path, line: Number(line ?? 0) };
 	};
 	const sorted = [...tests].sort((a, b) => {
 		const [x, y] = [place(a), place(b)];

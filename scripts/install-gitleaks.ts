@@ -64,7 +64,7 @@ async function main(args: string[]): Promise<number> {
 		return 2;
 	}
 	try {
-		await install(resolve(args[0]!), args[1]);
+		await install(resolve(args[0]), args[1]);
 		return 0;
 	} catch (error) {
 		console.error(`${COMMAND}: ${failureText(error)}`);

@@ -344,7 +344,7 @@ async function mediaPublicAddress(
 		const result = await cmsRequest(actor, `/_emdash/api/media?${query.toString()}`);
 		expect(result.ok, "the native media listing must be readable").toBe(true);
 		const data = (result.body as { data?: { items?: unknown[]; nextCursor?: unknown } }).data;
-		const items = Array.isArray(data?.items) ? data!.items : [];
+		const items = Array.isArray(data?.items) ? data.items : [];
 		for (const raw of items) {
 			const item = raw as { id?: unknown; url?: unknown };
 			if (item.id === mediaId) {
@@ -473,11 +473,7 @@ async function fsPromisesOf(): Promise<{
 	unlink: (p: string) => Promise<void>;
 }> {
 	const specifier = "node:fs/promises";
-	return (await import(specifier)) as unknown as {
-		appendFile: (p: string, data: string, encoding: "utf8") => Promise<void>;
-		readFile: (p: string, encoding: "utf8") => Promise<string>;
-		unlink: (p: string) => Promise<void>;
-	};
+	return await import(specifier);
 }
 
 function manifestPathOf(): string | undefined {
@@ -2409,9 +2405,7 @@ test("reference identity, opt-in hydration and multi-page traversal", async () =
 		).toBeUndefined();
 		const pageOneSet = new Set(entriesOf(collectionPageOne).map((entry: RouteEntry) => entry.id));
 		for (const entry of entriesOf(collectionPageTwo)) {
-			expect(pageOneSet.has(entry.id as string), "keyset pagination pages must be disjoint").toBe(
-				false,
-			);
+			expect(pageOneSet.has(entry.id), "keyset pagination pages must be disjoint").toBe(false);
 		}
 	}
 });
@@ -2457,7 +2451,7 @@ test("missing files: a published Document whose media asset was removed reads as
 		"the owned asset must appear in the native media listing bound to its exact identity, carrying its supported public address — a selection id alone does not establish the boundary",
 	).toBe(true);
 	const addressCandidate = address as string;
-	const assetUrl = new URL(addressCandidate as string, PERSISTENT_DEVELOPMENT_ORIGIN);
+	const assetUrl = new URL(addressCandidate, PERSISTENT_DEVELOPMENT_ORIGIN);
 	expect(
 		assetUrl.origin,
 		"the asset address must resolve onto the one authorized development origin",

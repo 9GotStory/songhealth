@@ -30,7 +30,7 @@ function rowDifference(before: Image, after: Image, y: number): number {
 	const length = before.width * before.channels;
 	let largest = 0;
 	for (let at = y * length; at < (y + 1) * length; at++)
-		largest = Math.max(largest, Math.abs(before.pixels[at]! - after.pixels[at]!));
+		largest = Math.max(largest, Math.abs(before.pixels[at] - after.pixels[at]));
 	return largest;
 }
 
@@ -67,9 +67,7 @@ export function comparePixels(before: Image, after: Image): Comparison {
 			const start = (y * width + x) * channels;
 			let differs = false;
 			for (let channel = 0; channel < channels; channel++) {
-				const difference = Math.abs(
-					before.pixels[start + channel]! - after.pixels[start + channel]!,
-				);
+				const difference = Math.abs(before.pixels[start + channel] - after.pixels[start + channel]);
 				if (difference === 0) continue;
 				differs = true;
 				largest = Math.max(largest, difference);
@@ -108,7 +106,7 @@ function described(result: Comparison): string {
 			const { bands } = result;
 			const rows =
 				bands.length > MOST_BANDS
-					? `${span(bands[0]![0], bands.at(-1)![1])} in ${bands.length} bands, up to ` +
+					? `${span(bands[0][0], bands.at(-1)![1])} in ${bands.length} bands, up to ` +
 						levels(Math.max(...bands.map(([, , largest]) => largest)))
 					: bands
 							.map(([first, last, largest]) => `${span(first, last)} (${levels(largest)})`)
@@ -141,7 +139,7 @@ type Width = { width: string; result: Comparison };
 /** A capture's case and width: its name without and with its "-<width>". */
 function caseOf(name: string): [string, string] {
 	const match = /^(.+)-(\d+)$/.exec(name);
-	return match === null ? [name, ""] : [match[1]!, match[2]!];
+	return match === null ? [name, ""] : [match[1], match[2]];
 }
 
 /** The pairs by case; cases by name, widths widest first. */
@@ -242,13 +240,13 @@ export function unfilter(
 	const stride = width * bytesPerPixel;
 	const out = new Uint8Array(stride * height);
 	for (let y = 0; y < height; y++) {
-		const type = data[y * (stride + 1)]!;
+		const type = data[y * (stride + 1)];
 		const row = data.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
 		const at = y * stride;
 		for (let x = 0; x < stride; x++) {
-			const left = x >= bytesPerPixel ? out[at + x - bytesPerPixel]! : 0;
-			const up = y > 0 ? out[at - stride + x]! : 0;
-			const upLeft = y > 0 && x >= bytesPerPixel ? out[at - stride + x - bytesPerPixel]! : 0;
+			const left = x >= bytesPerPixel ? out[at + x - bytesPerPixel] : 0;
+			const up = y > 0 ? out[at - stride + x] : 0;
+			const upLeft = y > 0 && x >= bytesPerPixel ? out[at - stride + x - bytesPerPixel] : 0;
 			let predictor = 0;
 			if (type === 1) predictor = left;
 			else if (type === 2) predictor = up;
@@ -260,7 +258,7 @@ export function unfilter(
 				const toUpLeft = Math.abs(estimate - upLeft);
 				predictor = toLeft <= toUp && toLeft <= toUpLeft ? left : toUp <= toUpLeft ? up : upLeft;
 			}
-			out[at + x] = (row[x]! + predictor) & 0xff;
+			out[at + x] = (row[x] + predictor) & 0xff;
 		}
 	}
 	return out;

@@ -859,8 +859,8 @@ test.describe("the page on the field", () => {
 					height: Math.round(link.getBoundingClientRect().height),
 					edge: [style.borderTopWidth, style.borderTopColor],
 					radius: style.borderTopLeftRadius,
-					number: [number!.backgroundColor, number!.color, number!.fontWeight],
-					count: count!.color,
+					number: [number.backgroundColor, number.color, number.fontWeight],
+					count: count.color,
 				};
 			});
 			const title = links.nth(0).getByText(LONGEST_REQUIREMENT, { exact: true });

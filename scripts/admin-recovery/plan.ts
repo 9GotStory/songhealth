@@ -16,12 +16,12 @@ export function parseCommand(
 	argv: readonly string[],
 ): { email: string; file: string } | { error: string } {
 	const [email, file] = argv;
-	if (argv.length !== 2 || !EMAIL.test(email!) || !file || file.endsWith("/")) {
+	if (argv.length !== 2 || !EMAIL.test(email) || !file || file.endsWith("/")) {
 		return {
 			error: `${USAGE}\n  <email>  the locked-out Administrator's email\n  <file>   a new file the link is written to, owner-only; it is never printed`,
 		};
 	}
-	return { email: email!.toLowerCase(), file };
+	return { email: email.toLowerCase(), file };
 }
 
 /** The Operator's approval: the word `yes`, typed, and nothing else. */
@@ -117,7 +117,7 @@ export function parseAccount(output: string): Account | null {
 	if (!match)
 		throw new OwnWords("the account's query did not print one row of id|role|disabled|passkeys");
 	return {
-		id: match[1]!,
+		id: match[1],
 		role: Number(match[2]),
 		disabled: match[3] === "1",
 		passkeys: Number(match[4]),

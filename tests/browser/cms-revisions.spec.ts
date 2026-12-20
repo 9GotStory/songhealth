@@ -1014,7 +1014,7 @@ async function reconcileHolderLease(
 			);
 		}
 	}
-	const deletion: NativeResult = release!;
+	const deletion: NativeResult = release;
 	if (deletion.ok) {
 		// Shape-strict resolution (corrective round 2, R2-F3): only an
 		// EXPLICIT `released: true` resolves directly. `released: false`, a

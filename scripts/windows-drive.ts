@@ -120,7 +120,7 @@ async function page(command: Extract<Command, { action: "page" }>): Promise<void
 				say(await tab.locator("body").ariaSnapshot());
 				break;
 			case "fill":
-				await tab.getByRole("textbox", { name: first!, exact: true }).fill(second!);
+				await tab.getByRole("textbox", { name: first, exact: true }).fill(second);
 				say(`filled ${first}`);
 				break;
 			case "click":
@@ -134,11 +134,11 @@ async function page(command: Extract<Command, { action: "page" }>): Promise<void
 				say(`clicked ${first} "${second}"`);
 				break;
 			case "shot":
-				await tab.screenshot({ path: first! });
+				await tab.screenshot({ path: first });
 				say(`saved ${first}`);
 				break;
 			case "eval":
-				say(JSON.stringify(await tab.evaluate(first!)));
+				say(JSON.stringify(await tab.evaluate(first)));
 				break;
 		}
 	} finally {

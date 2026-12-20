@@ -28,5 +28,5 @@ export function postedBy(command: string): string[] | undefined {
 	if (!posts && !SENDS.test(commands)) return undefined;
 	const options = posts ? "--body-file|--notes-file|-F" : "--input";
 	const named = new RegExp(`(?:\\s(?:${options})(?:=|\\s+)|=@|\\$\\(cat\\s+)${VALUE}`, "g");
-	return [...commands.matchAll(named)].map(([, name]) => name!.replace(/^(["'])(.*)\1$/, "$2"));
+	return [...commands.matchAll(named)].map(([, name]) => name.replace(/^(["'])(.*)\1$/, "$2"));
 }

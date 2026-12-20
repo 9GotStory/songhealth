@@ -1086,7 +1086,7 @@ test.describe("a Document's page on the field", () => {
 		// breaks, and no date in the header.
 		await page.goto(pathOf(full));
 		await page.setViewportSize(DESKTOP_VIEWPORT);
-		const summary = parts.header.getByText(FIELD_SUMMARY.split("\n")[0]!);
+		const summary = parts.header.getByText(FIELD_SUMMARY.split("\n")[0]);
 		const rowOf = async (pill: Locator) =>
 			(await pill.count()) === 1 ? (await pill.locator("xpath=..").innerText()).trim() : "no pill";
 		seen.current = onField && {

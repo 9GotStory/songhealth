@@ -380,8 +380,8 @@ function send(command: string | undefined, subject: string, body: string): boole
 		say(`sent through ${command}: ${subject}`);
 		return true;
 	}
-	const ended =
-		(sent.error as NodeJS.ErrnoException | undefined)?.code ?? sent.signal ?? sent.status;
+	const error: NodeJS.ErrnoException | undefined = sent.error;
+	const ended = error?.code ?? sent.signal ?? sent.status;
 	say(`the alert command refused (${ended}): tried again at the next check: ${subject}`);
 	return false;
 }

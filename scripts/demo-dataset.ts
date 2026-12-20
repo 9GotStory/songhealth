@@ -496,7 +496,7 @@ async function actor(): Promise<helpers.CmsActor> {
 
 async function main(args: string[]): Promise<number> {
 	const command =
-		args.length === 1 && Object.hasOwn(COMMANDS, args[0]!) ? COMMANDS[args[0]!] : undefined;
+		args.length === 1 && Object.hasOwn(COMMANDS, args[0]) ? COMMANDS[args[0]] : undefined;
 	if (command === undefined) {
 		console.error(USAGE);
 		return 2;

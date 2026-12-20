@@ -103,7 +103,7 @@ function lineOf({ children = [], markDefs = [] }: Block): Line {
 	children.forEach(({ text, marks }, at) => {
 		const href = hrefOf(marks);
 		if (href === undefined) return;
-		if (at > 0 && hrefOf(children[at - 1]!.marks) === href) links.at(-1)!.text += text;
+		if (at > 0 && hrefOf(children[at - 1].marks) === href) links.at(-1)!.text += text;
 		else links.push({ href, text });
 	});
 	const inARun = new Set(children.flatMap(({ marks = [] }) => marks));
@@ -147,7 +147,7 @@ function identityOf(post: LegacyItem) {
 		throw new Error(`${post.slug} does not have one fiscal year tag and one MOIT tag`);
 	}
 	const year = Number(years[0]);
-	const number = Number(numbers[0]!.slice("moit-".length));
+	const number = Number(numbers[0].slice("moit-".length));
 	const slug = `moit-${number}-${year}`;
 	const round = ROUNDS.get(year);
 	if (round === undefined) throw new Error(`${slug} is of fiscal year ${year}, which has no Round`);

@@ -177,7 +177,7 @@ describe("the Frequently Used Services", () => {
 
 		const shown = await frequentServices(
 			[
-				item("บริการ 1", services[0]!),
+				item("บริการ 1", services[0]),
 				item("ข่าว", "/news/n"),
 				item("บริการที่ยังไม่เผยแพร่", "/services/draft"),
 				item("ลิงก์ภายนอก", "https://other.example/services/s9"),

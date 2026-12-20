@@ -200,7 +200,7 @@ describe("a MOIT's lines", () => {
 				`<h5>1. แผน</h5><p>6 เดือน</p><ul><li><a href="${fileHref(41)}">แผน</a></li></ul>`,
 			),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			requirementBlock("1", "แผน"),
 			{ ...fileBlock("แผน", 41), note: "6 เดือน" },
 		]);
@@ -211,7 +211,7 @@ describe("a MOIT's lines", () => {
 		const { entries, report } = await importOf([
 			moitPost(6, 2568, "<h5>1. รายงาน</h5><p>ไตรมาสที่ 1</p><ul><li>หัวข้อย่อยในรายงาน</li></ul>"),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, [
 			{ slug: "moit-6-2568", note: "text not carried: หัวข้อย่อยในรายงาน" },
 			{ slug: "moit-6-2568", note: "text not carried: ไตรมาสที่ 1" },
@@ -222,13 +222,13 @@ describe("a MOIT's lines", () => {
 		const { entries, report } = await importOf([
 			moitPost(7, 2568, '<h3 class="gb-headline"></h3><h5>1. รายงาน</h5>'),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
 	it("reports a number with no wording rather than an empty Requirement", async () => {
 		const { entries, report } = await importOf([moitPost(8, 2568, "<p>1. </p><h5>2. รายงาน</h5>")]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("2", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("2", "รายงาน")]);
 		assert.deepEqual(report.notes, [{ slug: "moit-8-2568", note: "text not carried: 1." }]);
 	});
 });
@@ -293,7 +293,7 @@ describe("a heading over a MOIT's files (Product Owner, #180 comment 6723350426,
 		const { entries, report } = await importOf([
 			moitPost(2, 2568, '<p>6 เดือน</p><p>1.1 <a href="https://example.go.th/">เว็บไซต์</a></p>'),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			requirementBlock("1.1", "เว็บไซต์"),
 			linkBlock("เว็บไซต์", "https://example.go.th/", { current: false }),
 		]);
@@ -305,7 +305,7 @@ describe("a heading over a MOIT's files (Product Owner, #180 comment 6723350426,
 			evidenceFile(41),
 			moitPost(2, 2568, `<p>ไตรมาสที่ 1</p><p>2. )</p><p>2.1 ${link(41, "บันทึก")}</p>`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			requirementBlock("2.1", "บันทึก"),
 			noted("บันทึก", 41, "ไตรมาสที่ 1"),
 		]);
@@ -317,7 +317,7 @@ describe("a heading over a MOIT's files (Product Owner, #180 comment 6723350426,
 			evidenceFile(41),
 			moitPost(2, 2568, `<p>ไตรมาสที่ 1</p><p>-</p><p>1.1 ${link(41, "บันทึก")}</p>`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			requirementBlock("1.1", "บันทึก"),
 			noted("บันทึก", 41, "ไตรมาสที่ 1"),
 		]);
@@ -333,7 +333,7 @@ describe("a heading over a MOIT's files (Product Owner, #180 comment 6723350426,
 				`<p>ไม่มีไฟล์ใต้หัวข้อนี้</p><h4>1. รายงาน</h4><p>หัวข้อถัดไป</p><p>หัวข้อสุดท้าย</p><p>1.1 ${link(41, "บันทึก")}</p><p>หัวข้อท้ายโพสต์</p>`,
 			),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			requirementBlock("1", "รายงาน"),
 			requirementBlock("1.1", "บันทึก"),
 			noted("บันทึก", 41, "หัวข้อสุดท้าย"),
@@ -353,7 +353,7 @@ describe("a heading over a MOIT's files (Product Owner, #180 comment 6723350426,
 			evidenceFile(41),
 			moitPost(3, 2568, `<ul><li>หัวข้อย่อยในรายงาน</li></ul><p>1.1 ${link(41, "บันทึก")}</p>`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			requirementBlock("1.1", "บันทึก"),
 			fileBlock("บันทึก", 41),
 		]);
@@ -372,7 +372,7 @@ describe("a heading over a MOIT's files (Product Owner, #180 comment 6723350426,
 				`<p>1. </p><p>1.1 ${link(41, "บันทึก")}</p><p>${link(42, "ฟอร์ม")}</p><p>1.2 ${link(41, "ซ้ำ")}</p>`,
 			),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			requirementBlock("1.1", "บันทึก"),
 			fileBlock("บันทึก", 41),
 			fileBlock("ฟอร์ม", 42),
@@ -390,7 +390,7 @@ describe("the end of a post", () => {
 
 	it("leaves out the office's card, its picture included, without a word", async () => {
 		const { entries, report } = await importOf([moitPost(9, 2568, `<h5>1. รายงาน</h5>${FOOTER}`)]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -398,7 +398,7 @@ describe("the end of a post", () => {
 		const { entries, report } = await importOf([
 			moitPost(9, 2568, `<h5>1. รายงาน</h5>${CARD_TEXT}`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -406,7 +406,7 @@ describe("the end of a post", () => {
 		const { entries, report } = await importOf([
 			moitPost(9, 2568, `${FOOTER}<h5>2. ข้อหลังการ์ด</h5><p>บรรทัดหลังการ์ด</p>`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("2", "ข้อหลังการ์ด")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("2", "ข้อหลังการ์ด")]);
 		assert.deepEqual(report.notes, [
 			{ slug: "moit-9-2568", note: "text not carried: บรรทัดหลังการ์ด" },
 		]);
@@ -416,7 +416,7 @@ describe("the end of a post", () => {
 		const { entries, report } = await importOf([
 			moitPost(9, 2568, "<h5>สำนักงานสาธารณสุขอำเภอสอง</h5><h5>1. รายงาน</h5>"),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -426,7 +426,7 @@ describe("the end of a post", () => {
 		const { entries, report } = await importOf([
 			moitPost(12, 2568, `${picture}<h5>1. รายงาน</h5>${FOOTER}`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, [
 			{
 				slug: "moit-12-2568",
@@ -441,7 +441,7 @@ describe("a block no Evidence holds", () => {
 		const { entries, report } = await importOf([
 			moitPost(10, 2568, "<h5>1. รายงาน</h5><pre>ข้อความ</pre>"),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, [{ slug: "moit-10-2568", note: "not carried: a code block" }]);
 	});
 });
@@ -532,7 +532,7 @@ describe("a MOIT's links", () => {
 		const button =
 			'<div class="gb-container"><a class="gb-button" href="https://www.facebook.com/profile" target="_blank" rel="noopener"><span class="gb-icon"><svg viewBox="0 0 512 512"><path d="M0 0"></path></svg></span></a></div>';
 		const { entries, report } = await importOf([moitPost(1, 2567, `<h5>1. รายงาน</h5>${button}`)]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -540,7 +540,7 @@ describe("a MOIT's links", () => {
 		const { entries, report } = await importOf([
 			moitPost(1, 2567, '<h5>1. รายงาน</h5><p><a href="https://www.facebook.com/profile"></a></p>'),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -558,7 +558,7 @@ describe("a MOIT's links", () => {
 		const { entries, report } = await importOf([
 			moitPost(1, 2567, '<p>1.1 เพจสำนักงาน <a href="https://www.facebook.com/profile"></a></p>'),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1.1", "เพจสำนักงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1.1", "เพจสำนักงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -567,7 +567,7 @@ describe("a MOIT's links", () => {
 			evidenceFile(31),
 			moitPost(1, 2567, `<p>1.1 <a href="${fileHref(31)}"></a></p>`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, []);
+		assert.deepEqual(entries[0].data.evidence, []);
 		assert.deepEqual(files, []);
 		assert.deepEqual(report.notes, [
 			{ slug: "moit-1-2567", note: `a link with no words and no wording to take: ${fileHref(31)}` },
@@ -578,7 +578,7 @@ describe("a MOIT's links", () => {
 		const { entries, report } = await importOf([
 			moitPost(1, 2567, '<p>เพจสำนักงาน <a href="https://www.facebook.com/profile"></a></p>'),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, []);
+		assert.deepEqual(entries[0].data.evidence, []);
 		assert.deepEqual(report.notes, [
 			{ slug: "moit-1-2567", note: "text not carried: เพจสำนักงาน" },
 		]);
@@ -605,7 +605,7 @@ describe("a MOIT's links", () => {
 
 	it("reports a numbered line of nothing but punctuation, with no link", async () => {
 		const { entries, report } = await importOf([moitPost(1, 2567, "<p>1.1 )</p>")]);
-		assert.deepEqual(entries[0]!.data.evidence, []);
+		assert.deepEqual(entries[0].data.evidence, []);
 		assert.deepEqual(report.notes, [{ slug: "moit-1-2567", note: "text not carried: 1.1 )" }]);
 	});
 
@@ -624,7 +624,7 @@ describe("a MOIT's links", () => {
 				'<h5>1. รายงาน</h5><p><a href="https://songhealth.moph.go.th/tag/2567/">2567</a></p>',
 			),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [requirementBlock("1", "รายงาน")]);
+		assert.deepEqual(entries[0].data.evidence, [requirementBlock("1", "รายงาน")]);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -721,7 +721,7 @@ describe("a MOIT's fixes at import", () => {
 			evidenceFile(52),
 			moitPost(2, 2568, `<ul><li><a href="${fileHref(52)}">)</a></li></ul>`),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, []);
+		assert.deepEqual(entries[0].data.evidence, []);
 		assert.deepEqual(report.notes, [
 			{ slug: "moit-2-2568", note: `a link with no words and no wording to take: ${fileHref(52)}` },
 		]);
@@ -757,7 +757,7 @@ describe("a MOIT's fixes at import", () => {
 			carried(4500),
 			moitPost(2, 2569, content),
 		]);
-		assert.deepEqual(entries[0]!.data.evidence, [
+		assert.deepEqual(entries[0].data.evidence, [
 			fileBlock("รอบ 12 เดือน", 4416),
 			fileBlock("แผนและผล", 4419),
 			fileBlock("รอบ 6 เดือน", 4500),
@@ -777,7 +777,7 @@ describe("a MOIT's fixes at import", () => {
 describe("ANOM-001, the file the uploads copy lacks", () => {
 	it("becomes a link block to the document's official source, using no attachment", async () => {
 		const planned = await importOf([ANOM, ANOM_POST], { uploads: [] });
-		assert.deepEqual(planned.entries[0]!.data.evidence, [
+		assert.deepEqual(planned.entries[0].data.evidence, [
 			requirementBlock("7", "ยุทธศาสตร์"),
 			linkBlock("ยุทธศาสตร์", ANOM_001_SOURCE, { current: false }),
 		]);
@@ -793,7 +793,7 @@ describe("ANOM-001, the file the uploads copy lacks", () => {
 
 	it("becomes a file block from the office's file, when that lies beside the export", async () => {
 		const planned = await importOf([ANOM, ANOM_POST], { uploads: [], hasOfficeFile: true });
-		assert.deepEqual(planned.entries[0]!.data.evidence, [
+		assert.deepEqual(planned.entries[0].data.evidence, [
 			requirementBlock("7", "ยุทธศาสตร์"),
 			fileBlock("ยุทธศาสตร์", 1479),
 		]);
@@ -827,7 +827,7 @@ describe("ANOM-001, the file the uploads copy lacks", () => {
 			[evidenceFile(61), moitPost(1, 2569, `<p>1.1 <a href="${fileHref(61)}">บันทึก</a></p>`)],
 			{ uploads: [] },
 		);
-		assert.deepEqual(planned.entries[0]!.data.evidence, [requirementBlock("1.1", "บันทึก")]);
+		assert.deepEqual(planned.entries[0].data.evidence, [requirementBlock("1.1", "บันทึก")]);
 		assert.deepEqual(planned.report.missing, [
 			{ attachment: 61, path: "wp-content/uploads/2026/03/file-61.pdf", usedBy: ["moit-1-2569"] },
 		]);
@@ -887,7 +887,7 @@ describe("a MOIT's slug, title and tags", () => {
 				slug: "moit-16-%e0%b8%ab%e0%b8%99%e0%b9%88%e0%b8%a7%e0%b8%a2",
 			}),
 		]);
-		assert.equal(entries[0]!.slug, "moit-16-2569");
+		assert.equal(entries[0].slug, "moit-16-2569");
 		assert.deepEqual(redirects.slice(0, 1), [
 			{
 				source: "/moit-16-%E0%B8%AB%E0%B8%99%E0%B9%88%E0%B8%A7%E0%B8%A2/",
@@ -905,7 +905,7 @@ describe("a MOIT's slug, title and tags", () => {
 
 	it("keeps a title that has no MOIT n to take off, and one that is nothing else", async () => {
 		const titled = async (title: string) =>
-			(await importOf([moitPost(1, 2569, "<h5>1. รายงาน</h5>", { title })])).entries[0]!.data.title;
+			(await importOf([moitPost(1, 2569, "<h5>1. รายงาน</h5>", { title })])).entries[0].data.title;
 		assert.equal(await titled("หน่วยงานมีการเผยแพร่"), "หน่วยงานมีการเผยแพร่");
 		assert.equal(await titled("MOIT 1"), "MOIT 1");
 	});
@@ -954,7 +954,7 @@ describe("a MOIT's slug, title and tags", () => {
 
 	it("leaves updated_on out when the export gives no last modification", async () => {
 		const { entries } = await importOf([moitPost(1, 2569, "<h5>1. รายงาน</h5>", { modified: "" })]);
-		assert.deepEqual(Object.keys(entries[0]!.data), ["title", "fiscal_year", "number", "evidence"]);
+		assert.deepEqual(Object.keys(entries[0].data), ["title", "fiscal_year", "number", "evidence"]);
 	});
 
 	it("counts the MOITs in the report, under the posts' legacy type", async () => {
@@ -1252,7 +1252,7 @@ describe("the import command's ITA posts", () => {
 	it("links the official source while the office's file is not beside the export", async () => {
 		const planned = await dryRun(async () => {});
 		assert.deepEqual(planned.files, []);
-		assert.deepEqual(planned.entries[0]!.data.evidence, [
+		assert.deepEqual(planned.entries[0].data.evidence, [
 			requirementBlock("7", "ยุทธศาสตร์"),
 			linkBlock("ยุทธศาสตร์", ANOM_001_SOURCE, { current: false }),
 		]);
@@ -1271,7 +1271,7 @@ describe("the import command's ITA posts", () => {
 			]),
 			[[1479, "anom-001.pdf", "7-long-name.pdf", "ITA 2567"]],
 		);
-		assert.deepEqual(planned.entries[0]!.data.evidence, [
+		assert.deepEqual(planned.entries[0].data.evidence, [
 			requirementBlock("7", "ยุทธศาสตร์"),
 			fileBlock("ยุทธศาสตร์", 1479),
 		]);

@@ -308,7 +308,7 @@ describe("the email", () => {
 		const raw = await nodemailer.createTransport({ streamTransport: true, buffer: true }).sendMail({
 			from: "website@example.invalid",
 			to: "complaints@example.invalid",
-			subject: message.subject as string,
+			subject: message.subject,
 			text: message.text as string,
 		});
 		const headers = raw.message.toString("utf8").split("\r\n\r\n")[0] ?? "";
@@ -580,7 +580,7 @@ describe("the hourly cap", () => {
 		for (const value of [undefined, "3", " 3 ", "0", "-1", "2.5", "abc", "", "3abc"]) {
 			const cap = feedbackCap({ FEEDBACK_HOURLY_CAP: value });
 			const states = await sendMany(cap, 21);
-			seen[String(value)] = [`${states.lastIndexOf("sent") + 1} sent`, states[states.length - 1]!];
+			seen[String(value)] = [`${states.lastIndexOf("sent") + 1} sent`, states[states.length - 1]];
 		}
 		const twenty = ["20 sent", "failed"];
 		assert.deepEqual(seen, {

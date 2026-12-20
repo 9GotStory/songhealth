@@ -458,7 +458,7 @@ export class DeploymentBox extends Sandbox {
 				gitIn(repo, home, "commit", "-qm", "x");
 				return gitIn(repo, home, "rev-parse", "HEAD");
 			});
-			gitIn(repo, home, "checkout", "-q", "--detach", commits[0]!);
+			gitIn(repo, home, "checkout", "-q", "--detach", commits[0]);
 			this.write(APP_UNIT, `Image=${OLD}\n`);
 			if (units) for (const unit of [DB_UNIT, WATCH_UNIT]) this.write(unit, `# ${OLD}\n`);
 			const archive = Buffer.from("archive");

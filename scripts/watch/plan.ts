@@ -481,10 +481,10 @@ export function offsiteFinding(facts: {
 			text: "the backup's status file cannot be read as the contract's three keys",
 		};
 	}
-	const newest = status!.newestSet as string | null;
+	const newest = status.newestSet as string | null;
 	// The run's time as the watch writes times: no text of the host's file reaches a message.
 	const ranAt = new Date(time).toISOString();
-	if (status!.result === "failed") {
+	if (status.result === "failed") {
 		return {
 			check,
 			state: "failing",

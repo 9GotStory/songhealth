@@ -504,7 +504,7 @@ test("with fewer than five News the large card and the others fill every row: on
 		"the visual's tile",
 	);
 	await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
-	await expect(page).toHaveURL(`/news/${published[0]!.slug}`);
+	await expect(page).toHaveURL(`/news/${published[0].slug}`);
 });
 
 test("the page's H1 is the site title from the site settings, and the hero shows neither it nor the tagline", async ({
@@ -904,26 +904,26 @@ test("from 1,024 px the large News card stands at the left beside the other four
 		const [large, ...small] = await boxes();
 		const at = `at ${width} px`;
 		expect(await itemsPerRow(cards), `the rows ${at}`).toEqual([3, 2]);
-		expect(large!.right, `the large card is at the left ${at}`).toBeLessThan(small[0]!.left);
-		expect(large!.top, `the large card starts with the first row ${at}`).toBeCloseTo(
-			small[0]!.top,
+		expect(large.right, `the large card is at the left ${at}`).toBeLessThan(small[0].left);
+		expect(large.top, `the large card starts with the first row ${at}`).toBeCloseTo(
+			small[0].top,
 			0,
 		);
-		expect(large!.bottom, `the large card ends with the second row ${at}`).toBeCloseTo(
-			small[2]!.bottom,
+		expect(large.bottom, `the large card ends with the second row ${at}`).toBeCloseTo(
+			small[2].bottom,
 			0,
 		);
-		expect(small[2]!.left, `the second row starts under the first ${at}`).toBeCloseTo(
-			small[0]!.left,
+		expect(small[2].left, `the second row starts under the first ${at}`).toBeCloseTo(
+			small[0].left,
 			0,
 		);
-		expect(small[3]!.right, `the second row ends under the first ${at}`).toBeCloseTo(
-			small[1]!.right,
+		expect(small[3].right, `the second row ends under the first ${at}`).toBeCloseTo(
+			small[1].right,
 			0,
 		);
 		expect(await titleOf(1), `a small card's title ${at}`).toEqual({ lines: 2, clamped: true });
 		expect(await titleOf(0), `the large card's title ${at}`).toEqual({ lines: 3, clamped: true });
-		expect(large!.bottom - large!.top, `the large card's height ${at}`).toBeGreaterThanOrEqual(520);
+		expect(large.bottom - large.top, `the large card's height ${at}`).toBeGreaterThanOrEqual(520);
 	}
 	for (const width of [1023, 768, 640]) {
 		await page.setViewportSize({ width, height: 900 });
@@ -1043,9 +1043,9 @@ test("four current Announcements show as rows from 640 px and three below, newes
 				top: part.getBoundingClientRect().top,
 			})),
 		);
-		expect(day!.text, `row ${index}'s day`).toBe(String(5 - index));
-		expect(day!.size, `row ${index}'s day is the larger`).toBeGreaterThan(monthAndYear!.size);
-		expect(day!.top, `row ${index}'s day is above the month`).toBeLessThan(monthAndYear!.top);
+		expect(day.text, `row ${index}'s day`).toBe(String(5 - index));
+		expect(day.size, `row ${index}'s day is the larger`).toBeGreaterThan(monthAndYear.size);
+		expect(day.top, `row ${index}'s day is above the month`).toBeLessThan(monthAndYear.top);
 	}
 	// Each states its status and dates as the Announcements list does, after a dot, so the status
 	// is not told by colour alone; one without dates states none.
@@ -1159,7 +1159,7 @@ test("an Announcement's row shows its category as a badge: procurement in blue o
 		}
 		// The category stays outside the link's name.
 		await expect(rows.nth(index).getByRole("link")).toHaveAccessibleName(
-			[procurement, recruitment, added][index]!.title,
+			[procurement, recruitment, added][index].title,
 		);
 	}
 	for (const width of [1440, 1024, 768, 375, 320]) {
@@ -1756,7 +1756,7 @@ test("the Activities show the latest five by Activity date at every width, each 
 			}),
 		);
 	}
-	const sixth = others[4]!;
+	const sixth = others[4];
 	// Published last, without an Activity date: placed by its publication, today, behind 2032.
 	const undated = await create("activities", "undated");
 	const draft = await create("activities", "draft", { data: { activity_at: heldAt(7) } });
@@ -1824,11 +1824,11 @@ test("the Activities show the latest five by Activity date at every width, each 
 			).toBeLessThan(largeBox.x);
 		}
 		expect(largeBox.height, `the large tile is two rows high at ${width} px`).toBeGreaterThan(
-			2 * smallBoxes[0]!.height,
+			2 * smallBoxes[0].height,
 		);
 		// The grid reaches both sides of the list, and the large tile is as high as it.
 		const listBox = await boxOf(list, "the list of tiles");
-		expect(smallBoxes[0]!.x, `the first small tile at the left at ${width} px`).toBeCloseTo(
+		expect(smallBoxes[0].x, `the first small tile at the left at ${width} px`).toBeCloseTo(
 			listBox.x,
 			0,
 		);
@@ -1938,7 +1938,7 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 		await expect(contact.getByRole("heading", { level: 2 })).toHaveText(HOMEPAGE_HEADINGS.contact);
 		await expect(contact.getByText("ติดต่อ", { exact: true })).toBeVisible();
 		const location = detailOf(page, "ที่ตั้ง");
-		await expect(location).toContainText(values.address.split("\n")[0]!);
+		await expect(location).toContainText(values.address.split("\n")[0]);
 		await expect(location).toContainText("อำเภอสอง จังหวัดแพร่ 54120");
 		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)" });
 		await expect(map).toHaveAttribute(
@@ -2271,7 +2271,7 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 			}
 			expect(starts[0], "the chip enters as the page opens").toBe(0);
 			expect(
-				starts.every((start, index) => index === 0 || start > starts[index - 1]!),
+				starts.every((start, index) => index === 0 || start > starts[index - 1]),
 				`the chip, the headline, the search and the Featured card enter in turn: ${starts}`,
 			).toBe(true);
 			await expect
@@ -2286,7 +2286,7 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 			// The page is at its top: every section below the window waits there, the last one too.
 			const waiting: string[] = [];
 			for (const [index, title] of titles.entries()) {
-				const heading = order[index + 1]!;
+				const heading = order[index + 1];
 				if ((await boxOf(title, heading)).y <= DESKTOP_VIEWPORT.height + 40) continue;
 				expect(await shownOpacity(title), `${heading}, below the window, waits`).toBe(0);
 				for (const item of await homepageSection(page, heading).getByRole("listitem").all()) {
@@ -2302,7 +2302,7 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 						message: `${order[index + 1]}, in the window, shows`,
 					})
 					.toBe(1);
-				for (const item of await homepageSection(page, order[index + 1]!)
+				for (const item of await homepageSection(page, order[index + 1])
 					.getByRole("listitem")
 					.all()) {
 					await item.scrollIntoViewIfNeeded();

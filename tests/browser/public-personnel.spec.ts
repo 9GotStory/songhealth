@@ -498,17 +498,16 @@ async function leadersLayout(page: Page) {
 	const tops = [...new Set(others.map(({ y }) => Math.round(y)))];
 	const firstRow = others.filter(({ y }) => Math.round(y) === tops[0]);
 	return {
-		featuredAcross:
-			Math.abs(featured!.x - list.x) < 1 && Math.abs(featured!.width - list.width) < 1,
+		featuredAcross: Math.abs(featured.x - list.x) < 1 && Math.abs(featured.width - list.width) < 1,
 		rows: await itemsPerRow(cards),
-		underFeatured: others.length > 0 ? Math.round(others[0]!.y - featured!.bottom) : "none",
+		underFeatured: others.length > 0 ? Math.round(others[0].y - featured.bottom) : "none",
 		across:
 			firstRow.length > 1
-				? Math.round(firstRow[1]!.x - (firstRow[0]!.x + firstRow[0]!.width))
+				? Math.round(firstRow[1].x - (firstRow[0].x + firstRow[0].width))
 				: "none",
 		down:
 			tops.length > 1
-				? Math.round(tops[1]! - Math.max(...firstRow.map(({ bottom }) => bottom)))
+				? Math.round(tops[1] - Math.max(...firstRow.map(({ bottom }) => bottom)))
 				: "none",
 		// The list ends where its last card does, with no room of its own below.
 		roomBelow: Math.round(list.y + list.height - Math.max(...boxes.map(({ bottom }) => bottom))),
@@ -880,14 +879,14 @@ async function panelsLayout(page: Page, units: string[]) {
 				text.trim(),
 			),
 			rows: await itemsPerRow(people),
-			underRule: Math.round(boxes[0]!.y - (head.y + head.height)),
+			underRule: Math.round(boxes[0].y - (head.y + head.height)),
 			across:
 				firstRow.length > 1
-					? Math.round(firstRow[1]!.x - (firstRow[0]!.x + firstRow[0]!.width))
+					? Math.round(firstRow[1].x - (firstRow[0].x + firstRow[0].width))
 					: "none",
 			down:
 				tops.length > 1
-					? Math.round(tops[1]! - Math.max(...firstRow.map(({ bottom }) => bottom)))
+					? Math.round(tops[1] - Math.max(...firstRow.map(({ bottom }) => bottom)))
 					: "none",
 		};
 	}
@@ -933,14 +932,14 @@ test("/about/personnel shows a panel per unit, the units without Leadership in T
 			apart: [24, 24],
 			panels: Object.fromEntries(
 				units.map((unit, index) => {
-					const rows = rowsOf(counts[index]!, width);
+					const rows = rowsOf(counts[index], width);
 					return [
 						unit,
 						{
-							names: people[index]!.map(({ title }) => title),
+							names: people[index].map(({ title }) => title),
 							rows,
 							underRule: 20,
-							across: rows[0]! > 1 ? 24 : "none",
+							across: rows[0] > 1 ? 24 : "none",
 							down: rows.length > 1 ? 20 : "none",
 						},
 					];

@@ -894,8 +894,8 @@ describe("the units", () => {
 		const [db, watch] = UNREADABLE;
 		assert.deepEqual(
 			installPlan([
-				{ path: db!.path, kind: "quadlet", source: "new", installed: { error: db!.error } },
-				{ path: watch!.path, kind: "systemd", source: "new", installed: { error: watch!.error } },
+				{ path: db.path, kind: "quadlet", source: "new", installed: { error: db.error } },
+				{ path: watch.path, kind: "systemd", source: "new", installed: { error: watch.error } },
 			]),
 			{ copy: [], notInstalled: [], unreadable: UNREADABLE },
 		);

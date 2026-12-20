@@ -118,7 +118,7 @@ function packed(what: "pack" | "idx" | "folder") {
 		);
 		const every = git(["cat-file", "--batch-all-objects", "--batch-check"])
 			.split("\n")
-			.map((line) => line.split(" ")[0]!);
+			.map((line) => line.split(" ")[0]);
 		const names = [[...mine], every.filter((object) => !mine.has(object))].map((objects) =>
 			git(
 				["pack-objects", "-q", `${box.path(pack)}/pack`],

@@ -128,8 +128,8 @@ for (const path of LIST_PAGES) {
 		const [first] = (await listedTitles(page)).filter((title) => title.startsWith(MARK));
 		expect(first, `${path} lists an entry titled "${MARK} …"`).toBeDefined();
 		// Exactly the title: a Document row's download names it too (#315).
-		await listedItem(page, first!).getByRole("link", { name: first, exact: true }).click();
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText(first!);
+		await listedItem(page, first).getByRole("link", { name: first, exact: true }).click();
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
 	});
 }
 
@@ -199,7 +199,7 @@ test("the Homepage's six Frequently Used Services each show an icon of their own
 test("/ita leads to the dataset's fiscal year, whose page lists its MOITs, each opening on its own page", async ({
 	page,
 }) => {
-	const year = String(DEMO_MOITS[0]!.data.fiscal_year);
+	const year = String(DEMO_MOITS[0].data.fiscal_year);
 	await page.goto("/ita");
 	await page.getByRole("main").getByRole("link", { name: year }).click();
 	await expect(page).toHaveURL(new RegExp(`/ita/${year}$`));

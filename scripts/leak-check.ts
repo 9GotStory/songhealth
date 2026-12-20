@@ -174,7 +174,7 @@ function check(args: string[]): boolean {
 }
 
 function main(args: string[]): number {
-	const option = args.length === 1 && ["--tree", "--staged"].includes(args[0]!);
+	const option = args.length === 1 && ["--tree", "--staged"].includes(args[0]);
 	if (args.length === 0 || (!option && args.some((arg) => arg.startsWith("-")))) {
 		console.error(USAGE);
 		return 2;

@@ -786,7 +786,7 @@ test("native editorial revisions record the same-identity maintenance (traceabil
 	// current assignment — the native traceability record of the edit. The
 	// CURRENT read stays one scalar value on one identity: no history array,
 	// no past-assignment entries.
-	const newest = listing.items[0]!;
+	const newest = listing.items[0];
 	expect(
 		newest.data !== null && typeof newest.data === "object"
 			? (newest.data as Record<string, unknown>).current_assignment

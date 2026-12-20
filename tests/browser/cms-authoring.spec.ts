@@ -865,14 +865,14 @@ test("valid control: representative optional supplied values save and read back"
 				// The repeater read-back preserves the supplied row count; the
 				// row itself may be enriched by the platform's normalization.
 				expect(
-					Array.isArray(data?.[slug]) && (data![slug] as unknown[]).length,
+					Array.isArray(data?.[slug]) && (data[slug] as unknown[]).length,
 					`${kind.collection}: the supplied gallery rows must read back`,
 				).toBeGreaterThan(0);
 			} else if (typeof value === "object" && value !== null && "id" in value) {
 				expect(
 					(data?.[slug] as { id?: unknown } | undefined)?.id,
 					`${kind.collection}: the ${slug} selection must read back the uploaded media id`,
-				).toBe((value as { id: unknown }).id);
+				).toBe(value.id);
 			} else if (
 				kind.exercisedOptionalFields.find((field) => field.slug === slug)?.type === "datetime"
 			) {
@@ -883,8 +883,8 @@ test("valid control: representative optional supplied values save and read back"
 				// schedule read-back below (T013 runtime observation).
 				expect(
 					typeof data?.[slug] === "string" &&
-						!Number.isNaN(new Date(data![slug] as string).getTime()) &&
-						new Date(data![slug] as string).getTime() === new Date(value as string).getTime(),
+						!Number.isNaN(new Date(data[slug]).getTime()) &&
+						new Date(data[slug]).getTime() === new Date(value as string).getTime(),
 					`${kind.collection}: the supplied ${slug} instant must read back (native UTC ISO normalization)`,
 				).toBe(true);
 			} else {

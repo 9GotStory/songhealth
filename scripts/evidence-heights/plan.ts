@@ -26,8 +26,8 @@ export function heightsTable(screenshots: readonly Screenshot[]): string[] {
 		const match = NAME.exec(file);
 		if (match === null) continue;
 		const [, state = "", page, width] = match;
-		const states = pages.get(page!) ?? new Map<string, Map<number, number>>();
-		pages.set(page!, states);
+		const states = pages.get(page) ?? new Map<string, Map<number, number>>();
+		pages.set(page, states);
 		const heights = states.get(state) ?? new Map<number, number>();
 		states.set(state, heights);
 		heights.set(Number(width), height);

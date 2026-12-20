@@ -404,7 +404,7 @@ describe("the site file the check reads", () => {
 });
 
 describe("each answer's verdict", () => {
-	const at = (expect: Check["expect"]): Check => ({ ...plan(OPTIONS)[0]!, expect });
+	const at = (expect: Check["expect"]): Check => ({ ...plan(OPTIONS)[0], expect });
 	const pass = (expect: Check["expect"], answer: Answer) => judge(at(expect), answer).pass;
 
 	it("a status: the status, its mark, and the site's certificate", () => {

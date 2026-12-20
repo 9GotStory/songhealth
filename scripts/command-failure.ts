@@ -200,7 +200,9 @@ function started(result: ToolResult): boolean {
 function ending(result: ToolResult): string {
 	if (result.status !== null) return `exited ${result.status}`;
 	if (result.signal !== null) return `was ended by ${result.signal}`;
-	return `could not run (${(result.error as NodeJS.ErrnoException | undefined)?.code ?? "error"})`;
+	// A spawn failure is a system error, which carries its code (ENOENT, EACCES).
+	const error: NodeJS.ErrnoException | undefined = result.error;
+	return `could not run (${error?.code ?? "error"})`;
 }
 
 /**

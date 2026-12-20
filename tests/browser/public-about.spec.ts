@@ -428,7 +428,7 @@ test.describe("an About Document page's rows", () => {
 			const [first, second] = rows.get(type)!;
 			await page.setViewportSize(DESKTOP_VIEWPORT);
 			await page.goto(path);
-			const row = listedItem(page, first!.title);
+			const row = listedItem(page, first.title);
 			const parts = documentRowParts(row);
 			const summary = row.getByText(LONG_SUMMARY.trim());
 			const facts = [title, thaiDate(DOCUMENT_AT), "ปีงบประมาณ 2569"];
@@ -454,17 +454,17 @@ test.describe("an About Document page's rows", () => {
 				tile: await lightRowTile(page, fileTileLines("PDF")),
 				tileShape: rowTileShapeAcrossAsSpecified(),
 				facts,
-				href: `/documents/${first!.slug}`,
+				href: `/documents/${first.slug}`,
 				download: {
-					name: `ดาวน์โหลด (PDF, 11.8 KB) ${first!.title}`,
-					href: `/_emdash/api/media/file/${first!.file.storageKey}`,
+					name: `ดาวน์โหลด (PDF, 11.8 KB) ${first.title}`,
+					href: `/_emdash/api/media/file/${first.file.storageKey}`,
 				},
 				links: 2,
 			};
 			for (const width of [1440, 640, 639, 320]) {
 				await page.setViewportSize({ width, height: 900 });
 				const upper = await boxOf(row, "the first row");
-				const lower = await boxOf(listedItem(page, second!.title), "the second row");
+				const lower = await boxOf(listedItem(page, second.title), "the second row");
 				seen[`${path} at ${width}`] = {
 					summary: (await summary.isVisible()) ? await shownLines(summary) : "hidden",
 					gap: Math.round(lower.y - (upper.y + upper.height)),
@@ -484,13 +484,13 @@ test.describe("an About Document page's rows", () => {
 		}) => {
 			const [superseded, expired, current] = rows.get(type)!;
 			await page.goto(path);
-			await expect(listedItem(page, current!.title)).not.toContainText(/ถูกแทนที่แล้ว|หมดอายุแล้ว/);
+			await expect(listedItem(page, current.title)).not.toContainText(/ถูกแทนที่แล้ว|หมดอายุแล้ว/);
 			await expectAttentionLabelsOnOwnLine(
 				page,
 				(
 					[
-						[superseded!, "ถูกแทนที่แล้ว"],
-						[expired!, "หมดอายุแล้ว"],
+						[superseded, "ถูกแทนที่แล้ว"],
+						[expired, "หมดอายุแล้ว"],
 					] as const
 				).map(([document, label]) => {
 					const row = listedItem(page, document.title);
@@ -504,9 +504,9 @@ test.describe("an About Document page's rows", () => {
 		}) => {
 			const [, , current] = rows.get(type)!;
 			await page.goto(path);
-			const row = listedItem(page, current!.title);
+			const row = listedItem(page, current.title);
 			const { tile, title, download } = documentRowParts(row);
-			await expect(row.getByRole("link", { name: current!.title, exact: true })).toBeVisible();
+			await expect(row.getByRole("link", { name: current.title, exact: true })).toBeVisible();
 			await expectSecondLinkPlaces(page, { row, tile, title, link: download }, "download");
 		});
 	}
@@ -833,7 +833,7 @@ test.describe("/about on the field", () => {
 		const header = await readHeaderOnField(page, { pills: [] });
 		seen.header = header.seen;
 		expected.header = header.expected;
-		const lead = parts.field.getByText(summary.split("\n")[0]!);
+		const lead = parts.field.getByText(summary.split("\n")[0]);
 		seen.summary =
 			(await lead.count()) === 1 &&
 			(await lead.evaluate((text) => {
@@ -917,7 +917,7 @@ test.describe("/about on the field", () => {
 		const parts = fieldParts(page);
 		const items = aboutCardList(page).getByRole("listitem");
 		const text = aboutText(page, published);
-		const lead = parts.field.getByText(summary.split("\n")[0]!);
+		const lead = parts.field.getByText(summary.split("\n")[0]);
 		const atOnce: Array<[string, Locator]> = [
 			["the breadcrumb", parts.breadcrumb],
 			["the body", text.first],
@@ -997,7 +997,7 @@ test.describe("/about on the field", () => {
 			const { seen, expected } = await readWholeAtTwoWidths(page, [
 				["the breadcrumb", parts.breadcrumb],
 				["the title on the field", parts.field.getByRole("heading", { level: 1 })],
-				["the summary on the field", parts.field.getByText(summary.split("\n")[0]!)],
+				["the summary on the field", parts.field.getByText(summary.split("\n")[0])],
 				...ABOUT_SUBPAGES.map(
 					(label) =>
 						[`the card ${label}`, cards.getByRole("link", { name: label, exact: true })] as [
@@ -1119,7 +1119,7 @@ test.describe("a Basic Page on the field", () => {
 			}
 			return read;
 		};
-		const summary = parts.header.getByText(SUMMARY.split("\n")[0]!);
+		const summary = parts.header.getByText(SUMMARY.split("\n")[0]);
 		seen.fieldUnderHeader = await reach(summary, [320, 639, 640, 1440]);
 		expected.fieldUnderHeader = { 320: 40, 639: 40, 640: 48, 1440: 48 };
 		const onField = (await parts.field.count()) === 1;
@@ -1403,7 +1403,7 @@ test.describe("a Basic Page on the field", () => {
 			pathOf(full),
 			[
 				["the title", parts.title],
-				["the summary", parts.field.getByText(SUMMARY.split("\n")[0]!)],
+				["the summary", parts.field.getByText(SUMMARY.split("\n")[0])],
 			],
 			atOnce,
 			[["the field", parts.field], ["the title", parts.title], ...atOnce],
@@ -1425,7 +1425,7 @@ test.describe("a Basic Page on the field", () => {
 			const { seen, expected } = await readWholeAtTwoWidths(page, [
 				["the breadcrumb", parts.breadcrumb],
 				["the title on the field", parts.field.getByRole("heading", { level: 1 })],
-				["the summary on the field", parts.field.getByText(SUMMARY.split("\n")[0]!)],
+				["the summary on the field", parts.field.getByText(SUMMARY.split("\n")[0])],
 				["the body", main.getByText(BODY_START, { exact: true })],
 				["เอกสารที่เกี่ยวข้อง", region],
 				...related.map(

@@ -414,7 +414,7 @@ export function planImport({
 				throw new Error(`${item.slug} has no file to make a Document from`);
 			}
 			for (const id of pictures) noteUnheld(`ACF picture ${id}`);
-			redirect(row, documents[0]!.page);
+			redirect(row, documents[0].page);
 			return documents;
 		}
 		const page = `/announcements/${item.slug}`;

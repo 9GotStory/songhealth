@@ -1404,8 +1404,8 @@ export function gradientPng(
 			const t = (x / width + y / height) / 2;
 			rows.set(
 				onMark(x, y)
-					? disc!
-					: a!.map((channel, index) => Math.round(channel + (b![index]! - channel) * t)),
+					? disc
+					: a.map((channel, index) => Math.round(channel + (b[index] - channel) * t)),
 				row + 1 + x * 3,
 			);
 		}

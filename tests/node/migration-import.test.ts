@@ -203,7 +203,7 @@ describe("an Activity", () => {
 				meta: { ...featuring(11), image_3: "12", image_2: "13" },
 			}),
 		]);
-		assert.deepEqual(entries[0]!.data.gallery, [
+		assert.deepEqual(entries[0].data.gallery, [
 			{ image: { picture: 13 }, caption: "คำบรรยายภาพที่สอง" },
 			{ image: { picture: 12 } },
 		]);
@@ -216,7 +216,7 @@ describe("an Activity", () => {
 			newsItem(1, { categories: [ACTIVITY], meta: { ...featuring(11), image_2: "12" } }),
 			procurement(2, { meta: { _thumbnail_id: "12" } }),
 		]);
-		assert.equal(entries[0]!.data.gallery, undefined);
+		assert.equal(entries[0].data.gallery, undefined);
 		assert.ok(
 			report.notes.some(
 				(line) =>
@@ -233,7 +233,7 @@ describe("an Activity", () => {
 			newsItem(1, { categories: [ACTIVITY], meta: featuring(11) }),
 			newsItem(2, { categories: [ACTIVITY], meta: { _thumbnail_id: "12", image_1: "11" } }),
 		]);
-		assert.equal(entries[1]!.data.gallery, undefined);
+		assert.equal(entries[1].data.gallery, undefined);
 		assert.deepEqual(report.notes, [
 			{ slug: "news-2", note: "picture 11 is the featured image of news-1: left out" },
 		]);
@@ -271,7 +271,7 @@ describe("a News item", () => {
 				},
 			}),
 		]);
-		const { data, ...entry } = entries[0]!;
+		const { data, ...entry } = entries[0];
 		assert.deepEqual(entry, {
 			collection: "news",
 			slug: "news-1",
@@ -292,7 +292,7 @@ describe("a News item", () => {
 		const { entries } = await importOf([
 			newsItem(1, { categories: [PUBLIC_RELATIONS], meta: { editor: "<p>&nbsp;</p>" } }),
 		]);
-		assert.equal(entries[0]!.data.body, undefined);
+		assert.equal(entries[0].data.body, undefined);
 	});
 
 	it("takes the body from the block editor when the ACF editor is empty", async () => {
@@ -302,7 +302,7 @@ describe("a News item", () => {
 				content: "<!-- wp:paragraph --><p>จากบล็อก</p><!-- /wp:paragraph -->",
 			}),
 		]);
-		assert.deepEqual(withoutKeys(entries[0]!.data.body), [
+		assert.deepEqual(withoutKeys(entries[0].data.body), [
 			{ _type: "block", style: "normal", children: [span("จากบล็อก")] },
 		]);
 	});
@@ -315,7 +315,7 @@ describe("a News item", () => {
 				meta: { editor: "<p>จาก ACF</p>" },
 			}),
 		]);
-		assert.deepEqual(withoutKeys(entries[0]!.data.body), [
+		assert.deepEqual(withoutKeys(entries[0].data.body), [
 			{ _type: "block", style: "normal", children: [span("จาก ACF")] },
 		]);
 		assert.ok(
@@ -334,7 +334,7 @@ describe("a News item", () => {
 				},
 			}),
 		]);
-		assert.deepEqual(withoutKeys(entries[0]!.data.body), [
+		assert.deepEqual(withoutKeys(entries[0].data.body), [
 			{ _type: "block", style: "normal", children: [span("ข้อความ")] },
 		]);
 		assert.deepEqual(
@@ -354,8 +354,8 @@ describe("a News item", () => {
 				meta: { editor: '<p><a href="/wp-content/uploads/2025/03/unlisted.pdf">เอกสาร</a></p>' },
 			}),
 		]);
-		const [block] = entries[0]!.data.body as { markDefs: { href: string }[] }[];
-		assert.equal(block!.markDefs[0]!.href, "/wp-content/uploads/2025/03/unlisted.pdf");
+		const [block] = entries[0].data.body as { markDefs: { href: string }[] }[];
+		assert.equal(block.markDefs[0].href, "/wp-content/uploads/2025/03/unlisted.pdf");
 		assert.deepEqual(report.notes, [
 			{ slug: "news-1", note: "no featured picture" },
 			{
@@ -373,7 +373,7 @@ describe("a News item", () => {
 			}),
 		]);
 		assert.deepEqual(
-			(entries[0]!.data.body as { _type: string }[]).map(({ _type }) => _type),
+			(entries[0].data.body as { _type: string }[]).map(({ _type }) => _type),
 			["block", "code"],
 		);
 	});
@@ -392,14 +392,14 @@ describe("a News item", () => {
 			files.map(({ attachment: id }) => id),
 			[11, 13, 12],
 		);
-		const body = entries[0]!.data.body as { _key: string }[];
+		const body = entries[0].data.body as { _key: string }[];
 		assert.deepEqual(withoutKeys(body), [
 			{ _type: "block", style: "normal", children: [span("ข้อความ")] },
 			{ _type: "image", asset: { bodyPicture: 13 }, alt: "ภาพแผ่นที่สอง", caption: "คำบรรยาย" },
 			{ _type: "image", asset: { bodyPicture: 12 }, alt: "" },
 		]);
 		assert.equal(new Set(body.map(({ _key }) => _key)).size, 3);
-		assert.equal(entries[0]!.data.gallery, undefined);
+		assert.equal(entries[0].data.gallery, undefined);
 		assert.deepEqual(report.notes, []);
 	});
 
@@ -409,7 +409,7 @@ describe("a News item", () => {
 			onePage(12),
 			newsItem(1, { categories: [PUBLIC_RELATIONS], meta: { ...featuring(11), image_2: "12" } }),
 		]);
-		assert.deepEqual(withoutKeys(entries[0]!.data.body), [
+		assert.deepEqual(withoutKeys(entries[0].data.body), [
 			{ _type: "image", asset: { bodyPicture: 12 }, alt: "" },
 		]);
 	});
@@ -421,7 +421,7 @@ describe("a News item", () => {
 			newsItem(1, { categories: [ACTIVITY], meta: featuring(11) }),
 			newsItem(2, { categories: [PUBLIC_RELATIONS], meta: { _thumbnail_id: "12", image_1: "11" } }),
 		]);
-		assert.equal(entries[1]!.data.body, undefined);
+		assert.equal(entries[1].data.body, undefined);
 		assert.deepEqual(report.notes, [
 			{ slug: "news-2", note: "picture 11 is the featured image of news-1: left out" },
 		]);
@@ -436,7 +436,7 @@ describe("a News item", () => {
 		const { entries, report } = await importOf(items, {
 			uploads: uploadsOf(items).filter((path) => !path.endsWith("-12.webp")),
 		});
-		assert.equal(entries[0]!.data.body, undefined);
+		assert.equal(entries[0].data.body, undefined);
 		assert.deepEqual(
 			report.missing.map(({ attachment: id }) => id),
 			[12],
@@ -447,12 +447,12 @@ describe("a News item", () => {
 		const { entries } = await importOf([newsItem(1, { categories: [PUBLIC_RELATIONS] })], {
 			reviews: { "news-1": { summary: "สรุปที่เจ้าหน้าที่เขียน" } },
 		});
-		assert.equal(entries[0]!.data.summary, "สรุปที่เจ้าหน้าที่เขียน");
+		assert.equal(entries[0].data.summary, "สรุปที่เจ้าหน้าที่เขียน");
 	});
 
 	it("has no Summary when the list gives none", async () => {
 		const { entries } = await importOf([newsItem(1, { categories: [PUBLIC_RELATIONS] })]);
-		assert.equal(entries[0]!.data.summary, undefined);
+		assert.equal(entries[0].data.summary, undefined);
 	});
 });
 
@@ -471,7 +471,7 @@ describe("the links in a News body", () => {
 		const body = entries.find(({ slug }) => slug === "news-1")!.data.body as {
 			markDefs: { href: unknown }[];
 		}[];
-		return body.map(({ markDefs }) => markDefs[0]!.href);
+		return body.map(({ markDefs }) => markDefs[0].href);
 	}
 
 	it("lead to a migrated item's new address, however the link writes it", async () => {
@@ -569,7 +569,7 @@ describe("the links in a News body", () => {
 describe("the topic ฝุ่น PM 2.5", () => {
 	it("goes to a News item in the PM 2.5 category", async () => {
 		const { entries } = await importOf([newsItem(1, { categories: [PM25, PUBLIC_RELATIONS] })]);
-		assert.deepEqual(entries[0]!.taxonomies, { topic: ["pm25"] });
+		assert.deepEqual(entries[0].taxonomies, { topic: ["pm25"] });
 	});
 
 	it("goes to a News item whose title holds PM 2.5, written with a space or without", async () => {
@@ -606,9 +606,9 @@ describe("an Activity's text, which only a row moved from News can have", () => 
 			],
 			{ reviews: { "news-1": { decision: "Activity" } } },
 		);
-		assert.equal(entries[0]!.collection, "activities");
-		assert.equal(entries[0]!.data.summary, "ย่อหน้าแรก\nบรรทัดหนึ่ง\nบรรทัดสอง");
-		assert.equal(entries[0]!.data.body, undefined);
+		assert.equal(entries[0].collection, "activities");
+		assert.equal(entries[0].data.summary, "ย่อหน้าแรก\nบรรทัดหนึ่ง\nบรรทัดสอง");
+		assert.equal(entries[0].data.body, undefined);
 	});
 
 	it("gives way to a Summary the list holds, and the report says so", async () => {
@@ -621,7 +621,7 @@ describe("an Activity's text, which only a row moved from News can have", () => 
 			],
 			{ reviews: { "news-1": { decision: "Activity", summary: "สรุปจากบัญชี" } } },
 		);
-		assert.equal(entries[0]!.data.summary, "สรุปจากบัญชี");
+		assert.equal(entries[0].data.summary, "สรุปจากบัญชี");
 		assert.ok(
 			report.notes.some(({ slug, note }) => slug === "news-1" && /Summary/.test(note)),
 			JSON.stringify(report.notes),
@@ -638,7 +638,7 @@ describe("an Activity's text, which only a row moved from News can have", () => 
 			],
 			{ reviews: { "news-1": { decision: "Activity" } } },
 		);
-		assert.equal(entries[0]!.data.summary, "ข้อความ");
+		assert.equal(entries[0].data.summary, "ข้อความ");
 		assert.ok(
 			report.notes.some(({ note }) => note === "not carried: a code block"),
 			JSON.stringify(report.notes),
@@ -658,7 +658,7 @@ describe("an Activity's text, which only a row moved from News can have", () => 
 			],
 			{ reviews: { "news-1": { decision: "Activity" } } },
 		);
-		assert.equal(entries[0]!.data.summary, "ข้อความ ไฟล์");
+		assert.equal(entries[0].data.summary, "ข้อความ ไฟล์");
 		assert.deepEqual(
 			report.notes.filter(({ slug }) => slug === "news-1").map(({ note }) => note),
 			[
@@ -775,7 +775,7 @@ describe("an Announcement's Documents", () => {
 
 	it("leaves an Announcement without a file without Documents", async () => {
 		const { entries } = await importOf([procurement(1, { meta: {} })]);
-		assert.equal(entries[0]!.documents, undefined);
+		assert.equal(entries[0].documents, undefined);
 	});
 });
 
@@ -849,7 +849,7 @@ describe("a Document made from a file", () => {
 	describe("its fiscal year, October to September by the Bangkok calendar", () => {
 		const yearAt = async (date: string) => {
 			const { entries } = await importOf([NOTICE_FILE, procurement(1, { date })]);
-			return entries[0]!.data.fiscal_year;
+			return entries[0].data.fiscal_year;
 		};
 
 		it("is the Buddhist year's on the last moment of September", async () => {
@@ -945,7 +945,7 @@ describe("an Announcement's details", () => {
 				meta: { image_1: "32", image_2: "31" },
 			}),
 		]);
-		assert.deepEqual(entries[0]!.data.details, [
+		assert.deepEqual(entries[0].data.details, [
 			{ _type: "image", _key: "legacy-picture-32", asset: { bodyPicture: 32 }, alt: "" },
 			{
 				_type: "image",
@@ -962,7 +962,7 @@ describe("an Announcement's details", () => {
 			onePage(31),
 			procurement(1, { meta: { _thumbnail_id: "31", image_1: "31" } }),
 		]);
-		assert.equal(entries[0]!.data.details, undefined);
+		assert.equal(entries[0].data.details, undefined);
 	});
 
 	it("leave out another notice's featured picture, and the report names it", async () => {
@@ -1005,7 +1005,7 @@ describe("an Announcement's details", () => {
 			uploads: uploadsOf(items).filter((path) => !path.endsWith("-31.webp")),
 		});
 		assert.deepEqual(
-			(entries[0]!.data.details as { asset: { bodyPicture: number } }[]).map(
+			(entries[0].data.details as { asset: { bodyPicture: number } }[]).map(
 				({ asset }) => asset.bodyPicture,
 			),
 			[32],
@@ -1560,10 +1560,10 @@ describe("the stop before anything is written", () => {
 			/procurement-1 already exists in announcements/,
 		);
 		assert.match(
-			firstStop(notices, { ...clear, terms: [terms[1]!] })!,
+			firstStop(notices, { ...clear, terms: [terms[1]] })!,
 			/announcement_type term procurement/,
 		);
-		assert.match(firstStop(notices, { ...clear, terms: [terms[0]!] })!, /document_type term order/);
+		assert.match(firstStop(notices, { ...clear, terms: [terms[0]] })!, /document_type term order/);
 	});
 
 	it("stops on a legacy address that already redirects, with or without its last slash", async () => {
@@ -1656,7 +1656,7 @@ describe("the files", () => {
 			files.map(({ attachment: id }) => id),
 			[11],
 		);
-		assert.equal(entries[0]!.data.gallery, undefined);
+		assert.equal(entries[0].data.gallery, undefined);
 		assert.deepEqual(report.missing, [
 			{
 				attachment: 12,
@@ -1670,7 +1670,7 @@ describe("the files", () => {
 		const { entries, report } = await importOf([
 			newsItem(1, { categories: [ACTIVITY], meta: featuring(11) }),
 		]);
-		assert.equal(entries[0]!.data.featured_image, undefined);
+		assert.equal(entries[0].data.featured_image, undefined);
 		assert.deepEqual(report.missing, [{ attachment: 11, usedBy: ["news-1"] }]);
 		assert.deepEqual(report.notes, [{ slug: "news-1", note: "no featured picture" }]);
 	});
@@ -1736,7 +1736,7 @@ describe("verify", () => {
 
 	it("reports the counts and no failure for a target that matches the plan", async () => {
 		const target = await goodTarget();
-		const other = { ...target.entries[0]!, slug: "written-later" };
+		const other = { ...target.entries[0], slug: "written-later" };
 		const unpublished = { ...other, slug: "still-a-draft", status: "draft" };
 		const entries = [...target.entries, other, unpublished];
 		assert.deepEqual(await verifyTarget({ ...target, entries }), {
@@ -2026,7 +2026,7 @@ describe("verify", () => {
 
 	it("checks that an Announcement planned without Documents lists none", async () => {
 		const planned = await importOf([procurement(1, { meta: {} })]);
-		const announcement = planned.entries[0]!;
+		const announcement = planned.entries[0];
 		const request = (body: string) => async (path: string) =>
 			path === announcement.page
 				? { status: 200, location: null, body }

@@ -319,8 +319,8 @@ function finish(
 	writeResult(recordedResult(result, accepted));
 	if (accepted) say(`reported through ${alertCommand}: ${alert.subject}`);
 	else {
-		const ended =
-			(sent.error as NodeJS.ErrnoException | undefined)?.code ?? sent.signal ?? sent.status;
+		const error: NodeJS.ErrnoException | undefined = sent.error;
+		const ended = error?.code ?? sent.signal ?? sent.status;
 		say(`the alert command failed (${ended}): the watch tries it again at its next check`);
 	}
 	return 1;
