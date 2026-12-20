@@ -273,7 +273,7 @@ async function requireAdminSession(
 	collection: string,
 	collectionLabel: string,
 ): Promise<Locator> {
-	if (await devAdminSessionRequested()) {
+	if (devAdminSessionRequested()) {
 		await openDevAdminSession(page.context());
 		sessionOpened = true;
 	}

@@ -4636,7 +4636,7 @@ export class BorrowedEntries {
 		const item = nativeItemOf(read)!;
 		test.skip(
 			item.status !== "published" || typeof item.draftRevisionId === "string",
-			`the runtime's ${collection} entry "${idOrSlug}" is ${item.status}${item.draftRevisionId ? " with unpublished changes" : ""}; the suite leaves it alone`,
+			`the runtime's ${collection} entry "${idOrSlug}" is ${String(item.status)}${item.draftRevisionId ? " with unpublished changes" : ""}; the suite leaves it alone`,
 		);
 		const fixture = {
 			id: String(item.id),
@@ -4673,12 +4673,12 @@ export class BorrowedEntries {
 						: await publishEntryAt(admin, collection, fixture.id, publishedAt);
 				if (Date.parse(String(stored)) !== Date.parse(publishedAt)) {
 					failures.push(
-						`${collection}/${fixture.slug} is published at ${stored}, not ${publishedAt}`,
+						`${collection}/${fixture.slug} is published at ${String(stored)}, not ${publishedAt}`,
 					);
 				}
 			} catch (error) {
 				failures.push(
-					`${collection}/${fixture.slug}: ${error instanceof Error ? error.message : error}`,
+					`${collection}/${fixture.slug}: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			}
 		}

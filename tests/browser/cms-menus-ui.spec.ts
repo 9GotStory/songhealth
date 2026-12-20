@@ -54,7 +54,7 @@ let admin: CmsActor;
 let sessionRequested = false;
 
 test.beforeAll(async () => {
-	sessionRequested = await devAdminSessionRequested();
+	sessionRequested = devAdminSessionRequested();
 	admin = await devAdminActor();
 });
 

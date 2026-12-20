@@ -534,9 +534,10 @@ testListCards({
 	path: "/activities",
 	icon: "heart",
 	unlabelled: true,
-	createLabel: async (label) => ({
-		label: `${SYNTHETIC_FIXTURE_MARK} ${label} ${crypto.randomUUID().slice(0, 6)}`,
-	}),
+	createLabel: (label) =>
+		Promise.resolve({
+			label: `${SYNTHETIC_FIXTURE_MARK} ${label} ${crypto.randomUUID().slice(0, 6)}`,
+		}),
 	uploadPicture: () => uploadSyntheticPicture(admin, "ภาพกิจกรรมสำหรับทดสอบการ์ด"),
 	pageSize: PAGE_SIZE,
 	publishItem: async (label, { term, summary, picture }) => {

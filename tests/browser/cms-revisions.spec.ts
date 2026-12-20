@@ -2320,8 +2320,9 @@ test("SEO boundary: a collection without SEO enabled refuses SEO writes truthful
 		"the refused SEO write creates no content revision",
 	).toBe(revisionsBefore);
 	const current = nativeItemOf(await readEntry(admin, PERSONNEL_COLLECTION, entry.entryId!));
+	const { title } = dataOfItem(current);
 	expect(
-		String(dataOfItem(current).title ?? "").startsWith(`${SYNTHETIC_FIXTURE_MARK} seo-disabled`),
+		typeof title === "string" && title.startsWith(`${SYNTHETIC_FIXTURE_MARK} seo-disabled`),
 		"the live data is untouched: the entry keeps its original fixture title",
 	).toBe(true);
 });

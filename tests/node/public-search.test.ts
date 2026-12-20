@@ -644,14 +644,14 @@ describe("searchOutcome", () => {
 		parseSearchRequest(new URLSearchParams(q === undefined ? {} : { q }));
 	const answering =
 		(...reads: Array<{ entries: Entry[]; error?: unknown }>) =>
-		async () =>
-			reads;
+		() =>
+			Promise.resolve(reads);
 
 	it("answers the start page without a query, and too short below two characters, without reading", async () => {
 		let reads = 0;
-		const counting = async () => {
+		const counting = () => {
 			reads += 1;
-			return [{ entries }];
+			return Promise.resolve([{ entries }]);
 		};
 		assert.equal((await searchOutcome(request(), counting)).state, "start");
 		assert.equal((await searchOutcome(request("ก"), counting)).state, "too-short");
@@ -693,9 +693,9 @@ describe("searchOutcome", () => {
 
 	it("fails the search when a read throws", async (t) => {
 		const logged = t.mock.method(console, "error", () => {});
-		const outcome = await searchOutcome(request("ประวัติผู้ป่วย"), async () => {
-			throw new Error("connect ECONNREFUSED 10.0.0.5:5432");
-		});
+		const outcome = await searchOutcome(request("ประวัติผู้ป่วย"), () =>
+			Promise.reject(new Error("connect ECONNREFUSED 10.0.0.5:5432")),
+		);
 		assert.deepEqual(outcome, { ...request("ประวัติผู้ป่วย"), state: "failed" });
 		const line = format(...logged.mock.calls[0].arguments);
 		assert.ok(!line.includes("ประวัติผู้ป่วย"), `the log leaves the query out: ${line}`);
@@ -710,7 +710,9 @@ describe("searchOutcome", () => {
 				throw new TypeError("an entry the search cannot read");
 			},
 		};
-		const outcome = await searchOutcome(request("ข่าว"), async () => [{ entries: [broken] }]);
+		const outcome = await searchOutcome(request("ข่าว"), () =>
+			Promise.resolve([{ entries: [broken] }]),
+		);
 		assert.equal(outcome.state, "failed");
 		assert.equal(logged.mock.callCount(), 1, "the failure is logged");
 	});

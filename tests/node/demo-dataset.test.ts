@@ -689,7 +689,11 @@ describe("demo dataset: content (#66)", () => {
 
 	it("has Announcements current and closed", () => {
 		const closing = entriesOf("announcements").map(({ data }) =>
-			data.closes_at === undefined ? Infinity : Date.parse(String(data.closes_at)),
+			typeof data.closes_at === "string"
+				? Date.parse(data.closes_at)
+				: data.closes_at === undefined
+					? Infinity
+					: NaN,
 		);
 		assert.ok(
 			closing.some((at) => at > NOW.getTime()),
@@ -927,7 +931,10 @@ describe("demo dataset: content (#66)", () => {
 			Object.values(data).flatMap((value) =>
 				(Array.isArray(value) ? value : [value])
 					.filter((part) => mediaOf(part).includes(REMOVED[0].filename))
-					.map((part) => `${slug}: ${String((part as { label?: unknown }).label ?? "")}`),
+					.map((part) => {
+						const { label } = part as { label?: unknown };
+						return `${slug}: ${typeof label === "string" ? label : ""}`;
+					}),
 			),
 		);
 		assert.deepEqual(users, ["demo-moit-1-2570: 2.3 ฟอร์มเผยแพร่"]);

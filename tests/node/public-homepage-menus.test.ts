@@ -51,12 +51,14 @@ interface Entry {
  */
 function publishedAt(entries: Record<string, string>): ResolvePath<Entry> & { asked: string[] } {
 	const asked: string[] = [];
-	const resolve = async (path: string) => {
+	const resolve = (path: string) => {
 		asked.push(path);
 		const collection = entries[path];
-		return collection === undefined
-			? null
-			: { collection, entry: { slug: path.slice(path.lastIndexOf("/") + 1) } };
+		return Promise.resolve(
+			collection === undefined
+				? null
+				: { collection, entry: { slug: path.slice(path.lastIndexOf("/") + 1) } },
+		);
 	};
 	return Object.assign(resolve, { asked });
 }

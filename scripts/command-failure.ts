@@ -175,8 +175,11 @@ export function runTool(
 }
 
 /** What a tool's answer is read from. */
-type ToolResult = Pick<SpawnSyncReturns<unknown>, "status" | "signal" | "error" | "stdout"> & {
-	stderr?: unknown;
+type ToolResult = Pick<
+	SpawnSyncReturns<string | Buffer>,
+	"status" | "signal" | "error" | "stdout"
+> & {
+	stderr?: string | Buffer | null;
 };
 
 /** A tool's yes or no, or the line that names a tool that could not answer, and how it ended. */

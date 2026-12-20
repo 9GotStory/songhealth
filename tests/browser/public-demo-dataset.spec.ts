@@ -104,8 +104,12 @@ test.beforeAll(async () => {
 	const missing: string[] = [];
 	for (const { collection, slug } of DEMO_ENTRIES) {
 		const item = nativeItemOf(await readEntry(admin, collection, slug));
-		const title = String(dataOfItem(item).title ?? "");
-		if (statusOfItem(item) !== "published" || !title.startsWith(MARK)) {
+		const { title } = dataOfItem(item);
+		if (
+			statusOfItem(item) !== "published" ||
+			typeof title !== "string" ||
+			!title.startsWith(MARK)
+		) {
 			missing.push(`${collection}/${slug}`);
 		}
 	}

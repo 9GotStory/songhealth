@@ -538,7 +538,9 @@ export function planModelUpdate(seed, live) {
 /** @param {Record<string, unknown>} settings */
 function describe(settings) {
 	return Object.entries(settings)
-		.map(([setting, value]) => `${setting} ${Array.isArray(value) ? value.join(",") : value}`)
+		.map(
+			([setting, value]) => `${setting} ${Array.isArray(value) ? value.join(",") : String(value)}`,
+		)
 		.join("; ");
 }
 

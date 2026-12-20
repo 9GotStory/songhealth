@@ -97,7 +97,7 @@ test("the Admin shows the Office Contact settings form with its Thai labels", as
 	context,
 }) => {
 	test.skip(
-		!(await devAdminSessionRequested()),
+		!devAdminSessionRequested(),
 		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the native Admin with the development Admin session`,
 	);
 	await openDevAdminSession(context);
@@ -123,7 +123,7 @@ test("the Admin's form saves พิกัด with every decimal place Google Map
 	context,
 }) => {
 	test.skip(
-		!(await devAdminSessionRequested()),
+		!devAdminSessionRequested(),
 		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the native Admin with the development Admin session`,
 	);
 	const stored = await readOfficeContactSettings(admin);

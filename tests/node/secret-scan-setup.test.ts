@@ -16,7 +16,7 @@ const gitleaks = spawnSync("gitleaks", ["version"]).status === 0;
 const needsGitleaks = { skip: gitleaks ? false : "Gitleaks is not installed" };
 
 /** Runs `use` in a new folder, then removes it. */
-async function inFolder(use: (folder: string) => Promise<void>) {
+async function inFolder(use: (folder: string) => void | Promise<void>) {
 	const folder = await mkdtemp(join(tmpdir(), "songhealth-secret-scan-setup-test-"));
 	try {
 		await use(folder);
@@ -41,7 +41,7 @@ function clone(folder: string) {
 
 describe("the clone's setup", () => {
 	it("is reported when the commit hooks are not enabled, with the fix", () =>
-		inFolder(async (folder) => {
+		inFolder((folder) => {
 			const { status, stderr } = clone(folder).run();
 			assert.equal(status, 1);
 			assert.match(
@@ -51,14 +51,14 @@ describe("the clone's setup", () => {
 		}));
 
 	it("is reported when the hooks point elsewhere", () =>
-		inFolder(async (folder) => {
+		inFolder((folder) => {
 			const { git, run } = clone(folder);
 			git("config", "core.hooksPath", ".git/hooks");
 			assert.match(run().stderr, /core\.hooksPath is "\.git\/hooks"/);
 		}));
 
 	it("passes with the hooks enabled and the pinned Gitleaks", needsGitleaks, () =>
-		inFolder(async (folder) => {
+		inFolder((folder) => {
 			const { git, run } = clone(folder);
 			git("config", "core.hooksPath", ".githooks");
 			const { status, stdout, stderr } = run();

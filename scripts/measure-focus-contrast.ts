@@ -181,7 +181,7 @@ async function readRing(
 		}
 	}
 	if (under.pixels === 0) return `${measured}: no ring pixel found`;
-	return `${measured}: ${ring.color}; under the ring: ${under}; beside it, with focus: ${beside}; ${covered} px of the ring not in its colour`;
+	return `${measured}: ${ring.color}; under the ring: ${under.toString()}; beside it, with focus: ${beside.toString()}; ${covered} px of the ring not in its colour`;
 }
 
 await measureAtEachWidth({ path, selectors, ...options }, ringContrast);

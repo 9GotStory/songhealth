@@ -42,7 +42,7 @@ export function openPicturesInLightbox(): void {
 		else if (onEntry()) history.back();
 	});
 
-	document.addEventListener("click", async (event) => {
+	document.addEventListener("click", (event) => {
 		if (event.defaultPrevented) return;
 		if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 		const link = (event.target as Element).closest<HTMLAnchorElement>("a[data-lightbox]");
@@ -50,17 +50,18 @@ export function openPicturesInLightbox(): void {
 		event.preventDefault();
 		if (loading || shown) return;
 		loading = true;
-		try {
-			const { showLightbox } = await loadView();
-			shown = showLightbox(link, () => {
-				shown = undefined;
-				if (onEntry()) history.back();
+		loadView()
+			.then(({ showLightbox }) => {
+				shown = showLightbox(link, () => {
+					shown = undefined;
+					if (onEntry()) history.back();
+				});
+				history.pushState({ ...history.state, [ENTRY]: true }, "");
+			})
+			// Code that did not load, or could not show the picture: the link opens the file.
+			.catch(() => location.assign(link.href))
+			.finally(() => {
+				loading = false;
 			});
-			history.pushState({ ...history.state, [ENTRY]: true }, "");
-		} catch {
-			location.assign(link.href);
-		} finally {
-			loading = false;
-		}
 	});
 }

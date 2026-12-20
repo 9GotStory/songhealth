@@ -2272,7 +2272,7 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 			expect(starts[0], "the chip enters as the page opens").toBe(0);
 			expect(
 				starts.every((start, index) => index === 0 || start > starts[index - 1]),
-				`the chip, the headline, the search and the Featured card enter in turn: ${starts}`,
+				`the chip, the headline, the search and the Featured card enter in turn: ${starts.join(",")}`,
 			).toBe(true);
 			await expect
 				.poll(() => heldBack(hero), { message: "the hero shows whole after its entrance" })

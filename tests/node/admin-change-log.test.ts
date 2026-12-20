@@ -235,7 +235,7 @@ describe("withAdminChangeLog", () => {
 		const written: string[] = [];
 		const response = new Response(null, { status: 409 });
 		const answer = await withAdminChangeLog(
-			async () => response,
+			() => Promise.resolve(response),
 			() => publish,
 			(line) => written.push(line),
 		);
@@ -249,9 +249,7 @@ describe("withAdminChangeLog", () => {
 		const failure = new Error("handler failed");
 		await assert.rejects(
 			withAdminChangeLog(
-				async () => {
-					throw failure;
-				},
+				() => Promise.reject(failure),
 				() => publish,
 				(line) => written.push(line),
 			),
@@ -264,7 +262,7 @@ describe("withAdminChangeLog", () => {
 	it("writes nothing for a request that is not logged", async () => {
 		const written: string[] = [];
 		await withAdminChangeLog(
-			async () => new Response(null, { status: 200 }),
+			() => Promise.resolve(new Response(null, { status: 200 })),
 			() => ({ ...publish, method: "GET" }),
 			(line) => written.push(line),
 		);

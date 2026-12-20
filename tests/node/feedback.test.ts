@@ -75,7 +75,7 @@ interface Limits {
  */
 async function submit(
 	fields: Record<string, string> = {},
-	send: ((mail: FeedbackMail) => Promise<unknown>) | null = async () => undefined,
+	send: ((mail: FeedbackMail) => Promise<unknown>) | null = () => Promise.resolve(undefined),
 	limits: Limits = {},
 ) {
 	const mails: FeedbackMail[] = [];
@@ -138,7 +138,7 @@ describe("validating a Feedback", () => {
 		const data = form();
 		data.delete("type");
 		const { state } = await submitFeedback(data, {
-			send: async () => undefined,
+			send: () => Promise.resolve(undefined),
 			now: () => RECEIVED_AT,
 			randomBytes,
 			origin: PUBLIC_ORIGIN,
@@ -311,6 +311,8 @@ describe("the email", () => {
 			subject: message.subject,
 			text: message.text as string,
 		});
+		// With buffer: true the transport gives the whole message as a Buffer.
+		assert.ok(Buffer.isBuffer(raw.message));
 		const headers = raw.message.toString("utf8").split("\r\n\r\n")[0] ?? "";
 		const names = headers
 			.split("\r\n")
@@ -339,11 +341,13 @@ describe("sending", () => {
 			telephone: "000 000 0000",
 			email: "name@example.com",
 		};
-		const { outcome, mails, logged } = await submit(typed, async () => {
-			throw Object.assign(new TypeError("connect refused to synthetic.invalid"), {
-				code: "ECONNECTION",
-			});
-		});
+		const { outcome, mails, logged } = await submit(typed, () =>
+			Promise.reject(
+				Object.assign(new TypeError("connect refused to synthetic.invalid"), {
+					code: "ECONNECTION",
+				}),
+			),
+		);
 		assert.deepEqual(outcome, { state: "failed", values: typed });
 		assert.equal(mails.length, 1);
 		assert.equal(logged.length, 1);

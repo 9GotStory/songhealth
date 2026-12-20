@@ -50,7 +50,7 @@ interface Output {
 }
 
 /** Runs `use` with a home folder that holds `rules`, or no rule file, then removes everything. */
-async function withRules(rules: string | undefined, use: (place: Place) => Promise<void>) {
+async function withRules(rules: string | undefined, use: (place: Place) => void | Promise<void>) {
 	const root = await mkdtemp(join(tmpdir(), "songhealth-private-rules-test-"));
 	try {
 		const [home, folder, temporary] = ["home", "work", "tmp"].map((name) => join(root, name)) as [
@@ -195,7 +195,7 @@ describe("a file checked against the private rules", () => {
 		}));
 
 	it("fails on a file it cannot read", needsGitleaks, () =>
-		withRules(RULES, async ({ run }) => {
+		withRules(RULES, ({ run }) => {
 			const { status, stderr } = run(["missing.md"]);
 			assert.equal(status, 1);
 			assert.match(stderr, /missing\.md cannot be read/);
@@ -260,7 +260,7 @@ describe("a file checked against the private rules", () => {
 	);
 
 	it("is a wrong use without a file, or with an unknown option", () =>
-		withRules(undefined, async ({ run }) => {
+		withRules(undefined, ({ run }) => {
 			for (const args of [[], ["--all"], ["--tree", "note.md"], ["--staged", "--tree"]]) {
 				const { status, stderr } = run(args);
 				assert.equal(status, 2, args.join(" "));
@@ -274,7 +274,7 @@ describe("a file checked against the private rules", () => {
  */
 const inRepository = (
 	files: Record<string, string>,
-	use: (place: Place & { git: (...args: string[]) => void; write: Write }) => Promise<void>,
+	use: (place: Place & { git: (...args: string[]) => void; write: Write }) => void | Promise<void>,
 ) =>
 	withRules(RULES, async (place) => {
 		const git = (...args: string[]) => {
@@ -376,7 +376,7 @@ describe("the staged changes checked against the private rules", needsGitleaks, 
 		}));
 
 	it("passes a commit that takes a file of such a name away", () =>
-		inRepository({ [`docs/${WRITTEN}.md`]: `${WRITTEN}\n` }, async ({ git, run }) => {
+		inRepository({ [`docs/${WRITTEN}.md`]: `${WRITTEN}\n` }, ({ git, run }) => {
 			git("rm", "--quiet", "-r", "docs");
 			const { status, stderr } = run(["--staged"]);
 			assert.equal(status, 0, stderr);
@@ -430,7 +430,7 @@ describe("the tracked tree checked against the private rules", needsGitleaks, ()
 
 describe("the staged changes or the tree, outside a repository", () => {
 	it("fails: it could not look", needsGitleaks, () =>
-		withRules(RULES, async ({ run }) => {
+		withRules(RULES, ({ run }) => {
 			for (const option of ["--staged", "--tree"]) {
 				const { status, stderr } = run([option]);
 				assert.equal(status, 1, option);

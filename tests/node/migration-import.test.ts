@@ -71,7 +71,7 @@ describe("an attachment's details in the export", () => {
 
 describe("the uploads copy's files", () => {
 	/** Runs `use` on an open zip made of `bytes`, and removes it. */
-	async function withZip<T>(bytes: Buffer, use: (zip: Zip) => Promise<T>): Promise<T> {
+	async function withZip<T>(bytes: Buffer, use: (zip: Zip) => T | Promise<T>): Promise<T> {
 		const folder = await mkdtemp(join(tmpdir(), "songhealth-migration-test-"));
 		try {
 			await writeFile(join(folder, "wp-content.zip"), bytes);
@@ -114,7 +114,7 @@ describe("the uploads copy's files", () => {
 				{ path: "other.pdf", bytes: new Uint8Array([1, 2, 3, 5]) },
 				{ path: "longer.pdf", bytes: new Uint8Array([1, 2, 3, 4, 0]) },
 			]),
-			async (zip) => {
+			(zip) => {
 				assert.equal(zip.fingerprintOf("a.pdf"), zip.fingerprintOf("again.pdf"));
 				assert.notEqual(zip.fingerprintOf("a.pdf"), zip.fingerprintOf("other.pdf"));
 				assert.notEqual(zip.fingerprintOf("a.pdf"), zip.fingerprintOf("longer.pdf"));
@@ -1683,11 +1683,11 @@ describe("verify", () => {
 	/** How a target answers from `responses`, noting each path; any other path fails the test. */
 	const answeringFrom =
 		(responses: Map<string, Answer>, requested: string[] = []) =>
-		async (path: string) => {
+		(path: string) => {
 			requested.push(path);
 			const response = responses.get(path);
-			if (response === undefined) throw new Error(`unexpected request: ${path}`);
-			return withBody(response);
+			if (response === undefined) return Promise.reject(new Error(`unexpected request: ${path}`));
+			return Promise.resolve(withBody(response));
 		};
 
 	/** The address of the first file of `goodTarget`'s plan, on the Legacy site. */
@@ -2027,10 +2027,12 @@ describe("verify", () => {
 	it("checks that an Announcement planned without Documents lists none", async () => {
 		const planned = await importOf([procurement(1, { meta: {} })]);
 		const announcement = planned.entries[0];
-		const request = (body: string) => async (path: string) =>
-			path === announcement.page
-				? { status: 200, location: null, body }
-				: { status: 301, location: announcement.page, body: "" };
+		const request = (body: string) => (path: string) =>
+			Promise.resolve(
+				path === announcement.page
+					? { status: 200, location: null, body }
+					: { status: 301, location: announcement.page, body: "" },
+			);
 		const input = {
 			planned,
 			entries: [

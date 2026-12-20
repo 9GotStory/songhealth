@@ -164,7 +164,7 @@ function checkoutRefusals(checkout: CheckoutFacts, target: string): string[] {
 		);
 	if (diff !== undefined && "error" in diff)
 		refusals.push(
-			`what changes in the checkout ${CHECKOUT} between ${String(commit).slice(0, 7)} and ${target.slice(0, 7)} could not be read (${diff.error})`,
+			`what changes in the checkout ${CHECKOUT} between ${typeof commit === "string" ? commit.slice(0, 7) : "its unread commit"} and ${target.slice(0, 7)} could not be read (${diff.error})`,
 		);
 	return refusals;
 }
@@ -469,7 +469,7 @@ export function preUpdateSet(input: {
 				? "was refused"
 				: `failed at ${typeof night.failedStep === "string" ? night.failedStep : "an unnamed step"}`;
 		return missing(
-			`the night's run by hand ${how} (${String(night.reason ?? "no reason given")}); ${applicationRuns(night.appRunning)}`,
+			`the night's run by hand ${how} (${typeof night.reason === "string" ? night.reason : "no reason given"}); ${applicationRuns(night.appRunning)}`,
 		);
 	}
 	if (time.getTime() < input.began.getTime())

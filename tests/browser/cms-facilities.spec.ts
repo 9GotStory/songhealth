@@ -1509,7 +1509,7 @@ test("the Admin's editor asks for พิกัด, not ละติจูด or 
 	context,
 }) => {
 	test.skip(
-		!(await devAdminSessionRequested()),
+		!devAdminSessionRequested(),
 		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the native Admin with the development Admin session`,
 	);
 	gate(facilityReadiness);

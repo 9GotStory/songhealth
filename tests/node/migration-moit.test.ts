@@ -1170,10 +1170,10 @@ describe("verify of the MOITs", () => {
 			reused: new Set<number>(),
 			hashes: new Map([[31, "sha1:31"]]),
 			responses,
-			request: async (path: string) => {
+			request: (path: string) => {
 				const response = responses.get(path);
-				if (response === undefined) throw new Error(`unexpected request: ${path}`);
-				return response;
+				if (response === undefined) return Promise.reject(new Error(`unexpected request: ${path}`));
+				return Promise.resolve(response);
 			},
 		};
 	}

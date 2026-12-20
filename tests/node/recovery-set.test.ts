@@ -660,8 +660,11 @@ describe("mediaDifferences", () => {
 });
 
 describe("listStore", () => {
-	/** A store's reads over a tree of paths: a string is a file's content. */
-	function reads(tree: Record<string, string | "directory" | "link" | "fifo">): StoreReads {
+	/**
+	 * A store's reads over a tree of paths: "directory", "link" and "fifo" make one of those, any
+	 * other string is a file's content.
+	 */
+	function reads(tree: Record<string, string>): StoreReads {
 		return {
 			names: (dir) =>
 				Object.keys(tree).flatMap((path) => {

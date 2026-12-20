@@ -86,11 +86,12 @@ async function readRuntime(admin: helpers.CmsActor): Promise<RuntimeState> {
 		for (const trashed of [false, true]) {
 			const path = `/_emdash/api/content/${collection}${trashed ? "/trash" : ""}`;
 			for (const item of await helpers.listNativeItems(admin, path)) {
+				const { title } = helpers.dataOfItem(item);
 				entries.push({
 					collection,
 					id: String(item.id),
 					slug: typeof item.slug === "string" ? item.slug : null,
-					title: String(helpers.dataOfItem(item).title ?? ""),
+					title: typeof title === "string" ? title : "",
 					status: String(item.status),
 					trashed,
 				});

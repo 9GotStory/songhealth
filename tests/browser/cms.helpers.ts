@@ -1040,7 +1040,7 @@ export async function withNativeRole<T>(
 	};
 
 	// Phase 1 — request the mutation; classify commit state truthfully.
-	let phaseError: unknown;
+	let phaseError: CmsHelperError | undefined;
 	let mutated: "no" | "yes" | "uncertain" = "no";
 	try {
 		const switchResult = await setUserRole(admin, actor.userId, role);
@@ -2872,7 +2872,7 @@ export async function cleanupOwnedFixtures(
 	// proven-resolved ones.
 	registry.entries = registry.entries.filter((entry) => !resolvedEntryIds.has(entry.id));
 	registry.media = registry.media.filter((mediaId) => !resolvedMediaIds.has(mediaId));
-	return redactSecrets(report, scrubSecrets) as CleanupReport;
+	return redactSecrets<CleanupReport>(report, scrubSecrets);
 }
 
 /**
@@ -2989,7 +2989,7 @@ export interface SessionContext {
 }
 
 /** True when the runner opted in to the development Admin session. */
-export async function devAdminSessionRequested(): Promise<boolean> {
+export function devAdminSessionRequested(): boolean {
 	return env[ADMIN_SESSION_ENV]?.trim() === "dev-bypass";
 }
 
