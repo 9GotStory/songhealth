@@ -249,7 +249,7 @@ async function main() {
 
 // Fail closed on anything that escapes the bounded flow above, with the same
 // redacted shape and no error text.
-process.on("unhandledRejection", () => {
+function failClosed() {
   process.stdout.write(
     [
       "songhealth readiness: not-ready",
@@ -258,6 +258,8 @@ process.on("unhandledRejection", () => {
     ].join("\n") + "\n",
   );
   process.exit(1);
-});
+}
 
-main();
+// A rejection of main() itself, and one that no code awaits.
+process.on("unhandledRejection", failClosed);
+main().catch(failClosed);
