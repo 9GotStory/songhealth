@@ -307,6 +307,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   podman shim gave `.ImageName` as the unit's `<repository>:<tag>@sha256:<digest>`, Podman 5.7.0
   and 6.2.0 report `<repository>@sha256:<digest>`, and C1 could not pass on any host while its
   self-test passed.
+- A stand-in for a tool the command writes to, such as psql given a script on its standard input,
+  reads that input before it answers, as the real tool does. One that answers first ends the
+  command's write with EPIPE on a loaded machine (#590 retro: R13 failed once so).
 - A fixture for a tool the script runs with a field list, such as `journalctl --output-fields`,
   holds only the fields that list asks for, passed through the script's own list (`asPrinted` in
   `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
@@ -484,6 +487,11 @@ its refusals before it asks. Review reads each against the steps that run after 
   (`scripts/deployment.ts` `activeState`).
 
 Three review rounds of #463's code did not find these; the rehearsal machine did.
+
+A refusal, an exit status or a line that a host command gains has a case in
+`tests/node/<command>-command.test.ts`, which runs the command itself with stand-ins
+(`tests/node/host-commands.helpers.ts`). Its planning module's test does not reach the code that
+reads git, podman or systemctl and turns their answers into the module's facts (#590).
 
 A file a host step runs exists in the checkout that step names. A change that adds or edits one
 after its Release's pin says where the host gets it. In #466, `scripts/host/preflight.sh` was
