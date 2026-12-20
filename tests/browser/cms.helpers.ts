@@ -2872,7 +2872,7 @@ export async function cleanupOwnedFixtures(
 	// proven-resolved ones.
 	registry.entries = registry.entries.filter((entry) => !resolvedEntryIds.has(entry.id));
 	registry.media = registry.media.filter((mediaId) => !resolvedMediaIds.has(mediaId));
-	return redactSecrets<CleanupReport>(report, scrubSecrets);
+	return redactSecrets(report, scrubSecrets);
 }
 
 /**

@@ -46,7 +46,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { outputLost, thrownWhere } from "./command-failure.ts";
+import { outputLost, spawnErrorCode, thrownWhere } from "./command-failure.ts";
 import {
 	isSetName,
 	parseHostConfig,
@@ -380,8 +380,7 @@ function send(command: string | undefined, subject: string, body: string): boole
 		say(`sent through ${command}: ${subject}`);
 		return true;
 	}
-	const error: NodeJS.ErrnoException | undefined = sent.error;
-	const ended = error?.code ?? sent.signal ?? sent.status;
+	const ended = spawnErrorCode(sent.error) ?? sent.signal ?? sent.status;
 	say(`the alert command refused (${ended}): tried again at the next check: ${subject}`);
 	return false;
 }

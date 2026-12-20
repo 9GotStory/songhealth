@@ -60,7 +60,13 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { errorName, outputLost, printedState, thrownWhere } from "./command-failure.ts";
+import {
+	errorName,
+	outputLost,
+	printedState,
+	spawnErrorCode,
+	thrownWhere,
+} from "./command-failure.ts";
 import {
 	alertMessage,
 	APP_SERVICE,
@@ -319,8 +325,7 @@ function finish(
 	writeResult(recordedResult(result, accepted));
 	if (accepted) say(`reported through ${alertCommand}: ${alert.subject}`);
 	else {
-		const error: NodeJS.ErrnoException | undefined = sent.error;
-		const ended = error?.code ?? sent.signal ?? sent.status;
+		const ended = spawnErrorCode(sent.error) ?? sent.signal ?? sent.status;
 		say(`the alert command failed (${ended}): the watch tries it again at its next check`);
 	}
 	return 1;

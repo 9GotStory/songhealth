@@ -203,9 +203,15 @@ function started(result: ToolResult): boolean {
 function ending(result: ToolResult): string {
 	if (result.status !== null) return `exited ${result.status}`;
 	if (result.signal !== null) return `was ended by ${result.signal}`;
-	// A spawn failure is a system error, which carries its code (ENOENT, EACCES).
-	const error: NodeJS.ErrnoException | undefined = result.error;
-	return `could not run (${error?.code ?? "error"})`;
+	return `could not run (${spawnErrorCode(result.error) ?? "error"})`;
+}
+
+/**
+ * The code of a command that could not start: a system error, which carries one (ENOENT, EACCES).
+ */
+export function spawnErrorCode(error: Error | undefined): string | undefined {
+	const failure: NodeJS.ErrnoException | undefined = error;
+	return failure?.code;
 }
 
 /**

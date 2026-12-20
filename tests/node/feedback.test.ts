@@ -311,7 +311,8 @@ describe("the email", () => {
 			subject: message.subject,
 			text: message.text as string,
 		});
-		// With buffer: true the transport gives the whole message as a Buffer.
+		// With buffer: true the transport gives the whole message as a Buffer (nodemailer 10.6.1
+		// dist/esm/stream-transport/index.js).
 		assert.ok(Buffer.isBuffer(raw.message));
 		const headers = raw.message.toString("utf8").split("\r\n\r\n")[0] ?? "";
 		const names = headers

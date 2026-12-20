@@ -46,8 +46,9 @@ export default defineConfig(
 	},
 	astro.configs.recommended,
 	// eslint-plugin-astro reads the frontmatter and expressions with its default parser unless it
-	// is given typescript-eslint's. Its parser (astro-eslint-parser 3.2.0) has no projectService: it
-	// warns once a file and reads the nearest tsconfig.json instead, which project: true asks for.
+	// is given typescript-eslint's. Its parser has no projectService: it warns once a file and reads
+	// the nearest tsconfig.json instead, which project: true asks for (astro-eslint-parser 3.2.0
+	// lib/index.mjs parseScriptInternal).
 	{
 		files: ["**/*.astro"],
 		languageOptions: {
