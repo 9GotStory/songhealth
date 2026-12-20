@@ -335,7 +335,7 @@ function list<T>(
 	if (!Array.isArray(value)) throw new GrammarError(`${at} is not a list`);
 	const items = value.map((each, index) => item(each, `${at}[${index}]`));
 	const ordered = items.every(
-		(each, index) => index === 0 || byCodeUnit(key(items[index - 1]!), key(each)) < 0,
+		(each, index) => index === 0 || byCodeUnit(key(items[index - 1]), key(each)) < 0,
 	);
 	if (!ordered) throw new GrammarError(`${at} is not in order, or names one twice`);
 	return items;
@@ -678,7 +678,7 @@ export function walkUstar(
 			const prefix = cString(header.subarray(345, 500));
 			const raw = cString(header.subarray(0, 100));
 			const name = prefix === "" ? raw : `${prefix}/${raw}`;
-			const type = String.fromCharCode(header[156]!);
+			const type = String.fromCharCode(header[156]);
 			if (REFUSED_TYPES[type] !== undefined || !["0", "\0", "5"].includes(type)) {
 				const what = REFUSED_TYPES[type] ?? `an entry of type ${JSON.stringify(type)}`;
 				throw new ArchiveError(
@@ -792,10 +792,10 @@ export function parseDatabaseNames(
 	if (
 		lines.length === 3 &&
 		lines[2] === "" &&
-		ROLE_NAME.test(lines[0]!) &&
-		ROLE_NAME.test(lines[1]!)
+		ROLE_NAME.test(lines[0]) &&
+		ROLE_NAME.test(lines[1])
 	) {
-		return { database: lines[0]!, admin: lines[1]! };
+		return { database: lines[0], admin: lines[1] };
 	}
 	return {
 		error:
@@ -823,7 +823,7 @@ export function parseServes(runtime: Runtime, text: string): string | { error: s
 	const images = text
 		.split("\n")
 		.flatMap((line) => (line.startsWith("Image=") ? [line.slice(6)] : []));
-	if (images.length === 1 && PINNED_IMAGE.test(images[0]!)) return images[0]!;
+	if (images.length === 1 && PINNED_IMAGE.test(images[0])) return images[0];
 	return { error: `${runtime.serves.path} does not pin one image by digest` };
 }
 

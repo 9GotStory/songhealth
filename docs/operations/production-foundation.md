@@ -1210,6 +1210,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | Check | How | Where it runs |
 |---|---|---|
 | Types and `astro check` | `npm run typecheck` | CI and the workstation |
+| ESLint (#471) | `npm run lint` | CI and the workstation |
 | The build check | `npm run build:check` | CI and the workstation |
 | The node tests | `npm run test:node` | CI and the workstation |
 | The lifecycle harness's self-test | `tests/operations/verify-foundation.sh --self-test` | CI |
@@ -1220,9 +1221,6 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | The shell lint | `npm run lint:shell` | CI and the workstation |
 | The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.2.1` for the next one, `v1.2.0` for 1.2.1, `v1.1.0` for 1.2.0, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
-
-The repository has no ESLint. That is a recorded gap in the Product Owner's quality baseline,
-followed up in #471, not a check a Release passes.
 
 **The cut.** From a clean checkout, on the Node `package.json` pins (26.13.0), with `gh` signed in
 and the development runtime running (the image check uses its network and database):

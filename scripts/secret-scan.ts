@@ -136,7 +136,7 @@ function main(args: string[]): number {
 	}
 	try {
 		if (option === "--staged") return scanStaged() ? 0 : 1;
-		return scanCommits(option === "--ci" ? ciCommits() : value!) ? 0 : 1;
+		return scanCommits(option === "--ci" ? ciCommits() : value) ? 0 : 1;
 	} catch (error) {
 		console.error(`${COMMAND}: ${failureText(error)}`);
 		return 1;

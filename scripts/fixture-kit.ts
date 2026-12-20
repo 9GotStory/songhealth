@@ -125,7 +125,9 @@ export async function withFixtureKit<T>(work: (kit: FixtureKit) => Promise<T>): 
 	} finally {
 		for (const restore of restores) {
 			await restore().catch((error: unknown) =>
-				failures.push(`settings not restored: ${error instanceof Error ? error.message : error}`),
+				failures.push(
+					`settings not restored: ${error instanceof Error ? error.message : String(error)}`,
+				),
 			);
 		}
 		// Entries first, so no entry still uses a picture or term when it goes.

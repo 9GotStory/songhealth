@@ -55,13 +55,13 @@ try {
 			// Every weight the probes use has loaded before they are measured.
 			await document.fonts.ready;
 			return probes.map((row, index) => ({
-				word: words[index]!,
+				word: words[index],
 				widths: row.map((probe) => Math.round(probe.getBoundingClientRect().width)),
 			}));
 		},
 		{ words: [...KEPT_WORDS], sizes: SIZES },
 	);
-	rows.sort((a, b) => b.widths[0]! - a.widths[0]!);
+	rows.sort((a, b) => b.widths[0] - a.widths[0]);
 	console.log(`| Word | Characters | ${SIZES.map(({ name }) => name).join(" | ")} |`);
 	console.log(`| --- | --- | ${SIZES.map(() => "---").join(" | ")} |`);
 	for (const { word, widths } of rows) {

@@ -273,7 +273,7 @@ async function requireAdminSession(
 	collection: string,
 	collectionLabel: string,
 ): Promise<Locator> {
-	if (await devAdminSessionRequested()) {
+	if (devAdminSessionRequested()) {
 		await openDevAdminSession(page.context());
 		sessionOpened = true;
 	}
@@ -464,7 +464,7 @@ test.beforeAll(async () => {
 				Array<{ slug?: string; type?: string; validation?: { subFields?: unknown } }> | undefined
 		)?.find((field) => field.slug === "gallery");
 		const subFields = Array.isArray(galleryField?.validation?.subFields)
-			? (galleryField!.validation!.subFields as Array<{
+			? (galleryField.validation.subFields as Array<{
 					slug?: string;
 					type?: string;
 					required?: boolean;

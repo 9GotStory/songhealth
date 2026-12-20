@@ -298,7 +298,7 @@ test("the card holds, 32 px apart, the type picker, the corruption note, the det
 		const boxes = await parts.parts.evaluateAll((elements) =>
 			elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect),
 		);
-		gaps[width] = boxes.slice(1).map((box, index) => Math.round(box.y - bottomOf(boxes[index]!)));
+		gaps[width] = boxes.slice(1).map((box, index) => Math.round(box.y - bottomOf(boxes[index])));
 	}
 	seen.gaps = gaps;
 	expected.gaps = { 375: [32, 32, 32, 32], 1440: [32, 32, 32, 32] };
@@ -446,8 +446,8 @@ test("the type picker is a fieldset named ประเภทเรื่อง, 
 		);
 		layout[width] = {
 			perRow: await itemsPerRow(parts.tiles),
-			down: Math.round(boxes[width >= 640 ? 2 : 1]!.y - bottomOf(boxes[0]!)),
-			across: width >= 640 ? Math.round(boxes[1]!.x - boxes[0]!.x - boxes[0]!.width) : null,
+			down: Math.round(boxes[width >= 640 ? 2 : 1].y - bottomOf(boxes[0])),
+			across: width >= 640 ? Math.round(boxes[1].x - boxes[0].x - boxes[0].width) : null,
 		};
 	}
 	seen.layout = layout;

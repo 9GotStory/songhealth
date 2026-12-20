@@ -20,6 +20,7 @@ export default {
 				"playwright.config.ts",
 				"deploy/dev-quadlet/astro.dev.config.mjs",
 				"src/live.config.ts",
+				"scripts/verify-readiness.mjs",
 			],
 			options: { useTabs: false, tabWidth: 2 },
 		},

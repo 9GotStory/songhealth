@@ -386,7 +386,7 @@ export function planAdd(dataset: DemoDataset, live: LiveState): AddPlan {
 			wanted.every(
 				(fields, index) =>
 					fields !== undefined &&
-					MENU_ITEM_FIELDS.every((key) => fields[key] === holds[index]![key]),
+					MENU_ITEM_FIELDS.every((key) => fields[key] === holds[index][key]),
 			);
 		if (!same) plan.menus.push({ name, items });
 	}

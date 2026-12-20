@@ -91,9 +91,7 @@ export function officeContactFrom(settings: Record<string, unknown>): OfficeCont
 		...coordinatesFrom(settings.coordinates),
 		lineUrl: trimmedText(settings.line_url),
 	};
-	return Object.fromEntries(
-		Object.entries(contact).filter(([, value]) => value !== undefined),
-	) as OfficeContact;
+	return Object.fromEntries(Object.entries(contact).filter(([, value]) => value !== undefined));
 }
 
 /**

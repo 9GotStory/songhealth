@@ -56,8 +56,8 @@ const LIBRARY = new Map<string, DownloadableFile>([
 /** The page's options, with a file read that finds only the LIBRARY's files. */
 const OPTIONS = {
 	siteOrigin: SITE,
-	readFile: async (value: { meta?: { storageKey?: unknown } } | null | undefined) =>
-		LIBRARY.get(String(value?.meta?.storageKey)),
+	readFile: (value: { meta?: { storageKey?: unknown } } | null | undefined) =>
+		Promise.resolve(LIBRARY.get(String(value?.meta?.storageKey))),
 };
 
 /** Each card's Requirement, with its own Evidence labels and each sub-Requirement's. */

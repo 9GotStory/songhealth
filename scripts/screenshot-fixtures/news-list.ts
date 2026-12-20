@@ -42,7 +42,7 @@ const fixtures: Fixtures = async ({ admin, helpers, borrow, picture, term }) => 
 	await borrow("news");
 	const pictures: string[] = [];
 	for (const [index, [from, to]] of PICTURES.slice(0, count).entries()) {
-		pictures.push(await picture(`ภาพประกอบข่าวตัวอย่าง ${index + 1}`, from!, to!));
+		pictures.push(await picture(`ภาพประกอบข่าวตัวอย่าง ${index + 1}`, from, to));
 	}
 	const category = await term("news_category", "ประชาสัมพันธ์");
 	// The first is the newest: each one after it is published a day earlier.

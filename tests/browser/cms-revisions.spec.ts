@@ -1014,7 +1014,7 @@ async function reconcileHolderLease(
 			);
 		}
 	}
-	const deletion: NativeResult = release!;
+	const deletion: NativeResult = release;
 	if (deletion.ok) {
 		// Shape-strict resolution (corrective round 2, R2-F3): only an
 		// EXPLICIT `released: true` resolves directly. `released: false`, a
@@ -2320,8 +2320,9 @@ test("SEO boundary: a collection without SEO enabled refuses SEO writes truthful
 		"the refused SEO write creates no content revision",
 	).toBe(revisionsBefore);
 	const current = nativeItemOf(await readEntry(admin, PERSONNEL_COLLECTION, entry.entryId!));
+	const { title } = dataOfItem(current);
 	expect(
-		String(dataOfItem(current).title ?? "").startsWith(`${SYNTHETIC_FIXTURE_MARK} seo-disabled`),
+		typeof title === "string" && title.startsWith(`${SYNTHETIC_FIXTURE_MARK} seo-disabled`),
 		"the live data is untouched: the entry keeps its original fixture title",
 	).toBe(true);
 });

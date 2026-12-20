@@ -108,7 +108,7 @@ describe("what Gitleaks reads", () => {
 
 	it("has a blank line before each line, which a finding's line leads back to", () => {
 		const input = inputOf(pieces).split("\n");
-		assert.deepEqual(input.with(0, input[0]!.trim()), [
+		assert.deepEqual(input.with(0, input[0].trim()), [
 			...["", "", "one"],
 			...["", "", "", "three"],
 			...["", "one"],

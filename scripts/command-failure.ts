@@ -175,8 +175,11 @@ export function runTool(
 }
 
 /** What a tool's answer is read from. */
-type ToolResult = Pick<SpawnSyncReturns<unknown>, "status" | "signal" | "error" | "stdout"> & {
-	stderr?: unknown;
+type ToolResult = Pick<
+	SpawnSyncReturns<string | Buffer>,
+	"status" | "signal" | "error" | "stdout"
+> & {
+	stderr?: string | Buffer | null;
 };
 
 /** A tool's yes or no, or the line that names a tool that could not answer, and how it ended. */
@@ -200,7 +203,15 @@ function started(result: ToolResult): boolean {
 function ending(result: ToolResult): string {
 	if (result.status !== null) return `exited ${result.status}`;
 	if (result.signal !== null) return `was ended by ${result.signal}`;
-	return `could not run (${(result.error as NodeJS.ErrnoException | undefined)?.code ?? "error"})`;
+	return `could not run (${spawnErrorCode(result.error) ?? "error"})`;
+}
+
+/**
+ * The code of a command that could not start: a system error, which carries one (ENOENT, EACCES).
+ */
+export function spawnErrorCode(error: Error | undefined): string | undefined {
+	const failure: NodeJS.ErrnoException | undefined = error;
+	return failure?.code;
 }
 
 /**

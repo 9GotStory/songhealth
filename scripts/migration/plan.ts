@@ -178,9 +178,7 @@ export const holdsText = (html: string) =>
 
 /** The address in each `href` of an HTML text. */
 export const linksIn = (html: string) =>
-	[...html.matchAll(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map(
-		(match) => match[1] ?? match[2]!,
-	);
+	[...html.matchAll(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((match) => match[1] ?? match[2]);
 
 /**
  * The path of an address on the Legacy site, as the uploads copy names its files
@@ -332,7 +330,7 @@ function csvRecords(text: string): string[][] {
 	let cell = "";
 	let quoted = false;
 	for (let at = text.startsWith(BYTE_ORDER_MARK) ? 1 : 0; at < text.length; at++) {
-		const char = text[at]!;
+		const char = text[at];
 		if (quoted) {
 			if (char !== '"') cell += char;
 			else if (text[at + 1] === '"') cell += text[++at];
@@ -371,7 +369,7 @@ function readList(text: string): { header: string[]; rows: ListRow[] } {
 				`row ${index + 1} of the earlier list has ${cells.length} cells, not ${header.length}`,
 			);
 		}
-		const row = Object.fromEntries(header.map((column, at) => [column, cells[at]!])) as ListRow;
+		const row = Object.fromEntries(header.map((column, at) => [column, cells[at]])) as ListRow;
 		if (!/^\d+$/.test(row.wp_id))
 			throw new Error(`row ${index + 1} of the earlier list has no WordPress ID`);
 		if (ids.has(row.wp_id))
@@ -540,13 +538,13 @@ function inventoryOf(
 	const items: Inventory["items"] = Object.fromEntries(
 		[...ITEM_TYPES, "page"].map((type) => [type, {}]),
 	);
-	for (const item of site.items) count(items[item.type]!, item.status);
-	for (const page of site.pages) count(items.page!, page.status);
+	for (const item of site.items) count(items[item.type], item.status);
+	for (const page of site.pages) count(items.page, page.status);
 	const published = site.items.filter((item) => item.status === "publish");
 	const categories: Inventory["categories"] = Object.fromEntries(
 		ITEM_TYPES.map((type) => [type, {}]),
 	);
-	for (const item of published) count(categories[item.type]!, categoriesCell(item) || "(none)");
+	for (const item of published) count(categories[item.type], categoriesCell(item) || "(none)");
 	// The slugs of the items that use each attachment ID, and the attachments each type uses.
 	const itemsUsing = new Map<number, string[]>();
 	const usedByType = Object.fromEntries(ITEM_TYPES.map((type) => [type, new Set<number>()]));
@@ -555,7 +553,7 @@ function inventoryOf(
 		const uses = usesOf(item, files);
 		for (const id of uses.attachments) {
 			itemsUsing.set(id, [...(itemsUsing.get(id) ?? []), item.slug]);
-			if (files.byId.has(id)) usedByType[item.type]!.add(id);
+			if (files.byId.has(id)) usedByType[item.type].add(id);
 		}
 		for (const { href, path } of uses.unlisted) {
 			unlistedLinks.push({ item: item.slug, href, inUploads: files.uploads.has(path) });
@@ -579,7 +577,7 @@ function inventoryOf(
 		attachments: {
 			total: site.attachments.length,
 			used: site.attachments.length - unused.length,
-			usedBy: Object.fromEntries(ITEM_TYPES.map((type) => [type, usedByType[type]!.size])),
+			usedBy: Object.fromEntries(ITEM_TYPES.map((type) => [type, usedByType[type].size])),
 			unused: unused.length,
 			unusedByExtension,
 		},
@@ -656,7 +654,7 @@ export function plan({ site, uploads, earlierList }: PlanInput): Plan {
 		...Object.fromEntries(header.map((column) => [column, ""])),
 		...row,
 	}));
-	const lines = [header, ...rows.map((row) => header.map((column) => row[column]!))];
+	const lines = [header, ...rows.map((row) => header.map((column) => row[column]))];
 	return {
 		rows,
 		list: BYTE_ORDER_MARK + lines.map((cells) => `${cells.map(csvCell).join(",")}\r\n`).join(""),

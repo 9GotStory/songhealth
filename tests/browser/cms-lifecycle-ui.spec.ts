@@ -67,7 +67,7 @@ async function openEditor(page: import("@playwright/test").Page, path: string): 
 }
 
 test.beforeAll(async () => {
-	sessionRequested = await devAdminSessionRequested();
+	sessionRequested = devAdminSessionRequested();
 	admin = await devAdminActor();
 	roleFixture = await roleFixtureActor(admin);
 });

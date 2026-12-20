@@ -103,11 +103,11 @@ describe("runTool", () => {
 		const failed = ask("process.exit(2)");
 		assert.ok("failure" in failed);
 		assert.match(failed.failure, /^grep failed while reading a line \(exit 2\); /);
-		rmSync(dirname(/ is in (\S+), owner-only$/.exec(failed.failure)![1]!), { recursive: true });
+		rmSync(dirname(/ is in (\S+), owner-only$/.exec(failed.failure)![1]), { recursive: true });
 		// Without the question's exit, 1 is a failure as any other.
 		const ran = node("process.exit(1)");
 		assert.ok("failure" in ran);
-		rmSync(dirname(/ is in (\S+), owner-only$/.exec(ran.failure)![1]!), { recursive: true });
+		rmSync(dirname(/ is in (\S+), owner-only$/.exec(ran.failure)![1]), { recursive: true });
 	});
 
 	it("names the program, and no file, when the program never started", () => {
@@ -476,10 +476,10 @@ describe("a command's own output", () => {
 			streams[at] = full();
 			const lost = outputLost(streams);
 			assert.equal(await outputFailed(lost), false, "nothing was written yet");
-			streams[at]!.write("a line\n");
+			streams[at].write("a line\n");
 			assert.equal(lost.aborted, false, "a failed write is told after the call, not by it");
 			assert.equal(await outputFailed(lost), true);
-			streams[at]!.write("another line\n");
+			streams[at].write("another line\n");
 			assert.equal(await outputFailed(lost), true);
 		}
 	});

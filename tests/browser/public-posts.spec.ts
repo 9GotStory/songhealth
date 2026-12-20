@@ -481,17 +481,17 @@ async function expectFrameFollows(
 		at,
 		boxes: [frame, titleBox, endBox],
 	} of offsets) {
-		const frameBottom = frame!.y + frame!.height;
-		const endBottom = endBox!.y + endBox!.height;
+		const frameBottom = frame.y + frame.height;
+		const endBottom = endBox.y + endBox.height;
 		if (frameBottom > endBottom + 0.5)
 			pastTheEnd.push(`at ${at} px: by ${frameBottom - endBottom} px`);
 		if (Math.abs(frameBottom - endBottom) <= 0.5) stopped += 1;
-		if (titleBox!.y + titleBox!.height < 0 && endBottom > windowHeight) {
+		if (titleBox.y + titleBox.height < 0 && endBottom > windowHeight) {
 			following += 1;
-			if (frame!.y < headerHeight || frameBottom > windowHeight) {
-				outOfView.push(`at ${at} px: from ${frame!.y} to ${frameBottom}`);
+			if (frame.y < headerHeight || frameBottom > windowHeight) {
+				outOfView.push(`at ${at} px: from ${frame.y} to ${frameBottom}`);
 			}
-			if (Math.abs(frame!.y - headerHeight - 24) <= 0.5) stuck += 1;
+			if (Math.abs(frame.y - headerHeight - 24) <= 0.5) stuck += 1;
 		}
 	}
 	expect(following, "the left column scrolls past the window at some offsets").toBeGreaterThan(0);
@@ -501,7 +501,7 @@ async function expectFrameFollows(
 	expect(stopped, "the frame stops at the end of the left column").toBeGreaterThan(0);
 	return offsets.map(({ at, boxes: [frame, , , ...moreBoxes] }) => ({
 		at,
-		frame: frame!,
+		frame: frame,
 		more: moreBoxes,
 	}));
 }
@@ -919,7 +919,7 @@ test("while an Activity post with photos scrolls at 1440 px, its frame stays in 
 		main.locator("dl"),
 		[photos],
 	)) {
-		if (overlap(frame, photosBox!)) overlaps.push(`the frame at ${at} px`);
+		if (overlap(frame, photosBox)) overlaps.push(`the frame at ${at} px`);
 	}
 	expect(overlaps, "the frame never overlaps the photos").toEqual([]);
 	await page.evaluate(() => window.scrollTo(0, 0));
@@ -1086,7 +1086,7 @@ test.describe("the lightbox", () => {
 		}
 
 		await page.goto(pictured.activities.path);
-		await photosOf(page, "activities")[0]![1].getByRole("link").first().click();
+		await photosOf(page, "activities")[0][1].getByRole("link").first().click();
 		await expect(counter, "the photos without the picture").toHaveText("1 / 4");
 	});
 
@@ -1409,21 +1409,21 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 						for (const part of (["body", "source", "topic"] as const).filter(
 							(part) => !post.parts.includes(part),
 						)) {
-							const [name, absent] = trailing[part][0]!;
+							const [name, absent] = trailing[part][0];
 							await expect(absent, `${label}: no ${name}`).toHaveCount(0);
 						}
 						if (shown.length > 0) {
 							// The text starts under the frame where the frame comes before it, else under the
 							// field (Product Owner, 2026-11-14: #285 comment 6877659654, item 2).
 							const [aboveName, above] =
-								pictureShown && !twoColumns ? framed[0]! : (["the field", field] as NamedPart);
+								pictureShown && !twoColumns ? framed[0] : (["the field", field] as NamedPart);
 							const under =
 								pictureShown && !twoColumns
 									? TEXT_UNDER_FRAME
 									: viewport.width >= 1024
 										? TEXT_UNDER_FIELD.fromLg
 										: TEXT_UNDER_FIELD.belowLg;
-							const [firstName, first] = shown[0]!;
+							const [firstName, first] = shown[0];
 							const aboveBox = await boxOf(above, `${label}: ${aboveName}`);
 							const firstBox = await boxOf(first, `${label}: ${firstName}`);
 							const gap = firstBox.y - aboveBox.y - aboveBox.height;
@@ -1442,7 +1442,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 							}
 							for (const [index, [name, part]] of shown.entries()) {
 								if (index === 0 || name === "the topics") continue;
-								const [prevName, prev] = shown[index - 1]!;
+								const [prevName, prev] = shown[index - 1];
 								const prevBox = await boxOf(prev, `${label}: ${prevName}`);
 								const box = await boxOf(part, `${label}: ${name}`);
 								const apart = box.y - prevBox.y - prevBox.height;

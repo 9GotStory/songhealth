@@ -193,8 +193,8 @@ and their workflow:
   feature acceptance, and as the Operator runs every production command: an agent has no way to
   act on Production ([ADR 0011](docs/adr/0011-agents-have-no-way-to-act-on-production.md)).
 - **Commit checks:** `git config core.hooksPath .githooks`, once per clone, makes every commit
-  pass `.githooks/pre-commit` (the pinned Node, formatting, Knip, typecheck, the
-  invisible-character scan, and ShellCheck when a shell script is staged) and
+  pass `.githooks/pre-commit` (the pinned Node, formatting, Knip, typecheck, ESLint on the staged
+  code files, the invisible-character scan, and ShellCheck when a shell script is staged) and
   `.githooks/commit-msg` (a `type(scope): ` subject). Both also keep
   [private names](#private-names) out, and the first keeps [secrets](#secret-scanning) out.
   `node scripts/check-setup.ts` reports a clone whose hooks are not enabled or whose Gitleaks is

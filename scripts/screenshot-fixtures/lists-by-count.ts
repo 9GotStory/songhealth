@@ -132,7 +132,7 @@ async function announcements({ admin, helpers, block }: FixtureKit): Promise<voi
 				announcement_at: daysAgo(index + 1),
 				...dates,
 			},
-			taxonomies: { announcement_type: [types[index % types.length]!] },
+			taxonomies: { announcement_type: [types[index % types.length]] },
 		});
 		if (!entry.result.ok) throw new Error(`announcement: ${helpers.nativeRefusalOf(entry.result)}`);
 		await helpers.publishEntryAt(admin, "announcements", entry.entryId!, daysAgo(index + 1));
@@ -169,7 +169,7 @@ async function documents({ admin, helpers, term }: FixtureKit): Promise<Capture[
 				owner_source: "สำนักงานสาธารณสุขอำเภอสอง",
 				...(index === 1 ? { domain_status: "expired" } : {}),
 			},
-			taxonomies: { document_type: [types[index % types.length]!] },
+			taxonomies: { document_type: [types[index % types.length]] },
 		});
 		if (!entry.result.ok) throw new Error(`document: ${helpers.nativeRefusalOf(entry.result)}`);
 		await helpers.publishEntryAt(admin, "documents", entry.entryId!, daysAgo(index + 1));
@@ -224,7 +224,7 @@ async function services({ admin, helpers, term }: FixtureKit): Promise<void> {
 						}),
 				...(icon ? { icon } : {}),
 			},
-			taxonomies: { service_category: [categories[index % categories.length]!] },
+			taxonomies: { service_category: [categories[index % categories.length]] },
 		});
 		if (!entry.result.ok) throw new Error(`service: ${helpers.nativeRefusalOf(entry.result)}`);
 		await helpers.publishEntryAt(admin, "services", entry.entryId!, daysAgo(index + 1));
@@ -265,8 +265,8 @@ async function healthServices({ admin, helpers, term }: FixtureKit): Promise<Cap
 					: { coordinates: `${18.47 + index / 1000}, ${100.19 + index / 1000}` }),
 			},
 			taxonomies: {
-				facility_type: [types[index % types.length]!],
-				area: [areas[index % areas.length]!],
+				facility_type: [types[index % types.length]],
+				area: [areas[index % areas.length]],
 			},
 		});
 		if (!entry.result.ok) {
@@ -321,7 +321,7 @@ async function healthReports({ admin, helpers, term }: FixtureKit): Promise<Capt
 				...(index === 1 ? {} : { fiscal_year: index < count / 2 ? 2570 : 2569 }),
 				...(index % 3 === 2 ? {} : { report_at: daysAgo(index + 2) }),
 			},
-			taxonomies: { report_type: [types[index % types.length]!] },
+			taxonomies: { report_type: [types[index % types.length]] },
 			references: { report_document: [(own ?? fileGone)?.id ?? shared] },
 		});
 		if (!entry.result.ok) {

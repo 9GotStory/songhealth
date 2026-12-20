@@ -1,51 +1,12 @@
-// T012 — Private, repeatable, on-demand, non-mutating aggregate readiness
-// helper (Feature 001, User Story 1).
-//
-// Authority:
-// - specs/001-platform-foundation/tasks.md T012 and T009 (dependency graph
-//   T009 -> T012; the readiness helper is the ONLY demonstrated Songhealth
-//   extension, per the Scope Guardrails and blueprint §22 extension gate)
-// - specs/001-platform-foundation/spec.md FR-003 (private, repeatable, on
-//   demand, non-mutating; no public health endpoint), FR-007 (no secret values
-//   in readiness/failure output), FR-011 (readiness distinguishes a usable
-//   platform from a merely running process; recurring checks stay
-//   non-mutating), FR-012 (actionable failures without sensitive disclosure
-//   or false readiness), FR-015/FR-016, FR-018, FR-019
-// - specs/001-platform-foundation/plan.md "Runtime verification and
-//   readiness" (loopback `/` with the expected SSR marker, bounded PostgreSQL
-//   connectivity check, expected-media-mount presence/readability, redacted
-//   evidence only; not a health API, monitoring framework, service layer, or
-//   plugin framework)
-// - specs/001-platform-foundation/data-model.md §1 (output may name the
-//   missing field or dependency but must not print values), §4 (media
-//   recurring check is presence/readability without mutation; no silent
-//   empty-directory substitution), §5 (Readiness Result: overall state
-//   exactly `ready`/`not-ready`, ISO 8601 timestamp context, safe dependency
-//   name on failure)
-// - specs/001-platform-foundation/quickstart.md §3.1 (expected result table)
-// - docs/website-modernization-docs/current/10-system-blueprint.md §20.1
-//   (native runtime configuration contract: HOST/PORT application server,
-//   PG* PostgreSQL runtime inputs, stable `./media` mount path)
-// - tests/node/foundation.test.ts — the accepted executable T009 contract
-//   this helper must satisfy (black-box: child process, curated environment,
-//   disposable working directory, loopback fixtures).
-//
-// Deliberate constraints:
-// - Operational verification only. No endpoint, no health API, no monitoring
-//   framework, no service/repository layer, no Product logic, no migration
-//   status/apply/check gate, and no media write/read/remove probe — those
-//   startup-acceptance gates belong to T013.
-// - Output is a state token, an ISO 8601 timestamp, and at most a safe
-//   field/dependency name. Configured values, URLs, identity components,
-//   secrets, response bodies, raw error text, and stack traces are never
-//   printed; raw errors are mapped to a generic dependency failure.
-// - Every dependency check is individually bounded, and the whole run has an
-//   overall wall-clock bound, so a dependency that accepts connections but
-//   never responds still produces a deterministic self-terminated not-ready
-//   result (T009's bound).
-// - Media checking is presence/readability only (stat + readdir): nothing is
-//   ever created, written, chmodded, deleted, or replaced, so a missing mount
-//   remains missing.
+// The readiness check (Feature 001 T012; specs/001-platform-foundation/spec.md FR-003, FR-007,
+// FR-011, FR-012): private, on demand and non-mutating. It reads the runtime inputs, then the
+// loopback page's SSR marker, PostgreSQL and the media mount, and prints `ready` or `not-ready`, an
+// ISO 8601 time and at most a safe field or dependency name (data-model.md §5): never a configured
+// value, raw error text or a stack trace. Each check has its own time bound and the run an overall
+// one, so a dependency that never answers still ends not-ready. The media check only stats and
+// lists the mount: nothing is created, written or removed. The Quadlet's HealthCmd
+// (deploy/quadlet/songhealth-app.container) and scripts/deployment.ts's ready step run it;
+// tests/node/foundation.test.ts holds its contract.
 
 import { readdir, stat } from "node:fs/promises";
 import pg from "pg";
@@ -79,15 +40,7 @@ const OVERALL_BOUND_MS = 8_000;
 // The migration URL, public origin, and encryption key are startup-gate
 // inputs validated at the configuration boundary (T008), not recurring
 // readiness dependencies.
-const REQUIRED_INPUTS = [
-  "HOST",
-  "PORT",
-  "PGHOST",
-  "PGPORT",
-  "PGDATABASE",
-  "PGUSER",
-  "PGPASSWORD",
-];
+const REQUIRED_INPUTS = ["HOST", "PORT", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD"];
 
 function isMissingInput(value) {
   return typeof value !== "string" || value.trim() === "";
@@ -190,17 +143,29 @@ async function evaluateReadiness() {
     }
   }
   if (!isLoopbackHost(process.env.HOST.trim())) {
-    return { ready: false, detail: "invalid input: HOST must designate the loopback application address" };
+    return {
+      ready: false,
+      detail: "invalid input: HOST must designate the loopback application address",
+    };
   }
 
   if (!(await checkRuntimeDependency())) {
-    return { ready: false, detail: "failed dependency: runtime (loopback SSR verification failed)" };
+    return {
+      ready: false,
+      detail: "failed dependency: runtime (loopback SSR verification failed)",
+    };
   }
   if (!(await checkDatabaseDependency())) {
-    return { ready: false, detail: "failed dependency: database (PostgreSQL connectivity check failed)" };
+    return {
+      ready: false,
+      detail: "failed dependency: database (PostgreSQL connectivity check failed)",
+    };
   }
   if (!(await checkMediaDependency())) {
-    return { ready: false, detail: "failed dependency: media (expected media mount missing or unreadable)" };
+    return {
+      ready: false,
+      detail: "failed dependency: media (expected media mount missing or unreadable)",
+    };
   }
   return { ready: true, detail: null };
 }
@@ -214,7 +179,14 @@ async function evaluateReadiness() {
 async function main() {
   let watchdog;
   const deadline = new Promise((resolve) => {
-    watchdog = setTimeout(() => resolve({ ready: false, detail: "failed dependency: a readiness check exceeded its overall time bound" }), OVERALL_BOUND_MS);
+    watchdog = setTimeout(
+      () =>
+        resolve({
+          ready: false,
+          detail: "failed dependency: a readiness check exceeded its overall time bound",
+        }),
+      OVERALL_BOUND_MS,
+    );
   });
   let result;
   try {
@@ -238,7 +210,7 @@ async function main() {
 
 // Fail closed on anything that escapes the bounded flow above, with the same
 // redacted shape and no error text.
-process.on("unhandledRejection", () => {
+function failClosed() {
   process.stdout.write(
     [
       "songhealth readiness: not-ready",
@@ -247,6 +219,8 @@ process.on("unhandledRejection", () => {
     ].join("\n") + "\n",
   );
   process.exit(1);
-});
+}
 
-main();
+// A rejection of main() itself, and one that no code awaits.
+process.on("unhandledRejection", failClosed);
+main().catch(failClosed);

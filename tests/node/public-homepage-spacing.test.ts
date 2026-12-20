@@ -35,7 +35,7 @@ describe("the Homepage sections' space", () => {
 		for (const shown of everyCombination()) {
 			const spacing = homepageSpacing(shown);
 			for (let index = 1; index < shown.length; index++) {
-				const [before, after] = [shown[index - 1]!, shown[index]!];
+				const [before, after] = [shown[index - 1], shown[index]];
 				const spaces = Number(spacing[before].below) + Number(spacing[after].above);
 				assert.equal(spaces, 1, `between ${before} and ${after} of ${shown.join(", ")}`);
 			}
@@ -44,7 +44,7 @@ describe("the Homepage sections' space", () => {
 
 	it("gives the first section after the deep field its space above, the strip and the band aside", () => {
 		for (const shown of everyCombination()) {
-			const first = shown[0]!;
+			const first = shown[0];
 			const own = first === "leadership" || first === "announcements";
 			assert.equal(homepageSpacing(shown)[first].above, !own, `${first} of ${shown.join(", ")}`);
 		}

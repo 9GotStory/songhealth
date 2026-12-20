@@ -1296,7 +1296,7 @@ async function placesOfRow(row: Locator) {
 			tileToText: tile && column ? Math.round(box(column).left - box(tile).right) : "missing",
 			textToArrow: column && circle ? Math.round(box(circle).left - box(column).right) : "no arrow",
 			oneLine: parts.every(
-				(part, index) => index === 0 || box(parts[index - 1]!).right <= box(part).left + 0.5,
+				(part, index) => index === 0 || box(parts[index - 1]).right <= box(part).left + 0.5,
 			),
 			centred: middles.length > 1 && Math.max(...middles) - Math.min(...middles) < 1,
 			down: {

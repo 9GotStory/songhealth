@@ -344,7 +344,7 @@ async function mediaPublicAddress(
 		const result = await cmsRequest(actor, `/_emdash/api/media?${query.toString()}`);
 		expect(result.ok, "the native media listing must be readable").toBe(true);
 		const data = (result.body as { data?: { items?: unknown[]; nextCursor?: unknown } }).data;
-		const items = Array.isArray(data?.items) ? data!.items : [];
+		const items = Array.isArray(data?.items) ? data.items : [];
 		for (const raw of items) {
 			const item = raw as { id?: unknown; url?: unknown };
 			if (item.id === mediaId) {
@@ -473,11 +473,7 @@ async function fsPromisesOf(): Promise<{
 	unlink: (p: string) => Promise<void>;
 }> {
 	const specifier = "node:fs/promises";
-	return (await import(specifier)) as unknown as {
-		appendFile: (p: string, data: string, encoding: "utf8") => Promise<void>;
-		readFile: (p: string, encoding: "utf8") => Promise<string>;
-		unlink: (p: string) => Promise<void>;
-	};
+	return await import(specifier);
 }
 
 function manifestPathOf(): string | undefined {
@@ -522,7 +518,10 @@ async function readManifest(
 		if (code === "ENOENT") {
 			return { status: "absent" };
 		}
-		return { status: "unreadable", reason: String(code ?? (cause as Error).message) };
+		return {
+			status: "unreadable",
+			reason: typeof code === "string" ? code : (cause as Error).message,
+		};
 	}
 	const records: OwnershipRecord[] = [];
 	for (const line of contents.split("\n")) {
@@ -561,7 +560,10 @@ async function unlinkIfProvenAbsent(
 		if (code === "ENOENT") {
 			return { removed: true };
 		}
-		return { removed: false, failure: String(code ?? (cause as Error).message) };
+		return {
+			removed: false,
+			failure: typeof code === "string" ? code : (cause as Error).message,
+		};
 	}
 }
 
@@ -2409,9 +2411,7 @@ test("reference identity, opt-in hydration and multi-page traversal", async () =
 		).toBeUndefined();
 		const pageOneSet = new Set(entriesOf(collectionPageOne).map((entry: RouteEntry) => entry.id));
 		for (const entry of entriesOf(collectionPageTwo)) {
-			expect(pageOneSet.has(entry.id as string), "keyset pagination pages must be disjoint").toBe(
-				false,
-			);
+			expect(pageOneSet.has(entry.id), "keyset pagination pages must be disjoint").toBe(false);
 		}
 	}
 });
@@ -2457,7 +2457,7 @@ test("missing files: a published Document whose media asset was removed reads as
 		"the owned asset must appear in the native media listing bound to its exact identity, carrying its supported public address — a selection id alone does not establish the boundary",
 	).toBe(true);
 	const addressCandidate = address as string;
-	const assetUrl = new URL(addressCandidate as string, PERSISTENT_DEVELOPMENT_ORIGIN);
+	const assetUrl = new URL(addressCandidate, PERSISTENT_DEVELOPMENT_ORIGIN);
 	expect(
 		assetUrl.origin,
 		"the asset address must resolve onto the one authorized development origin",
@@ -2623,7 +2623,7 @@ test("native error channel: a malformed pagination cursor surfaces the real nati
 	expect(missingAnchor.body.entries).toEqual([]);
 });
 
-test("R3-B settlement validation (regression): invalid resolved/refused records settle nothing and stay outstanding; valid settlements still function", async () => {
+test("R3-B settlement validation (regression): invalid resolved/refused records settle nothing and stay outstanding; valid settlements still function", () => {
 	// Corrective round 4 (R3-B only): validation of phase, kind and the
 	// kind-specific synthetic ownership identity happens BEFORE a record
 	// enters the settlement set, matches another row, or is skipped as
@@ -2720,7 +2720,7 @@ test("R3-B settlement validation (regression): invalid resolved/refused records 
 	expect(mixed.length).toBe(3);
 });
 
-test("R3-B whole-manifest admission (remediation regression): any invalid row freezes the entire journal before any native work", async () => {
+test("R3-B whole-manifest admission (remediation regression): any invalid row freezes the entire journal before any native work", () => {
 	// Bounded recovery remediation: the complete manifest is validated row
 	// by row BEFORE any native mutation is planned — an invalid row blocks
 	// the WHOLE file (no helper cleanup, no reconciliation, no settlement
@@ -2834,7 +2834,7 @@ test("R3-B whole-manifest admission (remediation regression): any invalid row fr
 	expect(admitted.outstanding.length, "exactly the unsettled identities remain pending").toBe(2);
 });
 
-test("scope reduction (regression): historical ownership evidence always HOLDs — no replay, no adoption, no evidence removal", async () => {
+test("scope reduction (regression): historical ownership evidence always HOLDs — no replay, no adoption, no evidence removal", () => {
 	// PO authorization 01a154fa-df88-7ee6-a304-dc6e3b686732 retires
 	// historical journal replay, adoption and automatic deletion. The ACTUAL
 	// exported refusal gate is driven directly: ANY prior-run input —

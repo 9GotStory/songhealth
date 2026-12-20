@@ -191,7 +191,7 @@ describe("demo dataset: add", () => {
 		const [missing] = dataset.media;
 		const plan = planAdd(dataset, {
 			...installed(dataset),
-			media: installed(dataset).media.filter(({ filename }) => filename !== missing!.filename),
+			media: installed(dataset).media.filter(({ filename }) => filename !== missing.filename),
 		});
 		assert.deepEqual(plan.upload, [missing]);
 	});
@@ -346,7 +346,7 @@ describe("demo dataset: add", () => {
 		const live = installed(dataset);
 		const plan = planAdd(dataset, {
 			...live,
-			menus: { ...live.menus, "homepage-services": live.menus["homepage-services"]!.slice(1) },
+			menus: { ...live.menus, "homepage-services": live.menus["homepage-services"].slice(1) },
 		});
 		assert.deepEqual(plan.menus, [
 			{ name: "homepage-services", items: dataset.menus["homepage-services"] },
@@ -507,7 +507,7 @@ describe("demo dataset: remove", () => {
 
 	it("takes the dataset's items out of the menus, and leaves the office's own", () => {
 		const live = installed(dataset);
-		const featured = live.menus["homepage-featured"]!;
+		const featured = live.menus["homepage-featured"];
 		const office = liveItem("office-item", { label: "ข่าวเด่น", customUrl: "/news" });
 		const picked = liveItem("picked-demo", {
 			type: "collection",
@@ -662,7 +662,7 @@ describe("demo dataset: content (#66)", () => {
 		);
 		for (const { slug, data } of entriesOf("documents")) {
 			const [filename] = mediaOf(data.file);
-			assert.deepEqual(pdfs.get(filename!), { title: data.title, summary: data.summary }, slug);
+			assert.deepEqual(pdfs.get(filename), { title: data.title, summary: data.summary }, slug);
 		}
 	});
 
@@ -676,7 +676,7 @@ describe("demo dataset: content (#66)", () => {
 		}
 		const superseded = documents.filter(({ data }) => data.domain_status === "superseded");
 		assert.equal(superseded.length, 1);
-		const [successor] = superseded[0]!.references?.successor ?? [];
+		const [successor] = superseded[0].references?.successor ?? [];
 		assert.ok(
 			documents.some(({ slug }) => slug === successor),
 			"its successor is a Document",
@@ -689,7 +689,11 @@ describe("demo dataset: content (#66)", () => {
 
 	it("has Announcements current and closed", () => {
 		const closing = entriesOf("announcements").map(({ data }) =>
-			data.closes_at === undefined ? Infinity : Date.parse(String(data.closes_at)),
+			typeof data.closes_at === "string"
+				? Date.parse(data.closes_at)
+				: data.closes_at === undefined
+					? Infinity
+					: NaN,
 		);
 		assert.ok(
 			closing.some((at) => at > NOW.getTime()),
@@ -727,7 +731,7 @@ describe("demo dataset: content (#66)", () => {
 			Object.fromEntries(entriesOf("services").map(({ slug, data }) => [slug, data.icon])),
 			icons,
 		);
-		const onHomepage = dataset.menus["homepage-services"]!.map((item) =>
+		const onHomepage = dataset.menus["homepage-services"].map((item) =>
 			"entry" in item ? icons[item.entry as keyof typeof icons] : undefined,
 		);
 		// The six of the prototype the Product Owner chose, in the menu's order.
@@ -761,7 +765,7 @@ describe("demo dataset: content (#66)", () => {
 		assert.ok(reports.length >= 2, `${reports.length} Health Reports`);
 		for (const { slug, references } of reports) {
 			assert.equal(references?.report_document?.length, 1, slug);
-			assert.ok(documents.includes(references!.report_document![0]!), slug);
+			assert.ok(documents.includes(references.report_document[0]), slug);
 		}
 	});
 
@@ -778,11 +782,11 @@ describe("demo dataset: content (#66)", () => {
 
 	it("fills the Homepage menus: a Featured News with a picture, six Services, no shortcut", () => {
 		const entry = (slug: string) => dataset.entries.find((candidate) => candidate.slug === slug);
-		const [featured] = dataset.menus["homepage-featured"]!;
+		const [featured] = dataset.menus["homepage-featured"];
 		const news = featured && "entry" in featured ? entry(featured.entry) : undefined;
 		assert.equal(news?.collection, "news");
 		assert.equal(mediaOf(news?.data.featured_image).length, 1);
-		const services = dataset.menus["homepage-services"]!;
+		const services = dataset.menus["homepage-services"];
 		assert.equal(services.length, 6);
 		assert.ok(
 			services.every((item) => "entry" in item && entry(item.entry)?.collection === "services"),
@@ -801,7 +805,7 @@ describe("demo dataset: content (#66)", () => {
 		const outOfOrder = (collection: string, date: (entry: DemoEntry) => string) => {
 			const times = entriesOf(collection).map((entry) => Date.parse(date(entry)));
 			return entriesOf(collection)
-				.filter((_, index) => index > 0 && times[index]! > times[index - 1]!)
+				.filter((_, index) => index > 0 && times[index] > times[index - 1])
 				.map(({ slug }) => slug);
 		};
 		assert.deepEqual(
@@ -824,7 +828,7 @@ describe("demo dataset: content (#66)", () => {
 		const onePages = dataset.media.filter((media) => "onePage" in media);
 		assert.equal(onePages.length, 1);
 		const [onePage] = onePages;
-		assert.ok("onePage" in onePage! && onePage.onePage.title.startsWith("[ตัวอย่าง] "), "the mark");
+		assert.ok("onePage" in onePage && onePage.onePage.title.startsWith("[ตัวอย่าง] "), "the mark");
 		assert.ok(onePage.alt, "alt text");
 		const users = dataset.entries.filter(({ data }) =>
 			Object.values(data).some((value) => mediaOf(value).includes(onePage.filename)),
@@ -842,7 +846,7 @@ describe("demo dataset: content (#66)", () => {
 
 	it("gives the One Page its Activity's title, date, place and Summary (#149)", () => {
 		const { data } = entryNamed(ONE_PAGE_ACTIVITY);
-		const media = mediaNamed(mediaOf(data.featured_image)[0]!);
+		const media = mediaNamed(mediaOf(data.featured_image)[0]);
 		assert.ok("onePage" in media);
 		const { title, heldAt, place, summary } = media.onePage;
 		assert.deepEqual(
@@ -857,10 +861,10 @@ describe("demo dataset: content (#66)", () => {
 	});
 
 	it("keeps the Featured item's picture, a landscape blend rather than the One Page (#149)", () => {
-		const [featured] = dataset.menus["homepage-featured"]!;
+		const [featured] = dataset.menus["homepage-featured"];
 		const news = entryNamed(`news/${featured && "entry" in featured ? featured.entry : ""}`);
 		const [filename] = mediaOf(news.data.featured_image);
-		assert.ok("colours" in mediaNamed(filename!), filename);
+		assert.ok("colours" in mediaNamed(filename), filename);
 	});
 
 	it("has twelve photos on the One Page's Activity, each a generated picture of its own with alt text and a caption (#149)", () => {
@@ -869,12 +873,12 @@ describe("demo dataset: content (#66)", () => {
 			caption?: string;
 		}[];
 		assert.equal(photos.length, 12);
-		const pictures = photos.map(({ image }) => mediaNamed(mediaOf(image)[0]!));
+		const pictures = photos.map(({ image }) => mediaNamed(mediaOf(image)[0]));
 		assert.equal(new Set(pictures.map(({ filename }) => filename)).size, 12, "a picture each");
 		// The alt text names the photo's link and the caption shows under it (#148): the example
 		// staff copy says what the photo shows, then what it is about.
 		const wrong = photos.flatMap(({ caption }, index) => {
-			const picture = pictures[index]!;
+			const picture = pictures[index];
 			if (!("colours" in picture)) return [`${picture.filename} is not a generated picture`];
 			return picture.alt && caption && picture.alt !== caption
 				? []
@@ -926,8 +930,11 @@ describe("demo dataset: content (#66)", () => {
 		const users = dataset.entries.flatMap(({ slug, data }) =>
 			Object.values(data).flatMap((value) =>
 				(Array.isArray(value) ? value : [value])
-					.filter((part) => mediaOf(part).includes(REMOVED[0]!.filename))
-					.map((part) => `${slug}: ${String((part as { label?: unknown }).label ?? "")}`),
+					.filter((part) => mediaOf(part).includes(REMOVED[0].filename))
+					.map((part) => {
+						const { label } = part as { label?: unknown };
+						return `${slug}: ${typeof label === "string" ? label : ""}`;
+					}),
 			),
 		);
 		assert.deepEqual(users, ["demo-moit-1-2570: 2.3 ฟอร์มเผยแพร่"]);

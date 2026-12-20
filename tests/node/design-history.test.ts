@@ -29,7 +29,7 @@ async function designParts() {
 describe("DESIGN.md's change history", () => {
 	it("has a §13 entry for the ticket its Updated line names", async () => {
 		const { history, ticket } = await designParts();
-		const headings = [...history.matchAll(/^- \*\*(v[^*]+)\*\*/gm)].map(([, heading]) => heading!);
+		const headings = [...history.matchAll(/^- \*\*(v[^*]+)\*\*/gm)].map(([, heading]) => heading);
 		assert.ok(
 			headings.some((heading) => new RegExp(`${ticket}\\b`).test(heading)),
 			`no §13 entry's heading names ${ticket}, the ticket the Updated line names`,
@@ -42,15 +42,15 @@ describe("DESIGN.md's change history", () => {
 			.split(/^(?=- \*\*v)/m)
 			.find((item) => new RegExp(`^- \\*\\*v[^*]*${ticket}\\b`).test(item));
 		assert.ok(entry, `a §13 entry names ${ticket}`);
-		const named = new Set([...entry.matchAll(/§(\d+(?:\.\d+)?)/g)].map(([, section]) => section!));
+		const named = new Set([...entry.matchAll(/§(\d+(?:\.\d+)?)/g)].map(([, section]) => section));
 		// Each numbered section's text runs to the next numbered heading.
 		const sections = body.split(/^(?=#{2,3} \d)/m).slice(1);
 		const citing = sections
-			.map((text) => ({ text, number: text.match(/^#{2,3} (\d+(?:\.\d+)?)/)![1]! }))
+			.map((text) => ({ text, number: text.match(/^#{2,3} (\d+(?:\.\d+)?)/)![1] }))
 			.filter(({ text }) => new RegExp(`${ticket}\\b`).test(text))
 			.map(({ number }) => number);
 		const unnamed = citing.filter(
-			(number) => !named.has(number) && !named.has(number.split(".")[0]!),
+			(number) => !named.has(number) && !named.has(number.split(".")[0]),
 		);
 		assert.deepEqual(unnamed, [], `§13's ${ticket} entry names each section that cites it`);
 	});
@@ -69,7 +69,7 @@ describe("DESIGN.md's change history", () => {
 		for (const [, version, feature] of history.matchAll(
 			/^- \*\*(v\d+\.\d+) [^*]*\(\d{4}-\d{2}-\d{2}, (Feature \d+) #\d+\)/gm,
 		)) {
-			versions.set(feature!, (versions.get(feature!) ?? new Set()).add(version!));
+			versions.set(feature, (versions.get(feature) ?? new Set()).add(version));
 		}
 		const split = [...versions]
 			.filter(([, held]) => held.size > 1)

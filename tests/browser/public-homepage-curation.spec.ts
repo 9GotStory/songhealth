@@ -383,7 +383,7 @@ test("with nothing in the Featured menu to show, the hero shows its headline alo
 				expect(
 					await headlineSize(width),
 					`the headline alone at ${width} px against ${beside[width]} px beside a card`,
-				).toBeGreaterThan(beside[width]!);
+				).toBeGreaterThan(beside[width]);
 			}
 		},
 	);
@@ -445,7 +445,7 @@ test("the Featured News is not repeated in Latest News, which still shows five: 
 	const older: DraftFixture[] = [];
 	for (const label of ["sixth-newest", "fifth-newest", "fourth-newest", "third-newest"]) {
 		older.unshift(await create("news", label));
-		await publish("news", older[0]!);
+		await publish("news", older[0]);
 	}
 	const next = await create("news", "next-newest");
 	const featured = await create("news", "featured-newest");
@@ -1068,8 +1068,8 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 			];
 			await expect(links).toHaveCount(expected.length);
 			for (const [index, [name, href]] of expected.entries()) {
-				await expect(links.nth(index)).toHaveAccessibleName(name!);
-				await expect(links.nth(index)).toHaveAttribute("href", href!);
+				await expect(links.nth(index)).toHaveAccessibleName(name);
+				await expect(links.nth(index)).toHaveAttribute("href", href);
 			}
 			for (const hidden of [withdrawn.title, "ระบบภายนอก", "หน้าที่ไม่มีอยู่", "ติดต่อเรา"]) {
 				await expect(quickAccess, hidden).not.toContainText(hidden);
@@ -1206,10 +1206,10 @@ test("at 320 px a Quick Access label that wraps makes its row of cards taller, w
 	page,
 }) => {
 	const quickAccess = [
-		SHORTCUTS[0]!,
-		SHORTCUTS[1]!,
+		SHORTCUTS[0],
+		SHORTCUTS[1],
 		{ label: "คลินิกความดันโลหิตสูงประจำหมู่บ้านและการตรวจคัดกรองเบาหวาน", url: "/services" },
-		SHORTCUTS[3]!,
+		SHORTCUTS[3],
 	];
 	await withHomepageMenus(admin, { quickAccess }, async () => {
 		await page.setViewportSize(MOBILE_VIEWPORT);
@@ -1219,9 +1219,9 @@ test("at 320 px a Quick Access label that wraps makes its row of cards taller, w
 		const heights = await cards.evaluateAll((links) =>
 			links.map((link) => link.getBoundingClientRect().height),
 		);
-		expect(heights[1], "the cards of a row are one height").toBeCloseTo(heights[0]!, 0);
-		expect(heights[3], "the cards of a row are one height").toBeCloseTo(heights[2]!, 0);
-		expect(heights[2]! - heights[0]!, "the wrapped label's row is taller").toBeGreaterThan(20);
+		expect(heights[1], "the cards of a row are one height").toBeCloseTo(heights[0], 0);
+		expect(heights[3], "the cards of a row are one height").toBeCloseTo(heights[2], 0);
+		expect(heights[2] - heights[0], "the wrapped label's row is taller").toBeGreaterThan(20);
 		for (const [index, { label }] of quickAccess.entries()) {
 			await expectLabelAboveArrow(cards.nth(index), label);
 		}

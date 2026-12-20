@@ -380,7 +380,7 @@ async function admins(command: Command): Promise<void> {
 			"an invitation copied from the Admin makes an Administrator with a passkey under the site's name",
 			typeof joined === "number"
 				? `HTTP ${joined}`
-				: `role ${joined.role}, passkey for ${state.devices.A![0]?.rpId ?? "?"}`,
+				: `role ${joined.role}, passkey for ${state.devices.A[0]?.rpId ?? "?"}`,
 		);
 		await shot(a.page, command.out, "a1-joined");
 

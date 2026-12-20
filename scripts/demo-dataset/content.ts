@@ -957,7 +957,7 @@ export function demoDataset(now: Date): DemoDataset {
 		image: picture(
 			`activity-health-fair-${name}`,
 			alt,
-			...HEALTH_FAIR_COLOURS[index % HEALTH_FAIR_COLOURS.length]!,
+			...HEALTH_FAIR_COLOURS[index % HEALTH_FAIR_COLOURS.length],
 		),
 		caption,
 	}));

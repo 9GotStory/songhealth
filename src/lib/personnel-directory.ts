@@ -101,7 +101,7 @@ export function personnelByUnit<E extends { id: string; data: DirectoryData }>(
 	}
 	const groups = [...byUnit].map(([unit, people]) => {
 		const sorted = people.toSorted(compareLeadersFirst);
-		return { unit, people: sorted, lowest: orderOf(sorted[0]!.data) ?? Infinity };
+		return { unit, people: sorted, lowest: orderOf(sorted[0].data) ?? Infinity };
 	});
 	return groups
 		.toSorted((a, b) => {

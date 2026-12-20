@@ -44,7 +44,7 @@ export function addedLines(file: string, diff: string): Line[] {
 		if (line.startsWith("\\")) continue;
 		if (adding > 0 || removing.some((left) => left > 0)) {
 			const columns = line.slice(0, parents);
-			for (const [index, column] of [...columns].entries()) if (column !== "+") removing[index]!--;
+			for (const [index, column] of [...columns].entries()) if (column !== "+") removing[index]--;
 			if (!columns.includes("-")) {
 				if (columns === "+".repeat(parents))
 					added.push({ file, line: next, text: line.slice(parents) });
@@ -55,8 +55,8 @@ export function addedLines(file: string, diff: string): Line[] {
 		}
 		const hunk = /^(@@+) ((?:-\d+(?:,\d+)? )+)\+(\d+)(?:,(\d+))? \1/.exec(line);
 		if (hunk !== null) {
-			parents = hunk[1]!.length - 1;
-			removing = [...hunk[2]!.matchAll(/-\d+(?:,(\d+))?/g)].map((side) => Number(side[1] ?? 1));
+			parents = hunk[1].length - 1;
+			removing = [...hunk[2].matchAll(/-\d+(?:,(\d+))?/g)].map((side) => Number(side[1] ?? 1));
 			[next, adding] = [Number(hunk[3]), Number(hunk[4] ?? 1)];
 		}
 	}
@@ -96,5 +96,5 @@ export function inputOf(pieces: Line[]): string {
  * that no finding is lost.
  */
 export function pieceAt(pieces: Line[], line: number): Line {
-	return pieces[Math.max(0, Math.ceil((line - 3) / 2))]!;
+	return pieces[Math.max(0, Math.ceil((line - 3) / 2))];
 }

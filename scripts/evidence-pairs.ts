@@ -57,7 +57,7 @@ function decode(bytes: Buffer, file: string): Image {
 		if (type === "IHDR") {
 			width = body.readUInt32BE(0);
 			height = body.readUInt32BE(4);
-			channels = CHANNELS[body[9]!] ?? 0;
+			channels = CHANNELS[body[9]] ?? 0;
 			if (body[8] !== 8 || channels === 0 || body[12] !== 0) {
 				throw new Error(`${file}: only 8-bit, non-interlaced grey or RGB(A) PNGs are read`);
 			}

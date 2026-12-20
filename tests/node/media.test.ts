@@ -24,21 +24,23 @@ function runtimeWith(files: Record<string, number> = {}) {
 		open,
 		runtime: {
 			storage: {
-				async exists(key: string) {
+				exists(key: string) {
 					asked.push(key);
-					return stored.has(key);
+					return Promise.resolve(stored.has(key));
 				},
-				async download(key: string) {
+				download(key: string) {
 					asked.push(key);
 					const size = stored.get(key);
 					if (size === undefined) {
-						throw Object.assign(new Error(`File not found: ${key}`), { code: "NOT_FOUND" });
+						return Promise.reject(
+							Object.assign(new Error(`File not found: ${key}`), { code: "NOT_FOUND" }),
+						);
 					}
 					open.add(key);
 					const body = new ReadableStream<Uint8Array>({
 						cancel: () => void open.delete(key),
 					});
-					return { body, contentType: "application/pdf", size };
+					return Promise.resolve({ body, contentType: "application/pdf", size });
 				},
 			},
 			getPublicMediaUrl: (key: string) => `/_emdash/api/media/file/${key}`,
@@ -143,10 +145,9 @@ describe("downloadableFile", () => {
 	it("passes on a storage failure other than a missing file", async () => {
 		const runtime = {
 			storage: {
-				exists: async () => true,
-				download: async () => {
-					throw Object.assign(new Error("disk unreadable"), { code: "DOWNLOAD_FAILED" });
-				},
+				exists: () => Promise.resolve(true),
+				download: () =>
+					Promise.reject(Object.assign(new Error("disk unreadable"), { code: "DOWNLOAD_FAILED" })),
 			},
 			getPublicMediaUrl: (key: string) => `/_emdash/api/media/file/${key}`,
 		};

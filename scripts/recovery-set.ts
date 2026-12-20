@@ -471,7 +471,7 @@ function backup(runtime: Runtime, dir: string): void {
 	const createdAt = new Date();
 	const served = serves(runtime);
 	const db = names(runtime);
-	const store = volumes[1]!.mountpoint;
+	const store = volumes[1].mountpoint;
 	const written: string[] = [];
 	/** A new owner-only file of the set, which the backup never overwrites. */
 	const create = (file: string): number => {
@@ -842,7 +842,7 @@ async function restore(runtime: Runtime, dir: string, lost: AbortSignal): Promis
 async function main(argv: readonly string[]): Promise<number> {
 	if (argv[0] === "media-list" && argv.length === 3) {
 		// Its output is its result, so one that cannot be written ends it, as Node does by itself.
-		process.stdout.write(JSON.stringify(readStore(argv[1]!, argv[2]!)));
+		process.stdout.write(JSON.stringify(readStore(argv[1], argv[2])));
 		return EXIT.ok;
 	}
 	const lost = outputLost([process.stdout, process.stderr]);

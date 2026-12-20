@@ -179,7 +179,7 @@ test("/contact shows the Office Contact saved in the plugin settings, with a map
 		);
 
 		const location = detailOf(page, "ที่ตั้ง");
-		await expect(location).toContainText(String(values.address).split("\n")[0]!);
+		await expect(location).toContainText(String(values.address).split("\n")[0]);
 		await expect(location).toContainText("อำเภอสอง จังหวัดแพร่ 54120");
 		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)" });
 		await expect(map).toHaveAttribute(
@@ -244,11 +244,11 @@ test("the details card lies over the field's lower edge, 64 px above it below 64
 					.map((line, index) =>
 						Math.round(
 							Math.min(...line.map((row) => row.y)) -
-								Math.max(...lines[index]!.map((row) => row.bottom)),
+								Math.max(...lines[index].map((row) => row.bottom)),
 						),
 					),
 				across: twoColumns
-					? lines.map(([first, second]) => Math.round(second!.x - first!.right))
+					? lines.map(([first, second]) => Math.round(second.x - first.right))
 					: [],
 			};
 			expectedPlaces[width] = {
@@ -334,7 +334,7 @@ test("each row of the card has a 44 px surface-soft tile with its 20 px icon in 
 		);
 
 		const location = detailOf(page, "ที่ตั้ง");
-		const address = location.getByText(String(values.address).split("\n")[0]!);
+		const address = location.getByText(String(values.address).split("\n")[0]);
 		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)" });
 		seen.address = {
 			text: await address.evaluate((element) => (element as HTMLElement).innerText),
@@ -528,7 +528,7 @@ test("with no detail set /contact has no card and its field ends 40 px under the
 		const parts = contactParts(page);
 		await expect(parts.card, "no card").toHaveCount(0);
 		await expect(parts.channels, "no channels").toHaveCount(0);
-		seen.routes = await read(parts.routes[0]!);
+		seen.routes = await read(parts.routes[0]);
 		expected.routes = expectedPlaces;
 	});
 	expect(seen, "the field's end and what follows it, with no card").toEqual(expected);
@@ -617,9 +617,9 @@ test("ช่องทางทางการ follows 48 px under the card with 
 				apart: pills
 					.slice(1)
 					.map((pill, index) =>
-						Math.abs(pill.y - pills[index]!.y) < 1
-							? Math.round(pill.x - pills[index]!.right)
-							: Math.round(pill.y - pills[index]!.y - pills[index]!.height),
+						Math.abs(pill.y - pills[index].y) < 1
+							? Math.round(pill.x - pills[index].right)
+							: Math.round(pill.y - pills[index].y - pills[index].height),
 					),
 				inside: pills.every((pill) => pill.right <= column.x + column.width + 0.5),
 			};
@@ -689,7 +689,7 @@ test("the two routes follow 48 px under the channels, or under the card without 
 		const parts = contactParts(page);
 		const cards: Record<string, unknown> = {};
 		for (const [index, route] of ROUTES.entries()) {
-			const card = parts.routes[index]!;
+			const card = parts.routes[index];
 			await expect(card.getByRole("heading", { level: 2 })).toHaveText(route.heading);
 			await expect(card.getByText(route.sentence, { exact: true })).toBeVisible();
 			const button = card.getByRole("link", { name: route.button, exact: true });
@@ -746,7 +746,7 @@ test("the two routes follow 48 px under the channels, or under the card without 
 				},
 			]),
 		);
-		await expect(parts.routes[1]!.getByRole("link"), "the outlined button's edge").toHaveCSS(
+		await expect(parts.routes[1].getByRole("link"), "the outlined button's edge").toHaveCSS(
 			"border-top-color",
 			input,
 		);
@@ -761,18 +761,18 @@ test("the two routes follow 48 px under the channels, or under the card without 
 			);
 			places[width] = {
 				underChannels: Math.round(
-					first!.y - bottomOf(await boxOf(parts.channels, `${at}: ช่องทางทางการ`)),
+					first.y - bottomOf(await boxOf(parts.channels, `${at}: ช่องทางทางการ`)),
 				),
 				apart:
-					Math.abs(first!.y - second!.y) < 1
-						? ["across", Math.round(second!.x - first!.x - first!.width)]
-						: ["down", Math.round(second!.y - bottomOf(first!))],
+					Math.abs(first.y - second.y) < 1
+						? ["across", Math.round(second.x - first.x - first.width)]
+						: ["down", Math.round(second.y - bottomOf(first))],
 				// How far the words of each button lie inside its pill, above and below: a label that
 				// wraps keeps them 8 px inside, its lines centred, as the download's pill (DESIGN.md
 				// §7.3).
 				wordsInside: await Promise.all(
 					ROUTES.map(({ button }, index) =>
-						wordsInside(parts.routes[index]!.getByRole("link", { name: button, exact: true })),
+						wordsInside(parts.routes[index].getByRole("link", { name: button, exact: true })),
 					),
 				),
 			};
@@ -795,7 +795,7 @@ test("the two routes follow 48 px under the channels, or under the card without 
 		for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
 			await page.setViewportSize(viewport);
 			underCard[viewport.width] = Math.round(
-				(await boxOf(parts.routes[0]!, "the first route")).y -
+				(await boxOf(parts.routes[0], "the first route")).y -
 					bottomOf(await boxOf(parts.card, "the card")),
 			);
 		}
@@ -833,7 +833,7 @@ test("/contact moves only when motion is allowed: the heading block and then the
 			["the breadcrumb", parts.breadcrumb],
 			["the card", parts.card],
 			["ช่องทางทางการ", parts.channels],
-			...ROUTES.map(({ heading }, index): [string, Locator] => [heading, parts.routes[index]!]),
+			...ROUTES.map(({ heading }, index): [string, Locator] => [heading, parts.routes[index]]),
 		];
 		const { seen, expected } = await readHeaderMotion(
 			page,
@@ -866,7 +866,7 @@ test.describe("without JavaScript", () => {
 				["the lead", parts.lead],
 				["the card", parts.card],
 				["ช่องทางทางการ", parts.channels],
-				...ROUTES.map(({ heading }, index): [string, Locator] => [heading, parts.routes[index]!]),
+				...ROUTES.map(({ heading }, index): [string, Locator] => [heading, parts.routes[index]]),
 			]);
 			expect(seen, "the page whole without JavaScript").toEqual(expected);
 		});

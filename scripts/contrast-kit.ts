@@ -24,7 +24,7 @@ export function rgbOf(color: string): Rgb {
 
 /** How far apart two colours are: the sum of their channels' differences, 0 to 765. */
 export function distance(one: Rgb, other: Rgb): number {
-	return one.reduce((sum, channel, index) => sum + Math.abs(channel - other[index]!), 0);
+	return one.reduce((sum, channel, index) => sum + Math.abs(channel - other[index]), 0);
 }
 
 /** WCAG 2.2's relative luminance of a colour. */
@@ -72,7 +72,7 @@ export function decode(page: Page, pngs: Buffer[]): Promise<Pixels[]> {
 
 /** The colour of the pixel that starts at `at` in `pixels.data`. */
 export function pixelAt(pixels: Pixels, at: number): Rgb {
-	return [pixels.data[at]!, pixels.data[at + 1]!, pixels.data[at + 2]!];
+	return [pixels.data[at], pixels.data[at + 1], pixels.data[at + 2]];
 }
 
 /** One thing to read on a page: the name its line carries, and the locator that finds it. */

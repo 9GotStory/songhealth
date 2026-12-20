@@ -106,7 +106,7 @@ const INTERRUPTED_EXIT = 4;
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 /** Truthful non-success termination with every reported reason. */
-async function hold(reasons) {
+function hold(reasons) {
 	for (const reason of reasons) {
 		process.stderr.write(`HOLD: ${reason}\n`);
 	}
@@ -644,8 +644,8 @@ async function main() {
 	}
 
 	const timeout = resolvedTimeoutMs();
-	if (timeout.invalid !== undefined) {
-		await hold([timeout.invalid]);
+	if (typeof timeout === "object") {
+		hold([timeout.invalid]);
 		return;
 	}
 
@@ -673,14 +673,14 @@ async function main() {
 		}
 	}
 	if (reasons.length > 0) {
-		await hold(reasons);
+		hold(reasons);
 		return;
 	}
 
 	// Unauthenticated application-identity observation.
 	const originReason = await originIdentityHolds();
 	if (originReason !== undefined) {
-		await hold([originReason]);
+		hold([originReason]);
 		return;
 	}
 
@@ -693,7 +693,7 @@ async function main() {
 		return;
 	}
 	if (expectedSet.error !== undefined) {
-		await hold([expectedSet.error]);
+		hold([expectedSet.error]);
 		return;
 	}
 	process.stderr.write(
@@ -707,19 +707,19 @@ async function main() {
 		"development credential",
 	);
 	if (devAccessReason !== undefined) {
-		await hold([devAccessReason]);
+		hold([devAccessReason]);
 		return;
 	}
 
 	const routeAccess = await readRouteAccessToken();
 	if (routeAccess.error !== undefined) {
-		await hold([routeAccess.error]);
+		hold([routeAccess.error]);
 		return;
 	}
 
 	const fixtureReason = await fixtureReadinessHolds(routeAccess.token, expected.sha);
 	if (fixtureReason !== undefined) {
-		await hold([fixtureReason]);
+		hold([fixtureReason]);
 		return;
 	}
 
@@ -754,7 +754,7 @@ async function main() {
 		);
 	}
 	if (priorReasons.length > 0) {
-		await hold(priorReasons);
+		hold(priorReasons);
 		return;
 	}
 

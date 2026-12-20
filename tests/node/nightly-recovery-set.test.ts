@@ -254,10 +254,10 @@ describe("the sets it keeps", () => {
 		const [only, ...rest] = nights(9);
 		const entries: FolderEntry[] = [
 			...rest.map((name) => ({ name, kind: "directory" as const, files: ["database.dump"] })),
-			complete(only!),
+			complete(only),
 		];
 		assert.deepEqual(pruneRemovals(entries).remove, []);
-		assert.deepEqual(pruneRemovals([complete(only!)]).remove, []);
+		assert.deepEqual(pruneRemovals([complete(only)]).remove, []);
 	});
 
 	it("removes only its own complete sets: never a link, a file, another name or a set with other files", () => {

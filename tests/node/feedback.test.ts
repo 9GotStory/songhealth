@@ -75,7 +75,7 @@ interface Limits {
  */
 async function submit(
 	fields: Record<string, string> = {},
-	send: ((mail: FeedbackMail) => Promise<unknown>) | null = async () => undefined,
+	send: ((mail: FeedbackMail) => Promise<unknown>) | null = () => Promise.resolve(undefined),
 	limits: Limits = {},
 ) {
 	const mails: FeedbackMail[] = [];
@@ -138,7 +138,7 @@ describe("validating a Feedback", () => {
 		const data = form();
 		data.delete("type");
 		const { state } = await submitFeedback(data, {
-			send: async () => undefined,
+			send: () => Promise.resolve(undefined),
 			now: () => RECEIVED_AT,
 			randomBytes,
 			origin: PUBLIC_ORIGIN,
@@ -308,9 +308,12 @@ describe("the email", () => {
 		const raw = await nodemailer.createTransport({ streamTransport: true, buffer: true }).sendMail({
 			from: "website@example.invalid",
 			to: "complaints@example.invalid",
-			subject: message.subject as string,
+			subject: message.subject,
 			text: message.text as string,
 		});
+		// With buffer: true the transport gives the whole message as a Buffer (nodemailer 10.6.1
+		// dist/esm/stream-transport/index.js).
+		assert.ok(Buffer.isBuffer(raw.message));
 		const headers = raw.message.toString("utf8").split("\r\n\r\n")[0] ?? "";
 		const names = headers
 			.split("\r\n")
@@ -339,11 +342,13 @@ describe("sending", () => {
 			telephone: "000 000 0000",
 			email: "name@example.com",
 		};
-		const { outcome, mails, logged } = await submit(typed, async () => {
-			throw Object.assign(new TypeError("connect refused to synthetic.invalid"), {
-				code: "ECONNECTION",
-			});
-		});
+		const { outcome, mails, logged } = await submit(typed, () =>
+			Promise.reject(
+				Object.assign(new TypeError("connect refused to synthetic.invalid"), {
+					code: "ECONNECTION",
+				}),
+			),
+		);
 		assert.deepEqual(outcome, { state: "failed", values: typed });
 		assert.equal(mails.length, 1);
 		assert.equal(logged.length, 1);
@@ -580,7 +585,7 @@ describe("the hourly cap", () => {
 		for (const value of [undefined, "3", " 3 ", "0", "-1", "2.5", "abc", "", "3abc"]) {
 			const cap = feedbackCap({ FEEDBACK_HOURLY_CAP: value });
 			const states = await sendMany(cap, 21);
-			seen[String(value)] = [`${states.lastIndexOf("sent") + 1} sent`, states[states.length - 1]!];
+			seen[String(value)] = [`${states.lastIndexOf("sent") + 1} sent`, states[states.length - 1]];
 		}
 		const twenty = ["20 sent", "failed"];
 		assert.deepEqual(seen, {

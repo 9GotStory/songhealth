@@ -224,7 +224,7 @@ test("/services' two related links lie under its lead on the field, 16 px under 
 		[MOBILE_VIEWPORT, "two rows"],
 	]);
 
-	const [, first] = links[0]!;
+	const [, first] = links[0];
 	for (const viewport of [DESKTOP_VIEWPORT, MOBILE_VIEWPORT]) {
 		await page.setViewportSize(viewport);
 		const at = `at ${viewport.width} px`;
@@ -330,7 +330,7 @@ test("the catalog's cards go three to a row from 1,024 px, two from 640 px and o
 					await page.setViewportSize({ width, height: 900 });
 					const rows = await itemsPerRow(cells);
 					const boxes = [];
-					for (const index of [0, 1, rows[0]!]) {
+					for (const index of [0, 1, rows[0]]) {
 						boxes.push(
 							index < count ? await boxOf(cells.nth(index), `card ${index + 1}`) : undefined,
 						);
@@ -340,7 +340,7 @@ test("the catalog's cards go three to a row from 1,024 px, two from 640 px and o
 						count,
 						width,
 						rows,
-						across: rows[0]! > 1 ? Math.round(second!.x - (first!.x + first!.width)) : undefined,
+						across: rows[0] > 1 ? Math.round(second!.x - (first!.x + first!.width)) : undefined,
 						down: below ? Math.round(below.y - (first!.y + first!.height)) : undefined,
 					});
 					const perRow = width >= 1024 ? 3 : width >= 640 ? 2 : 1;
@@ -352,7 +352,7 @@ test("the catalog's cards go three to a row from 1,024 px, two from 640 px and o
 						count,
 						width,
 						rows: rowsExpected,
-						across: rowsExpected[0]! > 1 ? gap : undefined,
+						across: rowsExpected[0] > 1 ? gap : undefined,
 						down: rowsExpected.length > 1 ? gap : undefined,
 					});
 				}
@@ -904,7 +904,7 @@ test.describe("a Service's page on the field", () => {
 		seen.pillLinks = onField && (await parts.header.getByRole("link").allInnerTexts()).length;
 		expected.pillLinks = 2;
 		// A pill for each category, in the card's order.
-		const firstPill = parts.field.getByText(listed[0]!, { exact: true });
+		const firstPill = parts.field.getByText(listed[0], { exact: true });
 		seen.pills = onField && {
 			shown: await firstPill.locator("xpath=..").locator("span").allInnerTexts(),
 			categories: [...listed].sort(),
@@ -1055,7 +1055,7 @@ test.describe("a Service's page on the field", () => {
 		});
 		const seen: Record<string, unknown> = {};
 		const expected: Record<string, unknown> = {};
-		const guidanceHeading = sections[0]!.getByRole("heading", { level: 2 });
+		const guidanceHeading = sections[0].getByRole("heading", { level: 2 });
 		seen.guidanceHeading = await guidanceHeading.evaluate((heading) => {
 			const style = getComputedStyle(heading);
 			return [style.fontSize, style.lineHeight, style.fontWeight, style.color];
@@ -1083,22 +1083,22 @@ test.describe("a Service's page on the field", () => {
 			};
 		}
 		// The widths are read only on a page with the card and the sections' headings.
-		seen.parts = { card: await parts.card.count(), label: await listed[0]!.label.count() };
+		seen.parts = { card: await parts.card.count(), label: await listed[0].label.count() };
 		expected.parts = { card: 1, label: 1 };
 		for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			const at = `at ${width} px`;
-			if ((await parts.card.count()) === 0 || (await listed[0]!.label.count()) === 0) break;
+			if ((await parts.card.count()) === 0 || (await listed[0].label.count()) === 0) break;
 			const card = await boxOf(parts.card, `${at}: the card`);
 			const boxes: Array<Awaited<ReturnType<typeof boxOf>>> = [];
 			for (const [index, section] of sections.entries()) {
 				boxes.push(await boxOf(section, `${at}: guidance ${index + 1}`));
 			}
 			const read = {
-				guidanceUnderCard: Math.round(boxes[0]!.y - card.y - card.height),
+				guidanceUnderCard: Math.round(boxes[0].y - card.y - card.height),
 				sectionsApart: boxes
 					.slice(1)
-					.map((box, index) => Math.round(box.y - boxes[index]!.y - boxes[index]!.height)),
+					.map((box, index) => Math.round(box.y - boxes[index].y - boxes[index].height)),
 			} as Record<string, unknown>;
 			let above = boxes.at(-1)!;
 			for (const section of listed) {
@@ -1183,8 +1183,8 @@ test.describe("a Service's page on the field", () => {
 		const offering = page.getByRole("main").getByRole("region", { name: OFFERING.title });
 		const row = offering.getByRole("article").first();
 		const [first] = full.offering;
-		await expect(row.getByRole("heading", { level: 3 })).toHaveText(first!.title);
-		await expect(row.getByRole("link", { name: first!.title, exact: true })).toBeVisible();
+		await expect(row.getByRole("heading", { level: 3 })).toHaveText(first.title);
+		await expect(row.getByRole("link", { name: first.title, exact: true })).toBeVisible();
 		await expectSecondLinkPlaces(
 			page,
 			{
@@ -1192,7 +1192,7 @@ test.describe("a Service's page on the field", () => {
 				tile: row.locator("svg.lucide-hospital").locator("xpath=.."),
 				title: row.getByRole("heading", { level: 3 }),
 				link: row.getByRole("link", {
-					name: new RegExp(`^เปิดแผนที่ ${RegExp.escape(first!.title)}`),
+					name: new RegExp(`^เปิดแผนที่ ${RegExp.escape(first.title)}`),
 				}),
 			},
 			"map link",
@@ -1208,7 +1208,7 @@ test.describe("a Service's page on the field", () => {
 		const offering = main.getByRole("region", { name: OFFERING.title });
 		const entering: Array<[string, Locator]> = [
 			["the title", parts.title],
-			["a category's pill", parts.field.getByText(full.categories[0]!.label, { exact: true })],
+			["a category's pill", parts.field.getByText(full.categories[0].label, { exact: true })],
 			["the card", parts.card],
 		];
 		const atOnce: Array<[string, Locator]> = [

@@ -186,5 +186,5 @@ export { computeContentHash };
  */
 export const blocksOf = (html: string): Block[] => {
 	let key = 0;
-	return htmlToPortableText(html, { keyGenerator: () => `key-${++key}` }) as Block[];
+	return htmlToPortableText(html, { keyGenerator: () => `key-${++key}` });
 };

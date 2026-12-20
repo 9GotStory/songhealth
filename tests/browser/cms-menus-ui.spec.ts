@@ -54,7 +54,7 @@ let admin: CmsActor;
 let sessionRequested = false;
 
 test.beforeAll(async () => {
-	sessionRequested = await devAdminSessionRequested();
+	sessionRequested = devAdminSessionRequested();
 	admin = await devAdminActor();
 });
 
@@ -116,7 +116,7 @@ test("the menu editor picks an entry of each Featured kind, saved by its id, and
 		).toEqual(picked.map(({ collection, entry }) => ["collection", collection, entry.id]));
 
 		await page.goto("/");
-		const first = picked[0]!.entry.title;
+		const first = picked[0].entry.title;
 		await expect(
 			page.getByRole("region", { name: first }).getByRole("heading", { level: 2 }),
 		).toHaveText(first);

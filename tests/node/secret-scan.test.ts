@@ -36,7 +36,7 @@ interface Repository {
 }
 
 /** Runs `use` in a new repository with one commit, then removes it. */
-async function withRepository(use: (repository: Repository) => Promise<void>) {
+async function withRepository(use: (repository: Repository) => void | Promise<void>) {
 	const root = await mkdtemp(join(tmpdir(), "songhealth-secret-scan-test-"));
 	const folder = join(root, "repository");
 	const temporary = join(root, "tmp");
@@ -171,7 +171,7 @@ describe("a scanner that cannot read", () => {
 		}));
 
 	it("fails outside a repository: it could not look", needsGitleaks, () =>
-		withRepository(async ({ folder, run }) => {
+		withRepository(({ folder, run }) => {
 			const { status, stderr } = run(["--staged"], { cwd: dirname(folder) });
 			assert.equal(status, 1);
 			assert.match(stderr, /git failed while listing what to read/);
@@ -241,7 +241,7 @@ describe("every commit of a range", needsGitleaks, () => {
 
 describe("a wrong use", () => {
 	it("is refused with the usage, exit 2", () =>
-		withRepository(async ({ run }) => {
+		withRepository(({ run }) => {
 			for (const args of [[], ["--staged", "x"], ["--commits"], ["--tree"]]) {
 				const { status, stderr } = run(args);
 				assert.equal(status, 2, args.join(" "));
@@ -250,7 +250,7 @@ describe("a wrong use", () => {
 		}));
 
 	it("is refused for CI without its event", () =>
-		withRepository(async ({ run }) => {
+		withRepository(({ run }) => {
 			const { status, stderr } = run(["--ci"], { env: { GITHUB_EVENT_NAME: "" } });
 			assert.equal(status, 1);
 			assert.match(stderr, /^secret-scan: --ci needs GITHUB_EVENT_NAME and GITHUB_EVENT_PATH/);

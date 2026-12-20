@@ -60,9 +60,9 @@ export function windowsPeer(
 					: `${windows.length} Windows computers in the tailnet: this driver expects the Product Owner's one`,
 		};
 	}
-	const address = windows[0]!.TailscaleIPs?.find((ip) => ip.includes("."));
+	const address = windows[0].TailscaleIPs?.find((ip) => ip.includes("."));
 	if (!address) return { error: "the Windows computer has no IPv4 address in the tailnet" };
-	return { address, online: windows[0]!.Online === true };
+	return { address, online: windows[0].Online === true };
 }
 
 /** Tailnet addresses (100.64.0.0/10, fd7a:115c:a1e0::/48) and names (*.ts.net), which stay out of

@@ -64,16 +64,16 @@ export function stoppedShort(
 	// than the last one found. A head that runs over several lines ends on a line that closes a
 	// bracket, so the line that opened it, at the same indentation, is read in its place.
 	let inLoop = false;
-	let depth = indentOf(lines[failed]!);
+	let depth = indentOf(lines[failed]);
 	for (let index = failed - 1; index > start && depth > indent && !inLoop; index -= 1) {
-		const line = lines[index]!;
+		const line = lines[index];
 		if (line.trim() === "" || indentOf(line) >= depth) continue;
 		depth = indentOf(line);
 		let head = index;
-		while (head > start && (closesBlock(lines[head]!) || indentOf(lines[head]!) !== depth)) {
+		while (head > start && (closesBlock(lines[head]) || indentOf(lines[head]) !== depth)) {
 			head -= 1;
 		}
-		inLoop = LOOP.test(lines[head]!);
+		inLoop = LOOP.test(lines[head]);
 	}
 	return { after, inLoop };
 }

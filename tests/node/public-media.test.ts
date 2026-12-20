@@ -109,7 +109,7 @@ function imageTags(source: string): Array<{ tag: string; index: number }> {
 		let quote: string | undefined;
 		let end = index;
 		for (; end < source.length; end += 1) {
-			const character = source[end]!;
+			const character = source[end];
 			if (quote !== undefined) {
 				if (character === quote) quote = undefined;
 			} else if (character === '"' || character === "'" || character === "`") quote = character;
@@ -171,11 +171,7 @@ describe("a CMS picture cropped to its box", () => {
 			].join("\n"),
 		).map(({ tag }) => tag);
 		assert.equal(tags.length, 6, "a component whose name starts with Image is not EmDash's");
-		assert.match(
-			tags[1]!,
-			/object-top"\]\} \/>$/,
-			"a `>` inside an attribute does not end the tag",
-		);
+		assert.match(tags[1], /object-top"\]\} \/>$/, "a `>` inside an attribute does not end the tag");
 		assert.deepEqual(tags.map(cropsWithPlaceholder), [true, true, true, true, false, false]);
 	});
 

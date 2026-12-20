@@ -1145,7 +1145,7 @@ test.describe("a Health Service's page on the field", () => {
 		await page.goto(pathOf(full));
 		const place = detailOf(page, "ที่ตั้ง");
 		const map = place.getByRole("link", { name: /^เปิดแผนที่/ });
-		const address = place.getByText(ADDRESS.split("\n")[0]!).first();
+		const address = place.getByText(ADDRESS.split("\n")[0]).first();
 		for (const width of [320, 640, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			const at = `at ${width} px`;
@@ -1273,14 +1273,14 @@ test.describe("a Health Service's page on the field", () => {
 					labelAboveHeading: labelBox.y < head.y,
 					tileBeforeHeading: tileBox.x + tileBox.width <= head.x,
 					cardsUnderHeading: Math.round(
-						first!.y - Math.max(tileBox.y + tileBox.height, head.y + head.height),
+						first.y - Math.max(tileBox.y + tileBox.height, head.y + head.height),
 					),
 					perRow: await itemsPerRow(items),
 					apart:
 						second &&
-						(Math.abs(second.y - first!.y) <= 1
-							? Math.round(second.x - first!.x - first!.width)
-							: Math.round(second.y - first!.y - first!.height)),
+						(Math.abs(second.y - first.y) <= 1
+							? Math.round(second.x - first.x - first.width)
+							: Math.round(second.y - first.y - first.height)),
 				};
 				const rows = width < 640 ? Array(count).fill(1) : count === 3 ? [2, 1] : [count];
 				expected[at] = {
@@ -1317,7 +1317,7 @@ test.describe("a Health Service's page on the field", () => {
 		seen.cards = await cards.count();
 		expected.cards = 3;
 		if (seen.cards === 3) {
-			await expectServiceCardInteraction(page, cards.first(), full.services[0]!.title, 3);
+			await expectServiceCardInteraction(page, cards.first(), full.services[0].title, 3);
 		}
 		expect(seen, "บริการที่ให้ under the card").toEqual(expected);
 	});

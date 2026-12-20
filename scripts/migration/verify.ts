@@ -69,7 +69,7 @@ const timeOf = (instant: string | null) => (instant === null ? Number.NaN : Date
 function listedDocuments(html: string): string[] {
 	const section = /id="related-documents"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
 	return [...section.matchAll(/href="\/documents\/([^"#?]+)"/g)].map(([, slug]) =>
-		decodeURIComponent(slug!),
+		decodeURIComponent(slug),
 	);
 }
 
@@ -100,7 +100,7 @@ const plannedEvidence = (data: Record<string, unknown>) =>
 /** The slugs a fiscal year's page links to (src/components/ItaYearPage.astro). */
 const listedMoits = (html: string) =>
 	new Set(
-		[...html.matchAll(/href="\/ita\/([^"#?]+)"/g)].map(([, slug]) => decodeURIComponent(slug!)),
+		[...html.matchAll(/href="\/ita\/([^"#?]+)"/g)].map(([, slug]) => decodeURIComponent(slug)),
 	);
 
 /**

@@ -38,7 +38,7 @@ export type Args =
 export function parseArgs(argv: readonly string[]): Args | { error: string } {
 	const [command, ...rest] = argv;
 	if (command === "update" && rest.length === 1 && rest[0] !== "")
-		return { command, folder: rest[0]! };
+		return { command, folder: rest[0] };
 	if (command === "rollback" && rest.length === 0) return { command, restore: false };
 	if (command === "rollback" && rest.length === 1 && rest[0] === "--restore")
 		return { command, restore: true };
@@ -164,7 +164,7 @@ function checkoutRefusals(checkout: CheckoutFacts, target: string): string[] {
 		);
 	if (diff !== undefined && "error" in diff)
 		refusals.push(
-			`what changes in the checkout ${CHECKOUT} between ${String(commit).slice(0, 7)} and ${target.slice(0, 7)} could not be read (${diff.error})`,
+			`what changes in the checkout ${CHECKOUT} between ${typeof commit === "string" ? commit.slice(0, 7) : "its unread commit"} and ${target.slice(0, 7)} could not be read (${diff.error})`,
 		);
 	return refusals;
 }
@@ -366,7 +366,7 @@ export function checksumFailures(input: {
 	if (typeof input.sumsFile === "object") failures.push(input.sumsFile.error);
 	else {
 		const lines = (input.sumsFile ?? "").split("\n").filter((line) => line !== "");
-		const named = lines.length === 1 ? /^([0-9a-f]{64}) {2}(.+)$/.exec(lines[0]!) : null;
+		const named = lines.length === 1 ? /^([0-9a-f]{64}) {2}(.+)$/.exec(lines[0]) : null;
 		if (named === null || named[2] !== file)
 			failures.push(`${file}.sha256 is not one line of sha256sum -c naming ${file}`);
 		else if (named[1] !== record.archive.sha256)
@@ -469,7 +469,7 @@ export function preUpdateSet(input: {
 				? "was refused"
 				: `failed at ${typeof night.failedStep === "string" ? night.failedStep : "an unnamed step"}`;
 		return missing(
-			`the night's run by hand ${how} (${String(night.reason ?? "no reason given")}); ${applicationRuns(night.appRunning)}`,
+			`the night's run by hand ${how} (${typeof night.reason === "string" ? night.reason : "no reason given"}); ${applicationRuns(night.appRunning)}`,
 		);
 	}
 	if (time.getTime() < input.began.getTime())
@@ -495,7 +495,7 @@ export function pinnedOf(unit: string): string | { error: string } {
 	if (images.length === 0) return { error: "the application unit holds no Image= line" };
 	if (images.length > 1)
 		return { error: `the application unit holds ${images.length} Image= lines` };
-	const image = images[0]!;
+	const image = images[0];
 	if (!PINNED.test(image))
 		return {
 			error: `the application unit pins ${image}, not an image of localhost/songhealth-app by its version and digest`,

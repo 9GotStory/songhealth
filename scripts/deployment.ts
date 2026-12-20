@@ -492,18 +492,18 @@ async function readArchive(path: string): Promise<ArchiveRead> {
 	}
 }
 
+/** A step's work: undefined when it passed, else why it failed. Some steps wait, others do not. */
+type StepWork = () => string | undefined | Promise<string | undefined>;
+
 /** The steps both an update and a rollback end with: the checkout, the units, the start. */
 function commonSteps(input: {
 	commit: string;
 	pin: string;
 	onStart: (migrations: number | null) => void;
-}): Pick<
-	Record<Step, () => Promise<string | undefined>>,
-	"stop" | "checkout" | "install" | "start" | "ready" | "site"
-> {
+}): Pick<Record<Step, StepWork>, "stop" | "checkout" | "install" | "start" | "ready" | "site"> {
 	return {
-		stop: async () => step("systemctl", ["--user", "stop", APP_SERVICE]),
-		checkout: async () => {
+		stop: () => step("systemctl", ["--user", "stop", APP_SERVICE]),
+		checkout: () => {
 			const moved = step("git", ["-C", CHECKOUT, "checkout", "--quiet", "--detach", input.commit]);
 			if (moved !== undefined) return moved;
 			const at = head();
@@ -511,7 +511,7 @@ function commonSteps(input: {
 			say(`the checkout is at ${at.slice(0, 7)}`);
 			return at === input.commit ? undefined : `the checkout is not at ${input.commit.slice(0, 7)}`;
 		},
-		install: async () => {
+		install: () => {
 			const files = unitFiles();
 			if ("error" in files) return files.error;
 			const { copy, notInstalled, unreadable: unread } = installPlan(files);
@@ -533,7 +533,7 @@ function commonSteps(input: {
 			if (typeof pin !== "string") return pin.error;
 			return pin === input.pin ? undefined : `the installed unit pins ${pin}, not ${input.pin}`;
 		},
-		start: async () => {
+		start: () => {
 			const since = Math.floor(Date.now() / 1000);
 			const started = step("systemctl", ["--user", "start", APP_SERVICE]);
 			const journal = run("journalctl", [
@@ -556,7 +556,7 @@ function commonSteps(input: {
 			if (typeof passed === "object") return passed.error;
 			return passed ? undefined : "the journal shows no PASS of the startup gate since the start";
 		},
-		ready: async () => {
+		ready: () => {
 			const ready = run("podman", ["exec", APP_CONTAINER, "node", "scripts/verify-readiness.mjs"]);
 			if ("error" in ready) return ready.error;
 			say(ready.stdout.trim().split("\n")[0] ?? "");
@@ -587,7 +587,7 @@ let stopBegan = false;
  */
 async function runSteps(
 	steps: readonly Step[],
-	work: Partial<Record<Step, () => Promise<string | undefined>>>,
+	work: Partial<Record<Step, StepWork>>,
 ): Promise<Done[]> {
 	const done: Done[] = [];
 	for (let next = nextStep(steps, done); next !== undefined; next = nextStep(steps, done)) {
@@ -752,7 +752,7 @@ async function update(folder: string): Promise<number> {
 			if (failures.length === 0) say(`${record.archive.file}: OK, the record's SHA-256 and size`);
 			return failures.length > 0 ? failures.join("; ") : undefined;
 		},
-		load: async () => {
+		load: () => {
 			const loaded = run("podman", ["load", "--quiet", "--input", archive]);
 			if ("error" in loaded) return loaded.error;
 			const failures = digestFailures(record, digestOfLoaded(record.image));
@@ -800,7 +800,7 @@ async function update(folder: string): Promise<number> {
 				if (state !== undefined) save({ ...state, migrationsApplied: migrations });
 			},
 		}),
-		images: async () => {
+		images: () => {
 			const listed = listedImages();
 			if ("error" in listed) {
 				say(
@@ -906,7 +906,7 @@ async function rollback(restore: boolean): Promise<number> {
 				migrations = count;
 			},
 		}),
-		restore: async () => {
+		restore: () => {
 			// Recorded before it begins, so that a run ended inside it leaves the fact (#592).
 			const unmarked = record("before the restore", { ...last, restoreUnfinished: true });
 			if (unmarked !== undefined) return `${unmarked}: the restore did not start`;

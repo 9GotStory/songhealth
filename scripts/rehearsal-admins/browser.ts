@@ -104,7 +104,7 @@ export async function openDevice(browser: Browser, passkeys: Credential[] = []):
 			const { credentials } = await cdp.send("WebAuthn.getCredentials", {
 				authenticatorId: device.authenticator,
 			});
-			return credentials as Credential[];
+			return credentials;
 		},
 		async replaceAuthenticator() {
 			await cdp.send("WebAuthn.removeVirtualAuthenticator", {

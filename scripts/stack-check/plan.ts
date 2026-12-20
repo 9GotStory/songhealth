@@ -213,7 +213,7 @@ export function parseOptions(argv: readonly string[]): Options | { error: string
 	const stopped = argv.includes("--stopped");
 	const pairs = argv.filter((word) => word !== "--stopped");
 	for (let i = 0; i < pairs.length; i += 2) {
-		const [name, value] = [pairs[i]!, pairs[i + 1]];
+		const [name, value] = [pairs[i], pairs[i + 1]];
 		if (
 			!["--inside", "--outside", "--public", "--ca", "--other-site"].includes(name) ||
 			value === undefined

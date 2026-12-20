@@ -237,7 +237,7 @@ describe("directoryRefusal", () => {
 	});
 
 	it("refuses a missing, non-empty, shared or foreign directory, or one inside a volume, and says why", () => {
-		const media = fit.volumes[0]!.mountpoint;
+		const media = fit.volumes[0].mountpoint;
 		const seen = [
 			directoryRefusal({ ...fit, isDirectory: undefined }),
 			directoryRefusal({ ...fit, isDirectory: false }),
@@ -427,10 +427,10 @@ describe("compareHoldings", () => {
 
 	it("fails a changed row, a missing or an extra table, and names each table", () => {
 		const runtime = holdings();
-		runtime.tables[2]!.sha256 = sha("f");
+		runtime.tables[2].sha256 = sha("f");
 		runtime.tables.splice(1, 1);
 		runtime.tables.push({ name: "zz_new", rows: 0, sha256: sha("0") });
-		runtime.tables[0]!.rows = 90;
+		runtime.tables[0].rows = 90;
 		assert.deepEqual(compareHoldings(expected, runtime), [
 			"table _emdash_migrations: 91 rows in the set, 90 in the runtime",
 			"table ec_news: in the set, not in the runtime",
@@ -451,8 +451,8 @@ describe("compareHoldings", () => {
 	it("fails a missing, an extra or a changed media file, and names each path", () => {
 		const runtime = holdings();
 		runtime.media.splice(0, 1);
-		runtime.media[0]!.size = 12576;
-		runtime.media[1]!.sha256 = sha("9");
+		runtime.media[0].size = 12576;
+		runtime.media[1].sha256 = sha("9");
 		runtime.media.push({ path: "zz.png", size: 5, sha256: sha("5") });
 		assert.deepEqual(compareHoldings(expected, runtime), [
 			"media 2026/11/x.jpg: in the set, not in the runtime",
@@ -660,8 +660,11 @@ describe("mediaDifferences", () => {
 });
 
 describe("listStore", () => {
-	/** A store's reads over a tree of paths: a string is a file's content. */
-	function reads(tree: Record<string, string | "directory" | "link" | "fifo">): StoreReads {
+	/**
+	 * A store's reads over a tree of paths: "directory", "link" and "fifo" make one of those, any
+	 * other string is a file's content.
+	 */
+	function reads(tree: Record<string, string>): StoreReads {
 		return {
 			names: (dir) =>
 				Object.keys(tree).flatMap((path) => {
@@ -676,7 +679,7 @@ describe("listStore", () => {
 					: tree[path] === "link" || tree[path] === "fifo"
 						? "other"
 						: "file",
-			digest: (path) => ({ size: tree[path]!.length, sha256: sha256Of(tree[path]!) }),
+			digest: (path) => ({ size: tree[path].length, sha256: sha256Of(tree[path]) }),
 		};
 	}
 	const marker = RUNTIMES.dev.mediaMarker;
@@ -844,7 +847,7 @@ describe("admitSet", () => {
 
 	it("refuses a media archive the walker refuses, or whose files differ from the manifest's", () => {
 		const files = archiveFiles();
-		files[0]!.sha256 = sha("0");
+		files[0].sha256 = sha("0");
 		files.push({ path: ".songhealth-qdev-media-store", size: 30, sha256: sha("7") });
 		const seen = [
 			refusal({
