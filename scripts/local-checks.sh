@@ -24,6 +24,7 @@ run() {
 printf 'local-checks: %s, %d changed paths, %s\n' "$(git rev-parse HEAD)" \
   "$(git status --porcelain | wc -l)" "$(LC_ALL=C date -u +%FT%TZ)"
 run typecheck npm run typecheck || exit 1
+run lint npm run lint
 run check-setup node scripts/check-setup.ts
 # CI reads the pull request's commits (#617); here, those the branch holds beyond origin/main.
 run secret-scan node scripts/secret-scan.ts --commits origin/main..HEAD

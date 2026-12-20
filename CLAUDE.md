@@ -57,6 +57,7 @@ ticket (or `/implement-spec`), which drives `/tdd` and closes with `/code-review
 
 The feedback loop for `/implement` and `/tdd` (Node 26.13.0, npm 12.2.1, as `package.json` engines pins):
 - `npm run typecheck`;
+- `npm run lint` (ESLint, `eslint.config.mjs`) on the whole tree;
 - `npm run test:node`;
 - `npm run build:check` when a page, the layout or the Astro config changes;
 - each commit passes `.githooks/pre-commit` (once per clone: `git config core.hooksPath .githooks`);
@@ -65,9 +66,9 @@ The feedback loop for `/implement` and `/tdd` (Node 26.13.0, npm 12.2.1, as `pac
   (`README.md`); the public-read suite runs through `tests/browser/run-cms-public-reads.mjs`.
 
 CI (`.github/workflows/checks.yml`) runs the secret scan of every commit of the change
-(`scripts/secret-scan.ts --ci`, Gitleaks at the pinned version), the build, typecheck, node tests,
-the T016 harness's `--self-test`, `feedback-setup.sh --self-test`, `format:check`, `knip`, `jscpd`,
-`lint:shell` and, on a Windows runner, the Windows client's self-test
+(`scripts/secret-scan.ts --ci`, Gitleaks at the pinned version), the build, typecheck, `lint`,
+node tests, the T016 harness's `--self-test`, `feedback-setup.sh --self-test`, `format:check`,
+`knip`, `jscpd`, `lint:shell` and, on a Windows runner, the Windows client's self-test
 (`scripts/windows/ci-selftest.ps1`) on every pull request; the browser suites stay local to the
 development runtime.
 
