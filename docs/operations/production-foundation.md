@@ -654,7 +654,11 @@ nobody may use; it was deleted, and the steps ran again in the Operator's login.
    run from an agent's session; a failed one means the agents' access is not switched on.
 
 The token expires: the monthly security review reads its date, and a new one is made by step 7's
-second half. The negative tests run again at each monthly review (spec #506, D16).
+second half. The review also reads its kind in the daily account: `gh auth token | cut -c1-4`
+prints `gith` for the fine-grained token, and `gho_` is an owner's login, which ADR 0011 rules
+out there and step 7 replaces (#471 retro: the daily account held one, and a scope it lacked was
+added to it by `gh auth refresh`). The negative tests run again at each monthly review
+(spec #506, D16).
 
 ## 5. One-time store provisioning
 
