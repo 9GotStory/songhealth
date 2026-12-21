@@ -189,22 +189,43 @@ export interface Ran {
 
 const LIMIT_MS = 45_000;
 
-/**
- * Runs `node <file> <args>` as the Operator does, in its own process group. With `answer`, the
- * answer is typed once the command asks its question ("[type yes]"), every line of it at once, as
- * a rollback with data reads one and its restore the next two. A run past the time limit is ended
- * with its tools, and its status reads "hung" (#585 retro). Every path under the sandbox prints as
- * `<sandbox>`.
- */
-export async function runCommand(
+/** Runs `node <file> <args>` as the Operator does, as `runProgram` runs a program. */
+export function runCommand(
 	box: Sandbox,
 	file: string,
 	args: readonly string[],
 	env: NodeJS.ProcessEnv,
 	answer?: string,
 ): Promise<Ran> {
-	const child = spawn(NODE, [file, ...args], {
+	return runProgram(box, NODE, [file, ...args], { env, answer });
+}
+
+/**
+ * Runs `<program> <args>` in its own process group. With `answer`, the answer is typed once the
+ * command asks its question ("[type yes]"), every line of it at once, as a rollback with data
+ * reads one and its restore the next two. `during` is called once with the process's id, which is
+ * its group's too. A run past the time limit is ended with its tools, and its status reads "hung"
+ * (#585 retro). Every path under the sandbox prints as `<sandbox>`.
+ */
+export async function runProgram(
+	box: Sandbox,
+	program: string,
+	args: readonly string[],
+	{
 		env,
+		cwd,
+		answer,
+		during,
+	}: {
+		env: NodeJS.ProcessEnv;
+		cwd?: string;
+		answer?: string | undefined;
+		during?: ((pid: number) => Promise<void>) | undefined;
+	},
+): Promise<Ran> {
+	const child = spawn(program, args, {
+		env,
+		...(cwd === undefined ? {} : { cwd }),
 		detached: true,
 		stdio: [answer === undefined ? "ignore" : "pipe", "pipe", "pipe"],
 	});
@@ -225,9 +246,11 @@ export async function runCommand(
 		hung = true;
 		process.kill(-child.pid!, "SIGKILL");
 	}, LIMIT_MS);
-	const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((resolve) =>
+	const ended = new Promise<[number | null, NodeJS.Signals | null]>((resolve) =>
 		child.on("close", (c, s) => resolve([c, s])),
 	);
+	await during?.(child.pid!);
+	const [code, signal] = await ended;
 	clearTimeout(limit);
 	const sandbox = (text: string) => text.replaceAll(box.top, "<sandbox>");
 	return { code: hung ? "hung" : (code ?? signal ?? "none"), out: sandbox(out), err: sandbox(err) };

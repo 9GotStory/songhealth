@@ -4,58 +4,93 @@
 # comment-width, cited-path and package-fact checks (#122 retro), the document-version check
 # (#127 retro; on a ticket's branch, DESIGN.md naming the ticket it stages for: #286 retro) and the
 # heading check (#145 retro), plus ShellCheck when a shell script is staged. Source scans include
-# tracked and non-ignored untracked files. A check prints only when it fails. CI runs these with the
-# build, the full node tests and ESLint on the whole tree on every pull request
+# tracked and non-ignored untracked files. The Node check and the test for Astro's types run first,
+# alone; the rest run side by side (#636), each to its end, so one commit shows every check that
+# fails. A check prints only when it fails, whole and apart from the others; the two scans of the
+# staged changes also say what they read. An interrupted commit ends its checks. CI runs these with
+# the build, the full node tests and ESLint on the whole tree on every pull request
 # (.github/workflows/checks.yml). The checks read the working tree, not the staged snapshot: to
 # commit part of the changes, set the rest aside first in a stash under a name of its own (git stash
 # push --keep-index -m <name>), then apply it by the hash `git stash list --format='%H %gs'` gives
 # and drop it by that name. Every worktree of the clone shares one stash, so a bare pop can take
-# another session's (#436 retro). Where the
-# Legacy site's export exists, the leak check (#179 retro) reads the staged changes too, and every
-# tracked file's name and text (#289); CI holds no export. The staged changes are checked against
-# the private rules too (#527), and against Gitleaks' default rules for secrets (#617). Enable once
-# per clone; scripts/check-setup.ts reports a clone that has not:
+# another session's (#436 retro). Where the Legacy site's export exists, the leak check (#179
+# retro) reads the staged changes too, and every tracked file's name and text (#289); CI holds no
+# export. The staged changes are checked against the private rules too (#527), and against
+# Gitleaks' default rules for secrets (#617). Enable once per clone; scripts/check-setup.ts reports
+# a clone that has not:
 #   git config core.hooksPath .githooks
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-# Run one check; when it fails, print its output and stop the commit.
-check() {
-  local output
-  if ! output=$("$@" 2>&1); then
-    printf 'pre-commit: %s failed\n%s\n' "$*" "$output" >&2
-    exit 1
-  fi
+# Print a failed check's command and output.
+report() {
+  printf 'pre-commit: %s failed\n%s\n' "$1" "$2" >&2
 }
 
-check scripts/check-node.sh
+if ! output=$(scripts/check-node.sh 2>&1); then
+  report scripts/check-node.sh "$output"
+  exit 1
+fi
 # Typecheck reads the types Astro generates; without them it blames the source's `astro:` imports
 # (#569 retro).
 if [[ ! -f .astro/types.d.ts ]]; then
   printf 'pre-commit: this worktree was never built, and typecheck needs .astro/types.d.ts: run npm run build:check once, then commit again (README "Prototype workspace")\n' >&2
   exit 1
 fi
-check npm run --silent format:check
-# Fail on comment formatting before the heavier checks (#193 retro, PO comment 6722771184).
-check node --test tests/node/comment-width.test.ts
-check npm run --silent knip
-check npm run --silent typecheck
+
+outputs=$(mktemp -d)
+names=()
+pids=()
+failed=0
+
+# Start one check beside the others, its output in a file of its own. setsid gives it a process
+# group, so that stop_checks reaches what the check itself started, such as npm's node.
+start() {
+  setsid "$@" >"$outputs/${#pids[@]}" 2>&1 &
+  names+=("$*")
+  pids+=("$!")
+}
+
+# End the checks still running and wait for them. A check that has no group yet, between its start
+# and setsid's, is ended by its own number.
+# shellcheck disable=SC2329 # run by the EXIT trap
+stop_checks() {
+  trap '' HUP INT TERM
+  local pid
+  for pid in "${pids[@]}"; do
+    kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+  done
+  wait
+  rm -rf -- "$outputs"
+}
+trap stop_checks EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# The quick checks start first, and their failures print first (#193 retro, PO comment 6722771184).
+start node --test tests/node/comment-width.test.ts
+start npm run --silent jscpd
+start npm run --silent knip
 # ESLint on the staged .ts, .mjs, .js and .astro files only, and not at all when none is staged:
 # building the type-checked program takes seconds, the whole tree minutes. CI lints the whole tree
 # on every pull request, since a type changed in one file can break another the commit leaves out
-# (#471). A staged file eslint.config.mjs ignores is passed over without a word.
+# (#471). A staged file eslint.config.mjs ignores is passed over without a word. It reads the types
+# in .astro/, which typecheck writes again once tsc has ended, well after ESLint has read them.
 mapfile -t staged_code < <(git diff --cached --name-only --diff-filter=ACMR -- \
   '*.ts' '*.mjs' '*.js' '*.astro')
 if ((${#staged_code[@]} > 0)); then
-  check node_modules/.bin/eslint --no-warn-ignored -- "${staged_code[@]}"
+  start node_modules/.bin/eslint --no-warn-ignored -- "${staged_code[@]}"
 fi
-check npm run --silent jscpd
+if git diff --cached --name-only --diff-filter=ACMR | grep -q -e '\.sh$' -e '^\.githooks/'; then
+  start npm run --silent lint:shell
+fi
 # The node tests that read the repository's own files; a fixed list, so a test that reads the tree
 # joins it (#371 retro: suites-for-change.test.ts went stale with a suite's edit, unseen until the
 # full test:node of the evidence round; #394 retro: a DESIGN.md change-history entry failed
 # design-history.test.ts one commit after it was committed; #617 retro: lost-output.test.ts failed
 # on three new commands, unseen until test:node).
-check node --test tests/node/invisible-characters.test.ts \
+start node --test tests/node/invisible-characters.test.ts \
   tests/node/cited-source-paths.test.ts tests/node/package-facts.test.ts \
   tests/node/document-versions.test.ts tests/node/public-titles.test.ts \
   tests/node/removed-names.test.ts tests/node/suites-for-change.test.ts \
@@ -63,25 +98,35 @@ check node --test tests/node/invisible-characters.test.ts \
   tests/node/design-utilities.test.ts tests/node/public-media.test.ts \
   tests/node/public-width-variants.test.ts tests/node/own-site-origin.test.ts \
   tests/node/lost-output.test.ts
-# The rule file stays outside the repository (README "Private names"). The command says on its
-# standard error what it found, or that it read no private rules.
-if ! node scripts/leak-check.ts --staged >/dev/null; then
-  printf 'pre-commit: scripts/leak-check.ts --staged failed\n' >&2
-  exit 1
-fi
-# A finding or a scan that could not be made, such as a Gitleaks other than the pinned version,
-# stops the commit; the command prints each finding's file, line and rule, never the value (#617).
-if ! node scripts/secret-scan.ts --staged >/dev/null; then
-  printf 'pre-commit: scripts/secret-scan.ts --staged failed\n' >&2
-  exit 1
-fi
 # The export stays outside the repository (ADR 0008), so CI has none, and the script leaves with
 # WordPress. The newest export's dated name sorts last. The whole tree is read, not only what the
 # commit adds: a file written before the newest export arrived may hold one of its texts (#289).
 exports=("$HOME"/.local/state/songhealth-migration/WordPress.*.xml)
 if [[ -e ${exports[-1]} && -f scripts/migration.ts ]]; then
-  check node scripts/migration.ts leak-check "${exports[-1]}" --tree
+  start node scripts/migration.ts leak-check "${exports[-1]}" --tree
 fi
-if git diff --cached --name-only --diff-filter=ACMR | grep -q -e '\.sh$' -e '^\.githooks/'; then
-  check npm run --silent lint:shell
+start npm run --silent format:check
+start npm run --silent typecheck
+
+# The two scans take a third of a second each and print as they run, before the others' reports.
+# The rule file stays outside the repository (README "Private names"). The command says on its
+# standard error what it found, or that it read no private rules.
+if ! node scripts/leak-check.ts --staged >/dev/null; then
+  printf 'pre-commit: scripts/leak-check.ts --staged failed\n' >&2
+  failed=1
 fi
+# A finding or a scan that could not be made, such as a Gitleaks other than the pinned version,
+# stops the commit; the command prints each finding's file, line and rule, never the value (#617).
+if ! node scripts/secret-scan.ts --staged >/dev/null; then
+  printf 'pre-commit: scripts/secret-scan.ts --staged failed\n' >&2
+  failed=1
+fi
+
+for i in "${!pids[@]}"; do
+  if ! wait "${pids[i]}"; then
+    report "${names[i]}" "$(<"$outputs/$i")"
+    failed=1
+  fi
+  unset "pids[i]"
+done
+exit "$failed"
