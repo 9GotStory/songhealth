@@ -2829,7 +2829,7 @@ cd ~/songhealth-deployment
 
 Its last line reads `stack-check: all passed`. Where a line of the check fails, put the previous file
 back as above and keep the output for the ticket that changed the file. A previous file from before
-#609 fails B5 and B7 itself when the check runs again: the site then serves as it did before the
+#609 fails B5 and B7 itself, and at times B6, when the check runs again: the site then serves as it did before the
 installation. The checkout (§7.12 step 5) holds these cases from the first Release whose
 `deploymentConfigCommit` carries #630. Where the run prints no line B5, move the checkout to such a
 Release by that step first, and run the check again. Run so on the rehearsal machine, with `--ca /usr/local/share/songhealth-test-ca.crt` added

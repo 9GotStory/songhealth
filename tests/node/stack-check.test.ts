@@ -446,13 +446,14 @@ describe("the bodies sent whole, on the machine itself (#630)", () => {
 			});
 		});
 
-		it("fails on a try with no answer for any other reason than a cut connection", () => {
+		it("forgives nothing but a cut connection, and no other refusal cut short", () => {
 			for (const answer of [
 				{ error: "TIMEOUT", secured: true },
 				{ error: "ECONNREFUSED", secured: false },
 				{ error: "ECONNRESET", secured: false },
 				{ error: "CERT_HAS_EXPIRED", secured: false },
 				{ status: 403, body: "", error: "TIMEOUT", secured: true },
+				{ status: 403, body: "Songhealth: /_im", error: "ECONNRESET", secured: true },
 			])
 				assert.equal(verdict("B5", [[refused], [refused], [answer]]).pass, false, answer.error);
 		});

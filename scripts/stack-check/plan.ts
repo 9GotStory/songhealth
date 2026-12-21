@@ -610,22 +610,23 @@ export function judge(check: Check, answer: Answer): { pass: boolean; evidence: 
 	return { pass, evidence: shown(answer) };
 }
 
-/** The errors of a connection the other side closed while this one was still sending. */
+/** The errors of a connection the other side closed. */
 const CUT = new Set(["ECONNRESET", "EPIPE"]);
 
 /**
  * Whether the application's own answer may have been lost with its connection. Go 1.27.3, which
- * Caddy 2.11.9 is built with, closes a connection whose body it leaves unread, and waits first so
- * that the client is likelier to see the answer than the reset (net/http server.go
- * `closeWriteAndWait`, `rstAvoidanceDelay`). An answer cut short counts only while its status is
- * the expected one: any other status has already failed.
+ * Caddy 2.11.9 is built with, closes a connection after an answer that leaves 256 KiB or more of
+ * the body unread (net/http server.go `chunkWriter.writeHeader`), and waits first so that the
+ * client is likelier to see the answer than the reset (`closeWriteAndWait`). An answer cut short
+ * counts only with the expected status and nothing of its body: anything else has already failed.
  */
 function lostToCut(check: Check, answer: Answer): boolean {
 	const { expect } = check;
 	return (
 		answer.secured === true &&
 		CUT.has(answer.error ?? "") &&
-		(answer.status === undefined || (expect.kind === "status" && answer.status === expect.status))
+		(answer.status === undefined ||
+			(expect.kind === "status" && answer.status === expect.status && !answer.body))
 	);
 }
 
