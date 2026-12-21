@@ -53,7 +53,7 @@ export const HASH_CODE = /\.(sh|caddy|ps1|ya?ml)$|^\.githooks\//;
 /** A `#` comment line; a script's `#!` line is not one. */
 const HASH_COMMENT = /^\s*#(?!!)/;
 
-/** The ignore files Prettier reads, so a file it leaves alone is left alone here too. */
+/** The ignore files Prettier reads, so the rewrap leaves alone each file Prettier does. */
 const IGNORE_PATH = [".gitignore", ".prettierignore"].map((name) =>
 	fileURLToPath(new URL(name, ROOT)),
 );
@@ -135,7 +135,7 @@ export async function stackedDocComments(files: string[]): Promise<string[]> {
 const LINE = /^(\s*(?:\/\/|\*(?!\/)) ?)(.*)$/;
 
 /** The opening line of a block comment that goes on below: its indent, its opening, its words. */
-const OPENING = /^(\s*)(\/\*\*? ?)(?!.*\*\/)(.*)$/;
+const OPENING = /^(\s*)(?!\/\*.*\*\/)(\/\*\*? ?)(.*)$/;
 
 /** A list item's marker at the start of a comment's words: "- ", "* ", "+ ", "1. " or "1) ". */
 const LIST_ITEM = /^(?:[-*+]|\d+[.)]) /;
@@ -217,14 +217,16 @@ const ONE_LINE_BLOCK = /^(\s*)(\/\*\*?) (.*\S) \*\/$/;
 
 /**
  * Takes from `words` those that fit in `width` columns, the first one always, joined into a line.
- * The end of a block moves on with the word before it, unless that word is the line's only one.
+ * The end of a block moves on with the word before it, unless the line would keep no word, or only
+ * a list item's marker.
  */
 function fittingWords(words: string[], width: number): string {
 	const taken = words.splice(0, 1);
 	while (words[0] !== undefined && widthOf([...taken, words[0]].join(" ")) <= width) {
 		taken.push(...words.splice(0, 1));
 	}
-	if (words.length === 1 && words[0] === "*/" && taken.length > 1) {
+	const fewest = LIST_ITEM.test(`${taken[0]} `) ? 2 : 1;
+	if (words.length === 1 && words[0] === "*/" && taken.length > fewest) {
 		words.unshift(...taken.splice(-1));
 	}
 	return taken.join(" ");

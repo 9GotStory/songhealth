@@ -166,6 +166,15 @@ describe("comment rewrap", () => {
 			wrapComments("/** one\n * abcdefghijklmnop */\n", 16),
 			"/** one\n * abcdefghijklmnop\n * */\n",
 		);
+		// A list item's marker is not left alone on its line.
+		assert.equal(
+			wrapComments("/** one\n * - abcdefghijk */\n", 16),
+			"/** one\n * - abcdefghijk\n *   */\n",
+		);
+		assert.equal(
+			wrapComments("/** one\n * - two six ab */\n", 16),
+			"/** one\n * - two six\n *   ab */\n",
+		);
 	});
 
 	it("leaves an opening with an indented text, and a block that ends before code, as written", () => {
@@ -173,6 +182,8 @@ describe("comment rewrap", () => {
 		assert.equal(wrapComments(command, 16), command);
 		const before = "/* one two three */ const four = 4;\n";
 		assert.equal(wrapComments(before, 16), before);
+		const empty = "/**/ call(one, two, three);\n";
+		assert.equal(wrapComments(empty, 16), empty);
 	});
 
 	it("breaks a line outside a code span, so the span stays whole", () => {
