@@ -15,8 +15,9 @@
 // the canonical integrations, and the runtime starts `astro dev` with that configuration. A
 // config-level integration is read at server start, and `astro dev` restarts only for a change to
 // its `--config` file or a watched file (astro 7.4.14 dist/core/dev/restart.js
-// shouldRestartContainer), so a change here reaches the runtime only by promoting a commit (scripts/dev-runtime-update.sh restarts the app). Without it the route is
-// absent and the suite holds.
+// shouldRestartContainer), so a change here reaches the runtime only by promoting a commit
+// (scripts/dev-runtime-update.sh restarts the app). Without it the route is absent and the suite
+// holds.
 //
 // Access boundary: SONGHEALTH_T021_ROUTE_TOKEN is a secret held only in the application server's
 // environment (the podman secret songhealth-qdev-t021-route-token). The route refuses every
@@ -272,11 +273,18 @@ function forbiddenFilterParams(params) {
 }
 
 /**
+ * An optional query parameter, read: its value (undefined when absent), or the error that names it.
+ * @template T
+ * @typedef {{ value: T | undefined; error?: undefined }
+ *   | { value?: undefined; error: string }} Optional
+ */
+
+/**
  * Bounded optional limit: an integer 1..100. Returns { value } (undefined
  * when absent) or { error } naming the offending parameter.
  *
  * @param {URLSearchParams} params
- * @returns {{ value: number | undefined; error?: undefined } | { value?: undefined; error: string }}
+ * @returns {Optional<number>}
  */
 function optionalLimit(params) {
 	const raw = params.get("limit");
@@ -296,7 +304,7 @@ function optionalLimit(params) {
  * native helper untouched.
  *
  * @param {URLSearchParams} params
- * @returns {{ value: string | undefined; error?: undefined } | { value?: undefined; error: string }}
+ * @returns {Optional<string>}
  */
 function optionalCursor(params) {
 	const raw = params.get("cursor");
