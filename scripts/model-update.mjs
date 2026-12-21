@@ -97,6 +97,12 @@ import { parseArgs } from "node:util";
  * @typedef {{ name: string, label: string }} SeedMenu A menu of seed/seed.json, by its name and
  *   label (src/seed/types.ts SeedMenu); the seed's menus start empty.
  *
+ * @typedef {object} Seed The parts of seed/seed.json the step reads.
+ * @property {SeedCollection[]} collections
+ * @property {SeedBlockType[]} [blockTypes]
+ * @property {SeedTaxonomy[]} [taxonomies]
+ * @property {SeedMenu[]} [menus]
+ *
  * @typedef {object} LiveBlockType A block type as GET /_emdash/api/schema/block-types lists it,
  *   each version with the fingerprint of its fields (src/schema/block-type-registry.ts
  *   mapBlockType, which leaves out an unset description, icon or category).
@@ -132,6 +138,12 @@ import { parseArgs } from "node:util";
  *   its terms (GET /_emdash/api/taxonomies/{name}/terms, src/api/handlers/taxonomies.ts).
  * @property {string} name
  * @property {{ slug: string, label: string }[]} terms
+ *
+ * @typedef {object} TermNode A term as GET /_emdash/api/taxonomies/{name}/terms lists it, with
+ *   the terms under it (src/api/handlers/taxonomies.ts TermWithCount).
+ * @property {string} slug
+ * @property {string} label
+ * @property {TermNode[]} [children]
  *
  * @typedef {{ name: string, label: string }} LiveMenu A menu the database has, as
  *   GET /_emdash/api/menus lists it (src/api/handlers/menus.ts handleMenuList).
@@ -198,6 +210,14 @@ import { parseArgs } from "node:util";
  */
 
 /**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isRecord(value) {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
  * A value's JSON with every object's keys in order, so two definitions compare by content: a block
  * type made through the API returns its fields' keys in the order of src/api/schemas/schema.ts
  * blockFieldDefinitionSchema, which parsed them, rather than in the seed's.
@@ -206,15 +226,211 @@ import { parseArgs } from "node:util";
  * @returns {string | undefined}
  */
 function canonical(value) {
-	return JSON.stringify(value, (_key, item) =>
-		item !== null && typeof item === "object" && !Array.isArray(item)
-			? Object.fromEntries(
-					Object.entries(item).toSorted(([left], [right]) =>
-						left < right ? -1 : left > right ? 1 : 0,
-					),
-				)
-			: item,
-	);
+	return JSON.stringify(value, sortedKeys);
+}
+
+/**
+ * `canonical`'s replacer: an object with its keys in order, any other value as it is.
+ *
+ * @param {string} _key
+ * @param {unknown} item
+ * @returns {unknown}
+ */
+function sortedKeys(_key, item) {
+	return isRecord(item)
+		? Object.fromEntries(
+				Object.entries(item).toSorted(([left], [right]) =>
+					left < right ? -1 : left > right ? 1 : 0,
+				),
+			)
+		: item;
+}
+
+/**
+ * Checks of parsed JSON against the shapes above. A shape names the properties the step reads; an
+ * object may have more, and keeps them.
+ *
+ * @typedef {(value: unknown) => boolean} Check
+ */
+
+/** @type {Check} */
+const isString = (value) => typeof value === "string";
+/** @type {Check} */
+const isNumber = (value) => typeof value === "number";
+/** @type {Check} */
+const isBoolean = (value) => typeof value === "boolean";
+
+/**
+ * @param {Check} check
+ * @returns {Check}
+ */
+const optional = (check) => (value) => value === undefined || check(value);
+
+/**
+ * @param {Check} check
+ * @returns {Check}
+ */
+const nullable = (check) => (value) => value === null || check(value);
+
+/**
+ * @param {Check} check
+ * @returns {Check}
+ */
+const listOf = (check) => (value) => Array.isArray(value) && value.every((item) => check(item));
+
+/**
+ * @param {unknown} value
+ * @param {Record<string, Check>} shape
+ */
+function hasShape(value, shape) {
+	if (!isRecord(value)) return false;
+	return Object.entries(shape).every(([key, check]) => check(value[key]));
+}
+
+/**
+ * @param {Record<string, Check>} shape
+ * @returns {Check}
+ */
+const shaped = (shape) => (value) => hasShape(value, shape);
+
+/** A `SeedField`, and the `BlockField` of a block type's version. */
+const FIELD = shaped({
+	slug: isString,
+	label: isString,
+	type: isString,
+	required: optional(isBoolean),
+	validation: optional(isRecord),
+});
+
+/** A `SeedBlockType` or a `LiveBlockType`, without its versions. */
+const BLOCK_TYPE = {
+	slug: isString,
+	label: isString,
+	description: optional(isString),
+	icon: optional(isString),
+	category: optional(isString),
+	currentVersion: isNumber,
+};
+
+const TERM = { slug: isString, label: isString };
+const MENU = shaped({ name: isString, label: isString });
+
+/**
+ * @param {unknown} value
+ * @returns {value is Seed}
+ */
+export function isSeed(value) {
+	return hasShape(value, {
+		collections: listOf(
+			shaped({
+				slug: isString,
+				label: isString,
+				group: optional(isString),
+				sortOrder: optional(isNumber),
+				icon: optional(isString),
+				supports: optional(listOf(isString)),
+				urlPattern: optional(isString),
+				routable: optional(isBoolean),
+				titleField: optional(isString),
+				dateField: optional(isString),
+				fields: optional(listOf(FIELD)),
+			}),
+		),
+		blockTypes: optional(
+			listOf(
+				shaped({
+					...BLOCK_TYPE,
+					versions: listOf(shaped({ version: isNumber, fields: listOf(FIELD) })),
+				}),
+			),
+		),
+		taxonomies: optional(listOf(shaped({ name: isString, terms: optional(listOf(shaped(TERM))) }))),
+		menus: optional(listOf(MENU)),
+	});
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is { items: LiveBlockType[] }}
+ */
+function isBlockTypeList(value) {
+	return hasShape(value, {
+		items: listOf(
+			shaped({
+				...BLOCK_TYPE,
+				versions: listOf(
+					shaped({ version: isNumber, fields: listOf(FIELD), fingerprint: isString }),
+				),
+			}),
+		),
+	});
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is { taxonomies: { name: string }[] }}
+ */
+function isTaxonomyList(value) {
+	return hasShape(value, { taxonomies: listOf(shaped({ name: isString })) });
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is TermNode}
+ */
+function isTermNode(value) {
+	return hasShape(value, { ...TERM, children: optional(listOf(isTermNode)) });
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is { terms: TermNode[] }}
+ */
+function isTermList(value) {
+	return hasShape(value, { terms: listOf(isTermNode) });
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is { items: Omit<LiveCollection, "fields">[] }}
+ */
+function isCollectionList(value) {
+	return hasShape(value, {
+		items: listOf(
+			shaped({
+				slug: isString,
+				group: optional(isString),
+				sortOrder: optional(isNumber),
+				icon: optional(isString),
+				supports: listOf(isString),
+				urlPattern: optional(nullable(isString)),
+				hasSeo: isBoolean,
+				routable: isBoolean,
+				titleField: optional(nullable(isString)),
+				dateField: optional(nullable(isString)),
+			}),
+		),
+	});
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is { items: LiveField[] }}
+ */
+function isFieldList(value) {
+	return hasShape(value, {
+		items: listOf(
+			shaped({ slug: isString, type: isString, validation: optional(nullable(isRecord)) }),
+		),
+	});
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is LiveMenu[]}
+ */
+function isMenuList(value) {
+	return listOf(MENU)(value);
 }
 
 /**
@@ -380,12 +596,7 @@ const RETIRED_FIELDS = [
  * has no menu of that name. A menu staff relabelled keeps its label, and no menu or item is
  * touched.
  *
- * @param {{
- *   collections: SeedCollection[],
- *   blockTypes?: SeedBlockType[],
- *   taxonomies?: SeedTaxonomy[],
- *   menus?: SeedMenu[],
- * }} seed the parsed seed/seed.json
+ * @param {Seed} seed the parsed seed/seed.json
  * @param {LiveModel} live the live model
  * @returns {{
  *   blockTypes: BlockTypeCreate[],
@@ -630,13 +841,13 @@ const EXIT = { MATCHES: 0, FAILED: 1, USAGE: 2, PENDING: 3 };
  * Every term of a term list, children included: a hierarchical taxonomy lists its terms as a tree
  * (src/api/handlers/taxonomies.ts handleTermList).
  *
- * @param {{ slug: string, label: string, children?: unknown[] }[]} terms
+ * @param {TermNode[]} terms
  * @returns {{ slug: string, label: string }[]}
  */
 function flattenTerms(terms) {
 	return terms.flatMap(({ slug, label, children = [] }) => [
 		{ slug, label },
-		...flattenTerms(/** @type {typeof terms} */ (children)),
+		...flattenTerms(children),
 	]);
 }
 
@@ -676,6 +887,7 @@ function nativeApi(origin, token) {
 	 * @param {string} method
 	 * @param {string} path
 	 * @param {unknown} [body]
+	 * @returns {Promise<unknown>}
 	 */
 	return async function call(method, path, body) {
 		const response = await fetch(new URL(path, origin), {
@@ -688,6 +900,7 @@ function nativeApi(origin, token) {
 			redirect: "error",
 		});
 		const text = await response.text();
+		/** @type {unknown} */
 		let payload;
 		try {
 			payload = JSON.parse(text);
@@ -695,13 +908,28 @@ function nativeApi(origin, token) {
 			payload = undefined;
 		}
 		if (!response.ok) {
-			const error = payload?.error ?? {};
-			throw new Error(
-				`${method} ${path} answered ${response.status} ${error.code ?? ""} ${error.message ?? ""}`.trim(),
-			);
+			const error = isRecord(payload) && isRecord(payload.error) ? payload.error : {};
+			const code = typeof error.code === "string" ? error.code : "";
+			const message = typeof error.message === "string" ? error.message : "";
+			throw new Error(`${method} ${path} answered ${response.status} ${code} ${message}`.trim());
 		}
-		return payload?.data;
+		return isRecord(payload) ? payload.data : undefined;
 	};
+}
+
+/**
+ * The data of GET `path`, which `guard` checks has the shape the step reads; another shape throws.
+ *
+ * @template T
+ * @param {ReturnType<typeof nativeApi>} api
+ * @param {string} path
+ * @param {(value: unknown) => value is T} guard
+ * @returns {Promise<T>}
+ */
+async function read(api, path, guard) {
+	const data = await api("GET", path);
+	if (!guard(data)) throw new Error(`GET ${path} answered a shape the step does not read`);
+	return data;
 }
 
 /** @param {string[]} args */
@@ -725,45 +953,52 @@ async function main(args) {
 		return EXIT.USAGE;
 	}
 	try {
-		const seed = JSON.parse(await readFile(new URL("../seed/seed.json", import.meta.url), "utf8"));
+		/** @type {unknown} */
+		const parsed = JSON.parse(
+			await readFile(new URL("../seed/seed.json", import.meta.url), "utf8"),
+		);
+		if (!isSeed(parsed)) throw new Error("seed/seed.json has a shape the step does not read");
+		const seed = parsed;
 		const api = nativeApi(options.origin, token);
 		/** @returns {Promise<LiveModel>} */
 		const readModel = async () => {
-			/** @type {LiveBlockType[]} */
-			const blockTypes = (await api("GET", "/_emdash/api/schema/block-types")).items;
+			const { items: blockTypes } = await read(
+				api,
+				"/_emdash/api/schema/block-types",
+				isBlockTypeList,
+			);
 			/** @type {LiveTaxonomy[]} */
 			const taxonomies = [];
-			for (const { name } of (await api("GET", "/_emdash/api/taxonomies")).taxonomies) {
-				const listed = await api(
-					"GET",
+			for (const { name } of (await read(api, "/_emdash/api/taxonomies", isTaxonomyList))
+				.taxonomies) {
+				const listed = await read(
+					api,
 					`/_emdash/api/taxonomies/${encodeURIComponent(name)}/terms?includeCounts=false`,
+					isTermList,
 				);
 				taxonomies.push({ name, terms: flattenTerms(listed.terms) });
 			}
-			const wanted = new Set(
-				seed.collections.map((/** @type {SeedCollection} */ { slug }) => slug),
-			);
+			const wanted = new Set(seed.collections.map(({ slug }) => slug));
 			/** @type {LiveCollection[]} */
 			const collections = [];
-			for (const collection of (await api("GET", "/_emdash/api/schema/collections")).items) {
+			for (const collection of (
+				await read(api, "/_emdash/api/schema/collections", isCollectionList)
+			).items) {
 				if (!wanted.has(collection.slug)) continue;
-				const listed = await api(
-					"GET",
+				const listed = await read(
+					api,
 					`/_emdash/api/schema/collections/${encodeURIComponent(collection.slug)}/fields`,
+					isFieldList,
 				);
 				collections.push({
 					...collection,
-					fields: listed.items.map((/** @type {LiveField} */ { slug, type, validation }) => ({
-						slug,
-						type,
-						validation,
-					})),
+					fields: listed.items.map(({ slug, type, validation }) => ({ slug, type, validation })),
 				});
 			}
-			/** @type {LiveMenu[]} */
-			const menus = (await api("GET", "/_emdash/api/menus")).map(
-				(/** @type {LiveMenu} */ { name, label }) => ({ name, label }),
-			);
+			const menus = (await read(api, "/_emdash/api/menus", isMenuList)).map(({ name, label }) => ({
+				name,
+				label,
+			}));
 			return { blockTypes, collections, taxonomies, menus };
 		};
 

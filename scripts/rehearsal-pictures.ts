@@ -142,17 +142,36 @@ async function api(
 	status: number;
 	json: { data?: Record<string, unknown>; error?: { code?: string } };
 }> {
-	return page.evaluate(
+	const { status, json } = await page.evaluate(
 		async ({ method, path, body }) => {
 			const response = await fetch(path, {
 				method,
 				headers: { "Content-Type": "application/json", "X-EmDash-Request": "1" },
 				...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			});
-			return { status: response.status, json: await response.json().catch(() => ({})) };
+			const json: unknown = await response.json().catch(() => ({}));
+			return { status: response.status, json };
 		},
 		{ method, path, body },
 	);
+	return { status, json: replyOf(json) };
+}
+
+/** Whether `value` is an object, read member by member. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+/** The `data` and `error.code` of an API answer, each left out when the answer lacks it. */
+function replyOf(json: unknown): { data?: Record<string, unknown>; error?: { code?: string } } {
+	if (typeof json !== "object" || json === null) return {};
+	const reply: { data?: Record<string, unknown>; error?: { code?: string } } = {};
+	if ("data" in json && isRecord(json.data)) reply.data = json.data;
+	if ("error" in json && typeof json.error === "object" && json.error !== null) {
+		const code = "code" in json.error ? json.error.code : undefined;
+		reply.error = typeof code === "string" ? { code } : {};
+	}
+	return reply;
 }
 
 const TOKEN_NAME = "Rehearsal demo dataset (#458)";
@@ -379,12 +398,19 @@ async function upload(address: string, ca: string): Promise<void> {
 						deduplicate: false,
 					}),
 				});
-				const info = (await made.json()).data as {
-					uploadUrl: string;
-					method: string;
-					headers: Record<string, string>;
-					mediaId: string;
-				};
+				const reply: unknown = await made.json();
+				const info =
+					typeof reply === "object" && reply !== null && "data" in reply ? reply.data : null;
+				if (
+					typeof info !== "object" ||
+					info === null ||
+					!("uploadUrl" in info && typeof info.uploadUrl === "string") ||
+					!("method" in info && typeof info.method === "string") ||
+					!("headers" in info && typeof info.headers === "object" && info.headers !== null) ||
+					!("mediaId" in info && typeof info.mediaId === "string")
+				) {
+					throw new Error(`upload-url answered HTTP ${made.status} without an upload`);
+				}
 				const body = new Uint8Array(bytes);
 				body.set(Uint8Array.from(atob(picture), (c) => c.charCodeAt(0)));
 				const sent = await fetch(info.uploadUrl, {

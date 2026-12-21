@@ -16,6 +16,8 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+
+import { objectAt, parseObject } from "./json.helpers.ts";
 import { fileURLToPath } from "node:url";
 
 import { isInside } from "../../scripts/migration.ts";
@@ -871,9 +873,9 @@ describe("the plan command", () => {
 				/News and Activities of fiscal year 2568 without a Summary: none\n/,
 			);
 			assert.match(await readFile(listPath, "utf8"), /,ต้องเลือก,,News,,สรุปข่าว\r\n/);
-			const inventory = JSON.parse(await readFile(join(folder, "inventory.json"), "utf8"));
+			const inventory = parseObject(await readFile(join(folder, "inventory.json"), "utf8"));
 			assert.deepEqual(inventory.export, { file: "export.xml", sha256: await sha256(exportPath) });
-			assert.equal(inventory.uploads.sha256, await sha256(zipPath));
+			assert.equal(objectAt(inventory, "uploads").sha256, await sha256(zipPath));
 			assert.deepEqual((await readdir(folder)).toSorted(), [
 				"classification-list.csv",
 				"export.xml",

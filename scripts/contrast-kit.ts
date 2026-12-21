@@ -7,7 +7,6 @@ import { pathToFileURL } from "node:url";
 import { chromium, type Page } from "@playwright/test";
 
 import { SYNTHETIC_REFERRER } from "../playwright.config.ts";
-import type { Fixtures } from "./capture-with-fixtures.ts";
 import { fixturePath } from "./contrast/plan.ts";
 
 const WIDTHS = [1440, 1024, 768, 375, 320];
@@ -144,10 +143,11 @@ export async function measureAtEachWidth(
 		await measure(path);
 		return;
 	}
-	const { withFixtureKit } = await import("./fixture-kit.ts");
+	const { hasFixtures, withFixtureKit } = await import("./fixture-kit.ts");
 	await withFixtureKit(async (kit) => {
-		const module = (await import(pathToFileURL(resolve(fixtures)).href)).default as Fixtures;
-		const captures = await module(kit);
+		const module: unknown = await import(pathToFileURL(resolve(fixtures)).href);
+		if (!hasFixtures(module)) throw new Error(`${fixtures} has no default export function`);
+		const captures = await module.default(kit);
 		await measure(
 			path.startsWith(FIXTURE) ? fixturePath(captures, path.slice(FIXTURE.length)) : path,
 		);

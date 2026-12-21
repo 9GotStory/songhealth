@@ -22,6 +22,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
+	isSeed,
 	planModelUpdate,
 	planRequests,
 	type BlockField,
@@ -35,7 +36,18 @@ import {
 } from "../../scripts/model-update.mjs";
 import { CANONICAL_URL_PATTERNS } from "../canonical-url-patterns.ts";
 
-const seed = JSON.parse(readFileSync(new URL("../../seed/seed.json", import.meta.url), "utf8"));
+/** seed/seed.json, which declares block types, taxonomies and menus. */
+function readSeed() {
+	const parsed: unknown = JSON.parse(
+		readFileSync(new URL("../../seed/seed.json", import.meta.url), "utf8"),
+	);
+	assert.ok(isSeed(parsed), "seed/seed.json has a shape the step does not read");
+	const { blockTypes, taxonomies, menus } = parsed;
+	assert.ok(blockTypes && taxonomies && menus, "the seed lacks block types, taxonomies or menus");
+	return { ...parsed, blockTypes, taxonomies, menus };
+}
+
+const seed = readSeed();
 
 const FEATURE_002_SUPPORTS = ["drafts", "revisions", "preview", "scheduling"];
 
@@ -237,9 +249,7 @@ function contractOf({ slug, type, required = false, defaultValue, validation }: 
 
 /** A collection of the seed, by its slug. */
 function seedCollectionOf(slug: string) {
-	const collection = seed.collections.find(
-		(candidate: { slug: string }) => candidate.slug === slug,
-	);
+	const collection = seed.collections.find((candidate) => candidate.slug === slug);
 	assert.ok(collection, `the seed has no ${slug} collection`);
 	return collection;
 }
@@ -259,7 +269,9 @@ function seedTitles(slug: string): Pick<LiveCollection, "titleField" | "dateFiel
  * normalizeBlocksFieldValidation) and a choice field with its values.
  */
 function seedFields(slug: string): LiveField[] {
-	return seedCollectionOf(slug).fields.map(({ slug, type, validation }: LiveField) => {
+	const { fields } = seedCollectionOf(slug);
+	assert.ok(fields, `the seed's ${slug} collection has no fields`);
+	return fields.map(({ slug, type, validation }): LiveField => {
 		if (type === "blocks") {
 			return { slug, type, validation: { retiredTypes: [], minItems: 0, ...validation } };
 		}
@@ -269,7 +281,7 @@ function seedFields(slug: string): LiveField[] {
 
 /** The seed's block types as the schema API lists them once created, each version fingerprinted. */
 function seedBlockTypes(): LiveBlockType[] {
-	return seed.blockTypes.map(({ versions, ...blockType }: LiveBlockType) => ({
+	return seed.blockTypes.map(({ versions, ...blockType }) => ({
 		...blockType,
 		versions: versions.map(({ version, fields }) => ({
 			version,
@@ -297,7 +309,7 @@ function feature002Fields(slug: string): LiveField[] {
  */
 function setupTaxonomies(): LiveTaxonomy[] {
 	return [
-		...seed.taxonomies.map(({ name }: { name: string }) => ({ name, terms: [] })),
+		...seed.taxonomies.map(({ name }) => ({ name, terms: [] })),
 		...CORE_TAXONOMIES.map((name) => ({ name, terms: [] })),
 	];
 }
@@ -1107,9 +1119,9 @@ describe("planModelUpdate: a Health Service's พิกัด (#546)", () => {
 
 	it("keeps a retired field the seed declares again", () => {
 		const declared = structuredClone(seed);
-		declared.collections
-			.find(({ slug }: { slug: string }) => slug === "health_services")
-			.fields.push({ slug: "latitude", label: "ละติจูด", type: "number" });
+		const healthServices = declared.collections.find(({ slug }) => slug === "health_services");
+		assert.ok(healthServices?.fields, "the seed has no health_services fields");
+		healthServices.fields.push({ slug: "latitude", label: "ละติจูด", type: "number" });
 
 		assert.deepEqual(planModelUpdate(declared, beforeCoordinates()).fieldDeletions, [
 			{ collection: "health_services", slug: "longitude" },

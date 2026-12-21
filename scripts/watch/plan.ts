@@ -220,7 +220,7 @@ export function restartFinding(
 	lastCheck: Date | undefined,
 	now: Date,
 ): { finding: Finding; counted: number } {
-	if (!Array.isArray(entries)) {
+	if ("error" in entries) {
 		const text = "the journal of its restarts cannot be read";
 		return { finding: { check, state: "failing", code: "unreadable", text }, counted: 0 };
 	}

@@ -168,6 +168,15 @@ function gitShow(commit: string, path: string): Buffer {
 	return shown.stdout;
 }
 
+/** A package.json's `version`, as text: "undefined" when it has none. */
+function versionOf(manifest: unknown): string {
+	return String(
+		typeof manifest === "object" && manifest !== null && "version" in manifest
+			? manifest.version
+			: undefined,
+	);
+}
+
 function fullCommit(ref: string): string {
 	return run("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).trim();
 }
@@ -257,7 +266,7 @@ async function cut(version: string, sha: string, releases: string): Promise<void
 			recordExists: folderExists(folder),
 			tagExists: tagExists(`v${version}`),
 			imageExists: imageExists(imageName(version)),
-			packageVersion: String(JSON.parse(gitShow(commit, "package.json").toString("utf8")).version),
+			packageVersion: versionOf(JSON.parse(gitShow(commit, "package.json").toString("utf8"))),
 			onMain: isAncestor(commit, "origin/main"),
 		}),
 		...storageFailures({ before, after: before, feature001Present }),

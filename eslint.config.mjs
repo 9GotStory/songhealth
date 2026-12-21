@@ -73,13 +73,6 @@ export default defineConfig(
 			],
 			// tsc's noUnusedLocals (tsconfig.json) reports unused names already.
 			"@typescript-eslint/no-unused-vars": "off",
-			// Part 2 of #471 turns these on and fixes what they find.
-			"@typescript-eslint/no-unsafe-argument": "off",
-			"@typescript-eslint/no-unsafe-assignment": "off",
-			"@typescript-eslint/no-unsafe-call": "off",
-			"@typescript-eslint/no-unsafe-member-access": "off",
-			"@typescript-eslint/no-unsafe-return": "off",
-			"@typescript-eslint/unbound-method": "off",
 		},
 	},
 	prettier,

@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { objectAt, objectsAt, parseObject } from "./json.helpers.ts";
+
 import { serviceIcon } from "../../src/lib/service-icon.ts";
 
 /** Each name staff choose, with its Lucide icon (#248 comment 6826430670). */
@@ -37,11 +39,15 @@ const CHOICES = [
 
 describe("a Service's icon", () => {
 	it("is offered in the Service editor under each of the 18 names, the standard icon first", () => {
-		const seed = JSON.parse(readFileSync(new URL("../../seed/seed.json", import.meta.url), "utf8"));
-		const services = seed.collections.find(({ slug }: { slug: string }) => slug === "services");
-		const icon = services.fields.find(({ slug }: { slug: string }) => slug === "icon");
+		const seed = parseObject(
+			readFileSync(new URL("../../seed/seed.json", import.meta.url), "utf8"),
+		);
+		const services = objectsAt(seed, "collections").find(({ slug }) => slug === "services");
+		assert.ok(services, "the seed has the services collection");
+		const icon = objectsAt(services, "fields").find(({ slug }) => slug === "icon");
+		assert.ok(icon, "the services collection has the icon field");
 		assert.deepEqual(
-			icon.validation.options,
+			objectAt(icon, "validation").options,
 			CHOICES.map(([choice]) => choice),
 		);
 		assert.equal(icon.required ?? false, false, "the choice is optional");

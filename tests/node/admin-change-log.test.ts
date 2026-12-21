@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { parseObject, type JsonObject } from "./json.helpers.ts";
+
 import {
 	type AnsweredRequest,
 	adminChangeLine,
@@ -30,11 +32,11 @@ function answered(overrides: Partial<AnsweredRequest>): AnsweredRequest {
 }
 
 /** The request's line, parsed; fails when the request writes none. */
-function loggedLine(request: AnsweredRequest): Record<string, unknown> {
+function loggedLine(request: AnsweredRequest): JsonObject {
 	const line = adminChangeLine(request);
 	assert.ok(line !== undefined, `${request.method} ${request.path} writes no line`);
 	assert.ok(!line.includes("\n"), "the line is a single line");
-	return JSON.parse(line);
+	return parseObject(line);
 }
 
 describe("adminChangeLine", () => {
@@ -204,7 +206,7 @@ describe("adminChangeLine", () => {
 			}),
 		);
 		assert.ok(line !== undefined);
-		assert.equal(JSON.parse(line).path, "/_emdash/api/auth/invite/complete");
+		assert.equal(parseObject(line).path, "/_emdash/api/auth/invite/complete");
 		assert.ok(!line.includes("secret-invite-token"));
 		assert.ok(!line.includes("#top"));
 	});
@@ -241,7 +243,7 @@ describe("withAdminChangeLog", () => {
 		);
 		assert.equal(answer, response);
 		assert.equal(written.length, 1);
-		assert.equal(JSON.parse(written[0]).status, 409);
+		assert.equal(parseObject(written[0]).status, 409);
 	});
 
 	it("writes status 500 when the handler throws, and lets its error propagate unchanged", async () => {
@@ -256,7 +258,7 @@ describe("withAdminChangeLog", () => {
 			(error) => error === failure,
 		);
 		assert.equal(written.length, 1);
-		assert.equal(JSON.parse(written[0]).status, 500);
+		assert.equal(parseObject(written[0]).status, 500);
 	});
 
 	it("writes nothing for a request that is not logged", async () => {

@@ -13,6 +13,8 @@ import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { describe, it } from "node:test";
 
+import { parseObject, stringsAt } from "./json.helpers.ts";
+
 const ROOT = new URL("../../", import.meta.url);
 const AGENTS = new URL("docs/agents/", ROOT);
 
@@ -31,8 +33,11 @@ function stem(name: string): string {
 async function factsFiles(): Promise<
 	Array<{ file: string; version: string; name?: string; pinned?: string; text: string }>
 > {
-	const manifest = JSON.parse(await readFile(new URL("package.json", ROOT), "utf8"));
-	const pins: Record<string, string> = { ...manifest.dependencies, ...manifest.devDependencies };
+	const manifest = parseObject(await readFile(new URL("package.json", ROOT), "utf8"));
+	const pins = {
+		...stringsAt(manifest, "dependencies"),
+		...stringsAt(manifest, "devDependencies"),
+	};
 	const files = (await readdir(AGENTS)).filter((file) => FACTS_FILE.test(file));
 	return Promise.all(
 		files.map(async (file) => {
@@ -98,8 +103,13 @@ describe("package facts", () => {
 	});
 
 	it("cite files that exist: the package's paths bare, Songhealth paths with ./", async () => {
-		const manifest = JSON.parse(await readFile(new URL("package.json", ROOT), "utf8"));
-		const pinned = new Set(Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }));
+		const manifest = parseObject(await readFile(new URL("package.json", ROOT), "utf8"));
+		const pinned = new Set(
+			Object.keys({
+				...stringsAt(manifest, "dependencies"),
+				...stringsAt(manifest, "devDependencies"),
+			}),
+		);
 		const missing = (await factsFiles()).flatMap(({ file, name, text }) => {
 			const others = new Set([...pinned].filter((pin) => pin !== name));
 			return citedPaths(text)

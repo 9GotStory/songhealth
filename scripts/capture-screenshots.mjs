@@ -59,6 +59,8 @@ import { chromium } from "@playwright/test";
 import { SYNTHETIC_REFERRER } from "../playwright.config.ts";
 import { clashes, planShots } from "./capture-plan.ts";
 
+/** @typedef {import("./capture-plan.ts").Shot} Shot */
+
 let args = process.argv.slice(2);
 const inWindow = args.includes("--in-window");
 const sourceAt = args.indexOf("--source");
@@ -82,19 +84,33 @@ if (outDir === undefined || targets.length === 0 || source === undefined) {
 }
 const origin = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4324";
 
-/** A record's lines of a file's name, a tab and its value, by the file. */
+/**
+ * A record's lines of a file's name, a tab and its value, by the file.
+ * @param {string} record
+ * @returns {Map<string, string>}
+ */
 function readRecord(record) {
 	return new Map(
 		existsSync(record)
 			? readFileSync(record, "utf8")
 					.split("\n")
 					.filter((line) => line !== "")
-					.map((line) => line.split("\t", 2))
+					.map(
+						/** @returns {[string, string]} */
+						(line) => {
+							const [file, value] = line.split("\t", 2);
+							return [file, value];
+						},
+					)
 			: [],
 	);
 }
 
-/** `lines` written to `record`, sorted by the file. */
+/**
+ * `lines` written to `record`, sorted by the file.
+ * @param {string} record
+ * @param {Map<string, string>} lines
+ */
 async function writeRecord(record, lines) {
 	await writeFile(
 		record,
@@ -121,12 +137,15 @@ if (taken.length > 0) {
 
 await mkdir(outDir, { recursive: true });
 const browser = await chromium.launch();
-/** Each file written, with its target as captures.txt records it. */
+/** @type {Map<string, string>} Each file written, with its target as captures.txt records it. */
 const written = new Map();
-/** Each close-up's element size in CSS px, by its file. */
+/** @type {Map<string, string>} Each close-up's element size in CSS px, by its file. */
 const elementSizes = new Map();
 
-/** A PNG's width × height in pixels, from its IHDR header: a CSS px each, at scale factor 1. */
+/**
+ * A PNG's width × height in pixels, from its IHDR header: a CSS px each, at scale factor 1.
+ * @param {string} file
+ */
 async function pngSize(file) {
 	const header = (await readFile(file)).subarray(16, 24);
 	return `${header.readUInt32BE(0)}×${header.readUInt32BE(4)}`;
@@ -135,6 +154,10 @@ async function pngSize(file) {
 /**
  * `path` opened at `viewport`, its form filled and sent when `form` is given, with every picture
  * loaded and decoded, after a click on the element whose whole text is `click`, when given.
+ * @param {Shot["path"]} path
+ * @param {Shot["viewport"]} viewport
+ * @param {Shot["click"]} click
+ * @param {Shot["form"]} form
  */
 async function openPage(path, viewport, click, form) {
 	// With reduced motion preferred a page stands still and whole: the Homepage's reveal holds back

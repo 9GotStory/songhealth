@@ -163,7 +163,7 @@ const hasDetails =
 							)}
 							{areas.length > 0 && (
 								<DetailItem term="พื้นที่รับผิดชอบ">
-									<TermLinks terms={areas} href={(area) => directoryPath({ area })} />
+									<TermLinks terms={areas} href={(area: string) => directoryPath({ area })} />
 								</DetailItem>
 							)}
 						</dl>

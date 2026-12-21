@@ -31,7 +31,7 @@ import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { onlyNamed } from "./capture-plan.ts";
-import { withFixtureKit, type FixtureKit } from "./fixture-kit.ts";
+import { hasFixtures, withFixtureKit, type FixtureKit } from "./fixture-kit.ts";
 import { newestExport } from "./migration/newest-export.ts";
 
 export type { FixtureKit };
@@ -77,7 +77,9 @@ function closeUp(path: string): string {
 }
 
 await withFixtureKit(async (kit) => {
-	const fixtures = (await import(pathToFileURL(resolve(fixturesPath)).href)).default as Fixtures;
+	const module: unknown = await import(pathToFileURL(resolve(fixturesPath)).href);
+	if (!hasFixtures(module)) throw new Error(`${fixturesPath} has no default export function`);
+	const fixtures = module.default;
 	const targets = onlyNamed(await fixtures(kit), prefix).map((page) =>
 		typeof page === "string" ? closeUp(page) : `${page.name}=${closeUp(page.path)}`,
 	);
@@ -95,6 +97,6 @@ await withFixtureKit(async (kit) => {
 		],
 		{ stdio: "inherit" },
 	);
-	const [code] = await once(capture, "exit");
-	if (code !== 0) throw new Error("capture-screenshots.mjs failed");
+	const exit: unknown[] = await once(capture, "exit");
+	if (exit[0] !== 0) throw new Error("capture-screenshots.mjs failed");
 });

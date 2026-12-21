@@ -42,10 +42,12 @@ const OVERALL_BOUND_MS = 8_000;
 // readiness dependencies.
 const REQUIRED_INPUTS = ["HOST", "PORT", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD"];
 
+/** @param {string | undefined} value */
 function isMissingInput(value) {
   return typeof value !== "string" || value.trim() === "";
 }
 
+/** @param {string | undefined} value */
 function isTcpPort(value) {
   return /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535;
 }
@@ -53,6 +55,7 @@ function isTcpPort(value) {
 // The SSR probe is loopback-only by contract (plan: "loopback request to `/`
 // ... never the public origin"), so a HOST input that does not designate a
 // loopback address fails closed instead of probing some other boundary.
+/** @param {string} host */
 function isLoopbackHost(host) {
   return (
     host === "localhost" ||
@@ -131,6 +134,9 @@ async function checkMediaDependency() {
 
 // --- Aggregate evaluation: first failure wins, with safe naming only ---
 
+/** @typedef {{ ready: boolean; detail: string | null }} Readiness */
+
+/** @returns {Promise<Readiness>} */
 async function evaluateReadiness() {
   for (const name of REQUIRED_INPUTS) {
     if (isMissingInput(process.env[name])) {
@@ -178,6 +184,7 @@ async function evaluateReadiness() {
 
 async function main() {
   let watchdog;
+  /** @type {Promise<Readiness>} */
   const deadline = new Promise((resolve) => {
     watchdog = setTimeout(
       () =>
@@ -188,6 +195,7 @@ async function main() {
       OVERALL_BOUND_MS,
     );
   });
+  /** @type {Readiness} */
   let result;
   try {
     result = await Promise.race([evaluateReadiness(), deadline]);

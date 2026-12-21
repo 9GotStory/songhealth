@@ -8,36 +8,44 @@
 // origin is PLAYWRIGHT_BASE_URL, else http://127.0.0.1:4324.
 
 import * as helpers from "../tests/browser/cms.helpers.ts";
+import type { Fixtures } from "./capture-with-fixtures.ts";
 
+/**
+ * What a fixtures module receives. Its functions are properties rather than methods, so a module
+ * can destructure them (`({ admin, term }: FixtureKit)`): none of them reads `this`.
+ */
 export interface FixtureKit {
 	admin: helpers.CmsActor;
 	helpers: typeof helpers;
 	/** A term of `taxonomy` labelled `label`, made once per run; returns its slug. */
-	term(taxonomy: string, label: string): Promise<string>;
+	term: (taxonomy: string, label: string) => Promise<string>;
 	/**
 	 * A new picture of `size`, 1200×750 unless given, a diagonal blend of two hex colours, with
 	 * `alt` and, when given, a disc on the point `mark` names (cms.helpers.ts gradientPng); returns
 	 * its id.
 	 */
-	picture(
+	picture: (
 		alt: string,
 		from: string,
 		to: string,
 		size?: { width: number; height: number },
 		mark?: helpers.PictureMark,
-	): Promise<string>;
+	) => Promise<string>;
 	/** One Portable Text block of `style` (normal, h2, …), the shape the Admin editor saves. */
-	block(text: string, style?: string): Record<string, unknown>;
+	block: (text: string, style?: string) => Record<string, unknown>;
 	/**
 	 * Show `values` as Office Contact and `social` as the only `social` handles until the run ends,
 	 * which restores the earlier ones (cms.helpers.ts showOfficeContact).
 	 */
-	officeContact(values: helpers.OfficeContactValues, social: Record<string, string>): Promise<void>;
+	officeContact: (
+		values: helpers.OfficeContactValues,
+		social: Record<string, string>,
+	) => Promise<void>;
 	/**
 	 * Give the named Homepage menus exactly these items until the run ends, which puts back what
 	 * they held (cms.helpers.ts showHomepageMenus).
 	 */
-	homepageMenus(menus: helpers.HomepageMenuItems): Promise<void>;
+	homepageMenus: (menus: helpers.HomepageMenuItems) => Promise<void>;
 	/**
 	 * Return every published entry of `collection` to draft until the run ends, which publishes
 	 * each again at its own date: a page without that content, such as the Homepage with no current
@@ -46,7 +54,17 @@ export interface FixtureKit {
 	 * release. Given `entries`, ids or slugs, it borrows those alone, such as the reserved Basic
 	 * Page `about` (Feature 012 #366).
 	 */
-	borrow(collection: string, entries?: readonly string[]): Promise<void>;
+	borrow: (collection: string, entries?: readonly string[]) => Promise<void>;
+}
+
+/**
+ * Whether a module loaded by path (capture-with-fixtures.ts, contrast-kit.ts) has the default
+ * export a fixtures module must have: a function.
+ */
+export function hasFixtures(module: unknown): module is { default: Fixtures } {
+	return typeof module === "object" && module !== null && "default" in module
+		? typeof module.default === "function"
+		: false;
 }
 
 /** The development runtime's origin. */

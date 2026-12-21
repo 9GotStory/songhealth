@@ -169,7 +169,7 @@ function redactWalk<T>(value: T, secrets: readonly string[], seen: WeakSet<objec
 	}
 	seen.add(source);
 	if (Array.isArray(source)) {
-		return source.map((entry) => redactWalk(entry, secrets, seen)) as unknown as T;
+		return source.map((entry: unknown) => redactWalk(entry, secrets, seen)) as unknown as T;
 	}
 	const copy: Record<string, unknown> = {};
 	for (const key of Object.keys(source)) {

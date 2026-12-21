@@ -8,6 +8,8 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+
+import { objectAt, parseObject, stringAt } from "./json.helpers.ts";
 import { fileURLToPath } from "node:url";
 
 import { postedBy } from "../../scripts/post-check/plan.ts";
@@ -70,10 +72,10 @@ describe("the hook before a Bash call", () => {
 			assert.deepEqual(await readdir(temporary), [], "a copy of the command was left");
 			assert.equal(`${stdout}${stderr}`.toLowerCase().includes("zebrafjord"), false);
 			if (stdout === "") return undefined;
-			const { hookSpecificOutput: answer } = JSON.parse(stdout);
+			const answer = objectAt(parseObject(stdout), "hookSpecificOutput");
 			assert.equal(answer.hookEventName, "PreToolUse");
 			assert.equal(answer.permissionDecision, "deny");
-			return answer.permissionDecisionReason as string;
+			return stringAt(answer, "permissionDecisionReason");
 		} finally {
 			await rm(home, { recursive: true });
 		}

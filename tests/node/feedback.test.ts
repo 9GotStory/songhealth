@@ -20,6 +20,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { describe, it } from "node:test";
+
+import { parseObject } from "./json.helpers.ts";
 import { inspect } from "node:util";
 
 import nodemailer from "nodemailer";
@@ -288,7 +290,7 @@ describe("the email", () => {
 			},
 			async (mail) => {
 				const info = (await send(mail)) as { message: string };
-				message = JSON.parse(info.message);
+				message = parseObject(info.message);
 			},
 		);
 		const number = outcome.state === "sent" ? outcome.referenceNumber : "";

@@ -1,70 +1,30 @@
-// T021 — development-only Astro integration that injects the Feature 002
-// public-read SSR test fixture into the ONE existing persistent development
-// server (origin http://127.0.0.1:4324; T037). Test support only: no application,
-// schema, seed, dependency, infrastructure, production page or packaging
-// change is made here.
+// Development-only Astro integration that injects the Feature 002 public-read fixture route
+// into the development runtime (specs/002-cms-content-model/tasks.md T021; contracts/public-read.md
+// "Verification Boundary"). Test support only: it is never registered in the canonical
+// astro.config.mjs.
 //
-// Authority:
-// - specs/002-cms-content-model/tasks.md T021 ("a development-only
-//   integration tests/browser/fixtures/cms-public-reads.integration.mjs …
-//   The integration may inject /__feature002/public-reads only in a verified
-//   `dev` context through reviewed development-only configuration of the
-//   existing server; reject non-dev commands before injection") and the
-//   "T021 execution and single-runtime isolation" block (injectRoute guarded
-//   before `injectRoute({ pattern: '/__feature002/public-reads', entrypoint:
-//   new URL('./cms-public-reads.astro', import.meta.url), prerender: false })`,
-//   preserved canonical astro.config.mjs, no production src/pages route, no
-//   second server; feasibility/registration NOT proven by the task document)
-// - specs/002-cms-content-model/contracts/public-read.md "Verification
-//   Boundary" (a development-only SSR fixture requires a reviewed and
-//   explicitly authorized integration into the running server's native
-//   request context, with production-build exclusion; HOLD rather than
-//   bypass when the runtime lacks the approved fixture)
-// - CLAUDE.md "Runtimes" (never register a test
-//   integration in canonical production configuration; a dev-only
-//   integration not yet installed on the persistent source/server is NOT
-//   READY → HOLD)
-// - docs/website-modernization-docs/current/10-system-blueprint.md §9
-//   (Astro SSR uses the EmDash query functions directly; draft preview uses
-//   EmDash's signed preview flow)
+// Platform behaviour this file relies on:
+// - astro 7.4.14 dist/integrations/hooks.js runHookConfigSetup: the `astro:config:setup` hook
+//   receives `command` and an `injectRoute({ pattern, entrypoint, prerender })` callback, which
+//   records the route with origin "external".
+// - emdash 1.1.0 src/astro/integration/index.ts buildMiddlewareEntries: EmDash adds its runtime,
+//   auth and request-context middleware with order "pre", so the injected page's native query
+//   calls run behind the same middleware as every other route.
 //
-// Verified API surface (recorded per CLAUDE.md §Current documentation):
-// checked through Context7 (/withastro/docs, integrations reference — the
-// `astro:config:setup` hook receives `command: 'dev' | 'build' | 'preview' |
-// 'sync'` and an `injectRoute({ pattern, entrypoint, prerender? })` callback)
-// and then controlled by the PINNED astro@7.4.14 first-party package source
-// (node_modules/astro/dist/integrations/hooks.js:105–185): `command` is
-// passed into the hook options and `injectRoute` records
-// `{ ...injectRoute, origin: "external" }` on the settings' injectedRoutes.
-// EmDash 1.1.0 registers its runtime/auth/request-context middleware with
-// order "pre" (node_modules/emdash/src/astro/integration/index.ts:369–382),
-// so an injected route passes through the SAME native middleware chain as
-// every other route — the fixture page's native query calls run inside the
-// authentic per-request ALS context established by
-// emdash/src/astro/middleware/request-context.ts.
+// Registration: deploy/dev-quadlet/astro.dev.config.mjs appends `cmsPublicReadsIntegration()` to
+// the canonical integrations, and the runtime starts `astro dev` with that configuration. A
+// config-level integration is read at server start, and `astro dev` restarts only for a change to
+// its `--config` file or a watched file (astro 7.4.14 dist/core/dev/restart.js
+// shouldRestartContainer), so a change here reaches the runtime only by promoting a commit
+// (scripts/dev-runtime-update.sh restarts the app). Without it the route is absent and the suite
+// holds.
 //
-// Registration lifecycle (T037): this file only DEFINES the integration. The
-// single development runtime installs it through its committed development
-// configuration, deploy/dev-quadlet/astro.dev.config.mjs, which appends
-// `cmsPublicReadsIntegration()` to the canonical integrations; the runtime
-// entrypoint starts `astro dev` with that configuration. A config-level
-// integration is evaluated at server startup, so it arrives by promoting a
-// commit that contains it (scripts/dev-runtime-update.sh restarts the app),
-// never by a hot reload. Without it the route is absent and every consumer
-// must HOLD.
-//
-// Server-only input (the route access boundary; the runtime installer
-// provisions it as the podman secret songhealth-qdev-t021-route-token):
-// - SONGHEALTH_T021_ROUTE_TOKEN: a non-empty secret string held ONLY in the
-//   application server's environment (never in the repository, client
-//   bundles, logs or evidence). The injected route refuses EVERY request —
-//   before any data read — unless the request presents the matching token in
-//   the x-songhealth-t021-route-access header. When the variable is absent
-//   the route still fails closed (503 ROUTE_ACCESS_UNPROVISIONED): the
-//   token, and the mode-0600 client-side copy the coordinated tests read
-//   through SONGHEALTH_T021_ROUTE_ACCESS, are provisioned together by the
-//   runtime installer. Host/Origin strings are deliberately NOT the
-//   boundary: they are spoofable inside container networks.
+// Access boundary: SONGHEALTH_T021_ROUTE_TOKEN is a secret held only in the application server's
+// environment (the podman secret songhealth-qdev-t021-route-token). The route refuses every
+// request, before any data read, unless it presents the same token in the
+// x-songhealth-t021-route-access header; with the variable absent it answers 503
+// ROUTE_ACCESS_UNPROVISIONED. Host and Origin are not the boundary: they can be spoofed inside the
+// container network.
 
 /** The single reserved route pattern this integration may inject. */
 export const T021_ROUTE_PATTERN = "/__feature002/public-reads";
@@ -101,6 +61,8 @@ export const T021_ALLOWED_COLLECTIONS = Object.freeze([
  * The only reference field slugs the fixture route may hydrate per
  * collection (seed/seed.json reference bindings). Unknown fields are
  * refused before any read.
+ *
+ * @type {Readonly<Record<string, readonly string[]>>}
  */
 export const T021_REFERENCE_FIELDS = Object.freeze({
 	documents: Object.freeze(["successor"]),
@@ -144,6 +106,10 @@ export const T021_MAX_ID_LENGTH = 255;
  * `unprovisioned` is returned when the server-side token env is absent; the
  * page maps that to 503 so the coordinator can distinguish "integration not
  * installed" (404) from "installed but access capability not provisioned".
+ *
+ * @param {Request} request
+ * @param {URL} url
+ * @param {Record<string, string | undefined>} env
  */
 export async function resolveT021FixtureRequest(request, url, env) {
 	const serverToken = env[T021_ROUTE_TOKEN_ENV];
@@ -278,6 +244,9 @@ export async function resolveT021FixtureRequest(request, url, env) {
  * with the synthetic slug prefix. Real editorial slugs and internal ULIDs
  * never carry it, so arbitrary real-record reads are refused here — before
  * any native query. Returns true when the id is synthetic-namespaced.
+ *
+ * @param {string} id
+ * @returns {boolean}
  */
 function isSyntheticEntryId(id) {
 	const slash = id.indexOf("/");
@@ -290,6 +259,9 @@ function isSyntheticEntryId(id) {
  * draft listing or an arbitrary-value query: the published-only native
  * default is the only visibility this fixture ever asks for. Returns the
  * first offending parameter name, or undefined.
+ *
+ * @param {URLSearchParams} params
+ * @returns {string | undefined}
  */
 function forbiddenFilterParams(params) {
 	for (const name of ["status", "where", "orderBy", "locale", "draft"]) {
@@ -301,8 +273,18 @@ function forbiddenFilterParams(params) {
 }
 
 /**
+ * An optional query parameter, read: its value (undefined when absent), or the error that names it.
+ * @template T
+ * @typedef {{ value: T | undefined; error?: undefined }
+ *   | { value?: undefined; error: string }} Optional
+ */
+
+/**
  * Bounded optional limit: an integer 1..100. Returns { value } (undefined
  * when absent) or { error } naming the offending parameter.
+ *
+ * @param {URLSearchParams} params
+ * @returns {Optional<number>}
  */
 function optionalLimit(params) {
 	const raw = params.get("limit");
@@ -320,6 +302,9 @@ function optionalLimit(params) {
  * Bounded opaque cursor: a non-empty string of sane length. Returns { value }
  * (undefined when absent) or { error }. Cursors are passed through to the
  * native helper untouched.
+ *
+ * @param {URLSearchParams} params
+ * @returns {Optional<string>}
  */
 function optionalCursor(params) {
 	const raw = params.get("cursor");
@@ -336,8 +321,13 @@ function optionalCursor(params) {
  * Constant-time string equality for the route access token, on Web Crypto
  * (available in the dev server runtime and in Node 24): compare fixed-length
  * SHA-256 digests, accumulating the XOR of every byte before deciding.
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {Promise<boolean>}
  */
 async function constantTimeEquals(a, b) {
+	/** @param {string} text */
 	const digest = async (text) => {
 		const bytes = new TextEncoder().encode(text);
 		const view = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -365,6 +355,8 @@ async function constantTimeEquals(a, b) {
  * per-request in the page (fail closed there), not startup failures: a dev
  * server started without SONGHEALTH_T021_ROUTE_TOKEN still boots, and the
  * route answers 503 until the capability is provisioned.
+ *
+ * @returns {import("astro").AstroIntegration}
  */
 export function cmsPublicReadsIntegration() {
 	return {

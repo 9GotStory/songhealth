@@ -157,7 +157,10 @@ const linkClass =
 							{provider && <DetailItem term="หน่วยงานผู้ให้บริการ">{provider}</DetailItem>}
 							{categories.length > 0 && (
 								<DetailItem term="หมวดบริการ">
-									<TermLinks terms={categories} href={(category) => servicesPath({ category })} />
+									<TermLinks
+										terms={categories}
+										href={(category: string) => servicesPath({ category })}
+									/>
 								</DetailItem>
 							)}
 						</dl>

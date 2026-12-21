@@ -40,9 +40,10 @@ export interface Zip {
 	read(name: string): Promise<Buffer>;
 	/**
 	 * What tells the bytes of the entry `name` from another's without reading them: the CRC-32 and
-	 * the size its directory entry records. A name the zip lacks answers for itself.
+	 * the size its directory entry records. A name the zip lacks answers for itself. A property,
+	 * not a method, so a caller can pass it on alone (scripts/migration.ts).
 	 */
-	fingerprintOf(name: string): string;
+	fingerprintOf: (name: string) => string;
 	close(): Promise<void>;
 }
 
