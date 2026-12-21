@@ -403,16 +403,17 @@ describe("the site file the check reads", () => {
 	});
 
 	it("sends each request to the application once, on a connection of its own (#609)", () => {
-		// No retry (Caddy 2.11.9 modules/caddyhttp/reverseproxy/caddyfile.go): Caddy would send a
-		// request again after a failed attempt.
+		// The options that let Caddy try a failed request again (Caddy 2.11.9
+		// modules/caddyhttp/reverseproxy/reverseproxy.go `tryAgain`).
 		for (const retry of ["lb_retries", "lb_try_duration", "lb_try_interval", "lb_retry_match"])
 			assert.doesNotMatch(site, new RegExp(`^\\s*${retry}\\b`, "m"), retry);
 		const proxies = site.match(/^\s*reverse_proxy\b.*$/gm) ?? [];
 		assert.deepEqual(proxies, ["\t\treverse_proxy 127.0.0.1:4321 {"]);
-		// No reuse: a connection the application left with a body unread is never sent another.
+		// Not `keepalive off`, which ends the reuse too but answers the notice to a large upload the
+		// application refuses (#609 comment 7904285566).
 		assert.match(
 			site,
-			/reverse_proxy 127\.0\.0\.1:4321 \{\n[^{}]*transport http \{\n\s*keepalive off\n\s*\}\n\s*\}/,
+			/reverse_proxy 127\.0\.0\.1:4321 \{\n[^{}]*transport http \{\n\s*keepalive_idle_conns_per_host -1\n\s*\}\n\s*\}/,
 		);
 	});
 });

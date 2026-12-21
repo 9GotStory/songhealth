@@ -69,20 +69,23 @@ songhealth.moph.go.th {
 		# path decoded once and not cleaned.
 		@misread expression `{path}.matches("(?i)%(25|2[de]|3[0-9]|[46][1-9a-f]|[57][0-9a]|5f|7e)|(^|/)[.][.]?(/|$)")`
 		respond @misread "Songhealth: the proxy and the site would read this address differently (#607)." 400
-		# Each request goes to the application on a new loopback connection, used for that request
-		# alone (`keepalive off`: Caddy 2.11.9 modules/caddyhttp/reverseproxy/httptransport.go sets
-		# Go's `DisableKeepAlives`). When the application answers a request whose body it has begun
-		# to read and not finished, it leaves the rest of that body unread on the connection, never
-		# reads the next request there, and closes the connection about 6 s later: Node 26.13.0
-		# drains after an answer only a body nobody has read (its _http_server.js, `resOnFinish`), and
-		# Astro 7.4.14 gives Node's request to the page as its body (astro/dist/core/app/node.js
-		# `makeRequestBody`). A POST sent on such a connection, reused, met that close and answered
-		# the nightly notice (#609 comment 7901072390). No retry is set here: a POST is never sent to
-		# the application twice.
+		# Each request goes to the application on a new loopback connection, which is not kept for
+		# another request (Go 1.27.3 net/http transport.go `tryPutIdleConn`, for a negative
+		# `MaxIdleConnsPerHost`, which Caddy 2.11.9 modules/caddyhttp/reverseproxy/httptransport.go
+		# sets from this option). On a connection kept for reuse, the application could answer a
+		# request before it had read the whole body, leave the rest unread, never read the next
+		# request, and close the connection about 6 s later; a POST sent there answered the nightly
+		# notice (#609 comment 7901072390). Node 26.13.0 drains after an answer only a body nobody has
+		# begun to read (its _http_server.js, `resOnFinish`), and Astro 7.4.14 gives Node's request to
+		# the page as its body (astro/dist/core/app/node.js `makeRequestBody`).
+		# `keepalive off` would not do: it also sends `Connection: close`, on which the application
+		# closes before Caddy has sent a large body, and refused uploads of 5 MiB and more answered
+		# the notice (#609 comment 7904285566). No retry is set, so Caddy never sends a POST again
+		# (its reverseproxy.go, `tryAgain`).
 		reverse_proxy 127.0.0.1:4321 {
 			header_up Host songhealth.moph.go.th
 			transport http {
-				keepalive off
+				keepalive_idle_conns_per_host -1
 			}
 		}
 	}
