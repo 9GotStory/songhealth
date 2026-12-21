@@ -2774,6 +2774,12 @@ closes #218's two findings (#458; rehearsal evidence on #218, and the Production
   decodes an address once and cleans it; Astro decodes it until nothing changes and keeps `%2F`. So
   such an address passed the proxy's rules and then reached `/_image` or an open address (#607). A
   Thai address encoded twice still reaches the site.
+- **One connection a request.** Each request reaches the application on a new loopback connection
+  (`keepalive off`), and no request is sent twice: the file sets no retry. The application keeps a
+  connection open after answering a request whose body it began and did not finish reading, never
+  reads the next request on it, and closes it about 6 s later; a POST the proxy sent on such a
+  reused connection answered the notice below (#609, comment 7901072390). On the rehearsal machine
+  the change ended it: 0 notices in 20 rounds, and 5 uploads by token, each 201.
 - **The order.** The private-network snippet runs first, so a source outside the allowed network
   gets no answer of any kind, a redirect or a 413 included.
 - **The notice.** While the application is stopped for the night's Recovery Set (§7.9),
