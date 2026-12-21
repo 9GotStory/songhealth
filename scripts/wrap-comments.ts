@@ -12,7 +12,7 @@
 //   node scripts/wrap-comments.ts
 //
 // Given paths, it rewraps only those, and `npm run format:files -- <path>...` formats a few files
-// with the rewrap in about a second, where `npm run format` takes some eight (#317 retro: a
+// with the rewrap in about two seconds, where `npm run format` takes some eight (#317 retro: a
 // one-file `npx prettier --write`, without the rewrap, failed the check three times).
 //
 // A line breaks only at a space outside a `code span`, so a Thai word stays whole. The words past
@@ -22,6 +22,10 @@
 // line of a longer block wraps as its other lines do (#628). An indented line that is not a list
 // item's, such as a command line, stays as written for its author, and the check still reports it.
 //
+// A line that starts in code is no comment, whatever it starts with: one inside a template string,
+// or a generator method's `*` (#635). The file's parser tells the two apart: TypeScript's, and
+// ESLint's for an Astro component.
+//
 // The same check lists each doc comment that opens right where another comment block ends
 // (`stackedDocComments`, #463 retro), which no rewrap fixes: the block above documents nothing.
 
@@ -29,7 +33,10 @@ import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
+import astro from "eslint-plugin-astro";
 import * as prettier from "prettier";
+import ts from "typescript";
+import tseslint from "typescript-eslint";
 
 const ROOT = new URL("../", import.meta.url);
 
@@ -39,7 +46,7 @@ export const WIDTH = 100;
 /** The code here: TypeScript, JavaScript modules, Astro components and styles. */
 const CODE = /\.(ts|mjs|astro|css)$/;
 
-/** A comment line: one that starts with `//`, or a line of a `/* … *\/` block. */
+/** How a comment line starts: with `//`, or as a line of a `/* … *\/` block. */
 const COMMENT = /^\s*(\/\/|\/\*|\*)/;
 
 /**
@@ -99,12 +106,87 @@ function tooWide(line: string, width: number, comment = COMMENT): boolean {
 	return comment.test(line) && widthOf(line) > width && /\s/.test(words);
 }
 
+/** Where a token starts and ends in its source. */
+type Span = readonly [start: number, end: number];
+
+/** The tokens of a script, comments left out, for a script that starts at `offset` of its file. */
+function scriptTokens(source: string, offset = 0): Span[] {
+	const file = ts.createSourceFile("script.ts", source, ts.ScriptTarget.Latest);
+	const spans: Span[] = [];
+	const visit = (node: ts.Node): void => {
+		if (ts.isJSDoc(node)) return;
+		const children = node.getChildren(file);
+		if (children.length === 0) spans.push([offset + node.getStart(file), offset + node.end]);
+		children.forEach(visit);
+	};
+	visit(file);
+	return spans;
+}
+
+/** What is used here of ESLint's parser for Astro components. */
+interface AstroParser {
+	parseForESLint(
+		source: string,
+		options: object,
+	): { ast: { tokens: { type: string; value: string; range: Span }[] } };
+}
+
+/** That parser, from the plugin's own configuration. */
+const astroParser = astro.configs.recommended
+	.map(({ languageOptions }) => languageOptions?.parser)
+	.find((parser) => parser !== undefined) as AstroParser | undefined;
+
+/**
+ * The tokens of an Astro component, comments left out. The parser (astro-eslint-parser 3.2.0
+ * lib/index.mjs) gives the body of a `<script>` or a `<style>` as one JSXText token: a script's is
+ * read as a script, and a style's holds no template string.
+ */
+function astroTokens(source: string): Span[] {
+	if (astroParser === undefined) {
+		throw new Error("eslint-plugin-astro configures no parser for .astro files");
+	}
+	const options = { parser: tseslint.parser, range: true, tokens: true, comment: true };
+	const { tokens } = astroParser.parseForESLint(source, options).ast;
+	const spans: Span[] = [];
+	let element = "";
+	tokens.forEach((token, index) => {
+		if (tokens[index - 1]?.value === "<") element = token.value;
+		const isText = token.type === "JSXText";
+		if (isText && element === "script") spans.push(...scriptTokens(token.value, token.range[0]));
+		else if (!isText || element !== "style") spans.push(token.range);
+	});
+	return spans;
+}
+
+/** Put before a line that starts in code, so that no pattern here reads it as a comment. */
+const CODE_MARK = "\0";
+
+/**
+ * The lines of a file's `source`, each that looks like a comment but starts in code behind a
+ * CODE_MARK. The source is parsed only where a line is wider than `width`; a stylesheet is not, as
+ * it holds no template string.
+ */
+function markedLines(source: string, file: string, width: number): string[] {
+	const lines = source.split("\n");
+	if (file.endsWith(".css") || !lines.some((line) => tooWide(line, width))) return lines;
+	const tokens = file.endsWith(".astro") ? astroTokens(source) : scriptTokens(source);
+	let offset = 0;
+	return lines.map((line) => {
+		const start = offset + line.search(/\S/);
+		offset += line.length + 1;
+		const inCode = COMMENT.test(line) && tokens.some(([from, to]) => from <= start && start < to);
+		return inCode ? CODE_MARK + line : line;
+	});
+}
+
 /** Each comment line wider than WIDTH that could wrap, as `path:line (columns)`. */
 export async function wideComments(files: string[]): Promise<string[]> {
 	const found: string[] = [];
 	for (const file of files) {
-		const comment = HASH_CODE.test(file) ? HASH_COMMENT : COMMENT;
-		(await readFile(new URL(file, ROOT), "utf8")).split("\n").forEach((line, index) => {
+		const source = await readFile(new URL(file, ROOT), "utf8");
+		const hash = HASH_CODE.test(file);
+		const comment = hash ? HASH_COMMENT : COMMENT;
+		(hash ? source.split("\n") : markedLines(source, file, WIDTH)).forEach((line, index) => {
 			if (tooWide(line, WIDTH, comment)) {
 				found.push(`${file}:${index + 1} (${widthOf(line)} columns)`);
 			}
@@ -187,9 +269,11 @@ function leadsOf(lines: string[], i: number): { lead: string; continuation: stri
 	return undefined;
 }
 
-/** Whether `line` goes on with the paragraph whose lines start with `lead`. */
+/**
+ * Whether `line` goes on with the paragraph whose lines start with `lead`; a block's end does not.
+ */
 function continues(line: string | undefined, lead: string): line is string {
-	if (line === undefined || !line.startsWith(lead)) return false;
+	if (line === undefined || !line.startsWith(lead) || /^\s*\*\//.test(line)) return false;
 	const text = line.slice(lead.length);
 	return /^[^\s@]/.test(text) && !LIST_ITEM.test(text);
 }
@@ -232,9 +316,9 @@ function fittingWords(words: string[], width: number): string {
 	return taken.join(" ");
 }
 
-/** `source` with its comment lines wider than `width` rewrapped. */
-export function wrapComments(source: string, width = WIDTH): string {
-	const lines = source.split("\n");
+/** The `source` of `file` with its comment lines wider than `width` rewrapped. */
+export function wrapComments(source: string, width = WIDTH, file = "script.ts"): string {
+	const lines = markedLines(source, file, width);
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i] ?? "";
 		if (!tooWide(line, width)) continue;
@@ -246,10 +330,13 @@ export function wrapComments(source: string, width = WIDTH): string {
 		}
 		const leads = leadsOf(lines, i);
 		if (leads === undefined) continue;
-		const { lead, continuation } = leads;
+		const { lead } = leads;
 		const rest = wordsOf(line.slice(lead.length));
 		const head = lead + fittingWords(rest, width - widthOf(lead));
-		if (rest.length === 0) continue;
+		if (rest[0] === undefined) continue;
+		// A slash right after a line's star would end the comment.
+		const closes = leads.continuation.endsWith("*") && rest[0].startsWith("/");
+		const continuation = leads.continuation + (closes ? " " : "");
 		lines[i] = head;
 		if (!COMMENT.test(continuation)) {
 			// The check reads no line of a block without stars but its first, so each line of the words
@@ -266,7 +353,9 @@ export function wrapComments(source: string, width = WIDTH): string {
 			lines[i + 1] = `${continuation}${rest.join(" ")} ${next.slice(continuation.length)}`;
 		} else lines.splice(i + 1, 0, continuation + rest.join(" "));
 	}
-	return lines.join("\n");
+	return lines
+		.map((line) => (line.startsWith(CODE_MARK) ? line.slice(CODE_MARK.length) : line))
+		.join("\n");
 }
 
 /**
@@ -287,7 +376,7 @@ async function main(paths: string[]): Promise<void> {
 	for (const file of givenCode(await formattedCode(), paths)) {
 		const url = new URL(file, ROOT);
 		const source = await readFile(url, "utf8");
-		const wrapped = wrapComments(source);
+		const wrapped = wrapComments(source, WIDTH, file);
 		if (wrapped === source) continue;
 		await writeFile(url, wrapped);
 		console.log(`${file}: comments rewrapped`);

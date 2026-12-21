@@ -1,10 +1,14 @@
 // The width of comments (#65 retro) and their rewrap (#147 retro). scripts/wrap-comments.ts states
 // the rule, counts the columns and rewraps; this suite checks that every comment of the code keeps
-// to the rule, in the files .prettierignore lists too (#628), and how the rewrap moves words. It
-// also checks that no doc comment of the code Prettier formats opens right where another comment
-// block ends (#463 retro).
+// to the rule, in the files .prettierignore lists too (#628), how the rewrap moves words, and that
+// neither takes a line of code, such as one inside a template string, for a comment (#635). It also
+// checks that no doc comment of the code Prettier formats opens right where another comment block
+// ends (#463 retro).
 
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import {
@@ -17,6 +21,22 @@ import {
 	widthOf,
 	wrapComments,
 } from "../../scripts/wrap-comments.ts";
+
+/** Twenty words, wider than a comment line may be. */
+const WIDE = "word ".repeat(20) + "end";
+
+/** What the width check reports for a file `name` that holds `source`, as `name:line (columns)`. */
+async function reported(name: string, source: string): Promise<string[]> {
+	const scratch = await mkdtemp(join(tmpdir(), "songhealth-test-"));
+	try {
+		await writeFile(join(scratch, name), source);
+		return (await wideComments([join(scratch, name)])).map((entry) =>
+			entry.slice(scratch.length + 1),
+		);
+	} finally {
+		await rm(scratch, { recursive: true });
+	}
+}
 
 describe("comment width", () => {
 	it("reads the code Prettier formats and leaves out what .prettierignore lists", async () => {
@@ -55,6 +75,20 @@ describe("comment width", () => {
 				: []),
 		];
 		assert.deepEqual(wide, [], [...remedies, ...wide].join("\n"));
+	});
+
+	it("reports a wide comment and no line inside a template string beside it", async () => {
+		assert.deepEqual(
+			await reported("a.ts", `const q = \`\n// ${WIDE}\n * ${WIDE}\n\`;\n// ${WIDE}\n`),
+			["a.ts:5 (106 columns)"],
+		);
+		assert.deepEqual(
+			await reported(
+				"a.astro",
+				`---\n// ${WIDE}\nconst q = \`\n// ${WIDE}\n\`;\n---\n\n<p>{q}</p>\n`,
+			),
+			["a.astro:2 (106 columns)"],
+		);
 	});
 
 	it("keeps every # comment line of the shell scripts, hooks, PowerShell, workflows and the site file within 100 columns", async () => {
@@ -184,6 +218,84 @@ describe("comment rewrap", () => {
 		assert.equal(wrapComments(before, 16), before);
 		const empty = "/**/ call(one, two, three);\n";
 		assert.equal(wrapComments(empty, 16), empty);
+	});
+
+	it("puts a space between a line's star and a moved word that starts with a slash", () => {
+		// No other word, and no other marker, gets a space of its own.
+		assert.equal(
+			wrapComments("/* one\n *two three four five\n *six */\n", 16),
+			"/* one\n *two three four\n *five six */\n",
+		);
+		assert.equal(wrapComments("// one two three /four\n", 16), "// one two three\n// /four\n");
+		assert.equal(
+			wrapComments("/* one\n *two three four /five six\n */\n", 16),
+			"/* one\n *two three four\n * /five six\n */\n",
+		);
+		assert.equal(
+			wrapComments("/* one\n *two three four /five\n *six */\n", 16),
+			"/* one\n *two three four\n * /five\n *six */\n",
+		);
+	});
+
+	it("moves no word onto the line that ends a block whose stars have no space after them", () => {
+		assert.equal(
+			wrapComments("/* one\n *two three four five\n */\n", 16),
+			"/* one\n *two three four\n *five\n */\n",
+		);
+	});
+
+	it("leaves a line inside a template string as written, and rewraps the comments around it", () => {
+		assert.equal(
+			wrapComments("const q = `${\n// one two three four\nfive}`;\n", 16),
+			"const q = `${\n// one two three\n// four\nfive}`;\n",
+		);
+		const text = "`\n// one two three four\n\t * one two three four\n`";
+		assert.equal(
+			wrapComments(`// one two three four\nconst q = ${text};\n// one two three four\n`, 16),
+			`// one two three\n// four\nconst q = ${text};\n// one two three\n// four\n`,
+		);
+	});
+
+	it("leaves a generator method, which starts with a star, as written", () => {
+		const method = "class A {\n\t*one(two, three, four) {}\n}\n";
+		assert.equal(wrapComments(method, 16), method);
+	});
+
+	it("tells comments from code in each part of an Astro component", () => {
+		const text = "`\n// one two three four\n`";
+		const page = (comment: string, css: string) =>
+			[
+				"---",
+				"interface Props { five: string }",
+				comment,
+				`const q = ${text};`,
+				"---",
+				"<p>",
+				"* one two three four `",
+				"{",
+				comment,
+				`${text}}`,
+				"</p>",
+				"<script>",
+				comment,
+				`const q = ${text};`,
+				"</script>",
+				"<style>",
+				css,
+				"</style>",
+				"",
+			].join("\n");
+		assert.equal(
+			wrapComments(page("// one two three four", "/* one two three four */"), 16, "a.astro"),
+			page("// one two three\n// four", "/*\n * one two three\n * four\n */"),
+		);
+	});
+
+	it("rewraps a stylesheet's comment whose words hold a backtick", () => {
+		assert.equal(
+			wrapComments("a { b: url(c`d) }\n/* one two three four\n */\n", 16, "a.css"),
+			"a { b: url(c`d) }\n/* one two three\n * four\n */\n",
+		);
 	});
 
 	it("breaks a line outside a code span, so the span stays whole", () => {
