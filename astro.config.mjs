@@ -1,33 +1,31 @@
-// Canonical Songhealth Astro SSR application configuration (Feature 001, T004).
+// Songhealth's Astro configuration: one server-rendered Astro + EmDash application
+// (docs/website-modernization-docs/current/10-system-blueprint.md §20.1, Native Runtime
+// Configuration Contract).
 //
-// One Astro + EmDash platform per docs/website-modernization-docs/current/10-system-blueprint.md
-// (including §20.1 Native Runtime Configuration Contract):
-// - `output: "server"` with the official Node adapter in standalone mode (self-contained
-//   Node entry; no separate host application server)
-// - React integration (required by the native EmDash Admin)
-// - EmDash with its native PostgreSQL adapter and native persistent local-media adapter
-// - native core migrations: runtime "check" in production, "auto" in development
+// - `output: "server"` with @astrojs/node 11.1.15 in standalone mode: the build's own Node entry
+//   starts the HTTP server, reading HOST and PORT from the environment when it starts
+//   (dist/standalone.js `standalone`).
+// - React: EmDash's Admin does not hydrate without @astrojs/react (emdash 1.1.0
+//   src/astro/integration/index.ts `missingReactIntegrationWarning`).
+// - EmDash's PostgreSQL and local storage adapters. Core migrations run in mode "check" outside
+//   `astro dev` and "auto" in it (src/database/migrations/policy.ts
+//   `resolveRuntimeMigrationMode`).
 //
-// No connection value is passed to the PostgreSQL adapter: the application runtime
-// resolves its database natively from the PostgreSQL client inputs PGHOST, PGPORT,
-// PGDATABASE, PGUSER, and PGPASSWORD at connection time, so no credential or
-// environment-specific value is serialized into build artifacts or images. The native
-// EmDash migration commands connect through EMDASH_MIGRATION_DATABASE_URL, named here
-// via the adapter's supported migration environment-variable option; the migration
-// manifest emitted by `astro build`/`astro sync` records that variable NAME only.
-// Media storage is not runtime-configured: the native local-media adapter uses the
-// stable application mount path ./media (ignored local directory in development; the
-// persistent media volume maps to the same path in production).
+// The PostgreSQL adapter gets no connection value. EmDash hands its config to a pg Pool
+// (src/db/postgres.ts `createDialect`), and pg 8.23.1 fills each field left unset from PGHOST,
+// PGPORT, PGDATABASE, PGUSER and PGPASSWORD when a connection's parameters are built
+// (lib/connection-parameters.js `val`), so no credential or environment-specific value reaches
+// the build output. EmDash's migration commands connect through the variable that
+// `migrationConnectionStringEnv` names, EMDASH_MIGRATION_DATABASE_URL, and `astro build` and
+// `astro sync` write that name, never its value, into .emdash/migrations.json
+// (src/db/adapters.ts `postgres`; src/astro/integration/index.ts `astro:config:done`).
+// Media lives at ./media, the application's mount path: an ignored directory in development, the
+// persistent media volume in production.
 //
-// See .env.example for the documented external configuration names, including the
-// public origin EMDASH_SITE_URL (read natively by EmDash at runtime), HOST/PORT for
-// the application server, and EMDASH_ENCRYPTION_KEY. The empty version-1 seed is
-// discovered at seed/seed.json.
-//
-// T008 adds the fail-fast runtime configuration validation directly below the
-// imports: the approved native input set must be present and well formed, and the
-// PG* runtime inputs and EMDASH_MIGRATION_DATABASE_URL must agree on the intended
-// database's non-secret identity (host, port, database, user).
+// .env.example documents the external configuration names. EmDash reads EMDASH_SITE_URL from the
+// environment at run time (src/api/public-url.ts `getEnvSiteUrl`), checks EMDASH_ENCRYPTION_KEY
+// when its runtime starts (src/emdash-runtime.ts `validateEncryptionKeyAtStartup`), and finds the
+// seed at seed/seed.json (src/astro/integration/virtual-modules.ts `generateSeedModule`).
 
 import { fileURLToPath } from "node:url";
 
@@ -39,25 +37,25 @@ import emdash, { local } from "emdash/astro";
 import { postgres } from "emdash/db";
 import { OFFICE_CONTACT_PLUGIN } from "./src/lib/office-contact-settings.ts";
 
-// Fail-fast runtime configuration validation (Feature 001, T008). This module is
-// the canonical configuration boundary — every `astro dev`, `astro build`,
-// `astro sync`, and built-server start evaluates it — so the required inputs are
-// validated here and the load fails closed listing every detected problem.
-// Errors identify field/component names only and never echo a configured value,
-// password, full URL, or secret; nothing is logged on success. The identity check
-// compares the non-secret PostgreSQL identity components (host, port, database,
-// user) only, never passwords.
+// Fail-fast runtime configuration validation. `astro dev`, `astro build`, `astro sync` and
+// `astro preview` each load this file (astro 7.4.14 dist/core/config/config.js `resolveConfig`),
+// so the required inputs are validated here: each
+// must be present and well formed, and the PG* inputs and EMDASH_MIGRATION_DATABASE_URL must
+// agree on the database's non-secret identity (host, port, database, user). The load fails
+// closed, listing every problem found. Errors name fields and components only and never echo a
+// configured value, password, full URL or secret; nothing is logged on success.
 
 const POSTGRESQL_URL_PROTOCOLS = new Set(["postgres:", "postgresql:"]);
 // A migration URL may omit the port; it then targets the PostgreSQL default,
 // which is the port identity the PG* inputs must agree with.
 const POSTGRESQL_DEFAULT_PORT = "5432";
-// The native PostgreSQL client consumes the migration URL through
-// pg-connection-string, which applies query options to the connection config
-// and lets the host, port, and user query keys override the URL identity this
-// validation compares (database is included conservatively; libpq-style keys
-// are matched case-insensitively). Any such key fails closed; unrelated
-// native options such as SSL settings are unaffected.
+// pg 8.23.1 parses the migration URL with pg-connection-string 2.14.1
+// (lib/connection-parameters.js). The parser copies every query option into the connection
+// config, and a host, port or user option replaces the URL's own (pg-connection-string
+// index.js `parse`), so such an option could aim the migration at another database than the
+// identity checked here. Any of them fails closed. A database option fails too, although the
+// parser takes the database from the path, and keys match in any case. Other options, such as
+// SSL settings, pass.
 const IDENTITY_OVERRIDE_QUERY_KEYS = new Set(["host", "port", "user", "database"]);
 
 const REQUIRED_INPUT_NAMES = [
@@ -73,14 +71,17 @@ const REQUIRED_INPUT_NAMES = [
   "EMDASH_ENCRYPTION_KEY",
 ];
 
+/** @param {string | undefined} value */
 function isMissingInput(value) {
   return typeof value !== "string" || value.trim() === "";
 }
 
+/** @param {string | undefined} value */
 function isTcpPort(value) {
   return /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535;
 }
 
+/** @param {URL} url */
 function databaseNameFromUrl(url) {
   return url.pathname.replace(/^\//, "");
 }
@@ -94,6 +95,7 @@ function databaseNameFromUrl(url) {
 // surrounding or control whitespace, userinfo, path, query, fragment, or
 // trailing slash (anything the parser would silently normalize away) makes
 // the input differ from its origin form and fails closed.
+/** @param {string | undefined} value */
 function parseAbsoluteHttpOrigin(value) {
   let url;
   try {
@@ -108,6 +110,7 @@ function parseAbsoluteHttpOrigin(value) {
   return isOrigin ? url : null;
 }
 
+/** @param {Record<string, string | undefined>} env */
 function validateRuntimeConfiguration(env) {
   const problems = [];
   const missing = REQUIRED_INPUT_NAMES.filter((name) => isMissingInput(env[name]));
@@ -195,14 +198,12 @@ validateRuntimeConfiguration(process.env);
 export default defineConfig({
   output: "server",
   adapter: node({ mode: "standalone" }),
-  // Application server boundary (blueprint §20.1, T015 Human Gate): the
-  // already-validated HOST and PORT inputs are consumed here through Astro's
-  // native server configuration, so `astro dev`/`astro preview` bind exactly
-  // the configured address instead of a default `localhost` resolution that
-  // may resolve differently from the configured loopback boundary. The port
-  // converts to the number Astro's native type requires. The built standalone
-  // Node server keeps its own native runtime HOST/PORT override, so production
-  // behavior is unchanged.
+  // Application server boundary (blueprint §20.1): Astro's server options take the validated
+  // HOST and PORT, so `astro dev` and `astro preview` bind exactly the configured address instead
+  // of a default `localhost` that may resolve differently from the configured loopback. The port
+  // becomes the number Astro's schema requires (astro 7.4.14 dist/core/config/schemas/base.js).
+  // The built standalone server reads HOST and PORT itself when it starts (@astrojs/node 11.1.15
+  // dist/standalone.js), so production behaviour is unchanged.
   server: {
     host: process.env.HOST,
     port: Number(process.env.PORT),

@@ -76,8 +76,17 @@ function closeUp(path: string): string {
 	return `${path}>${selector}`;
 }
 
+/** Whether `module`'s default export is a function, which a fixtures module's must be. */
+function hasFixtures(module: unknown): module is { default: Fixtures } {
+	return typeof module === "object" && module !== null && "default" in module
+		? typeof module.default === "function"
+		: false;
+}
+
 await withFixtureKit(async (kit) => {
-	const fixtures = (await import(pathToFileURL(resolve(fixturesPath)).href)).default as Fixtures;
+	const module: unknown = await import(pathToFileURL(resolve(fixturesPath)).href);
+	if (!hasFixtures(module)) throw new Error(`${fixturesPath} has no default export function`);
+	const fixtures = module.default;
 	const targets = onlyNamed(await fixtures(kit), prefix).map((page) =>
 		typeof page === "string" ? closeUp(page) : `${page.name}=${closeUp(page.path)}`,
 	);
@@ -95,6 +104,6 @@ await withFixtureKit(async (kit) => {
 		],
 		{ stdio: "inherit" },
 	);
-	const [code] = await once(capture, "exit");
-	if (code !== 0) throw new Error("capture-screenshots.mjs failed");
+	const exit: unknown[] = await once(capture, "exit");
+	if (exit[0] !== 0) throw new Error("capture-screenshots.mjs failed");
 });

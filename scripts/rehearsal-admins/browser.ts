@@ -51,7 +51,7 @@ export interface Device {
 export async function openBrowser(
 	address: string,
 	caFile: string,
-): Promise<{ browser: Browser; close(): Promise<void> }> {
+): Promise<{ browser: Browser; close: () => Promise<void> }> {
 	const home = mkdtempSync(join(tmpdir(), "rehearsal-admins-"));
 	const nss = `sql:${join(home, ".pki/nssdb")}`;
 	mkdirSync(join(home, ".pki/nssdb"), { recursive: true });

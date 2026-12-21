@@ -472,8 +472,7 @@ async function fsPromisesOf(): Promise<{
 	readFile: (p: string, encoding: "utf8") => Promise<string>;
 	unlink: (p: string) => Promise<void>;
 }> {
-	const specifier = "node:fs/promises";
-	return await import(specifier);
+	return await import("node:fs/promises");
 }
 
 function manifestPathOf(): string | undefined {

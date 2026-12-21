@@ -52,8 +52,11 @@ try {
 	if (role !== "administrator") {
 		await page.route("**/_emdash/api/auth/me", async (route) => {
 			const response = await route.fetch();
-			const body = await response.json();
-			body.data.role = ROLES[role as keyof typeof ROLES];
+			const body: unknown = await response.json();
+			const data = typeof body === "object" && body !== null && "data" in body ? body.data : null;
+			if (typeof data === "object" && data !== null) {
+				Object.assign(data, { role: ROLES[role as keyof typeof ROLES] });
+			}
 			await route.fulfill({ response, json: body });
 		});
 	}

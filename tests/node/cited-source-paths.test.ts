@@ -20,6 +20,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 
+import { parseObject, stringAt, stringsAt } from "./json.helpers.ts";
+
 import { HASH_CODE } from "../../scripts/wrap-comments.ts";
 
 const ROOT = new URL("../../", import.meta.url);
@@ -142,7 +144,10 @@ function onlyInEmDash(cited: { path: string; roots: string[] }): boolean {
 
 /** The version of the installed package at `root`, such as `1.1.0`. */
 async function versionAt(root: string): Promise<string> {
-	return JSON.parse(await readFile(new URL(`${root}package.json`, ROOT), "utf8")).version;
+	return stringAt(
+		parseObject(await readFile(new URL(`${root}package.json`, ROOT), "utf8")),
+		"version",
+	);
 }
 
 describe("cited source paths", () => {
@@ -209,8 +214,10 @@ describe("cited source paths", () => {
 		// CODING_STANDARDS "Comments": a comment that relies on platform behaviour names the package,
 		// its pinned version and the source path (#66 retro). A file whose header states the version
 		// it relies on, as "Platform behaviour relied on (emdash 1.1.0)" does, covers its comments.
-		const pinned = JSON.parse(await readFile(new URL("package.json", ROOT), "utf8")).dependencies
-			.emdash as string;
+		const pinned = stringsAt(
+			parseObject(await readFile(new URL("package.json", ROOT), "utf8")),
+			"dependencies",
+		).emdash;
 		const unnamed = (await citedPaths())
 			.filter(onlyInEmDash)
 			.filter(({ context }) => !context.toLowerCase().includes(`emdash ${pinned}`))

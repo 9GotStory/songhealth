@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The T021 public-read coordinator (Feature 002 T021, retargeted to the single runtime by T037).
+// The T021 public-read coordinator (specs/002-cms-content-model tasks T021 and T037).
 //
 // The single development runtime at http://127.0.0.1:4324 (docs/operations/development-quadlet.md)
 // is the only target. The coordinator never starts, stops, restarts or substitutes a server, and an
@@ -25,10 +25,10 @@
 // test run; 4 interrupted or timed out, the child terminated and reaped.
 //
 // Platform behaviour relied on (Node 26.13.0): global fetch with redirect "error" and
-// AbortSignal.timeout;
-// child_process spawn with awaited termination, and execFile for `git rev-parse HEAD` and
-// dev-runtime-verify.sh (its `runtime source: <checkout> @ <sha>` line); the pinned
-// @playwright/test 1.63.0 CLI (node_modules/@playwright/test/cli.js).
+// AbortSignal.timeout; child_process spawn with awaited termination, and execFile for
+// `git rev-parse HEAD` and scripts/dev-runtime-verify.sh (its `runtime source: <checkout> @ <sha>`
+// line just before `VERIFY: PASS`); the pinned @playwright/test 1.63.0 CLI
+// (node_modules/@playwright/test/cli.js).
 
 import { spawn, execFile } from "node:child_process";
 import { mkdir, readFile, readdir, stat } from "node:fs/promises";
@@ -105,7 +105,79 @@ const INTERRUPTED_EXIT = 4;
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** Truthful non-success termination with every reported reason. */
+/**
+ * @typedef {{ sha: string, provenance: string, error?: undefined }
+ *   | { error: string, sha?: undefined, provenance?: undefined }} SourceIdentity
+ * @typedef {{ code: number | null, signal: NodeJS.Signals | null }} ChildExit
+ * @typedef {{
+ *   code?: number | null,
+ *   signal?: NodeJS.Signals | null,
+ *   spawnError?: string,
+ *   interrupted?: "SIGINT" | "SIGTERM",
+ *   timedOut?: boolean,
+ * }} ChildOutcome
+ */
+
+/**
+ * Any object, so parsed JSON and caught errors can be read member by member.
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isRecord(value) {
+	return typeof value === "object" && value !== null;
+}
+
+/**
+ * The member `key` of a parsed JSON value or a caught error; undefined when the value is no object.
+ * @param {unknown} value
+ * @param {string} key
+ * @returns {unknown}
+ */
+function member(value, key) {
+	return isRecord(value) ? value[key] : undefined;
+}
+
+/**
+ * The elements of a parsed JSON array; none when the value is no array.
+ * @param {unknown} value
+ * @returns {unknown[]}
+ */
+function elements(value) {
+	return Array.isArray(value) ? value : [];
+}
+
+/**
+ * A parsed JSON value as the messages print it: String(value), so an object shows as
+ * "[object Object]" and an array as its elements joined by commas.
+ * @param {unknown} value
+ * @returns {string}
+ */
+function asText(value) {
+	return String(value);
+}
+
+/**
+ * A caught error's `code` (a Node system error's), else its `message`, for a reason in a message.
+ * @param {unknown} error
+ * @returns {string}
+ */
+function codeOrMessage(error) {
+	return String(member(error, "code") ?? member(error, "message"));
+}
+
+/**
+ * The child's exit, once it comes.
+ * @param {import("node:child_process").ChildProcess} child
+ * @returns {Promise<ChildExit>}
+ */
+function exitOf(child) {
+	return new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
+}
+
+/**
+ * Truthful non-success termination with every reported reason.
+ * @param {string[]} reasons
+ */
 function hold(reasons) {
 	for (const reason of reasons) {
 		process.stderr.write(`HOLD: ${reason}\n`);
@@ -113,7 +185,14 @@ function hold(reasons) {
 	process.exitCode = HOLD_EXIT;
 }
 
-/** Run one bounded, read-only helper command and capture its stdout. */
+/**
+ * Run one bounded, read-only helper command and capture its stdout.
+ * @param {string} file
+ * @param {string[]} args
+ * @param {string} label
+ * @param {number} [timeoutMs]
+ * @returns {Promise<{ stdout?: string, error?: string }>}
+ */
 function boundedExec(file, args, label, timeoutMs = PREREQUISITE_DEADLINE_MS) {
 	return new Promise((resolve) => {
 		try {
@@ -133,7 +212,7 @@ function boundedExec(file, args, label, timeoutMs = PREREQUISITE_DEADLINE_MS) {
 				},
 			);
 		} catch (error) {
-			resolve({ error: `${label} failed (${error.code ?? error.message})` });
+			resolve({ error: `${label} failed (${codeOrMessage(error)})` });
 		}
 	});
 }
@@ -142,6 +221,7 @@ function boundedExec(file, args, label, timeoutMs = PREREQUISITE_DEADLINE_MS) {
  * The EXPECTED full candidate identity (R2): an explicit 40-hex override
  * when provided, else the exact HEAD of THIS checkout (the candidate under
  * test). A git failure or malformed value is a HOLD — never a guess.
+ * @returns {Promise<SourceIdentity>}
  */
 export async function expectedSourceIdentity() {
 	const explicit = process.env[EXPECTED_SOURCE_ENV];
@@ -167,13 +247,13 @@ export async function expectedSourceIdentity() {
 
 /**
  * The OBSERVED runtime source identity (R2), through the only approved
- * read-only observation: the single runtime's dev-runtime-verify.sh (T037; it
- * replaces the retired UID-1001 Runtime Controller `status`). Verify must end
+ * read-only observation: the single runtime's dev-runtime-verify.sh (T037). Verify must end
  * with VERIFY: PASS — an unverified runtime is a HOLD that names its FAIL
  * lines — and its `runtime source: <checkout> @ <sha>` line carries the
  * promoted commit, which verify itself checked against the checkout's HEAD
  * and clean tree. Any failure, missing line or malformed value is a HOLD —
  * missing identity evidence must never let a worker spawn.
+ * @returns {Promise<SourceIdentity>}
  */
 export async function observedRuntimeSourceIdentity() {
 	const verify = process.env[RUNTIME_VERIFY_ENV] ?? RUNTIME_VERIFY_DEFAULT;
@@ -204,13 +284,19 @@ export async function observedRuntimeSourceIdentity() {
 	};
 }
 
-/** A minimal JSON response read with redirects refused and bounded time. */
+/**
+ * A minimal JSON response read with redirects refused and bounded time.
+ * @param {URL} url
+ * @param {Record<string, string>} [headers]
+ * @returns {Promise<{ status: number, body: unknown, headers: Headers }>}
+ */
 async function fetchJson(url, headers = {}) {
 	const response = await fetch(url, {
 		headers,
 		redirect: "error",
 		signal: AbortSignal.timeout(PREREQUISITE_DEADLINE_MS),
 	});
+	/** @type {unknown} */
 	let body;
 	try {
 		body = await response.json();
@@ -223,6 +309,9 @@ async function fetchJson(url, headers = {}) {
 /**
  * Verify the mode-0600 credential input WITHOUT reading it (the worker
  * loads the PAT itself; the coordinator never holds it).
+ * @param {string} environmentVariable
+ * @param {string} label
+ * @returns {Promise<string | undefined>}
  */
 export async function credentialInputHolds(environmentVariable, label) {
 	const value = process.env[environmentVariable];
@@ -238,12 +327,15 @@ export async function credentialInputHolds(environmentVariable, label) {
 			return `${label} input ${value} must be mode 0600 (refusing looser credential scratch)`;
 		}
 	} catch (error) {
-		return `${label} input ${value} is not readable (${error.code ?? error.message})`;
+		return `${label} input ${value} is not readable (${codeOrMessage(error)})`;
 	}
 	return undefined;
 }
 
-/** Read the client route-access token (controller-format { token } JSON). */
+/**
+ * Read the client route-access token (controller-format { token } JSON).
+ * @returns {Promise<{ token: string, error?: undefined } | { error: string, token?: undefined }>}
+ */
 export async function readRouteAccessToken() {
 	const value = process.env[ROUTE_ACCESS_CREDENTIAL_ENV];
 	if (value === undefined || value.trim().length === 0) {
@@ -256,19 +348,16 @@ export async function readRouteAccessToken() {
 		if (!stats.isFile() || (stats.mode & 0o777) !== 0o600) {
 			return { error: `route access input ${value} must be a mode-0600 regular file` };
 		}
+		/** @type {unknown} */
 		const parsed = JSON.parse(await readFile(value.trim(), "utf8"));
-		if (
-			parsed === null ||
-			typeof parsed !== "object" ||
-			typeof parsed.token !== "string" ||
-			parsed.token.trim().length === 0
-		) {
+		const token = member(parsed, "token");
+		if (typeof token !== "string" || token.trim().length === 0) {
 			return { error: `route access input ${value} carries no non-empty string token field` };
 		}
-		return { token: parsed.token };
+		return { token };
 	} catch (error) {
 		return {
-			error: `route access input ${value} could not be read (${error.code ?? error.message})`,
+			error: `route access input ${value} could not be read (${codeOrMessage(error)})`,
 		};
 	}
 }
@@ -279,6 +368,7 @@ export async function readRouteAccessToken() {
  * is NOT source identity (R2); the SHA comparison below is. No server is
  * ever started here; a connection failure is a HOLD, not something to boot
  * around. Bounded by an abort deadline (R4).
+ * @returns {Promise<string | undefined>}
  */
 async function originIdentityHolds() {
 	try {
@@ -295,10 +385,11 @@ async function originIdentityHolds() {
 		}
 		return undefined;
 	} catch (error) {
+		const cause = member(error, "cause");
 		const reason =
-			error?.name === "TimeoutError"
+			member(error, "name") === "TimeoutError"
 				? "deadline exceeded"
-				: (error.cause?.code ?? error.cause?.message ?? error.message);
+				: String(member(cause, "code") ?? member(cause, "message") ?? member(error, "message"));
 		return `the persistent development origin ${PERSISTENT_DEVELOPMENT_ORIGIN} did not answer (${reason}); an unavailable shared app is a HOLD prerequisite — never authorization to start, restart or substitute a server`;
 	}
 }
@@ -310,6 +401,9 @@ async function originIdentityHolds() {
  * expected candidate SHA. 404 (integration not installed), 503 (route
  * access capability unprovisioned), 403 (token mismatch) and identity
  * mismatch are each distinct HOLD reasons naming the missing prerequisite.
+ * @param {string} routeAccessToken
+ * @param {string | undefined} expectedSha
+ * @returns {Promise<string | undefined>}
  */
 async function fixtureReadinessHolds(routeAccessToken, expectedSha) {
 	const url = new URL("/__feature002/public-reads?case=probe", PERSISTENT_DEVELOPMENT_ORIGIN);
@@ -318,7 +412,9 @@ async function fixtureReadinessHolds(routeAccessToken, expectedSha) {
 		probe = await fetchJson(url, { "x-songhealth-t021-route-access": routeAccessToken });
 	} catch (error) {
 		const reason =
-			error?.name === "TimeoutError" ? "deadline exceeded" : (error.cause?.code ?? error.message);
+			member(error, "name") === "TimeoutError"
+				? "deadline exceeded"
+				: String(member(member(error, "cause"), "code") ?? member(error, "message"));
 		return `the fixture route probe failed against the persistent origin (${reason})`;
 	}
 	if (probe.status === 404) {
@@ -333,16 +429,14 @@ async function fixtureReadinessHolds(routeAccessToken, expectedSha) {
 	if (probe.status !== 200) {
 		return `unexpected fixture probe status ${probe.status}`;
 	}
-	const body = probe.body ?? {};
-	if (body.fixtureId !== "songhealth:t021:cms-public-reads" || body.fixtureVersion !== 1) {
-		return `unexpected fixture identity at /__feature002/public-reads (fixtureId=${String(body.fixtureId)}, fixtureVersion=${String(body.fixtureVersion)}) — refusing to run against an unknown fixture`;
+	const fixtureId = member(probe.body, "fixtureId");
+	const fixtureVersion = member(probe.body, "fixtureVersion");
+	const sourceIdentity = member(probe.body, "sourceIdentity");
+	if (fixtureId !== "songhealth:t021:cms-public-reads" || fixtureVersion !== 1) {
+		return `unexpected fixture identity at /__feature002/public-reads (fixtureId=${String(fixtureId)}, fixtureVersion=${String(fixtureVersion)}) — refusing to run against an unknown fixture`;
 	}
-	if (
-		body.sourceIdentity !== undefined &&
-		body.sourceIdentity !== null &&
-		body.sourceIdentity !== expectedSha
-	) {
-		return `the fixture route declares source identity ${String(body.sourceIdentity)} but the candidate under test is ${expectedSha} — refusing to run against a different source`;
+	if (sourceIdentity !== undefined && sourceIdentity !== null && sourceIdentity !== expectedSha) {
+		return `the fixture route declares source identity ${asText(sourceIdentity)} but the candidate under test is ${expectedSha} — refusing to run against a different source`;
 	}
 	if (!(probe.headers.get("cache-control") ?? "").includes("no-store")) {
 		return "the fixture route does not serve no-store responses as the approved contract requires";
@@ -359,9 +453,13 @@ async function fixtureReadinessHolds(routeAccessToken, expectedSha) {
  * not proof of absence or cleanup success. Encountering any of it is a
  * named prerequisite HOLD before the worker spawns; disposition is a
  * separately authorized operator action.
+ * @param {string} currentManifest
+ * @returns {Promise<{ found: { path: string, empty: boolean }[], unreadable: string[] }>}
  */
 export async function priorRunEvidencePaths(currentManifest) {
+	/** @type {{ path: string, empty: boolean }[]} */
 	const found = [];
+	/** @type {string[]} */
 	const unreadable = [];
 	try {
 		const entries = await readdir(path.join(repoRoot, SCRATCH_DIR), { withFileTypes: true });
@@ -378,7 +476,7 @@ export async function priorRunEvidencePaths(currentManifest) {
 				// Presence is the signal: empty and non-empty alike HOLD.
 				found.push({ path: leftover, empty: contents.trim().length === 0 });
 			} catch (error) {
-				unreadable.push(`${path.relative(repoRoot, leftover)} (${error.code ?? error.message})`);
+				unreadable.push(`${path.relative(repoRoot, leftover)} (${codeOrMessage(error)})`);
 			}
 		}
 	} catch {
@@ -387,7 +485,12 @@ export async function priorRunEvidencePaths(currentManifest) {
 	return { found, unreadable };
 }
 
-/** Terminated-and-reaped child outcome. */
+/**
+ * Terminated-and-reaped child outcome.
+ * @param {import("node:child_process").ChildProcess} child
+ * @param {string} reason
+ * @returns {Promise<ChildExit>}
+ */
 export async function terminateChild(child, reason) {
 	if (child.exitCode !== null || child.signalCode !== null) {
 		return { code: child.exitCode, signal: child.signalCode };
@@ -396,20 +499,17 @@ export async function terminateChild(child, reason) {
 		child.kill("SIGKILL");
 	}
 	const graceTimer = setTimeout(() => resolveGrace(undefined), TERMINATION_GRACE_MS);
+	/** @type {(value: undefined) => void} */
 	let resolveGrace;
+	/** @type {Promise<undefined>} */
 	const gracePromise = new Promise((resolve) => {
 		resolveGrace = resolve;
 	});
-	const exited = await Promise.race([
-		new Promise((resolve) => child.once("exit", (code, signal) => resolve({ code, signal }))),
-		gracePromise,
-	]);
+	const exited = await Promise.race([exitOf(child), gracePromise]);
 	clearTimeout(graceTimer);
 	if (exited === undefined) {
 		child.kill("SIGKILL");
-		const reaped = await new Promise((resolve) =>
-			child.once("exit", (code, signal) => resolve({ code, signal })),
-		);
+		const reaped = await exitOf(child);
 		process.stderr.write(
 			`${reason}: child did not exit within ${TERMINATION_GRACE_MS}ms of SIGTERM; SIGKILLed and reaped\n`,
 		);
@@ -419,7 +519,10 @@ export async function terminateChild(child, reason) {
 	return exited;
 }
 
-/** The overall child timeout, validated against sane bounds. */
+/**
+ * The overall child timeout, validated against sane bounds.
+ * @returns {number | { invalid: string }}
+ */
 export function resolvedTimeoutMs() {
 	const raw = process.env[TIMEOUT_ENV];
 	if (raw === undefined || raw.trim().length === 0) {
@@ -434,15 +537,19 @@ export function resolvedTimeoutMs() {
 
 /**
  * Derive the EXACT expected test identities for the one spec file through
- * the pinned Playwright runner itself (R5-B, corrective round 2):
+ * the pinned Playwright runner itself (R5-B):
  * `playwright test <spec> --list --reporter=json` is the same side-effect
  * free discovery the Lead reviews, executed offline against no app. Its JSON
  * suites/specs tree yields the complete expected title set; a failing,
  * hanging or malformed discovery is a prerequisite HOLD — coverage can never
  * be judged against an unknown expected set.
+ * @returns {Promise<
+ *   | { titles: string[], error?: undefined, interrupted?: undefined }
+ *   | { error: string, interrupted?: boolean, titles?: undefined }
+ * >}
  */
 export async function expectedTestTitles() {
-	// Bounded budget (corrective round 3, R4): the discovery child gets the
+	// Bounded budget (R4): the discovery child gets the
 	// SAME lifecycle discipline as the worker — signal-aware, awaited
 	// termination and reaping on timeout/interrupt, with every timer and
 	// transient listener cleared on every path.
@@ -468,17 +575,26 @@ export async function expectedTestTitles() {
 	);
 	let stdout = "";
 	let stderr = "";
+	/** @param {Buffer} chunk */
 	const onData = (chunk) => {
-		stdout += chunk;
+		stdout += String(chunk);
 	};
+	/** @param {Buffer} chunk */
 	const onErrorData = (chunk) => {
-		stderr += chunk;
+		stderr += String(chunk);
 	};
+	/**
+	 * @param {number | null} code
+	 * @param {NodeJS.Signals | null} signal
+	 */
 	const onExit = (code, signal) => resolveOutcome({ code, signal });
-	const onError = (error) => resolveOutcome({ spawnError: error.code ?? error.message });
+	/** @param {Error} error */
+	const onError = (error) => resolveOutcome({ spawnError: codeOrMessage(error) });
 	const onSignalInt = () => resolveOutcome({ interrupted: "SIGINT" });
 	const onSignalTerm = () => resolveOutcome({ interrupted: "SIGTERM" });
+	/** @type {(outcome: ChildOutcome) => void} */
 	let resolveOutcome;
+	/** @type {Promise<ChildOutcome>} */
 	const outcomePromise = new Promise((resolve) => {
 		resolveOutcome = resolve;
 	});
@@ -517,24 +633,28 @@ export async function expectedTestTitles() {
 			error: `the discovery pre-pass failed with exit code ${String(outcome.code)}${stderr.trim().length > 0 ? `: ${stderr.trim().split("\n").pop()}` : ""}`,
 		};
 	}
+	/** @type {unknown} */
 	let parsed;
 	try {
 		parsed = JSON.parse(stdout);
 	} catch {
 		return { error: "the discovery pre-pass produced no parsable report" };
 	}
+	/** @type {string[]} */
 	const titles = [];
+	/** @param {unknown} suites */
 	const walk = (suites) => {
-		for (const suite of suites ?? []) {
-			for (const spec of suite.specs ?? []) {
-				if (typeof spec?.title === "string" && spec.title.length > 0) {
-					titles.push(spec.title);
+		for (const suite of elements(suites)) {
+			for (const spec of elements(member(suite, "specs"))) {
+				const title = member(spec, "title");
+				if (typeof title === "string" && title.length > 0) {
+					titles.push(title);
 				}
 			}
-			walk(suite.suites);
+			walk(member(suite, "suites"));
 		}
 	};
-	walk(parsed.suites);
+	walk(member(parsed, "suites"));
 	if (titles.length === 0) {
 		return {
 			error:
@@ -550,8 +670,12 @@ export async function expectedTestTitles() {
  * "passed" status. Empty, partial, duplicated, unexpected, malformed or
  * missing journals are explicit failures; repeating one passing row can
  * never satisfy a multi-test expected set.
+ * @param {unknown[]} statuses
+ * @param {string[]} expectedTitles
+ * @returns {string[]}
  */
 function coverageFailures(statuses, expectedTitles) {
+	/** @type {string[]} */
 	const failures = [];
 	if (statuses.length === 0) {
 		failures.push("the coverage journal is empty — no test result was recorded");
@@ -561,10 +685,11 @@ function coverageFailures(statuses, expectedTitles) {
 			`the coverage journal holds ${statuses.length} of ${expectedTitles.length} expected test results`,
 		);
 	}
+	/** @type {Map<string, number>} */
 	const seen = new Map();
 	for (const entry of statuses) {
-		const title = String(entry.title ?? "");
-		const status = String(entry.status ?? "unknown");
+		const title = asText(member(entry, "title") ?? "");
+		const status = asText(member(entry, "status") ?? "unknown");
 		if (status !== "passed") {
 			failures.push(
 				`test ${JSON.stringify(title)} recorded status ${JSON.stringify(status)}, not a terminal "passed"`,
@@ -593,8 +718,13 @@ function coverageFailures(statuses, expectedTitles) {
 	return failures;
 }
 
-/** Parse the worker's test-status journal (one JSON per line). */
+/**
+ * Parse the worker's test-status journal (one JSON per line).
+ * @param {string} statusPath
+ * @returns {Promise<unknown[]>}
+ */
 async function readRunStatuses(statusPath) {
+	/** @type {unknown[]} */
 	const statuses = [];
 	try {
 		const contents = await readFile(statusPath, "utf8");
@@ -618,20 +748,23 @@ async function readRunStatuses(statusPath) {
 }
 
 async function main() {
+	/** @type {string[]} */
 	const reasons = [];
 
 	// Toolchain honesty: HOLD when the running Node's major differs from the one package.json
 	// engines pins.
+	/** @type {unknown} */
 	const packageJson = await readFile(path.join(repoRoot, "package.json"), "utf8")
 		.then(JSON.parse)
 		.catch(() => undefined);
-	const pinned = packageJson?.engines?.node;
+	const pinned = member(member(packageJson, "engines"), "node");
+	/** @param {unknown} version */
 	const majorOf = (version) => Number.parseInt(String(version).split(".")[0], 10);
 	if (pinned === undefined) {
 		reasons.push("package.json names no engines.node pin to check the running Node against");
 	} else if (majorOf(process.versions.node) !== majorOf(pinned)) {
 		reasons.push(
-			`running under Node ${process.versions.node}, outside the pinned ${majorOf(pinned)}.x line (package.json engines ${pinned}) — refusing to produce runtime evidence on an unpinned toolchain`,
+			`running under Node ${process.versions.node}, outside the pinned ${majorOf(pinned)}.x line (package.json engines ${asText(pinned)}) — refusing to produce runtime evidence on an unpinned toolchain`,
 		);
 	}
 
@@ -649,7 +782,7 @@ async function main() {
 		return;
 	}
 
-	// R2 (corrective round 2) — exact source identity, both directions, is an
+	// R2 — exact source identity, both directions, is an
 	// EARLY GATE: a failed, missing or mismatched identity HOLDs here, BEFORE
 	// any credential is read and before any authenticated request. Only
 	// unauthenticated observations (the public origin marker) and the offline
@@ -780,11 +913,18 @@ async function main() {
 	// EVERY completion path; a spawn failure is an outcome, not a crash.
 	const onSignalInt = () => resolveOutcome({ interrupted: "SIGINT" });
 	const onSignalTerm = () => resolveOutcome({ interrupted: "SIGTERM" });
+	/** @type {(outcome: ChildOutcome) => void} */
 	let resolveOutcome;
+	/** @type {Promise<ChildOutcome>} */
 	const outcomePromise = new Promise((resolve) => {
 		resolveOutcome = resolve;
 	});
-	const onChildError = (error) => resolveOutcome({ spawnError: error.code ?? error.message });
+	/** @param {Error} error */
+	const onChildError = (error) => resolveOutcome({ spawnError: codeOrMessage(error) });
+	/**
+	 * @param {number | null} code
+	 * @param {NodeJS.Signals | null} signal
+	 */
 	const onChildExit = (code, signal) => resolveOutcome({ code, signal });
 	child.once("error", onChildError);
 	child.once("exit", onChildExit);
