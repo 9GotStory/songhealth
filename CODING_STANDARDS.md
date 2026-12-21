@@ -193,14 +193,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 
 ## Tests
 
-- Playwright's behaviour the suites rely on (a page that is leaving, route globs, page timers)
-  is in `docs/agents/playwright-test-1.63.0.md`: read it before a test that watches a navigation,
-  holds a request or waits on a timer.
-- Public-page suites take `test` and `expect` from `tests/browser/public.helpers.ts`, so the
-  third-party request guard runs. Each template's pages are checked at both `VIEWPORTS` with
-  `expectNoAxeViolations` and `expectVisibleFocusOnEveryStop`, and at 320 px with
-  `expectNoHorizontalScroll`; `testAccessibilityAndReflow` declares those tests. A spec or ticket
-  that names more widths, such as axe at 375 px, adds checks at them (#147 retro).
+Read "Every test", then the heading that fits the ticket's tests.
+
+### Every test
+
 - A helper that a second suite needs moves to a shared module: page checks (the 404 page, Thai
   dates, list titles, an image's load) to `tests/browser/public.helpers.ts`, native API fixtures
   (entries, media, terms) and refusal checks (`expectValidationRefusal`) to
@@ -209,47 +205,6 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   `npm run jscpd` reports is resolved the same way; lines reordered or reshaped until the copy falls
   under its threshold still hold the clone (#344 retro: a Service's header test and a Health
   Report's).
-- A page shown without JavaScript is read with `shownWhole` (`tests/browser/public.helpers.ts`):
-  `isVisible` counts a part held back at `opacity: 0` as shown (#344 retro).
-- A card whose whole surface is one link joins the Homepage or list table of
-  `tests/browser/public-cards.spec.ts`: one link named by its title, a press on the part a citizen
-  points at (its picture, or the tile of the visual in its place), a press on its lower corner, and
-  Enter (#244 retro: a tile lay in front of the large News card's link, and no test pressed it). A
-  card on a page with no entry behind it, such as `/health`'s and `/about`'s destinations, takes
-  the same three in its page's suite instead, each press through `pressInside`
-  (`expectDestinationCardsUnderPointer`; #420 retro: the cards reached review without them).
-- Every page of a suite prefers reduced motion (`playwright.config.ts`), so a test reads a page
-  that stands still. A test of something that moves only where motion is allowed, such as a card
-  that rises under the pointer, allows it for its page with
-  `page.emulateMedia({ reducedMotion: "no-preference" })` (`docs/design/DESIGN.md` §8.12). With
-  motion allowed, what a scroll brings in is read after its reveal has ended: poll for it
-  (`docs/agents/playwright-test-1.63.0.md` "Media and motion"). A part that waits below the window
-  is read after the load and `pageDrawn` (`tests/browser/public.helpers.ts`): before the page's
-  first frame it reads whole, and the test fails only as the first of its run (#378; the same
-  section). That the keyboard's focus shows a part whole is read while the part still lies below
-  the window, with `readFocusBelowWindow` (`tests/browser/public.helpers.ts`): `locator.focus()`
-  scrolls the part into the window, where its reveal shows it with or without the focus (#385; the
-  same section).
-- Tests assert what people see and use: text, links, status and focus. A link or button is
-  checked by its accessible name (`getByRole(…, { name })`, `toHaveAccessibleName`), which leaves
-  out decorative `aria-hidden` icons. A `data-testid` marks only an element with no accessible
-  role or name, such as a decorative mark.
-- A state's look, under the pointer or with focus, is read on the element whose class sets it,
-  such as a title's link rather than its heading, whose own colour never changes. A press that
-  must open nothing goes through `pressInside` (`tests/browser/public.helpers.ts`), which fails
-  when the point lies beside its target (#315 retro: two reads on the heading and a press outside
-  a row's rounded corner passed whatever the row did).
-- A border width with a fraction, such as a field's 1.5 px edge, is read as the stylesheet
-  declares it with `declaredBorderWidth` (`tests/browser/public.helpers.ts`): Chromium reports a
-  1.5 px border as 1 px in its computed style (#513 retro: a new test read the computed width and
-  failed on a correct page).
-- A test that changes shared runtime state (site settings, menus, plugin settings) saves it first
-  and restores it in `finally`, and says what the native API cannot restore.
-- A test whose fixtures lead an ordered list (newest first, a page boundary) dates them after
-  every earlier test's fixtures and returns them to draft when it ends, so a later test's own
-  fixtures lead in turn: `LeadingEntries` in `tests/browser/public.helpers.ts` holds them for the
-  suite's `test.afterEach` (#314 retro: 2031 Announcements left published pushed the paging
-  test's own off the first page, as #313's left `testFirstPageByCount`'s).
 - A case for a refusal reads the refusal's own message, such as the file and line it names, beside
   its exit status: a command that crashes, or is not there yet, exits 1 too (#527 retro: "stops where
   Gitleaks alone passes" passed in the red run, before the command existed).
@@ -291,36 +246,83 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   classes held in a constant, a list or a prop, a component imported under another name (#298
   retro: `tests/node/public-media.test.ts` first read only a tag's own text, so a cropped picture
   whose classes sat in a constant would have passed).
-- An evidence check that passes on a refusal, such as "unreachable from outside", asserts the
-  refusal's own sign, such as the proxy resetting the connection after the TLS handshake with the
-  site's certificate. A probe that never reached the target then fails. Where the target's refusal
-  gives no sign the probe can read, such as a host whose proxy listens on no public address, the
-  check's line names the sign to read on the target itself, and the procedure reads it there
-  (`production-foundation.md` §10, the host's listeners; #466 comment 7382609343). A condition the run sets up
-  for itself, such as a device that holds no passkey, is recorded as the starting point, never as a
-  check (#457 retro: P3 passed on any error, and R1 could not fail).
 - A test that reads a committed file reads what the ticket holds fixed, and sets for itself a value
   the repository's own flow rewrites, such as the image the application unit pins or the package's
   version (#455 retro: `tests/node/release.test.ts` took the unit's `Image=` line for Feature
   001's, and the first pin, PR #480, needed a commit to keep it passing).
-- A shim's canned output for a tool's state, such as `podman inspect`, `systemctl show` or
-  `journalctl`, is copied from a run of the real tool at the version the host runs, and the fixture
-  names that run; a form no run has shown is written as untried. #459 retro: the T016 harness's
-  podman shim gave `.ImageName` as the unit's `<repository>:<tag>@sha256:<digest>`, Podman 5.7.0
-  and 6.2.0 report `<repository>@sha256:<digest>`, and C1 could not pass on any host while its
-  self-test passed.
-- A stand-in for a tool the command writes to, such as psql given a script on its standard input,
-  reads that input before it answers, as the real tool does. One that answers first ends the
-  command's write with EPIPE on a loaded machine (#590 retro: R13 failed once so).
-- A fixture for a tool the script runs with a field list, such as `journalctl --output-fields`,
-  holds only the fields that list asks for, passed through the script's own list (`asPrinted` in
-  `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
-  the script's `--output-fields` did not ask for, so the tests passed and drill D2/D9 on the
-  rehearsal machine counted none of the application's errors.
 - A rule with an edge is tested on both sides of the edge: a count such as "the first eight" or
   "eight or fewer" with eight and nine items, a breakpoint such as "from `lg`" at 1023 and 1024 px,
   and a place where something stops or starts with a fixture that reaches it. The spec's coverage
   line stays beside these (#147 and #148 retros: in both, review found an edge untested).
+- The migration script is temporary and reads one known export (ADR 0008). A shape the export does
+  not hold needs no rule or edge test of its own: it reaches the report or stops the plan, so no
+  content disappears unreported. Review lists any other edge that only such a shape reaches as
+  "not reached by the export" and leaves it (#180 retro: both follow-up reviews' logic findings
+  were such shapes, and the real plan's counts did not move after their fixes).
+- Logic that `tests/node` checks lives in a `src/lib` module, or a script's planning module such as
+  `scripts/demo-dataset/plan.ts`, with no runtime import, because node:test loads it with plain
+  Node: no `emdash`, no extensionless relative import. `src/lib/dated-lists.ts` and
+  `src/lib/excerpt.ts` are examples; the module that reads through EmDash imports them. One
+  exception: the migration script's reader, `scripts/migration/legacy-site.ts`, and its tests load
+  EmDash's exported WXR parsers (Product Owner, #177 comment 6719251511, item 1) and its HTML
+  converter package (Product Owner, #178 comment 6720200201, item 3), which plain Node loads. The
+  reader also passes on EmDash's content hash for the verify command, which no test calls.
+- A state the shared development runtime cannot produce, such as a failed read, is driven in
+  node:test: the module that decides it takes the reads as a function, as
+  `src/lib/search-matcher.ts` `searchOutcome` does (Product Owner, 2026-10-30: #63 comment
+  6518347225).
+
+### Browser suites
+
+- Playwright's behaviour the suites rely on (a page that is leaving, route globs, page timers)
+  is in `docs/agents/playwright-test-1.63.0.md`: read it before a test that watches a navigation,
+  holds a request or waits on a timer.
+- Public-page suites take `test` and `expect` from `tests/browser/public.helpers.ts`, so the
+  third-party request guard runs. Each template's pages are checked at both `VIEWPORTS` with
+  `expectNoAxeViolations` and `expectVisibleFocusOnEveryStop`, and at 320 px with
+  `expectNoHorizontalScroll`; `testAccessibilityAndReflow` declares those tests. A spec or ticket
+  that names more widths, such as axe at 375 px, adds checks at them (#147 retro).
+- A page shown without JavaScript is read with `shownWhole` (`tests/browser/public.helpers.ts`):
+  `isVisible` counts a part held back at `opacity: 0` as shown (#344 retro).
+- A card whose whole surface is one link joins the Homepage or list table of
+  `tests/browser/public-cards.spec.ts`: one link named by its title, a press on the part a citizen
+  points at (its picture, or the tile of the visual in its place), a press on its lower corner, and
+  Enter (#244 retro: a tile lay in front of the large News card's link, and no test pressed it). A
+  card on a page with no entry behind it, such as `/health`'s and `/about`'s destinations, takes
+  the same three in its page's suite instead, each press through `pressInside`
+  (`expectDestinationCardsUnderPointer`; #420 retro: the cards reached review without them).
+- Every page of a suite prefers reduced motion (`playwright.config.ts`), so a test reads a page
+  that stands still. A test of something that moves only where motion is allowed, such as a card
+  that rises under the pointer, allows it for its page with
+  `page.emulateMedia({ reducedMotion: "no-preference" })` (`docs/design/DESIGN.md` §8.12). With
+  motion allowed, what a scroll brings in is read after its reveal has ended: poll for it
+  (`docs/agents/playwright-test-1.63.0.md` "Media and motion"). A part that waits below the window
+  is read after the load and `pageDrawn` (`tests/browser/public.helpers.ts`): before the page's
+  first frame it reads whole, and the test fails only as the first of its run (#378; the same
+  section). That the keyboard's focus shows a part whole is read while the part still lies below
+  the window, with `readFocusBelowWindow` (`tests/browser/public.helpers.ts`): `locator.focus()`
+  scrolls the part into the window, where its reveal shows it with or without the focus (#385; the
+  same section).
+- Tests assert what people see and use: text, links, status and focus. A link or button is
+  checked by its accessible name (`getByRole(…, { name })`, `toHaveAccessibleName`), which leaves
+  out decorative `aria-hidden` icons. A `data-testid` marks only an element with no accessible
+  role or name, such as a decorative mark.
+- A state's look, under the pointer or with focus, is read on the element whose class sets it,
+  such as a title's link rather than its heading, whose own colour never changes. A press that
+  must open nothing goes through `pressInside` (`tests/browser/public.helpers.ts`), which fails
+  when the point lies beside its target (#315 retro: two reads on the heading and a press outside
+  a row's rounded corner passed whatever the row did).
+- A border width with a fraction, such as a field's 1.5 px edge, is read as the stylesheet
+  declares it with `declaredBorderWidth` (`tests/browser/public.helpers.ts`): Chromium reports a
+  1.5 px border as 1 px in its computed style (#513 retro: a new test read the computed width and
+  failed on a correct page).
+- A test that changes shared runtime state (site settings, menus, plugin settings) saves it first
+  and restores it in `finally`, and says what the native API cannot restore.
+- A test whose fixtures lead an ordered list (newest first, a page boundary) dates them after
+  every earlier test's fixtures and returns them to draft when it ends, so a later test's own
+  fixtures lead in turn: `LeadingEntries` in `tests/browser/public.helpers.ts` holds them for the
+  suite's `test.afterEach` (#314 retro: 2031 Announcements left published pushed the paging
+  test's own off the first page, as #313's left `testFirstPageByCount`'s).
 - A gap that a margin on one item makes ("32 px under the featured card") is also read at the
   count where nothing follows that item: the list ends at its last item's box (#367 retro: the
   featured card's margin left 16 px under it with one leader, and only the review read the case).
@@ -345,23 +347,6 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   measure between parts that a wrap may separate, such as the space between two chips, reads
   across rows as well as along one (#286 retro: two chips wrapped at 640 px and a "share a row"
   assertion failed).
-- The migration script is temporary and reads one known export (ADR 0008). A shape the export does
-  not hold needs no rule or edge test of its own: it reaches the report or stops the plan, so no
-  content disappears unreported. Review lists any other edge that only such a shape reaches as
-  "not reached by the export" and leaves it (#180 retro: both follow-up reviews' logic findings
-  were such shapes, and the real plan's counts did not move after their fixes).
-- Logic that `tests/node` checks lives in a `src/lib` module, or a script's planning module such as
-  `scripts/demo-dataset/plan.ts`, with no runtime import, because node:test loads it with plain
-  Node: no `emdash`, no extensionless relative import. `src/lib/dated-lists.ts` and
-  `src/lib/excerpt.ts` are examples; the module that reads through EmDash imports them. One
-  exception: the migration script's reader, `scripts/migration/legacy-site.ts`, and its tests load
-  EmDash's exported WXR parsers (Product Owner, #177 comment 6719251511, item 1) and its HTML
-  converter package (Product Owner, #178 comment 6720200201, item 3), which plain Node loads. The
-  reader also passes on EmDash's content hash for the verify command, which no test calls.
-- A state the shared development runtime cannot produce, such as a failed read, is driven in
-  node:test: the module that decides it takes the reads as a function, as
-  `src/lib/search-matcher.ts` `searchOutcome` does (Product Owner, 2026-10-30: #63 comment
-  6518347225).
 - A test leaves nothing it can remove. A slug change leaves a native redirect after its entry is
   deleted, so the test deletes that too.
 - A request for a missing page stays in EmDash's 404 log, which only clears as a whole. Such a
@@ -369,6 +354,31 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   synthetic referrer (`playwright.config.ts`), so a miss whose path cannot carry the mark, such as
   a fiscal year's `/ita/2404`, still counts as the tests'. Where a native API can show the outcome
   first (a redirect list, an entry read), the test asks it before requesting the page.
+
+### Host commands and evidence checks
+
+- An evidence check that passes on a refusal, such as "unreachable from outside", asserts the
+  refusal's own sign, such as the proxy resetting the connection after the TLS handshake with the
+  site's certificate. A probe that never reached the target then fails. Where the target's refusal
+  gives no sign the probe can read, such as a host whose proxy listens on no public address, the
+  check's line names the sign to read on the target itself, and the procedure reads it there
+  (`production-foundation.md` §10, the host's listeners; #466 comment 7382609343). A condition the run sets up
+  for itself, such as a device that holds no passkey, is recorded as the starting point, never as a
+  check (#457 retro: P3 passed on any error, and R1 could not fail).
+- A shim's canned output for a tool's state, such as `podman inspect`, `systemctl show` or
+  `journalctl`, is copied from a run of the real tool at the version the host runs, and the fixture
+  names that run; a form no run has shown is written as untried. #459 retro: the T016 harness's
+  podman shim gave `.ImageName` as the unit's `<repository>:<tag>@sha256:<digest>`, Podman 5.7.0
+  and 6.2.0 report `<repository>@sha256:<digest>`, and C1 could not pass on any host while its
+  self-test passed.
+- A stand-in for a tool the command writes to, such as psql given a script on its standard input,
+  reads that input before it answers, as the real tool does. One that answers first ends the
+  command's write with EPIPE on a loaded machine (#590 retro: R13 failed once so).
+- A fixture for a tool the script runs with a field list, such as `journalctl --output-fields`,
+  holds only the fields that list asks for, passed through the script's own list (`asPrinted` in
+  `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
+  the script's `--output-fields` did not ask for, so the tests passed and drill D2/D9 on the
+  rehearsal machine counted none of the application's errors.
 
 ## Exposure
 
