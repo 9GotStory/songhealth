@@ -130,14 +130,16 @@ export interface Check {
 	/** A POST's declared length. Its bytes are never sent: the proxy refuses a length over its limit
 	 * at once, and the application refuses an anonymous upload before it reads the body. */
 	contentLength?: number;
-	/** Bodies sent whole, as zeros: on each try one request of each length, in this order, each on a
-	 * connection of its own. They are tried over and over, since a site file with a fault of #609's
-	 * shows it in only part of the tries; `judgeTries` reads the answers. */
+	/** Bodies sent whole, as zeros, or until the proxy closes the connection: on each try one request
+	 * of each length, in this order, each on a connection of its own. They are tried over and over,
+	 * since a site file with a fault of #609's shows it in only part of the tries; `judgeTries` reads
+	 * the answers. */
 	whole?: { tries: number; bodies: readonly number[] };
 	expect: Expect;
 }
 
-/** What came back: an HTTP answer, or the error that ended the request. */
+/** What came back: an HTTP answer, or the error that ended the request, or both when the error cut
+ * the answer short. */
 export interface Answer {
 	status?: number;
 	location?: string;
@@ -263,10 +265,13 @@ function imageQuery(href: string): string {
 	return `?${new URLSearchParams({ href, w: "80", f: "webp" }).toString()}`;
 }
 
-/** Whether the check runs on the host itself: its target is the machine's own loopback. */
+/** Whether the check runs on the host itself: its target is the machine's own loopback, at the port
+ * the proxy listens on there. At another port it is a forward to some other machine. */
 function onHost(options: Options): boolean {
-	const { address } = options.inside;
-	return address === "localhost" || address === "::1" || /^127(\.\d{1,3}){3}$/.test(address);
+	const { address, port } = options.inside;
+	const loopback =
+		address === "localhost" || address === "::1" || /^127(\.\d{1,3}){3}$/.test(address);
+	return loopback && port === 443;
 }
 
 /**
@@ -275,9 +280,8 @@ function onHost(options: Options): boolean {
  * notice; on a connection kept for reuse, so could the request after such an upload. Every request
  * here is an upload with no token, which the application refuses, so nothing is written.
  *
- * They are sent on the host alone (Product Owner, #630 comment 7905539232, with the counts): a
- * network between the check and the proxy hides both faults, and a pass from there would show
- * nothing.
+ * They are sent on the host alone (Product Owner, #630 comment 7905539232, with the counts): over a
+ * network the faults show in fewer tries, or in none, and a pass there would show little.
  */
 const WHOLE_BODIES: readonly Pick<Check, "id" | "what" | "whole">[] = [
 	{
@@ -300,7 +304,7 @@ const WHOLE_BODIES: readonly Pick<Check, "id" | "what" | "whole">[] = [
 /** The line that says a run left `WHOLE_BODIES` out because it is not on the host. */
 export function notSent(options: Options): string | undefined {
 	if (options.stopped || onHost(options)) return undefined;
-	return "not sent: B5 to B7, the bodies sent whole, which show #609's faults only on the host itself: run it there with --public 127.0.0.1 (production-foundation.md §10)";
+	return "not sent: B5 to B7, the bodies sent whole, which show #609's faults reliably only on the host itself: run it there with --public 127.0.0.1 (production-foundation.md §10)";
 }
 
 export function plan(options: Options): Check[] {
@@ -540,6 +544,11 @@ function withoutOutside(options: Options, checks: Check[]): Check[] {
 	return options.outside === undefined ? checks.filter((each) => each.from === "inside") : checks;
 }
 
+/** The proxy's notice while the application is stopped. */
+function isNotice(answer: Answer): boolean {
+	return answer.status === 503 && (answer.body ?? "").includes(NOTICE_MARK);
+}
+
 function errorCode(body: string | undefined): string | undefined {
 	return /"success":false,"error":\{"code":"([A-Z_]+)"/.exec(body ?? "")?.[1];
 }
@@ -550,7 +559,8 @@ function shown(answer: Answer): string {
 	}
 	const code = errorCode(answer.body);
 	const location = answer.location === undefined ? "" : ` to ${answer.location}`;
-	return `HTTP ${answer.status}${code ? ` ${code}` : ""}${location}`;
+	const cut = answer.error === undefined ? "" : ` cut short (${answer.error})`;
+	return `HTTP ${answer.status}${code ? ` ${code}` : ""}${location}${cut}`;
 }
 
 export function judge(check: Check, answer: Answer): { pass: boolean; evidence: string } {
@@ -594,43 +604,53 @@ export function judge(check: Check, answer: Answer): { pass: boolean; evidence: 
 			pass = answered;
 			break;
 		case "notice":
-			pass =
-				answer.status === 503 &&
-				answer.secured === true &&
-				(answer.body ?? "").includes(NOTICE_MARK);
+			pass = answer.secured === true && isNotice(answer);
 			break;
 	}
 	return { pass, evidence: shown(answer) };
 }
 
-/** The proxy's notice, in an answer to a request that should have reached the application. */
-function isNotice(answer: Answer): boolean {
-	return answer.status === 503 && (answer.body ?? "").includes(NOTICE_MARK);
+/** The errors of a connection the other side closed while this one was still sending. */
+const CUT = new Set(["ECONNRESET", "EPIPE"]);
+
+/**
+ * Whether the application's own answer may have been lost with its connection. Go 1.27.3, which
+ * Caddy 2.11.9 is built with, closes a connection whose body it leaves unread, and waits first so
+ * that the client is likelier to see the answer than the reset (net/http server.go
+ * `closeWriteAndWait`, `rstAvoidanceDelay`). An answer cut short counts only while its status is
+ * the expected one: any other status has already failed.
+ */
+function lostToCut(check: Check, answer: Answer): boolean {
+	const { expect } = check;
+	return (
+		answer.secured === true &&
+		CUT.has(answer.error ?? "") &&
+		(answer.status === undefined || (expect.kind === "status" && answer.status === expect.status))
+	);
 }
 
 /**
- * The verdict on a check whose bodies were sent `whole`, from each try's answers. It fails
- * on one notice, on any other answer the check does not expect, and when fewer than half the tries
- * were answered. A lost answer alone does not fail it: the proxy closes a connection whose body it
- * will not read to its end, and under the site file as it should be 1 of 20 uploads just under the
- * limit ended with no answer (Product Owner, #630 comment 7905539232).
+ * The verdict on a check whose bodies were sent `whole`, from each try's answers. It fails on one
+ * notice, on any other answer the check does not expect, and when fewer than half the tries were
+ * answered. An answer lost with its connection is counted and does not fail it alone, since that
+ * happens under the site file as it should be too (Product Owner, #630 comment 7905539232).
  */
 export function judgeTries(
 	check: Check,
 	tries: readonly (readonly Answer[])[],
 ): { pass: boolean; evidence: string } {
 	const answers = tries.flat();
-	const lost = (answer: Answer) => answer.status === undefined;
+	const passes = (answer: Answer) => judge(check, answer).pass;
 	const notices = tries.filter((each) => each.some(isNotice)).length;
-	const answered = tries.filter((each) => !each.some(lost)).length;
+	const answered = tries.filter((each) => each.every(passes)).length;
 	const counts = new Map<string, number>();
 	for (const answer of answers) {
-		const text = isNotice(answer) ? `${shown(answer)} (the notice)` : shown(answer);
+		const text = isNotice(answer) ? "HTTP 503 (the notice)" : shown(answer);
 		counts.set(text, (counts.get(text) ?? 0) + 1);
 	}
 	return {
 		pass:
-			answers.every((answer) => lost(answer) || judge(check, answer).pass) &&
+			answers.every((answer) => passes(answer) || lostToCut(check, answer)) &&
 			answered * 2 >= tries.length,
 		evidence: `${notices} of ${tries.length} tries answered the notice; ${[...counts].map(([text, count]) => `${text}: ${count}`).join(", ")}`,
 	};

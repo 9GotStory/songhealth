@@ -302,8 +302,8 @@ describe("the requests the check sends", () => {
 	});
 });
 
-// Only the machine itself shows the two faults of #609 in enough tries: over a network the
-// application's answer mostly overtakes the body (Product Owner, #630 comment 7905539232).
+// Over a network the two faults of #609 show in fewer tries, or in none (Product Owner, #630
+// comment 7905539232, with the counts).
 describe("the bodies sent whole, on the machine itself (#630)", () => {
 	const HOST = { inside: { address: "127.0.0.1", port: 443 } };
 	const wholeBodies = (checks: readonly Check[]) =>
@@ -318,6 +318,10 @@ describe("the bodies sent whole, on the machine itself (#630)", () => {
 			assert.deepEqual(wholeBodies(plan({ inside: { address, port: 443 } })), [], address);
 		// An outside address on the loopback is the workstation's forward (scripts/rehearsal/vm.sh).
 		assert.deepEqual(wholeBodies(plan(OPTIONS)), []);
+		// So is a loopback address at another port, wherever the forward leads.
+		const forward = { inside: { address: "127.0.0.1", port: 8443 } };
+		assert.deepEqual(wholeBodies(plan(forward)), []);
+		assert.match(notSent(forward) ?? "", /^not sent: B5 to B7/);
 		assert.deepEqual(
 			plan(HOST).filter((each) => each.whole === undefined),
 			plan({ inside: { address: "192.0.2.9", port: 443 } }),
@@ -351,7 +355,7 @@ describe("the bodies sent whole, on the machine itself (#630)", () => {
 		for (const options of [OPTIONS, { inside: { address: "203.0.113.7", port: 443 } }])
 			assert.equal(
 				notSent(options),
-				"not sent: B5 to B7, the bodies sent whole, which show #609's faults only on the host itself: run it there with --public 127.0.0.1 (production-foundation.md §10)",
+				"not sent: B5 to B7, the bodies sent whole, which show #609's faults reliably only on the host itself: run it there with --public 127.0.0.1 (production-foundation.md §10)",
 			);
 	});
 
@@ -406,8 +410,6 @@ describe("the bodies sent whole, on the machine itself (#630)", () => {
 				);
 		});
 
-		// The proxy closes a connection whose body it will not read to its end, and the answer it had
-		// sent can be lost with it, under main's site file too.
 		it("counts a try with no answer, and fails only when fewer than half the tries were answered", () => {
 			assert.deepEqual(verdict("B6", [[refused], [cut]]), {
 				pass: true,
@@ -424,6 +426,35 @@ describe("the bodies sent whole, on the machine itself (#630)", () => {
 				false,
 			);
 			assert.equal(verdict("B6", [[notice], [cut], [refused]]).pass, false);
+			const broken: Answer = { error: "EPIPE", secured: true };
+			assert.equal(verdict("B6", [[refused], [broken]]).pass, true);
+		});
+
+		it("reads what came of an answer cut short: a notice, or another status, still fails", () => {
+			const status403: Answer = { status: 403, body: "", error: "ECONNRESET", secured: true };
+			assert.deepEqual(verdict("B6", [[refused], [status403]]), {
+				pass: true,
+				evidence:
+					"0 of 2 tries answered the notice; HTTP 403 CSRF_REJECTED: 1, HTTP 403 cut short (ECONNRESET): 1",
+			});
+			const status503: Answer = { status: 503, body: "", error: "ECONNRESET", secured: true };
+			assert.equal(verdict("B6", [[refused], [refused], [status503]]).pass, false);
+			assert.deepEqual(verdict("B6", [[refused], [{ ...notice, error: "ECONNRESET" }]]), {
+				pass: false,
+				evidence:
+					"1 of 2 tries answered the notice; HTTP 403 CSRF_REJECTED: 1, HTTP 503 (the notice): 1",
+			});
+		});
+
+		it("fails on a try with no answer for any other reason than a cut connection", () => {
+			for (const answer of [
+				{ error: "TIMEOUT", secured: true },
+				{ error: "ECONNREFUSED", secured: false },
+				{ error: "ECONNRESET", secured: false },
+				{ error: "CERT_HAS_EXPIRED", secured: false },
+				{ status: 403, body: "", error: "TIMEOUT", secured: true },
+			])
+				assert.equal(verdict("B5", [[refused], [refused], [answer]]).pass, false, answer.error);
 		});
 	});
 });
