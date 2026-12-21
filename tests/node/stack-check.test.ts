@@ -14,8 +14,10 @@ import {
 	type Check,
 	IMAGE_REFUSAL_MARK,
 	judge,
+	judgeTries,
 	MISREAD_REFUSAL_MARK,
 	NOTICE_MARK,
+	notSent,
 	parseOptions,
 	plan,
 	SITE_NAME,
@@ -297,6 +299,164 @@ describe("the requests the check sends", () => {
 
 	it("gives every check its own id", () => {
 		assert.equal(new Set(checks.map((each) => each.id)).size, checks.length);
+	});
+});
+
+// Over a network the two faults of #609 show in fewer tries, or in none (Product Owner, #630
+// comment 7905539232, with the counts).
+describe("the bodies sent whole, on the machine itself (#630)", () => {
+	const HOST = { inside: { address: "127.0.0.1", port: 443 } };
+	const wholeBodies = (checks: readonly Check[]) =>
+		checks.filter((each) => each.whole !== undefined);
+
+	it("leaves them out while the application is stopped, when every address answers the notice", () => {
+		assert.deepEqual(wholeBodies(plan({ ...HOST, stopped: true })), []);
+	});
+
+	it("leaves them out of a run from anywhere else, and changes no other check on the machine", () => {
+		for (const address of ["192.0.2.9", SITE_NAME, "2001:db8::1", "127.example"])
+			assert.deepEqual(wholeBodies(plan({ inside: { address, port: 443 } })), [], address);
+		// An outside address on the loopback is the workstation's forward (scripts/rehearsal/vm.sh).
+		assert.deepEqual(wholeBodies(plan(OPTIONS)), []);
+		// So is a loopback address at another port, wherever the forward leads.
+		const forward = { inside: { address: "127.0.0.1", port: 8443 } };
+		assert.deepEqual(wholeBodies(plan(forward)), []);
+		assert.match(notSent(forward) ?? "", /^not sent: B5 to B7/);
+		assert.deepEqual(
+			plan(HOST).filter((each) => each.whole === undefined),
+			plan({ inside: { address: "192.0.2.9", port: 443 } }),
+		);
+		for (const address of ["127.0.0.1", "127.9.9.9", "::1", "localhost"])
+			assert.equal(wholeBodies(plan({ inside: { address, port: 443 } })).length, 3, address);
+	});
+
+	it("sends large uploads with no token, up to just under the limit, and a small one after a large one", () => {
+		assert.deepEqual(
+			wholeBodies(plan(HOST)).map(({ id, from, method, path, whole, expect }) => {
+				return { id, from, method, path, whole, expect };
+			}),
+			[
+				{ id: "B5", whole: { tries: 20, bodies: [5 * 1024 * 1024] } },
+				{ id: "B6", whole: { tries: 20, bodies: [51 * 1024 * 1024 - 1024] } },
+				{ id: "B7", whole: { tries: 5, bodies: [1024 * 1024, 1024] } },
+			].map((each) => ({
+				...each,
+				from: "inside",
+				method: "POST",
+				path: "/_emdash/api/media",
+				expect: { kind: "status", status: 403, mark: '"success":false,"error":{"code":"' },
+			})),
+		);
+	});
+
+	it("names the cases a run from anywhere else left out, and where to run them", () => {
+		assert.equal(notSent(HOST), undefined);
+		assert.equal(notSent({ ...OPTIONS, stopped: true }), undefined);
+		for (const options of [OPTIONS, { inside: { address: "203.0.113.7", port: 443 } }])
+			assert.equal(
+				notSent(options),
+				"not sent: B5 to B7, the bodies sent whole, which show #609's faults reliably only on the host itself: run it there with --public 127.0.0.1 (production-foundation.md §10)",
+			);
+	});
+
+	describe("their verdict, over all the tries", () => {
+		const refused: Answer = {
+			status: 403,
+			body: '{"success":false,"error":{"code":"CSRF_REJECTED","message":"x"}}',
+			secured: true,
+		};
+		const notice: Answer = { status: 503, body: `<html>${NOTICE_MARK}</html>`, secured: true };
+		const cut: Answer = { error: "ECONNRESET", secured: true };
+		const verdict = (id: string, tries: Answer[][]) => judgeTries(byId(plan(HOST), id), tries);
+
+		it("passes when the application refuses every one", () => {
+			assert.deepEqual(verdict("B5", [[refused], [refused], [refused]]), {
+				pass: true,
+				evidence: "0 of 3 tries answered the notice; HTTP 403 CSRF_REJECTED: 3",
+			});
+		});
+
+		it("fails on one notice, and counts the tries that answered it, not their answers", () => {
+			assert.deepEqual(verdict("B5", [[refused], [notice], [refused]]), {
+				pass: false,
+				evidence:
+					"1 of 3 tries answered the notice; HTTP 403 CSRF_REJECTED: 2, HTTP 503 (the notice): 1",
+			});
+			assert.deepEqual(
+				verdict("B7", [
+					[refused, notice],
+					[notice, notice],
+					[refused, refused],
+				]),
+				{
+					pass: false,
+					evidence:
+						"2 of 3 tries answered the notice; HTTP 403 CSRF_REJECTED: 3, HTTP 503 (the notice): 3",
+				},
+			);
+		});
+
+		it("fails on any other answer that is not the application's own 403", () => {
+			for (const answer of [
+				{ status: 200, body: refused.body, secured: true },
+				{ status: 503, body: "Service Unavailable", secured: true },
+				{ status: 403, body: IMAGE_REFUSAL_MARK, secured: true },
+				{ ...refused, secured: false },
+			])
+				assert.equal(
+					verdict("B5", [[refused], [refused], [answer]]).pass,
+					false,
+					`${answer.status} ${answer.body}`,
+				);
+		});
+
+		it("counts a try with no answer, and fails only when fewer than half the tries were answered", () => {
+			assert.deepEqual(verdict("B6", [[refused], [cut]]), {
+				pass: true,
+				evidence:
+					"0 of 2 tries answered the notice; HTTP 403 CSRF_REJECTED: 1, no answer (ECONNRESET, after the TLS handshake): 1",
+			});
+			assert.equal(verdict("B6", [[refused], [cut], [cut]]).pass, false);
+			// A try of two requests is answered when both are.
+			assert.equal(
+				verdict("B7", [
+					[cut, refused],
+					[refused, cut],
+				]).pass,
+				false,
+			);
+			assert.equal(verdict("B6", [[notice], [cut], [refused]]).pass, false);
+			const broken: Answer = { error: "EPIPE", secured: true };
+			assert.equal(verdict("B6", [[refused], [broken]]).pass, true);
+		});
+
+		it("reads what came of an answer cut short: a notice, or another status, still fails", () => {
+			const status403: Answer = { status: 403, body: "", error: "ECONNRESET", secured: true };
+			assert.deepEqual(verdict("B6", [[refused], [status403]]), {
+				pass: true,
+				evidence:
+					"0 of 2 tries answered the notice; HTTP 403 CSRF_REJECTED: 1, HTTP 403 cut short (ECONNRESET): 1",
+			});
+			const status503: Answer = { status: 503, body: "", error: "ECONNRESET", secured: true };
+			assert.equal(verdict("B6", [[refused], [refused], [status503]]).pass, false);
+			assert.deepEqual(verdict("B6", [[refused], [{ ...notice, error: "ECONNRESET" }]]), {
+				pass: false,
+				evidence:
+					"1 of 2 tries answered the notice; HTTP 403 CSRF_REJECTED: 1, HTTP 503 (the notice): 1",
+			});
+		});
+
+		it("forgives nothing but a cut connection, and no other refusal cut short", () => {
+			for (const answer of [
+				{ error: "TIMEOUT", secured: true },
+				{ error: "ECONNREFUSED", secured: false },
+				{ error: "ECONNRESET", secured: false },
+				{ error: "CERT_HAS_EXPIRED", secured: false },
+				{ status: 403, body: "", error: "TIMEOUT", secured: true },
+				{ status: 403, body: "Songhealth: /_im", error: "ECONNRESET", secured: true },
+			])
+				assert.equal(verdict("B5", [[refused], [refused], [answer]]).pass, false, answer.error);
+		});
 	});
 });
 

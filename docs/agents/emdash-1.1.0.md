@@ -1102,7 +1102,10 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
 - A content API request with no token and no session is refused before its route runs. A
   state-changing one without `X-EmDash-Request: 1` answers `403 CSRF_REJECTED`; any other answers
   `401 NOT_AUTHENTICATED` (`src/astro/middleware/auth.ts`). The development runtime answered both
-  on 2026-10-30. A request with a Bearer token skips that header check, since a token is not an
+  on 2026-10-30, and a `POST` to `/_emdash/api/media` with neither answers the same 403 before its
+  body is read (the rehearsal machine, #630). The body of each such refusal is EmDash's error shape,
+  `{"success":false,"error":{"code":…,"message":…}}` (`src/api/error.ts` `apiError`). A request with
+  a Bearer token skips that header check, since a token is not an
   ambient credential (same file, `handleBearerAuth`). Public API routes check CSRF by `Origin` instead (`src/api/csrf.ts`
   `checkPublicCsrf`). `./tests/browser/cms.helpers.ts` `anonymousRequest` sends no such header.
 - EmDash turns Astro's own origin check off (`security.checkOrigin: false`,
