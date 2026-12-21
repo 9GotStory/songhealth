@@ -22,9 +22,11 @@
 // line of a longer block wraps as its other lines do (#628). An indented line that is not a list
 // item's, such as a command line, stays as written for its author, and the check still reports it.
 //
-// A line that starts in code is no comment, whatever it starts with: one inside a template string,
-// or a generator method's `*` (#635). The file's parser tells the two apart: TypeScript's, and
-// ESLint's for an Astro component.
+// In a script or an Astro component, a line that starts in code is no comment, whatever it starts
+// with: one inside a template string, or a generator method's `*` (#635). The file's parser tells
+// the two apart: TypeScript's, and ESLint's for an Astro component. A stylesheet is not parsed, so
+// a line of its code that starts with `*` is read as a comment. A line whose comment ends before
+// code stays as written for its author too.
 //
 // The same check lists each doc comment that opens right where another comment block ends
 // (`stackedDocComments`, #463 retro), which no rewrap fixes: the block above documents nothing.
@@ -147,15 +149,12 @@ function astroTokens(source: string): Span[] {
 	}
 	const options = { parser: tseslint.parser, range: true, tokens: true, comment: true };
 	const { tokens } = astroParser.parseForESLint(source, options).ast;
-	const spans: Span[] = [];
-	let element = "";
-	tokens.forEach((token, index) => {
-		if (tokens[index - 1]?.value === "<") element = token.value;
+	return tokens.flatMap((token, index) => {
 		const isText = token.type === "JSXText";
-		if (isText && element === "script") spans.push(...scriptTokens(token.value, token.range[0]));
-		else if (!isText || element !== "style") spans.push(token.range);
+		const after = tokens.slice(index + 1, index + 4).map(({ value }) => value);
+		if (isText && after.join("") === "</script") return scriptTokens(token.value, token.range[0]);
+		return isText && after.join("") === "</style" ? [] : [token.range];
 	});
-	return spans;
 }
 
 /** Put before a line that starts in code, so that no pattern here reads it as a comment. */
@@ -163,8 +162,7 @@ const CODE_MARK = "\0";
 
 /**
  * The lines of a file's `source`, each that looks like a comment but starts in code behind a
- * CODE_MARK. The source is parsed only where a line is wider than `width`; a stylesheet is not, as
- * it holds no template string.
+ * CODE_MARK. The source is parsed only where a line is wider than `width`, and a stylesheet never.
  */
 function markedLines(source: string, file: string, width: number): string[] {
 	const lines = source.split("\n");
@@ -316,12 +314,15 @@ function fittingWords(words: string[], width: number): string {
 	return taken.join(" ");
 }
 
+/** A line on which a block comment ends before code or another comment. */
+const ENDS_BEFORE_MORE = /^\s*(?!\/\/).*\*\/\s*\S/;
+
 /** The `source` of `file` with its comment lines wider than `width` rewrapped. */
 export function wrapComments(source: string, width = WIDTH, file = "script.ts"): string {
 	const lines = markedLines(source, file, width);
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i] ?? "";
-		if (!tooWide(line, width)) continue;
+		if (!tooWide(line, width) || ENDS_BEFORE_MORE.test(line)) continue;
 		const block = ONE_LINE_BLOCK.exec(line);
 		if (block) {
 			const [, indent = "", opening = "", words = ""] = block;

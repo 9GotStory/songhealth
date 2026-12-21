@@ -218,6 +218,12 @@ describe("comment rewrap", () => {
 		assert.equal(wrapComments(before, 16), before);
 		const empty = "/**/ call(one, two, three);\n";
 		assert.equal(wrapComments(empty, 16), empty);
+		// A line comment that names a block's end is a comment to its end.
+		assert.equal(wrapComments("// one two */ three four\n", 16), "// one two */\n// three four\n");
+		const last = "/* one\n * two three */ call(four);\n";
+		assert.equal(wrapComments(last, 16), last);
+		const typed = "/** @type {X} */ const x = /** @type {Y} */\n\t(y);\n";
+		assert.equal(wrapComments(typed, 16), typed);
 	});
 
 	it("puts a space between a line's star and a moved word that starts with a slash", () => {
@@ -256,6 +262,15 @@ describe("comment rewrap", () => {
 		);
 	});
 
+	it("reads a script's body as a script, whatever its tag holds, and no text after a closed tag", () => {
+		assert.equal(
+			wrapComments("<script a={b < c}>\n// one two three four\n</script>\n", 16, "a.astro"),
+			"<script a={b < c}>\n// one two three\n// four\n</script>\n",
+		);
+		const text = '<script src="x" />\n// one two three four\n<p>a</p>\n';
+		assert.equal(wrapComments(text, 16, "a.astro"), text);
+	});
+
 	it("leaves a generator method, which starts with a star, as written", () => {
 		const method = "class A {\n\t*one(two, three, four) {}\n}\n";
 		assert.equal(wrapComments(method, 16), method);
@@ -291,7 +306,7 @@ describe("comment rewrap", () => {
 		);
 	});
 
-	it("rewraps a stylesheet's comment whose words hold a backtick", () => {
+	it("rewraps a comment in a stylesheet whose code holds a backtick", () => {
 		assert.equal(
 			wrapComments("a { b: url(c`d) }\n/* one two three four\n */\n", 16, "a.css"),
 			"a { b: url(c`d) }\n/* one two three\n * four\n */\n",
