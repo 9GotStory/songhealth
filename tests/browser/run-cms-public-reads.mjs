@@ -24,8 +24,9 @@
 // 2 the run passed but coverage or cleanup is incomplete; 3 HOLD, a prerequisite failed before the
 // test run; 4 interrupted or timed out, the child terminated and reaped.
 //
-// Platform behaviour relied on (Node 26.13.0): global fetch with redirect "error" and
-// AbortSignal.timeout; child_process spawn with awaited termination, and execFile for
+// Platform behaviour relied on (Node 26.13.0): global fetch with redirect "error" (undici-types
+// 8.9.0 fetch.d.ts RequestInit `redirect`) and AbortSignal.timeout (@types/node 26.6.4
+// web-globals/abortcontroller.d.ts); child_process spawn with awaited termination, and execFile for
 // `git rev-parse HEAD` and scripts/dev-runtime-verify.sh (its `runtime source: <checkout> @ <sha>`
 // line just before `VERIFY: PASS`); the pinned @playwright/test 1.63.0 CLI
 // (node_modules/@playwright/test/cli.js).
@@ -119,12 +120,12 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
  */
 
 /**
- * Any object, so parsed JSON and caught errors can be read member by member.
+ * Any object but an array, so parsed JSON and caught errors can be read member by member.
  * @param {unknown} value
  * @returns {value is Record<string, unknown>}
  */
 function isRecord(value) {
-	return typeof value === "object" && value !== null;
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -147,13 +148,12 @@ function elements(value) {
 }
 
 /**
- * A parsed JSON value as the messages print it: String(value), so an object shows as
- * "[object Object]" and an array as its elements joined by commas.
+ * A parsed JSON value as a message prints it: a string as it is, any other value as JSON.
  * @param {unknown} value
  * @returns {string}
  */
-function asText(value) {
-	return String(value);
+function textOf(value) {
+	return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 /**
@@ -436,7 +436,7 @@ async function fixtureReadinessHolds(routeAccessToken, expectedSha) {
 		return `unexpected fixture identity at /__feature002/public-reads (fixtureId=${String(fixtureId)}, fixtureVersion=${String(fixtureVersion)}) — refusing to run against an unknown fixture`;
 	}
 	if (sourceIdentity !== undefined && sourceIdentity !== null && sourceIdentity !== expectedSha) {
-		return `the fixture route declares source identity ${asText(sourceIdentity)} but the candidate under test is ${expectedSha} — refusing to run against a different source`;
+		return `the fixture route declares source identity ${textOf(sourceIdentity)} but the candidate under test is ${expectedSha} — refusing to run against a different source`;
 	}
 	if (!(probe.headers.get("cache-control") ?? "").includes("no-store")) {
 		return "the fixture route does not serve no-store responses as the approved contract requires";
@@ -688,8 +688,8 @@ function coverageFailures(statuses, expectedTitles) {
 	/** @type {Map<string, number>} */
 	const seen = new Map();
 	for (const entry of statuses) {
-		const title = asText(member(entry, "title") ?? "");
-		const status = asText(member(entry, "status") ?? "unknown");
+		const title = textOf(member(entry, "title") ?? "");
+		const status = textOf(member(entry, "status") ?? "unknown");
 		if (status !== "passed") {
 			failures.push(
 				`test ${JSON.stringify(title)} recorded status ${JSON.stringify(status)}, not a terminal "passed"`,
@@ -764,7 +764,7 @@ async function main() {
 		reasons.push("package.json names no engines.node pin to check the running Node against");
 	} else if (majorOf(process.versions.node) !== majorOf(pinned)) {
 		reasons.push(
-			`running under Node ${process.versions.node}, outside the pinned ${majorOf(pinned)}.x line (package.json engines ${asText(pinned)}) — refusing to produce runtime evidence on an unpinned toolchain`,
+			`running under Node ${process.versions.node}, outside the pinned ${majorOf(pinned)}.x line (package.json engines ${textOf(pinned)}) — refusing to produce runtime evidence on an unpinned toolchain`,
 		);
 	}
 

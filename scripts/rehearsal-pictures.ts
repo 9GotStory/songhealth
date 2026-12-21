@@ -157,13 +157,16 @@ async function api(
 	return { status, json: replyOf(json) };
 }
 
+/** Whether `value` is an object, read member by member. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
 /** The `data` and `error.code` of an API answer, each left out when the answer lacks it. */
 function replyOf(json: unknown): { data?: Record<string, unknown>; error?: { code?: string } } {
 	if (typeof json !== "object" || json === null) return {};
 	const reply: { data?: Record<string, unknown>; error?: { code?: string } } = {};
-	if ("data" in json && typeof json.data === "object" && json.data !== null) {
-		reply.data = json.data as Record<string, unknown>;
-	}
+	if ("data" in json && isRecord(json.data)) reply.data = json.data;
 	if ("error" in json && typeof json.error === "object" && json.error !== null) {
 		const code = "code" in json.error ? json.error.code : undefined;
 		reply.error = typeof code === "string" ? { code } : {};

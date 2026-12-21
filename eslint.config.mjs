@@ -75,21 +75,5 @@ export default defineConfig(
 			"@typescript-eslint/no-unused-vars": "off",
 		},
 	},
-	// In an .astro file, a component imported from another .astro file, and every value taken from
-	// its props, is error-typed or `any` to typescript-eslint: TypeScript has no declaration for
-	// `*.astro` modules (astro 7.4.14 declares none), and astro-eslint-parser 3.2.0 hands the
-	// program the TSX of the file it lints alone (lib/index.mjs, its patched getSourceFile). Only
-	// Astro's own tools, which `astro check` runs in `npm run typecheck`, read those imports. So the
-	// no-unsafe-* rules are off in .astro files only (#626); unbound-method stays on.
-	{
-		files: ["**/*.astro"],
-		rules: {
-			"@typescript-eslint/no-unsafe-argument": "off",
-			"@typescript-eslint/no-unsafe-assignment": "off",
-			"@typescript-eslint/no-unsafe-call": "off",
-			"@typescript-eslint/no-unsafe-member-access": "off",
-			"@typescript-eslint/no-unsafe-return": "off",
-		},
-	},
 	prettier,
 );

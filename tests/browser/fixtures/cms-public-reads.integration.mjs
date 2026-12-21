@@ -13,8 +13,9 @@
 //
 // Registration: deploy/dev-quadlet/astro.dev.config.mjs appends `cmsPublicReadsIntegration()` to
 // the canonical integrations, and the runtime starts `astro dev` with that configuration. A
-// config-level integration is read at server start, so a change here reaches the runtime only by
-// promoting a commit (scripts/dev-runtime-update.sh restarts the app). Without it the route is
+// config-level integration is read at server start, and `astro dev` restarts only for a change to
+// its `--config` file or a watched file (astro 7.4.14 dist/core/dev/restart.js
+// shouldRestartContainer), so a change here reaches the runtime only by promoting a commit (scripts/dev-runtime-update.sh restarts the app). Without it the route is
 // absent and the suite holds.
 //
 // Access boundary: SONGHEALTH_T021_ROUTE_TOKEN is a secret held only in the application server's

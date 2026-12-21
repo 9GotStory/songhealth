@@ -8,6 +8,7 @@
 // origin is PLAYWRIGHT_BASE_URL, else http://127.0.0.1:4324.
 
 import * as helpers from "../tests/browser/cms.helpers.ts";
+import type { Fixtures } from "./capture-with-fixtures.ts";
 
 /**
  * What a fixtures module receives. Its functions are properties rather than methods, so a module
@@ -54,6 +55,16 @@ export interface FixtureKit {
 	 * Page `about` (Feature 012 #366).
 	 */
 	borrow: (collection: string, entries?: readonly string[]) => Promise<void>;
+}
+
+/**
+ * Whether a module loaded by path (capture-with-fixtures.ts, contrast-kit.ts) has the default
+ * export a fixtures module must have: a function.
+ */
+export function hasFixtures(module: unknown): module is { default: Fixtures } {
+	return typeof module === "object" && module !== null && "default" in module
+		? typeof module.default === "function"
+		: false;
 }
 
 /** The development runtime's origin. */

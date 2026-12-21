@@ -31,7 +31,7 @@ import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { onlyNamed } from "./capture-plan.ts";
-import { withFixtureKit, type FixtureKit } from "./fixture-kit.ts";
+import { hasFixtures, withFixtureKit, type FixtureKit } from "./fixture-kit.ts";
 import { newestExport } from "./migration/newest-export.ts";
 
 export type { FixtureKit };
@@ -74,13 +74,6 @@ function closeUp(path: string): string {
 	if (selector === undefined) return path;
 	if (!/@\d+$/.test(path)) throw new Error(`a selector needs a path at one width: ${path}`);
 	return `${path}>${selector}`;
-}
-
-/** Whether `module`'s default export is a function, which a fixtures module's must be. */
-function hasFixtures(module: unknown): module is { default: Fixtures } {
-	return typeof module === "object" && module !== null && "default" in module
-		? typeof module.default === "function"
-		: false;
 }
 
 await withFixtureKit(async (kit) => {
