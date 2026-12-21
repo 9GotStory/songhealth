@@ -401,6 +401,20 @@ describe("the site file the check reads", () => {
 			assert.equal(href.test(asked), check.expect.kind === "redirect", `${check.id} ${asked}`);
 		}
 	});
+
+	it("sends each request to the application once, on a connection of its own (#609)", () => {
+		// No retry (Caddy 2.11.9 modules/caddyhttp/reverseproxy/caddyfile.go): Caddy would send a
+		// request again after a failed attempt.
+		for (const retry of ["lb_retries", "lb_try_duration", "lb_try_interval", "lb_retry_match"])
+			assert.doesNotMatch(site, new RegExp(`^\\s*${retry}\\b`, "m"), retry);
+		const proxies = site.match(/^\s*reverse_proxy\b.*$/gm) ?? [];
+		assert.deepEqual(proxies, ["\t\treverse_proxy 127.0.0.1:4321 {"]);
+		// No reuse: a connection the application left with a body unread is never sent another.
+		assert.match(
+			site,
+			/reverse_proxy 127\.0\.0\.1:4321 \{\n[^{}]*transport http \{\n\s*keepalive off\n\s*\}\n\s*\}/,
+		);
+	});
 });
 
 describe("each answer's verdict", () => {
