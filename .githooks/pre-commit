@@ -38,7 +38,7 @@ if [[ ! -f .astro/types.d.ts ]]; then
   exit 1
 fi
 
-outputs=$(mktemp -d)
+outputs=
 names=()
 pids=()
 failed=0
@@ -51,13 +51,13 @@ start() {
   pids+=("$!")
 }
 
-# End the checks still running and wait for them. A check that has no group yet, between its start
-# and setsid's, is ended by its own number.
+# End the checks still running and wait for them. The shell's own list names each one from the
+# moment it starts. One that setsid has not given its group yet is ended by its own number.
 # shellcheck disable=SC2329 # run by the EXIT trap
 stop_checks() {
-  trap '' HUP INT TERM
+  trap '' HUP INT QUIT TERM
   local pid
-  for pid in "${pids[@]}"; do
+  for pid in $(jobs -p); do
     kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
   done
   wait
@@ -66,7 +66,9 @@ stop_checks() {
 trap stop_checks EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
+trap 'exit 131' QUIT
 trap 'exit 143' TERM
+outputs=$(mktemp -d)
 
 # The quick checks start first, and their failures print first (#193 retro, PO comment 6722771184).
 start node --test tests/node/comment-width.test.ts
@@ -76,7 +78,8 @@ start npm run --silent knip
 # building the type-checked program takes seconds, the whole tree minutes. CI lints the whole tree
 # on every pull request, since a type changed in one file can break another the commit leaves out
 # (#471). A staged file eslint.config.mjs ignores is passed over without a word. It reads the types
-# in .astro/, which typecheck writes again once tsc has ended, well after ESLint has read them.
+# in .astro/ as it starts. Typecheck writes them again (astro 7.4.14 dist/core/sync/index.js
+# writeInjectedTypes), but only after its tsc has ended; nothing else keeps the two apart.
 mapfile -t staged_code < <(git diff --cached --name-only --diff-filter=ACMR -- \
   '*.ts' '*.mjs' '*.js' '*.astro')
 if ((${#staged_code[@]} > 0)); then
@@ -108,7 +111,7 @@ fi
 start npm run --silent format:check
 start npm run --silent typecheck
 
-# The two scans take a third of a second each and print as they run, before the others' reports.
+# The two scans are quick, and print as they run, before the others' reports.
 # The rule file stays outside the repository (README "Private names"). The command says on its
 # standard error what it found, or that it read no private rules.
 if ! node scripts/leak-check.ts --staged >/dev/null; then
@@ -127,6 +130,5 @@ for i in "${!pids[@]}"; do
     report "${names[i]}" "$(<"$outputs/$i")"
     failed=1
   fi
-  unset "pids[i]"
 done
 exit "$failed"

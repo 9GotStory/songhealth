@@ -29,7 +29,7 @@ const SECRET_SCAN = "node scripts/secret-scan.ts --staged";
 const ESLINT = "eslint --no-warn-ignored -- page.ts";
 const SHELLCHECK = "npm run --silent lint:shell";
 const EXPORT_CHECK = "node scripts/migration.ts leak-check";
-/** The checks of every commit but the two scans, which take a third of a second each. */
+/** The checks of every commit but the two scans, which the hook runs one after the other. */
 const ALWAYS = [
 	"npm run --silent format:check",
 	COMMENT_WIDTH,
@@ -276,6 +276,7 @@ describe("the commit checks", () => {
 
 	for (const { name, signal, group, want } of [
 		{ name: "Ctrl-C in a terminal", signal: "SIGINT", group: true, want: 130 },
+		{ name: "Ctrl-\\ in a terminal", signal: "SIGQUIT", group: true, want: 131 },
 		{ name: "a signal to the hook alone", signal: "SIGTERM", group: false, want: 143 },
 		{ name: "a closed terminal", signal: "SIGHUP", group: true, want: 129 },
 	] as const)

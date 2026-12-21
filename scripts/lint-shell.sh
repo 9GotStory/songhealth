@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # ShellCheck for the repository's shell scripts, on a digest-pinned ShellCheck 0.11.0 image so that
 # CI (docker) and the workstation (podman) run the same version. The container gets no network and
-# a read-only view of the repository. The files are every tracked `*.sh` and commit hook, so a new
-# script is read from its first commit; a shell script of another name is added to the pattern. The
-# accepted Feature 002 evidence scripts stay out: they are the record of a run
+# a read-only view of the repository, and --init a first process that ends ShellCheck on SIGTERM,
+# which an interrupted commit sends (#636). The files are every tracked `*.sh` and commit hook, so
+# a new script is read from its first commit; a shell script of another name is added to the
+# pattern. The accepted Feature 002 evidence scripts stay out: they are the record of a run
 # (#476 comment 7756316917).
 #   npm run lint:shell
 set -euo pipefail
@@ -21,5 +22,5 @@ if found=$(grep -nE '^[^#]*\binstall\b.*/dev/stdin' "${files[@]}"); then
   printf 'copy a temporary file, as stand-in.sh install_stdin does:\n%s\n' "$found" >&2
   exit 1
 fi
-exec "$engine" run --rm --network none --security-opt label=disable -v "$PWD:/mnt:ro" -w /mnt \
+exec "$engine" run --rm --init --network none --security-opt label=disable -v "$PWD:/mnt:ro" -w /mnt \
   "$IMAGE" -x "${files[@]}"

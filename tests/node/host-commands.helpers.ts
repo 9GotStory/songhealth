@@ -249,9 +249,14 @@ export async function runProgram(
 	const ended = new Promise<[number | null, NodeJS.Signals | null]>((resolve) =>
 		child.on("close", (c, s) => resolve([c, s])),
 	);
-	await during?.(child.pid!);
-	const [code, signal] = await ended;
-	clearTimeout(limit);
+	let code: number | null;
+	let signal: NodeJS.Signals | null;
+	try {
+		await during?.(child.pid!);
+		[code, signal] = await ended;
+	} finally {
+		clearTimeout(limit);
+	}
 	const sandbox = (text: string) => text.replaceAll(box.top, "<sandbox>");
 	return { code: hung ? "hung" : (code ?? signal ?? "none"), out: sandbox(out), err: sandbox(err) };
 }
