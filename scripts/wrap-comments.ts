@@ -1,12 +1,13 @@
 // The width of code comments (#65 retro), and the rewrap that keeps a comment to it (#147 retro).
 //
 // Prettier wraps code at the 100 columns of prettier.config.mjs but leaves a comment as it is
-// written, so a long comment line passes the format check. In a file Prettier formats, a comment
-// line keeps to 100 columns too, counted as Prettier counts them: a tab as 2 columns, its default
-// tabWidth, and a nonspacing mark, such as a Thai vowel or tone mark written above or below its
-// consonant, as none. A line that is a single word, such as a long address, cannot wrap and is
-// left alone. tests/node/comment-width.test.ts checks every such file, and `npm run format` runs
-// this script after Prettier to rewrap what that check would report:
+// written, so a long comment line passes the format check. In a code file a comment line keeps to
+// 100 columns too, counted as Prettier counts them: a tab as 2 columns, its default tabWidth, and
+// a nonspacing mark, such as a Thai vowel or tone mark written above or below its consonant, as
+// none. A line that is a single word, such as a long address, cannot wrap and is left alone.
+// tests/node/comment-width.test.ts checks every code file, and `npm run format` runs this script
+// after Prettier to rewrap what that check would report in the files Prettier formats. A file
+// .prettierignore lists is checked too and rewrapped by hand (#628):
 //
 //   node scripts/wrap-comments.ts
 //
@@ -17,9 +18,9 @@
 // A line breaks only at a space outside a `code span`, so a Thai word stays whole. The words past
 // the width move to the start of the paragraph's next line, or onto a new line where the paragraph
 // ends: at a blank comment line, a list item, a JSDoc tag or code. A list item's next lines start
-// under its words, and a one-line `/** … */` or `/* … */` comment opens into a block. An indented
-// line that is not a list item's, such as a command line, stays as written for its author, and
-// the check still reports it.
+// under its words, and a one-line `/** … */` or `/* … */` comment opens into a block. The opening
+// line of a longer block wraps as its other lines do (#628). An indented line that is not a list
+// item's, such as a command line, stays as written for its author, and the check still reports it.
 //
 // The same check lists each doc comment that opens right where another comment block ends
 // (`stackedDocComments`, #463 retro), which no rewrap fixes: the block above documents nothing.
@@ -35,7 +36,7 @@ const ROOT = new URL("../", import.meta.url);
 /** The widest a comment line may be. */
 export const WIDTH = 100;
 
-/** The code Prettier formats here: TypeScript, JavaScript modules, Astro components and styles. */
+/** The code here: TypeScript, JavaScript modules, Astro components and styles. */
 const CODE = /\.(ts|mjs|astro|css)$/;
 
 /** A comment line: one that starts with `//`, or a line of a `/* … *\/` block. */
@@ -57,16 +58,25 @@ const IGNORE_PATH = [".gitignore", ".prettierignore"].map((name) =>
 	fileURLToPath(new URL(name, ROOT)),
 );
 
-/** The code files Prettier formats that git tracks or would track, from the repository root. */
+/** The files git tracks or would track whose name matches `pattern`, from the repository root. */
+function repositoryFiles(pattern: RegExp): string[] {
+	return execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+		cwd: ROOT,
+		encoding: "utf8",
+	})
+		.split("\0")
+		.filter((name) => pattern.test(name));
+}
+
+/** The code files, those Prettier leaves alone too. */
+export function codeFiles(): string[] {
+	return repositoryFiles(CODE);
+}
+
+/** The code files Prettier formats. */
 export async function formattedCode(): Promise<string[]> {
 	const files: string[] = [];
-	for (const file of execFileSync(
-		"git",
-		["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-		{ cwd: ROOT, encoding: "utf8" },
-	)
-		.split("\0")
-		.filter((name) => CODE.test(name))) {
+	for (const file of codeFiles()) {
 		const path = fileURLToPath(new URL(file, ROOT));
 		if (!(await prettier.getFileInfo(path, { ignorePath: IGNORE_PATH })).ignored) files.push(file);
 	}
@@ -78,14 +88,9 @@ export function widthOf(line: string): number {
 	return [...line.replaceAll("\t", "  ").replace(/\p{Mn}/gu, "")].length;
 }
 
-/** The files git tracks or would track whose comments start with `#`. */
+/** The files whose comments start with `#`. */
 export function hashCommented(): string[] {
-	return execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-		cwd: ROOT,
-		encoding: "utf8",
-	})
-		.split("\0")
-		.filter((name) => HASH_CODE.test(name));
+	return repositoryFiles(HASH_CODE);
 }
 
 /** Whether a comment line is wider than `width` and holds more than one word, so it can wrap. */
@@ -129,8 +134,31 @@ export async function stackedDocComments(files: string[]): Promise<string[]> {
 /** A line comment or a block comment's inner line: its lead (indent, marker, space), its words. */
 const LINE = /^(\s*(?:\/\/|\*(?!\/)) ?)(.*)$/;
 
+/** The opening line of a block comment that goes on below: its indent, its opening, its words. */
+const OPENING = /^(\s*)(\/\*\*? ?)(?!.*\*\/)(.*)$/;
+
 /** A list item's marker at the start of a comment's words: "- ", "* ", "+ ", "1. " or "1) ". */
 const LIST_ITEM = /^(?:[-*+]|\d+[.)]) /;
+
+/**
+ * Line `i` in its parts: the lead its words start after, the lead of the comment's lines below it,
+ * and its words. A block written without stars goes on at its next line's own indent.
+ */
+function partsOf(
+	lines: string[],
+	i: number,
+): { lead: string; below: string; text: string } | undefined {
+	const line = lines[i] ?? "";
+	const [, lead, words] = LINE.exec(line) ?? [];
+	if (lead !== undefined && words !== undefined) return { lead, below: lead, text: words };
+	const [, indent, opening, text] = OPENING.exec(line) ?? [];
+	if (indent === undefined || opening === undefined || text === undefined) return undefined;
+	const next = lines[i + 1] ?? "";
+	const below = /^\s*\*/.test(next)
+		? `${indent} * `
+		: (/^\s*(?=\S)/.exec(next)?.[0] ?? `${indent}   `);
+	return { lead: indent + opening, below, text };
+}
 
 /**
  * How line `i` wraps: the lead its words start after, and the continuation, the lead of the lines
@@ -138,14 +166,15 @@ const LIST_ITEM = /^(?:[-*+]|\d+[.)]) /;
  * as one of those lines; any other, such as a command line, is left as written.
  */
 function leadsOf(lines: string[], i: number): { lead: string; continuation: string } | undefined {
-	const [, lead, text] = LINE.exec(lines[i] ?? "") ?? [];
-	if (lead === undefined || text === undefined) return undefined;
+	const parts = partsOf(lines, i);
+	if (parts === undefined) return undefined;
+	const { lead, below, text } = parts;
 	const item = LIST_ITEM.exec(text)?.[0];
-	if (item !== undefined) return { lead, continuation: lead + " ".repeat(item.length) };
+	if (item !== undefined) return { lead, continuation: below + " ".repeat(item.length) };
 	const indent = /^ */.exec(text)?.[0] ?? "";
-	if (indent === "") return { lead, continuation: lead };
+	if (indent === "") return { lead, continuation: below };
 	for (let j = i - 1; j >= 0; j--) {
-		const [, aboveLead, above = ""] = LINE.exec(lines[j] ?? "") ?? [];
+		const { below: aboveLead, text: above = "" } = partsOf(lines, j) ?? {};
 		if (aboveLead !== lead || above === "") return undefined;
 		const aboveItem = LIST_ITEM.exec(above)?.[0];
 		if (aboveItem !== undefined) {
@@ -186,6 +215,21 @@ function wordsOf(text: string): string[] {
 /** A one-line block comment: its indent, its opening (`/*` or `/**`) and its words. */
 const ONE_LINE_BLOCK = /^(\s*)(\/\*\*?) (.*\S) \*\/$/;
 
+/**
+ * Takes from `words` those that fit in `width` columns, the first one always, joined into a line.
+ * The end of a block moves on with the word before it, unless that word is the line's only one.
+ */
+function fittingWords(words: string[], width: number): string {
+	const taken = words.splice(0, 1);
+	while (words[0] !== undefined && widthOf([...taken, words[0]].join(" ")) <= width) {
+		taken.push(...words.splice(0, 1));
+	}
+	if (words.length === 1 && words[0] === "*/" && taken.length > 1) {
+		words.unshift(...taken.splice(-1));
+	}
+	return taken.join(" ");
+}
+
 /** `source` with its comment lines wider than `width` rewrapped. */
 export function wrapComments(source: string, width = WIDTH): string {
 	const lines = source.split("\n");
@@ -200,12 +244,21 @@ export function wrapComments(source: string, width = WIDTH): string {
 		}
 		const leads = leadsOf(lines, i);
 		if (leads === undefined) continue;
-		const [first = "", ...rest] = wordsOf(line.slice(leads.lead.length));
-		let head = leads.lead + first;
-		while (rest.length > 0 && widthOf(`${head} ${rest[0]}`) <= width) head += ` ${rest.shift()}`;
+		const { lead, continuation } = leads;
+		const rest = wordsOf(line.slice(lead.length));
+		const head = lead + fittingWords(rest, width - widthOf(lead));
 		if (rest.length === 0) continue;
 		lines[i] = head;
-		const { continuation } = leads;
+		if (!COMMENT.test(continuation)) {
+			// The check reads no line of a block without stars but its first, so each line of the words
+			// moved off it is broken here.
+			const moved: string[] = [];
+			while (rest.length > 0) {
+				moved.push(continuation + fittingWords(rest, width - widthOf(continuation)));
+			}
+			lines.splice(i + 1, 0, ...moved);
+			continue;
+		}
 		const next = lines[i + 1];
 		if (continues(next, continuation)) {
 			lines[i + 1] = `${continuation}${rest.join(" ")} ${next.slice(continuation.length)}`;

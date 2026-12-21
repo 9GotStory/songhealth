@@ -1,12 +1,14 @@
 // The width of comments (#65 retro) and their rewrap (#147 retro). scripts/wrap-comments.ts states
-// the rule, counts the columns and rewraps; this suite checks that every comment of the code
-// Prettier formats keeps to the rule, and how the rewrap moves words. It also checks that no doc
-// comment opens right where another comment block ends (#463 retro).
+// the rule, counts the columns and rewraps; this suite checks that every comment of the code keeps
+// to the rule, in the files .prettierignore lists too (#628), and how the rewrap moves words. It
+// also checks that no doc comment of the code Prettier formats opens right where another comment
+// block ends (#463 retro).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+	codeFiles,
 	formattedCode,
 	givenCode,
 	hashCommented,
@@ -23,20 +25,36 @@ describe("comment width", () => {
 		assert.ok(!files.includes("tests/browser/foundation.spec.ts"));
 	});
 
+	it("reads every code file for its width, those .prettierignore lists too", async () => {
+		const files = codeFiles();
+		for (const file of await formattedCode()) assert.ok(files.includes(file), file);
+		// A 165-column line in the fixture reached review (#626 retro).
+		assert.ok(files.includes("tests/browser/fixtures/cms-public-reads.integration.mjs"));
+		assert.ok(files.includes("tests/browser/foundation.spec.ts"));
+		assert.ok(!files.includes("docs/design/DESIGN.md"));
+	});
+
 	it("counts a Thai mark above or below its consonant as no column, as Prettier does", () => {
 		assert.equal(widthOf("\t// ค้นหาบริการ"), 2 + 3 + 9);
 	});
 
-	it("keeps every comment line of the code Prettier formats within 100 columns", async () => {
-		const wide = await wideComments(await formattedCode());
+	it("keeps every comment line of the code within 100 columns", async () => {
+		const wide = await wideComments(codeFiles());
 		// The message names the one-command fix for just these files (#419 retro: a one-file
 		// `npx prettier --write` left the comments, and `npm run format -- <file>` ran the whole tree).
 		const files = [...new Set(wide.map((entry) => entry.slice(0, entry.lastIndexOf(":"))))];
-		assert.deepEqual(
-			wide,
-			[],
-			`npm run format:files -- ${files.join(" ")} rewraps these comment lines:\n${wide.join("\n")}`,
-		);
+		const formatted = await formattedCode();
+		const rewrapped = files.filter((file) => formatted.includes(file));
+		const byHand = files.filter((file) => !formatted.includes(file));
+		const remedies = [
+			...(rewrapped.length > 0
+				? [`npm run format:files -- ${rewrapped.join(" ")} rewraps their comment lines`]
+				: []),
+			...(byHand.length > 0
+				? [`rewrap by hand, since .prettierignore lists the file: ${byHand.join(" ")}`]
+				: []),
+		];
+		assert.deepEqual(wide, [], [...remedies, ...wide].join("\n"));
 	});
 
 	it("keeps every # comment line of the shell scripts, hooks, PowerShell, workflows and the site file within 100 columns", async () => {
@@ -96,6 +114,65 @@ describe("comment rewrap", () => {
 			wrapComments("/* one two three four five */\n", 16),
 			"/*\n * one two three\n * four five\n */\n",
 		);
+	});
+
+	it("moves the opening words of a multi-line block to its next line", () => {
+		assert.equal(
+			wrapComments("\t/** one two three four\n\t * five */\n", 16),
+			"\t/** one two\n\t * three four\n\t * five */\n",
+		);
+		assert.equal(
+			wrapComments("/* one two three four\n * five\n */\n", 16),
+			"/* one two three\n * four five\n */\n",
+		);
+	});
+
+	it("starts a new line for the opening words where no paragraph goes on", () => {
+		assert.equal(
+			wrapComments("/** one two three four\n */\n", 16),
+			"/** one two\n * three four\n */\n",
+		);
+		assert.equal(
+			wrapComments("/** one two three four\n *\n * five */\n", 16),
+			"/** one two\n * three four\n *\n * five */\n",
+		);
+	});
+
+	it("keeps an opening list item's next lines under its words", () => {
+		assert.equal(
+			wrapComments("/** - one two three four five\n * - six */\n", 16),
+			"/** - one two\n *   three four\n *   five\n * - six */\n",
+		);
+	});
+
+	it("gives the opening words of a block without stars lines of their own", () => {
+		assert.equal(
+			wrapComments("/* one two three four five six\n   seven */\n", 16),
+			"/* one two three\n   four five six\n   seven */\n",
+		);
+		assert.equal(
+			wrapComments("\t/* one two three four five\n\n\t   six */\n", 16),
+			"\t/* one two\n\t   three four\n\t   five\n\n\t   six */\n",
+		);
+	});
+
+	it("keeps a block's end on the line of its last word", () => {
+		assert.equal(
+			wrapComments("/** one two three\n * four */\n", 15),
+			"/** one two\n * three\n * four */\n",
+		);
+		// A word as wide as the line leaves the end no room beside it.
+		assert.equal(
+			wrapComments("/** one\n * abcdefghijklmnop */\n", 16),
+			"/** one\n * abcdefghijklmnop\n * */\n",
+		);
+	});
+
+	it("leaves an opening with an indented text, and a block that ends before code, as written", () => {
+		const command = "/**   node scripts/wrap-comments.ts\n * one */\n";
+		assert.equal(wrapComments(command, 16), command);
+		const before = "/* one two three */ const four = 4;\n";
+		assert.equal(wrapComments(before, 16), before);
 	});
 
 	it("breaks a line outside a code span, so the span stays whole", () => {
