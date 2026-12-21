@@ -11,6 +11,9 @@
 //   file so no rendition is made (R*; Product Owner, #458 comment 7209607314);
 // - the request body's limit (B1, B2), and the smaller one at an address open without sign-in
 //   (B3, B4; #607);
+// - on the host itself, that a large upload the application refuses, sent whole, answers the
+//   application's own refusal and never the proxy's notice, and so does the request right after one
+//   (B5 to B7; #630);
 // - that an address the proxy and Astro read differently is refused, which would pass both rules
 //   (E1 to E3; #607);
 // - that the homepage and the Admin's sign-in page answer (S1, S2), and the private-network
@@ -57,6 +60,10 @@ const BODY_REFUSAL_CODE = "REQUEST_BODY_TOO_LARGE";
 /** The mark the proxy's notice carries while the application is stopped (the `handle_errors 502`
  * block of deploy/caddy/songhealth.caddy). */
 export const NOTICE_MARK = '<meta name="songhealth-notice" content="nightly-recovery-set">';
+
+/** How each of the application's own refusals begins: EmDash's error shape
+ * (emdash 1.1.0 src/api/error.ts `apiError`). */
+const APP_ERROR_MARK = '"success":false,"error":{"code":"';
 
 const HOME_MARK = '<meta name="songhealth-foundation" content="public-runtime"';
 const OTHER_NAME = "stack-check.invalid";
@@ -123,6 +130,10 @@ export interface Check {
 	/** A POST's declared length. Its bytes are never sent: the proxy refuses a length over its limit
 	 * at once, and the application refuses an anonymous upload before it reads the body. */
 	contentLength?: number;
+	/** Bodies sent whole, as zeros: on each try one request of each length, in this order, each on a
+	 * connection of its own. They are tried over and over, since a site file with a fault of #609's
+	 * shows it in only part of the tries; `judgeTries` reads the answers. */
+	whole?: { tries: number; bodies: readonly number[] };
 	expect: Expect;
 }
 
@@ -250,6 +261,46 @@ export function parseOptions(argv: readonly string[]): Options | { error: string
  * 80 px (EmDash 1.1.0 `@emdash-cms/admin/dist/index.js` `getMediaThumbnailUrl`). */
 function imageQuery(href: string): string {
 	return `?${new URLSearchParams({ href, w: "80", f: "webp" }).toString()}`;
+}
+
+/** Whether the check runs on the host itself: its target is the machine's own loopback. */
+function onHost(options: Options): boolean {
+	const { address } = options.inside;
+	return address === "localhost" || address === "::1" || /^127(\.\d{1,3}){3}$/.test(address);
+}
+
+/**
+ * The bodies sent whole (#630), which fail on the two faults #609 found in a site file. With
+ * `keepalive off`, a large upload the application refuses before it has read it could answer the
+ * notice; on a connection kept for reuse, so could the request after such an upload. Every request
+ * here is an upload with no token, which the application refuses, so nothing is written.
+ *
+ * They are sent on the host alone (Product Owner, #630 comment 7905539232, with the counts): a
+ * network between the check and the proxy hides both faults, and a pass from there would show
+ * nothing.
+ */
+const WHOLE_BODIES: readonly Pick<Check, "id" | "what" | "whole">[] = [
+	{
+		id: "B5",
+		what: "an upload of 5 MiB, refused",
+		whole: { tries: 20, bodies: [5 * 1024 * 1024] },
+	},
+	{
+		id: "B6",
+		what: "an upload just under the limit, refused",
+		whole: { tries: 20, bodies: [BODY_LIMIT_BYTES - 1024] },
+	},
+	{
+		id: "B7",
+		what: "a small upload right after one of 1 MiB, both refused",
+		whole: { tries: 5, bodies: [1024 * 1024, 1024] },
+	},
+];
+
+/** The line that says a run left `WHOLE_BODIES` out because it is not on the host. */
+export function notSent(options: Options): string | undefined {
+	if (options.stopped || onHost(options)) return undefined;
+	return "not sent: B5 to B7, the bodies sent whole, which show #609's faults only on the host itself: run it there with --public 127.0.0.1 (production-foundation.md §10)";
 }
 
 export function plan(options: Options): Check[] {
@@ -458,6 +509,14 @@ export function plan(options: Options): Check[] {
 			...site,
 			expect: { kind: "bodyRefused" },
 		})),
+		...(onHost(options) ? WHOLE_BODIES : []).map((each): Check => ({
+			from: "inside",
+			method: "POST",
+			path: overLimit.path,
+			...site,
+			...each,
+			expect: { kind: "status", status: 403, mark: APP_ERROR_MARK },
+		})),
 		...misread.map(([path, what], index) =>
 			get(`E${index + 1}`, what, path, {
 				kind: "status",
@@ -542,4 +601,37 @@ export function judge(check: Check, answer: Answer): { pass: boolean; evidence: 
 			break;
 	}
 	return { pass, evidence: shown(answer) };
+}
+
+/** The proxy's notice, in an answer to a request that should have reached the application. */
+function isNotice(answer: Answer): boolean {
+	return answer.status === 503 && (answer.body ?? "").includes(NOTICE_MARK);
+}
+
+/**
+ * The verdict on a check whose bodies were sent `whole`, from each try's answers. It fails
+ * on one notice, on any other answer the check does not expect, and when fewer than half the tries
+ * were answered. A lost answer alone does not fail it: the proxy closes a connection whose body it
+ * will not read to its end, and under the site file as it should be 1 of 20 uploads just under the
+ * limit ended with no answer (Product Owner, #630 comment 7905539232).
+ */
+export function judgeTries(
+	check: Check,
+	tries: readonly (readonly Answer[])[],
+): { pass: boolean; evidence: string } {
+	const answers = tries.flat();
+	const lost = (answer: Answer) => answer.status === undefined;
+	const notices = tries.filter((each) => each.some(isNotice)).length;
+	const answered = tries.filter((each) => !each.some(lost)).length;
+	const counts = new Map<string, number>();
+	for (const answer of answers) {
+		const text = isNotice(answer) ? `${shown(answer)} (the notice)` : shown(answer);
+		counts.set(text, (counts.get(text) ?? 0) + 1);
+	}
+	return {
+		pass:
+			answers.every((answer) => lost(answer) || judge(check, answer).pass) &&
+			answered * 2 >= tries.length,
+		evidence: `${notices} of ${tries.length} tries answered the notice; ${[...counts].map(([text, count]) => `${text}: ${count}`).join(", ")}`,
+	};
 }

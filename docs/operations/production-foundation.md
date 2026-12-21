@@ -2818,6 +2818,20 @@ sudo install -m 0644 /root/songhealth.caddy.previous <sites directory>/songhealt
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy
 ```
 
+Then, with the application running, the Deployment account runs the deployed-stack check on the host
+itself, which alone sends bodies whole through the new file (B5 to B7 below; Product Owner, #630
+comment 7905539232):
+
+```bash
+cd ~/songhealth-deployment
+~/.local/bin/node scripts/stack-check.ts --public 127.0.0.1
+```
+
+Its last line reads `stack-check: all passed`. The checkout (§7.12 step 5) holds these cases from the
+first Release whose `deploymentConfigCommit` carries #630: a run without lines B5 to B7 did not send
+them. Run so on the rehearsal machine, with `--ca /usr/local/share/songhealth-test-ca.crt` added
+(#630); on the Production host it is untried.
+
 The next Release's update still names the file as changed, when it changed between the two Releases'
 commits: compare the installed copy with that Release's before installing it again.
 
@@ -2841,8 +2855,25 @@ node scripts/stack-check.ts --public <the site's public name> \
   [--other-site <another system's site on the same proxy>] [--stopped]
 ```
 
-It prints one PASS or FAIL line a check and no address, sends no request body, and exits 1 when
-any check fails. Its outside checks (P1–P6, P4 to P6 the first Administrator's setup routes,
+It prints one PASS or FAIL line a check and no address, and exits 1 when any check fails.
+
+Three of its cases send request bodies whole, and only where the address it is given is the machine's
+own loopback, as in the step above (#630). Each is an upload with no token, which the application
+refuses with its own 403 before it has read it, so nothing is written:
+
+- **B5:** 20 uploads of 5 MiB, and **B6:** 20 just under the 51 MiB limit. With `keepalive off` in the
+  site file some of them answered the notice.
+- **B7:** five times, an upload of 1 MiB and then one of 1 KiB. With the site file before #609 the
+  second answered the notice.
+
+One notice fails the case, and its line says how many tries answered it. A try whose connection ended
+with no answer is counted there too, and fails the case only when fewer than half the tries were
+answered. A run from any other machine sends no body and ends with a line that names the cases it
+left out: a network between the check and the proxy hides the faults, and with 10 ms of delay added
+on the rehearsal machine no try showed either (#630 comment 7905539232, with the counts). With
+`--stopped` they are not sent anywhere, since every address then answers the notice.
+
+The outside checks (P1–P6, P4 to P6 the first Administrator's setup routes,
 `windows-client-runbook.md` §6 step 4a) read the access before the cutover (spec #450): once
 the host lets every source reach the site, they no longer apply, and `--public` leaves them out.
 Each passes on one of two signs.
