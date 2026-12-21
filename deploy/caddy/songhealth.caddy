@@ -78,10 +78,12 @@ songhealth.moph.go.th {
 		# notice (#609 comment 7901072390). Node 26.13.0 drains after an answer only a body nobody has
 		# begun to read (its _http_server.js, `resOnFinish`), and Astro 7.4.14 gives Node's request to
 		# the page as its body (astro/dist/core/app/node.js `makeRequestBody`).
-		# `keepalive off` would not do: it also sends `Connection: close`, on which the application
-		# closes before Caddy has sent a large body, and refused uploads of 5 MiB and more answered
-		# the notice (#609 comment 7904285566). No retry is set, so Caddy never sends a POST again
-		# (its reverseproxy.go, `tryAgain`).
+		# `keepalive off` would not do: it also sends `Connection: close` (transport.go,
+		# `persistConn.roundTrip`), on which the application closes before Caddy has sent a large
+		# body, and a refused upload of 5 MiB or more could answer the notice (#609 comment
+		# 7904285566). A POST is never sent twice: no retry is set (Caddy's reverseproxy.go,
+		# `tryAgain`), and Go sends nothing again from a connection used for the first time
+		# (transport.go, `shouldRetryRequest`).
 		reverse_proxy 127.0.0.1:4321 {
 			header_up Host songhealth.moph.go.th
 			transport http {
