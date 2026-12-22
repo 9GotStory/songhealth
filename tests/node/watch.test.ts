@@ -58,6 +58,15 @@ import {
 	UNIT_PROPERTIES,
 	WATCH_AGENT,
 } from "../../scripts/watch/plan.ts";
+import {
+	NOTICE_503,
+	noticeAt,
+	OK_200,
+	PROXY_403,
+	retimed,
+	VISITOR_200,
+	WATCH_AGENT_IN_PROBE,
+} from "./watch.helpers.ts";
 
 const MINUTE = 60_000;
 const NOW = new Date("2026-11-30T05:00:00Z");
@@ -791,18 +800,7 @@ describe("the copy off the host (AC3; contract §3)", () => {
 	});
 });
 
-// Three lines of Songhealth's access log as Caddy 2.11.9 wrote them on the rehearsal machine
-// (#462 probe 5, 2026-11-27): the Homepage through the proxy (200, with the application's `Via`),
-// the proxy's own /_image refusal (403), and the night's notice while the application was stopped
-// (503, the proxy's own, `Retry-After: 300`). The request's address is the machine's loopback.
-const OK_200 =
-	'{"level":"info","ts":1795792604.1348276,"logger":"http.log.access.log1","msg":"handled request","request":{"remote_ip":"127.0.0.1","remote_port":"44780","client_ip":"127.0.0.1","proto":"HTTP/1.1","method":"GET","host":"songhealth.moph.go.th","uri":"/","headers":{"User-Agent":["songhealth-watch/462-probe"],"Connection":["keep-alive"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"","server_name":"songhealth.moph.go.th","ech":false}},"bytes_read":0,"user_id":"","duration":0.06083393,"size":117843,"status":200,"resp_headers":{"Via":["1.1 Caddy"],"Alt-Svc":["h3=\\":443\\"; ma=2592000"],"Content-Type":["text/html"],"Permissions-Policy":["camera=(), microphone=(), geolocation=(), payment=()"],"Referrer-Policy":["strict-origin-when-cross-origin"],"Server-Timing":["rt;dur=0;desc=\\"Runtime init\\", render;dur=38;desc=\\"Page render\\", mw;dur=38;desc=\\"Total middleware\\", db.total;dur=213;desc=\\"DB total\\", db.count;dur=34;desc=\\"Query count\\", db.first;dur=1;desc=\\"First query at\\", db.last;dur=37;desc=\\"Last query at\\", cache.hit;dur=3;desc=\\"Cache hits\\", cache.miss;dur=22;desc=\\"Cache misses\\""],"Date":["Fri, 27 Nov 2026 15:16:44 GMT"],"X-Content-Type-Options":["nosniff"],"X-Frame-Options":["SAMEORIGIN"]}}';
-const PROXY_403 =
-	'{"level":"info","ts":1795792604.1978827,"logger":"http.log.access.log1","msg":"handled request","request":{"remote_ip":"127.0.0.1","remote_port":"44788","client_ip":"127.0.0.1","proto":"HTTP/1.1","method":"GET","host":"songhealth.moph.go.th","uri":"/_image?href=https://example.invalid/x.png&w=10","headers":{"User-Agent":["songhealth-watch/462-probe"],"Connection":["keep-alive"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"","server_name":"songhealth.moph.go.th","ech":false}},"bytes_read":0,"user_id":"","duration":0.000072475,"size":51,"status":403,"resp_headers":{"Server":["Caddy"],"Alt-Svc":["h3=\\":443\\"; ma=2592000"],"Content-Type":["text/plain; charset=utf-8"]}}';
-const NOTICE_503 =
-	'{"level":"error","ts":1795792604.716408,"logger":"http.log.access.log1","msg":"handled request","request":{"remote_ip":"127.0.0.1","remote_port":"44800","client_ip":"127.0.0.1","proto":"HTTP/1.1","method":"GET","host":"songhealth.moph.go.th","uri":"/","headers":{"User-Agent":["songhealth-watch/462-probe"],"Connection":["keep-alive"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"","server_name":"songhealth.moph.go.th","ech":false}},"bytes_read":0,"user_id":"","duration":0.000529563,"size":1125,"status":503,"resp_headers":{"Server":["Caddy"],"Alt-Svc":["h3=\\":443\\"; ma=2592000"],"Content-Type":["text/html; charset=utf-8"],"Retry-After":["300"],"Cache-Control":["no-store"]}}';
 /** An application's 5xx: the 200 line with its status changed; no run has shown one (untried). */
-const WATCH_AGENT_IN_PROBE = "songhealth-watch/462-probe";
 const APP_500 = OK_200.replace('"status":200', '"status":500').replace(
 	'"level":"info"',
 	'"level":"error"',
@@ -811,22 +809,7 @@ const APP_503 = OK_200.replace('"status":200', '"status":503').replace(
 	'"level":"info"',
 	'"level":"error"',
 );
-const VISITOR_200 = OK_200.replace(WATCH_AGENT_IN_PROBE, "Mozilla/5.0");
 
-/**
- * A kept line with its `ts` and `duration` given as JSON text, or taken out: no run has shown a
- * line of Caddy's without them, or with them in another form (untried).
- */
-const retimed = (line: string, ts: string | undefined, duration: string | undefined): string => {
-	const changed = line
-		.replace(/"ts":[\d.]+,/, ts === undefined ? "" : `"ts":${ts},`)
-		.replace(/"duration":[\d.]+,/, duration === undefined ? "" : `"duration":${duration},`);
-	assert.notEqual(changed, line);
-	return changed;
-};
-/** A visitor's notice answered at `answered`, in Unix seconds, `duration` seconds after it came. */
-const noticeAt = (answered: number, duration = 0.0005): string =>
-	retimed(NOTICE_503.replace(WATCH_AGENT_IN_PROBE, "Mozilla/5.0"), `${answered}`, `${duration}`);
 /** The sub-state a scratch unit showed in each state (systemd 262.2, #631 comment 7937557363). */
 const SUB_STATES: Record<string, string> = {
 	active: "running",
