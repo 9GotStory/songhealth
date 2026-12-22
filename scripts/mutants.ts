@@ -14,6 +14,11 @@
 // a copy: "caught" with the first case that failed, or "PASSES" for a mutant no case notices. The
 // whole output of each run goes to <out-dir>/mutant-<name>.txt. It exits 1 when a mutant passes or
 // the unchanged copy fails, and 2 when it cannot start.
+//
+// A host command's own file is a module here too (#644 retro): its command test holds the path as
+// the text an import would, such as `new URL("../../scripts/watch.ts", import.meta.url)`, so each
+// copy is the command the test starts. A mutant that changes two places takes the whole text
+// between them as its first text.
 
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

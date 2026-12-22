@@ -212,7 +212,11 @@ Read "Every test", then the heading that fits the ticket's tests.
 - A case fails without the clause it is for. `node scripts/mutants.ts <module> <test> <list.json>
   <out-dir>` shows it for a module's clauses: it runs the test against a copy of the module for each
   clause changed, and prints the mutants no case notices (#631 retro: six tickets had each copied a
-  script for this).
+  script for this). A line holds more clauses than its removal shows: its place after the step it
+  must follow, each argument against its neighbouring value, and each member of a list or object
+  it builds. A mutant of each kind stands beside the one that removes the line (#644 retro: the
+  ticket's nine mutants were all caught, and six of the reviewer's passed: a line moved, an
+  argument shifted, a member dropped).
 - A case for a refusal reads the refusal's own message, such as the file and line it names, beside
   its exit status: a command that crashes, or is not there yet, exits 1 too (#527 retro: "stops where
   Gitleaks alone passes" passed in the red run, before the command existed).
