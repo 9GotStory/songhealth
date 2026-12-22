@@ -13,9 +13,10 @@
 // (production-host-contract.md §4). Each message goes out through the host's
 // alert command, named in ~/.config/songhealth/host.env: one when a check starts failing or fails
 // in a new way, one when it passes again, nothing while it stays as it was; a message the command
-// refuses is tried again at the next check. The weekly report goes out on Monday at 08:00
-// Asia/Bangkok, or at the first check after. Without a host.env it can read or an alert command it
-// can report to no one: this journal is the only report.
+// refuses is tried again at the next check, unless the failure it announced has passed by then. The
+// weekly report goes out on Monday at 08:00 Asia/Bangkok, or at the first check after. Without a
+// host.env it can read or an alert command it can report to no one: this journal is the only
+// report.
 //
 // It reads, as the account and without sudo: `systemctl --user show`, its own user journal
 // (`journalctl --user`), `podman container inspect`, the night's result, the backup's status file,
@@ -434,6 +435,7 @@ async function main(argv: readonly string[]): Promise<number> {
 	const appDown = applicationDown({ unit: app, health: appHealth, nightRunning: night });
 	findings.push(siteFinding({ answer, appDown }));
 	let access: AccessCounts | undefined;
+	let appOnceRead: UnitFacts | undefined;
 	let position = state.accessLog;
 	if (logPath === undefined || before === undefined) {
 		findings.push(
@@ -451,8 +453,10 @@ async function main(argv: readonly string[]): Promise<number> {
 			findings.push(accessLogFinding({ path: logPath, read, siteAnswered: !("error" in answer) }));
 		} else {
 			// The units are read again now that the lines are: a stop begun since the check's first
-			// reading has left active by this one, and its notices are not taken for a fault (#631).
-			access = countAccess(read.lines, WATCH_AGENT, units()[APP_SERVICE]);
+			// reading has left active by this one (`deactivating`, systemd 262.2, #631 comment
+			// 7937557363), and its notices are not taken for a fault.
+			appOnceRead = units()[APP_SERVICE];
+			access = countAccess(read.lines, WATCH_AGENT, appOnceRead, new Date());
 			position = read.position;
 			if (access.unreadable > 0)
 				say(`${access.unreadable} lines of the access log are not Caddy's JSON`);
@@ -461,7 +465,7 @@ async function main(argv: readonly string[]): Promise<number> {
 			);
 		}
 	}
-	findings.push(http5xxFinding(access), runningNoticeFinding(access));
+	findings.push(http5xxFinding(access), runningNoticeFinding(access, appOnceRead));
 
 	const journal = appJournal(state.journal.cursor);
 	let appErrors = 0;

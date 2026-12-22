@@ -205,9 +205,13 @@ Each item gives:
   How long it is kept is the host's setting, with the same question of a legal minimum as the
   application's journal (ADR 0005).
 - **Status:** the file itself: Songhealth's watch counts the HTTP 5xx answers in it since its last
-  check, and finds the line of its own request there (#462).
-- **On failure:** a log that is missing, unreadable or no longer growing while the site serves is
-  reported by Songhealth's watch as a failure of the watch itself (§4).
+  check, and finds the line of its own request there (#462). It also reads each line's `ts` and
+  `duration`, numbers of seconds in Caddy's own log format, to tell a notice of the proxy's that was
+  answered while the application ran (#631).
+- **On failure:** a log that is missing, unreadable or no longer growing while the site serves, or
+  whose line of the watch's own request carries no `ts` or `duration` the watch can read, is
+  reported by Songhealth's watch as a failure of the watch itself (§4; Product Owner, #631 comment
+  7937714525, decision 6).
 - **Recovery:** the Operator restores the log's path or permissions; the watch reads it again at its
   next check.
 - **Owner:** the host owns the log's writing, rotation and retention. Songhealth owns reading it.

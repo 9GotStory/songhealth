@@ -827,20 +827,31 @@ const retimed = (line: string, ts: string | undefined, duration: string | undefi
 /** A visitor's notice answered at `answered`, in Unix seconds, `duration` seconds after it came. */
 const noticeAt = (answered: number, duration = 0.0005): string =>
 	retimed(NOTICE_503.replace(WATCH_AGENT_IN_PROBE, "Mozilla/5.0"), `${answered}`, `${duration}`);
+/** The sub-state a scratch unit showed in each state (systemd 262.2, #631 comment 7937557363). */
+const SUB_STATES: Record<string, string> = {
+	active: "running",
+	deactivating: "stop",
+	inactive: "dead",
+	activating: "start-pre",
+	failed: "failed",
+};
 /**
  * The application's unit with the times systemd keeps of when it last became active and last left
- * active, in Unix seconds.
+ * active, in Unix seconds. The same run showed a stopping unit with the time it left active set,
+ * and a stopped or starting one with its last run's times.
  */
 const appUnit = (activeState: string, enteredAt?: number, exitedAt?: number): UnitFacts => ({
 	activeState,
-	subState: activeState === "active" ? "running" : "dead",
-	result: "success",
+	subState: SUB_STATES[activeState] ?? assert.fail(activeState),
+	result: activeState === "failed" ? "signal" : "success",
 	...(enteredAt === undefined ? {} : { activeEnterAt: new Date(enteredAt * 1000) }),
 	...(exitedAt === undefined ? {} : { activeExitAt: new Date(exitedAt * 1000) }),
 });
 /** When the application became active, and its unit while it still runs, after an earlier run. */
 const UP = 1797818176;
 const RUNNING = appUnit("active", UP, UP - 56);
+/** When the watch had read the lines: later than every time a line carries here, but where said. */
+const READ = new Date((UP + 2 * 86400) * 1000);
 
 describe("Songhealth's access log (AC4; contract §5)", () => {
 	it("starts at the log's end at its first check, then where the last check stopped", () => {
@@ -870,6 +881,7 @@ describe("Songhealth's access log (AC4; contract §5)", () => {
 			[OK_200, PROXY_403, NOTICE_503, APP_500, APP_503, VISITOR_200],
 			WATCH_AGENT_IN_PROBE,
 			undefined,
+			READ,
 		);
 		assert.deepEqual(counts, {
 			requests: 6,
@@ -890,8 +902,11 @@ describe("Songhealth's access log (AC4; contract §5)", () => {
 			state: "ok",
 			text: "2 answers 5xx in 6 requests since the last check (the proxy's notice not counted: 1)",
 		};
-		assert.deepEqual(http5xxFinding(countAccess(lines, WATCH_AGENT_IN_PROBE, undefined)), before);
-		const running = countAccess(lines, WATCH_AGENT_IN_PROBE, appUnit("active", 1795790000));
+		assert.deepEqual(
+			http5xxFinding(countAccess(lines, WATCH_AGENT_IN_PROBE, undefined, READ)),
+			before,
+		);
+		const running = countAccess(lines, WATCH_AGENT_IN_PROBE, appUnit("active", 1795790000), READ);
 		assert.deepEqual(http5xxFinding(running), before);
 		assert.equal(running.noticesWhileRunning, 1);
 	});
@@ -904,7 +919,7 @@ describe("Songhealth's access log (AC4; contract §5)", () => {
 	});
 
 	it("counts a line that is not one of Caddy's JSON lines as unreadable", () => {
-		assert.equal(countAccess(["not json", "{}"], WATCH_AGENT, undefined).unreadable, 2);
+		assert.equal(countAccess(["not json", "{}"], WATCH_AGENT, undefined, READ).unreadable, 2);
 	});
 
 	it("passes a log that holds the watch's own request", () => {
@@ -952,10 +967,10 @@ describe("Songhealth's access log (AC4; contract §5)", () => {
 	});
 });
 
-describe("the proxy's notice while the application runs (#631; PO, #631 comment 7936470939)", () => {
+describe("the proxy's notice while the application runs (#631; PO, #631 comments 7936470939 and 7937714525)", () => {
 	/** How many of the lines' notices were answered while the application ran, and how many not. */
 	const kinds = (lines: readonly string[], unit: UnitFacts | undefined): [number, number] => {
-		const counts = countAccess(lines, WATCH_AGENT, unit);
+		const counts = countAccess(lines, WATCH_AGENT, unit, READ);
 		return [counts.noticesWhileRunning, counts.notices - counts.noticesWhileRunning];
 	};
 	// The night's run: 03:00 Asia/Bangkok is 20:00 UTC; the application ready again 75 seconds on.
@@ -964,20 +979,23 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 	const AFTER_THE_NIGHT = appUnit("active", READY, STOP);
 
 	it("fails at one notice whose whole request lies inside the unit's active time, the unit still active at the check, and passes none (decision 1)", () => {
-		const one = countAccess([VISITOR_200, noticeAt(UP + 100.5)], WATCH_AGENT, RUNNING);
+		const one = countAccess([VISITOR_200, noticeAt(UP + 100.5)], WATCH_AGENT, RUNNING, READ);
 		assert.equal(one.notices, 1);
 		assert.equal(one.noticesWhileRunning, 1);
-		assert.deepEqual(runningNoticeFinding(one), {
+		assert.deepEqual(runningNoticeFinding(one, RUNNING), {
 			check: "notice-while-running",
 			state: "failing",
 			code: "answered",
 			text: "1 notice answered while the application ran, in 2 requests since the last check (other notices: 0)",
 		});
-		assert.deepEqual(runningNoticeFinding(countAccess([VISITOR_200], WATCH_AGENT, RUNNING)), {
-			check: "notice-while-running",
-			state: "ok",
-			text: "0 notices answered while the application ran, in 1 requests since the last check (other notices: 0)",
-		});
+		assert.deepEqual(
+			runningNoticeFinding(countAccess([VISITOR_200], WATCH_AGENT, RUNNING, READ), RUNNING),
+			{
+				check: "notice-while-running",
+				state: "ok",
+				text: "0 notices answered while the application ran, in 1 requests since the last check (other notices: 0)",
+			},
+		);
 	});
 
 	it("fails the round #609 measured, 7 notices in 20 requests with the application up, which HTTP 5xx answers passes", () => {
@@ -985,9 +1003,9 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 			...Array.from({ length: 13 }, () => VISITOR_200),
 			...Array.from({ length: 7 }, (_, index) => noticeAt(UP + 200 + index)),
 		];
-		const counts = countAccess(lines, WATCH_AGENT, RUNNING);
+		const counts = countAccess(lines, WATCH_AGENT, RUNNING, READ);
 		assert.equal(http5xxFinding(counts).state, "ok");
-		const finding = runningNoticeFinding(counts);
+		const finding = runningNoticeFinding(counts, RUNNING);
 		assert.equal(finding.state, "failing");
 		assert.equal(
 			finding.text,
@@ -998,7 +1016,10 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 	it("sends nothing for the night's run: the unit left active at 03:00 and is active again before the 03:03 check", () => {
 		const lines = [noticeAt(STOP + 1), noticeAt(STOP + 40), noticeAt(READY + 0.5)];
 		assert.deepEqual(kinds(lines, AFTER_THE_NIGHT), [0, 3]);
-		const finding = runningNoticeFinding(countAccess(lines, WATCH_AGENT, AFTER_THE_NIGHT));
+		const finding = runningNoticeFinding(
+			countAccess(lines, WATCH_AGENT, AFTER_THE_NIGHT, READ),
+			AFTER_THE_NIGHT,
+		);
 		assert.equal(finding.state, "ok");
 		assert.equal(
 			finding.text,
@@ -1013,7 +1034,10 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 		assert.deepEqual(kinds(beforeTheStop, appUnit("active", STOP - 3600, STOP - 7200)), [1, 0]);
 		assert.deepEqual(kinds(beforeTheStop, AFTER_THE_NIGHT), [0, 1]);
 		assert.equal(
-			runningNoticeFinding(countAccess(beforeTheStop, WATCH_AGENT, AFTER_THE_NIGHT)).state,
+			runningNoticeFinding(
+				countAccess(beforeTheStop, WATCH_AGENT, AFTER_THE_NIGHT, READ),
+				AFTER_THE_NIGHT,
+			).state,
 			"ok",
 		);
 	});
@@ -1024,7 +1048,8 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 			assert.deepEqual(kinds([noticeAt(UP + 605)], down), [0, 1], state);
 			assert.deepEqual(kinds([noticeAt(UP + 300)], down), [1, 0], state);
 			assert.equal(
-				runningNoticeFinding(countAccess([noticeAt(UP + 300)], WATCH_AGENT, down)).state,
+				runningNoticeFinding(countAccess([noticeAt(UP + 300)], WATCH_AGENT, down, READ), down)
+					.state,
 				"failing",
 				state,
 			);
@@ -1065,9 +1090,22 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 			[at, '"529.563µs"', "a duration in words"],
 			[at, undefined, "no duration"],
 			[at, "-1", "a duration below zero"],
+			[`${(UP + 100.5) * 1000}`, "0.5", "a time in milliseconds"],
 		] as const) {
 			assert.deepEqual(kinds([retimed(visitors, ts, duration)], RUNNING), [0, 1], what);
 		}
+	});
+
+	it("cannot read a time later than its own reading of the lines, which a request already answered does not have (decision 5)", () => {
+		const read = UP + 500;
+		const counted = (line: string) =>
+			countAccess([line], WATCH_AGENT, RUNNING, new Date(read * 1000));
+		// Answered at the reading itself: read, and inside the active time.
+		assert.equal(counted(noticeAt(read)).noticesWhileRunning, 1);
+		// A millisecond later: a notice still, of the second kind.
+		const later = counted(noticeAt(read + 0.001));
+		assert.equal(later.notices, 1);
+		assert.equal(later.noticesWhileRunning, 0);
 	});
 
 	it("takes every notice as the second kind when systemd does not report the unit, or gives no time it became active or left", () => {
@@ -1085,7 +1123,7 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 
 	it("fails a log whose line of the watch's own request carries no time or duration the watch can read, by a code of its own", () => {
 		const path = "/var/log/caddy/songhealth/access.log";
-		const timed = countAccess([OK_200], WATCH_AGENT_IN_PROBE, RUNNING);
+		const timed = countAccess([OK_200], WATCH_AGENT_IN_PROBE, RUNNING, READ);
 		assert.equal(timed.watch, 1);
 		assert.equal(timed.watchUntimed, 0);
 		assert.equal(accessLogFinding({ path, read: timed, siteAnswered: true }).state, "ok");
@@ -1094,19 +1132,69 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 			[OK_200, retimed(VISITOR_200, undefined, "0.06")],
 			WATCH_AGENT_IN_PROBE,
 			RUNNING,
+			READ,
 		);
 		assert.equal(visitors.watchUntimed, 0);
 		assert.equal(accessLogFinding({ path, read: visitors, siteAnswered: true }).state, "ok");
 		for (const [ts, duration, what] of [
 			['"2026/12/22 04:00:00.000"', "0.06", "a time in words"],
 			["1795792604.1", undefined, "no duration"],
+			["-1e999", "0.06", "a time below a number"],
+			["1795792604.1", "1e999", "a duration beyond a number"],
+			["1795792604100", "60", "a time later than the reading, as milliseconds give"],
 		] as const) {
-			const counts = countAccess([retimed(OK_200, ts, duration)], WATCH_AGENT_IN_PROBE, RUNNING);
+			const counts = countAccess(
+				[retimed(OK_200, ts, duration)],
+				WATCH_AGENT_IN_PROBE,
+				RUNNING,
+				READ,
+			);
 			assert.equal(counts.watch, 1, what);
 			assert.equal(counts.watchUntimed, 1, what);
 			const finding = accessLogFinding({ path, read: counts, siteAnswered: true });
 			assert.equal(finding.state, "failing", what);
 			assert.equal(finding.code, "no time", what);
+		}
+	});
+
+	it("is not judged while the watch cannot see, and what it said stands: systemd does not report the unit once the lines are read, or the watch's own line carries no time (decision 4)", () => {
+		const check = "notice-while-running";
+		const lines = [noticeAt(UP + 300), noticeAt(UP + 301)];
+		const seen = runningNoticeFinding(countAccess(lines, WATCH_AGENT, RUNNING, READ), RUNNING);
+		assert.equal(seen.state, "failing");
+		const unreported = countAccess(lines, WATCH_AGENT, undefined, READ);
+		assert.equal(unreported.notices, 2);
+		const noUnit = runningNoticeFinding(unreported, undefined);
+		assert.deepEqual(noUnit, {
+			check,
+			state: "skipped",
+			text: "systemd does not report the application's unit",
+		});
+		const untimed = countAccess(
+			[...lines, retimed(OK_200, undefined, "0.06")],
+			WATCH_AGENT_IN_PROBE,
+			RUNNING,
+			READ,
+		);
+		assert.equal(untimed.watchUntimed, 1);
+		assert.equal(untimed.noticesWhileRunning, 2);
+		const noTime = runningNoticeFinding(untimed, RUNNING);
+		assert.deepEqual(noTime, {
+			check,
+			state: "skipped",
+			text: "the line of the watch's own request carries no time the watch can read",
+		});
+		// A unit systemd reports with no time is seen: it has not run, and its notices are no fault.
+		const stopped = appUnit("inactive");
+		assert.equal(
+			runningNoticeFinding(countAccess(lines, WATCH_AGENT, stopped, READ), stopped).state,
+			"ok",
+		);
+		const announced = changes({}, [seen], NOW).next;
+		for (const blind of [noUnit, noTime]) {
+			const after = changes(announced, [blind], NOW);
+			assert.equal(alertMessage(after, NOW), undefined, blind.text);
+			assert.deepEqual(after.next, announced, blind.text);
 		}
 	});
 
@@ -1117,7 +1205,9 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 					Array.from({ length: notices }, (_, index) => noticeAt(UP + 100 + index)),
 					WATCH_AGENT,
 					RUNNING,
+					READ,
 				),
+				RUNNING,
 			);
 		const first = changes({}, [found(1)], NOW);
 		assert.equal(
@@ -1128,8 +1218,12 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comment 
 		const second = changes(first.next, [found(3)], NOW);
 		assert.equal(alertMessage(second, NOW), undefined);
 		assert.deepEqual(second.next, first.next);
-		const unread = runningNoticeFinding(undefined);
-		assert.equal(unread.state, "skipped");
+		const unread = runningNoticeFinding(undefined, RUNNING);
+		assert.deepEqual(unread, {
+			check: "notice-while-running",
+			state: "skipped",
+			text: "the access log was not read",
+		});
 		const third = changes(second.next, [unread], NOW);
 		assert.equal(alertMessage(third, NOW), undefined);
 		assert.deepEqual(third.next, first.next);
@@ -1624,6 +1718,15 @@ describe("the weekly health report (AC6; PO, #462 comment 7221708960, item 3)", 
 			assert.ok(body.includes(words), words);
 		}
 		assert.ok(!body.includes("2026-11-22T200000Z"), "a set from before the week");
+		const oneOther = weeklyReport({
+			week: { ...state.week, notices: 3, noticesWhileRunning: 2 },
+			findings,
+			sets: [],
+			now: at("2026-11-30T01:00:00Z"),
+		});
+		assert.ok(
+			oneOther.body.includes("2 answered while the application ran, and 1 other, answered"),
+		);
 	});
 
 	it("says that the folder of finished sets cannot be read, in place of a count (PO, #580 comment 7761686553, decision 3)", () => {
@@ -1647,6 +1750,7 @@ describe("the weekly health report (AC6; PO, #462 comment 7221708960, item 3)", 
 			[OK_200, PROXY_403, NOTICE_503],
 			WATCH_AGENT_IN_PROBE,
 			appUnit("active", 1795790000),
+			READ,
 		);
 		assert.equal(counts.noticesWhileRunning, 1);
 		const state = newState(at("2026-11-23T01:00:00Z"));
@@ -1659,7 +1763,7 @@ describe("the weekly health report (AC6; PO, #462 comment 7221708960, item 3)", 
 			week: state.week,
 			findings: [
 				http5xxFinding(counts),
-				runningNoticeFinding(counts),
+				runningNoticeFinding(counts, appUnit("active", 1795790000)),
 				accessLogFinding({
 					path: "/var/log/caddy/songhealth/access.log",
 					read: { watch: 1, watchUntimed: 1 },
