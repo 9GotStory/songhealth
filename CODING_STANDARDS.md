@@ -379,6 +379,12 @@ Read "Every test", then the heading that fits the ticket's tests.
   `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
   the script's `--output-fields` did not ask for, so the tests passed and drill D2/D9 on the
   rehearsal machine counted none of the application's errors.
+- A command that starts other processes ends them on each way it can be stopped: Ctrl-C (INT),
+  Ctrl-\ (QUIT), a closed terminal (HUP) and TERM, a signal that comes while a process is starting
+  included, and its tests send each one. A container it waits on runs with `--init`: a first
+  process that sets no handler of its own ignores TERM. #636 retro: the review found Ctrl-\ left
+  every check running, a signal at a check's start left it running 12 s, and ShellCheck went on
+  11–25 s after TERM.
 
 ## Exposure
 
