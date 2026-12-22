@@ -783,8 +783,8 @@ export function http5xxFinding(counts: AccessCounts | undefined): Finding {
 }
 
 /**
- * What the new check judges: the counts of the lines read, the application's unit as `countAccess`
- * took it for them, and the finding of "Songhealth's access log" at the same check.
+ * What `runningNoticeFinding` judges: the counts of the lines read, the application's unit as
+ * `countAccess` took it for them, and the finding of "Songhealth's access log" at the same check.
  */
 export interface NoticesRead {
 	counts: AccessCounts;
@@ -800,8 +800,9 @@ export interface NoticesRead {
  * comment 7936470939, decision 3). It fails at the notices it counted, whatever else the watch
  * could not see (#631 comment 7938509183, decision 7). It is not judged in place of a pass that
  * would say "ok again" of what nobody saw: the access log was not read, systemd did not report the
- * application's unit, or "Songhealth's access log" fails at the same check, its own line missing or
- * without a time (#631 comment 7937714525, decision 4, and 7938509183, decision 8).
+ * application's unit, or "Songhealth's access log" fails at the same check, the line of the
+ * watch's own request missing or without a time or duration the watch can read (#631 comment
+ * 7937714525, decision 4, and 7938509183, decision 8).
  */
 export function runningNoticeFinding(read: NoticesRead | undefined): Finding {
 	const check = "notice-while-running";

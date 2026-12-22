@@ -854,16 +854,17 @@ const RUNNING = appUnit("active", UP, UP - 56);
 const READ = new Date((UP + 2 * 86400) * 1000);
 const LOG_PATH = "/var/log/caddy/songhealth/access.log";
 /**
- * The new check's finding of counts taken against `unit`, beside the finding of "Songhealth's
- * access log" at the same check: passing, unless one is given.
+ * `runningNoticeFinding` of counts taken against `unit`, beside the finding of "Songhealth's
+ * access log" at the same check. Unless one is given, it is that check's finding of the same
+ * counts, the site having answered the watch when a line of its request is among them.
  */
 const noticeFinding = (
 	counts: ReturnType<typeof countAccess>,
 	unit: UnitFacts | undefined,
 	log: Finding = accessLogFinding({
 		path: LOG_PATH,
-		read: { watch: 1, watchUntimed: 0 },
-		siteAnswered: true,
+		read: counts,
+		siteAnswered: counts.watch > 0,
 	}),
 ): Finding => runningNoticeFinding({ counts, appUnit: unit, log });
 
@@ -1225,9 +1226,10 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comments
 
 	it("fails at the notices it counted, whichever way Songhealth's access log fails (decision 7)", () => {
 		const lines = [noticeAt(UP + 300), noticeAt(UP + 301)];
+		// A log that holds no line of the watch's own request failed this check before decision 7 too.
 		for (const [read, code, requests] of [
-			[[...lines, retimed(OK_200, undefined, "0.06")], "no time", 3],
 			[lines, "not growing", 2],
+			[[...lines, retimed(OK_200, undefined, "0.06")], "no time", 3],
 		] as const) {
 			const counts = countAccess(read, WATCH_AGENT_IN_PROBE, RUNNING, READ);
 			const log = accessLogFinding({ path: LOG_PATH, read: counts, siteAnswered: true });
