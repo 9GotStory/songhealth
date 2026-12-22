@@ -11,6 +11,10 @@
 // runs" is handed. The site is not answered in any case: the request ends as one to a port nobody
 // listens on, so every check finds "the site through the proxy" failing, and "Songhealth's access
 // log" expects no line of the watch's own request. A case with the site answered is not here.
+//
+// The command reads its own clock, so the cases give times around the moment they run. One window
+// fails them: a case whose first check ends before Monday 01:00 UTC and whose next begins after it
+// meets the weekly report, which goes out then and starts the week's counts again.
 
 import assert from "node:assert/strict";
 import { appendFileSync, rmSync } from "node:fs";
@@ -24,10 +28,10 @@ import {
 	Sandbox,
 	type Wanted,
 	expectAsWanted,
-	hook,
 	misses,
 	runCommand,
 	tool,
+	wrap,
 } from "./host-commands.helpers.ts";
 import { OK_200, VISITOR_200, WATCH_AGENT_IN_PROBE, noticeAt, retimed } from "./watch.helpers.ts";
 
@@ -36,6 +40,11 @@ const LOG = "log/access.log";
 
 /** The test's own clock, in Unix seconds, as an access line's `ts` gives a time. */
 const seconds = (): number => Date.now() / 1000;
+/**
+ * Seconds ahead of the test's clock that no check's own clock reaches: a check that has not ended
+ * 45 s after it began is ended as hung (`runProgram`).
+ */
+const AHEAD = 60;
 
 /**
  * The stand-in for systemctl, journalctl and podman, by the name it is called by; it never calls
@@ -47,8 +56,10 @@ const seconds = (): number => Date.now() / 1000;
  *   prints the case's nth reading (`$STAND/units-<n>`), those properties alone, as the real one
  *   does. Without a reading it ends as the real one did with the user manager out of reach: its
  *   words on standard error and exit 1.
- * - `journalctl`: no line and exit 0, as the real one answered both of the watch's questions where
- *   the journal held nothing for them.
+ * - `journalctl`: no line and exit 0, as the real one answered two of the watch's questions where
+ *   the journal held nothing for them: a unit's restarts, and the application's lines since the
+ *   last check. Its third, the manager's last lines about a failed unit (`-n 30`), no case asks: no
+ *   run has shown its answer (untried), and the stand-in refuses it.
  * - `podman container inspect --format {{.State.Health.Status}} <container>`: `healthy`.
  */
 const TOOLS = `case "\${0##*/}" in
@@ -65,7 +76,9 @@ systemctl)
 		[ -n "$line" ] || echo
 	done < "$STAND/units-$n"
 	exit 0;;
-journalctl) exit 0;;
+journalctl)
+	case " $* " in *" -n "*) exit 99;; esac
+	exit 0;;
 podman)
 	case "$*" in "container inspect --format {{.State.Health.Status}} systemd-songhealth-"*)
 		echo healthy; exit 0;;
@@ -78,17 +91,31 @@ exit 99`;
  * 26.13.0 gave a request to the loopback's port 443 with nobody listening (#644 comment
  * 7946600943, probe 2), and no connection is opened. It leaves a mark of each request, which every
  * check reads: without the preload the request would go to the machine's own port 443.
+ *
+ * When the case left a line in `$STAND/line-in-the-wait`, it also writes that line to the access
+ * log 900 ms after the request, its `ts` the moment it is written: while the watch waits its second
+ * for the proxy's lines, as the proxy writes the watch's own line on a host. Both timers are the
+ * command's own event loop's, and this one, set first and shorter, runs first: in Node 26.13.0's
+ * `internal/timers` module, `insert` gives a timer's list the expiry of its start plus its delay,
+ * and `processTimers` runs the lists that are due in the order of their expiry.
  */
 const NO_SITE = `import https from 'node:https';
 import { EventEmitter } from 'node:events';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
+const { STAND, STAND_LOG } = process.env;
 https.request = () => {
 	const req = new EventEmitter();
 	const refused = Object.assign(new Error('refused'), { code: 'ECONNREFUSED' });
 	req.end = () => {
-		appendFileSync(\`\${process.env.STAND}/site-asked\`, 'asked\\n');
+		appendFileSync(\`\${STAND}/site-asked\`, 'asked\\n');
 		setImmediate(() => req.emit('error', refused));
+		if (existsSync(\`\${STAND}/line-in-the-wait\`)) {
+			setTimeout(() => {
+				const line = readFileSync(\`\${STAND}/line-in-the-wait\`, 'utf8');
+				appendFileSync(STAND_LOG, line.replace('"ts":1,', \`"ts":\${Date.now() / 1000},\`));
+			}, 900);
+		}
 	};
 	req.destroy = () => undefined;
 	return req;
@@ -196,22 +223,35 @@ class WatchBox extends Sandbox {
 
 	/** Adds whole lines to the access log, as the proxy does after the last check. */
 	append(...lines: string[]): void {
-		appendFileSync(this.path(LOG), lines.map((line) => `${line}\n`).join(""));
+		this.appendText(lines.map((line) => `${line}\n`).join(""));
+	}
+
+	/** Adds text to the access log as it is: a line the proxy is still writing has no end yet. */
+	appendText(text: string): void {
+		appendFileSync(this.path(LOG), text);
 	}
 
 	/**
-	 * Has the proxy write a visitor's notice while the next check runs: once the watch has read the
-	 * application's health, so after it took its clock at its start and before it reads the access
-	 * log. The line's `ts` is the moment it is written.
+	 * Has the proxy write a visitor's notice while the next check waits for the proxy's lines, before
+	 * it reads the access log (`NO_SITE`). The line's `ts` is the moment it is written.
 	 */
-	noticeDuringTheCheck(): void {
+	noticeInTheWait(): void {
+		this.write("stand/line-in-the-wait", `${noticeAt(1)}\n`);
+	}
+
+	/**
+	 * Has the proxy write a visitor's notice at the moment systemctl is asked for the second time
+	 * from now on: the next check's second reading of the units. The line's `ts` is that moment.
+	 */
+	noticeAtTheSecondReading(): void {
 		const [head, tail] = noticeAt(1).split('"ts":1,');
 		assert.ok(head !== undefined && tail !== undefined && !`${head}${tail}`.includes("'"));
-		hook(
+		wrap(
 			this,
-			"podman",
-			"systemd-songhealth-app",
+			"systemctl",
+			" show ",
 			`printf '%s%s%s\\n' '${head}"ts":' "$(${tool("date")} +%s.%N)" ',${tail}' >> ${this.path(LOG)}`,
+			"n==2",
 		);
 	}
 
@@ -230,6 +270,7 @@ class WatchBox extends Sandbox {
 			HOME: this.path("home"),
 			TMPDIR: this.path("tmp"),
 			STAND: this.path("stand"),
+			STAND_LOG: this.path(LOG),
 			NODE_OPTIONS: `--import=${this.path("stand/site.mjs")}`,
 		});
 		const state = this.read(`${STATE}/watch.json`);
@@ -266,22 +307,23 @@ const NOTICE = "the proxy's notice while the application runs";
 const ACCESS_LOG = "Songhealth's access log";
 /** The checks no case here has judged: no night is due yet, and the host names no backup status. */
 const UNJUDGED = "2 not judged (night, offsite)";
-const ONE_ANSWERED =
-	"1 notice answered while the application ran, in 1 requests since the last check (other notices: 0)";
 /** The journal's last line of a check that found nothing new: the site still does not answer. */
 const NOTHING_NEW = `checked: 11 ok, 1 failing (site), ${UNJUDGED}; message not due`;
-/** The message and the journal of a check that found one notice answered while the unit ran. */
-const ANNOUNCED = {
+/**
+ * The message and the journal of a check that found one notice answered while the unit ran, among
+ * `requests` new lines of which `others` are notices it could not place there.
+ */
+const announced = (requests = 1, others = 0) => ({
 	has: [
 		`watch: sent through <sandbox>/bin/alert: Songhealth: ${NOTICE} failing`,
 		`checked: 10 ok, 2 failing (site, notice-while-running), ${UNJUDGED}; message sent`,
 	],
 	alert: [
 		`Subject: Songhealth: ${NOTICE} failing\n`,
-		`Failing now:\n- ${NOTICE}: ${ONE_ANSWERED}\n`,
+		`Failing now:\n- ${NOTICE}: 1 notice answered while the application ran, in ${requests} requests since the last check (other notices: ${others})\n`,
 		`Still failing, reported before:\n- ${SITE}: no answer through the proxy (ECONNREFUSED) (since `,
 	],
-};
+});
 
 /** Fails with every way the check is not as wanted, and the run's output. */
 function expectCheck(got: Checked, wanted: WantedCheck): void {
@@ -315,16 +357,25 @@ describe(
 		concurrency: true,
 	},
 	() => {
-		it("starts at the log's end at its first check, and then reads only the lines added since", () =>
+		it("starts at the log's end at its first check, then reads only the lines added since, and a line still being written once it is whole", () =>
 			onHost(async (box) => {
 				box.append(noticeAt(seconds() - 60));
 				await box.firstCheck();
+				const notice = noticeAt(seconds() - 60);
 				box.append(retimed(VISITOR_200, `${seconds()}`, "0.06"));
+				box.appendText(notice.slice(0, 200));
 				expectCheck(await box.check(), {
 					want: 0,
 					has: [NOTHING_NEW],
-					lacks: ["no state yet"],
+					lacks: ["no state yet", "not Caddy's JSON"],
 					week: { requests: 1, notices: 0, noticesWhileRunning: 0 },
+				});
+				box.appendText(`${notice.slice(200)}\n`);
+				expectCheck(await box.check(), {
+					want: 0,
+					...announced(),
+					lacks: ["not Caddy's JSON"],
+					week: { requests: 2, notices: 1, noticesWhileRunning: 1 },
 				});
 			}));
 
@@ -335,7 +386,7 @@ describe(
 				const got = await box.check();
 				expectCheck(got, {
 					want: 0,
-					...ANNOUNCED,
+					...announced(),
 					week: { requests: 1, notices: 1, noticesWhileRunning: 1 },
 				});
 				assert.equal(got.state.announced["notice-while-running"]?.code, "answered");
@@ -354,6 +405,34 @@ describe(
 				assert.equal(got.state.announced["notice-while-running"], undefined);
 			}));
 
+		it("announces the notice answered before the stop began and counts the one after it with the others, the unit stopping at the second reading", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				box.append(noticeAt(seconds() - 60), noticeAt(seconds() - 10));
+				const got = await box.check(box.units(), box.units(Math.floor(seconds()) - 30));
+				expectCheck(got, {
+					want: 0,
+					...announced(2, 1),
+					week: { requests: 2, notices: 2, noticesWhileRunning: 1 },
+				});
+			}));
+
+		it("reads the units again only once the lines are read: a notice written at that reading waits for the next check", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				box.noticeAtTheSecondReading();
+				expectCheck(await box.check(), {
+					want: 0,
+					has: [NOTHING_NEW],
+					week: { requests: 0, notices: 0, noticesWhileRunning: 0 },
+				});
+				expectCheck(await box.check(), {
+					want: 0,
+					...announced(),
+					week: { requests: 1, notices: 1, noticesWhileRunning: 1 },
+				});
+			}));
+
 		it("does not judge the check when systemctl fails at the second reading only: what the state held of it stands, and the journal names the reading", () =>
 			onHost(async (box) => {
 				await box.firstCheck();
@@ -361,7 +440,7 @@ describe(
 				const before = await box.check();
 				expectCheck(before, {
 					want: 0,
-					...ANNOUNCED,
+					...announced(),
 					week: { requests: 1, notices: 1, noticesWhileRunning: 1 },
 				});
 				box.append(noticeAt(seconds() - 30));
@@ -385,7 +464,7 @@ describe(
 		it("counts a notice whose time is later than the command's own clock with the others", () =>
 			onHost(async (box) => {
 				await box.firstCheck();
-				box.append(noticeAt(seconds() + 86_400));
+				box.append(noticeAt(seconds() + AHEAD));
 				expectCheck(await box.check(), {
 					want: 0,
 					has: [NOTHING_NEW],
@@ -393,13 +472,13 @@ describe(
 				});
 			}));
 
-		it("announces a notice written while the check runs, after its start and before the second reading", () =>
+		it("announces a notice written while the check waits for the proxy's lines, just before the second reading", () =>
 			onHost(async (box) => {
 				await box.firstCheck();
-				box.noticeDuringTheCheck();
+				box.noticeInTheWait();
 				expectCheck(await box.check(), {
 					want: 0,
-					...ANNOUNCED,
+					...announced(),
 					week: { requests: 1, notices: 1, noticesWhileRunning: 1 },
 				});
 			}));
@@ -408,7 +487,7 @@ describe(
 			onHost(async (box) => {
 				await box.firstCheck();
 				const own = OK_200.replace(WATCH_AGENT_IN_PROBE, "songhealth-watch");
-				box.append(retimed(own, `${seconds() + 86_400}`, "0.06"));
+				box.append(retimed(own, `${seconds() + AHEAD}`, "0.06"));
 				expectCheck(await box.check(), {
 					want: 0,
 					has: [
