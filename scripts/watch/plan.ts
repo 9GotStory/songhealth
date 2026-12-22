@@ -13,7 +13,8 @@
 //
 // Decisions: spec #450 "Monitoring and alerts"; the host contract's §3, §4 and §5
 // (docs/operations/production-host-contract.md); the notes on #462 from #452, #456, #459 and #460;
-// the Product Owner's answers before the build (#462 comment 7221708960).
+// the Product Owner's answers before the build (#462 comment 7221708960), and those on the proxy's
+// notice while the application runs (#631 comment 7936470939).
 
 import { isSetName, STEPS } from "../nightly-recovery-set/plan.ts";
 
@@ -37,6 +38,11 @@ const OFFSITE_STALE_MS = 26 * 60 * MINUTE;
 const PUBLISHED_WITHIN_MS = 30 * MINUTE;
 /** Application errors, or 5xx answers, at one check that send an alert. */
 const COUNT_THRESHOLD = 5;
+/**
+ * Notices answered while the application ran, at one check, that send an alert: a fault such as
+ * #609's comes one at a time (Product Owner, #631 comment 7936470939, decision 1).
+ */
+const NOTICE_THRESHOLD = 1;
 
 /** The watch's own request through the proxy names itself so, and its log lines are told by it. */
 export const WATCH_AGENT = "songhealth-watch";
@@ -63,6 +69,7 @@ export type CheckName =
 	| "site"
 	| "access-log"
 	| "http-5xx"
+	| "notice-while-running"
 	| "app-errors"
 	| "feedback";
 
@@ -94,14 +101,35 @@ export interface UnitFacts {
 	result: string;
 	/** When the unit last left `inactive` (`InactiveExitTimestamp`), if it has. */
 	inactiveExitAt?: Date;
+	/** When the unit last became `active` (`ActiveEnterTimestamp`), if it has. */
+	activeEnterAt?: Date;
+	/** When the unit last left `active` (`ActiveExitTimestamp`), if it has. */
+	activeExitAt?: Date;
 	/** Its current run (`InvocationID`), if it has one. */
 	invocationId?: string;
 }
 
 /**
- * `systemctl --user show <units> --timestamp=unix -p
- * Id,ActiveState,SubState,Result,InactiveExitTimestamp,InvocationID`: one block a unit, blank lines
- * between them, by its `Id`; other properties are left out.
+ * The properties the watch asks `systemctl --user show` for, which prints those alone. A time comes
+ * as `@<seconds>` under `--timestamp=unix`, and empty when the unit has none: systemd 262.2 printed
+ * `ActiveEnterTimestamp=@1797818176` and `ActiveExitTimestamp=@1797818120` for a unit running after
+ * a restart, and `ActiveExitTimestamp=` for one that has not left `active` (#631 comment
+ * 7937254958, probe 1; the fixture in tests/node/watch.test.ts).
+ */
+export const UNIT_PROPERTIES = [
+	"Id",
+	"ActiveState",
+	"SubState",
+	"Result",
+	"InactiveExitTimestamp",
+	"ActiveEnterTimestamp",
+	"ActiveExitTimestamp",
+	"InvocationID",
+] as const;
+
+/**
+ * `systemctl --user show <units> --timestamp=unix -p <UNIT_PROPERTIES>`: one block a unit, blank
+ * lines between them, by its `Id`; other properties are left out.
  */
 export function parseUnits(text: string): Record<string, UnitFacts> {
 	const units: Record<string, UnitFacts> = {};
@@ -118,8 +146,16 @@ export function parseUnits(text: string): Record<string, UnitFacts> {
 			subState: props.get("SubState") ?? "",
 			result: props.get("Result") ?? "",
 		};
-		const exit = /^@(\d+)$/.exec(props.get("InactiveExitTimestamp") ?? "");
-		if (exit) unit.inactiveExitAt = new Date(Number(exit[1]) * 1000);
+		const time = (property: (typeof UNIT_PROPERTIES)[number]): Date | undefined => {
+			const seconds = /^@(\d+)$/.exec(props.get(property) ?? "");
+			return seconds ? new Date(Number(seconds[1]) * 1000) : undefined;
+		};
+		const exit = time("InactiveExitTimestamp");
+		if (exit) unit.inactiveExitAt = exit;
+		const entered = time("ActiveEnterTimestamp");
+		if (entered) unit.activeEnterAt = entered;
+		const left = time("ActiveExitTimestamp");
+		if (left) unit.activeExitAt = left;
 		const invocation = props.get("InvocationID");
 		if (invocation) unit.invocationId = invocation;
 		units[id] = unit;
@@ -566,16 +602,81 @@ export function isNotice(answer: {
 export interface AccessCounts {
 	requests: number;
 	watch: number;
+	/** The watch's own requests whose line carries no time or duration the watch can read. */
+	watchUntimed: number;
+	/** Every notice of the proxy's, those answered while the application ran among them. */
 	notices: number;
+	noticesWhileRunning: number;
 	server5xx: number;
 	unreadable: number;
 }
 
-/** Counts Caddy's JSON access lines: the requests, the watch's own, the notices and the 5xx. */
-export function countAccess(lines: readonly string[], agent: string): AccessCounts {
-	const counts: AccessCounts = { requests: 0, watch: 0, notices: 0, server5xx: 0, unreadable: 0 };
+/**
+ * When a request came and when it was answered, in Unix seconds, or nothing when its line's `ts`
+ * or `duration` is not a number of seconds. Caddy takes the time when a request comes in, measures
+ * `duration` from it once the request is handled, and only then writes the line, whose `ts` is the
+ * time of writing; both are seconds unless the host's log sets another format (Caddy 2.11.9
+ * modules/caddyhttp/server.go `ServeHTTP` and `logRequest`, and modules/logging/encoders.go
+ * `ZapcoreEncoderConfig` for the formats, read in #631 comment 7937254958, probe 2; the lines kept
+ * in tests/node/watch.test.ts).
+ */
+function requestSpan(entry: {
+	ts?: unknown;
+	duration?: unknown;
+}): { came: number; answered: number } | undefined {
+	const { ts, duration } = entry;
+	if (typeof ts !== "number" || !Number.isFinite(ts)) return undefined;
+	if (typeof duration !== "number" || duration < 0) return undefined;
+	return { came: ts - duration, answered: ts };
+}
+
+/**
+ * Whether a request lies whole inside the time systemd records the application's unit as active
+ * (#631): from when it last became active to when it last left active, or with no end while it is
+ * still active at this reading. The unit becomes active when its container's health check first
+ * passes (`Notify=healthy`, deploy/quadlet/songhealth-app.container), so active is ready. systemd
+ * prints whole seconds, so the second in which the unit became active is left outside, and a
+ * request answered within the second it left is inside only at that second's start. systemd keeps
+ * the last run's times only: a request from before a stop that has since ended in a new start
+ * cannot be placed, and is outside (Product Owner, #631 comment 7936470939, decision 2). So is
+ * every request when systemd does not report the unit or gives it no such time.
+ */
+function whileActive(
+	span: { came: number; answered: number },
+	unit: UnitFacts | undefined,
+): boolean {
+	if (unit?.activeEnterAt === undefined) return false;
+	const from = unit.activeEnterAt.getTime() / 1000 + 1;
+	const to =
+		unit.activeState === "active" ? Infinity : (unit.activeExitAt?.getTime() ?? -Infinity) / 1000;
+	return span.came >= from && span.answered <= to;
+}
+
+/**
+ * Counts Caddy's JSON access lines: the requests, the watch's own, the notices and the 5xx. A
+ * notice is one answered while the application ran when `whileActive` says so of `appUnit`, the
+ * application's unit as systemd reports it once these lines have been read: read before them, a
+ * stop that began while the check ran would show the unit still active, and the notices of that
+ * stop would count as answered while it ran (#631).
+ */
+export function countAccess(
+	lines: readonly string[],
+	agent: string,
+	appUnit: UnitFacts | undefined,
+): AccessCounts {
+	const counts: AccessCounts = {
+		requests: 0,
+		watch: 0,
+		watchUntimed: 0,
+		notices: 0,
+		noticesWhileRunning: 0,
+		server5xx: 0,
+		unreadable: 0,
+	};
 	for (const line of lines) {
 		let entry: {
+			ts?: unknown;
+			duration?: unknown;
 			status?: unknown;
 			request?: { headers?: Record<string, string[]> };
 			resp_headers?: Record<string, string[]>;
@@ -591,14 +692,20 @@ export function countAccess(lines: readonly string[], agent: string): AccessCoun
 			continue;
 		}
 		counts.requests++;
-		if (entry.request?.headers?.["User-Agent"]?.[0] === agent) counts.watch++;
+		const span = requestSpan(entry);
+		if (entry.request?.headers?.["User-Agent"]?.[0] === agent) {
+			counts.watch++;
+			if (span === undefined) counts.watchUntimed++;
+		}
 		const notice = isNotice({
 			status: entry.status,
 			retryAfter: entry.resp_headers?.["Retry-After"]?.[0],
 			via: entry.resp_headers?.Via?.[0],
 		});
-		if (notice) counts.notices++;
-		else if (entry.status >= 500) counts.server5xx++;
+		if (notice) {
+			counts.notices++;
+			if (span !== undefined && whileActive(span, appUnit)) counts.noticesWhileRunning++;
+		} else if (entry.status >= 500) counts.server5xx++;
 	}
 	return counts;
 }
@@ -606,11 +713,13 @@ export function countAccess(lines: readonly string[], agent: string): AccessCoun
 /**
  * The access log itself (contract §5): a log the host does not name, that is missing or
  * unreadable, or that holds no line of the watch's own request although the site answered it, is
- * a failure of the watch itself.
+ * a failure of the watch itself. So is a line of the watch's own request with no time or duration
+ * it can read: the notices' lines are then as unreadable, and none would count as answered while
+ * the application ran (#631).
  */
 export function accessLogFinding(facts: {
 	path: string | undefined;
-	read: { watch: number } | { error: "missing" | "unreadable" };
+	read: { watch: number; watchUntimed: number } | { error: "missing" | "unreadable" };
 	siteAnswered: boolean;
 }): Finding {
 	const check = "access-log";
@@ -638,6 +747,14 @@ export function accessLogFinding(facts: {
 			text: "the access log holds no line of the watch's own request, which the site answered",
 		};
 	}
+	if (facts.read.watchUntimed > 0) {
+		return {
+			check,
+			state: "failing",
+			code: "no time",
+			text: "the access log's line of the watch's own request carries no time or duration the watch can read: it cannot tell a notice answered while the application ran",
+		};
+	}
 	return { check, state: "ok", text: "the access log grows" };
 }
 
@@ -648,6 +765,23 @@ export function http5xxFinding(counts: AccessCounts | undefined): Finding {
 	const text = `${counts.server5xx} answers 5xx in ${counts.requests} requests since the last check (the proxy's notice not counted: ${counts.notices})`;
 	return counts.server5xx >= COUNT_THRESHOLD
 		? { check, state: "failing", code: "above", text }
+		: { check, state: "ok", text };
+}
+
+/**
+ * The proxy's notice answered while the application ran (#631): `NOTICE_THRESHOLD` or more at one
+ * check. A state, as "HTTP 5xx answers" is: "ok again" at the next check that finds none says the
+ * count is back to 0, not that a fault is mended, and an alert the command refused is not sent
+ * again once a check finds none, its count staying in the weekly report (Product Owner, #631
+ * comment 7936470939, decision 3).
+ */
+export function runningNoticeFinding(counts: AccessCounts | undefined): Finding {
+	const check = "notice-while-running";
+	if (counts === undefined) return { check, state: "skipped", text: "the access log was not read" };
+	const running = counts.noticesWhileRunning;
+	const text = `${running} notice${running === 1 ? "" : "s"} answered while the application ran, in ${counts.requests} requests since the last check (other notices: ${counts.notices - running})`;
+	return running >= NOTICE_THRESHOLD
+		? { check, state: "failing", code: "answered", text }
 		: { check, state: "ok", text };
 }
 
@@ -878,6 +1012,7 @@ export const CHECK_LABELS: Record<CheckName, string> = {
 	site: "the site through the proxy",
 	"access-log": "Songhealth's access log",
 	"http-5xx": "HTTP 5xx answers",
+	"notice-while-running": "the proxy's notice while the application runs",
 	night: "the night's Recovery Set",
 	offsite: "the copy off the host",
 };
@@ -1023,7 +1158,9 @@ export interface Week {
 	appErrors: number;
 	requests: number;
 	watchRequests: number;
+	/** Every notice of the proxy's, those answered while the application ran among them. */
 	notices: number;
+	noticesWhileRunning: number;
 	server5xx: number;
 }
 
@@ -1054,6 +1191,7 @@ export function newWeek(now: Date): Week {
 		requests: 0,
 		watchRequests: 0,
 		notices: 0,
+		noticesWhileRunning: 0,
 		server5xx: 0,
 	};
 }
@@ -1090,6 +1228,7 @@ export function weekAfter(
 		requests: week.requests + (facts.access?.requests ?? 0),
 		watchRequests: week.watchRequests + (facts.access?.watch ?? 0),
 		notices: week.notices + (facts.access?.notices ?? 0),
+		noticesWhileRunning: week.noticesWhileRunning + (facts.access?.noticesWhileRunning ?? 0),
 		server5xx: week.server5xx + (facts.access?.server5xx ?? 0),
 	};
 	if (facts.accepted === false) next.refused = week.refused + 1;
@@ -1118,7 +1257,11 @@ export function newState(now: Date): WatchState {
 	};
 }
 
-/** The state file as the watch wrote it, or why it is not. */
+/**
+ * The state file as the watch wrote it, or why it is not. A week written before the watch told the
+ * notices apart (#631) has no `noticesWhileRunning`: it loads as 0, so that week's notices all stay
+ * in `notices` and the report gives them with those it could not place.
+ */
 export function parseState(text: string): WatchState | { error: string } {
 	let state: Partial<WatchState>;
 	try {
@@ -1144,8 +1287,12 @@ export function parseState(text: string): WatchState | { error: string } {
 				typeof state.feedback.lines === "number" &&
 				typeof state.feedback.first === "string" &&
 				iso(state.feedback.since))) &&
-		iso(state.week?.since);
-	return ok ? (state as WatchState) : { error: "the watch's state is not one it writes" };
+		iso(state.week?.since) &&
+		["number", "undefined"].includes(typeof state.week?.noticesWhileRunning);
+	if (!ok) return { error: "the watch's state is not one it writes" };
+	const read = state as WatchState;
+	const { noticesWhileRunning = 0 }: Partial<Pick<Week, "noticesWhileRunning">> = read.week;
+	return { ...read, week: { ...read.week, noticesWhileRunning } };
 }
 
 /**
@@ -1195,7 +1342,8 @@ export function weeklyReport(facts: {
 		...week.closed.map((c) => `  - ${c.at} ${CHECK_LABELS[c.check]}: ok again`),
 		`- restarts by systemd: the application ${week.restarts.app}, the database ${week.restarts.db}`,
 		`- ${week.appErrors} error lines from the running application`,
-		`- ${week.requests} requests through the proxy (the watch's own ${week.watchRequests}): ${week.server5xx} answers 5xx, and ${week.notices} notices, the proxy's 503 while the application was down (not counted as 5xx)`,
+		`- ${week.requests} requests through the proxy (the watch's own ${week.watchRequests}): ${week.server5xx} answers 5xx`,
+		`- the proxy's 503 notices (not counted as 5xx): ${week.noticesWhileRunning} answered while the application ran, and ${week.notices - week.noticesWhileRunning} others, answered while it was stopped or starting or that the watch could not place`,
 		`- Recovery Sets kept this week: ${kept}`,
 		"",
 		"Not watched by Songhealth: CPU, memory, disk, the certificate's expiry, Caddy and the email itself. The host's own watch has them (production-host-contract.md §4).",
