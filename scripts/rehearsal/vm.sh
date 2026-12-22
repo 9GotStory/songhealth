@@ -27,7 +27,10 @@
 # Size: 4 vCPU and 6 GB (Product Owner, #456 comment 7164993353); REHEARSAL_CPUS and
 # REHEARSAL_MEMORY_MB change it for a later measurement (#464). The workstation runs
 # `npm run test:node`, knip and jscpd while the machine is stopped: together with it up they hung
-# the workstation until it restarted (#461).
+# the workstation until it restarted (#461). `start` refuses while the machine's memory would leave
+# the workstation under 3 GB of available memory and free swap together: short of that, the
+# kernel's OOM killer ended the machine twice in one day, and other programs of the workstation's
+# user with it (#633 retro).
 set -euo pipefail
 
 DIR=${REHEARSAL_DIR:-$HOME/.local/share/songhealth/rehearsal-vm}
@@ -38,6 +41,7 @@ ACCOUNT=songhealth
 UNIT=songhealth-rehearsal-vm
 CPUS=${REHEARSAL_CPUS:-4}
 MEMORY_MB=${REHEARSAL_MEMORY_MB:-6144}
+RESERVE_MB=3072 # what `start` leaves the workstation, of available memory and free swap together
 DISK_SIZE=40G
 SSH_PORT=2222   # workstation loopback -> the machine's 22
 HTTPS_PORT=8443 # workstation loopback -> the machine's 443: a source outside the allowed network
@@ -153,9 +157,18 @@ EOF
   cat "$DIR/image-record.txt"
 }
 
+# The workstation's available memory and free swap together, in MB.
+free_mb() {
+  awk '/^(MemAvailable|SwapFree):/ { kb += $2 } END { print int(kb / 1024) }' /proc/meminfo
+}
+
 start() {
+  local free
   [[ -f $DIR/disk.qcow2 ]] || die "no machine at $DIR; run create first"
   systemctl --user is-active --quiet "$UNIT" && die "$UNIT is already running"
+  free=$(free_mb)
+  ((free - MEMORY_MB >= RESERVE_MB)) ||
+    die "the workstation has $free MB of memory and swap free, and the machine's $MEMORY_MB MB would leave it under $RESERVE_MB MB: close other work, then start again (free -m shows both)"
   systemctl --user reset-failed "$UNIT" 2>/dev/null || true
   systemd-run --user --unit="$UNIT" --description="Songhealth rehearsal machine (#456)" \
     qemu-system-x86_64 -name songhealth-rehearsal -machine q35,accel=kvm -cpu host \

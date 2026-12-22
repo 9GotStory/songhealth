@@ -19,6 +19,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   the source path, for example `emdash 1.1.0 src/api/schemas/settings.ts`.
   `tests/node/cited-source-paths.test.ts` checks that each cited path exists, and that a path
   found only in EmDash comes with its pinned version in the comment or in the file's header.
+  Node's own modules are not files of the installation, and the check takes `lib/<name>.js` for a
+  path in the repository: a comment cites one by its module and function, such as "Node 26.13.0's
+  `_http_client` module, `socketCloseListener`", or by its document, "Node 26.13.0
+  doc/api/net.md" (#633 retro).
   Review reads the cited source for each platform claim a changed comment makes: a claim the
   source does not show, or one without a source, is a finding (#124 retro: a routing claim cited a
   function that only serves error pages, and a comment said PostgreSQL refuses a five-digit year).
@@ -250,6 +254,12 @@ Read "Every test", then the heading that fits the ticket's tests.
   the repository's own flow rewrites, such as the image the application unit pins or the package's
   version (#455 retro: `tests/node/release.test.ts` took the unit's `Image=` line for Feature
   001's, and the first pin, PR #480, needed a commit to keep it passing).
+- A test that passes or fails by the clock, such as an answer "within the limit", is run before
+  its first commit on one core shared with busy processes, and the evidence log holds that run:
+  `taskset -c 0 node --test <file>` while seven of `taskset -c 0 sh -c 'while :; do :; done'` run.
+  Many runs side by side on every core do not show it (#633 retro: 80 of 80 such runs passed, and
+  0 of 4 on a shared core, where encrypting a 50 MiB body held the event loop past a 300 ms limit;
+  the review found it).
 - A rule with an edge is tested on both sides of the edge: a count such as "the first eight" or
   "eight or fewer" with eight and nine items, a breakpoint such as "from `lg`" at 1023 and 1024 px,
   and a place where something stops or starts with a fixture that reaches it. The spec's coverage
