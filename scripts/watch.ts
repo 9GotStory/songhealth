@@ -7,14 +7,16 @@
 //
 // It watches only what is Songhealth's own: its two services' failures and restart loops, the
 // application's readiness and both containers' health, the site through the host's proxy, the
-// night's Recovery Set and the copy off the host, application errors in its own journal and HTTP
-// 5xx answers in its own access log. The host watches CPU, memory, disk and the certificate, and
-// sends the email (production-host-contract.md §4). Each message goes out through the host's
+// night's Recovery Set and the copy off the host, application errors in its own journal, and in its
+// own access log HTTP 5xx answers and the proxy's notice answered while the application ran (#631).
+// The host watches CPU, memory, disk and the certificate, and sends the email
+// (production-host-contract.md §4). Each message goes out through the host's
 // alert command, named in ~/.config/songhealth/host.env: one when a check starts failing or fails
 // in a new way, one when it passes again, nothing while it stays as it was; a message the command
-// refuses is tried again at the next check. The weekly report goes out on Monday at 08:00
-// Asia/Bangkok, or at the first check after. Without a host.env it can read or an alert command it
-// can report to no one: this journal is the only report.
+// refuses is tried again at the next check, unless the failure it announced has passed by then. The
+// weekly report goes out on Monday at 08:00 Asia/Bangkok, or at the first check after. Without a
+// host.env it can read or an alert command it can report to no one: this journal is the only
+// report.
 //
 // It reads, as the account and without sudo: `systemctl --user show`, its own user journal
 // (`journalctl --user`), `podman container inspect`, the night's result, the backup's status file,
@@ -95,9 +97,12 @@ import {
 	RESTART_MATCH,
 	restartFinding,
 	restartsReadFrom,
+	runningNoticeFinding,
 	serviceFinding,
 	siteFinding,
+	type NoticesRead,
 	type UnitFacts,
+	UNIT_PROPERTIES,
 	WATCH_AGENT,
 	type WatchState,
 	weekAfter,
@@ -225,7 +230,7 @@ function units(): Record<string, UnitFacts> {
 		NIGHT_SERVICE,
 		"--timestamp=unix",
 		"-p",
-		"Id,ActiveState,SubState,Result,InactiveExitTimestamp,InvocationID",
+		UNIT_PROPERTIES.join(","),
 	]);
 	if ("error" in shown) {
 		say(`the units' state: ${shown.error}`);
@@ -431,9 +436,16 @@ async function main(argv: readonly string[]): Promise<number> {
 	const appDown = applicationDown({ unit: app, health: appHealth, nightRunning: night });
 	findings.push(siteFinding({ answer, appDown }));
 	let access: AccessCounts | undefined;
+	let noticesRead: NoticesRead | undefined;
 	let position = state.accessLog;
 	if (logPath === undefined || before === undefined) {
-		findings.push(accessLogFinding({ path: undefined, read: { watch: 0 }, siteAnswered: false }));
+		findings.push(
+			accessLogFinding({
+				path: undefined,
+				read: { watch: 0, watchUntimed: 0 },
+				siteAnswered: false,
+			}),
+		);
 	} else {
 		// Caddy 2.11.9 wrote the watch's line after its answer (#462 probe 5); give it a moment.
 		await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -441,20 +453,24 @@ async function main(argv: readonly string[]): Promise<number> {
 		if ("error" in read) {
 			findings.push(accessLogFinding({ path: logPath, read, siteAnswered: !("error" in answer) }));
 		} else {
-			access = countAccess(read.lines, WATCH_AGENT);
+			// The units are read again now that the lines are: a stop begun since the check's first
+			// reading has left active by this one (`deactivating`, systemd 262.2, #631 comment
+			// 7937557363), and its notices are not taken for a fault.
+			const appUnit = units()[APP_SERVICE];
+			access = countAccess(read.lines, WATCH_AGENT, appUnit, new Date());
 			position = read.position;
 			if (access.unreadable > 0)
 				say(`${access.unreadable} lines of the access log are not Caddy's JSON`);
-			findings.push(
-				accessLogFinding({
-					path: logPath,
-					read: { watch: access.watch },
-					siteAnswered: !("error" in answer),
-				}),
-			);
+			const log = accessLogFinding({
+				path: logPath,
+				read: access,
+				siteAnswered: !("error" in answer),
+			});
+			findings.push(log);
+			noticesRead = { counts: access, appUnit, log };
 		}
 	}
-	findings.push(http5xxFinding(access));
+	findings.push(http5xxFinding(access), runningNoticeFinding(noticesRead));
 
 	const journal = appJournal(state.journal.cursor);
 	let appErrors = 0;
