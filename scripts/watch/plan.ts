@@ -14,7 +14,7 @@
 // Decisions: spec #450 "Monitoring and alerts"; the host contract's §3, §4 and §5
 // (docs/operations/production-host-contract.md); the notes on #462 from #452, #456, #459 and #460;
 // the Product Owner's answers before the build (#462 comment 7221708960), and those on the proxy's
-// notice while the application runs (#631 comments 7936470939 and 7937714525).
+// notice while the application runs (#631 comments 7936470939, 7937714525 and 7938509183).
 
 import { isSetName, STEPS } from "../nightly-recovery-set/plan.ts";
 
@@ -652,10 +652,10 @@ function requestSpan(
  * request answered within the second it left is inside only at that second's start. systemd keeps
  * the last run's times only: a request from before a stop that has since ended in a new start
  * cannot be placed, and is outside (Product Owner, #631 comment 7936470939, decision 2). So is
- * every request when systemd does not report the unit or gives it no such time, as it gives none
- * for a stopped unit that nothing wants: it keeps a stopped or starting unit's times only while
- * another unit wants it, as on a host that starts the application at boot (systemd 262.2, #631
- * comment 7937557363).
+ * every request when systemd does not report the unit or gives it no such time. A run showed a
+ * stopped or starting unit keep its times while `default.target` wants it, as on a host that starts
+ * the application at boot, and a stopped unit that nothing refers to print none; any other
+ * reference is untried (systemd 262.2, #631 comment 7937557363).
  */
 function whileActive(span: RequestSpan, unit: UnitFacts | undefined): boolean {
 	if (unit?.activeEnterAt === undefined) return false;
@@ -783,31 +783,41 @@ export function http5xxFinding(counts: AccessCounts | undefined): Finding {
 }
 
 /**
+ * What the new check judges: the counts of the lines read, the application's unit as `countAccess`
+ * took it for them, and the finding of "Songhealth's access log" at the same check.
+ */
+export interface NoticesRead {
+	counts: AccessCounts;
+	appUnit: UnitFacts | undefined;
+	log: Finding;
+}
+
+/**
  * The proxy's notice answered while the application ran (#631): `NOTICE_THRESHOLD` or more at one
  * check. A state, as "HTTP 5xx answers" is: "ok again" at the next check that finds none says the
  * count is back to 0, not that a fault is mended, and an alert the command refused is not sent
  * again once a check finds none, its count staying in the weekly report (Product Owner, #631
- * comment 7936470939, decision 3). It is not judged while the watch cannot see: the access log was
- * not read, systemd did not report `appUnit`, the application's unit as `countAccess` took it, or
- * the line of the watch's own request carries no time it can read, when "Songhealth's access log"
- * fails. A pass then would say "ok again" of what nobody saw (#631 comment 7937714525, decision 4).
+ * comment 7936470939, decision 3). It fails at the notices it counted, whatever else the watch
+ * could not see (#631 comment 7938509183, decision 7). It is not judged in place of a pass that
+ * would say "ok again" of what nobody saw: the access log was not read, systemd did not report the
+ * application's unit, or "Songhealth's access log" fails at the same check, its own line missing or
+ * without a time (#631 comment 7937714525, decision 4, and 7938509183, decision 8).
  */
-export function runningNoticeFinding(
-	counts: AccessCounts | undefined,
-	appUnit: UnitFacts | undefined,
-): Finding {
+export function runningNoticeFinding(read: NoticesRead | undefined): Finding {
 	const check = "notice-while-running";
 	const skipped = (text: string): Finding => ({ check, state: "skipped", text });
-	if (counts === undefined) return skipped("the access log was not read");
-	if (appUnit === undefined) return skipped("systemd does not report the application's unit");
-	if (counts.watchUntimed > 0) {
-		return skipped("the line of the watch's own request carries no time the watch can read");
-	}
+	if (read === undefined) return skipped("the access log was not read");
+	const { counts, appUnit, log } = read;
 	const running = counts.noticesWhileRunning;
 	const text = `${running} notice${running === 1 ? "" : "s"} answered while the application ran, in ${counts.requests} requests since the last check (other notices: ${counts.notices - running})`;
-	return running >= NOTICE_THRESHOLD
-		? { check, state: "failing", code: "answered", text }
-		: { check, state: "ok", text };
+	if (running >= NOTICE_THRESHOLD) return { check, state: "failing", code: "answered", text };
+	if (appUnit === undefined) return skipped("systemd does not report the application's unit");
+	if (log.state === "failing") {
+		return skipped(
+			"Songhealth's access log fails: the watch cannot tell that no notice was answered while the application ran",
+		);
+	}
+	return { check, state: "ok", text };
 }
 
 /**

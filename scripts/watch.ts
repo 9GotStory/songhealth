@@ -100,6 +100,7 @@ import {
 	runningNoticeFinding,
 	serviceFinding,
 	siteFinding,
+	type NoticesRead,
 	type UnitFacts,
 	UNIT_PROPERTIES,
 	WATCH_AGENT,
@@ -435,7 +436,7 @@ async function main(argv: readonly string[]): Promise<number> {
 	const appDown = applicationDown({ unit: app, health: appHealth, nightRunning: night });
 	findings.push(siteFinding({ answer, appDown }));
 	let access: AccessCounts | undefined;
-	let appOnceRead: UnitFacts | undefined;
+	let noticesRead: NoticesRead | undefined;
 	let position = state.accessLog;
 	if (logPath === undefined || before === undefined) {
 		findings.push(
@@ -455,17 +456,21 @@ async function main(argv: readonly string[]): Promise<number> {
 			// The units are read again now that the lines are: a stop begun since the check's first
 			// reading has left active by this one (`deactivating`, systemd 262.2, #631 comment
 			// 7937557363), and its notices are not taken for a fault.
-			appOnceRead = units()[APP_SERVICE];
-			access = countAccess(read.lines, WATCH_AGENT, appOnceRead, new Date());
+			const appUnit = units()[APP_SERVICE];
+			access = countAccess(read.lines, WATCH_AGENT, appUnit, new Date());
 			position = read.position;
 			if (access.unreadable > 0)
 				say(`${access.unreadable} lines of the access log are not Caddy's JSON`);
-			findings.push(
-				accessLogFinding({ path: logPath, read: access, siteAnswered: !("error" in answer) }),
-			);
+			const log = accessLogFinding({
+				path: logPath,
+				read: access,
+				siteAnswered: !("error" in answer),
+			});
+			findings.push(log);
+			noticesRead = { counts: access, appUnit, log };
 		}
 	}
-	findings.push(http5xxFinding(access), runningNoticeFinding(access, appOnceRead));
+	findings.push(http5xxFinding(access), runningNoticeFinding(noticesRead));
 
 	const journal = appJournal(state.journal.cursor);
 	let appErrors = 0;
