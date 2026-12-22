@@ -3,7 +3,7 @@
 // test, the rehearsal machine and the Production host, without change. It reads #218's two
 // findings, the request body's limit, that the site and the Admin's sign-in answer, and the
 // private-network restriction from both sides. The requests and their verdicts are planned in
-// scripts/stack-check/plan.ts.
+// scripts/stack-check/plan.ts, and scripts/stack-check/send.ts sends each one.
 //
 //   node scripts/stack-check.ts --inside <address[:port]> --outside <address[:port]> \
 //     [--ca <file>] [--other-site <name>] [--stopped]
@@ -22,7 +22,6 @@
 // it left them out (Product Owner, #630 comment 7905539232).
 
 import { readFileSync } from "node:fs";
-import { request } from "node:https";
 
 import {
 	type Answer,
@@ -34,6 +33,7 @@ import {
 	plan,
 	type Target,
 } from "./stack-check/plan.ts";
+import { send } from "./stack-check/send.ts";
 
 const options = parseOptions(process.argv.slice(2));
 if ("error" in options) {
@@ -42,93 +42,8 @@ if ("error" in options) {
 }
 const ca = options.ca === undefined ? undefined : readFileSync(options.ca, "utf8");
 
-/** Keep the first 64 KiB of an answer: enough for a page's head and an error's JSON. */
-const BODY_KEPT = 64 * 1024;
-
 /** How long a silent connection is waited for, and a body still going out after its answer. */
 const WAIT_MS = 15_000;
-
-function codeOf(error: NodeJS.ErrnoException): string {
-	return error.code ?? error.name;
-}
-
-/** Sends one request, with `body` whole when it is given. Its answer is then held until the body is
- * out or the connection has closed: a client that leaves at the answer sends the proxy less. */
-function send(check: Check, at: Target, body?: Buffer): Promise<Answer> {
-	return new Promise((resolve) => {
-		let secured = false;
-		let settled = false;
-		let answer: Answer | undefined;
-		let bodyWait: NodeJS.Timeout | undefined;
-		let bodyOver = body === undefined;
-		const settle = () => {
-			if (settled || answer === undefined || !bodyOver) return;
-			settled = true;
-			clearTimeout(bodyWait);
-			resolve({ ...answer, secured });
-			req.destroy();
-		};
-		const done = (first: Answer) => {
-			answer ??= first;
-			settle();
-			// A proxy that answered and then neither reads on nor closes would hold the request open.
-			if (!settled) bodyWait ??= setTimeout(endBody, WAIT_MS);
-		};
-		const endBody = () => {
-			bodyOver = true;
-			settle();
-		};
-		let received = (): Answer => ({});
-		const contentLength = body?.length ?? check.contentLength;
-		const req = request({
-			host: at.address,
-			port: at.port,
-			servername: check.sni,
-			method: check.method,
-			path: check.path,
-			agent: false,
-			timeout: WAIT_MS,
-			rejectUnauthorized: check.verifyCertificate,
-			...(ca === undefined ? {} : { ca }),
-			headers: {
-				host: check.host,
-				...(contentLength === undefined
-					? {}
-					: {
-							"content-length": String(contentLength),
-							"content-type": "application/octet-stream",
-						}),
-			},
-		});
-		req.on("socket", (socket) => socket.once("secureConnect", () => (secured = true)));
-		req.on("response", (res) => {
-			let text = "";
-			res.setEncoding("utf8");
-			res.on("data", (chunk: string) => {
-				if (text.length < BODY_KEPT) text += chunk;
-			});
-			const read = (): Answer => ({
-				status: res.statusCode,
-				body: text,
-				...(res.headers.location === undefined ? {} : { location: res.headers.location }),
-			});
-			received = read;
-			res.on("end", () => done(read()));
-			// An answer that comes while its declared body is still owed ends when the connection does.
-			res.on("error", (error: NodeJS.ErrnoException) => done({ ...read(), error: codeOf(error) }));
-			res.on("close", () => done(read()));
-		});
-		req.on("timeout", () => req.destroy(Object.assign(new Error("timeout"), { code: "TIMEOUT" })));
-		// What had come of an answer is kept, so that a notice cut short is still read as one.
-		req.on("error", (error) => done({ ...received(), error: codeOf(error) }));
-		req.on("finish", endBody);
-		req.on("close", endBody);
-		// A body that is only declared is never sent: the headers go out, and the answer is read
-		// without it.
-		if (body !== undefined || check.contentLength === undefined) req.end(body);
-		else req.flushHeaders();
-	});
-}
 
 async function sendTries(
 	check: Check,
@@ -139,7 +54,7 @@ async function sendTries(
 	const tries: Answer[][] = [];
 	for (let count = 0; count < whole.tries; count++) {
 		const answers: Answer[] = [];
-		for (const body of bodies) answers.push(await send(check, at, body));
+		for (const body of bodies) answers.push(await send(check, at, { ca, waitMs: WAIT_MS, body }));
 		tries.push(answers);
 	}
 	return tries;
@@ -152,7 +67,7 @@ for (const check of plan(options)) {
 		throw new Error(`${check.id} is sent from outside, and --public names no outside`);
 	const verdict = check.whole
 		? judgeTries(check, await sendTries(check, at, check.whole))
-		: judge(check, await send(check, at));
+		: judge(check, await send(check, at, { ca, waitMs: WAIT_MS }));
 	if (!verdict.pass) failed++;
 	console.log(`${verdict.pass ? "PASS" : "FAIL"} ${check.id} ${check.what}: ${verdict.evidence}`);
 }

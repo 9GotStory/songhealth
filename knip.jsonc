@@ -24,7 +24,8 @@
 	"ignore": ["specs/**"],
 	// The host's own commands: podman, which scripts/dev-runtime-opened.ts runs to read the app's
 	// log, NSS's certutil, which scripts/rehearsal-admins/browser.ts runs to trust the test CA,
-	// tailscale, which scripts/windows-drive.ts asks for the Windows computer, and gitleaks, which
-	// scripts/leak-check.ts and scripts/secret-scan.ts run.
-	"ignoreBinaries": ["podman", "certutil", "tailscale", "gitleaks"],
+	// tailscale, which scripts/windows-drive.ts asks for the Windows computer, gitleaks, which
+	// scripts/leak-check.ts and scripts/secret-scan.ts run, and openssl, which
+	// tests/node/stack-check-send.test.ts makes its certificate with.
+	"ignoreBinaries": ["podman", "certutil", "tailscale", "gitleaks", "openssl"],
 }
