@@ -1,6 +1,7 @@
 // The deployed-stack check through the proxy (#458; spec #450 "Testing Decisions": one script of
 // plain requests at the site's real name, its request list planned under node:test). The
-// planning module is scripts/stack-check/plan.ts; scripts/stack-check.ts sends the requests.
+// planning module is scripts/stack-check/plan.ts; tests/node/stack-check-send.test.ts covers the
+// module that sends the requests.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

@@ -75,10 +75,12 @@ development runtime.
 `/tdd`'s agreed seams are the public browser suites on the development runtime, node:test on a
 `src/lib` module or a script's planning module without runtime imports, the runtime's verify
 checks for the model state (spec #51 "Testing Decisions"; #86 comment 6519918864; #66 comment
-6539906996), and node:test that runs a host command itself as a child process, with stand-ins for
+6539906996), node:test that runs a host command itself as a child process, with stand-ins for
 the tools it calls on a private `PATH`, `HOME` and `TMPDIR`, in throwaway git repositories
-(`tests/node/host-commands.helpers.ts`; #590 comment 7870535965). A ticket's Tests line picks
-among them; a new seam goes to the Product Owner.
+(`tests/node/host-commands.helpers.ts`; #590 comment 7870535965), and node:test on a script's
+module that opens connections, against a server the test itself starts on the loopback
+(`tests/node/stack-check-send.test.ts`; #633). A ticket's Tests line picks among them; a new seam
+goes to the Product Owner.
 
 ## Agent skills
 
