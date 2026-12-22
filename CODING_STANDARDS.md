@@ -209,6 +209,10 @@ Read "Every test", then the heading that fits the ticket's tests.
   `npm run jscpd` reports is resolved the same way; lines reordered or reshaped until the copy falls
   under its threshold still hold the clone (#344 retro: a Service's header test and a Health
   Report's).
+- A case fails without the clause it is for. `node scripts/mutants.ts <module> <test> <list.json>
+  <out-dir>` shows it for a module's clauses: it runs the test against a copy of the module for each
+  clause changed, and prints the mutants no case notices (#631 retro: six tickets had each copied a
+  script for this).
 - A case for a refusal reads the refusal's own message, such as the file and line it names, beside
   its exit status: a command that crashes, or is not there yet, exits 1 too (#527 retro: "stops where
   Gitleaks alone passes" passed in the red run, before the command existed).
@@ -433,6 +437,14 @@ this section covers for an error taken as "missing" or as an empty list. In #580
 the copy off the host while it could not list the finished sets; like #575's `host.env`, that was
 found by hand.
 
+A check that judges from more than one reading, such as a file, a unit's state and a line of its
+own request, has an answer for each reading it lacks: it fails or is not judged, and it passes only
+what it read. A pull request that adds or changes such a check gives the answers as a table, one
+row a reading, and review tries each row. A question to the Product Owner about one row asks the
+rule for the whole table. In #631 the new check passed with "0 notices" while systemd did not
+report the application's unit; the first answer named two readings, and the next review found the
+same pass in two more.
+
 A tool that such a command, or `scripts/release.ts`, asks a question answers "no" only by the exit
 its documentation gives that meaning: `podman image exists` exits 1 for an image that is not there
 and 125 when it cannot open its storage (podman-image-exists(1), Podman 6.2.1), `grep` 1 for no line
@@ -519,7 +531,10 @@ Three review rounds of #463's code did not find these; the rehearsal machine did
 A refusal, an exit status or a line that a host command gains has a case in
 `tests/node/<command>-command.test.ts`, which runs the command itself with stand-ins
 (`tests/node/host-commands.helpers.ts`). Its planning module's test does not reach the code that
-reads git, podman or systemctl and turns their answers into the module's facts (#590).
+reads git, podman or systemctl and turns their answers into the module's facts (#590). A ticket
+whose Tests line leaves that case out for a command it changes goes to the Product Owner before
+the first commit: review cannot settle a ticket against a standard. In #631 three review rounds
+reported it, and the new lines of `scripts/watch.ts` reached `main` without a run.
 
 A file a host step runs exists in the checkout that step names. A change that adds or edits one
 after its Release's pin says where the host gets it. In #466, `scripts/host/preflight.sh` was
