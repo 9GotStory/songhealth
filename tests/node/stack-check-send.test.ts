@@ -12,12 +12,7 @@ import { join } from "node:path";
 import { after, before, describe, it, type TestContext } from "node:test";
 import { createServer, type TLSSocket } from "node:tls";
 
-import {
-	ADMIN_UPLOAD_BYTES,
-	type Check,
-	SITE_NAME,
-	type Target,
-} from "../../scripts/stack-check/plan.ts";
+import { type Check, SITE_NAME, type Target } from "../../scripts/stack-check/plan.ts";
 import { send } from "../../scripts/stack-check/send.ts";
 
 /** Longer than any case that must not meet the limit takes. */
@@ -39,6 +34,9 @@ const GET: Check = {
 };
 const POST: Check = { ...GET, method: "POST" };
 const BODY_BYTES = 5 * 1024 * 1024;
+/** More than the connection's buffers take while nobody reads it, and little enough to encrypt well
+ * within LIMIT_MS: the client and the server share one event loop. */
+const UNREAD_BYTES = 16 * 1024 * 1024;
 
 /** An answer of `body`, whose declared length is `length`. */
 function http(status: number, body: string, length = body.length): string {
@@ -98,7 +96,8 @@ async function serve(t: TestContext, behave: (connection: Connection) => void): 
 		};
 		socket.on("data", readHead);
 	});
-	// The TCP connection under the TLS one: only it can be reset.
+	// The TCP connection under the TLS one: `resetAndDestroy` throws on any other socket
+	// (Node 26.13.0 doc/api/net.md).
 	server.on("connection", (socket: Socket) => {
 		tcp = socket;
 		sockets.add(socket);
@@ -165,7 +164,8 @@ describe("the stack check's sender", { timeout: 10_000 }, () => {
 		assert.equal(await received, 0);
 	});
 
-	// A close and a reset reach the sender by different events of Node's client.
+	// Node's client gives a close as the answer's error and a reset as the request's
+	// (Node 26.13.0's `_http_client` module, `socketCloseListener` and `socketErrorListener`).
 	for (const ending of ["closed", "reset"] as const)
 		it(`keeps the status and the part that came of an answer cut short, with the error: ${ending}`, async (t) => {
 			const at = await serve(t, ({ socket, reset }) => {
@@ -189,6 +189,16 @@ describe("the stack check's sender", { timeout: 10_000 }, () => {
 		});
 	});
 
+	it("gives the certificate's error, with no handshake, when no trusted authority issued it", async (t) => {
+		let reached = false;
+		const at = await serve(t, () => (reached = true));
+		assert.deepEqual(await send(GET, at, { ca: undefined, waitMs: AMPLE_MS }), {
+			error: "DEPTH_ZERO_SELF_SIGNED_CERT",
+			secured: false,
+		});
+		assert.equal(reached, false);
+	});
+
 	it("gives TIMEOUT within the limit when the server never answers", async (t) => {
 		const at = await serve(t, () => {});
 		const start = performance.now();
@@ -206,7 +216,7 @@ describe("the stack check's sender", { timeout: 10_000 }, () => {
 			// Time for the answer to be read first.
 			setTimeout(() => socket.destroy(), 50);
 		});
-		const body = Buffer.alloc(ADMIN_UPLOAD_BYTES);
+		const body = Buffer.alloc(UNREAD_BYTES);
 		const start = performance.now();
 		assert.deepEqual(await send(POST, at, { ca, waitMs: AMPLE_MS, body }), {
 			status: 403,
@@ -221,14 +231,15 @@ describe("the stack check's sender", { timeout: 10_000 }, () => {
 			socket.pause();
 			socket.write(http(403, "refused"));
 		});
-		const body = Buffer.alloc(ADMIN_UPLOAD_BYTES);
+		const body = Buffer.alloc(UNREAD_BYTES);
 		const start = performance.now();
 		assert.deepEqual(await send(POST, at, { ca, waitMs: LIMIT_MS, body }), {
 			status: 403,
 			body: "refused",
 			secured: true,
 		});
-		// An earlier answer would mean that the connection's buffers had taken the whole body.
+		// An earlier answer would mean that `send` did not wait for the body, or that the
+		// connection's buffers had taken it whole.
 		assertAtLimit(performance.now() - start);
 	});
 });
