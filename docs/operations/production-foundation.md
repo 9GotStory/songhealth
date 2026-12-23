@@ -667,16 +667,15 @@ nobody may use; it was deleted, and the steps ran again in the Operator's login.
    again under the managed settings. Then the negative tests (`docs/evidence/616-agent-access.md`)
    run from an agent's session; a failed one means the agents' access is not switched on.
 
-The token expires: the monthly security review reads its date, and a new one is made by step 7's
-second half. The review also reads its kind in the daily account: `gh auth token | cut -c1-4`
-prints `gith` for the fine-grained token, and `gho_` is an owner's login, which ADR 0011 rules
-out there and step 7 replaces (#471 retro: the daily account held one, and a scope it lacked was
-added to it by `gh auth refresh`). The negative tests run again at each monthly review
-(spec #506, D16).
+While the split stood, the token's date and kind were to be read, and the negative tests run, at
+each monthly security review. `gh auth token | cut -c1-4` prints `gith` for the fine-grained token
+and `gho_` for an owner's login, which ADR 0011 ruled out in the daily account and step 7 replaces
+(#471 retro: the daily account held one, and a scope it lacked was added to it by
+`gh auth refresh`).
 
-Since ADR 0012 (2026-12-23) these two checks have nothing to read: which GitHub login the daily
-account holds is not decided, and the negative tests describe a split that has ended. The monthly
-review's list for the workstation is to be written again (#648).
+ADR 0012 ended both on 2026-12-23: which GitHub login the daily account holds is not decided, and
+the negative tests describe a split that is over. What the review reads in their place is in
+[`lifecycle.md`](lifecycle.md#the-monthly-security-review) (#659).
 
 ## 5. One-time store provisioning
 

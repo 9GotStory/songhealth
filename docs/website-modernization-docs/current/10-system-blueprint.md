@@ -1,9 +1,9 @@
 # System Blueprint — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 10-system-blueprint
-> **Status:** CLEAN REBASELINE v2.10 — CURRENT native-only publication
-> **Version:** 2.10
-> **Last Updated:** 25 พฤศจิกายน 2569 (2026-11-25): Feature 016, Production Ready for Import (#452)
+> **Status:** CLEAN REBASELINE v2.11 — CURRENT native-only publication
+> **Version:** 2.11
+> **Last Updated:** 24 ธันวาคม 2569 (2026-12-24): upgrades and security patches (#659)
 > **Depends On:** `00-website-foundation.md` through `09-migration-plan.md`
 > **Purpose:** กำหนด architecture ปัจจุบันที่ใช้ Astro + EmDash แบบ platform-native และเพิ่ม Songhealth-specific code เฉพาะ gap ที่พิสูจน์แล้ว
 > **Implementation Authorization:** NONE
@@ -62,6 +62,11 @@
 > to #469 built it, and #470 hands it over with an update and a rollback on the Production host. The production import and the cutover ran first, at the go-live of 2026-12-05
 > (#450 comment 7429292308; `09` §18).
 
+> **Upgrade decision (Product Owner, 2026-11-30; spec #506 D16, kept by #506 comment 8000751094):**
+> an upgrade or a security patch of a pinned version is allowed once the Product Owner approves it.
+> A fork and a vendor patch stay out. This replaces V1's line against every upgrade (§2, §24).
+> `docs/operations/lifecycle.md` says how new versions are watched and how fast each is acted on.
+
 ---
 
 # 1. Architecture Principle
@@ -81,7 +86,7 @@ Clean Rebaseline v2.2 ยืนยันจาก adversarial review ว่า S
 - Language: **TypeScript**
 - Database: **PostgreSQL**
 - Media: **persistent native local storage supported by deployment; not immutable evidence storage**
-- Pinned CMS for this V1 scope: **EmDash 1.1.0; no upgrade/vendor patch/fork**
+- Pinned CMS: **EmDash 1.1.0; upgraded only with the Product Owner's approval; no vendor patch or fork**
 - Runtime: **supported Node.js version compatible with selected Astro/EmDash release**
 - Production container runtime: **rootless Podman (OCI containers)**
 - Production service lifecycle: **systemd Quadlet**
@@ -530,7 +535,8 @@ Version 1 ไม่มี baseline requirement สำหรับ:
 - Native relations/media/redirects: **YES, with documented native limitations; no Q3/Q4 enforcement claim**
 - ITA: **YES (Feature 004): a native collection with a blocks field (`docs/adr/0006`); no historical-evidence guard**
 - Published-required-reference removal veto / cross-record atomicity: **DEFERRED from V1**
-- Upstream-change pursuit / upgrade / vendor patch / custom history or relationship-locking subsystem: **NO**
+- Upgrade or security patch of a pinned version: **YES, each with the Product Owner's approval (`docs/operations/lifecycle.md`)**
+- Upstream-change pursuit / vendor patch / fork / custom history or relationship-locking subsystem: **NO**
 - Runtime configuration contract: **native `PG*` PostgreSQL inputs + `EMDASH_MIGRATION_DATABASE_URL` migration connection + `EMDASH_SITE_URL` + `HOST`/`PORT` + `EMDASH_ENCRYPTION_KEY`; runtime and migration inputs identify the same intended database**
 - Media storage path: **stable application path `./media`; no `MEDIA_DIRECTORY` runtime input**
 - Named Songhealth Policy/Domain Layer: **NO baseline requirement**

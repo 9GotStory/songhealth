@@ -4,6 +4,10 @@ status: accepted
 
 # Production runs on a host shared with the office's other systems
 
+> **Note (2026-12-24; #659):** the last trade-off below calls this repository private. It is public
+> again since 2026-12-22. The decision stands, and so does the rule that the repository gives
+> nothing away about the host.
+
 Feature 001 described a production host that ran Songhealth alone and left the reverse proxy,
 monitoring and scheduled backups outside its scope. The office will instead rent one server from
 an outside provider, running Ubuntu Server LTS, as its central server for several systems. That

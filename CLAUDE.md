@@ -51,6 +51,9 @@ ticket (or `/implement-spec`), which drives `/tdd` and closes with `/code-review
   - run `rtk gh pr merge <n> --merge --match-head-commit <headRefOid>` as a standalone command;
   - then verify the merged tree.
 
+  GitHub protects `main` too: a pull request with `checks` and `windows-client` passed, no force
+  push, no deletion, no bypass.
+
   A feature the Product Owner has not accepted goes into `main` only on their word.
 
 ## Checks
@@ -206,8 +209,9 @@ tools before relying on it:
 - PostgreSQL on a private network;
 - persistent database and media volumes that survive container recreation.
 
-Procedures are in `docs/operations/production-foundation.md` and
-`docs/operations/runtime-secret-recovery.md`. Docker, Compose and Kubernetes are not baselines.
+`docs/operations/lifecycle.md` says what is done to run the site, when and on whose approval: read it
+before a Release, a security review, a hotfix or an incident. Procedures are in
+`docs/operations/production-foundation.md` and `docs/operations/runtime-secret-recovery.md`. Docker, Compose and Kubernetes are not baselines.
 
 **Agents act on Production with the Operator's approval** (ADR 0012, which replaces ADR 0011).
 An agent may read the Production host's state within its task. It changes nothing there until the
