@@ -169,7 +169,7 @@ The office's central server, on which Songhealth's production runtime runs besid
 _Avoid_: VPS (a word for buying one), production server, production-capable verification host
 
 **Staging** (เครื่องซ้อม):
-The place where a Release, a restore or a risky step is tried before the Production host. Today the rehearsal machine, a virtual machine on the workstation, plays it. It holds synthetic content only, never a production Recovery Set or a production secret.
+The place where a Release, a restore or a risky step is tried before the Production host. Today the rehearsal machine, a virtual machine on the workstation, plays it. It holds the seed, test data and content checked to be public, never a production Recovery Set or a production secret.
 _Avoid_: UAT, test server, the development runtime
 
 **Release** (รุ่นเผยแพร่):

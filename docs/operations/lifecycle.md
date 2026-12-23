@@ -21,9 +21,10 @@ Operator has approved the exact command
 ## The monthly security review
 
 Each review is one GitHub issue, "Security review <year>-<month>", also when it finds nothing. It
-names each item below with its result, and each finding with what it reaches on this site. The
-repository is public: a finding is written at class level (`docs/agents/issue-tracker.md` "Record a
-security finding").
+names each item below as "nothing new" or as a finding, and each finding with what it reaches on
+this site. The repository is public, so a finding is written at class level, and what was read stays
+outside: the hosts' versions and waiting updates, the keys' fingerprints and the login's scopes go
+into a folder the issue names (`docs/agents/issue-tracker.md` "Record a security finding").
 
 **How fast a finding is acted on:**
 
@@ -52,16 +53,18 @@ major version of Astro, EmDash, Node.js or PostgreSQL is planned as its own work
 | Agents' refusals | `jq -r '.permissions.deny[]' /etc/claude-code/managed-settings.json` | the rules ADR 0012 keeps: a push to `main`, a force push, `--no-verify`, an edit of the scanner's exceptions |
 | Keys on the Production host | `ssh-keygen -lf ~/.ssh/authorized_keys`, in both of the accounts that act for Songhealth there: the Deployment account and the Operator's administration account | only keys the Operator knows. The deploy key Claude Code uses is the Deployment account's |
 | Secrets on the Production host | `podman secret ls` | dates alone, never a value: a secret older than an event that should have changed it |
-| The systems | on the Production host and the rehearsal machine: `cat /etc/os-release`, `podman --version`, `apt list --upgradable`, `ls /run/reboot-required` | the two run the same Ubuntu release and Podman version; no security update waits; no restart is pending. The answer is as old as the package lists: `ls -l /var/lib/apt/periodic/update-success-stamp`. The rehearsal machine is mostly off, so its lists are read anew first (`sudo apt update`) |
+| The systems | on the Production host and the rehearsal machine: `cat /etc/os-release`, `podman --version`, `apt list --upgradable`, `ls /run/reboot-required` | the two run the same Ubuntu release and Podman version; no security update waits; no restart is pending. The answer is as old as the package lists: `ls -l /var/lib/apt/periodic/update-success-stamp`. The rehearsal machine is mostly off, so its administrator account reads them anew first (`sudo apt-get update`): on 2026-12-24 lists a month old showed no security update, and new ones showed many |
 
 The login agents use, their refusals and the keys on the Production host replace #616's negative
-tests, which described the split ADR 0012 ended.
+tests, which described the split ADR 0012 ended. A secret is changed on an event, never by the calendar: a
+leak known or suspected, a person or a device that loses access, or the end of the work a temporary
+one was made for. Its steps are ticket #660's.
 
 **A finding in the history.** The report stays outside the repository. The issue names the
 finding's rule, its file, its commit and what kind of text it is, such as "a word in a sentence",
-and never the text itself (#659 comment 8012736303). To judge it, an agent prints the line with every
-run of 8 or more letters, digits or key characters replaced by its length, plain words kept. The
-Product Owner then decides: an exception, which only they
+and never the text itself (#659 comment 8012736303). To judge it, an agent prints the line with each token that could be a
+secret replaced by its length and its kinds of characters, and plain lower-case words kept (#506
+comment 7859065548). The Product Owner then decides: an exception, which only they
 write in `.gitleaksignore`, or a secret, which is treated as leaked.
 
 ## A Release
@@ -76,7 +79,10 @@ it with its reason, and the Product Owner approves it before the cut.
   normal update.
 
 A version is built once. The archive that was rehearsed is the archive that goes to Production, and
-a version that failed is never used again: the fix takes the next number.
+a version that failed its rehearsal or on Production is never used again: the fix takes the next
+number. The archive of each Release that reached Production stays on the workstation, and the host
+keeps the current one and the one before. Removing an older one from the host is a change the
+Operator approves.
 
 **Who checks it:**
 
@@ -89,9 +95,11 @@ a version that failed is never used again: the fix takes the next number.
 Nothing is edited or built on Production. The ways out are a rollback and a new Release.
 
 - **The Release changed no stored data:** roll the image back first, then fix.
-- **It changed stored data:** fix forward with a new Release first. A rollback then also restores
-  the Recovery Set taken before the update, and loses what was written since. The Operator approves
-  it each time.
+- **It changed stored data:** fix forward with a new Release first. A rollback that restores the
+  Recovery Set taken before the update loses what was written since, and the Operator approves it
+  each time. After an EmDash migration it is the only way back. After a content model update alone,
+  the image can go back by itself, where the rehearsal showed that the earlier Release serves on the
+  new model.
 
 The Operator may stop the site while deciding.
 
@@ -107,7 +115,9 @@ A Release with an EmDash migration or a content model update says so, and names 
   changes. The freeze stays through a failed update or a restore;
 - a structure is added in one Release and the old one removed in a later one.
 
-The freeze and that rehearsal have not been tried yet. The EmDash 1.8.0 upgrade tries them.
+The rehearsal ran so for 1.2.0's content model update (2026-12-17, `production-foundation.md` §7.12).
+The freeze is untried, and so is a Release with an EmDash migration: the EmDash 1.8.0 upgrade tries
+both.
 
 ## A hotfix
 
@@ -116,8 +126,10 @@ The freeze and that rehearsal have not been tried yet. The EmDash 1.8.0 upgrade 
   `hotfix/<version>`, a temporary branch from the tag of the Release on Production. That path
   carries no change of stored data. The rehearsal, the checks and the approvals are the same.
 
-The second way has not been used. CI does not run on `hotfix/*` and `release.ts cut` refuses a
-commit that is not on `main`; both are changed when the first such branch is needed.
+The second way has not been used, and its tools are changed when the first such branch is needed: CI
+runs on a pull request into `hotfix/*` and not on a push to it, `release.ts cut` refuses a commit
+that is not on `main`, and `release.ts pinned` one that is on neither `main` nor a feature's
+integration branch.
 
 ## An incident
 

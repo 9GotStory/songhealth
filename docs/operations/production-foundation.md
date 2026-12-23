@@ -493,10 +493,9 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
    connection string not echoed) from the mail provider's account (§4.4), and the site file placed
    and Caddy reloaded; a site file Caddy refuses is taken out again before any reload. It prints no
    secret and replaces none that exists.
-   From here on the Operator works as the account over SSH, from their account (§4.8), and copies
-   `install-node.sh`,
-   `provision-stores.sh`, the Release's folder and the units from the same checkout to the
-   account's home with `scp`.
+   From here on the work is done as the account over SSH, by the Operator or by an agent under
+   ADR 0012: `install-node.sh`, `provision-stores.sh`, the Release's folder and the units from the
+   same checkout are copied to the account's home with `scp`.
 2. **Node, as the account.** `bash install-node.sh <version>` with the version `package.json`
    pins (`engines.node`): [`scripts/host/install-node.sh`](../../scripts/host/install-node.sh)
    downloads the official Linux x64 archive, checks it against the release's `SHASUMS256.txt`
@@ -1215,8 +1214,9 @@ the application runs, the tables it writes differ.
 A Release (`GLOSSARY.md`) is an image built on the workstation from a commit, identified by its
 version, that commit and its digest, and moved to the host as an archive (spec #450 "Releases").
 Versions follow SemVer: `1.0.0` is a Release, and a version with a pre-release part, such as
-`1.0.0-rc.1`, is a release candidate for the rehearsal. **Cutting a Release deploys nothing and
-needs no approval.** The Operator's approval sits before a deployment, after the pin below has been
+`1.0.0-rc.1`, is a release candidate for the rehearsal. The Product Owner approves a Release's version
+before the cut ([`lifecycle.md`](lifecycle.md#a-release)). **Cutting a Release deploys nothing.** The
+Operator's approval sits before a deployment, after the pin below has been
 reviewed, and every deployment needs its own; a version is not that approval, and it is not
 go-live.
 
@@ -1402,7 +1402,7 @@ below are the ones run there.
    the site during the run; while the application is down the proxy answers the nightly set's
    notice with 503 (§10, #460).
 3. **The checkout**: a git checkout at the Release record's `buildCommit` (§7.7) in the account's
-   home, made from a bundle the Operator copies over SSH from their account (§4.8), so that the
+   home, made from a bundle copied over SSH from the workstation, so that the
    host needs no access to
    GitHub (`git bundle create <file> <branch>` on the workstation; on the host
    `git clone --no-checkout <file> <dir>` and `git -C <dir> checkout --detach <buildCommit>`).
@@ -2114,11 +2114,9 @@ and `watch-journal`). Announce the window first.
 2. The Operator approves the deployment of that version.
 3. The Release's folder (`record.json`, the archive and its `.sha256`, with a Release's
    `recovery/` from §7.7) goes to the host's `~/releases/<version>/`. A bundle of the branch that
-   holds the pin commit goes with it, into the account's home. The Operator copies both from
-   their account (§4.8): the folder through §4.8 step 2's read access, once its `setfacl -R` line
-   has run again for the new version, and the bundle from the Operator's own clone. Untried as
-   written: 1.2.2, the first Release after #616 made the account, was copied from the daily
-   account instead, by an agent under ADR 0012 (§4.8), with the block below.
+   holds the pin commit goes with it, into the account's home. Both are
+   copied from the workstation's daily account with the block below, by the Operator or by an agent
+   under ADR 0012, as 1.2.2, 1.2.3 and 1.2.4 were.
    `<releases>` is where the cut wrote the folder (§7.7; by default
    `~/.local/share/songhealth/releases`):
 
@@ -2376,7 +2374,8 @@ Before the window, the workstation runs §7.4's `--check` from a checkout at the
 against the site. It names the changes to the seed's model and changes nothing. A plugin's settings
 are no part of that model, so a Release that changes them, as 1.2.0 did Office Contact's, names
 that itself. The Operator's approval covers them, with any stored value they
-delete. Staff save no content from the update's `yes` until the step and its checks are done. Once
+delete. Nobody writes from before the update's `yes` until the step and its checks are done: the
+write freeze of [`lifecycle.md`](lifecycle.md#a-release-that-changes-stored-data), untried so far. Once
 the update has ended `done` and the sign-in check has run:
 
 1. Take a Recovery Set under the new Release, with the night's run by hand (§7.9). The update's own
