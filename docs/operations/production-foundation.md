@@ -464,8 +464,8 @@ bash preflight.sh --caddy-sites-dir <the same directory> [--caddyfile <...>] --a
   run as root, creates it as root's, and the reload then fails.
 
 1. **Root steps, by the Operator.** From a checkout at the Release record's
-   `deploymentConfigCommit` (§7.7), with Songhealth's site file and the public key of the
-   Operator's account (§4.8)
+   `deploymentConfigCommit` (§7.7), with Songhealth's site file and the Operator's public key
+   (§4.8)
    copied to the host (the Operator's own copy, by their own means):
 
    ```bash
@@ -554,6 +554,11 @@ invocation by systemd's own count); the database service's, 87 to 89 MiB for eac
 systemd's count; and the whole machine's, at most 3,023 MiB used of 5,919 MiB.
 
 ### 4.8 The Operator's account on the workstation (#616)
+
+> **Replaced on 2026-12-23 (ADR 0012, #648).** The daily account holds a production key and sudo
+> again, and agents may act on Production with the Operator's approval. The Operator's account
+> still exists as a spare way in. The steps below are the record of how #616 made the split, and
+> the way back to it.
 
 An AI agent has no way to act on Production (ADR 0011). The agents run as the workstation's daily
 account, which holds no production key, no owner login on GitHub and no sudo. The Operator works
@@ -659,6 +664,10 @@ prints `gith` for the fine-grained token, and `gho_` is an owner's login, which 
 out there and step 7 replaces (#471 retro: the daily account held one, and a scope it lacked was
 added to it by `gh auth refresh`). The negative tests run again at each monthly review
 (spec #506, D16).
+
+Since ADR 0012 (2026-12-23) these two checks have nothing to read: which GitHub login the daily
+account holds is not decided, and the negative tests describe a split that has ended. The monthly
+review's list for the workstation is to be written again (#648).
 
 ## 5. One-time store provisioning
 
@@ -1340,9 +1349,9 @@ below are the ones run there.
    `umask 077` (for example `~/.config/songhealth-t016/setup-token` and `harness-token`, mode
    0600), never into a chat, a command line or evidence, and removes both files after the run.
 
-   On the Production host only the Operator's key logs in as the Deployment account, from their
-   account on the workstation (§4.8; #467 used Claude Code's key, Product Owner, #467 comment
-   7400240325, before ADR 0011). The Operator writes each value into a 0600 file in that account,
+   On the Production host the Operator, or an agent with the Operator's approval (ADR 0012), does
+   this step from the workstation (§4.8; #467 used Claude Code's key, Product Owner, #467 comment
+   7400240325). The Operator writes each value into a 0600 file in that account,
    pasting it at a prompt there, and the session writes it on the host from standard input:
 
    ```bash
@@ -1964,10 +1973,9 @@ An update replaces the Release that runs on the host with a later one, in the or
 (spec #450 "Releases"). A rollback goes back once, to the Release the update replaced: with its
 image alone, or with the Recovery Set the update took first restored as well. Both run on the host
 as the Deployment account through [`scripts/deployment.ts`](../../scripts/deployment.ts), whose
-rules are in its planning module, `scripts/deployment/plan.ts` (#463). Both are the Operator's,
-from their
-account on the workstation (§4.8, ADR 0011): a person in a terminal on the host runs every step
-below. **Each update and each rollback needs
+rules are in its planning module, `scripts/deployment/plan.ts` (#463). Both are run from the
+workstation, by the Operator or by an agent under ADR 0012's rules (§4.8): an agent shows the
+Operator what the command printed and types `yes` only on the Operator's word. **Each update and each rollback needs
 the Operator's approval**, given for that version before its archive moves (spec #450, step 5) and
 typed as `yes` once the command has shown what it will do. A version, a cut or a pin is not that
 approval (§7.7).
