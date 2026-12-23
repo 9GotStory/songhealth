@@ -125,6 +125,14 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`src/schema/zod-generator.ts`, `src/utils/url.ts` `isSafeUrlFieldValue`). `isSafeHref`, exported
   from `emdash`, is the same check for rendering an href: a body's `link` mark renders its `href`
   through `sanitizeHref`, which keeps a site-relative address (`src/components/marks/Link.astro`).
+- A body's HTML goes through sanitize-html (`src/utils/sanitize.ts` `sanitizeContent`) in two places:
+  an HTML block without `isolated` (`src/components/HtmlBlock.astro`), and an embed with `html` that
+  is no YouTube, Vimeo, video or audio embed (`src/components/Embed.astro`). An isolated block
+  renders in a sandboxed frame instead. The tags, attributes, schemes and frame hosts it keeps are
+  the `SITE_HTML_*` lists of `@emdash-cms/admin/dist/html-block.js`: no `style`, no `colspan` or
+  `rowspan`, and an `iframe`'s `src` only for `www.youtube.com` and `player.vimeo.com`. What
+  sanitize-html 2.19.0 filters differently from 2.18.0 under these lists is in #653 comment
+  7992603318. No public page held either one on 2026-12-23.
 - `extractPlainText`, exported from `emdash`, turns Portable Text into plain text
   (`src/search/text-extraction.ts`). It needs no search index, so it works on PostgreSQL.
 - `Astro.rewrite("/404")` answers 404, and EmDash logs the miss (`src/astro/middleware/redirect.ts`).
