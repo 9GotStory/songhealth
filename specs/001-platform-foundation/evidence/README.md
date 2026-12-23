@@ -13,7 +13,7 @@ acceptance is the Product Owner's, on this index.
 
 | Task | What it shows | Result | Acceptance |
 | --- | --- | --- | --- |
-| T001 | [The dependency baseline revalidated](T001-dependency-baseline.md) (2026-10-06) | no BLOCKED: the baseline was valid. Node 26.13.0 and npm 12.2.1 have replaced its Node 24 line since (`package.json` `engines`) | US1 accepted (`tasks.md` "Marker reconciliation") |
+| T001 | [The dependency baseline revalidated](T001-dependency-baseline.md) (2026-10-06) | no BLOCKED: the baseline was valid. A Node 26 release and npm 12.2.1 have replaced its Node 24 line since (`package.json` `engines`) | US1 accepted (`tasks.md` "Marker reconciliation") |
 | T006 | [EmDash 1.1.0 on PostgreSQL 18.6](T006-emdash-postgresql-compatibility.md), the hard compatibility gate | PASS | US1 accepted (same) |
 | T015 | [User Story 1, the canonical platform](T015-us1-canonical-platform.md), from a clean checkout | PASS on every criterion | US1 accepted (same) |
 | T022 | [User Story 2, production durability](T022-us2-production-durability.md) ([transcript](T022-us2-production-durability-transcript.txt)): the T016 harness on the Production host, 2026-12-04 (#467) | PASS, every stage, 504.3 s | accepted, #467 comment 7402852229 |

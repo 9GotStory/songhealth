@@ -2177,6 +2177,20 @@ and `watch-journal`). Announce the window first.
    two `FEEDBACK_MAIL_` lines of `songhealth-app.env` are removed, the script runs again and the
    application is restarted (§7.1), as #516 did. After that restart, the account runs the sign-in
    check ("After the update" below), which must print `OK`.
+7. When the Release moves the Node that `package.json` pins (`engines.node`), as 1.2.4 does (#661),
+   the account's own Node moves too, before the update. As the account, from the checkout step 5
+   moved:
+
+   ```bash
+   bash ~/songhealth-deployment/scripts/host/install-node.sh <engines.node>
+   ```
+
+   `<engines.node>` is what `grep '"node"' ~/songhealth-deployment/package.json` prints. The last
+   line the script prints is the new version. The watch and the nightly run take it from their next
+   start (`~/.local/bin/node`), and nothing is restarted. A rollback of the Release leaves this Node
+   in place. The earlier one stays under `~/.local/opt`, and
+   `ln -sfn ~/.local/opt/node-v<earlier>-linux-x64/bin/node ~/.local/bin/node` goes back to it.
+   Untried until 1.2.4's rehearsal.
 
 **The update**, as the account (`XDG_RUNTIME_DIR` for `systemctl --user` over SSH; Node is
 `~/.local/bin/node`, §4.7 step 2), in the unit that a closed terminal does not end (§7.13):
