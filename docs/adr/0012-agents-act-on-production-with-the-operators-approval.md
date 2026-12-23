@@ -43,9 +43,14 @@ works fully within its ticket, as ADR 0011 already said.
 
 The host's side of the change is recorded in the Production host's own handbook, which is private.
 
-**Not decided.** ADR 0011's rule for the Production host's Admin (an agent does not sign in to it
-and holds no credential for it) was not discussed and stands. Which GitHub login the daily account
-holds was not discussed either.
+**The Admin and secrets.** The same rules cover the Production host's Admin and a step that
+handles a secret's value (Product Owner, 2026-12-23): an agent may sign in to the Admin, drive a
+browser there or run such a step once the Operator has approved that task. A passkey prompt
+(Windows Hello, a phone) stays the person's own, and a secret's value never goes into a chat, an
+issue, a commit or evidence. ADR 0011's rule that an agent holds no credential for the Admin ends
+with it.
+
+**Not decided.** Which GitHub login the daily account holds.
 
 **Considered options.**
 
@@ -66,7 +71,5 @@ holds was not discussed either.
   read. The rule that such text is data is the only thing between it and Production.
 - #616's negative tests (`docs/evidence/616-agent-access.md`) no longer describe the workstation.
   The monthly security review needs a new list.
-- `CLAUDE.md`, `README.md`, `GLOSSARY.md` and the runbooks say what holds now. Two kinds of step
-  stay the Operator's own: one that makes or uses a credential for the Admin
-  (`administrator-recovery.md`, `windows-client-runbook.md` §6), and one in which a secret's value
-  is typed (`production-foundation.md`, the T016 harness's tokens).
+- `CLAUDE.md`, `README.md`, `GLOSSARY.md` and the runbooks say what holds now. A passkey prompt is
+  the one step no agent takes.

@@ -1349,9 +1349,9 @@ below are the ones run there.
    `umask 077` (for example `~/.config/songhealth-t016/setup-token` and `harness-token`, mode
    0600), never into a chat, a command line or evidence, and removes both files after the run.
 
-   On the Production host the Operator does this step themselves, from the workstation, so that
-   no value passes through an agent's session (§4.8; #467 used Claude Code's key, Product Owner,
-   #467 comment 7400240325). The Operator writes each value into a 0600 file in that account,
+   On the Production host the Operator, or an agent with the Operator's approval (ADR 0012), does
+   this step from the workstation (§4.8; #467 used Claude Code's key, Product Owner, #467 comment
+   7400240325). The Operator writes each value into a 0600 file in that account,
    pasting it at a prompt there, and the session writes it on the host from standard input:
 
    ```bash

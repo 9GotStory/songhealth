@@ -44,7 +44,7 @@ and only with the Operator's approval.
 | Step | Who |
 |---|---|
 | 1. Approve this run, for this account | **Operator** |
-| 2. Run the script on the Production host as the Deployment account | **Operator**, in their own terminal; an AI agent may prepare the command and never runs it, since the link it writes is a credential for the Admin (ADR 0011's rule for the Admin, which ADR 0012 leaves standing) |
+| 2. Run the script on the Production host as the Deployment account | **Operator**, or an AI agent once the Operator has approved this run (ADR 0012); the link it writes is a credential and is never shown in a chat or an issue |
 | 3. Bring the link file to the Administrator's computer and delete it on the host | **Operator** |
 | 4. Open the link, press Continue | **the locked-out Administrator** |
 | 5. Add a new passkey with Windows Hello, remove the lost ones | **the locked-out Administrator** (Windows Hello is theirs alone) |
