@@ -55,7 +55,7 @@ ticket (or `/implement-spec`), which drives `/tdd` and closes with `/code-review
 
 ## Checks
 
-The feedback loop for `/implement` and `/tdd` (Node 26.13.0, npm 12.2.1, as `package.json` engines pins):
+The feedback loop for `/implement` and `/tdd` (Node 26.15.1, npm 12.2.1, as `package.json` engines pins):
 - `npm run typecheck`;
 - `npm run lint` (ESLint, `eslint.config.mjs`) on the whole tree;
 - `npm run test:node`;

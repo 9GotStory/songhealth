@@ -5,7 +5,7 @@
 # account, never as root. No dependency and no development toolchain is installed: no npm package,
 # no compiler, nothing from the distribution's archive.
 #
-#   bash install-node.sh <version>     e.g. 26.13.0, the value of package.json "engines.node"
+#   bash install-node.sh <version>     e.g. 26.15.1, the value of package.json "engines.node"
 #
 # It installs into ~/.local/opt/node-v<version>-linux-x64 and points ~/.local/bin/node at it. The
 # official archive also carries npm, npx, corepack and the C headers for native addons; they are

@@ -63,7 +63,7 @@ and `09` differ, `09` wins and the difference goes to the Product Owner.
 ## Setup for the commands
 
 Run on the production host, from a checkout at the deployed commit, on the Node `package.json`
-pins (26.13.0), with `npm ci --include=dev`: the script needs the converter in `devDependencies`.
+pins (26.15.1), with `npm ci --include=dev`: the script needs the converter in `devDependencies`.
 
 ```bash
 STATE=<a folder outside the repository, mode 0700>

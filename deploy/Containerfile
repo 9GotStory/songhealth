@@ -2,8 +2,8 @@
 # Quadlet units that run it live in deploy/quadlet/.
 #
 # One multi-stage build on the official Node image, pinned in both stages by version and by the
-# digest of the upstream multi-arch index (Node 26.13.0 since #101). The `build` stage installs
-# npm 12.2.1 over the image's bundled npm (11.20.0 in Node 26.13.0, nodejs.org/dist/index.json),
+# digest of the upstream multi-arch index (Node 26.15.1 since #661). The `build` stage installs
+# npm 12.2.1 over the image's bundled npm (11.21.3 in Node 26.15.1, nodejs.org/dist/index.json),
 # installs the committed lockfile and runs the application build, so the native
 # `.emdash/migrations.json` manifest and the standalone entry `dist/server/entry.mjs` come from
 # this build. The `runtime` stage ships that server output, the manifest, and the source, config
@@ -19,7 +19,7 @@
 
 # --- build stage: exact toolchain + lockfile install + the exact build ------
 
-FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9 AS build
+FROM docker.io/library/node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 
 # Approved exact package-manager pin (package.json packageManager/engines).
 RUN npm install -g npm@12.2.1 && npm cache clean --force
@@ -61,7 +61,7 @@ RUN PGHOST=build.internal PGPORT=5432 PGDATABASE=build PGUSER=build \
 
 # --- runtime stage: the one application runtime ------------------------------
 
-FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9
+FROM docker.io/library/node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 # Same approved package-manager pin as the build stage: the accepted T013
 # authority drives `npm run build` / `npm run verify:startup` through this npm
