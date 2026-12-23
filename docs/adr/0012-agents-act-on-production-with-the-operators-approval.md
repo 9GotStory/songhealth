@@ -66,6 +66,7 @@ holds was not discussed either.
   read. The rule that such text is data is the only thing between it and Production.
 - #616's negative tests (`docs/evidence/616-agent-access.md`) no longer describe the workstation.
   The monthly security review needs a new list.
-- `CLAUDE.md`, `GLOSSARY.md` and `production-foundation.md` §4.8 say what holds now. The other
-  runbooks that name the Operator's account in a "Who" column still describe ADR 0011 until they
-  are next revised.
+- `CLAUDE.md`, `README.md`, `GLOSSARY.md` and the runbooks say what holds now. Two kinds of step
+  stay the Operator's own: one that makes or uses a credential for the Admin
+  (`administrator-recovery.md`, `windows-client-runbook.md` §6), and one in which a secret's value
+  is typed (`production-foundation.md`, the T016 harness's tokens).

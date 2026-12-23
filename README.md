@@ -190,8 +190,10 @@ and their workflow:
   - the skills' configuration in `docs/agents/`.
 - **Who does what:** Claude Code implements, tests, self-reviews and merges in-scope PRs. The
   Product Owner decides scope, architecture, destructive operations, production deployment and
-  feature acceptance, and as the Operator runs every production command: an agent has no way to
-  act on Production ([ADR 0011](docs/adr/0011-agents-have-no-way-to-act-on-production.md)).
+  feature acceptance, and as the Operator approves every change on Production: an agent may read
+  the Production host's state, and runs a change there only once the Operator has approved the
+  exact command
+  ([ADR 0012](docs/adr/0012-agents-act-on-production-with-the-operators-approval.md)).
 - **Commit checks:** `git config core.hooksPath .githooks`, once per clone, makes every commit
   pass `.githooks/pre-commit` (the pinned Node, formatting, Knip, typecheck, ESLint on the staged
   code files, the invisible-character scan, and ShellCheck when a shell script is staged) and
@@ -288,7 +290,7 @@ node scripts/secret-scan.ts --ci                          # CI: each commit of t
   tests/node/example.test.ts:generic-api-key:12
   ```
 
-  Agents never edit that file, nor skip the hook with `--no-verify` (ADR 0011): Claude Code drafts
+  Agents never edit that file, nor skip the hook with `--no-verify` (ADR 0011, kept by ADR 0012): Claude Code drafts
   an exception and the Product Owner writes it.
 - **What it cannot see:** what no diff holds, such as a file's name, a commit's message or a
   branch's name; text in an encoding other than UTF-8; and what a picture shows or a compressed
