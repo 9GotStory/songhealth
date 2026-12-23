@@ -57,7 +57,7 @@ and only with the Operator's approval.
 computer with Windows Hello that reaches the site under `https://songhealth.moph.go.th` (before the
 DNS switch, through the hosts-file entry of the
 [Windows client runbook](windows-client-runbook.md)); and a checkout of the deployed commit on the
-host, on the Node version `package.json` pins (26.13.0). Without a checkout, copy
+host, on the Node version `package.json` pins (26.15.1). Without a checkout, copy
 `scripts/admin-recovery.ts`, `scripts/admin-recovery/plan.ts`, `scripts/recovery-set/plan.ts` and
 `scripts/command-failure.ts` in that layout.
 

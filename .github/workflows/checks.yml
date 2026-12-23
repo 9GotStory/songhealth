@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.0
+          node-version: 26.15.1
           cache: npm
       # Gitleaks at the pinned version, its release refused unless its SHA-256 is the pinned one,
       # then on the PATH for the scan and for the node tests that run it (#617).

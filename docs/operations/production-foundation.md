@@ -341,8 +341,8 @@ Every production image is pinned by explicit version **and** immutable digest:
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
 - PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
 - The application image's build base is itself digest-pinned inside the Containerfile
-  (official Node 26.13.0 image since #101), on which the release candidates and every Release
-  from 1.0.0 to 1.2.3 were built; Feature 001's 0.0.1 was built on Node 24.21.0.
+  (official Node 26.15.1 image since #661, for CVE-2026-143945). The release candidates and every
+  Release from 1.0.0 to 1.2.3 were built on Node 26.13.0 (#101), and Feature 001's 0.0.1 on Node 24.21.0.
 
 Podman resolves the digest against local image storage, so any other or rebuilt image fails
 container creation closed. Two consequences for operators:
@@ -1134,7 +1134,7 @@ application is stopped, with a manifest of what both held; it holds no runtime s
 `runtime-secret-recovery.md` recovers on its own path. `10` §18 asks for one before a risky schema
 change, a bulk import or a major upgrade: the content-model update (§7.4) and the WordPress import
 (`wordpress-cutover.md` "Before cutover" step 10) are both. Run the command from a checkout at the
-deployed commit, on the Node `package.json` pins (26.13.0), as the deployment's user (#221):
+deployed commit, on the Node `package.json` pins (26.15.1), as the deployment's user (#221):
 
 ```bash
 SET=<an empty directory outside both volumes, mode 0700, such as ~/recovery-sets/<UTC time>>
@@ -1251,7 +1251,7 @@ A package it prints gets a ticket like #653, and the Product Owner decides wheth
 for it. It leaves out an advisory whose fix lies outside the pinned ranges, such as one that needs
 another EmDash version.
 
-**The cut.** From a clean checkout, on the Node `package.json` pins (26.13.0), with `gh` signed in
+**The cut.** From a clean checkout, on the Node `package.json` pins (26.15.1), with `gh` signed in
 and the development runtime running (the image check uses its network and database):
 
 ```bash

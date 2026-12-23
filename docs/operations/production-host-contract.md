@@ -102,7 +102,7 @@ Each item gives:
 - **Permission:** installing packages, setting subordinate ranges and lingering, and changing a
   safeguard are root steps of the Operator's, through Songhealth's guided script for the root steps
   it needs ([`scripts/host/root-setup.sh`](../../scripts/host/root-setup.sh), which installs these
-  packages by name where the host has not). The Deployment account has no sudo. Songhealth installs Node 26.13.0, the version
+  packages by name where the host has not). The Deployment account has no sudo. Songhealth installs Node 26.15.1, the version
   `package.json` pins, under the account from the official distribution with its checksum
   verified, for its operational scripts; no dependency and no development toolchain is installed
   on the host.
