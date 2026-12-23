@@ -555,6 +555,11 @@ systemd's count; and the whole machine's, at most 3,023 MiB used of 5,919 MiB.
 
 ### 4.8 The Operator's account on the workstation (#616)
 
+> **Replaced on 2026-12-23 (ADR 0012, #648).** The daily account holds a production key and sudo
+> again, and agents may act on Production with the Operator's approval. The Operator's account
+> still exists as a spare way in. The steps below are the record of how #616 made the split, and
+> the way back to it.
+
 An AI agent has no way to act on Production (ADR 0011). The agents run as the workstation's daily
 account, which holds no production key, no owner login on GitHub and no sudo. The Operator works
 from an account of their own, which holds all three. Its password, its key's passphrase and every

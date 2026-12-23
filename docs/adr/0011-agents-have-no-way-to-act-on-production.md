@@ -1,8 +1,12 @@
 ---
-status: accepted
+status: superseded by ADR 0012
 ---
 
 # Agents have no way to act on Production
+
+> **Superseded (2026-12-23; #648):** ADR 0012 ends the split between the Operator's account and
+> the daily account: agents may act on Production with the Operator's approval of each change.
+> This record stays as the decision of 2026-12-18 and as the way back to it.
 
 AI agents (Claude Code, Codex CLI and any later one) do much of Songhealth's work. Until #616 an
 agent's session ran as the workstation account that held the Production host's SSH key, the
