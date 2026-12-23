@@ -202,6 +202,8 @@ and their workflow:
   `node scripts/check-setup.ts` reports a clone whose hooks are not enabled or whose Gitleaks is
   not the pinned version; `scripts/local-checks.sh` runs it. `scripts/check-node.sh` also stops
   `scripts/dev-runtime-env.sh`, and with it every runtime test, on another Node.
+- **`main` is protected on GitHub** (#506 comment 8000751094): a change comes through a pull
+  request whose `checks` and `windows-client` passed. No force push and no deletion, for anyone.
 - **Workspace and runtime:** source development happens in `/home/thanakorn/dev/songhealth`
   (user `thanakorn`, UID 1000). The single development runtime is the one below
   (`http://127.0.0.1:4324`); no other development runtime, database or media store is created.
@@ -215,6 +217,9 @@ and their workflow:
 - **Production:** rootless Podman + systemd Quadlet
   ([docs/operations/production-foundation.md](docs/operations/production-foundation.md)). Feature
   001's runtime gates T022 (#467) and T028 (#469) ran on the Production host.
+- **Running the site:** [docs/operations/lifecycle.md](docs/operations/lifecycle.md) says what is
+  done, when, by whom and on whose approval: the monthly security review, Releases, rollbacks,
+  hotfixes, incidents and the restore drill.
 
 ### Private names
 
@@ -259,8 +264,9 @@ node scripts/leak-check.ts --staged    # the staged changes: .githooks/pre-commi
 
 ### Secret scanning
 
-GitHub scans no private repository on GitHub Free, so Gitleaks does, with its default rules and
-`--redact=100` (#617; spec #506 D17). One version runs everywhere: `GITLEAKS` in
+Gitleaks scans every commit, with its default rules and `--redact=100` (#617; spec #506 D17).
+GitHub's own secret scanning and push protection are on beside it since 2026-12-23 (#506 comment
+8000751094). One version runs everywhere: `GITLEAKS` in
 `scripts/secret-scan/plan.ts`, Fedora's package on the workstation and the release's own archive in
 CI, refused unless its SHA-256 is the pinned one (`scripts/install-gitleaks.ts`).
 `scripts/leak-check.ts` and `scripts/secret-scan.ts` refuse any other version.
@@ -273,8 +279,7 @@ node scripts/secret-scan.ts --ci                          # CI: each commit of t
 
 - **What it prints:** the file, the line and the rule of each finding, and its commit in a range,
   never what was found. A finding, or a scan that could not be made, stops the commit or fails CI.
-- **A secret found** is treated as leaked, since the repository was public from 2026-10-29 to
-  2026-12-16: take it out, and the Product Owner decides its rotation
+- **A secret found** is treated as leaked, since the repository is public: take it out, and the Product Owner decides its rotation
   ([runtime secret recovery](docs/operations/runtime-secret-recovery.md)). Taking it out of the
   history never replaces that.
 - **A finding that is no secret** passes only as an exception in `.gitleaksignore`, Gitleaks' own
@@ -295,8 +300,8 @@ node scripts/secret-scan.ts --ci                          # CI: each commit of t
 - **What it cannot see:** what no diff holds, such as a file's name, a commit's message or a
   branch's name; text in an encoding other than UTF-8; and what a picture shows or a compressed
   file, such as a PDF, holds.
-- **The whole history** (#617, 2026-12-18; the monthly review's own steps are spec #506's ticket
-  A): a mirror clone outside the repository holds every branch, tag and pull request; then
+- **The whole history** (#617, 2026-12-18), read again at each
+  [monthly security review](docs/operations/lifecycle.md#the-monthly-security-review): a mirror clone outside the repository holds every branch, tag and pull request; then
   `gitleaks git <mirror> --log-opts=--all --redact=100 --ignore-gitleaks-allow --gitleaks-ignore-path <checkout>/.gitleaksignore`,
   with the report kept outside the repository, and the merges' own lines
   (`git log --all --merges --cc -U0 | gitleaks stdin --redact=100 --ignore-gitleaks-allow`). The

@@ -23,7 +23,7 @@
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
 > follows spec #512, built by #513 to #516. Feature 019's lightbox follows spec #551, built by
 > #552.
-> **Updated:** 2026-12-18 (#610); first drafted 2026-10-30
+> **Updated:** 2026-12-24 (#659); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -3507,8 +3507,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 - Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.7, 2026-11-13);
   `03-sitemap.md` (v2.7, 2026-11-13); staff guidance in `05` §5.1.
-- Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md` (v2.10,
-  2026-11-25); `README.md`; `CLAUDE.md`.
+- Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md` (v2.11,
+  2026-12-24); `README.md`; `CLAUDE.md`.
 - Decisions: ADR 0001 (Tailwind CSS v4), ADR 0003 (CMS images in production), ADR 0007 (the
   design's source).
 - Feature 006: spec #144 and tickets #145 to #151.
@@ -4276,3 +4276,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - **v1.12 the engineering baseline names Astro 7.4.14 (2026-12-18, #610):** §1's engineering baseline
   follows the upgrade of astro from 7.3.5 for three `npm audit` advisories. No token, component or
   measure changes. Authority: #610, the Product Owner's option 1 of 2026-12-18.
+- **v1.12 the blueprint's version (2026-12-24, #659):** §13 cites `10` at v2.11, which allows the
+  upgrades and security patches the Product Owner approves. No page, token, component or measure
+  changes. Authority: spec #506 D16 and its comment 8000751094; CODING_STANDARDS "Documents",
+  Citers and Amendments.

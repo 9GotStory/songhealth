@@ -39,12 +39,9 @@ The steps stay as written, for an import run again after a rollback ("Rollback")
   - the import token: the Product Owner keeps it for content fixes, so "After cutover" step 2
     stays open until they revoke it (#468 comment 7608435465);
   - WordPress's retirement and the tooling's removal ("After cutover" step 4).
-- **What the next spec decides.** Spec #506 (Feature 017, the lifecycle standard after 1.0.0)
-  decides Staging, the site's name as each environment's setting, Releases, maintenance and the
-  agents' access; it is approved and waits for the Product Owner's word. None of the open items
-  above is in it. It was written before the go-live and places the final import and the switch
-  after its tickets C to E ("Out of Scope"); both have run, so that line is the Product Owner's to
-  restate before its tickets (#470). WordPress's retirement needs its own authorization (`09` §18).
+- **What the lifecycle standard decided.** Spec #506 (Feature 017), as the Product Owner cut it down
+  on 2026-12-23 (its comment 8000751094), gave [`lifecycle.md`](lifecycle.md). None of the open items
+  above is in it. WordPress's retirement needs its own authorization (`09` §18).
 
 **Authority:** `docs/website-modernization-docs/current/09-migration-plan.md`,
 `docs/adr/0008-wordpress-migration-through-a-songhealth-script.md` and spec #174. Where this file
