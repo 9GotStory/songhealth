@@ -76,7 +76,9 @@ curl -fsS https://www.postgresql.org/support/security/18/ | tr -d '\n' | sed 's/
 The login agents use, their refusals and the keys on the Production host replace #616's negative
 tests, which described the split ADR 0012 ended. A secret is changed on an event, never by the calendar: a
 leak known or suspected, a person or a device that loses access, or the end of the work a temporary
-one was made for. Its steps are ticket #660's.
+one was made for. Its steps are
+[`runtime-secret-recovery.md`](runtime-secret-recovery.md) §9.1, for each secret and for the keys
+and tokens beside them.
 
 **A finding in the history.** The report stays outside the repository. The issue names the
 finding's rule, its file, its commit and what kind of text it is, such as "a word in a sentence",
