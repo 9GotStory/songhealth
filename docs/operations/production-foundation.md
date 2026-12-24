@@ -2700,7 +2700,8 @@ reported the version the installed unit pins, on its digest, the count was read,
 - "A restore that fails with that error", as one sequence: #665's rehearsal ran its restart of
   the database and its `rollback --restore` under 18.7 with the block's commit typed, and #674
   ran the block as written after a rollback of the image alone, not after that `rollback
-  --restore`. The next rehearsal of a Release that moves the database's image tries it.
+  --restore`. The next restore rehearsal on Staging tries it
+  ([`lifecycle.md`](lifecycle.md#the-restore-drill); Product Owner, #674 comment 8048987120).
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.

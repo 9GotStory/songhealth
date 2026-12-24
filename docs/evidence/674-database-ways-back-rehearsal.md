@@ -78,9 +78,11 @@ down", no collation version differed and the stack check passed its 36 checks.
 - **The Production host:** nothing ran there.
 - **"A restore that fails with that error" as one sequence:** no set whose restore fails under
   18.6 was restored there, and the later unit was not put back after a failed `rollback
-  --restore`. Its commands each ran, in #665's rehearsal or in step 1 above.
+  --restore`. Its commands each ran, in #665's rehearsal or in step 1 above. The next restore
+  rehearsal on Staging tries it (Product Owner, #674 comment 8048987120).
 - **The set taken under 18.7 as a way back:** one restore under 18.6, of one set. Why its dump
-  names no option was not looked into, and §7.12 rests no step on it.
+  names no option was not looked into, and §7.12 rests no step on it: it stays a fact of this
+  run, with no ticket (Product Owner, the same comment).
 - **The sign-ins after each restore:** read before the first way back, after step 4's restore and
   at the end.
 - **The lifecycle harness:** not run; no Release was built and no stage of it changed.
