@@ -1348,6 +1348,15 @@ a checkout of the record's `deploymentConfigCommit`, from GitHub or from §7.12'
 candidate needs no copy. #465 ran this block at its pin commit into a scratch folder; 1.0.0's own
 copy is made by the same block once its `pinned` has run.
 
+Release 1.2.5's folder is an exception the Product Owner approved (#665 comment 8033264038, item
+2): its four documents are `main`'s at `6f246e8`, where only `production-foundation.md` differs
+from the pinned commit `7241730`. That commit's §7.12 sends the database back to 18.6 without the
+count PR #672 added. On 2026-12-24 the block's `git archive` line ran with `6f246e8` into the
+workstation's folder, and on the Operator's approval that one document was copied over the
+Production host's `~/releases/1.2.5/recovery/docs/operations/` copy. The workstation's four read
+back equal to that commit's, and the host's one by its checksum. A copy of the folder kept
+anywhere else still holds the pinned commit's text.
+
 ### 7.8 Running the lifecycle harness on a host (T022)
 
 T022 is the T016 harness,
@@ -2409,6 +2418,14 @@ a dump and restore, and each entry that mentions `REINDEX`, against the database
 (Product Owner, #665 comment 8017162835, item 4). For 18.7 no index needed a rebuild on the
 development or the Production database (#665 comment 8015907698).
 
+The rehearsal of such a Release proves the way back by its round trip (Product Owner, #665 comment
+8033264038, item 3): over data that a restore under the later image has written, the database goes
+back to the earlier image, a Recovery Set is taken there, and that set is restored there. A stack
+check that passes on the earlier image is not that proof. In #665's trial 18.6 served the data 18.7
+had restored and passed the stack check. The sets taken from then on held the option, and the
+Release's rehearsal, which ran this order, met one that would not restore under 18.6 ("The way
+back has a condition" below).
+
 1. **Before the update**, once step 5 of "Before an update" has moved `~/songhealth-deployment`, the
    account pulls the image that the Release's unit pins. The start would otherwise pull it while the
    site is stopped:
@@ -2617,7 +2634,7 @@ Operator approved each call), by this part as written:
 - the count after a rollback of a database that could not be counted: the rehearsal read it
   under 18.6 after a restore.
 
-No ticket yet tries them: #665's Release on the Production host ran none of them.
+#674 tries them on the rehearsal machine: #665's Release on the Production host ran none of them.
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.
