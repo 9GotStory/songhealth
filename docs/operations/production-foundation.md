@@ -2375,19 +2375,22 @@ dummy values, and nothing that `gitleaks --redact=100` flags (#540). As written,
 Production host, and the `EDNS` line for the rehearsal machine's dummy host. Its exit 2 ran on the
 workstation without the container; the one for a missing value ran only outside a container.
 
-**A Release that moves the database's image** to a later minor version of the same major one, as
+**A Release that moves the database's image** to a later release of the same major version, as
 1.2.5 moves PostgreSQL from 18.6 to 18.7 (#665), needs two steps of its own, in the same window.
+PostgreSQL calls such a release a minor one, and `lifecycle.md` a patch version: "Minor releases
+never change the internal storage format" (PostgreSQL 18 documentation, `upgrading.html`).
 `deployment.ts` installs the changed `songhealth-db.container`, which its plan names among the units
 the install will copy, and it stops and starts the application alone. PostgreSQL therefore keeps
 running on the earlier image until its own unit starts again (Product Owner, #665 comment
-8015907698, decision 1: steps here, and no change to the command). A new major version is not this
-procedure: it needs a dump and restore, and is planned as its own work
+8015907698, decision 1: steps here, and no change to the command). A new major version, such as
+19, is not this procedure: its storage format can differ, so the data moves by a dump and restore
+or `pg_upgrade` (the same page), and it is planned as its own work
 ([`lifecycle.md`](lifecycle.md)).
 
 Before the Release is cut, the notes of every version the move passes are read: whether one asks for
-a dump and restore, and each entry that mentions `REINDEX`, against the database's own indexes. For
-18.7 no index needed a rebuild on the development or the Production database (#665 comment
-8015907698).
+a dump and restore, and each entry that mentions `REINDEX`, against the database's own indexes
+(Product Owner, #665 comment 8017162835, item 4). For 18.7 no index needed a rebuild on the
+development or the Production database (#665 comment 8015907698).
 
 1. **Before the update**, once step 5 of "Before an update" has moved `~/songhealth-deployment`, the
    account pulls the image that the Release's unit pins. The start would otherwise pull it while the
@@ -2414,8 +2417,10 @@ a dump and restore, and each entry that mentions `REINDEX`, against the database
    ```
 
    The application's start returns once it is healthy (§7.1). The site stops a third time, from the
-   stop until that start has ended, and the watch reads it as it reads an update's stop ("When"
-   above). After the stop the database's unit
+   stop until that start has ended. A check of the watch that falls between the stop and the
+   beginning of the application's start finds the application not running and announces its
+   readiness failing, then "ok again"; one that falls inside the start counts it as starting
+   (§7.11). After the stop the database's unit
    reads `failed` on Ubuntu, and its next start leaves it `active` (§4.7, #459). The stack check
    (§10) and the lifecycle harness ("When the lifecycle harness must run again" below) follow.
 
@@ -2424,24 +2429,45 @@ says where it stopped:
 - **A connection that dropped between two lines** leaves the units as the last line left them: run
   the lines that are left.
 - **The database does not start, or the application does not start on it:** `journalctl --user -u
-  songhealth-db.service -e` and the application's journal say why, and the way back is "The
-  rollback" below, of the image alone. Its install puts the earlier unit back, and its start of the
-  application starts a stopped database on that unit. Where the database still runs the later
-  image after it, the next paragraph's step takes it back.
+  songhealth-db.service -e` and the application's journal say why. The way back is the rollback,
+  with the database stopped first:
+
+  ```bash
+  export XDG_RUNTIME_DIR=/run/user/$(id -u)
+  systemctl --user stop songhealth-app.service songhealth-db.service
+  ```
+
+  Then run "The rollback" below, of the image alone. Its install puts the earlier unit back, and
+  its start of the application starts the stopped database on that unit. Without the stop, a
+  database that still runs the later image would stay, the rollback would start the application on
+  it again, and where the later image is the cause it would end `failed` each time.
+- **The same, where the image alone is refused** (the update's start applied a migration, or its
+  count was not read): after the same stop, `rollback --restore` installs the earlier units and
+  then fails at its restore, which needs a running database
+  (`start songhealth-db.service first`), with exit 3. Run
+  `systemctl --user start songhealth-db.service`, which now starts the earlier image, and
+  `rollback --restore` again. 1.2.5 applies no migration.
 
 **The way back.** A rollback, of the image alone or with data, installs the earlier Release's units,
 the database's among them, and like the update it starts the application alone. Once it has ended
 `done`, run step 2's block again: PostgreSQL then starts on the earlier image, which the host still
-holds, since no step removes a database's image. A rollback with data restores the update's set
-under the PostgreSQL that runs at that moment, the later one: that set was taken before the
-update's install, so under the earlier one.
+holds, since no step removes a database's image. A rollback with data runs its restore between its
+install and its start, so under the PostgreSQL that still runs, the later one: the update's set
+was taken before the update's install, so under the earlier one.
 
 **Run on the rehearsal machine** (#665, 2026-12-24) with Release 1.2.4 running, Podman 5.7.0, and
-the database's unit copied by hand from `49a3b14` in place of an update's install. So step 1's
-`podman pull` ran with the reference read from that copy, and the two sentences about what a
-rollback installs and starts are read from `scripts/deployment.ts` (`commonSteps`): both are
-untried as written until 1.2.5's rehearsal, which runs the update, the rollback and the update
-again (#665). What ran:
+the database's unit copied by hand from `49a3b14` in place of an update's install. **Untried as
+written** until 1.2.5's rehearsal (#665), which runs the update, the rollback and the update again,
+and both cases of "When it goes wrong":
+- step 1's block: the trial read the reference from that copy, and read the image's size back
+  beside its digest;
+- what a rollback installs and starts, and where its restore runs, which are read from
+  `scripts/deployment.ts` (`commonSteps`, and the rollback's `restore` step): the trial copied the
+  unit by hand and ran the restore as §7.6's command;
+- the rollback after "When it goes wrong"'s stop, whose steps the last line below did by hand,
+  and its `--restore` case, read from `scripts/recovery-set/plan.ts` (`databaseRefusal`).
+
+What ran:
 - the pull took 21 s and read back the pinned digest;
 - with the new unit installed and nothing restarted, the container stayed on 18.6;
 - step 2's block took the database to 18.7 twice, with 70.2 s and 56.5 s from the stop to the end
@@ -2451,6 +2477,10 @@ again (#665). What ran:
   "database system was shut down" with no recovery, and no database's collation version differed
   from the image's. `stack-check --public 127.0.0.1` passed its 36 checks after the first move to
   18.7, after the move back, and after the last step below;
+- the watch's checks at 01:43:05Z and 01:48:02Z, the second inside the application's start, found
+  the application's readiness and the database's checks ok. None fell between a stop and the
+  beginning of the application's start, which lasted 7.4 s, 9.8 s and 10.6 s, against 0.7 to
+  1.7 s for an update ("When" above): the watch's message for that gap is untried here;
 - a Recovery Set taken under 18.6 was restored under 18.7 (§7.6), and its integrity check passed;
 - with both units stopped and the earlier unit put back, `systemctl --user start
   songhealth-app.service` alone started the database on 18.6 and then the application.

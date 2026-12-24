@@ -1,7 +1,8 @@
 # Songhealth production PostgreSQL container (Feature 001, T019).
 #
 # Authority:
-# - specs/001-platform-foundation/tasks.md T019 — the pinned PostgreSQL 18.7
+# - specs/001-platform-foundation/tasks.md T019 — the pinned PostgreSQL
+#   (18.6 there; 18.7 since #665)
 #   rootless Quadlet with private-network-only attachment, the persistent
 #   database volume, external secrets/configuration, native container health,
 #   and no published host port

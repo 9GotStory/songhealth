@@ -85,7 +85,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   other, so the rule receives the pair reversed (#511 review).
 - `orderBy` on a text field sorts in SQL (`buildOrderByClause`), so by the database collation.
   The postgres 18.7 image that `./deploy/quadlet/songhealth-db.container` pins initialises it from
-  the image's `LANG`, en_US.utf8 (glibc). On the development database (2026-10-30) it ordered
+  the image's `LANG`, en_US.utf8 (glibc). On the development database (2026-10-30, under the 18.6
+  image, whose glibc locale data 18.7's equals byte for byte: #665 comment 8015907698) it ordered
   กา, ไก่, ขา, เขียว, คน, โต๊ะ, แมว as `Intl.Collator("th")` does, leading vowels included, and
   `./tests/browser/public-services.spec.ts` checks a leading vowel in the Service catalog's order.
 - Without a `limit`, `getEmDashCollection` returns every matching entry: the query has no `LIMIT`
