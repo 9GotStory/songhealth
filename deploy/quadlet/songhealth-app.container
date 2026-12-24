@@ -51,7 +51,7 @@ After=songhealth-db.service
 [Container]
 # Pinned by repository, version and digest. Podman resolves the digest in local storage, so another
 # or rebuilt image fails container creation: accepting a new build means changing this line.
-Image=localhost/songhealth-app:1.2.4@sha256:3bb3323f16d164dfc387ac7d31ac8faa42f2555d2e2ff2110cbbcb73a4d45cc9
+Image=localhost/songhealth-app:1.2.5@sha256:3a82df90020be63d6c3a09aebf102d04df9fa97ec6643e81bd2bbdc409eb1819
 
 # Quadlet adds the network's and the volume's services as dependencies of this unit.
 Network=songhealth.network
