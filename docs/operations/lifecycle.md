@@ -172,4 +172,6 @@ Every six months the Operator approves a window, and a Recovery Set brought back
 the host is restored on the Production host (`production-foundation.md` §7.10). The last one ran on
 2026-12-13, so the next is due by 2027-06-13. The same steps run on Staging first, with Staging's own
 set, and again whenever the recovery tools change. No production Recovery Set and no production
-secret ever goes to Staging.
+secret ever goes to Staging. The next run on Staging also tries the steps of
+[`runtime-secret-recovery.md`](runtime-secret-recovery.md) §9.1 that are still "untried as written"
+and that Staging can try (Product Owner, #660 comment 8036622577).
