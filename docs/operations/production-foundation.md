@@ -2466,9 +2466,11 @@ says where it stopped:
   songhealth-db.service -e` and the application's journal say why. Where the database runs, count
   the columns 18.7 made first ("The way back has a condition" below). A database that never
   started under the later image made none. One that ran under it and cannot be counted now goes
-  back the same way and is counted there, since the count reads under the earlier image too; at
-  any other count §7.6's restore of the update's set follows, under the earlier PostgreSQL. At
-  `0 of` them, the way back is the rollback, with the database stopped first:
+  back the same way and is counted there, since the count reads under the earlier image too.
+  Read the name of the update's set before that rollback, which clears it ("Any other count"
+  below, with the way to find it afterwards): at any other count §7.6's restore of that set
+  follows, under the earlier PostgreSQL (#674). At `0 of` them, the way back is the rollback, with
+  the database stopped first:
 
   ```bash
   export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -2515,7 +2517,8 @@ is its way out. Run the count once before the update as well: the update's set r
   - _With the image alone:_ the rollback, which installs the earlier Release's units, the
     database's among them, and like the update starts the application alone. Once it has ended
     `done`, run step 2's block again: PostgreSQL then starts on the earlier image, which the host
-    still holds, since no step removes a database's image.
+    still holds, since no step removes a database's image. Run so with both units running at
+    its start (#674).
   - _With data:_ the restore has to run under the earlier PostgreSQL, so both units are stopped
     first, as in "When it goes wrong": `rollback --restore` ends at its restore with exit 3,
     `systemctl --user start songhealth-db.service` starts the earlier image, and
@@ -2527,8 +2530,11 @@ is its way out. Run the count once before the update as well: the update's set r
   that ran under 18.7 leaves such columns. The database stays on the later image, and the fault is
   fixed forward, by a later Release. The earlier application can still come back by a rollback,
   and 1.2.4 ran on 18.7 in the rehearsal; but the rollback installs the earlier database unit,
-  which the next start of `songhealth-db.service` would use. After it, put the later unit back,
-  from the commit the later Release's `record.json` names as `deploymentConfigCommit` (§7.7):
+  which the next start of `songhealth-db.service` would use. Before that rollback, read the name
+  of the update's set, `preUpdateSet` in `~/.local/state/songhealth/deployment.json`: a rollback
+  that ends `done` clears it, and the last way back below restores that set. After the rollback,
+  put the later unit back, from the commit the later Release's record,
+  `~/releases/<version>/record.json`, names as `deploymentConfigCommit` (§7.7):
 
   ```bash
   export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -2538,17 +2544,34 @@ is its way out. Run the count once before the update as well: the update's set r
   grep '^Image=' ~/.config/containers/systemd/songhealth-db.container    # the later image
   ```
 
+  The block ran so after a rollback, and its last line printed the later image (#674). A
+  `<commit>` that git does not hold leaves the unit's file empty: git prints `fatal:`, the last
+  line prints nothing, and `songhealth-db.service` reads `not-found` while the database goes on
+  running. Run the block again with the Release's commit (#674).
+
   The last way back, where the later image cannot serve at all, is the rollback with data in
   "_With data_"'s order, both units stopped first (Product Owner, #665 comment 8023583053,
   item 8). The update's set was taken under 18.6 before the database moved, from data that read
   `0 of`, so it restores under 18.6 whatever the data holds now; what was written after it is
-  lost.
+  lost. Run so over data that read `904 of 904` (#674).
 
   A Release goes back once ("The rollback" below): after the earlier application's rollback has
   ended `done`, `rollback --restore` is refused, and the last way back is by hand. With the
   earlier unit installed (the block above with the earlier Release's commit, where the later unit
   was put back), run step 2's block, which starts the database on the earlier image, and restore
-  the update's set there by §7.6's command.
+  the update's set there by §7.6's command. The record no longer names that set, and the journal
+  of the unit the update ran in holds no line that names it (#674). Where its name was not read
+  before the rollback, it is the newest set taken while the earlier application's image was
+  served, as long as no set has been taken since the rollback:
+
+  ```bash
+  image=$(sed -n 's/^Image=//p' ~/.config/containers/systemd/songhealth-app.container)
+  grep -l "\"serves\": \"$image\"" ~/recovery-sets/*/manifest.json | tail -1
+  ```
+
+  A set taken since the rollback serves that image too. Without `| tail -1` the second line lists
+  them all, and the update's set is the newest one named before the `time` the record gives the
+  rollback. No run had a set taken since its rollback.
 - **A restore that fails with that error** is of a set taken under 18.6 from data that holds such
   columns, and `rollback --restore` under 18.6 fails so each time. It leaves the application stopped
   and the database partial. Put the later unit back by the block above,
@@ -2572,7 +2595,8 @@ the Release, whose own rehearsal is below. What ran:
 - the watch's checks at 01:43:05Z and 01:48:02Z, the second inside the application's start, found
   the application's readiness and the database's checks ok. None fell between a stop and the
   beginning of the application's start, which lasted 7.4 s, 9.8 s and 10.6 s, against 0.7 to
-  1.7 s for an update ("When" above): the watch's message for that gap is untried here;
+  1.7 s for an update ("When" above), so this trial did not show the watch's message for that
+  gap;
 - a Recovery Set taken under 18.6 was restored under 18.7 (§7.6), and its integrity check passed.
   That restore marked every column of the machine's data, which the trial did not look for;
 - with both units stopped and the earlier unit put back, `systemctl --user start
@@ -2603,7 +2627,7 @@ the Release, whose own rehearsal is below. What ran:
 - a `rollback --restore` while 18.7 ran restored the update's set, taken under 18.6, and passed;
 - the lifecycle harness passed there on 18.7, with exit 0 and its 42 stages (§7.8);
 - the watch: no check fell between a block's stop and the beginning of its application's start,
-  so its message for that gap stays untried. One fell inside the application's start and read
+  so this run did not show its message for that gap. One fell inside the application's start and read
   ok, which is how a starting application counts (§7.11). While the application stood stopped
   for a rollback with data it announced "the application's readiness failing", then "ok again".
 
@@ -2616,25 +2640,68 @@ Operator approved each call), by this part as written:
   system was shut down", no collation version differed, no index was invalid, and the count
   read `0 of 906`;
 - the watch's check at 07:03:01Z, the first after it, passed all 14 of its checks. None fell in a
-  stop, so its message for that gap stays untried.
+  stop, so this run did not show its message for that gap.
+
+**The ways back on the rehearsal machine** (#674, 2026-12-24; the machine at 3,072 MB, Podman
+5.7.0, Release 1.2.5 over 1.2.4;
+[`674-database-ways-back-rehearsal.md`](../evidence/674-database-ways-back-rehearsal.md)), each as
+this part writes it, with `<commit>` read from the Release's `record.json`. #665's rehearsal had
+run each of them in another order, with another input or by another command. The data read
+`904 of 904` at the start, after #660's restore under 18.7. After each way back the database
+reported the version the installed unit pins, on its digest, the count was read, and
+`stack-check --public 127.0.0.1` passed its 36 checks:
+- "Any other count", the earlier application by a rollback: over data that read `904 of 904`,
+  with both units running, the rollback of the image alone ended `done`. The database still
+  reported 18.7 while the installed unit pinned 18.6, and the record named no set any more. The
+  block that puts the later unit back printed the 18.7 image as its last line. The count read
+  `904 of 904`, and step 2's block after it started the database on 18.7 again;
+- that block with a commit git does not hold: git's `fatal:` line, an empty unit's file, nothing
+  from the last line, `LoadState=not-found`, both units still `active` and the database still
+  answering. The block again with the Release's commit left the file equal to a copy taken
+  before, and the unit `loaded`;
+- the last way back by hand, after that rollback: `rollback --restore` was refused with exit 1,
+  "the deployment records no Release before 1.2.4", and nothing changed. The block with 1.2.4's
+  commit printed the 18.6 image, and step 2's block started the database on 18.6, where the count
+  still read `904 of 904`. The newest set taken while 1.2.4 was served was the one the record had
+  named before the rollback. §7.6's restore of it passed its integrity check, 75.5 s from the
+  application's stop to the end of its start, and the count read `0 of 904`;
+- "With the image alone": over data that read `0 of 904`, with both units running, the rollback
+  ended `done` and the database still reported 18.7. Step 2's block then started it on 18.6, and
+  the count read `0 of 904`. The next update took its set there, under 18.6, and the rollback
+  with data below restored that set there: the round trip;
+- the rollback with data where the count is not 0: over data that §7.6's restore under 18.7 had
+  marked (`904 of 904`), with both units stopped, `rollback --restore` ended with exit 3 and
+  "start songhealth-db.service first", and its restore changed nothing. The database's start
+  brought 18.6 up, and `rollback --restore` again restored the update's set there and ended
+  `done`. The count read `0 of 904`;
+- a database that could not be counted: over data that read `904 of 904`, with both units
+  stopped, the count's block failed with podman's `no such container`. The rollback of the image
+  alone ended `done`, and its start of the application brought the database up on 18.6, where
+  the count read `904 of 904`. §7.6's restore of the update's set, found as above, passed, and
+  the count read `0 of 904`;
+- step 2's block ran seven times, five to 18.7 and two to 18.6: 8.1 to 9.8 s from the stop to the
+  beginning of the application's start and 43.8 to 118.5 s to its end, one of them over 100 s;
+  the workstation's load average read 15 four minutes before that one. Each time PostgreSQL's log read "database system was shut down" and no
+  collation version differed;
+- the watch: its check at 16:33:02Z fell between a block's stop and the beginning of the
+  application's start. It read the application's readiness failing and did not judge the
+  database's health, sent "the application's readiness failing", and five minutes later "ok
+  again";
+- a set taken under 18.7, from data that read `904 of 904`: its dump names the option on no
+  line, where the dumps of the three sets taken under 18.6 from such data name it on 904. With
+  1.2.5 installed and the database not yet moved, §7.6's restore of it under 18.6 passed its
+  integrity check, and the count then read `0 of 904`. This part gives no way back that rests on
+  it: that run is the only one;
+- the machine ended on Release 1.2.5 and PostgreSQL 18.7 with `0 of 904`. The four updates of the
+  run pushed out the three sets that restored under 18.7 only, and none of the seven it holds
+  names the option in its dump.
 
 **Untried as written:**
-- the block that puts the later unit back after a rollback: the rehearsal ran it before one,
-  with the commit typed and not read from `record.json`, without its last line and with the two
-  more lines that start the database again, and moved the database back to 18.6 after that
-  rollback in place of putting the unit back again;
-- the rollback of the image alone followed by step 2's block: both moves back to 18.6 followed a
-  `rollback --restore` that ran under 18.7, and the rollback of the image alone ran with both
-  units stopped;
-- the rollback with data where the count is not 0: the rehearsal ran that order on data that read
-  `0 of 904`, and over data that read `904 of 904` it restored a set by §7.6's command;
-- the last way back by hand, after an application's rollback: the rehearsal ran step 2's block and
-  then §7.6's restore under 18.6 after a `rollback --restore`, with the earlier unit still
-  installed;
-- the count after a rollback of a database that could not be counted: the rehearsal read it
-  under 18.6 after a restore.
-
-#674 tries them on the rehearsal machine: #665's Release on the Production host ran none of them.
+- "A restore that fails with that error", as one sequence: #665's rehearsal ran its restart of
+  the database and its `rollback --restore` under 18.7 with the block's commit typed, and #674
+  ran the block as written after a rollback of the image alone, not after that `rollback
+  --restore`. The next restore rehearsal on Staging tries it
+  ([`lifecycle.md`](lifecycle.md#the-restore-drill); Product Owner, #674 comment 8048987120).
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.
