@@ -1116,7 +1116,11 @@ From then on the new reference is the applicable version of entries 1, 2 and 4 f
 holds. In the Operator's protected store the previous entries 1, 2 and 4 are then marked replaced,
 and never by removing a version that also holds another entry's copy, as the rehearsal machine's
 earliest version holds entry 3's. Untried as written: the rehearsal machine keeps every version. #660
-restored a set taken after the rotation; a set taken before it was not restored there.
+restored a set taken after the rotation. #674 restored there a set taken before the first one, by
+`production-foundation.md` §7.6's command under the credentials in use: the integrity check
+passed, the application's readiness read `ready`, and each role signed in over the private
+network, the application role with the password `songhealth-app.env` holds and the administrator
+by §8.3.4's probe of the mounted bootstrap secret.
 
 **The way back.** While step 8 has not run: the block of steps 3 to 6 with `which=previous`, then
 step 7's with `inuse=previous`. The rehearsal machine ran both (#660): ready 33 s after the stop,
