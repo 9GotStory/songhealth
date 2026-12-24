@@ -1250,7 +1250,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | Knip | `npm run knip` | CI and the workstation |
 | jscpd | `npm run jscpd` | CI and the workstation |
 | The shell lint | `npm run lint:shell` | CI and the workstation |
-| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.2.4` for the next one, `v1.2.3` for 1.2.4, `v1.2.2` for 1.2.3, `v1.2.1` for 1.2.2, `v1.2.0` for 1.2.1, `v1.1.0` for 1.2.0, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
+| The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.2.5` for the next one, `v1.2.4` for 1.2.5, `v1.2.3` for 1.2.4, `v1.2.2` for 1.2.3, `v1.2.1` for 1.2.2, `v1.2.0` for 1.2.1, `v1.1.0` for 1.2.0, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | Advisories with a fix in range (#653) | the command below prints nothing | the workstation |
 | Notices of Node.js, PostgreSQL, Astro and EmDash (#661) | their three rows in [`lifecycle.md`](lifecycle.md#the-monthly-security-review) "The list", read since the previous Release's cut; the Release's log names each as "nothing new" or as a finding | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
@@ -2107,6 +2107,19 @@ equalled the rehearsal machine's line for line, times apart. The sign-in check p
 machine, at 3072 MB, ran the update, the rollback of the image alone and the update again, with
 36 checks passed after each, and then the T016 harness, whose 42 stages passed.
 
+**1.2.5 on both machines** (2026-12-24, Asia/Bangkok, PRs #670 and #671), #665's PostgreSQL 18.7 in
+place of 18.6, with no change to `seed` or the site file, no migration and no content model
+update. It is the first Release that moves the database's image, by its own part below. On each
+machine the update of 1.2.5 over 1.2.4 ended "done", with the startup gate passed, 0 migrations
+and the site at 200; it installed both units' files, and the database stayed on 18.6 until that
+part's step 2. On the Production host it took 35.9 s from the stop to readiness, and 60.6 s from
+the set's step to the stop. An agent ran it there under ADR 0012 (§4.8), after the Product Owner
+approved its commands; the plan it showed first equalled the rehearsal machine's line for line,
+times apart. The sign-in check printed `OK`, `stack-check --public 127.0.0.1` passed its 36
+checks on the host and `stack-check --public` its 33 from the workstation, after the update and
+again after the database's move. The rehearsal machine's runs and the database's move on both
+machines are in that part.
+
 **When.** Never while the nightly run runs, and not from 02:30 Asia/Bangkok (19:30 UTC) until its
 start at 03:00. The update and the rollback refuse both, and ask again once the `yes` is typed, so
 neither overlaps the night's set (§7.9). The site stops twice during an update: for the set the
@@ -2577,6 +2590,17 @@ the Release, whose own rehearsal is below. What ran:
   ok, which is how a starting application counts (§7.11). While the application stood stopped
   for a rollback with data it announced "the application's readiness failing", then "ok again".
 
+**Release 1.2.5 on the Production host** (#665, 2026-12-24; an agent under ADR 0012, after the
+Operator approved each call), by this part as written:
+- the count read `0 of 906` under 18.6 before the update, whose set was taken there;
+- step 1's block pulled the image in 17.3 s while 18.6 ran, and read back the pinned digest;
+- step 2's block ran once: 7.6 s from the stop to the beginning of the application's start and
+  43.8 s to its end. PostgreSQL then reported 18.7 on the pinned digest, its log read "database
+  system was shut down", no collation version differed, no index was invalid, and the count
+  read `0 of 906`;
+- the watch's check at 07:03:01Z, the first after it, passed all 14 of its checks. None fell in a
+  stop, so its message for that gap stays untried.
+
 **Untried as written:**
 - the block that puts the later unit back after a rollback: the rehearsal ran it before one,
   with the commit typed and not read from `record.json`, without its last line and with the two
@@ -2593,8 +2617,7 @@ the Release, whose own rehearsal is below. What ran:
 - the count after a rollback of a database that could not be counted: the rehearsal read it
   under 18.6 after a restore.
 
-No ticket yet tries them: #665's Release on the Production host runs none of them unless it goes
-wrong.
+No ticket yet tries them: #665's Release on the Production host ran none of them.
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.
@@ -2758,7 +2781,7 @@ from the copy off the host, which keeps 30 daily and 12 monthly sets (§7.9 "Off
 
 **What a rollback leaves.** After one that did not end well, an update is refused until one ends
 well. The rollback removes no image: the next update removes the older one. A unit that the later Release added and the
-earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3 and 1.2.4 add no unit (#463, #470, #516), and no ticket
+earlier one lacks stays installed. Untried: rc.2, rc.3, 1.0.1, 1.1.0, 1.2.0, 1.2.1, 1.2.2, 1.2.3, 1.2.4 and 1.2.5 add no unit (#463, #470, #516), and no ticket
 yet tries it.
 
 **When a start fails**, the way back is the rollback. A start that fails part-way can leave the
@@ -3278,7 +3301,7 @@ rehearsal machine (#461, §7.10) and in the go-live's form (#450 comment 7430064
 T028 evidence.
 
 **What Feature 016 built** (spec #450). The Production host runs the Release that §4.5 names (§4.7):
-1.0.0 from #466, 1.0.1 from #470, 1.1.0, Feature 018's, from #516, 1.2.0 from 2026-12-17, 1.2.1 from 2026-12-18, 1.2.2 and then 1.2.3 from 2026-12-23, 1.2.4 from 2026-12-24 (§7.12). Since the go-live of
+1.0.0 from #466, 1.0.1 from #470, 1.1.0, Feature 018's, from #516, 1.2.0 from 2026-12-17, 1.2.1 from 2026-12-18, 1.2.2 and then 1.2.3 from 2026-12-23, 1.2.4 and then 1.2.5 from 2026-12-24 (§7.12). Since the go-live of
 2026-12-05 it serves the imported content to the public under the site's
 name (#450 comments 7429292308 and 7430064962; `wordpress-cutover.md`). A Recovery Set is taken every
 night and kept on the host and off it (§7.9, #468), the watch sends its alerts through the host's
