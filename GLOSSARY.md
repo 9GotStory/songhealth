@@ -31,7 +31,7 @@ One notice the office published in the government procurement system (e-GP): a w
 _Avoid_: e-GP Announcement (for this meaning), feed item
 
 **e-GP Announcement** (ประกาศจาก e-GP):
-A procurement Announcement the site creates and keeps in step with e-GP by itself: it shows the current state of one procurement project, from its latest e-GP Notice, or one procurement plan. Every procurement Announcement is one: staff post none themselves.
+A procurement Announcement the site creates and keeps in step with e-GP by itself: it shows one procurement plan, or the current state of one stage of a procurement project, its invitation or its result, from that stage's latest e-GP Notice. Every procurement Announcement is one: staff post none themselves.
 _Avoid_: Imported announcement, procurement post
 
 **Hidden** (ซ่อน):
