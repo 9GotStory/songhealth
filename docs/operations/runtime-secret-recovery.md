@@ -1104,11 +1104,13 @@ rmdir "$HOME/.local/state/songhealth-rotation" 2>/dev/null || true
 [ ! -e "$d" ] && echo "the staging folder $name is removed"
 ```
 
+It printed `the staging folder … is removed`.
+
 From then on the new reference is the applicable version of entries 1, 2 and 4 for every state
 (§5.2): a Recovery Set holds no role (§6.4), so a set restores under the passwords the cluster
 holds. In the Operator's protected store the previous entries 1, 2 and 4 are then marked replaced,
 and never by removing a version that also holds another entry's copy, as the rehearsal machine's
-earliest version holds entry 3's. Untried: the rehearsal machine keeps every version. #660
+earliest version holds entry 3's. Untried as written: the rehearsal machine keeps every version. #660
 restored a set taken after the rotation; a set taken before it was not restored there.
 
 **The way back.** While step 8 has not run: the block of steps 3 to 6 with `which=previous`, then
@@ -1143,36 +1145,48 @@ It ended with `staged: <folder>`, as step 1 does. With that folder's name the wa
 application ready and the previous values signing in, and the way forward again the new ones
 (#660). On the Production host the Operator stages the two sets from their own store, into the
 same shape (§6.2 step 1): untried as written. After a way back that is to stand, the new version
-is marked replaced in the recovery copy: untried. A way back returns to the password that leaked,
+is marked replaced in the recovery copy: untried as written. A way back returns to the password that leaked,
 so it is a pause, and the rotation runs again.
 
 **A rotation that stopped part-way.** The block of steps 3 to 6 sets all four places whatever
 each holds, so the answer to each state below is the whole block again: with `which=new` to
 finish, or `which=previous` to go back. #660 made three states by running the block's commands up
-to a point, started the application as it was, and then ran the whole block:
+to a point, started the application as it was, and then ran the whole block towards the set the
+stopped run was heading for; the whole block towards the other set, from a part-way state, is
+untried as written:
 
 | The block stopped after | The application's start | §8.3.4's probe of the mounted bootstrap secret | The whole block again |
 | --- | --- | --- | --- |
 | step 4: the roles altered | `systemctl --user start songhealth-app.service` exited 1; the journal held `songhealth-app: least-privilege application-role and public-only schema prerequisite failed: 28P01`; the unit read `activating`, `SubState=auto-restart` | refused, exit 2 | ready 46 s after its stop; step 7 passed |
 | step 5's first half: also the environment file rewritten | the same three | refused, exit 2 | ready 34 s after its stop; step 7 passed |
-| step 5: also the two secrets replaced, the database's container not made again | started, exit 0; the unit read `active`, and the prerequisite and S1 to S4 read `PASS` | refused, exit 2: the container still mounts the earlier bootstrap secret | ready 45 s after its stop; step 7 passed |
+| step 5: also the two secrets replaced, the database's container not made again | started, exit 0; the unit read `active`, the prerequisites read `verified` and S1 to S4 `PASS` | refused, exit 2: the container still mounts the earlier bootstrap secret | ready 45 s after its stop; step 7 passed |
 
-The third state serves the site and looks finished, and only step 7 tells it from a finished
-rotation.
+The third state starts and reads healthy (no request was sent to it), and only step 7 tells it
+from a finished rotation.
 
-The block's other ends, read from the block and untried:
+The block has finished only when its last line is `T013 startup acceptance gate: PASS`. Its other
+ends, read from the block and untried as written; from `== step 3` on, each leaves the application
+stopped unless it says otherwise:
 
-- It refuses before it stops anything when a staged file is missing or is not one line, when the
-  night's run is `active` or `activating`, and when the database is not running:
+- **Before `== step 3`** it refuses, and stops nothing, when a staged file is missing or is not one
+  line, when the night's run is `active` or `activating`, and when the database is not running:
   `systemctl --user start songhealth-db.service` first.
-- When the `ALTER ROLE` fails, both roles are as they were (one transaction), nothing else has
-  changed and the application is stopped. psql's own message is discarded, since one about a
-  statement would quote its line; the database unit's journal has the error without the statement.
-  The whole block again, or `systemctl --user start songhealth-app.service` to serve under the
-  values as they were.
-- When the application does not start at the end, the block prints the last lines of its journal
-  and exits 1: all four places then hold the block's set, and the cause is read as for any start
-  (§8.3.1).
+- **In step 4**, when the `ALTER ROLE` fails (`rotate: the roles were not altered …`), both roles
+  are as they were (one transaction) and nothing else has changed. psql's own message is
+  discarded, since one about a statement would quote its line; the database unit's journal has the
+  error without the statement. The whole block again, or
+  `systemctl --user start songhealth-app.service` to serve under the values as they were.
+- **In step 5**, when the environment file is not rewritten (`rotate: the environment file was not
+  rewritten`), or a `podman secret create` fails, the roles hold the block's set and the file or a
+  secret does not; after the first `podman secret create` alone, the two secrets disagree with
+  each other. The whole block again; the table's first two rows show what a start in between
+  prints.
+- **In step 6**, when the database's restart fails, the whole block again refuses at its opening
+  check, since the database is not running: `systemctl --user start songhealth-db.service`, then
+  the whole block. When the application does not start, the block prints the last lines of its
+  journal (`the application did not start`); when it starts and is not ready, `the application is
+  not ready`, and the application is running. In both, all four places hold the block's set, and
+  the cause is read as for any start (§8.3.1).
 - When the staging folder is lost after step 2, it is made again from the recovery copy, as in the
   way back.
 
@@ -1258,8 +1272,9 @@ None of these is a runtime secret of §3. They open the host, the Admin or the r
 Operator's administration account
 ([`lifecycle.md`](lifecycle.md#the-monthly-security-review)); the host's other ways in are its own
 handbook's. A key is revoked by taking its line out, from a connection made with a key that
-stays. `<key>` is the key's own text, the second field of its public line. The rehearsal machine
-ran this as its Deployment account (#660), and it then listed the one key left:
+stays. `<key>` is the key's own text, the second field of its public line, whole: a line goes
+only when one of its fields is that text. The rehearsal machine ran this as its Deployment account
+(#660), and it then listed the one key left:
 
 ```bash
 set -euo pipefail
@@ -1267,17 +1282,18 @@ key='<key>'
 [ -n "$key" ] || { echo "revoke: no key given" >&2; exit 2; }
 cd ~/.ssh
 cp -p authorized_keys authorized_keys.before
-grep -vF -- "$key" authorized_keys.before >authorized_keys.new || [ $? -eq 1 ]
-[ -s authorized_keys.new ] || { rm -f authorized_keys.new; echo "revoke: no key would be left" >&2; exit 1; }
+# A line goes only when one of its fields is the key, whole.
+awk -v k="$key" '{ for (i = 1; i <= NF; i++) if ($i == k) next; print }' authorized_keys.before >authorized_keys.new
 ! cmp -s authorized_keys.before authorized_keys.new || { rm -f authorized_keys.new authorized_keys.before; echo "revoke: no line holds that key" >&2; exit 1; }
+ssh-keygen -lf authorized_keys.new >/dev/null 2>&1 || { rm -f authorized_keys.new authorized_keys.before; echo "revoke: no key would be left" >&2; exit 1; }
 chmod 600 authorized_keys.new
 mv authorized_keys.new authorized_keys
 ssh-keygen -lf authorized_keys
 ```
 
-It refuses an empty `<key>`, which would match every line (the run showed `revoke: no key given`,
-exit 2), a result that would leave no key, and a key no line holds (no run showed those two). The
-file as it was stays beside it as `authorized_keys.before`. A new sign-in with a key that stays is
+It refuses an empty `<key>` (the run showed `revoke: no key given`, exit 2), a key no line holds
+whole, and a result in which `ssh-keygen` reads no key (untried as written, those two). The file
+as it was stays beside it as `authorized_keys.before`. A new sign-in with a key that stays is
 tried next, and then that file is removed, as the run did: `rm ~/.ssh/authorized_keys.before`.
 
 - **The refusal.** A new sign-in with the revoked key printed
@@ -1287,23 +1303,31 @@ tried next, and then that file is removed, as the run did: `rm ~/.ssh/authorized
   line names the `sshd-session` process, and ends that process. The rehearsal machine's
   administrator ran the block below as root (`sudo bash -s`, #660): it listed two sign-ins, one
   of whose processes was gone and one still ran, with a child `sshd-session: <account>@notty`,
-  and after its `kill` the connection was gone. `<fingerprint>` is the `SHA256:` field
+  it ended with `sign-ins with a process number: 2; still open and ended: 1`, and after it the
+  connection was gone. It ends a process only while that process is still named `sshd-session`,
+  since a number the journal holds may since be another's. `<fingerprint>` is the `SHA256:` field
   `ssh-keygen -lf <public key file>` prints. The run's window was the last ten minutes, and a
-  real one starts when the key was authorized:
+  real one starts when the key was authorized. A closing line that counts no process where the
+  list shows sign-ins means the journal's lines are not of the shape the block reads (untried as
+  written):
 
   ```bash
+  # Run: scripts/rehearsal/vm.sh ssh "sudo bash -s '<fingerprint>' '<since>'" < root-key-sessions.sh
   set -uo pipefail
   fp='<fingerprint>' since='-10min'
   [ -n "$fp" ] || { echo "sessions: no fingerprint given" >&2; exit 2; }
   journalctl -u ssh --since "$since" -o short | grep -F -- "$fp"
+  listed=0 ended=0
   for pid in $(journalctl -u ssh --since "$since" -o short | grep -F -- "$fp" | sed -n -E 's/.*sshd-session\[([0-9]+)\].*/\1/p'); do
-    if [ -d "/proc/$pid" ]; then
+    listed=$((listed + 1))
+    if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = sshd-session ]; then
       echo "$pid still runs: $(ps -o args= --ppid "$pid" | head -1)"
-      kill "$pid" && echo "$pid ended"
+      kill "$pid" && echo "$pid ended" && ended=$((ended + 1))
     else
       echo "$pid is gone"
     fi
   done
+  echo "sign-ins with a process number: $listed; still open and ended: $ended"
   ```
 
   On the Production host root's steps are the Operator's own: an agent never signs in as root

@@ -696,7 +696,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`./src/lib/office-contact-settings.ts`), so the key encrypts nothing: no `options` row held an
   envelope on the Production host, the rehearsal machine or the development runtime on 2026-12-24
   (#660; `./docs/operations/runtime-secret-recovery.md` §9.1.2 has the count).
-- The same file keeps two secrets of EmDash's own in the database, as `options` rows made on first
+- `src/config/secrets.ts` also keeps two secrets of EmDash's own in the database, as `options` rows made on first
   need: the preview secret `emdash:preview_secret`, which signs preview URLs, and `emdash:ip_salt`,
   the salt for hashing commenters' addresses. `EMDASH_PREVIEW_SECRET` and `EMDASH_IP_SALT` override
   them when set; `./.env.example` and the units in `./deploy/quadlet/` name neither. The resolved
