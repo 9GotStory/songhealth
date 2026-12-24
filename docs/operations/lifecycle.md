@@ -32,6 +32,12 @@ into a folder the issue names (`docs/agents/issue-tracker.md` "Record a security
 - high, and it reaches the site: on Production within 7 days of the day it was assessed;
 - anything else: the next maintenance Release.
 
+**Between two reviews**, notices come by e-mail to the Product Owner, who brings one to a session:
+the [nodejs-sec](https://groups.google.com/group/nodejs-sec) group, PostgreSQL's `pgsql-announce`
+list with its security tag, and GitHub's security alerts (Watch, Custom) of `withastro/astro` and
+`emdash-cms/emdash`. Each cut reads the same four sources (`production-foundation.md` §7.7): the
+fix #661 brought was six days old when a review found it, and Release 1.2.3 had gone out without it.
+
 A fix is a ticket the Product Owner approves. A patch version needs that approval alone. A minor or
 major version of Astro, EmDash, Node.js or PostgreSQL is planned as its own work. Never
 `npm audit fix --force`.
