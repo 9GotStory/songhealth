@@ -650,9 +650,12 @@ started the application on an empty or partial database (#592).
 A runbook or an evidence page in `docs/operations/` that says how a system behaves names the run
 that showed it: the ticket and its check, such as #457's W8. What no run showed is written as
 untried, with what will try it: its ticket, or, for a step only an event or a rehearsal on a
-schedule can try, that event or rehearsal by name. #665's five untried steps named no ticket
-(#674 is theirs), and #660's named none where only a leak on the Production host could try them:
-both went to the Product Owner as questions. A way of working the Product Owner approved as an
+schedule can try, that event or rehearsal by name. A step that Staging can try, and that its
+ticket's criteria do not ask for, names the next restore rehearsal on Staging, and `lifecycle.md`
+"The restore drill" names the step's section: the Product Owner gave that answer twice (#660
+comment 8036622577, #674 comment 8048987120), so it is no longer a question (#674 retro). #665's
+five untried steps named no ticket (#674 is theirs), and #660's named none where only a leak on
+the Production host could try them: both went to the Product Owner as questions. A way of working the Product Owner approved as an
 exception to a ticket's criteria is called that exception, with the decision's comment. In #457
 the review found three statements wider than their runs: a passkey working across both browsers
 in both directions, a passkey kept after the test profiles are deleted, and the recovery link
