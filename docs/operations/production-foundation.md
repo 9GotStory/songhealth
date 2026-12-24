@@ -2452,26 +2452,56 @@ says where it stopped:
   `systemctl --user start songhealth-db.service`, which now starts the earlier image, and
   `rollback --restore` again. 1.2.5 applies no migration.
 
-**The way back.** A rollback, of the image alone or with data, installs the earlier Release's units,
-the database's among them, and like the update it starts the application alone. Once it has ended
-`done`, run step 2's block again: PostgreSQL then starts on the earlier image, which the host still
-holds, since no step removes a database's image. A rollback with data runs its restore between its
-install and its start, so under the PostgreSQL that still runs, the later one: the update's set
-was taken before the update's install, so under the earlier one.
+**The way back has a condition** (Product Owner, #665 comment 8022911913, item 6). PostgreSQL 18.7
+sets a column option, `pg_attver`, on each column it creates: a new table, an added column, and so
+every table of a restore that runs under it. Its notes do not name it. PostgreSQL 18.6 still runs on
+such data, but a dump it takes there writes the option, and 18.6 refuses to set it
+(`ERROR:  unrecognized parameter "pg_attver"`): a Recovery Set taken under 18.6 from then on
+restores under 18.7 alone. PostgreSQL does not support going back a version ("downgrade isn't
+supported", pgsql-docs, 2026-12-10, "Lost backward compatibility for pg_dump"). So before the
+database goes back, the account counts those columns:
+
+```bash
+podman exec -i systemd-songhealth-db sh -c 'psql -X -qtA -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+select count(*) filter (where a.attoptions::text like '%pg_attver%') || ' of ' || count(*)
+from pg_attribute a join pg_class c on c.oid = a.attrelid
+where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0
+SQL
+```
+
+- **`0 of` the columns: the database can go back.**
+  - _With the image alone:_ the rollback, which installs the earlier Release's units, the
+    database's among them, and like the update starts the application alone. Once it has ended
+    `done`, run step 2's block again: PostgreSQL then starts on the earlier image, which the host
+    still holds, since no step removes a database's image.
+  - _With data:_ the restore has to run under the earlier PostgreSQL, so both units are stopped
+    first, as in "When it goes wrong": `rollback --restore` ends at its restore with exit 3,
+    `systemctl --user start songhealth-db.service` starts the earlier image, and
+    `rollback --restore` again restores the update's set there. A `rollback --restore` while the
+    later PostgreSQL runs restores under it, between the rollback's install and its start, and
+    marks every column: not when the database is to go back.
+- **Any other count: the database stays on the later image**, and the fault is fixed forward, by a
+  later Release. A restore, a migration or a content model update that ran under 18.7 leaves such
+  columns. The earlier application can still come back by a rollback, and 1.2.4 ran on 18.7 in the
+  rehearsal; but the rollback installs the earlier database unit, which the next start of
+  `songhealth-db.service` would use. After it, put the later unit back, from the later Release's
+  deployment-configuration commit (its `record.json`):
+
+  ```bash
+  export XDG_RUNTIME_DIR=/run/user/$(id -u)
+  git -C ~/songhealth-deployment show <commit>:deploy/quadlet/songhealth-db.container \
+    > ~/.config/containers/systemd/songhealth-db.container
+  systemctl --user daemon-reload
+  ```
+
+- **A restore that fails with that error** is of a set taken under 18.6 from data that holds such
+  columns. It leaves the application stopped and the database partial. Put the later unit back by
+  the block above, `systemctl --user stop songhealth-db.service`,
+  `systemctl --user start songhealth-db.service`, and restore again, under 18.7.
 
 **Run on the rehearsal machine** (#665, 2026-12-24) with Release 1.2.4 running, Podman 5.7.0, and
-the database's unit copied by hand from `49a3b14` in place of an update's install. **Untried as
-written** until 1.2.5's rehearsal (#665), which runs the update, the rollback and the update again,
-and both cases of "When it goes wrong":
-- step 1's block: the trial read the reference from that copy, and read the image's size back
-  beside its digest;
-- what a rollback installs and starts, and where its restore runs, which are read from
-  `scripts/deployment.ts` (`commonSteps`, and the rollback's `restore` step): the trial copied the
-  unit by hand and ran the restore as §7.6's command;
-- the rollback after "When it goes wrong"'s stop, whose steps the last line below did by hand,
-  and its `--restore` case, read from `scripts/recovery-set/plan.ts` (`databaseRefusal`).
-
-What ran:
+the database's unit copied by hand from `49a3b14` in place of an update's install: a trial before
+the Release, whose own rehearsal is below. What ran:
 - the pull took 21 s and read back the pinned digest;
 - with the new unit installed and nothing restarted, the container stayed on 18.6;
 - step 2's block took the database to 18.7 twice, with 70.2 s and 56.5 s from the stop to the end
@@ -2485,9 +2515,39 @@ What ran:
   the application's readiness and the database's checks ok. None fell between a stop and the
   beginning of the application's start, which lasted 7.4 s, 9.8 s and 10.6 s, against 0.7 to
   1.7 s for an update ("When" above): the watch's message for that gap is untried here;
-- a Recovery Set taken under 18.6 was restored under 18.7 (§7.6), and its integrity check passed;
+- a Recovery Set taken under 18.6 was restored under 18.7 (§7.6), and its integrity check passed.
+  That restore marked every column of the machine's data, which the trial did not look for;
 - with both units stopped and the earlier unit put back, `systemctl --user start
   songhealth-app.service` alone started the database on 18.6 and then the application.
+
+**Release 1.2.5 on the rehearsal machine** (#665, 2026-12-24; the machine at 3,072 MB, Podman
+5.7.0), by this part as written:
+- step 1's block pulled the image in 24.4 s while 18.6 ran;
+- the update ended `done` with both units' files installed, and the database still reported 18.6.
+  Step 2's block ran seven times, five to 18.7 and two back to 18.6: 7.9 to 14.8 s from the stop to
+  the beginning of the application's start and 32.4 to 112.2 s to its end, the two over 100 s
+  while other work loaded the workstation. Each time PostgreSQL's log read "database system was
+  shut down", no collation version differed, and `stack-check --public 127.0.0.1` passed its 36
+  checks;
+- "When it goes wrong", first case: with both units stopped, the rollback of the image alone ended
+  `done`, and its start of the application brought the database up on 18.6;
+- second case, which is the way back with data: `rollback --restore` with the database down ended
+  with exit 3 and "start songhealth-db.service first"; after the database's start, on 18.6,
+  `rollback --restore` again restored the update's set. On data with no such column its integrity
+  check passed, the count read `0 of 904`, and a dump taken there wrote no line naming the option;
+- on the data the trial's restore had marked, that second run failed: `pg_restore` ended with
+  `unrecognized parameter "pg_attver"`, the application stopped and the database partial. The
+  18.7 unit put back by hand, the database started on it and `rollback --restore` run again
+  passed; the count then read `904 of 904`, and 1.2.4 on 18.7 passed the stack check;
+- a `rollback --restore` while 18.7 ran restored the update's set, taken under 18.6, and passed;
+- the lifecycle harness passed there on 18.7, with exit 0 and its 42 stages (§7.8);
+- the watch: no check fell between a block's stop and the beginning of its application's start,
+  so its message for that gap stays untried. One inside the application's start read ok. While
+  the application stood stopped for a rollback with data it announced "the application's
+  readiness failing", then "ok again".
+
+**Untried as written:** the block that puts the later unit back after an application's rollback
+(the rehearsal put it back before one, with the two more lines that start the database again).
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.
