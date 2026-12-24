@@ -341,7 +341,11 @@ Every production image is pinned by explicit version **and** immutable digest:
   built from `38bc570` (#455). Feature 001's accepted artifact,
   `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`,
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
-- PostgreSQL: `docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`
+- PostgreSQL: `docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`,
+  since Release 1.2.5 (#665); before it,
+  `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`.
+  How a host moves from one to the other, and back: §7.12 "A Release that moves the database's
+  image".
 - The application image's build base is itself digest-pinned inside the Containerfile
   (official Node 26.15.1 image since #661, for CVE-2026-143945). The release candidates and every
   Release from 1.0.0 to 1.2.3 were built on Node 26.13.0 (#101), and Feature 001's 0.0.1 on Node 24.21.0.
@@ -1002,9 +1006,11 @@ existing-store-marker guards, secret reads, least-privilege role and public-only
 prerequisites, the T013 gate S1–S6, server exec). The database unit's existing-store guard does
 **not** rerun — the database unit was not reactivated.
 
-**Full-platform or database-container recreation.** Stopping the database unit propagates the
-stop to the application unit through the dependency edge, and starting the database alone does
-**not** start its dependent application — restore the application explicitly:
+**Full-platform or database-container recreation**, which also moves the database to the image a
+newly installed unit pins (§7.12 "A Release that moves the database's image"). Stopping the
+database unit propagates the stop to the application unit through the dependency edge, and starting
+the database alone does **not** start its dependent application — restore the application
+explicitly:
 
 ```bash
 systemctl --user stop songhealth-app.service songhealth-db.service
@@ -2368,6 +2374,86 @@ dummy values, and nothing that `gitleaks --redact=100` flags (#540). As written,
 `~/songhealth-deployment`, it ran after 1.2.0's update on each machine (2026-12-17): `OK` on the
 Production host, and the `EDNS` line for the rehearsal machine's dummy host. Its exit 2 ran on the
 workstation without the container; the one for a missing value ran only outside a container.
+
+**A Release that moves the database's image** to a later minor version of the same major one, as
+1.2.5 moves PostgreSQL from 18.6 to 18.7 (#665), needs two steps of its own, in the same window.
+`deployment.ts` installs the changed `songhealth-db.container`, which its plan names among the units
+the install will copy, and it stops and starts the application alone. PostgreSQL therefore keeps
+running on the earlier image until its own unit starts again (Product Owner, #665 comment
+8015907698, decision 1: steps here, and no change to the command). A new major version is not this
+procedure: it needs a dump and restore, and is planned as its own work
+([`lifecycle.md`](lifecycle.md)).
+
+Before the Release is cut, the notes of every version the move passes are read: whether one asks for
+a dump and restore, and each entry that mentions `REINDEX`, against the database's own indexes. For
+18.7 no index needed a rebuild on the development or the Production database (#665 comment
+8015907698).
+
+1. **Before the update**, once step 5 of "Before an update" has moved `~/songhealth-deployment`, the
+   account pulls the image that the Release's unit pins. The start would otherwise pull it while the
+   site is stopped:
+
+   ```bash
+   image=$(sed -n 's/^Image=//p' ~/songhealth-deployment/deploy/quadlet/songhealth-db.container)
+   podman pull "$image"
+   podman image inspect "$image" --format '{{.Digest}}'   # the digest after the @ in $image
+   ```
+
+2. **After the update** has ended `done` and the sign-in check has run, the account stops both
+   units and starts them again, which is §7.2's recreation of the database's container. Not while
+   the night's run runs, and not from 02:30 Asia/Bangkok until it has ended ("When" above):
+
+   ```bash
+   export XDG_RUNTIME_DIR=/run/user/$(id -u)
+   systemctl --user is-active songhealth-recovery-set.service    # inactive, or wait
+   systemctl --user stop songhealth-app.service songhealth-db.service
+   systemctl --user start songhealth-db.service
+   systemctl --user start songhealth-app.service
+   podman exec systemd-songhealth-db postgres --version            # the new version
+   podman inspect systemd-songhealth-db --format '{{.ImageName}}'  # the digest the unit pins
+   ```
+
+   The application's start returns once it is healthy (§7.1). The site stops a third time, from the
+   stop until that start has ended, and the watch reads it as it reads an update's stop ("When"
+   above). After the stop the database's unit
+   reads `failed` on Ubuntu, and its next start leaves it `active` (§4.7, #459). The stack check
+   (§10) and the lifecycle harness ("When the lifecycle harness must run again" below) follow.
+
+**When it goes wrong.** `systemctl --user is-active songhealth-db.service songhealth-app.service`
+says where it stopped:
+- **A connection that dropped between two lines** leaves the units as the last line left them: run
+  the lines that are left.
+- **The database does not start, or the application does not start on it:** `journalctl --user -u
+  songhealth-db.service -e` and the application's journal say why, and the way back is "The
+  rollback" below, of the image alone. Its install puts the earlier unit back, and its start of the
+  application starts a stopped database on that unit. Where the database still runs the later
+  image after it, the next paragraph's step takes it back.
+
+**The way back.** A rollback, of the image alone or with data, installs the earlier Release's units,
+the database's among them, and like the update it starts the application alone. Once it has ended
+`done`, run step 2's block again: PostgreSQL then starts on the earlier image, which the host still
+holds, since no step removes a database's image. A rollback with data restores the update's set
+under the PostgreSQL that runs at that moment, the later one: that set was taken before the
+update's install, so under the earlier one.
+
+**Run on the rehearsal machine** (#665, 2026-12-24) with Release 1.2.4 running, Podman 5.7.0, and
+the database's unit copied by hand from `49a3b14` in place of an update's install. So step 1's
+`podman pull` ran with the reference read from that copy, and the two sentences about what a
+rollback installs and starts are read from `scripts/deployment.ts` (`commonSteps`): both are
+untried as written until 1.2.5's rehearsal, which runs the update, the rollback and the update
+again (#665). What ran:
+- the pull took 21 s and read back the pinned digest;
+- with the new unit installed and nothing restarted, the container stayed on 18.6;
+- step 2's block took the database to 18.7 twice, with 70.2 s and 56.5 s from the stop to the end
+  of the application's start, and back to 18.6 once on the same data, with 35.2 s. The
+  application's port answered other than 200 for 64.8 s, 45.6 s and 31.3 s of those;
+- after each both units read `active`, the site answered 200, PostgreSQL's log read
+  "database system was shut down" with no recovery, and no database's collation version differed
+  from the image's. `stack-check --public 127.0.0.1` passed its 36 checks after the first move to
+  18.7, after the move back, and after the last step below;
+- a Recovery Set taken under 18.6 was restored under 18.7 (§7.6), and its integrity check passed;
+- with both units stopped and the earlier unit put back, `systemctl --user start
+  songhealth-app.service` alone started the database on 18.6 and then the application.
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.
