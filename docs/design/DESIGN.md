@@ -23,7 +23,7 @@
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
 > follows spec #512, built by #513 to #516. Feature 019's lightbox follows spec #551, built by
 > #552.
-> **Updated:** 2026-12-24 (#659); first drafted 2026-10-30
+> **Updated:** 2026-12-24 (#665); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -198,7 +198,7 @@ pending confirmation for the Product Owner (CODING_STANDARDS "Public pages"). Th
 history: it is not edited, and no page is built from a fresh read of it.
 
 Engineering baseline: one server-rendered Astro 7.4.14 application with EmDash 1.1.0 as its
-integrated CMS, TypeScript, PostgreSQL 18.6. The public UI creates no second frontend application,
+integrated CMS, TypeScript, PostgreSQL 18.7. The public UI creates no second frontend application,
 custom CMS or page builder.
 
 ## 2. Design direction
@@ -4280,3 +4280,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   upgrades and security patches the Product Owner approves. No page, token, component or measure
   changes. Authority: spec #506 D16 and its comment 8000751094; CODING_STANDARDS "Documents",
   Citers and Amendments.
+- **v1.12 the engineering baseline names PostgreSQL 18.7 (2026-12-24, #665):** §1's engineering
+  baseline follows the move of the database image from 18.6 for the vulnerabilities 18.7 fixes. No
+  page, token, component or measure changes. Authority: #665, which the Product Owner chose on
+  2026-12-24 (#659's decisions of that date, item 3).

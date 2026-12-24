@@ -7,7 +7,7 @@
 // The catalog filters by Service Category through a `where` on the taxonomy, which matches the
 // exact term; an unknown term matches nothing (emdash 1.1.0 src/loader.ts resolveTermGroups). It is
 // ordered by name in the query (src/loader.ts buildOrderByClause, `id` breaking ties). PostgreSQL
-// orders the text by the database collation: the pinned postgres 18.6 image initialises it as
+// orders the text by the database collation: the pinned postgres 18.7 image initialises it as
 // en_US.utf8 (glibc). On the development database it ordered a sample of Thai names, leading vowels
 // included, as `Intl.Collator("th")` does (2026-10-30).
 

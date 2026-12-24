@@ -84,7 +84,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   site sorts in code, such as `/about/personnel`'s, makes the entry the rule puts first before the
   other, so the rule receives the pair reversed (#511 review).
 - `orderBy` on a text field sorts in SQL (`buildOrderByClause`), so by the database collation.
-  The postgres 18.6 image that `./deploy/quadlet/songhealth-db.container` pins initialises it from
+  The postgres 18.7 image that `./deploy/quadlet/songhealth-db.container` pins initialises it from
   the image's `LANG`, en_US.utf8 (glibc). On the development database (2026-10-30) it ordered
   กา, ไก่, ขา, เขียว, คน, โต๊ะ, แมว as `Intl.Collator("th")` does, leading vowels included, and
   `./tests/browser/public-services.spec.ts` checks a leading vowel in the Service catalog's order.

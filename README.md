@@ -3,7 +3,7 @@
 เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง (Songhealth District Public Health Office website) — clean-rebuild implementation.
 
 **Current implementation**: one server-rendered Astro 7.4.14 application with EmDash 1.1.0 as its
-integrated CMS/Admin, backed by PostgreSQL 18.6.
+integrated CMS/Admin, backed by PostgreSQL 18.7.
 - **Feature 001 `platform-foundation`:** delivered the canonical platform. Its production deployment
   sources (rootless Podman + Quadlet) and recovery sources are committed and reviewed. Its runtime
   gate T022 (production durability) ran on the Production host and passed (#467), and the Product
@@ -365,7 +365,7 @@ contract, procedures and failure handling:
 | Owner | local user `thanakorn` (UID 1000): rootless Podman + systemd **user** Quadlet units from `deploy/dev-quadlet/` |
 | Origin | `http://127.0.0.1:4324/` — loopback only |
 | Application | `songhealth-dev-app.service` → container `songhealth-qdev-app`: Astro 7.4.14 + EmDash 1.1.0 dev server on `node:26.15.1-bookworm-slim` pinned by digest (the production build base); npm 12.2.1 dependencies |
-| Database | `songhealth-dev-db.service` → container `songhealth-qdev-db`: PostgreSQL 18.6 pinned by digest, database `songhealth_qdev`, least-privilege app role `songhealth_qdev_app`, no host port |
+| Database | `songhealth-dev-db.service` → container `songhealth-qdev-db`: PostgreSQL 18.7 pinned by digest, database `songhealth_qdev`, least-privilege app role `songhealth_qdev_app`, no host port |
 | Volumes | `songhealth-qdev-db-data`, `songhealth-qdev-media` (media at the application's stable `./media` path) |
 | Source | `~/dev/songhealth-quadlet` — a full clone at a detached, promoted commit, bind-mounted at `/src` |
 | Dev configuration | `deploy/dev-quadlet/astro.dev.config.mjs`: the canonical configuration plus the development-only T021 public-read fixture route (token-guarded, `astro dev` only; T037) |

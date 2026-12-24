@@ -17,8 +17,8 @@ function observed() {
 		serves: COMMIT,
 		createdAt: new Date("2026-11-25T10:20:30.456Z"),
 		versions: {
-			pgDump: "pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2)",
-			server: "18.6 (Debian 18.6-1.pgdg13+2)",
+			pgDump: "pg_dump (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5)",
+			server: "18.7 (Debian 18.7-1.pgdg13+5)",
 			emdash: "1.1.0",
 		},
 		archives: {
@@ -271,8 +271,8 @@ describe("buildManifest", () => {
 			serves: COMMIT,
 			createdUtc: "2026-11-25T10:20:30Z",
 			versions: {
-				pgDump: "pg_dump (PostgreSQL) 18.6 (Debian 18.6-1.pgdg13+2)",
-				server: "18.6 (Debian 18.6-1.pgdg13+2)",
+				pgDump: "pg_dump (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5)",
+				server: "18.7 (Debian 18.7-1.pgdg13+5)",
 				emdash: "1.1.0",
 			},
 			archives: {

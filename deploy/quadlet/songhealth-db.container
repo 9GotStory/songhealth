@@ -1,7 +1,7 @@
 # Songhealth production PostgreSQL container (Feature 001, T019).
 #
 # Authority:
-# - specs/001-platform-foundation/tasks.md T019 — the pinned PostgreSQL 18.6
+# - specs/001-platform-foundation/tasks.md T019 — the pinned PostgreSQL 18.7
 #   rootless Quadlet with private-network-only attachment, the persistent
 #   database volume, external secrets/configuration, native container health,
 #   and no published host port
@@ -27,7 +27,7 @@
 #   creates POSTGRES_DB owned by it, so this unit treats POSTGRES_USER and
 #   the songhealth-db-password secret as the bootstrap administrator's
 #   identity, never as the application's role or credential
-# - scripts/dev-db.sh — the approved PostgreSQL 18.6 image pin and the
+# - scripts/dev-db.sh — the approved PostgreSQL 18.7 image pin and the
 #   storage-boundary research: official PostgreSQL 18 images declare
 #   VOLUME /var/lib/postgresql with PGDATA=/var/lib/postgresql/18/docker, so
 #   the persistent volume must mount the PARENT directory; the pre-18
@@ -324,7 +324,7 @@
 #          -e POSTGRES_USER="$POSTGRES_USER" \
 #          -e POSTGRES_DB="$POSTGRES_DB" \
 #          -e POSTGRES_PASSWORD_FILE=/run/secrets/songhealth-db-password \
-#          docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf
+#          docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
 #   5. FINAL-SERVER verification (initialization is not readiness: the
 #      entrypoint runs initdb with a temporary pg_ctl server, stops it,
 #      and only then execs the final server). All three must pass:
@@ -462,13 +462,13 @@
 # application acceptance remain three distinct facts.
 
 [Unit]
-Description=Songhealth PostgreSQL 18.6 database (private application network only)
+Description=Songhealth PostgreSQL 18.7 database (private application network only)
 
 [Container]
-# Official PostgreSQL 18.6 image, pinned by explicit version and the immutable
+# Official PostgreSQL 18.7 image, pinned by explicit version and the immutable
 # digest of the upstream multi-arch index — the same approved pin
-# scripts/dev-db.sh uses (verified 2026-10-07 against registry metadata).
-Image=docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf
+# scripts/dev-db.sh uses (verified 2026-12-24 against registry metadata).
+Image=docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
 
 # Attach exclusively to the accepted T018 private application network. The
 # Quadlet reference generates Requires=/After= on songhealth-network.service

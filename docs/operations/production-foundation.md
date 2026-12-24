@@ -18,7 +18,7 @@ evidence for every behavior claimed below, the committed deployment definitions 
 | [`deploy/quadlet/songhealth.network`](../../deploy/quadlet/songhealth.network) | T018 | private application network |
 | [`deploy/quadlet/songhealth-db-data.volume`](../../deploy/quadlet/songhealth-db-data.volume) | T018 | persistent PostgreSQL data volume |
 | [`deploy/quadlet/songhealth-media.volume`](../../deploy/quadlet/songhealth-media.volume) | T018 | persistent media volume |
-| [`deploy/quadlet/songhealth-db.container`](../../deploy/quadlet/songhealth-db.container) | T019 | private-only PostgreSQL 18.6 unit |
+| [`deploy/quadlet/songhealth-db.container`](../../deploy/quadlet/songhealth-db.container) | T019 | private-only PostgreSQL 18.7 unit |
 | [`deploy/quadlet/songhealth-app.container`](../../deploy/quadlet/songhealth-app.container) | T020 | application unit (startup gates) |
 | [`tests/operations/verify-startup.sh`](../../tests/operations/verify-startup.sh) | T013 | startup-acceptance gate (S1–S6) |
 | [`scripts/verify-readiness.mjs`](../../scripts/verify-readiness.mjs) | T012 | recurring readiness helper |
@@ -69,7 +69,7 @@ Internet
   -> host loopback 127.0.0.1:4321  (the ONLY publication — application port)
   -> systemd-songhealth-app  (Astro SSR + EmDash, non-root `node` user)
        -> private Podman network "songhealth"  (songhealth-network.service)
-            -> systemd-songhealth-db  (PostgreSQL 18.6; NO published host port)
+            -> systemd-songhealth-db  (PostgreSQL 18.7; NO published host port)
 
 Named persistent volumes (survive all container replacement):
   songhealth-db-data -> /var/lib/postgresql   (PostgreSQL 18 PGDATA parent)
@@ -341,7 +341,7 @@ Every production image is pinned by explicit version **and** immutable digest:
   built from `38bc570` (#455). Feature 001's accepted artifact,
   `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`,
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
-- PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
+- PostgreSQL: `docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`
 - The application image's build base is itself digest-pinned inside the Containerfile
   (official Node 26.15.1 image since #661, for CVE-2026-143945). The release candidates and every
   Release from 1.0.0 to 1.2.3 were built on Node 26.13.0 (#101), and Feature 001's 0.0.1 on Node 24.21.0.
@@ -721,7 +721,7 @@ embedded in the
      -e POSTGRES_USER="$POSTGRES_USER" \
      -e POSTGRES_DB="$POSTGRES_DB" \
      -e POSTGRES_PASSWORD_FILE=/run/secrets/songhealth-db-password \
-     docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf
+     docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
    ```
 
    No credential appears on the command line: the two `-e` values are the validated non-secret
