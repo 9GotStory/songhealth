@@ -6,7 +6,8 @@ requires, the ownership and protected backup/reference expectations for each ent
 procedure into the existing external runtime boundary, the same-key requirement for
 `EMDASH_ENCRYPTION_KEY`, ordered availability/restoration/usability checks, and the non-secret
 evidence procedure. This document describes the accepted deployment **as built**; it selects no
-secret-management platform, adds no policy or mechanism, and performs no runtime operation.
+secret-management platform, adds no policy or mechanism, and performs no runtime operation. One
+part came later: §9.1's rotation steps (#660; Product Owner, #506 comment 7273987180, D18).
 
 **Authority** (in the repository's authority order): the repository rules in
 [`CLAUDE.md`](../../CLAUDE.md);
@@ -40,7 +41,9 @@ a rehearsal, which fills no evidence row here. T028 ran on the Production host o
 [`T028-us3-recovery.md`](../../specs/001-platform-foundation/evidence/T028-us3-recovery.md), which
 the Product Owner accepted (#469 comment 7671212831), and this document's template stays a
 template. The go-live's run of 2026-12-05 recovered every entry from the same copy (#450 comment
-7430064962).
+7430064962). §9.1's rotation steps were tried on the rehearsal machine on 2026-12-24 (#660,
+[`660-secret-rotation-rehearsal.md`](../evidence/660-secret-rotation-rehearsal.md)): a rehearsal
+too, and no rotation has run on the Production host.
 
 ## 1. Scope, authority, and verification status
 
@@ -67,7 +70,8 @@ Out of scope, unchanged:
   the host, the off-site retention the host's backup keeps; `production-foundation.md` §7.9, spec
   #450), cover the database and the media only: a set holds no runtime secret, and its schedule
   changes nothing here.
-- **Destructive reset of any store, and any unsupported key-rotation procedure** (§9).
+- **Destructive reset of any store** (§9.2), **and any rotation but by §9.1's steps**: a
+  rotation schedule and a secret manager stay out (#660).
 - **Executing the drill** — T028, gated on T022 PASS and accepted T023–T027 sources (§11).
 
 ## 2. What runtime-secret recovery is — and is not
@@ -810,48 +814,586 @@ digest, the migrations and every media digest) are proven by the Recovery Set's 
 drill (quickstart §7.2). Operational recovery acceptance requires
 both halves; §8 alone proves only one (§2).
 
-## 9. Rotation and escalation boundaries
+## 9. Rotation and escalation
 
-### 9.1 Rotation: no policy exists, and none is invented here
+### 9.1 Rotation: on an event, by the steps below
 
-Feature 001 defines **no rotation schedule, trigger, or procedure of its own** — no interval, no
-event, no SLA. Rotation, when an operator separately chooses it, is an explicit operator act
-bounded as follows:
+A secret or a credential is changed **on an event, never by the calendar**: a leak known or
+suspected, a person or a device that loses access, or the end of the work a temporary one was made
+for (Product Owner, #506 comment 7273987180, D18;
+[`lifecycle.md`](lifecycle.md#the-monthly-security-review)). Feature 001 defined no rotation.
+#660 wrote the steps below, so that they are not run for the first time on the day of a leak, and
+tried on the rehearsal machine, on 2026-12-24, the ones that say so. **None of them was run on
+the Production host.** There each command that changes something waits for the Operator's approval
+of that exact command, and a secret's rotation needs a separate approval and a recovery plan first
+(ADR 0012); §9.1.1's way back is material for that plan, which the Operator approves each time. A
+rotation makes new values: it is never a recovery, and is never reported as one (§2).
 
-- **Database credentials (entries 1 and 2).** Rotation is a native PostgreSQL credential change
-  for the existing role through the local administrative boundary — never a store reset, and
-  never a change to the identity components (host, port, database, user stay fixed; §6.4). Every
-  consuming location must be updated consistently and together: the role's credential in the
-  cluster, `PGPASSWORD` in `songhealth-app.env`, the password embedded in the migration URL
-  secret (identity components unchanged), and the protected recovery copy under a **new opaque
-  reference** — a rotation whose recovery copy is not updated leaves the next recovery staging a
-  stale credential. The least-privilege end state (§3, §5.2 of
-  [`production-foundation.md`](production-foundation.md)) is preserved unchanged; the
-  prerequisites re-verify it at the next start.
-- **Encryption key (entry 3).** EmDash documents a native rotation mechanism: prepend the new key
-  to the variable's value and retain older keys after commas; new and re-saved settings encrypt
-  with the first key while stored `kid` fingerprints select older keys for reads; every plugin
-  secret must be re-saved before an old key is removed, and integrations verified from a
-  deployment containing only the new key; EmDash does not report which key IDs remain in use
-  (Appendix B). This document **records that boundary; Feature 001 performs no rotation**. Two
-  hard rules: rotation is never a recovery substitute (§7.2), and after any rotation the
-  protected recovery reference for subsequent states must identify the rotated key list —
-  recovering a pre-rotation list for a post-rotation state fails exactly as §7.2 describes.
-- **Bootstrap credential (entry 4).** Consumed only at Phase A initialization (§3); an existing
-  cluster's bootstrap credential is whatever Phase A established. Rotating it meaningfully means
-  a native cluster-level credential change through the administrative boundary — not replacing
-  the Podman secret, which Phase B never applies to an existing store.
-- **The Feedback form's SMTP connection string (entry 5).** Rotation is the mail provider's
-  password change for the sending account, then the secret replaced from a staging file
-  (`podman secret create --replace songhealth-feedback-smtp-url <protected-staging-file>`), the
-  application restarted, then the sign-in check run as the Deployment account, which must print
-  `OK` (`bash ~/songhealth-deployment/scripts/host/feedback-signin-check.sh`,
-  `production-foundation.md` §7.12 "After the update", from the first Release whose
-  `deploymentConfigCommit` carries #540; #540), the recovery copy updated under a new opaque
-  reference, and §8.3.5's Feedback sent again. The rehearsal machine ran the replace from a 0600
-  staging file, the restart and then the check, with the sending account's value (`OK`) and with
-  dummy values (#540); the password change, the recovery copy and the Feedback were not part of
-  that run.
+A step no run executed says "untried as written", and names no ticket that will try it: an
+exception to `CODING_STANDARDS.md` "Documents" for this section (Product Owner, #660 comment
+8036622577). What only an event or the Production host can try is tried when its event comes,
+under the Operator's approval. What the rehearsal machine could try is tried with the next restore
+rehearsal on Staging ([`lifecycle.md`](lifecycle.md#the-restore-drill)).
+
+**On a leak, in this order** (D18). A leak is an incident, with its file
+([`lifecycle.md`](lifecycle.md#an-incident)):
+
+1. **Contain**: close what the value opens, where that is quicker than replacing it.
+2. **Revoke or rotate** it, by its steps below.
+3. **Judge the reach**: what the value opened, since when, and whether anything shows that it was
+   used. Each part below names what there is to read.
+4. **Record** it in the incident's file, without the value.
+
+Removing the value from the Git history replaces none of the four. The repository is public, so a
+value that reached it is leaked ([README "Secret scanning"](../../README.md#secret-scanning)).
+
+| What | Where it is changed or revoked | Who | How the refusal is read | Tried |
+|---|---|---|---|---|
+| Entries 1 and 2, the application role's password | PostgreSQL, `songhealth-app.env`, the migration URL's secret and the recovery copy, together (§9.1.1) | the Deployment account, and whoever holds the recovery copy | the old password's sign-in over the private network: `password authentication failed`, exit 2 | on the rehearsal machine (#660) |
+| Entry 4, the bootstrap administrator's password | the same steps, in the same run (§9.1.1) | the same | the same | on the rehearsal machine (#660) |
+| Entry 3, `EMDASH_ENCRYPTION_KEY` | its Podman secret and the recovery copy (§9.1.2) | the same | none: no check reads an old key | untried as written: it encrypts nothing today |
+| Entry 5, the Feedback form's mail | the mail provider's account, then its Podman secret and the recovery copy (§9.1.3) | the sending account's owner, then the Deployment account | `feedback-signin-check.sh` prints the sign-in's refusal | the secret's replacement (#540); the rest untried as written |
+| An SSH key the Production host accepts | its line in the account's `~/.ssh/authorized_keys` (§9.1.4) | the Operator | `Permission denied (publickey).`, exit 255 | on the rehearsal machine (#660) |
+| An EmDash API token | the Admin's API Tokens page (§9.1.4) | an Administrator | HTTP 401, `INVALID_TOKEN` | the request the page sends, on the rehearsal machine (#660) |
+| The GitHub login or token | GitHub's settings (§9.1.4) | the repository's owner | HTTP 401 | untried as written |
+| The credentials of the copy off the host | the host's own handbook (§9.1.4) | the Operator, as the host's administrator | the host's | not Songhealth's to try |
+
+#### 9.1.1 The database credentials (entries 1, 2 and 4)
+
+Four places hold them, and they change together: the two roles' passwords in the cluster,
+`PGPASSWORD` in `songhealth-app.env`, the password inside the migration URL's secret, and the
+bootstrap secret; with them the protected recovery copy, under a **new opaque reference** (§5.2).
+The change is a native PostgreSQL `ALTER ROLE` for the existing roles through the database
+container's local socket, never a store reset, and the identity components (host, port, database,
+user) stay as they are (§6.4). The local socket asks for no password (`local all all trust` in the
+image's `pg_hba.conf`, read on the rehearsal machine, #660; §8.3.4), so the steps work whichever
+passwords the cluster holds, and they never need the leaked one. Replacing the bootstrap secret
+alone changes nothing in an existing cluster, since Phase B never applies it (§3): its role is
+altered here like the application's.
+
+The steps are numbered 1 to 8, and the block of steps 3 to 6 prints those numbers as it goes. The
+rehearsal machine ran them twice on 2026-12-24 (#660): a first pass, whose new values the recovery
+below then used, and after the review a second pass with the blocks as they stand here, which the
+results below are from unless they say otherwise.
+
+**What the site shows meanwhile.** The application is stopped from step 3 until step 6 has
+started it again. On the rehearsal machine that took 45 s, and between 33 s and 108 s in the six
+other runs of the same block (#660; the workstation under the machine was loaded). While it was
+stopped, the proxy answered each address with its notice: `stack-check.ts --stopped`, run in a
+loop from the workstation, passed all nine checks, N1 to N6 at HTTP 503, in 15 rounds in a row
+from the stop on (`production-foundation.md` §10). In the two rounds after them, while the
+application started, N6, an upload, got no answer (a timeout after the TLS handshake) and the
+other eight passed. What Songhealth's watch announces for a check that falls inside the stop was
+not read in these runs; `production-foundation.md` §7.12 says what it announces during an
+update's stop.
+
+**Before.** The stop is announced. It keeps clear of 03:00 Asia/Bangkok: the nightly run refuses
+while the application is stopped (`production-foundation.md` §7.9), and the block of steps 3 to 6
+refuses while that run is `active` or `activating` (its opening `case`; no run showed that
+refusal). The previous version of the recovery copy stays where it is until step 7 has passed.
+
+Each block below ran as one script, sent to the account's shell on standard input (`bash -s`),
+under the `set` line it opens with; where the script took an argument, the block's first lines
+name it. The rehearsal machine is reached through `scripts/rehearsal/vm.sh`: the Deployment
+account's blocks went in as `bash scripts/rehearsal/vm.sh account 'bash -s' < <script>`, and
+root's as `bash scripts/rehearsal/vm.sh ssh 'sudo bash -s' < <script>`. No value is printed, and
+none reaches a command line: `printf` is the shell's own, and `cat`, `openssl`, `awk`, `cmp`,
+`install` and `podman` take paths.
+
+**Step 1: the new values staged**, as the Deployment account. Entries 1 and 4 are made anew; the
+migration URL is written again from the environment file's own identity keys, so only its password
+differs; the values in use go beside them, for the refusal's probe and the way back. It ends with
+`staged: <folder>`, whose last part, a UTC time, is `<UTC time>` in the steps after:
+
+```bash
+set -euo pipefail
+umask 077
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+units=$HOME/.config/containers/systemd
+stage=$HOME/.local/state/songhealth-rotation/$(date -u +%Y%m%dT%H%M%SZ)
+install -d -m 0700 "$HOME/.local/state/songhealth-rotation" "$stage" "$stage/new" "$stage/previous"
+
+# The values in use, as the runtime holds them.
+sed -n 's/^PGPASSWORD=//p' "$units/songhealth-app.env" >"$stage/previous/1-PGPASSWORD"
+for name in migration-database-url db-password; do
+  case $name in migration-database-url) n=2 ;; db-password) n=4 ;; esac
+  value=$(podman secret inspect --showsecret --format '{{.SecretData}}' "songhealth-$name")
+  printf '%s\n' "$value" >"$stage/previous/$n-songhealth-$name"
+  unset value
+done
+
+# The new values. The migration URL keeps its identity: only the password between ':' and '@' changes.
+openssl rand -hex 32 >"$stage/new/1-PGPASSWORD"
+openssl rand -hex 32 >"$stage/new/4-songhealth-db-password"
+get() { sed -n "s/^$1=//p" "$units/songhealth-app.env"; }
+printf 'postgres://%s:%s@%s:%s/%s\n' "$(get PGUSER)" "$(cat "$stage/new/1-PGPASSWORD")" \
+  "$(get PGHOST)" "$(get PGPORT)" "$(get PGDATABASE)" >"$stage/new/2-songhealth-migration-database-url"
+
+# Checks, none of which prints a value.
+identity() { sed 's|^\(postgres://[^:]*:\)[^@]*@|\1@|' "$1"; }
+[ "$(identity "$stage/new/2-songhealth-migration-database-url")" = "$(identity "$stage/previous/2-songhealth-migration-database-url")" ] ||
+  { echo "stage: the new migration URL names another database than the one in use" >&2; exit 1; }
+echo "migration URL identity (no password): $(identity "$stage/new/2-songhealth-migration-database-url")"
+for f in 1-PGPASSWORD 4-songhealth-db-password; do
+  grep -qx '[0-9a-f]\{64\}' "$stage/new/$f" || { echo "stage: $f is not 64 hex characters" >&2; exit 1; }
+  ! cmp -s "$stage/new/$f" "$stage/previous/$f" || { echo "stage: $f did not change" >&2; exit 1; }
+done
+for f in "$stage"/new/* "$stage"/previous/*; do
+  [ "$(awk 'END{print NR}' "$f")" -eq 1 ] || { echo "stage: ${f#"$stage"/} is not one line" >&2; exit 1; }
+done
+stat -c '%n %U:%G %a %s bytes' "$stage" "$stage"/new/* "$stage"/previous/* | sed "s|$HOME|~|"
+echo "staged: $stage"
+```
+
+**Step 2: the recovery copy first**, so that no credential is in use without one. The three files
+of `<folder>/new` go into the protected store under a new reference, and are compared there with
+the staged ones, before anything in use changes. On the rehearsal machine the copy is root's
+folder, which stands in for the Operator's protected store
+([`461-t028-rehearsal.md`](../evidence/461-t028-rehearsal.md) "The runtime secrets"), and root ran
+these lines (`sudo bash -s`). `<previous version>` is the folder there that held entries 1, 2 and 4
+until now (`ls /root/songhealth-recovery-copy`), and `<the Deployment account's home>` the start
+of the path step 1's last line printed:
+
+```bash
+set -euo pipefail
+umask 077
+name=<UTC time> previous=<previous version>
+[[ $name =~ ^[0-9]{8}T[0-9]{6}Z$ && $previous =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "copy: not two version names: $name $previous" >&2; exit 2; }
+stage=<the Deployment account's home>/.local/state/songhealth-rotation/$name
+root=/root/songhealth-recovery-copy
+new=$root/$name
+prev=$root/$previous
+[[ ! -e $new ]] || { echo "copy: $new exists" >&2; exit 1; }
+# The values in use are the ones the copy already holds: the copy was right before the change.
+for f in 1-PGPASSWORD 2-songhealth-migration-database-url 4-songhealth-db-password; do
+  cmp -s "$stage/previous/$f" "$prev/$f" || { echo "copy: the value in use is not the copy's $previous: $f" >&2; exit 1; }
+  echo "in use = the copy's $previous: $f"
+done
+install -d -m 0700 "$new"
+for f in 1-PGPASSWORD 2-songhealth-migration-database-url 4-songhealth-db-password; do
+  install -m 0600 -o root -g root "$stage/new/$f" "$new/$f"
+  cmp -s "$stage/new/$f" "$new/$f" && echo "copied, identical: $f"
+done
+stat -c '%n %U:%G %a %s bytes' "$new" "$new"/*
+ls -1 "$root"
+```
+
+It printed `in use = the copy's …` for each of the three, so the copy was right before the change,
+and `copied, identical` for each new file. It stops when a value in use is not the copy's (no run
+showed that): the copy is then put right first, by §5.2's rule that ambiguity refuses. On the
+Production host the copy is the Operator's own, kept off the host (§5.1), and no folder of root's
+holds it: how the three files reach it is the Operator's mechanism, as it was at the installation,
+when `scripts/host/root-setup.sh` wrote them under `/root/songhealth-recovery-copy/` to be moved
+from there. Untried as written.
+
+**Steps 3 to 6: the change**, as the Deployment account. The application stops (3); both roles'
+passwords change in one transaction (`psql -1`), the statement on standard input with
+`log_min_error_statement` at `panic` for that session, as `scripts/host/provision-stores.sh` sends
+the role's first password (4); `PGPASSWORD` is rewritten in the environment file, which stays at
+mode 0600, and the two secrets are replaced (5); the database's container is made again, so that
+it mounts the replaced bootstrap secret (§6.2 step 3), and then the application's (6):
+
+```bash
+set -euo pipefail
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+name=<UTC time> which=new
+case $which in new | previous) ;; *) echo "rotate: new or previous" >&2; exit 2 ;; esac
+stage=$HOME/.local/state/songhealth-rotation/$name
+from=$stage/$which
+units=$HOME/.config/containers/systemd
+say() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
+
+for f in 1-PGPASSWORD 2-songhealth-migration-database-url 4-songhealth-db-password; do
+  [ -f "$from/$f" ] && [ "$(awk 'END{print NR}' "$from/$f")" -eq 1 ] || { echo "rotate: $which/$f is missing or not one line" >&2; exit 1; }
+done
+case $(systemctl --user is-active songhealth-recovery-set.service || true) in
+active | activating) echo "rotate: the night's Recovery Set is running" >&2; exit 1 ;;
+esac
+[ "$(systemctl --user is-active songhealth-db.service || true)" = active ] || { echo "rotate: the database is not running" >&2; exit 1; }
+admin=$(sed -n 's/^POSTGRES_USER=//p' "$units/songhealth-db.env")
+db=$(sed -n 's/^POSTGRES_DB=//p' "$units/songhealth-db.env")
+role=$(sed -n 's/^PGUSER=//p' "$units/songhealth-app.env")
+
+say "== step 3: the application stopped (the proxy answers with its notice from here)"
+systemctl --user stop songhealth-app.service
+say "application: $(systemctl --user is-active songhealth-app.service || true)"
+
+say "== step 4: both roles' passwords changed in one transaction, the statement on standard input"
+# psql's own messages are discarded too: one about a statement would quote its line.
+printf "SET log_min_error_statement = panic;\nALTER ROLE %s PASSWORD '%s';\nALTER ROLE %s PASSWORD '%s';\n" \
+  "$role" "$(cat "$from/1-PGPASSWORD")" "$admin" "$(cat "$from/4-songhealth-db-password")" |
+  podman exec -i systemd-songhealth-db psql -X -q -1 -v ON_ERROR_STOP=1 -U "$admin" -d "$db" >/dev/null 2>&1 ||
+  { echo "rotate: the roles were not altered, and nothing else was changed; the application is stopped" >&2; exit 1; }
+say "ALTER ROLE $role, ALTER ROLE $admin: done"
+
+say "== step 5: PGPASSWORD in the environment file, and the two Podman secrets"
+env=$units/songhealth-app.env
+tmp=$(mktemp "$units/.songhealth-app.env.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+awk -v src="$from/1-PGPASSWORD" 'BEGIN { if ((getline v < src) <= 0) exit 3 }
+  /^PGPASSWORD=/ { print "PGPASSWORD=" v; seen = 1; next } { print } END { if (!seen) exit 4 }' "$env" >"$tmp" || { echo "rotate: the environment file was not rewritten" >&2; exit 1; }
+chmod 0600 "$tmp"
+mv "$tmp" "$env"
+stat -c '%n %a' "$env" | sed "s|$HOME|~|"
+podman secret create --replace songhealth-migration-database-url "$from/2-songhealth-migration-database-url" >/dev/null
+podman secret create --replace songhealth-db-password "$from/4-songhealth-db-password" >/dev/null
+podman secret ls --format '{{.Name}} updated {{.UpdatedAt}}'
+
+say "== step 6: the database's container made again, then the application"
+since=$(date '+%Y-%m-%d %H:%M:%S')
+systemctl --user restart songhealth-db.service
+say "database: $(systemctl --user is-active songhealth-db.service)"
+systemctl --user start songhealth-app.service || { say "the application did not start"; journalctl --user -u songhealth-app.service --since "$since" -o cat | tail -15 | cut -c1-200; exit 1; }
+say "application: $(systemctl --user is-active songhealth-app.service)"
+podman exec systemd-songhealth-app node scripts/verify-readiness.mjs || { say "the application is not ready"; exit 1; }
+journalctl --user -u songhealth-app.service --since "$since" -o cat |
+  grep -E '^songhealth-app: least-privilege|^t013: \[S[1-6]\] PASS|T013 startup acceptance gate' | cut -c1-160
+```
+
+The application's start returns once it is healthy. The block then printed
+`songhealth readiness: ready`, the least-privilege prerequisite's line, `[S1]` to `[S6]` each
+`PASS` and `T013 startup acceptance gate: PASS`: §8.3.2's usability evidence for entries 1 and 2
+under the new values. Its line after the stop read `application: inactive`, and
+`application: failed` in the first pass's run on a unit that had been failing.
+
+**Step 7: the proof**, as the Deployment account: each role signs in over the private network,
+where the password is asked for (§8.3.4), with the new value, and is refused with the previous
+one:
+
+```bash
+set -u
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+name=<UTC time> inuse=new
+case $inuse in new) other=previous ;; previous) other=new ;; *) echo "probe: new or previous" >&2; exit 2 ;; esac
+stage=$HOME/.local/state/songhealth-rotation/$name
+units=$HOME/.config/containers/systemd
+admin=$(sed -n 's/^POSTGRES_USER=//p' "$units/songhealth-db.env")
+db=$(sed -n 's/^POSTGRES_DB=//p' "$units/songhealth-db.env")
+role=$(sed -n 's/^PGUSER=//p' "$units/songhealth-app.env")
+say() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
+
+probe() { # <role> <file>
+  podman exec -i systemd-songhealth-db sh -c 'IFS= read -r pw; [ -n "$pw" ] || { echo "no password on standard input" >&2; exit 1; }; PGPASSWORD="$pw" psql -X -h systemd-songhealth-db -U "$1" -d "$2" -tAc "select current_user"' sh "$1" "$db" <"$2" 2>&1 |
+    sed 's/([0-9a-f.:]*)/(<address>)/'
+  echo "  exit ${PIPESTATUS[0]}"
+}
+
+say "== the values in use ($inuse): each role signs in"
+echo "$role, $inuse/1-PGPASSWORD:"; probe "$role" "$stage/$inuse/1-PGPASSWORD"
+echo "$admin, $inuse/4-songhealth-db-password:"; probe "$admin" "$stage/$inuse/4-songhealth-db-password"
+say "== the other set ($other): each role is refused"
+echo "$role, $other/1-PGPASSWORD:"; probe "$role" "$stage/$other/1-PGPASSWORD"
+echo "$admin, $other/4-songhealth-db-password:"; probe "$admin" "$stage/$other/4-songhealth-db-password"
+say "== §8.3.4's probe as written: the mounted bootstrap secret"
+podman exec systemd-songhealth-db sh -c 'pw=$(cat /run/secrets/songhealth-db-password) || { echo "bootstrap secret read failed" >&2; exit 1; }; [ -n "$pw" ] || { echo "bootstrap secret is empty" >&2; exit 1; }; PGPASSWORD="$pw" psql -h systemd-songhealth-db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select current_user"'
+echo "  exit $?"
+say "== the database unit's journal of the last 45 minutes: lines that hold a password statement (0 expected)"
+journalctl --user -u songhealth-db.service --since "-45min" -o cat | grep -c -i -E "ALTER ROLE|PASSWORD '" || true
+```
+
+With the new values each probe printed the role's name and `exit 0`. With the previous ones each
+printed `FATAL:  password authentication failed for user "<role>"` and `exit 2`. §8.3.4's own
+probe, which reads the bootstrap secret the database's container mounts, printed the
+administrator's name. The last line was `0`: the database unit's journal held no line of the
+statement. A read in the first pass showed that the same journal did hold the probes' four
+refusals, so the count reads the server's log.
+
+**Step 8: the staging folder removed**, once step 7 has passed, as the Deployment account:
+
+```bash
+set -euo pipefail
+name=<UTC time>
+d=$HOME/.local/state/songhealth-rotation/$name
+rm -f -- "$d"/new/[124]-* "$d"/previous/[124]-*
+rmdir "$d/new" "$d/previous" "$d"
+rmdir "$HOME/.local/state/songhealth-rotation" 2>/dev/null || true
+[ ! -e "$d" ] && echo "the staging folder $name is removed"
+```
+
+It printed `the staging folder … is removed`.
+
+From then on the new reference is the applicable version of entries 1, 2 and 4 for every state
+(§5.2): a Recovery Set holds no role (§6.4), so a set restores under the passwords the cluster
+holds. In the Operator's protected store the previous entries 1, 2 and 4 are then marked replaced,
+and never by removing a version that also holds another entry's copy, as the rehearsal machine's
+earliest version holds entry 3's. Untried as written: the rehearsal machine keeps every version. #660
+restored a set taken after the rotation; a set taken before it was not restored there.
+
+**The way back.** While step 8 has not run: the block of steps 3 to 6 with `which=previous`, then
+step 7's with `inuse=previous`. The rehearsal machine ran both (#660): ready 33 s after the stop,
+the previous values signed in and the new ones were refused.
+
+Once step 8 has run, a staging folder of the same shape is made again from the recovery copy, and
+the same two blocks run under its name. On the rehearsal machine root made it from its folder;
+`<new version>` is the rotation's and `<previous version>` the one before it:
+
+```bash
+set -euo pipefail
+umask 077
+newv=<new version> prevv=<previous version>
+[[ $newv =~ ^[0-9]{8}T[0-9]{6}Z$ && $prevv =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "restage: not two version names: $newv $prevv" >&2; exit 2; }
+home=<the Deployment account's home>
+root=/root/songhealth-recovery-copy
+acct=$(stat -c '%U' "$home")
+group=$(stat -c '%G' "$home")
+stage=$home/.local/state/songhealth-rotation/$(date -u +%Y%m%dT%H%M%SZ)
+install -d -m 0700 -o "$acct" -g "$group" "$home/.local/state/songhealth-rotation" "$stage" "$stage/new" "$stage/previous"
+for f in 1-PGPASSWORD 2-songhealth-migration-database-url 4-songhealth-db-password; do
+  install -m 0600 -o "$acct" -g "$group" "$root/$newv/$f" "$stage/new/$f"
+  install -m 0600 -o "$acct" -g "$group" "$root/$prevv/$f" "$stage/previous/$f"
+  cmp -s "$root/$newv/$f" "$stage/new/$f" && cmp -s "$root/$prevv/$f" "$stage/previous/$f" && echo "staged from the copy, identical: $f"
+done
+stat -c '%n %U:%G %a %s bytes' "$stage" "$stage"/new/* "$stage"/previous/* | sed "s|$home|~|"
+echo "staged: $stage"
+```
+
+It ended with `staged: <folder>`, as step 1 does. With that folder's name the way back left the
+application ready and the previous values signing in, and the way forward again the new ones
+(#660). On the Production host the Operator stages the two sets from their own store, into the
+same shape (§6.2 step 1): untried as written. After a way back that is to stand, the new version
+is marked replaced in the recovery copy: untried as written. A way back returns to the password that leaked,
+so it is a pause, and the rotation runs again.
+
+**A rotation that stopped part-way.** The block of steps 3 to 6 sets all four places whatever
+each holds, so the answer to each state below is the whole block again: with `which=new` to
+finish, or `which=previous` to go back. #660 made three states by running the block's commands up
+to a point, started the application as it was, and then ran the whole block towards the set the
+stopped run was heading for; the whole block towards the other set, from a part-way state, is
+untried as written:
+
+| The block stopped after | The application's start | §8.3.4's probe of the mounted bootstrap secret | The whole block again |
+| --- | --- | --- | --- |
+| step 4: the roles altered | `systemctl --user start songhealth-app.service` exited 1; the journal held `songhealth-app: least-privilege application-role and public-only schema prerequisite failed: 28P01`; the unit read `activating`, `SubState=auto-restart` | refused, exit 2 | ready 46 s after its stop; step 7 passed |
+| step 5's first half: also the environment file rewritten | the same three | refused, exit 2 | ready 34 s after its stop; step 7 passed |
+| step 5: also the two secrets replaced, the database's container not made again | started, exit 0; the unit read `active`, the prerequisites read `verified` and S1 to S4 `PASS` | refused, exit 2: the container still mounts the earlier bootstrap secret | ready 45 s after its stop; step 7 passed |
+
+The third state starts and reads healthy (no request was sent to it), and only step 7 tells it
+from a finished rotation.
+
+The block has finished only when its last line is `T013 startup acceptance gate: PASS`. Its other
+ends, read from the block and untried as written; from `== step 3` on, each leaves the application
+stopped unless it says otherwise:
+
+- **Before `== step 3`** it refuses, and stops nothing, when a staged file is missing or is not one
+  line, when the night's run is `active` or `activating`, and when the database is not running:
+  `systemctl --user start songhealth-db.service` first.
+- **In step 4**, when the `ALTER ROLE` fails (`rotate: the roles were not altered …`), both roles
+  are as they were (one transaction) and nothing else has changed. psql's own message is
+  discarded, since one about a statement would quote its line; the database unit's journal has the
+  error without the statement. The whole block again, or
+  `systemctl --user start songhealth-app.service` to serve under the values as they were.
+- **In step 5**, when the environment file is not rewritten (`rotate: the environment file was not
+  rewritten`), or a `podman secret create` fails, the roles hold the block's set and the file or a
+  secret does not; after the first `podman secret create` alone, the two secrets disagree with
+  each other. The whole block again; the table's first two rows show what a start in between
+  prints.
+- **In step 6**, when the database's restart fails, the whole block again refuses at its opening
+  check, since the database is not running: `systemctl --user start songhealth-db.service`, then
+  the whole block. When the application does not start, the block prints the last lines of its
+  journal (`the application did not start`); when it starts and is not ready, `the application is
+  not ready`, and the application is running. In both, all four places hold the block's set, and
+  the cause is read as for any start (§8.3.1).
+- When the staging folder is lost after step 2, it is made again from the recovery copy, as in the
+  way back.
+
+**A recovery after the rotation** takes each entry from the newest version of the recovery copy
+that holds it. The rehearsal machine ran `production-foundation.md` §7.10's order after the first
+pass's rotation (#660; Product Owner, #660 comment 8034624243): a set taken after it, both volumes
+removed, the stores provisioned again, entries 1, 2 and 4 staged from the rotation's version, the
+set restored and its integrity check passed, the application ready 141 s after the stores were
+gone, the new values signing in and the previous ones refused. The record is
+[`660-secret-rotation-rehearsal.md`](../evidence/660-secret-rotation-rehearsal.md).
+
+**The reach.** The database answers only the private network of the two containers and the
+host's own accounts (`production-foundation.md` §9), so a leaked database password opens nothing
+from outside the host by itself: whoever could use it was already on the host, and that is the
+host's incident. The database unit's journal holds each refused sign-in
+(`journalctl --user -u songhealth-db.service`); what it holds of a sign-in that succeeded was not
+read (#660).
+
+#### 9.1.2 The encryption key (entry 3)
+
+**What it encrypts today: nothing.** EmDash 1.1.0 encrypts with it only a plugin setting whose
+schema type is `secret` (`node_modules/emdash/src/plugins/settings.ts`,
+`encodePluginSettingValue`), and stores it as an envelope, a JSON object whose `$emdash` is
+`plugin-setting`, in an `options` row named `plugin:<id>:settings:<key>`
+(`node_modules/emdash/src/settings/index.ts`, `getPluginSettingsWithDb`). Songhealth's one plugin,
+`src/plugins/office-contact.ts`, has settings of the types string, email and url. The count of
+envelopes was 0 on the Production host, on the rehearsal machine and on the development runtime
+(#660, 2026-12-24). On the two hosts it was one line of a wider read, on the Production host
+inside a read-only transaction. The block below ran as written against the development runtime's
+database, under its container's name, and printed `0`:
+
+```bash
+podman exec -i systemd-songhealth-db sh -c 'psql -X -q -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+begin read only;
+select count(*) from options where value::text like '%"$emdash"%';
+commit;
+SQL
+```
+
+So a rotation of this key was not rehearsed: no stored value would show whether it worked. Its
+steps, untried as written: run the count first. At 0, a new key is made in the form
+`scripts/host/root-setup.sh` makes it, checked by K1 (§8.3.3), written to the recovery copy under
+a new reference, its secret replaced (`podman secret create --replace songhealth-encryption-key
+<staging-file>`), the application restarted and K3 read (§8.3.3). Above 0, EmDash's own mechanism
+applies and its rehearsal goes to the Product Owner first: the new key is prepended to the value
+and the older keys stay after commas; new and re-saved settings encrypt with the first key while
+stored `kid` fingerprints select older keys for reads; every plugin secret is re-saved before an
+old key is removed, and integrations are verified from a deployment that holds only the new key;
+EmDash does not report which key IDs remain in use (Appendix B). Two rules
+hold either way: a rotation is never a recovery substitute (§7.2), and the recovery reference for
+the states after it names the key list those states need.
+
+#### 9.1.3 The Feedback form's mail (entry 5)
+
+In order:
+
+1. the mail provider's password change for the sending account, by its owner: untried as written (#540);
+2. the recovery copy brought in line under a new opaque reference, before the secret changes:
+   untried as written (#540). On the rehearsal machine the copy's entry 5 was not the secret in use, byte for
+   byte, when #660 compared them, so its recovery left that secret as it was;
+3. the secret replaced from a staging file that holds the connection string with no newline
+   (§6.2 step 3), `podman secret create --replace songhealth-feedback-smtp-url
+   <protected-staging-file>`, and the application restarted;
+4. the sign-in check, as the Deployment account, which must print `OK`
+   (`bash ~/songhealth-deployment/scripts/host/feedback-signin-check.sh`,
+   `production-foundation.md` §7.12 "After the update", from the first Release whose
+   `deploymentConfigCommit` carries #540);
+5. §8.3.5's Feedback sent again: untried as written (#540).
+
+The rehearsal machine ran steps 3 and 4 from a 0600 staging file, with the sending account's value
+(`OK`) and with dummy values (#540). Steps 1, 2 and 5 stay untried as written: they need the sending
+account's real password changed, which stops the Production host's form until its secret is
+replaced too, and that is a rotation on the Production host (Product Owner, #660 comment
+8034624243). The old password's refusal is the provider's: a secret that still holds it makes the
+check print the sign-in's refusal in place of `OK`, as #540's dummy values did.
+
+#### 9.1.4 Keys and tokens outside the inventory
+
+None of these is a runtime secret of §3. They open the host, the Admin or the repository.
+
+**An SSH key the Production host accepts.** For Songhealth these are the lines of
+`~/.ssh/authorized_keys` in the two accounts that act for it there, the Deployment account and the
+Operator's administration account
+([`lifecycle.md`](lifecycle.md#the-monthly-security-review)); the host's other ways in are its own
+handbook's. A key is revoked by taking its line out, from a connection made with a key that
+stays. `<key>` is the key's own text, the second field of its public line, whole: a line goes
+only when one of its fields is that text. The rehearsal machine ran this as its Deployment account
+(#660), and it then listed the one key left:
+
+```bash
+set -euo pipefail
+key='<key>'
+[ -n "$key" ] || { echo "revoke: no key given" >&2; exit 2; }
+cd ~/.ssh
+cp -p authorized_keys authorized_keys.before
+# A line goes only when one of its fields is the key, whole.
+awk -v k="$key" '{ for (i = 1; i <= NF; i++) if ($i == k) next; print }' authorized_keys.before >authorized_keys.new
+! cmp -s authorized_keys.before authorized_keys.new || { rm -f authorized_keys.new authorized_keys.before; echo "revoke: no line holds that key" >&2; exit 1; }
+ssh-keygen -lf authorized_keys.new >/dev/null 2>&1 || { rm -f authorized_keys.new authorized_keys.before; echo "revoke: no key would be left" >&2; exit 1; }
+chmod 600 authorized_keys.new
+mv authorized_keys.new authorized_keys
+ssh-keygen -lf authorized_keys
+```
+
+It refuses an empty `<key>` (the run showed `revoke: no key given`, exit 2), a key no line holds
+whole, and a result in which `ssh-keygen` reads no key (untried as written, those two). The file
+as it was stays beside it as `authorized_keys.before`. A new sign-in with a key that stays is
+tried next, and then that file is removed, as the run did: `rm ~/.ssh/authorized_keys.before`.
+
+- **The refusal.** A new sign-in with the revoked key printed
+  `Permission denied (publickey).` and exited 255.
+- **A connection opened before it stays open.** The connection the revoked key had opened still
+  answered a command afterwards. Root finds it by the key's fingerprint in sshd's journal, whose
+  line names the `sshd-session` process, and ends that process. The rehearsal machine's
+  administrator ran the block below as root (`sudo bash -s`, #660): it listed two sign-ins, one
+  of whose processes was gone and one still ran, with a child `sshd-session: <account>@notty`,
+  it ended with `sign-ins with a process number: 2; still open and ended: 1`, and after it the
+  connection was gone. It ends a process only while that process is still named `sshd-session`,
+  since a number the journal holds may since be another's. `<fingerprint>` is the `SHA256:` field
+  `ssh-keygen -lf <public key file>` prints. The run's window was the last ten minutes, and a
+  real one starts when the key was authorized. A closing line that counts no process where the
+  list shows sign-ins means the journal's lines are not of the shape the block reads (untried as
+  written):
+
+  ```bash
+  # Run: scripts/rehearsal/vm.sh ssh "sudo bash -s '<fingerprint>' '<since>'" < root-key-sessions.sh
+  set -uo pipefail
+  fp='<fingerprint>' since='-10min'
+  [ -n "$fp" ] || { echo "sessions: no fingerprint given" >&2; exit 2; }
+  journalctl -u ssh --since "$since" -o short | grep -F -- "$fp"
+  listed=0 ended=0
+  for pid in $(journalctl -u ssh --since "$since" -o short | grep -F -- "$fp" | sed -n -E 's/.*sshd-session\[([0-9]+)\].*/\1/p'); do
+    listed=$((listed + 1))
+    if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = sshd-session ]; then
+      echo "$pid still runs: $(ps -o args= --ppid "$pid" | head -1)"
+      kill "$pid" && echo "$pid ended" && ended=$((ended + 1))
+    else
+      echo "$pid is gone"
+    fi
+  done
+  echo "sign-ins with a process number: $listed; still open and ended: $ended"
+  ```
+
+  On the Production host root's steps are the Operator's own: an agent never signs in as root
+  (ADR 0012).
+- **Then** the key's private file is deleted wherever it lay, and a new key is made and
+  authorized as `production-foundation.md` §4.8 steps 4 and 5 did (#616's run; untried as
+  written for #660).
+- **The reach** is the same journal: each `Accepted publickey` line with that fingerprint is a
+  sign-in, with its time and its source. How far back the journal goes is the host's.
+
+**An EmDash API token.** An Administrator revokes it on the Admin's API Tokens page, ตั้งค่า → API
+Tokens (`/_emdash/admin/settings/api-tokens`), as `production-foundation.md` §7.8 does after each
+run. The rehearsal machine sent the request that page sends, `DELETE
+/_emdash/api/admin/api-tokens/<id>`, with an Administrator's token (#660): the revoked token's
+next `GET /_emdash/api/settings` answered HTTP 401,
+`{"code":"INVALID_TOKEN","message":"Invalid or expired token"}`, where it had answered 200. The
+page's own button was not pressed in that run.
+
+- **A restore brings it back.** A Recovery Set holds the tokens' rows. The set #660 restored had
+  been taken while the token was valid, and after the restore the token, revoked before the
+  stores were removed, answered HTTP 200 again until it was revoked again. So after a token has
+  leaked, the token list is read after every restore of a set taken while it was valid, for as
+  long as such a set is kept or until the token's own expiry has passed (`production-foundation.md`
+  §7.12, "A Release that changes the content model", step 4).
+- **The reach.** The Admin change log holds each state-changing request an API route answered
+  (`production-foundation.md` §7.5), and Songhealth's access log each request
+  (`production-host-contract.md` §5).
+
+**The GitHub login or token** the workstation's `gh` holds. Untried as written, each step: no
+login was revoked for #660. The repository's owner revokes it on GitHub. For the login `gh auth
+login --web` makes: Settings → Applications → Authorized OAuth Apps → "GitHub CLI" → Revoke,
+which revokes every token that application was given. The installed gh's `gh auth logout` removes
+the local copy only and says so (`gh auth logout --help`, gh 2.104.0). For a fine-grained token: Settings → Developer settings → Personal access tokens →
+Fine-grained tokens → Delete. GitHub revokes by itself a token pushed to a public repository or
+gist, and takes a token somebody else exposed at `POST /credentials/revoke`, without a sign-in
+(docs.github.com, "Token expiration and revocation" and "Revocation", read 2026-12-24). The
+refusal: a request with the revoked token, such as `gh api user`, answers HTTP 401. The reach:
+the account's security log, Settings → Archives → Security log, which goes back 90 days, and the monthly
+review's rows on the ruleset, who can write and the deploy keys
+([`lifecycle.md`](lifecycle.md#the-monthly-security-review)). Then a new login, `gh auth login
+--hostname github.com --git-protocol https --web` (`production-foundation.md` §4.8 step 7).
+
+**The credentials of the copy off the host.** The host owns the copy off the host, its encryption
+and its credentials, and the Deployment account cannot read them (`production-host-contract.md`
+§3). Their revocation and replacement are steps of the host's own handbook, which is private
+and which the Operator follows as the host's administrator; nothing of it is copied here.
+Songhealth's side comes after: the backup's status file reads `ok` with the night's set as
+`newestSet` after its next run, which the watch reports otherwise (`production-foundation.md`
+§7.11), and the next restore rehearsal brings a set back with the new credentials
+(`production-foundation.md` §7.10).
+
+**Two secrets the database itself holds** (Product Owner, #660 comment 8034624243). EmDash 1.1.0
+keeps a preview secret, which signs preview links, and an IP salt, which it uses to hash a
+commenter's address, as the `options` rows `emdash:preview_secret` and `emdash:ip_salt`, made on
+first need (`node_modules/emdash/src/config/secrets.ts`). Both rows exist on the Production host,
+the rehearsal machine and the development runtime (#660, a count). They are in every Recovery Set,
+so a set that leaks takes them with it; whoever holds the preview secret can sign a link to an
+unpublished draft. By that file's own words a deleted row is made again only by a process that has
+not cached the old value, so the replacement is the row deleted with the application stopped,
+then the application started: untried as written.
 
 ### 9.2 Escalation
 

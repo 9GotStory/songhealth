@@ -688,6 +688,20 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   also needs the `admin` scope for any `/_emdash/api/admin` route (`src/astro/middleware/auth.ts`).
 - `getPluginSettings(id)` returns the stored values only, without the schema's defaults
   (`src/settings/index.ts`).
+- `EMDASH_ENCRYPTION_KEY` encrypts one thing: a plugin setting whose schema type is `secret`
+  (`src/plugins/settings.ts` `encodePluginSettingValue`, `isSecretField`; the key is read in
+  `src/config/secrets.ts` alone). The stored value is then an envelope, a JSON object with
+  `$emdash: "plugin-setting"`, `v`, `kid`, `iv` and `ciphertext`, and a setting of any other type
+  is stored as given. Office Contact's settings are `string`, `email` and `url`
+  (`./src/lib/office-contact-settings.ts`), so the key encrypts nothing: no `options` row held an
+  envelope on the Production host, the rehearsal machine or the development runtime on 2026-12-24
+  (#660; `./docs/operations/runtime-secret-recovery.md` §9.1.2 has the count).
+- `src/config/secrets.ts` also keeps two secrets of EmDash's own in the database, as `options` rows made on first
+  need: the preview secret `emdash:preview_secret`, which signs preview URLs, and `emdash:ip_salt`,
+  the salt for hashing commenters' addresses. `EMDASH_PREVIEW_SECRET` and `EMDASH_IP_SALT` override
+  them when set; `./.env.example` and the units in `./deploy/quadlet/` name neither. The resolved
+  values are cached for the process's life, so a deleted row is made again only by a process that
+  has not cached the old one (`src/config/secrets.ts` `resolveSecrets`, `resolveSecretsCached`).
 - The site settings' `social` fields hold handles, not addresses: the Admin asks for an X handle,
   a Facebook page username, a YouTube channel ID or handle (`@emdash-cms/admin/dist/index.js`).
   The settings API patches `social` key by key and accepts only strings, so a handle can be
@@ -850,6 +864,10 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
 - An API token is checked by its hash alone, with no regard to the request's `Host`, so it
   works against the application's loopback address whatever name the request carries
   (`src/astro/middleware/auth.ts` `handleBearerAuth`, `src/api/handlers/api-tokens.ts` `resolveApiToken`).
+  A request whose token is revoked or expired answers 401 `INVALID_TOKEN`, "Invalid or expired
+  token", and is not served as a visitor's (`src/astro/middleware/auth.ts`; seen on the rehearsal
+  machine for a revoked token, #660). The tokens' rows are in a Recovery Set, so a restore brings
+  back a token revoked after the set was taken (#660).
 
 ## Database migrations and backup
 
