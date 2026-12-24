@@ -851,11 +851,11 @@ value that reached it is leaked ([README "Secret scanning"](../../README.md#secr
 |---|---|---|---|---|
 | Entries 1 and 2, the application role's password | PostgreSQL, `songhealth-app.env`, the migration URL's secret and the recovery copy, together (§9.1.1) | the Deployment account, and whoever holds the recovery copy | the old password's sign-in over the private network: `password authentication failed`, exit 2 | on the rehearsal machine (#660) |
 | Entry 4, the bootstrap administrator's password | the same steps, in the same run (§9.1.1) | the same | the same | on the rehearsal machine (#660) |
-| Entry 3, `EMDASH_ENCRYPTION_KEY` | its Podman secret and the recovery copy (§9.1.2) | the same | none: no check reads an old key | untried: it encrypts nothing today |
-| Entry 5, the Feedback form's mail | the mail provider's account, then its Podman secret and the recovery copy (§9.1.3) | the sending account's owner, then the Deployment account | `feedback-signin-check.sh` prints the sign-in's refusal | the secret's replacement (#540); the rest untried |
+| Entry 3, `EMDASH_ENCRYPTION_KEY` | its Podman secret and the recovery copy (§9.1.2) | the same | none: no check reads an old key | untried as written: it encrypts nothing today |
+| Entry 5, the Feedback form's mail | the mail provider's account, then its Podman secret and the recovery copy (§9.1.3) | the sending account's owner, then the Deployment account | `feedback-signin-check.sh` prints the sign-in's refusal | the secret's replacement (#540); the rest untried as written |
 | An SSH key the Production host accepts | its line in the account's `~/.ssh/authorized_keys` (§9.1.4) | the Operator | `Permission denied (publickey).`, exit 255 | on the rehearsal machine (#660) |
 | An EmDash API token | the Admin's API Tokens page (§9.1.4) | an Administrator | HTTP 401, `INVALID_TOKEN` | the request the page sends, on the rehearsal machine (#660) |
-| The GitHub login or token | GitHub's settings (§9.1.4) | the repository's owner | HTTP 401 | untried |
+| The GitHub login or token | GitHub's settings (§9.1.4) | the repository's owner | HTTP 401 | untried as written |
 | The credentials of the copy off the host | the host's own handbook (§9.1.4) | the Operator, as the host's administrator | the host's | not Songhealth's to try |
 
 #### 9.1.1 The database credentials (entries 1, 2 and 4)
@@ -1249,9 +1249,9 @@ the states after it names the key list those states need.
 
 In order:
 
-1. the mail provider's password change for the sending account, by its owner: untried (#540);
+1. the mail provider's password change for the sending account, by its owner: untried as written (#540);
 2. the recovery copy brought in line under a new opaque reference, before the secret changes:
-   untried (#540). On the rehearsal machine the copy's entry 5 was not the secret in use, byte for
+   untried as written (#540). On the rehearsal machine the copy's entry 5 was not the secret in use, byte for
    byte, when #660 compared them, so its recovery left that secret as it was;
 3. the secret replaced from a staging file that holds the connection string with no newline
    (§6.2 step 3), `podman secret create --replace songhealth-feedback-smtp-url
@@ -1260,10 +1260,10 @@ In order:
    (`bash ~/songhealth-deployment/scripts/host/feedback-signin-check.sh`,
    `production-foundation.md` §7.12 "After the update", from the first Release whose
    `deploymentConfigCommit` carries #540);
-5. §8.3.5's Feedback sent again: untried (#540).
+5. §8.3.5's Feedback sent again: untried as written (#540).
 
 The rehearsal machine ran steps 3 and 4 from a 0600 staging file, with the sending account's value
-(`OK`) and with dummy values (#540). Steps 1, 2 and 5 stay untried: they need the sending
+(`OK`) and with dummy values (#540). Steps 1, 2 and 5 stay untried as written: they need the sending
 account's real password changed, which stops the Production host's form until its secret is
 replaced too, and that is a rotation on the Production host (Product Owner, #660 comment
 8034624243). The old password's refusal is the provider's: a secret that still holds it makes the
@@ -1339,8 +1339,8 @@ tried next, and then that file is removed, as the run did: `rm ~/.ssh/authorized
   On the Production host root's steps are the Operator's own: an agent never signs in as root
   (ADR 0012).
 - **Then** the key's private file is deleted wherever it lay, and a new key is made and
-  authorized as `production-foundation.md` §4.8 steps 4 and 5 did (#616's run; untried for
-  #660).
+  authorized as `production-foundation.md` §4.8 steps 4 and 5 did (#616's run; untried as
+  written for #660).
 - **The reach** is the same journal: each `Accepted publickey` line with that fingerprint is a
   sign-in, with its time and its source. How far back the journal goes is the host's.
 
