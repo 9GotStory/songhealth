@@ -4,11 +4,15 @@
 acceptance, and no rotation on the Production host.** On 2026-12-24 Claude Code ran the steps of
 [`runtime-secret-recovery.md`](../operations/runtime-secret-recovery.md) §9.1 that say "tried" on
 the rehearsal machine, from scripts kept outside the repository, and the runbook's blocks are
-copied from those scripts. Every time below is UTC on that day. No value, address or token is
+copied from those scripts. It ran them in two passes: the first from 13:15, and a second from
+14:06, after the self-review, with the blocks as the runbook now has them (the review's findings
+changed the block of steps 3 to 6, the recovery copy's block and the key's two blocks). Every
+time below is UTC on that day. No value, address or token is
 written here, and no run printed one: the outputs hold names, modes, sizes, exit statuses and the
 servers' own refusals.
 
-- **The machine:** the rehearsal machine of #456, started at 13:13 with 6144 MB, serving Release
+- **The machine:** the rehearsal machine of #456, started at 13:13 with 6144 MB, stopped at 13:33
+  and started again for the second pass, serving Release
   1.2.5 on PostgreSQL 18.7, with Podman 5.7.0 and OpenSSH 10.2p1; its checkout at `7241730`. The
   Deployment account ran every Songhealth step, and the machine's administrator account the root
   steps through `sudo`: the recovery copy, the set brought back, sshd's journal.
@@ -20,10 +24,13 @@ servers' own refusals.
 - **The Production host** was read once and changed in nothing (below, "What the encryption key
   encrypts").
 
-## The database credentials (criterion 2)
+## The database credentials (criterion 2): the first pass
 
 The staging folder and the recovery copy's new version carry one name, a UTC time of 13:15.
-"Previous" is the set of values in use before the runs, "new" the set made in run 1.
+"Previous" is the set of values in use before the runs, "new" the set made in run 1. The runbook
+numbers its steps 1 to 8; this pass's block of steps 3 to 6 was the first version, which read the
+nightly unit's state more narrowly, kept psql's error output and printed two exit lines the second
+no longer has.
 
 | Run | At | What it showed |
 | --- | --- | --- |
@@ -58,9 +65,43 @@ The staging folder and the recovery copy's new version carry one name, a UTC tim
 
 From the stores gone to ready: 141 s.
 
+## The database credentials: the second pass, with the blocks as the runbook has them
+
+The values in use at its start were the first pass's new ones. Its staging folder and the recovery
+copy's version carry a UTC time of 14:06. The workstation was loaded throughout (load average 12
+at the start).
+
+| Step | At | What it showed |
+| --- | --- | --- |
+| 1, the new values staged | 14:06:28 | as in the first pass: 0700 folder, 0600 one-line files, the migration URL's identity unchanged |
+| 2, the recovery copy first | 14:06:29 | the three values in use equal the copy's version of 13:15; the new version holds entries 1, 2 and 4, root-only, identical to the staged files |
+| 7's probes, before | 14:06:33 | previous: both roles sign in; new: both refused, exit 2 |
+| 3 to 6, the change with the new values | stop 14:06:42, ready 14:07:27 (45 s) | `ALTER ROLE` done; the environment file 0600; the two secrets replaced; database `active`; readiness `ready`; the prerequisite verified; S1 to S6 `PASS`; the startup gate `PASS` |
+| The notice meanwhile | 14:06:33 to 14:07:33 | `stack-check.ts --stopped` in a loop: 15 rounds in a row from 14:06:42 passed 9 of 9; the two after them passed 8 and failed N6, an upload, with no answer (a timeout after the TLS handshake) |
+| 7, the probes | 14:07:34 | new: both roles sign in; previous: both refused, exit 2; §8.3.4's probe of the mounted bootstrap secret exit 0; 0 lines of a password statement in the database unit's journal |
+| The way back, the same block with the previous values | stop 14:07:36, ready 14:08:09 (33 s) | gate `PASS`, readiness `ready`; the probes: previous sign in, new refused |
+| Stopped after step 4 (the roles altered, towards the new values) | 14:08:13 | the application's start exit 1; the journal's `prerequisite failed: 28P01`; the unit `activating`, `SubState=auto-restart`, read once; §8.3.4's probe refused, exit 2 |
+| The whole block again, new | stop 14:08:17, ready 14:09:03 (46 s) | gate `PASS`; the probes pass |
+| Stopped after the environment file (towards the previous values; the secrets still the new ones) | 14:09:07 | the same: start exit 1, `28P01`, `auto-restart`, the probe refused |
+| The whole block again, previous | stop 14:09:09, ready 14:09:43 (34 s) | gate `PASS`; the probes pass |
+| Stopped after the secrets (towards the new values; the database's container not made again) | 14:09:45 | the application's start exit 0, the unit `active`, the prerequisite and S1 to S4 `PASS` among the lines read; §8.3.4's probe refused, exit 2 |
+| The whole block again, new | stop 14:10:12, ready 14:10:57 (45 s) | gate `PASS`; the probes pass |
+| 8, the staging folder removed | 14:11:00 | the folder was removed, and the script's closing `ls` of the removed paths then exited 2; the closing line was changed to the one the runbook has, which ran on the second folder below |
+| The staging folder made again from the recovery copy, by root | 14:11:26 | "new" from the version of 14:06, "previous" from that of 13:15, each file identical to the copy's |
+| The way back from that folder | stop 14:11:27, ready 14:13:15 (108 s) | gate `PASS`; the probes: previous sign in, new refused |
+| The way forward again from it | stop 14:13:22, ready 14:14:10 (48 s) | gate `PASS`; the probes: new sign in, previous refused; 0 lines of a password statement |
+| 8, that folder removed | 14:14:12 | `the staging folder … is removed`, exit 0 |
+| The stack check, from the workstation | 14:14:24 | `stack-check: all passed` |
+
+No recovery ran after this pass: the recovery above used the first pass's version of the copy.
+
 ## A revoked SSH key and a revoked API token (criterion 3)
 
-**The key** (13:21): a throwaway key pair made on the workstation for this run and deleted after it.
+**The key** (the first pass, 13:21): a throwaway key pair made on the workstation for the run and
+deleted after it. The second pass ran it again at 14:14 with the two blocks the runbook has, with
+the same result in every row; its removal block also refused an empty key (`revoke: no key given`,
+exit 2), and the file kept beside `authorized_keys` was removed after the account's own key had
+signed in.
 
 | Step | What it showed |
 | --- | --- |
@@ -95,20 +136,19 @@ Songhealth's one plugin declares none (`src/lib/office-contact-settings.ts`). Th
 | --- | --- | --- | --- | --- |
 | The rehearsal machine | 13:14 | 0 | 7 | 2 |
 | The Production host, read only (ADR 0012), in a read-only transaction | 13:27 | 0 | 7 | 2 |
-| The development runtime, the runbook's block as written | 13:40 | 0 | not read then | not read then |
+| The development runtime, the runbook's block under that runtime's container name | 13:40 | 0 | | |
+| The development runtime, a second read | 14:06 | 0 | 8 | 2 |
 
-The Production read also listed its Release (1.2.5), the server's version (18.7), 0 API tokens,
-the four secrets by name and date, and how many key lines the Deployment account's
-`authorized_keys` holds (1).
+The Production read listed more than these counts, and nothing else of it is written here.
 
 ## What it does not cover
 
 - **The Production host:** no step ran there.
 - **The Operator's own store** for the recovery copy: root's folder stood in for it.
 - **The watch:** what it announces for a check inside the stop was not read.
-- **The way back after the staging folder is removed**, from the recovery copy's previous version.
-- **The other part-way states**: the environment file rewritten with a secret not yet replaced, and
-  the database's unit not started again.
+- **The way back from the Operator's store:** the staging folder was made again from root's folder.
+- **The block's refusals**, and a failed `ALTER ROLE`: no run showed them.
+- **Marking a version of the recovery copy replaced:** the rehearsal machine keeps all four.
 - **A set taken before the rotation**, restored after it.
 - **A rotation of entry 3**, and EmDash's own key-list mechanism.
 - **Entry 5:** nothing of it ran. The recovery showed only that the rehearsal machine's copy of it
@@ -120,8 +160,8 @@ the four secrets by name and date, and how many key lines the Deployment account
 
 ## What stays on the rehearsal machine
 
-The new database credentials, with the recovery copy's new version beside the two earlier ones;
-the set `2026-12-24T132211Z`, on the machine and in the stand-in's repository, whose token table
-holds the throwaway token's row. The staging folders, the set brought back and the throwaway key
-were removed, the Deployment account's `authorized_keys` lists its one key again, and the machine
-was stopped at 13:33.
+The second pass's database credentials, with the recovery copy's versions of 13:15 and 14:06
+beside the two earlier ones; the set `2026-12-24T132211Z`, on the machine and in the stand-in's
+repository, whose token table holds the throwaway token's row. The staging folders, the set
+brought back and the throwaway keys were removed, the Deployment account's `authorized_keys` lists
+its one key again (read at 14:14), and the machine was stopped after the second pass.
