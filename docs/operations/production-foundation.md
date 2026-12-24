@@ -1242,6 +1242,7 @@ commit, `49823ba` (Product Owner, #465 comment 7265750015). A release candidate 
 | The shell lint | `npm run lint:shell` | CI and the workstation |
 | The browser suites the change calls for | `node scripts/suites-for-change.ts <base>` lists them, `<base>` being the previous Release's tag (`v1.2.4` for the next one, `v1.2.3` for 1.2.4, `v1.2.2` for 1.2.3, `v1.2.1` for 1.2.2, `v1.2.0` for 1.2.1, `v1.1.0` for 1.2.0, `v1.0.1` for 1.1.0, `v1.0.0` for 1.0.1; for 1.0.0, `2ca082b`, the `main` its work merged over, #465); they run against the development runtime serving the build commit (`README.md`) | the workstation |
 | Advisories with a fix in range (#653) | the command below prints nothing | the workstation |
+| Notices of Node.js, PostgreSQL, Astro and EmDash (#661) | their three rows in [`lifecycle.md`](lifecycle.md#the-monthly-security-review) "The list", read since the previous Release's cut; the Release's log names each as "nothing new" or as a finding | the workstation |
 | CI | `.github/workflows/checks.yml`, on every push to `main` and to an integration branch | GitHub |
 
 ```bash
