@@ -41,9 +41,9 @@ major version of Astro, EmDash, Node.js or PostgreSQL is planned as its own work
 | Item | How it is read | What to look for |
 |---|---|---|
 | Packages | `npm audit`, and `npm audit --omit=dev` | an advisory that is new since the last review, and whether the site runs that code |
-| Astro, EmDash | `gh api 'repos/withastro/astro/security-advisories?per_page=100'`, and the same for `emdash-cms/emdash` | an advisory whose range holds the version `package.json` pins |
+| Astro, EmDash | the first command below, for `withastro/astro` and for `emdash-cms/emdash` | an advisory whose range holds an installed version of the package it names (`npm ls <package>` shows each: there can be several) |
 | Node.js | [nodejs.org/en/blog/vulnerability](https://nodejs.org/en/blog/vulnerability) | a notice later than the pinned version. The `security` flag in `nodejs.org/dist/index.json` is not enough: it read `false` for 26.15.1, which fixed a critical fault (#661) |
-| PostgreSQL | [postgresql.org/support/security/18](https://www.postgresql.org/support/security/18/) | a "Fixed" version later than the one `deploy/quadlet/songhealth-db.container` pins |
+| PostgreSQL | the second command below, for each 18.x later than the one `deploy/quadlet/songhealth-db.container` pins ([the releases](https://www.postgresql.org/docs/release/)) | any line, with its rating and whether it needs a database login (`PR:L`, `PR:H`) |
 | Base images | `skopeo inspect --raw docker://docker.io/library/<image>:<tag> \| sha256sum`, for the Node image of `deploy/Containerfile` and the PostgreSQL image | a digest other than the pinned one: the tag was built again, usually for the system packages inside it |
 | GitHub's alerts | `gh api repos/9GotStory/songhealth/secret-scanning/alerts --jq length` | anything but 0 |
 | The history | [README "Secret scanning"](../../README.md#secret-scanning), "The whole history" | a finding: see below |
@@ -54,6 +54,18 @@ major version of Astro, EmDash, Node.js or PostgreSQL is planned as its own work
 | Keys on the Production host | `ssh-keygen -lf ~/.ssh/authorized_keys`, in both of the accounts that act for Songhealth there: the Deployment account and the Operator's administration account | only keys the Operator knows. The deploy key Claude Code uses is the Deployment account's |
 | Secrets on the Production host | `podman secret ls` | dates alone, never a value: a secret older than an event that should have changed it |
 | The systems | on the Production host and the rehearsal machine: `cat /etc/os-release`, `podman --version`, `apt list --upgradable`, `ls /run/reboot-required` | the two run the same Ubuntu release and Podman version; no security update waits; no restart is pending. The answer is as old as the package lists: `ls -l /var/lib/apt/periodic/update-success-stamp`. The rehearsal machine is mostly off, so its administrator account reads them anew first (`sudo apt-get update`): on 2026-12-24 lists a month old showed no security update, and new ones showed many |
+
+The two commands, as run on 2026-12-24. Each numbers its lines, so the last number is the count. Read
+the list whole: a count taken from a shortened one was wrong in #659. An advisory has a line for each
+package it names.
+
+```bash
+# <repository>: withastro/astro or emdash-cms/emdash; <since>: the last review's date, YYYY-MM-DD
+gh api --paginate 'repos/<repository>/security-advisories?per_page=100' --jq '.[] | select(.published_at >= "<since>") | . as $a | .vulnerabilities[] | [$a.published_at[0:10], $a.severity, $a.ghsa_id, .package.name, .vulnerable_version_range, .patched_versions, $a.summary] | @tsv' | sort | nl
+
+# <minor>: 7 for 18.7
+curl -fsS https://www.postgresql.org/support/security/18/ | tr -d '\n' | sed 's/<tr/\n<tr/g' | grep '18\.<minor>[^0-9]' | sed 's/<[^>]*>/ /g; s/  */ /g' | nl
+```
 
 The login agents use, their refusals and the keys on the Production host replace #616's negative
 tests, which described the split ADR 0012 ended. A secret is changed on an event, never by the calendar: a
