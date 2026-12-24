@@ -21,7 +21,8 @@ servers' own refusals.
   protected store ([`461-t028-rehearsal.md`](461-t028-rehearsal.md) "The runtime secrets"). Before
   the runs it held two versions: one with entries 1 to 4, one with entry 5.
 - **The Product Owner's decisions:** #660 comment 8034624243 (the full recovery after the rotation;
-  one paragraph on the two secrets the database holds; entry 5's three parts stay untried).
+  one paragraph on the two secrets the database holds; entry 5's three parts stay untried), and
+  comment 8036622577 (the steps left untried name no ticket: an exception).
 - **The Production host** was read once and changed in nothing (below, "What the encryption key
   encrypts").
 

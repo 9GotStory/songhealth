@@ -829,6 +829,12 @@ of that exact command, and a secret's rotation needs a separate approval and a r
 (ADR 0012); §9.1.1's way back is material for that plan, which the Operator approves each time. A
 rotation makes new values: it is never a recovery, and is never reported as one (§2).
 
+A step no run executed says "untried as written", and names no ticket that will try it: an
+exception to `CODING_STANDARDS.md` "Documents" for this section (Product Owner, #660 comment
+8036622577). What only an event or the Production host can try is tried when its event comes,
+under the Operator's approval. What the rehearsal machine could try is tried with the next restore
+rehearsal on Staging ([`lifecycle.md`](lifecycle.md#the-restore-drill)).
+
 **On a leak, in this order** (D18). A leak is an incident, with its file
 ([`lifecycle.md`](lifecycle.md#an-incident)):
 
