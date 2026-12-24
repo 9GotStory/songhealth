@@ -309,12 +309,16 @@ disagreement skips/blocks startup naming the mismatching field only.
 
 Every production image is pinned by explicit version **and** immutable digest:
 
-- Application: `localhost/songhealth-app:1.2.4@sha256:3bb3323f16d164dfc387ac7d31ac8faa42f2555d2e2ff2110cbbcb73a4d45cc9`,
-  Release 1.2.4, on Node 26.15.1 for CVE-2026-143945 (#661), built from `0c29e5a` on `main` and
-  tagged `v1.2.4` (PR #662; its record and archive: §7.7). Before it, Release 1.2.3,
+- Application: `localhost/songhealth-app:1.2.5@sha256:3a82df90020be63d6c3a09aebf102d04df9fa97ec6643e81bd2bbdc409eb1819`,
+  Release 1.2.5, whose commit carries the database's unit on PostgreSQL 18.7 (#665; the database
+  moves by §7.12 "A Release that moves the database's image"), built from `2a21417` on `main` and
+  tagged `v1.2.5` (PR #670; its record and archive: §7.7). Before it, Release 1.2.4,
+  `localhost/songhealth-app:1.2.4@sha256:3bb3323f16d164dfc387ac7d31ac8faa42f2555d2e2ff2110cbbcb73a4d45cc9`,
+  on Node 26.15.1 for CVE-2026-143945 (#661), built from `0c29e5a` on `main` and tagged `v1.2.4`
+  (PR #662). Before that, Release 1.2.3,
   `localhost/songhealth-app:1.2.3@sha256:c3b39ee7a4ccf007422b4b076d71673e8ddca61bc173439434536b3e9e5f346b`,
   with #653's lockfile update for the advisories npm fixes in range, built from `6a3d57f` on `main`
-  and tagged `v1.2.3` (PR #656). Before that, Release 1.2.2,
+  and tagged `v1.2.3` (PR #656). Earlier, Release 1.2.2,
   `localhost/songhealth-app:1.2.2@sha256:7ba3cc63f5751d186a3c1aaeea5ad9a0d6f0e2d892ba6457472f7932e5d87cbc`,
   whose commit carries #609's site file (installed on its own, §10) and #631's watch, built from
   `570f262` on `main` and tagged `v1.2.2` (PR #650). Earlier, Release 1.2.1,
