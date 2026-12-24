@@ -2,7 +2,7 @@
 
 The Songhealth District Public Health Office website (เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง): one
 server-rendered Astro 7.4.14 application with EmDash 1.1.0 as its integrated CMS, on
-PostgreSQL 18.6. This file is the repository's only rules file. Claude Code develops; the
+PostgreSQL 18.7. This file is the repository's only rules file. Claude Code develops; the
 Product Owner decides.
 
 ## Authority

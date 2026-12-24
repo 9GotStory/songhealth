@@ -512,7 +512,7 @@ const dataRow = () => {
 };
 const startupReply = () => Buffer.concat([
   pgMessage("R", int32(0)),
-  parameterStatus("server_version", "18.6"),
+  parameterStatus("server_version", "18.7"),
   parameterStatus("client_encoding", "UTF8"),
   pgMessage("K", Buffer.concat([int32(77), int32(88)])),
   pgMessage("Z", Buffer.from("I")),

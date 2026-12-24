@@ -18,7 +18,7 @@ evidence for every behavior claimed below, the committed deployment definitions 
 | [`deploy/quadlet/songhealth.network`](../../deploy/quadlet/songhealth.network) | T018 | private application network |
 | [`deploy/quadlet/songhealth-db-data.volume`](../../deploy/quadlet/songhealth-db-data.volume) | T018 | persistent PostgreSQL data volume |
 | [`deploy/quadlet/songhealth-media.volume`](../../deploy/quadlet/songhealth-media.volume) | T018 | persistent media volume |
-| [`deploy/quadlet/songhealth-db.container`](../../deploy/quadlet/songhealth-db.container) | T019 | private-only PostgreSQL 18.6 unit |
+| [`deploy/quadlet/songhealth-db.container`](../../deploy/quadlet/songhealth-db.container) | T019 | private-only PostgreSQL 18.7 unit |
 | [`deploy/quadlet/songhealth-app.container`](../../deploy/quadlet/songhealth-app.container) | T020 | application unit (startup gates) |
 | [`tests/operations/verify-startup.sh`](../../tests/operations/verify-startup.sh) | T013 | startup-acceptance gate (S1–S6) |
 | [`scripts/verify-readiness.mjs`](../../scripts/verify-readiness.mjs) | T012 | recurring readiness helper |
@@ -69,7 +69,7 @@ Internet
   -> host loopback 127.0.0.1:4321  (the ONLY publication — application port)
   -> systemd-songhealth-app  (Astro SSR + EmDash, non-root `node` user)
        -> private Podman network "songhealth"  (songhealth-network.service)
-            -> systemd-songhealth-db  (PostgreSQL 18.6; NO published host port)
+            -> systemd-songhealth-db  (PostgreSQL 18.7; NO published host port)
 
 Named persistent volumes (survive all container replacement):
   songhealth-db-data -> /var/lib/postgresql   (PostgreSQL 18 PGDATA parent)
@@ -341,7 +341,11 @@ Every production image is pinned by explicit version **and** immutable digest:
   built from `38bc570` (#455). Feature 001's accepted artifact,
   `localhost/songhealth-app:0.0.1@sha256:4cfccf41d4e10fc32f1f9dc76d5b7a69bed049b7b03556eb82059f5278de7407`,
   was pinned before 1.0.0-rc.1 and stays on the workstation as a record.
-- PostgreSQL: `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`
+- PostgreSQL: `docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`,
+  since Release 1.2.5 (#665); before it,
+  `docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf`.
+  How a host moves from one to the other, and back: §7.12 "A Release that moves the database's
+  image".
 - The application image's build base is itself digest-pinned inside the Containerfile
   (official Node 26.15.1 image since #661, for CVE-2026-143945). The release candidates and every
   Release from 1.0.0 to 1.2.3 were built on Node 26.13.0 (#101), and Feature 001's 0.0.1 on Node 24.21.0.
@@ -721,7 +725,7 @@ embedded in the
      -e POSTGRES_USER="$POSTGRES_USER" \
      -e POSTGRES_DB="$POSTGRES_DB" \
      -e POSTGRES_PASSWORD_FILE=/run/secrets/songhealth-db-password \
-     docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf
+     docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
    ```
 
    No credential appears on the command line: the two `-e` values are the validated non-secret
@@ -1002,9 +1006,11 @@ existing-store-marker guards, secret reads, least-privilege role and public-only
 prerequisites, the T013 gate S1–S6, server exec). The database unit's existing-store guard does
 **not** rerun — the database unit was not reactivated.
 
-**Full-platform or database-container recreation.** Stopping the database unit propagates the
-stop to the application unit through the dependency edge, and starting the database alone does
-**not** start its dependent application — restore the application explicitly:
+**Full-platform or database-container recreation**, which also moves the database to the image a
+newly installed unit pins (§7.12 "A Release that moves the database's image"). Stopping the
+database unit propagates the stop to the application unit through the dependency edge, and starting
+the database alone does **not** start its dependent application — restore the application
+explicitly:
 
 ```bash
 systemctl --user stop songhealth-app.service songhealth-db.service
@@ -2368,6 +2374,116 @@ dummy values, and nothing that `gitleaks --redact=100` flags (#540). As written,
 `~/songhealth-deployment`, it ran after 1.2.0's update on each machine (2026-12-17): `OK` on the
 Production host, and the `EDNS` line for the rehearsal machine's dummy host. Its exit 2 ran on the
 workstation without the container; the one for a missing value ran only outside a container.
+
+**A Release that moves the database's image** to a later release of the same major version, as
+1.2.5 moves PostgreSQL from 18.6 to 18.7 (#665), needs two steps of its own, in the same window.
+PostgreSQL calls such a release a minor one, and `lifecycle.md` a patch version: "Minor releases
+never change the internal storage format" (PostgreSQL 18 documentation, `upgrading.html`).
+`deployment.ts` installs the changed `songhealth-db.container`, which its plan names among the units
+the install will copy, and it stops and starts the application alone. PostgreSQL therefore keeps
+running on the earlier image until its own unit starts again (Product Owner, #665 comment
+8015907698, decision 1: steps here, and no change to the command). A new major version, such as
+19, is not this procedure: its storage format can differ, so the data moves by a dump and restore
+or `pg_upgrade` (the same page), and it is planned as its own work
+([`lifecycle.md`](lifecycle.md)).
+
+Before the Release is cut, the notes of every version the move passes are read: whether one asks for
+a dump and restore, and each entry that mentions `REINDEX`, against the database's own indexes
+(Product Owner, #665 comment 8017162835, item 4). For 18.7 no index needed a rebuild on the
+development or the Production database (#665 comment 8015907698).
+
+1. **Before the update**, once step 5 of "Before an update" has moved `~/songhealth-deployment`, the
+   account pulls the image that the Release's unit pins. The start would otherwise pull it while the
+   site is stopped:
+
+   ```bash
+   image=$(sed -n 's/^Image=//p' ~/songhealth-deployment/deploy/quadlet/songhealth-db.container)
+   podman pull "$image"
+   podman image inspect "$image" --format '{{.Digest}}'   # the digest after the @ in $image
+   ```
+
+2. **After the update** has ended `done` and the sign-in check has run, the account stops both
+   units and starts them again, which is §7.2's recreation of the database's container. Not while
+   the night's run runs, and not from 02:30 Asia/Bangkok until it has ended ("When" above):
+
+   ```bash
+   export XDG_RUNTIME_DIR=/run/user/$(id -u)
+   systemctl --user is-active songhealth-recovery-set.service    # inactive, or wait
+   systemctl --user stop songhealth-app.service songhealth-db.service
+   systemctl --user start songhealth-db.service
+   systemctl --user start songhealth-app.service
+   podman exec systemd-songhealth-db postgres --version            # the new version
+   podman inspect systemd-songhealth-db --format '{{.ImageName}}'  # the digest the unit pins
+   ```
+
+   The application's start returns once it is healthy (§7.1). The site stops a third time, from the
+   stop until that start has ended. A check of the watch that falls between the stop and the
+   beginning of the application's start finds the application not running and announces its
+   readiness failing, then "ok again"; one that falls inside the start counts it as starting
+   (§7.11). After the stop the database's unit
+   reads `failed` on Ubuntu, and its next start leaves it `active` (§4.7, #459). The stack check
+   (§10) and the lifecycle harness ("When the lifecycle harness must run again" below) follow.
+
+**When it goes wrong.** `systemctl --user is-active songhealth-db.service songhealth-app.service`
+says where it stopped:
+- **A connection that dropped between two lines** leaves the units as the last line left them: run
+  the lines that are left.
+- **The database does not start, or the application does not start on it:** `journalctl --user -u
+  songhealth-db.service -e` and the application's journal say why. The way back is the rollback,
+  with the database stopped first:
+
+  ```bash
+  export XDG_RUNTIME_DIR=/run/user/$(id -u)
+  systemctl --user stop songhealth-app.service songhealth-db.service
+  ```
+
+  Then run "The rollback" below, of the image alone. Its install puts the earlier unit back, and
+  its start of the application starts the stopped database on that unit. Without the stop, a
+  database that still runs the later image would stay, the rollback would start the application on
+  it again, and where the later image is the cause it would end `failed` each time.
+- **The same, where the image alone is refused** (the update's start applied a migration, or its
+  count was not read): after the same stop, `rollback --restore` installs the earlier units and
+  then fails at its restore, which needs a running database
+  (`start songhealth-db.service first`), with exit 3. Run
+  `systemctl --user start songhealth-db.service`, which now starts the earlier image, and
+  `rollback --restore` again. 1.2.5 applies no migration.
+
+**The way back.** A rollback, of the image alone or with data, installs the earlier Release's units,
+the database's among them, and like the update it starts the application alone. Once it has ended
+`done`, run step 2's block again: PostgreSQL then starts on the earlier image, which the host still
+holds, since no step removes a database's image. A rollback with data runs its restore between its
+install and its start, so under the PostgreSQL that still runs, the later one: the update's set
+was taken before the update's install, so under the earlier one.
+
+**Run on the rehearsal machine** (#665, 2026-12-24) with Release 1.2.4 running, Podman 5.7.0, and
+the database's unit copied by hand from `49a3b14` in place of an update's install. **Untried as
+written** until 1.2.5's rehearsal (#665), which runs the update, the rollback and the update again,
+and both cases of "When it goes wrong":
+- step 1's block: the trial read the reference from that copy, and read the image's size back
+  beside its digest;
+- what a rollback installs and starts, and where its restore runs, which are read from
+  `scripts/deployment.ts` (`commonSteps`, and the rollback's `restore` step): the trial copied the
+  unit by hand and ran the restore as §7.6's command;
+- the rollback after "When it goes wrong"'s stop, whose steps the last line below did by hand,
+  and its `--restore` case, read from `scripts/recovery-set/plan.ts` (`databaseRefusal`).
+
+What ran:
+- the pull took 21 s and read back the pinned digest;
+- with the new unit installed and nothing restarted, the container stayed on 18.6;
+- step 2's block took the database to 18.7 twice, with 70.2 s and 56.5 s from the stop to the end
+  of the application's start, and back to 18.6 once on the same data, with 35.2 s. The
+  application's port answered other than 200 for 64.8 s, 45.6 s and 31.3 s of those;
+- after each both units read `active`, the site answered 200, PostgreSQL's log read
+  "database system was shut down" with no recovery, and no database's collation version differed
+  from the image's. `stack-check --public 127.0.0.1` passed its 36 checks after the first move to
+  18.7, after the move back, and after the last step below;
+- the watch's checks at 01:43:05Z and 01:48:02Z, the second inside the application's start, found
+  the application's readiness and the database's checks ok. None fell between a stop and the
+  beginning of the application's start, which lasted 7.4 s, 9.8 s and 10.6 s, against 0.7 to
+  1.7 s for an update ("When" above): the watch's message for that gap is untried here;
+- a Recovery Set taken under 18.6 was restored under 18.7 (§7.6), and its integrity check passed;
+- with both units stopped and the earlier unit put back, `systemctl --user start
+  songhealth-app.service` alone started the database on 18.6 and then the application.
 
 **A Release that changes the content model** needs the step of §7.4 as well, in the same window.
 `deployment.ts` does not know of it: its plan names no model change, and its record keeps none.

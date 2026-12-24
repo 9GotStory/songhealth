@@ -48,7 +48,7 @@ function aSet(box: HostBox): void {
 		runtime: RUNTIMES.production,
 		serves: OLD,
 		createdAt: new Date("2026-12-16T00:00:00Z"),
-		versions: { pgDump: "pg_dump (PostgreSQL) 18.6", server: "18.6", emdash: "1.1.0" },
+		versions: { pgDump: "pg_dump (PostgreSQL) 18.7", server: "18.7", emdash: "1.1.0" },
 		archives: { database: archive(DATABASE_FILE), media: archive(MEDIA_FILE) },
 		tables: [{ name: "media", rows: 1, sha256: h }],
 		migrations: ["001_initial"],

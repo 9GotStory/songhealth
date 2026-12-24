@@ -6,7 +6,7 @@
 # Songhealth native EmDash/PostgreSQL compatibility gate (Feature 001, T006).
 #
 # Blocking verification that the pinned native combination — EmDash 1.1.0 with
-# its native PostgreSQL adapter and core migrations, against PostgreSQL 18.6 —
+# its native PostgreSQL adapter and core migrations, against PostgreSQL 18.7 —
 # builds, migrates, and starts as one integrated Astro application, using the
 # accepted T004 application configuration and the T005 rootless-Podman
 # development database controls. This is the hard compatibility gate from
@@ -85,8 +85,8 @@ readonly EXIT_USAGE=64
 # authority; the installed packages are asserted against these).
 readonly PINNED_EMDASH_VERSION='1.1.0'
 readonly PINNED_PG_PACKAGE_VERSION='8.23.1'
-# The gate exists to prove compatibility with PostgreSQL 18.6 specifically.
-readonly EXPECTED_PG_SERVER_PREFIX='PostgreSQL 18.6'
+# The gate exists to prove compatibility with PostgreSQL 18.7 specifically.
+readonly EXPECTED_PG_SERVER_PREFIX='PostgreSQL 18.7'
 
 # Bounded waits so the harness can never hang (seconds).
 readonly NPM_CI_TIMEOUT_SECONDS=900
@@ -112,7 +112,7 @@ usage() {
 Usage: tests/operations/verify-emdash-postgresql-compatibility.sh
 
 Blocking T006 compatibility gate: prove the pinned native combination
-(EmDash 1.1.0 + PostgreSQL 18.6) builds, migrates, and starts as one
+(EmDash 1.1.0 + PostgreSQL 18.7) builds, migrates, and starts as one
 integrated Astro application using the accepted T004 configuration and the
 T005 rootless-Podman development database controls.
 
@@ -796,7 +796,7 @@ prove_integrated_startup() {
 	# enforces the applied migration state through the configured runtime
 	# "check" policy: an unmigrated or incompatible database surfaces as a
 	# 503 site-unavailable response, so a redirect/200 result proves the
-	# integrated Astro + EmDash + PostgreSQL 18.6 runtime started.
+	# integrated Astro + EmDash + PostgreSQL 18.7 runtime started.
 	local admin_status admin_final admin_final_line root_status
 	admin_status="$(curl -s --max-time "$CURL_MAX_TIME_SECONDS" -o /dev/null -w '%{http_code}' "$base/_emdash/admin/")" || true
 	admin_final_line="$(curl -s -L --max-time "$CURL_MAX_TIME_SECONDS" -o "$TMP_DIR/admin-body.html" \
@@ -896,7 +896,7 @@ main() {
 	prove_integrated_startup
 
 	printf 't006: ================================================================\n'
-	printf 't006: T006 EmDash %s + PostgreSQL 18.6 compatibility gate: PASS\n' \
+	printf 't006: T006 EmDash %s + PostgreSQL 18.7 compatibility gate: PASS\n' \
 		"$PINNED_EMDASH_VERSION"
 	printf 't006: tested tree: %s\n' "$(git rev-parse HEAD 2>/dev/null || echo 'unknown (git unavailable)')"
 	printf 't006: ================================================================\n'

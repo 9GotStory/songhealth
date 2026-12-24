@@ -2,7 +2,7 @@
 #
 # Songhealth development PostgreSQL controls (Feature 001, task T005).
 #
-# Bounded start/stop/status lifecycle for the development PostgreSQL 18.6
+# Bounded start/stop/status lifecycle for the development PostgreSQL 18.7
 # server using rootless Podman only. Node.js/npm/Astro/EmDash tooling stays
 # native and is never containerized by this helper. This is development
 # parity support, not a production stack (production uses Quadlet).
@@ -55,10 +55,10 @@
 
 set -euo pipefail
 
-# Official PostgreSQL 18.6 OCI image, pinned by explicit version and by the
-# immutable digest of the upstream multi-arch image index for tag 18.6
-# (verified 2026-10-07 against docker.io registry metadata).
-readonly IMAGE_REF='docker.io/library/postgres:18.6@sha256:fc973eb97c9fd04bfa1840e0f510719a584ccb3be8debfe6a4144637a9dfe8cf'
+# Official PostgreSQL 18.7 OCI image, pinned by explicit version and by the
+# immutable digest of the upstream multi-arch image index for tag 18.7
+# (verified 2026-12-24 against docker.io registry metadata).
+readonly IMAGE_REF='docker.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579'
 readonly CONTAINER_NAME='songhealth-dev-db'
 readonly VOLUME_NAME='songhealth-dev-db-data'
 # Stable, non-secret ownership marker applied at creation. It lets status
@@ -93,7 +93,7 @@ usage() {
 	cat <<'EOF'
 Usage: scripts/dev-db.sh {start|stop|status}
 
-Bounded lifecycle controls for the Songhealth development PostgreSQL 18.6
+Bounded lifecycle controls for the Songhealth development PostgreSQL 18.7
 server (rootless Podman only; application tooling stays native).
 
   start    Create (if absent) and start the container, then wait a bounded
@@ -285,7 +285,7 @@ verify_container_static() {
 	repo_digests="$(podman image inspect --format '{{json .RepoDigests}}' "$image_id" 2>/dev/null || true)"
 	if [ "$image_name" != "$expected_image_name" ] ||
 		! printf '%s' "$repo_digests" | grep -qF "\"${expected_image_name}\""; then
-		mismatches+=('image reference (expected the pinned PostgreSQL 18.6 digest)')
+		mismatches+=('image reference (expected the pinned PostgreSQL 18.7 digest)')
 	fi
 
 	# Persistent storage: exactly the expected named volume at the expected
