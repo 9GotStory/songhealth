@@ -882,7 +882,9 @@ has passed.
 
 Each block below ran as one script, sent to the account's shell on standard input (`bash -s`),
 under the `set` line it opens with; where the script took an argument, the block's first lines
-name it. No value is printed, and none reaches a command line: `printf` is the shell's own, and
+name it. The rehearsal machine is reached through `scripts/rehearsal/vm.sh`: the Deployment
+account's blocks went in as `bash scripts/rehearsal/vm.sh account 'bash -s' < <script>`, and
+root's as `bash scripts/rehearsal/vm.sh ssh 'sudo bash -s' < <script>`. No value is printed, and none reaches a command line: `printf` is the shell's own, and
 `cat`, `openssl`, `awk` and `podman` take paths.
 
 1. **Stage the new values**, as the Deployment account. Entries 1 and 4 are made anew; the
@@ -936,7 +938,8 @@ name it. No value is printed, and none reaches a command line: `printf` is the s
    folder, which stands in for the Operator's protected store
    ([`461-t028-rehearsal.md`](../evidence/461-t028-rehearsal.md) "The runtime secrets"), and root
    ran these lines (`sudo bash -s`); `<previous version>` is the folder there that held entries 1,
-   2 and 4 until now (`ls /root/songhealth-recovery-copy`):
+   2 and 4 until now (`ls /root/songhealth-recovery-copy`), and `<the Deployment account's home>`
+   the start of the path step 1's last line printed:
 
    ```bash
    set -euo pipefail
@@ -1077,7 +1080,8 @@ name it. No value is printed, and none reaches a command line: `printf` is the s
    probes' four refusals, so the count reads the server's log.
 
 5. **The staging folder removed**, once step 4 has passed, as the Deployment account
-   (`<UTC time>` as before). From here the way back needs the recovery copy:
+   (`<UTC time>` as before; in the run these lines were the end of a longer script, under
+   `set -u`). From here the way back needs the recovery copy:
 
    ```bash
    d=~/.local/state/songhealth-rotation/<UTC time>
