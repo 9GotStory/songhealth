@@ -2466,9 +2466,11 @@ says where it stopped:
   songhealth-db.service -e` and the application's journal say why. Where the database runs, count
   the columns 18.7 made first ("The way back has a condition" below). A database that never
   started under the later image made none. One that ran under it and cannot be counted now goes
-  back the same way and is counted there, since the count reads under the earlier image too; at
-  any other count §7.6's restore of the update's set follows, under the earlier PostgreSQL. At
-  `0 of` them, the way back is the rollback, with the database stopped first:
+  back the same way and is counted there, since the count reads under the earlier image too.
+  Read the name of the update's set before that rollback, which clears it ("Any other count"
+  below, with the way to find it afterwards): at any other count §7.6's restore of that set
+  follows, under the earlier PostgreSQL (#674). At `0 of` them, the way back is the rollback, with
+  the database stopped first:
 
   ```bash
   export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -2515,7 +2517,8 @@ is its way out. Run the count once before the update as well: the update's set r
   - _With the image alone:_ the rollback, which installs the earlier Release's units, the
     database's among them, and like the update starts the application alone. Once it has ended
     `done`, run step 2's block again: PostgreSQL then starts on the earlier image, which the host
-    still holds, since no step removes a database's image.
+    still holds, since no step removes a database's image. Run so with both units running at
+    its start (#674).
   - _With data:_ the restore has to run under the earlier PostgreSQL, so both units are stopped
     first, as in "When it goes wrong": `rollback --restore` ends at its restore with exit 3,
     `systemctl --user start songhealth-db.service` starts the earlier image, and
@@ -2541,7 +2544,8 @@ is its way out. Run the count once before the update as well: the update's set r
   grep '^Image=' ~/.config/containers/systemd/songhealth-db.container    # the later image
   ```
 
-  A `<commit>` that git does not hold leaves the unit's file empty: git prints `fatal:`, the last
+  The block ran so after a rollback, and its last line printed the later image (#674). A
+  `<commit>` that git does not hold leaves the unit's file empty: git prints `fatal:`, the last
   line prints nothing, and `songhealth-db.service` reads `not-found` while the database goes on
   running. Run the block again with the Release's commit (#674).
 
@@ -2549,7 +2553,7 @@ is its way out. Run the count once before the update as well: the update's set r
   "_With data_"'s order, both units stopped first (Product Owner, #665 comment 8023583053,
   item 8). The update's set was taken under 18.6 before the database moved, from data that read
   `0 of`, so it restores under 18.6 whatever the data holds now; what was written after it is
-  lost.
+  lost. Run so over data that read `904 of 904` (#674).
 
   A Release goes back once ("The rollback" below): after the earlier application's rollback has
   ended `done`, `rollback --restore` is refused, and the last way back is by hand. With the
@@ -2564,6 +2568,10 @@ is its way out. Run the count once before the update as well: the update's set r
   image=$(sed -n 's/^Image=//p' ~/.config/containers/systemd/songhealth-app.container)
   grep -l "\"serves\": \"$image\"" ~/recovery-sets/*/manifest.json | tail -1
   ```
+
+  A set taken since the rollback serves that image too. Without `| tail -1` the second line lists
+  them all, and the update's set is the newest one named before the `time` the record gives the
+  rollback. No run had a set taken since its rollback.
 - **A restore that fails with that error** is of a set taken under 18.6 from data that holds such
   columns, and `rollback --restore` under 18.6 fails so each time. It leaves the application stopped
   and the database partial. Put the later unit back by the block above,
@@ -2587,7 +2595,8 @@ the Release, whose own rehearsal is below. What ran:
 - the watch's checks at 01:43:05Z and 01:48:02Z, the second inside the application's start, found
   the application's readiness and the database's checks ok. None fell between a stop and the
   beginning of the application's start, which lasted 7.4 s, 9.8 s and 10.6 s, against 0.7 to
-  1.7 s for an update ("When" above): the watch's message for that gap is untried here;
+  1.7 s for an update ("When" above), so this trial did not show the watch's message for that
+  gap;
 - a Recovery Set taken under 18.6 was restored under 18.7 (§7.6), and its integrity check passed.
   That restore marked every column of the machine's data, which the trial did not look for;
 - with both units stopped and the earlier unit put back, `systemctl --user start
@@ -2671,8 +2680,8 @@ reported the version the installed unit pins, on its digest, the count was read,
   the count read `904 of 904`. §7.6's restore of the update's set, found as above, passed, and
   the count read `0 of 904`;
 - step 2's block ran seven times, five to 18.7 and two to 18.6: 8.1 to 9.8 s from the stop to the
-  beginning of the application's start and 43.8 to 118.5 s to its end, the one over 100 s while
-  other work loaded the workstation. Each time PostgreSQL's log read "database system was shut down" and no
+  beginning of the application's start and 43.8 to 118.5 s to its end, one of them over 100 s;
+  the workstation's load average read 15 four minutes before that one. Each time PostgreSQL's log read "database system was shut down" and no
   collation version differed;
 - the watch: its check at 16:33:02Z fell between a block's stop and the beginning of the
   application's start. It read the application's readiness failing and did not judge the
