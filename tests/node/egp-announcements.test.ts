@@ -22,7 +22,7 @@
 //   Hidden tick is on leaves the site when it is published, one that was Hidden and is off the
 //   site is put back once the tick is off, and any other is left as staff have it.
 //
-// Every notice here is made up (#680 comment 8050119826, row 23).
+// Every notice here is made up (egp-notices.helpers.ts).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -38,74 +38,10 @@ import {
 	readNoticeIdentity,
 	type EgpNotice,
 } from "../../src/lib/egp-announcements.ts";
-
-const LINK =
-	"https://process.gprocurement.go.th/made-up/notice?projectId=99010000001&type=W0&seqNo=1";
+import { LINK, PLAN_HEADER, noticeOf, planItem, winnerNotice } from "./egp-notices.helpers.ts";
 
 const ORIGINAL = "ดูประกาศต้นฉบับที่ระบบ e-GP";
 const NO_TEXT = "ระบบ e-GP ไม่มีข้อความของประกาศฉบับนี้ให้แสดง";
-
-/** A made-up winner notice, as the import path is given it. */
-function winnerNotice(changes: Partial<EgpNotice> = {}): EgpNotice {
-	return {
-		type: "W0",
-		projectId: "99010000001",
-		seqNo: 1,
-		title: "ซื้อเครื่องพิมพ์ตัวอย่าง โดยวิธีเฉพาะเจาะจง",
-		link: LINK,
-		feedDate: "2031-03-04",
-		lines: [
-			"ประกาศสำนักงานตัวอย่าง",
-			"เรื่อง ประกาศผู้ชนะการเสนอราคา ซื้อเครื่องพิมพ์ตัวอย่าง โดยวิธีเฉพาะเจาะจง",
-			"เป็นเงินทั้งสิ้น ๑๒,๓๔๕.๐๐ บาท (หนึ่งหมื่นสองพันสามร้อยสี่สิบห้าบาทถ้วน)",
-			"ประกาศ ณ วันที่ ๔ มีนาคม พ.ศ. ๒๕๗๔",
-		],
-		webDate: "2031-03-11",
-		...changes,
-	};
-}
-
-/** A made-up notice of `type` in the winner notice's project, with a line and a link of its own. */
-function noticeOf(
-	type: EgpNotice["type"],
-	seqNo: number,
-	changes: Partial<EgpNotice> = {},
-): EgpNotice {
-	return winnerNotice({
-		type,
-		seqNo,
-		link: `${LINK}&made-up=${type}-${seqNo}`,
-		lines: [`ประกาศฉบับ ${type} ลำดับ ${seqNo}`],
-		...changes,
-	});
-}
-
-const PLAN_HEADER = ["ลำดับที่", "รหัสแผนจัดซื้อจัดจ้าง", "ชื่อโครงการ", "งบประมาณโครงการ (บาท)"];
-
-/**
- * A made-up item of the plan M99080000001, as the feed lists one: the plan's page, an item's name.
- */
-function planItem(item: string, title: string, changes: Partial<EgpNotice> = {}): EgpNotice {
-	return {
-		type: "P0",
-		projectId: "M99080000001",
-		seqNo: 0,
-		item,
-		title,
-		link: "https://process.gprocurement.go.th/made-up/plan?projectId=M99080000001",
-		feedDate: "2031-08-01",
-		lines: [
-			"ประกาศสำนักงานตัวอย่าง",
-			"เรื่อง เผยแพร่แผนการจัดซื้อจัดจ้าง ประจำปีงบประมาณ พ.ศ. ๒๕๗๔",
-			PLAN_HEADER,
-			["๑", "P๙๙๐๘๐๐๐๐๐๑๑", "จัดซื้อเครื่องพิมพ์ตัวอย่าง", "๙๕,๐๐๐.๐๐"],
-			["๒", "P๙๙๐๘๐๐๐๐๐๑๒", "จัดซื้อโต๊ะตัวอย่าง", "๑๘,๐๐๐.๐๐"],
-			"ประกาศ ณ วันที่ ๑ สิงหาคม พ.ศ. ๒๕๗๔",
-		],
-		webDate: "2031-08-02",
-		...changes,
-	};
-}
 
 type Details = ReturnType<typeof egpAnnouncement>["details"];
 
