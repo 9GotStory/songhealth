@@ -560,7 +560,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   shows "Visitors still see the published version", and its next save, the switch turned again
   too, is refused under the banner "This entry changed somewhere else after you opened it."
   (`@emdash-cms/admin/dist/index.js`, message id `zQsEi8`, with the button "Save anyway" beside
-  it). The editor opened again reads the entry as it is
+  it, which saves what the editor holds over the newer entry: `savesOverConflict` in the same
+  file). The editor opened again reads the entry as it is
   (`./tests/browser/cms-egp-announcements.spec.ts`, the edit form's case).
 - The content API answers a boolean field from its column as 0 or 1, and from a draft revision
   as the value that was saved, `true` or 1 (`./tests/browser/cms-personnel.spec.ts`); the public
@@ -814,29 +815,40 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (#681 comment 8052723849).
 - A plugin's `hooks` name a handler for each event, alone or as `{ handler, timeout }`; a hook
   has 5 seconds unless its `timeout` says otherwise (`src/plugins/types.ts` `HookConfig`,
-  `src/plugins/define-plugin.ts`). `content:afterSave` and `content:afterPublish` each need
+  `src/plugins/define-plugin.ts`); the limit ends the wait for the handler and reports an error,
+  and does not stop the handler (`src/plugins/hooks.ts` `executeWithTimeout`). `content:afterSave` and `content:afterPublish` each need
   `content:read` (`src/plugins/hooks.ts` `HOOK_REQUIRED_CAPABILITY`), which `content:write` and
   `content:publish` bring: `definePlugin` keeps the capabilities with the ones they imply
   (`src/plugins/define-plugin.ts`, `normalizePluginCapabilities` of `src/plugins/types.ts`). A
   hook without its capability is left out with a warning in the log.
-  - `content:afterSave` runs after a save was answered, a create's and an update's, the
-    Admin's own save 2 seconds after a change among them. Its `event.content` is the whole
+  - A save, a create's and an update's, the Admin's own save 2 seconds after a change among
+    them, starts `content:afterSave` once its answer is built, and the answer does not wait for
+    the hook: on Node the hook is started and left to run, its error logged (`src/after.ts`;
+    `src/astro/integration/virtual-modules.ts` `generateWaitUntilModule` gives the Node adapter
+    no `waitUntil`). Its `event.content` is the whole
     item, `{ id, slug, status, data, … }`, with `data` the draft just saved, and
     `event.collection` names the collection (`src/emdash-runtime.ts` `runAfterSaveHooks`,
     `contentItemToRecord`, `hydrateDraftData`; `src/plugins/types.ts` `ContentHookEvent`).
-  - `content:afterPublish` runs after a publication, a person's, a scheduled one and a
-    plugin's (`src/emdash-runtime.ts` `runDeferredContentHook`; the scheduled sweep publishes
+  - `content:afterPublish` is started the same way by a publication, a person's, a scheduled
+    one and a plugin's (`src/emdash-runtime.ts` `runDeferredContentHook`; the scheduled sweep publishes
     through the runtime's own `handleContentPublish`, `src/scheduled-publish.ts`).
   - A plugin's own `content.update` runs no hook, and its `content.create` leaves out the
     plugin's own `content:afterSave` (`src/plugins/context.ts` `createContentAccessWithWrite`;
     `src/emdash-runtime.ts`, `excludeAfterSavePluginId`).
-  - While the hooks of a plugin's own publish, unpublish, schedule, unschedule or restore of
-    an entry run, a plugin's content action on that entry is refused with
-    `CONTENT_ACTION_REENTRANT`; after a person's or the scheduler's there is no such guard
-    (`src/emdash-runtime.ts` `runDeferredContentHook`, `runPluginContentAction`). The e-GP
-    importer therefore keeps its record of an entry before it publishes or unpublishes it, so
-    that the hook after its own publication finds nothing to do
-    (`./src/plugins/egp-importer.ts` `followHiddenTick`).
+  - A plugin's publish, unpublish, schedule, unschedule or restore of an entry is refused
+    with `CONTENT_ACTION_REENTRANT` while another of them on that entry is running, or while the
+    hooks after one that a plugin made are running: the guard is the collection and the entry,
+    whichever plugin asks (`src/emdash-runtime.ts` `runPluginContentAction`,
+    `pluginContentActionKey`, `runDeferredContentHook`). A plugin's `content.update` and
+    `content.create` are not behind it (`src/plugins/context.ts`), and after a person's or the
+    scheduler's action there is no such guard. The hook after the e-GP importer's own
+    publication therefore asks for no content action: the entry is on the site with its tick
+    off, which is left as it is (`./src/lib/egp-announcements.ts` `hiddenStep`).
+  - A hook that throws is logged and not run again (`src/emdash-runtime.ts`
+    `runAfterSaveHooks`, `runDeferredContentHook`). The e-GP importer's record of an entry says
+    Hidden from before the entry is taken off until after it is published again, so the next
+    save, publication or import asks a step that failed again
+    (`./src/plugins/egp-importer.ts` `writeAnnouncement`, `followHiddenTick`).
 - `content.getVersioned` answers an entry's draft over its live columns, on a published entry
   too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`
   makes the entry a draft, drops its live revision and keeps its draft revision, making one
