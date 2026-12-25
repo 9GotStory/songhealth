@@ -28,6 +28,11 @@ and three of the Product Owner's five decisions on its first ticket came out of 
   leaves, each with what the next run does to a value staff changed.
 - **The actions:** change the slug, unpublish, move to the trash, delete for good, and make an
   entry of their own at the address the run writes to.
+- **The records:** where one entry is written from several records of one thing, such as a
+  project's notices or the items a feed lists for one plan, each field of the entry names the
+  record it comes from, and each number a run answers with says what it counts (#682 retro: its
+  ticket said a plan listed as several items is one Announcement; which item gives the text, the
+  link and the date, and whether the counts take a plan once, came out of two code reviews).
 
 ## A ticket that builds a shared piece
 
