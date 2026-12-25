@@ -17,8 +17,10 @@
 //   draft at its own slug;
 // - a store answers `query` by a field its plugin declared as an index, 100 documents a page at
 //   most, in the order they were first kept;
-// - `publish`, `unpublish` and `restore` are refused when the `_rev` they are given is not the
-//   entry's own any more, which every write to the entry, a save by staff too, changes.
+// - `publish` and `unpublish` are refused, "Revision precondition did not match", when the `_rev`
+//   they are given is not the entry's own any more, and `restore` likewise, "Content changed
+//   while the operation was in progress"; every write to the entry, a save by staff too,
+//   changes its `_rev`.
 //
 // It has no hooks: a case starts the importer's step after a save or a publication itself, as
 // EmDash starts it after its answer (the same section, "A save, a create's and an update's").
@@ -75,7 +77,7 @@ interface HeldEntry {
 interface Plan {
 	operation: Operation | "any";
 	/** How many matching calls are still to come before the one the plan is for. */
-	left: number;
+	toGo: number;
 	run: (operation: Operation) => void | Promise<void>;
 }
 
@@ -88,20 +90,20 @@ function shownOf(draft: Fields): Fields {
 }
 
 /** One of the plugin's stores, with the fields its plugin declared as indexes. */
-function storeOf<T>(indexes: string[], step: (name: "get" | "put" | "query") => Promise<void>) {
+function storeOf<T>(indexes: string[], called: (name: "get" | "put" | "query") => Promise<void>) {
 	const documents = new Map<string, T>();
 	const access: Store<T> = {
 		async get(id: string) {
-			await step("get");
+			await called("get");
 			const held = documents.get(id);
 			return held === undefined ? null : copy(held);
 		},
 		async put(id: string, data: T) {
-			await step("put");
+			await called("put");
 			documents.set(id, copy(data));
 		},
 		async query({ where, limit, cursor }) {
-			await step("query");
+			await called("query");
 			const fields = Object.entries(where);
 			const unknown = fields.find(([field]) => !indexes.includes(field));
 			if (unknown) throw new Error(`the store has no index on ${unknown[0]}`);
@@ -131,19 +133,19 @@ export function standIn({ types = TYPES }: { types?: string[] } = {}) {
 	let made = 0;
 
 	/** Count a call, and do what a case planned for it before it does anything. */
-	async function step(operation: Operation): Promise<void> {
+	async function called(operation: Operation): Promise<void> {
 		calls.push(operation);
 		for (const plan of [...plans]) {
 			if (plan.operation !== "any" && plan.operation !== operation) continue;
-			plan.left -= 1;
-			if (plan.left > 0) continue;
+			plan.toGo -= 1;
+			if (plan.toGo > 0) continue;
 			plans.splice(plans.indexOf(plan), 1);
 			await plan.run(operation);
 		}
 	}
 
-	const notices = storeOf<KeptNotice>(["address"], (name) => step(`notices.${name}`));
-	const entries = storeOf<EntryRecord>(["entryId"], (name) => step(`entries.${name}`));
+	const notices = storeOf<KeptNotice>(["address"], (name) => called(`notices.${name}`));
+	const entries = storeOf<EntryRecord>(["entryId"], (name) => called(`entries.${name}`));
 
 	const everyEntry = () => [...held.values()];
 	const revOf = (entry: HeldEntry) => `${entry.id}@${entry.version}`;
@@ -168,10 +170,19 @@ export function standIn({ types = TYPES }: { types?: string[] } = {}) {
 		return entry;
 	}
 
-	/** The same, for a write that is refused once the entry has changed since `_rev` was read. */
+	/**
+	 * The same, for a write that is refused once the entry has changed since `_rev` was read, in
+	 * the words EmDash refuses a publish or an unpublish with, and a restore.
+	 */
 	function unchanged(collection: string, id: string, _rev: string, trashed = false): HeldEntry {
 		const entry = entryOf(collection, id, trashed);
-		if (revOf(entry) !== _rev) throw new Error("Revision precondition did not match");
+		if (revOf(entry) !== _rev) {
+			throw new Error(
+				trashed
+					? "Content changed while the operation was in progress"
+					: "Revision precondition did not match",
+			);
+		}
 		return entry;
 	}
 
@@ -199,10 +210,26 @@ export function standIn({ types = TYPES }: { types?: string[] } = {}) {
 		Object.assign(entry, changes, { version: entry.version + 1 });
 	}
 
+	/** Publish the entry: its draft is what the site shows. */
+	function putOnSite(entry: HeldEntry): void {
+		change(entry, { status: "published", live: shownOf(entry.draft) });
+	}
+
+	/** Unpublish the entry: it is a draft, and the site shows nothing at its address. */
+	function takeOffSite(entry: HeldEntry): void {
+		change(entry, { status: "draft", live: null });
+	}
+
 	const termOf = (slug: string) => ({ id: `term-${slug}`, slug });
 
-	function typesNamed(taxonomy: string, termIds: string[]): string[] {
+	/** Refuse a taxonomy that is not the Announcement types. */
+	function known(taxonomy: string): void {
 		if (taxonomy !== ANNOUNCEMENT_TYPE) throw new Error(`no taxonomy ${taxonomy}`);
+	}
+
+	/** The slugs of the Announcement types that `termIds` name. */
+	function typesNamed(taxonomy: string, termIds: string[]): string[] {
+		known(taxonomy);
 		return termIds.map((id) => {
 			const slug = types.find((type) => termOf(type).id === id);
 			if (slug === undefined) throw new Error(`no term ${id}`);
@@ -215,32 +242,32 @@ export function standIn({ types = TYPES }: { types?: string[] } = {}) {
 		entries: entries.access,
 		content: {
 			async create(collection, data) {
-				await step("content.create");
+				await called("content.create");
 				if (collection !== ANNOUNCEMENTS) throw new Error(`no collection ${collection}`);
 				// The slug EmDash makes of a title that is an address already is that address.
 				return answerOf(make(data, String(data.title).toLowerCase()));
 			},
 			async update(collection, id, data) {
-				await step("content.update");
+				await called("content.update");
 				const entry = entryOf(collection, id);
 				change(entry, { draft: { ...entry.draft, ...copy(data) } });
 			},
 			async delete(collection, id) {
-				await step("content.delete");
+				await called("content.delete");
 				change(entryOf(collection, id), { trashed: true });
 			},
 			async getVersioned(collection, key) {
-				await step("content.getVersioned");
+				await called("content.getVersioned");
 				const entry = among(collection, key, false);
 				return entry ? { item: answerOf(entry), _rev: revOf(entry) } : null;
 			},
 			async getTrashedVersioned(collection, key) {
-				await step("content.getTrashedVersioned");
+				await called("content.getTrashedVersioned");
 				const entry = among(collection, key, true);
 				return entry ? { item: answerOf(entry), _rev: revOf(entry) } : null;
 			},
 			async restore(collection, id, { _rev }) {
-				await step("content.restore");
+				await called("content.restore");
 				change(unchanged(collection, id, _rev, true), {
 					trashed: false,
 					status: "draft",
@@ -248,33 +275,32 @@ export function standIn({ types = TYPES }: { types?: string[] } = {}) {
 				});
 			},
 			async publish(collection, id, { _rev }) {
-				await step("content.publish");
-				const entry = unchanged(collection, id, _rev);
-				change(entry, { status: "published", live: shownOf(entry.draft) });
+				await called("content.publish");
+				putOnSite(unchanged(collection, id, _rev));
 			},
 			async unpublish(collection, id, { _rev }) {
-				await step("content.unpublish");
-				change(unchanged(collection, id, _rev), { status: "draft", live: null });
+				await called("content.unpublish");
+				takeOffSite(unchanged(collection, id, _rev));
 			},
 		},
 		taxonomies: {
 			async getTerms(taxonomy) {
-				await step("taxonomies.getTerms");
-				typesNamed(taxonomy, []);
+				await called("taxonomies.getTerms");
+				known(taxonomy);
 				return types.map(termOf);
 			},
 			async getEntryTerms(collection, id, { taxonomy }) {
-				await step("taxonomies.getEntryTerms");
-				typesNamed(taxonomy, []);
+				await called("taxonomies.getEntryTerms");
+				known(taxonomy);
 				return entryOf(collection, id).types.map(termOf);
 			},
 			async addEntryTerms(collection, id, taxonomy, termIds) {
-				await step("taxonomies.addEntryTerms");
+				await called("taxonomies.addEntryTerms");
 				const entry = entryOf(collection, id);
 				entry.types = [...new Set([...entry.types, ...typesNamed(taxonomy, termIds)])];
 			},
 			async removeEntryTerms(collection, id, taxonomy, termIds) {
-				await step("taxonomies.removeEntryTerms");
+				await called("taxonomies.removeEntryTerms");
 				const gone = typesNamed(taxonomy, termIds);
 				const entry = entryOf(collection, id);
 				entry.types = entry.types.filter((type) => !gone.includes(type));
@@ -302,15 +328,15 @@ export function standIn({ types = TYPES }: { types?: string[] } = {}) {
 		fail(operation: Operation | "any", nth = 1): void {
 			plans.push({
 				operation,
-				left: nth,
-				run: (called) => {
-					throw new Error(`${called} failed`);
+				toGo: nth,
+				run: (operation) => {
+					throw new Error(`${operation} failed`);
 				},
 			});
 		},
 		/** Have `happen` run just before the `nth` call of `operation` from now. */
 		before(operation: Operation, nth: number, happen: () => void | Promise<void>): void {
-			plans.push({ operation, left: nth, run: happen });
+			plans.push({ operation, toGo: nth, run: happen });
 		},
 		/** What staff and visitors do, none of it a call of the importer's. */
 		staff: {
@@ -324,11 +350,10 @@ export function standIn({ types = TYPES }: { types?: string[] } = {}) {
 				change(saved, { draft: { ...saved.draft, ...copy(data) } });
 			},
 			publish(key: string): void {
-				const published = entry(key);
-				change(published, { status: "published", live: shownOf(published.draft) });
+				putOnSite(entry(key));
 			},
 			unpublish(key: string): void {
-				change(entry(key), { status: "draft", live: null });
+				takeOffSite(entry(key));
 			},
 			trash(key: string): void {
 				change(entry(key), { trashed: true });

@@ -13,8 +13,14 @@
 // - A step that fails part-way leaves a state the next save, publication or import puts right:
 //   the same list given again finishes an import, and the record says Hidden from before an
 //   entry is taken off until after it is published again.
-// - A tick turned on while the importer puts the entry back is held by the record whenever the
-//   save lands, so the tick turned off again puts the entry back at once.
+// - A tick turned on while the importer puts the entry back is held by the record, whether the
+//   step after that save reads the record before the importer clears its mark or after, so the
+//   tick turned off again puts the entry back at once. A save that lands before the importer's
+//   publication or unpublish stops it: EmDash refuses either for an entry that changed.
+// - What no later save asks again is the record's mark alone: where a call failed and left a
+//   ticked entry off the site under a record that does not say Hidden, a save that keeps the
+//   tick on marks it, and a tick turned off before that waits for the next import of the entry's
+//   notice (#721 comment 8069133214).
 //
 // Every notice here is made up (egp-notices.helpers.ts).
 
@@ -77,6 +83,16 @@ async function publish(world: StandIn, key: string): Promise<void> {
 async function hidden(): Promise<StandIn> {
 	const world = await imported();
 	await save(world, RESULT, { hidden: true });
+	return world;
+}
+
+/**
+ * A site whose importer wrote the winner notice's entry, whose tick staff then turned on: the
+ * entry is still on the site, the step after their save still to run.
+ */
+async function tickedOnSite(): Promise<StandIn> {
+	const world = await imported();
+	world.staff.save(RESULT, { hidden: true });
 	return world;
 }
 
@@ -430,7 +446,25 @@ describe("an import of a Hidden entry's notice", () => {
 	});
 
 	it("takes off the site an entry whose tick is on and that is on the site, and marks its record Hidden", async () => {
+		const world = await tickedOnSite();
+
+		await importNotices(world.access, [winnerNotice()]);
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
+	});
+
+	it("takes off the site an entry whose tick staff turn on while the import rewrites it", async () => {
 		const world = await imported();
+		world.before("content.update", 1, () => world.staff.save(RESULT, { hidden: true }));
+
+		await importNotices(world.access, [CHANGED]);
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
+	});
+
+	it("marks Hidden the record of an entry whose tick is on and that is off the site already", async () => {
+		const world = await imported();
+		world.staff.unpublish(RESULT);
 		world.staff.save(RESULT, { hidden: true });
 
 		await importNotices(world.access, [winnerNotice()]);
@@ -553,14 +587,33 @@ describe("the step after a save or a publication", () => {
 		assert.deepEqual(world.record(RESULT), { entryId: world.entry(RESULT).id });
 	});
 
-	it("puts back the entry staff moved to another address, at that address", async () => {
-		const world = await hidden();
+	it("takes off and puts back the entry staff moved to another address, at that address, with its latest notice's content and under the record of its first address alone", async () => {
+		const world = await imported();
+		const { id } = world.entry(RESULT);
 		world.staff.move(RESULT, "moved-by-staff");
 
-		await save(world, "moved-by-staff", { hidden: false });
+		await save(world, id, { hidden: true, title: STAFF_TITLE });
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
+		assert.deepEqual([...world.records.keys()], [RESULT]);
+
+		await save(world, id, { hidden: false });
 
 		assert.equal(world.site("moved-by-staff")?.title, WINNER_TITLE);
+		assert.deepEqual([...world.records], [[RESULT, { entryId: id }]]);
 		assert.equal(world.everyEntry().length, 1);
+	});
+
+	it("puts back the entry staff moved as it stands where no notice is held any more, under the record of its first address alone", async () => {
+		const world = await hidden();
+		const { id } = world.entry(RESULT);
+		world.staff.move(RESULT, "moved-by-staff");
+		world.notices.clear();
+
+		await save(world, id, { hidden: false });
+
+		assert.equal(world.site("moved-by-staff")?.title, WINNER_TITLE);
+		assert.deepEqual([...world.records], [[RESULT, { entryId: id }]]);
 	});
 
 	it("takes a Hidden entry someone publishes off the site again", async () => {
@@ -693,6 +746,34 @@ describe("an import that fails part-way", () => {
 		assert.deepEqual(counts, { notices: 3, created: 2, rewritten: 1 });
 	});
 
+	it("at the write that follows the making of its entry leaves a draft at the address that holds the notice's lines and day under the address as its title, and no record yet", async () => {
+		const world = standIn();
+		world.fail("content.update");
+
+		await assert.rejects(importNotices(world.access, [winnerNotice()]), {
+			message: "content.update failed",
+		});
+
+		const { draft, status } = world.entry(RESULT);
+		assert.equal(status, "draft");
+		assert.equal(draft.title, RESULT);
+		assert.deepEqual(paragraphs(draft.details), [...(winnerNotice().lines as string[]), LINK_TEXT]);
+		assert.equal(draft.announcement_at, "2031-03-10T17:00:00.000Z");
+		assert.equal(world.record(RESULT), undefined);
+	});
+
+	it("at its first publication of an entry leaves the entry a draft under its record", async () => {
+		const world = standIn();
+		world.fail("content.publish");
+
+		await assert.rejects(importNotices(world.access, [winnerNotice()]), {
+			message: "content.publish failed",
+		});
+
+		assert.equal(world.entry(RESULT).status, "draft");
+		assert.deepEqual(world.record(RESULT), { entryId: world.entry(RESULT).id });
+	});
+
 	const STARTS: Array<{ name: string; from: () => Promise<StandIn>; notices: EgpNotice[] }> = [
 		{
 			name: "a first import of an invitation, a result and a plan of two listings",
@@ -730,11 +811,7 @@ describe("an import that fails part-way", () => {
 		},
 		{
 			name: "an entry on the site whose tick is on",
-			from: async () => {
-				const world = await imported();
-				world.staff.save(RESULT, { hidden: true });
-				return world;
-			},
+			from: tickedOnSite,
 			notices: [CHANGED],
 		},
 		{
@@ -780,11 +857,7 @@ describe("an import that fails part-way", () => {
 
 	it("at any of its calls while it takes a ticked entry off the site, then the tick turned off: the entry is on the site, as after a take-off that did not fail", async () => {
 		const left = await notPutRight(
-			async () => {
-				const world = await imported();
-				world.staff.save(RESULT, { hidden: true });
-				return world;
-			},
+			tickedOnSite,
 			(world) => importNotices(world.access, [winnerNotice()]),
 			(world) => save(world, RESULT, { hidden: false }),
 		);
@@ -796,8 +869,7 @@ describe("an import that fails part-way", () => {
 describe("a take-off whose unpublish fails", () => {
 	/** An entry on the site whose tick staff turned on, the step after their save stopped. */
 	async function stopped(): Promise<StandIn> {
-		const world = await imported();
-		world.staff.save(RESULT, { hidden: true });
+		const world = await tickedOnSite();
 		world.fail("content.unpublish");
 		await assert.rejects(step(world, RESULT), { message: "content.unpublish failed" });
 		return world;
@@ -854,15 +926,7 @@ describe("a take-off whose unpublish fails", () => {
 
 	for (const [name, next] of NEXT) {
 		it(`at any of its calls ${name}`, async () => {
-			const left = await notPutRight(
-				async () => {
-					const world = await imported();
-					world.staff.save(RESULT, { hidden: true });
-					return world;
-				},
-				(world) => step(world, RESULT),
-				next,
-			);
+			const left = await notPutRight(tickedOnSite, (world) => step(world, RESULT), next);
 
 			assert.deepEqual(left, []);
 		});
@@ -942,17 +1006,21 @@ describe("a put-back whose publication fails", () => {
 		assert.deepEqual(stateOf(world), onSite(WINNER_TITLE));
 	});
 
-	const held = (): void => undefined;
-	const forgotten = (world: StandIn): void => world.notices.clear();
+	const noticeHeld = (): void => undefined;
+	const noticeForgotten = (world: StandIn): void => world.notices.clear();
 	const nextSave = (world: StandIn) => save(world, RESULT, {});
 	const SWEEPS: Array<[string, (world: StandIn) => void, (world: StandIn) => Promise<unknown>]> = [
-		["with its notice held, is put right by the entry's next save", held, nextSave],
+		["with its notice held, is put right by the entry's next save", noticeHeld, nextSave],
 		[
 			"with its notice held, is put right by the next import of that notice",
-			held,
+			noticeHeld,
 			(world) => importNotices(world.access, [winnerNotice()]),
 		],
-		["with no notice held any more, is put right by the entry's next save", forgotten, nextSave],
+		[
+			"with no notice held any more, is put right by the entry's next save",
+			noticeForgotten,
+			nextSave,
+		],
 	];
 
 	for (const [name, prepare, next] of SWEEPS) {
@@ -981,31 +1049,6 @@ describe("a save that turns the tick on while the importer puts the entry back",
 		return world;
 	}
 
-	it("before the importer's publication stops the put-back: EmDash refuses a publication of an entry that changed, and the entry stays off the site, ticked, under a record that says Hidden", async () => {
-		const world = await turnedOff();
-		world.before("content.publish", 1, () => world.staff.save(RESULT, { hidden: true }));
-
-		await assert.rejects(step(world, RESULT), {
-			message: "Revision precondition did not match",
-		});
-		await step(world, RESULT);
-
-		assert.deepEqual(stateOf(world), OFF_HIDDEN);
-
-		await save(world, RESULT, { hidden: false });
-
-		assert.deepEqual(stateOf(world), onSite(WINNER_TITLE));
-	});
-
-	it("after the importer cleared the record's mark is an ordinary take-off: off the site, ticked, under a record that says Hidden", async () => {
-		const world = await turnedOff();
-		await step(world, RESULT);
-
-		await save(world, RESULT, { hidden: true });
-
-		assert.deepEqual(stateOf(world), OFF_HIDDEN);
-	});
-
 	const PUT_BACKS: Array<[string, (world: StandIn) => Promise<unknown>]> = [
 		["the step's put-back from its notice", (world) => step(world, RESULT)],
 		[
@@ -1017,6 +1060,34 @@ describe("a save that turns the tick on while the importer puts the entry back",
 		],
 		["an import's put-back", (world) => importNotices(world.access, [winnerNotice()])],
 	];
+
+	for (const [name, putBack] of PUT_BACKS) {
+		it(`before the importer's publication stops the put-back, since EmDash refuses a publication of an entry that changed, and the entry stays off the site, ticked, under a record that says Hidden: ${name}`, async () => {
+			const world = await turnedOff();
+			world.before("content.publish", 1, () => world.staff.save(RESULT, { hidden: true }));
+
+			await assert.rejects(putBack(world), { message: "Revision precondition did not match" });
+
+			assert.deepEqual(stateOf(world), OFF_HIDDEN);
+
+			await step(world, RESULT);
+
+			assert.deepEqual(stateOf(world), OFF_HIDDEN);
+
+			await save(world, RESULT, { hidden: false });
+
+			assert.deepEqual(stateOf(world), onSite(WINNER_TITLE));
+		});
+	}
+
+	it("after the importer cleared the record's mark is an ordinary take-off: off the site, ticked, under a record that says Hidden", async () => {
+		const world = await turnedOff();
+		await step(world, RESULT);
+
+		await save(world, RESULT, { hidden: true });
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
+	});
 
 	for (const [name, putBack] of PUT_BACKS) {
 		it(`between the importer's publication and its clearing of the record's mark, its own step run before the clearing, leaves the entry off the site, ticked, under a record that says Hidden, and the tick turned off puts the entry back: ${name}`, async () => {
@@ -1051,5 +1122,181 @@ describe("a save that turns the tick on while the importer puts the entry back",
 		await step(world, RESULT);
 
 		assert.deepEqual(world.record(RESULT), { entryId: id });
+	});
+
+	it("between the importer's publication and its clearing of the record's mark, saved as 1, is held by the record as a tick that is on", async () => {
+		const world = await turnedOff();
+		world.before("entries.put", 1, () => save(world, RESULT, { hidden: 1 }));
+
+		await step(world, RESULT);
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
+	});
+
+	it("between the importer's publication and its clearing of the record's mark, on an entry staff moved to another address, is held by the record of its first address", async () => {
+		const world = await turnedOff();
+		const { id } = world.entry(RESULT);
+		world.staff.move(RESULT, "moved-by-staff");
+		world.before("entries.put", 1, () => save(world, id, { hidden: true }));
+
+		await step(world, id);
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
+		assert.deepEqual([...world.records.keys()], [RESULT]);
+	});
+
+	// EmDash refuses a plugin's content action on an entry while the hooks after a plugin's own
+	// action on it run (egp-importer.helpers.ts has no such guard, so the case makes the call throw).
+	it("between the importer's publication and its clearing of the record's mark, the unpublish of its own step refused, leaves the entry on the site, ticked, under a record that says Hidden, and the entry's next save takes it off", async () => {
+		const world = await turnedOff();
+		world.before("entries.put", 1, async () => {
+			world.staff.save(RESULT, { hidden: true });
+			world.fail("content.unpublish");
+			await assert.rejects(step(world, RESULT), { message: "content.unpublish failed" });
+		});
+
+		await step(world, RESULT);
+
+		assert.deepEqual(stateOf(world), {
+			shows: WINNER_TITLE,
+			status: "published",
+			ticked: true,
+			recordSaysHidden: true,
+		});
+
+		await save(world, RESULT, {});
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
+	});
+
+	it("turned off again before the importer marks the record again leaves the entry off the site, its tick off, under a record that says Hidden, and the entry's next save puts it back", async () => {
+		const world = await turnedOff();
+		world.before("entries.put", 1, () => save(world, RESULT, { hidden: true }));
+		world.before("entries.put", 2, () => save(world, RESULT, { hidden: false }));
+
+		await step(world, RESULT);
+
+		assert.deepEqual(stateOf(world), {
+			shows: undefined,
+			status: "draft",
+			ticked: false,
+			recordSaysHidden: true,
+		});
+
+		await save(world, RESULT, {});
+
+		assert.deepEqual(stateOf(world), onSite(WINNER_TITLE));
+	});
+
+	it("leaves the record without the mark where staff unpublish the entry, its tick off, before the importer clears the record", async () => {
+		const world = await turnedOff();
+		world.before("entries.put", 1, () => world.staff.unpublish(RESULT));
+
+		await step(world, RESULT);
+
+		assert.deepEqual(stateOf(world), {
+			shows: undefined,
+			status: "draft",
+			ticked: false,
+			recordSaysHidden: false,
+		});
+	});
+});
+
+describe("a save that turns the tick off while the importer takes the entry off", () => {
+	const TAKE_OFFS: Array<[string, (world: StandIn) => Promise<unknown>]> = [
+		["the step's take-off", (world) => step(world, RESULT)],
+		["an import's take-off", (world) => importNotices(world.access, [winnerNotice()])],
+	];
+
+	for (const [name, takeOff] of TAKE_OFFS) {
+		it(`before the importer's unpublish stops the take-off, since EmDash refuses an unpublish of an entry that changed, and the entry stays on the site, its tick off, under a record that does not say Hidden: ${name}`, async () => {
+			const world = await tickedOnSite();
+			world.before("content.unpublish", 1, () => save(world, RESULT, { hidden: false }));
+
+			await assert.rejects(takeOff(world), { message: "Revision precondition did not match" });
+
+			assert.deepEqual(stateOf(world), onSite(WINNER_TITLE));
+		});
+	}
+});
+
+// Left as it is (#721 comment 8069133214): the record's mark is the importer's one memory that an
+// entry was Hidden, so a step that failed before it wrote the mark leaves nothing for a tick
+// turned off to be read against.
+describe("a step that fails before it marked the record of a ticked entry that is off the site", () => {
+	const OFF_TICKED_UNMARKED = {
+		shows: undefined,
+		status: "draft",
+		ticked: true,
+		recordSaysHidden: false,
+	};
+	const OFF_UNTICKED_UNMARKED = { ...OFF_TICKED_UNMARKED, ticked: false };
+
+	const CALLS = ["entries.query", "content.getVersioned", "entries.put"] as const;
+
+	/**
+	 * An e-GP Announcement staff unpublished and then ticked, the step after that save stopped at
+	 * its `nth` call.
+	 */
+	async function unmarked(nth: number): Promise<StandIn> {
+		const world = await imported();
+		world.staff.unpublish(RESULT);
+		world.staff.save(RESULT, { hidden: true });
+		world.fail("any", nth);
+		await assert.rejects(step(world, RESULT), { message: `${CALLS[nth - 1]} failed` });
+		assert.deepEqual(stateOf(world), OFF_TICKED_UNMARKED);
+		return world;
+	}
+
+	for (const [index, call] of CALLS.entries()) {
+		it(`at ${call} is marked by the entry's next save that keeps the tick on, and the tick turned off after it puts the entry back`, async () => {
+			const world = await unmarked(index + 1);
+
+			await save(world, RESULT, {});
+
+			assert.deepEqual(stateOf(world), OFF_HIDDEN);
+
+			await save(world, RESULT, { hidden: false });
+
+			assert.deepEqual(stateOf(world), onSite(WINNER_TITLE));
+		});
+
+		it(`at ${call} is marked by the next import of the entry's notice`, async () => {
+			const world = await unmarked(index + 1);
+
+			await importNotices(world.access, [winnerNotice()]);
+
+			assert.deepEqual(stateOf(world), OFF_HIDDEN);
+		});
+
+		it(`at ${call} leaves an entry whose tick is turned off next a draft, until the next import of its notice publishes it`, async () => {
+			const world = await unmarked(index + 1);
+
+			await save(world, RESULT, { hidden: false });
+
+			assert.deepEqual(stateOf(world), OFF_UNTICKED_UNMARKED);
+
+			await importNotices(world.access, [winnerNotice()]);
+
+			assert.deepEqual(stateOf(world), onSite(WINNER_TITLE));
+		});
+	}
+
+	it("is the state too where the importer's read after its clearing of the record fails, a tick-on save having landed before the clearing: the next save that keeps the tick on marks the record", async () => {
+		const world = await hidden();
+		world.staff.save(RESULT, { hidden: false });
+		world.before("entries.put", 1, async () => {
+			await save(world, RESULT, { hidden: true });
+			world.fail("content.getVersioned");
+		});
+
+		await assert.rejects(step(world, RESULT), { message: "content.getVersioned failed" });
+
+		assert.deepEqual(stateOf(world), OFF_TICKED_UNMARKED);
+
+		await save(world, RESULT, {});
+
+		assert.deepEqual(stateOf(world), OFF_HIDDEN);
 	});
 });

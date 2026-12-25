@@ -765,7 +765,10 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   50 documents a page unless `limit` says otherwise and 100 at most, and only by
   fields its declaration lists in `indexes`: a field that is not there is refused
   (`src/database/repositories/plugin-storage.ts` `query`, which calls `validateWhereClause` of
-  `src/plugins/storage-query.ts`; `src/plugins/types.ts` `QueryOptions`). EmDash makes the declared indexes once in a process's life, from its scheduler's tick and
+  `src/plugins/storage-query.ts`; `src/plugins/types.ts` `QueryOptions`). Without `orderBy` the
+  documents come in the order they were first kept, `created_at` then `id`, and a `put` over a
+  document that is there leaves its `created_at` (the same `query`, and `put`'s `doUpdateSet`).
+  EmDash makes the declared indexes once in a process's life, from its scheduler's tick and
   not from a request, and logs one it cannot make, without stopping (`src/emdash-runtime.ts`
   `syncPluginStorageIndexesOnce`, which calls `syncDeclaredStorageIndexes` of
   `src/plugins/storage-indexes.ts`). `query` checks a field against the declaration, not
@@ -849,16 +852,24 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
     Hidden from before the entry is taken off until after it is published again, so the next
     save or import asks a step that failed again, and the next publication a take-off
     (`./src/lib/egp-importer-writes.ts` `writeAnnouncement`, `followHiddenTick`;
-    `./tests/node/egp-importer-writes.test.ts` fails each call of the two in turn).
+    `./tests/node/egp-importer-writes.test.ts` fails each call of the two in turn). The mark
+    itself is not asked again by a save with the tick off: an entry staff unpublished and then
+    ticked, whose step failed before it wrote the mark, stays a draft when the tick is turned
+    off next, until the next import of its notice (#721 comment 8069133214).
   - A plugin's `content.publish` and `content.unpublish` are refused with `CONFLICT`,
     "Revision precondition did not match", when the `_rev` they are given is no longer the
     entry's, and the plugin's call throws an error with that message (`src/emdash-runtime.ts`
-    `checkContentPolicy`, `pluginVersionedResult`); `content.restore` is refused the same way
+    `checkContentPolicy`, `pluginVersionedResult`); `content.restore` is refused with the same
+    code and another message, "Content changed while the operation was in progress"
     (`src/api/handlers/content.ts` `handleContentRestore`, `src/database/repositories/content.ts`
-    `assertRevisionPrecondition`). Every save changes an entry's `_rev`, a save of a published
-    entry's draft too, which adds one to its `version` (`src/database/repositories/content.ts`
-    `updateDraftAware`, `replaceDraftRevisionForUpdate`). So a save by staff that lands between
-    the e-GP importer's read of an entry and its publication of it stops that publication. A
+    `assertRevisionPrecondition`, `src/database/repositories/types.ts`
+    `ContentMutationConflictError`). Every save changes an entry's `_rev`, a save of a published
+    entry's draft too, which adds one to its `version`: a save through the Admin
+    (`src/emdash-runtime.ts` `handleContentUpdate`, `src/database/repositories/content.ts`
+    `replaceDraftRevision`) and a plugin's `content.update` (`src/plugins/context.ts`,
+    `src/database/repositories/content.ts` `updateDraftAware`,
+    `replaceDraftRevisionForUpdate`). So a save by staff that lands between the e-GP importer's
+    read of an entry and its publication or its unpublish of it stops that call. A
     save that lands after the publication is not stopped by anything, so the importer, once it
     has published an entry that was Hidden and cleared its record's mark, reads the entry
     again and marks the record again when the tick is on (`./src/lib/egp-importer-writes.ts`

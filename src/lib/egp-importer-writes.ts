@@ -294,6 +294,12 @@ export async function importNotices(
  * notice ask the same step again, and its next publication asks a take-off again: a take-off is
  * read from the tick, and a put-back from the record, which says Hidden until the entry is
  * published again.
+ *
+ * The record's mark is the one thing no later save asks again once the tick is off. An entry
+ * staff unpublished and then ticked, whose step failed before it wrote the mark, is marked by
+ * the next save that keeps the tick on and by the next import of its notice; the tick turned off
+ * before either leaves it a draft until that import, as `02` §6 says of one staff unpublished and
+ * never made Hidden (#721 comment 8069133214).
  */
 export async function followHiddenTick(
 	access: ImporterAccess,
