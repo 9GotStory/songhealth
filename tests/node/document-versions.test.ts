@@ -74,8 +74,8 @@ describe("DESIGN.md's own version", () => {
 
 	it("names the blueprint in its references without a version", async () => {
 		// A version there made each amendment of the blueprint a version entry of the design
-		// contract, v1.12 at #659 and v1.13 at #681, for tickets that change no design rule (#681
-		// comment 8055669514, item 4).
+		// contract, v1.10 at #452, v1.12 at #659 and v1.13 at #681, for tickets that change no
+		// design rule (#681 comment 8055669514, item 4).
 		const design = await readFile(new URL("docs/design/DESIGN.md", ROOT), "utf8");
 		const architecture = /^- Architecture:.*(?:\n {2,}\S.*)*/m.exec(design)?.[0] ?? "";
 		assert.match(architecture, /10-system-blueprint\.md/);

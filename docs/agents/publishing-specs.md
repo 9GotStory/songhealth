@@ -25,13 +25,9 @@ for each thing the Admin lets staff do to it (#681 retro: #680 named four fields
 and three of the Product Owner's five decisions on its first ticket came out of two code reviews).
 
 - **The fields:** every field the entry's collection has, those the run rewrites and those it
-  leaves, each with what the page shows after staff changed it.
+  leaves, each with what the next run does to a value staff changed.
 - **The actions:** change the slug, unpublish, move to the trash, delete for good, and make an
   entry of their own at the address the run writes to.
-- **A row that rests on what the platform lets the writer do,** such as a plugin's capabilities or
-  a relation it cannot write, is read at the pinned version's source before the spec states it.
-- **A case left "to settle at the build"** is a pending confirmation of the feature's first
-  ticket, asked before that ticket's first commit.
 
 ## A ticket that builds a shared piece
 

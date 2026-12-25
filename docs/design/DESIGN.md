@@ -23,7 +23,7 @@
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
 > follows spec #512, built by #513 to #516. Feature 019's lightbox follows spec #551, built by
 > #552. Feature 020, procurement notices from e-GP (spec #680), changes no page in its first
-> tickets; v1.13 records the blueprint's new version (#681).
+> tickets; v1.13 is its version, and §13 names the blueprint without one (#681 and its retro).
 > **Updated:** 2026-12-25 (Feature 020 #681); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
@@ -4300,6 +4300,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   changes, and §1 to §12 stand as v1.12 left them. Authority: spec #680 "The public pages" and
   "Documents that change with the code"; CODING_STANDARDS "Documents", Citers and Amendments.
 - **v1.13 §13 names the blueprint without its version (2026-12-25, Feature 020 #681 retro):** each
-  new version of `10` had made a version entry here, v1.12 at #659 and v1.13 at #681, for tickets
-  that change no design rule. No page, token, component or measure changes. Authority: #681
+  new version of `10` had made a version entry here, v1.10 at #452, v1.12 at #659 and v1.13 at
+  #681, for tickets that change no design rule. No page, token, component or measure changes. Authority: #681
   comment 8055669514, item 4.

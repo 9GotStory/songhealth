@@ -3,6 +3,8 @@
 // retros). Each pair is a text its file holds once and the text that takes its place. A pair that
 // fails refuses the whole edit, so the files stay as they were.
 
+import { resolve } from "node:path";
+
 /** The pairs of each file, by its path: the text to find, then its replacement. */
 export type Edits = Record<string, Array<[find: string, replacement: string]>>;
 
@@ -13,24 +15,49 @@ const count = (text: string, part: string) => text.split(part).length - 1;
 const shown = (find: string) =>
 	find.length > 60 ? `${JSON.stringify(find.slice(0, 60))}…` : JSON.stringify(find);
 
+/** Whether `value` is a pair: the text to find and its replacement. */
+const isPair = (value: unknown): value is [string, string] =>
+	Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "string");
+
 /**
- * The new text of each file in `edits`, or every reason the edit cannot be made. A file's pairs
- * apply in order, each to the text the pairs before it left.
+ * The new text of each file in `edits`, or every reason the edit cannot be made. `edits` is what
+ * the edits file held, in any shape: an object of paths, each to its pairs, is the one that
+ * passes. A file's pairs apply in order, each to the text the pairs before it left.
  */
 export function planEdits(
 	texts: Record<string, string>,
-	edits: Edits,
+	edits: unknown,
 ): { texts: Record<string, string> } | { refusals: string[] } {
+	if (typeof edits !== "object" || edits === null || Array.isArray(edits)) {
+		return { refusals: ["the edits are an object, each path to its pairs"] };
+	}
 	const planned: Record<string, string> = {};
 	const refusals: string[] = [];
+	const named = new Map<string, string>();
 	for (const [path, pairs] of Object.entries(edits)) {
-		let text = texts[path];
-		if (text === undefined) {
-			refusals.push(`${path}: no such file`);
+		// Two spellings of one file would each be planned from the file's first text.
+		const sameAs = named.get(resolve(path));
+		if (sameAs !== undefined) {
+			refusals.push(`${path}: the same file as ${sameAs}`);
 			continue;
 		}
-		for (const [index, [find, replacement]] of pairs.entries()) {
+		named.set(resolve(path), path);
+		let text = texts[path];
+		if (text === undefined) {
+			refusals.push(`${path}: the file cannot be read`);
+			continue;
+		}
+		if (!Array.isArray(pairs)) {
+			refusals.push(`${path}: its pairs are a list`);
+			continue;
+		}
+		for (const [index, pair] of pairs.entries()) {
 			const at = `${path}: pair ${index + 1}`;
+			if (!isPair(pair)) {
+				refusals.push(`${at}: a pair is two texts, the one to find and its replacement`);
+				continue;
+			}
+			const [find, replacement] = pair;
 			if (find === "") {
 				refusals.push(`${at}: the text to find is empty`);
 				continue;

@@ -3,7 +3,12 @@
 // before any file is written, so a text that is not found once leaves all of them as they were.
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { planEdits } from "../../scripts/edit-files/plan.ts";
 
@@ -96,7 +101,7 @@ describe("planEdits", () => {
 		assert.deepEqual(
 			planEdits({ "a.md": "one\n" }, { "b.md": [["one", "1"]], "a.md": [["", "1"]] }),
 			{
-				refusals: ["b.md: no such file", "a.md: pair 1: the text to find is empty"],
+				refusals: ["b.md: the file cannot be read", "a.md: pair 1: the text to find is empty"],
 			},
 		);
 	});
@@ -105,6 +110,123 @@ describe("planEdits", () => {
 		const long = `first line\n${"x".repeat(80)}`;
 		assert.deepEqual(planEdits({ "a.md": "one\n" }, { "a.md": [[long, "1"]] }), {
 			refusals: [`a.md: pair 1: found 0 times, not once: ${JSON.stringify(long.slice(0, 60))}…`],
+		});
+	});
+
+	it("shows a text of 60 characters whole, and one of 61 cut after its 60th", () => {
+		const sixty = "x".repeat(60);
+		assert.deepEqual(
+			planEdits({ "a.md": "one\n" }, { "a.md": [[sixty, "1"]], "b.md": [[`${sixty}y`, "1"]] }),
+			{
+				refusals: [
+					`a.md: pair 1: found 0 times, not once: "${sixty}"`,
+					"b.md: the file cannot be read",
+				],
+			},
+		);
+		assert.deepEqual(planEdits({ "a.md": "one\n" }, { "a.md": [[`${sixty}y`, "1"]] }), {
+			refusals: [`a.md: pair 1: found 0 times, not once: "${sixty}"…`],
+		});
+	});
+
+	it("refuses a pair that is not two texts: one text, a replacement that is not text, a third part", () => {
+		assert.deepEqual(
+			planEdits(
+				{ "a.md": "one two\n" },
+				{ "a.md": [["one"], ["one", null], ["one", "1", "2"], "one", ["two", "2"]] },
+			),
+			{
+				refusals: [1, 2, 3, 4].map(
+					(pair) => `a.md: pair ${pair}: a pair is two texts, the one to find and its replacement`,
+				),
+			},
+		);
+	});
+
+	it("refuses a file whose pairs are not a list, and edits that are not an object of paths", () => {
+		assert.deepEqual(planEdits({ "a.md": "one\n" }, { "a.md": "one" }), {
+			refusals: ["a.md: its pairs are a list"],
+		});
+		for (const edits of [[["one", "1"]], "a.md", 5, null]) {
+			assert.deepEqual(planEdits({ "a.md": "one\n" }, edits), {
+				refusals: ["the edits are an object, each path to its pairs"],
+			});
+		}
+	});
+
+	it("refuses a file named twice in other spellings", () => {
+		assert.deepEqual(
+			planEdits(
+				{ "a.md": "one two\n", "./a.md": "one two\n" },
+				{ "a.md": [["one", "1"]], "./a.md": [["two", "2"]] },
+			),
+			{ refusals: ["./a.md: the same file as a.md"] },
+		);
+	});
+});
+
+describe("node scripts/edit-files.ts", () => {
+	const COMMAND = fileURLToPath(new URL("../../scripts/edit-files.ts", import.meta.url));
+	const folders: string[] = [];
+	after(() => {
+		for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+	});
+
+	/** A folder with a.md and b.md, and what the command answers for `edits` there. */
+	function run(edits: unknown, prepare: (folder: string) => void = () => {}) {
+		const folder = mkdtempSync(join(tmpdir(), "songhealth-edit-files-"));
+		folders.push(folder);
+		writeFileSync(join(folder, "a.md"), "one\n");
+		writeFileSync(join(folder, "b.md"), "two\n");
+		writeFileSync(join(folder, "edits.json"), JSON.stringify(edits));
+		prepare(folder);
+		const { status, stdout, stderr } = spawnSync(process.execPath, [COMMAND, "edits.json"], {
+			cwd: folder,
+			encoding: "utf8",
+		});
+		const text = (name: string) => readFileSync(join(folder, name), "utf8");
+		return { status, stdout, stderr, a: text("a.md"), b: text("b.md") };
+	}
+
+	it("writes every file and prints each with its count of replacements", () => {
+		assert.deepEqual(run({ "a.md": [["one", "1"]], "b.md": [["two", "2"]] }), {
+			status: 0,
+			stdout: "a.md: 1 replacements\nb.md: 1 replacements\n",
+			stderr: "",
+			a: "1\n",
+			b: "2\n",
+		});
+	});
+
+	it("writes no file when a later file's text is not found, names it and exits 1", () => {
+		assert.deepEqual(run({ "a.md": [["one", "1"]], "b.md": [["three", "3"]] }), {
+			status: 1,
+			stdout: "",
+			stderr: 'b.md: pair 1: found 0 times, not once: "three"\nnothing written\n',
+			a: "one\n",
+			b: "two\n",
+		});
+	});
+
+	it("writes no file when a later file cannot be written, and names a file that is not there", () => {
+		assert.deepEqual(
+			run({ "a.md": [["one", "1"]], "b.md": [["two", "2"]] }, (folder) =>
+				chmodSync(join(folder, "b.md"), 0o444),
+			),
+			{
+				status: 1,
+				stdout: "",
+				stderr: "b.md: the file cannot be written\nnothing written\n",
+				a: "one\n",
+				b: "two\n",
+			},
+		);
+		assert.deepEqual(run({ "a.md": [["one", "1"]], "c.md": [["two", "2"]] }), {
+			status: 1,
+			stdout: "",
+			stderr: "c.md: the file cannot be read\nnothing written\n",
+			a: "one\n",
+			b: "two\n",
 		});
 	});
 });
