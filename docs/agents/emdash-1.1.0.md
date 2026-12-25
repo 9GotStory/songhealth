@@ -688,6 +688,53 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   also needs the `admin` scope for any `/_emdash/api/admin` route (`src/astro/middleware/auth.ts`).
 - `getPluginSettings(id)` returns the stored values only, without the schema's defaults
   (`src/settings/index.ts`).
+- EmDash imports content from WordPress alone: its import sources are a WXR file, WordPress's REST
+  API and its own WordPress plugin (`src/import/index.ts`, `src/import/sources/`). It has no
+  importer from an RSS feed or any other outside source, so Songhealth's e-GP importer is a plugin
+  (`./src/plugins/egp-importer.ts`; #681).
+- A plugin's `routes` answer at `/_emdash/api/plugins/{plugin id}/{route name}`
+  (`src/astro/routes/api/plugins/[pluginId]/[...path].ts`). A route without `public: true` is
+  private: a visitor is answered 401 `UNAUTHORIZED`, and a user without the route's `permission`
+  403 `FORBIDDEN`. A route that names no permission asks for `plugins:manage`, the
+  Administrator's alone; a token also needs the `admin` scope, and a session's request the
+  `X-EmDash-Request: 1` header (`src/plugins/http-route-dispatch.ts`
+  `authorizePrivatePluginRouteRequest`, `src/api/authorize.ts` `requirePerm`,
+  `@emdash-cms/auth/src/rbac.ts`). A method outside the route's `methods` is answered 405, after
+  the permission check (`dispatchPluginApiRequest`). An unknown route or plugin is answered 404
+  `NOT_FOUND`, "Plugin route not found", before any check of the caller.
+- A route without a `request` declaration takes the JSON body of a POST, PUT or PATCH as
+  `ctx.input`, and `undefined` when the body is not JSON (`src/plugins/routes.ts`
+  `parseRouteInput`). What the handler returns is the response's `data`. A `PluginRouteError` it
+  throws gives the response its code, message and status, such as `PluginRouteError.badRequest`'s
+  400 `BAD_REQUEST`; any other error is logged and answered without its message
+  (`src/plugins/route-error.ts`, `src/plugins/routes.ts`, `src/plugins/http-route-dispatch.ts`).
+- A plugin's context holds only what its capabilities name (`src/plugins/context.ts`):
+  `content:write` gives `content.create`, `update` and `delete`; `content:publish` adds
+  `getVersioned`, `publish`, `unpublish`, `schedule` and `unschedule`; `content:restore` adds
+  `getTrashedVersioned` and `restore`; `taxonomies:write` gives `addEntryTerms` and
+  `removeEntryTerms` beside the reads. Each write capability brings its read
+  (`src/plugins/types.ts`). `storage` declares the plugin's own collections, each with `get`,
+  `put` and `delete` by id (`src/plugins/types.ts` `StorageCollection`).
+- A plugin's `content.create` cannot name the slug: its callback passes on the data, the SEO
+  panel, the locale and the translation alone (`src/emdash-runtime.ts` `contentCreate`), and
+  EmDash makes the slug from the title, adding `-1`, `-2` and so on while an entry of the
+  collection holds it, one in the trash included (`src/api/handlers/content.ts`,
+  `src/database/repositories/content.ts` `generateUniqueSlug`). The e-GP importer therefore
+  creates an entry with its address as the title and gives it the real title in the update that
+  follows (`./src/plugins/egp-importer.ts`; shown on the development runtime by #680's
+  prototype).
+- `content.get` finds an entry by its id alone (`src/plugins/content-access.ts`, `findById`),
+  while `content.getVersioned` and `content.getTrashedVersioned` take an id or a slug: they read
+  through the content API's own handlers (`src/emdash-runtime.ts` `pluginGetVersioned`,
+  `pluginGetTrashedVersioned`; `src/api/handlers/content.ts`, `findByIdOrSlug`).
+  `getTrashedVersioned` answers only for an entry in the trash.
+- A plugin's `content.update` of a published entry in a collection with revisions writes a draft
+  revision and leaves the live one, as the Admin's save does (`src/plugins/context.ts`
+  `createContentAccessWithWrite`, `src/database/repositories/content.ts` `updateDraftAware`);
+  `content.publish(collection, id, { _rev })` makes it live, and takes no publication date.
+  `content.delete` moves the entry to the trash (`src/database/repositories/content.ts`
+  `delete`). `taxonomies.addEntryTerms` adds to the entry's terms and replaces none
+  (`src/plugins/context.ts` `createTaxonomyAccessWithWrite`).
 - `EMDASH_ENCRYPTION_KEY` encrypts one thing: a plugin setting whose schema type is `secret`
   (`src/plugins/settings.ts` `encodePluginSettingValue`, `isSecretField`; the key is read in
   `src/config/secrets.ts` alone). The stored value is then an envelope, a JSON object with
