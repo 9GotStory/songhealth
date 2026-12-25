@@ -19,8 +19,8 @@
 // - A notice the import path is given is read first, and one that is not whole, or of a kind the
 //   importer does not take, is refused with what is wrong.
 // - After a save or a publication of an e-GP Announcement (#683; spec #680 "Hidden"): one whose
-//   Hidden tick is on leaves the site when it is published, one the tick took off is put back
-//   once the tick is off, and any other is left as staff have it.
+//   Hidden tick is on leaves the site when it is published, one that was Hidden and is off the
+//   site is put back once the tick is off, and any other is left as staff have it.
 //
 // Every notice here is made up (#680 comment 8050119826, row 23).
 

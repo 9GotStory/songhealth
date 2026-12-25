@@ -37,7 +37,7 @@
 //   leaves it off, and the tick turned off brings it back with the latest text; a Hidden one
 //   staff publish themselves is taken off again, one in the trash is restored unpublished, and
 //   one deleted for good is made again Hidden; the tick changes nothing on an Announcement staff
-//   posted, and brings back only what it took off; and the Admin's edit form shows it as a switch
+//   posted, and brings back only what was Hidden; and the Admin's edit form shows it as a switch
 //   named with its help text, which acts without a press of Save.
 //
 // Every notice is made up (#680 comment 8050119826, row 23): its project number opens with 99, its
@@ -1095,7 +1095,7 @@ test("a Hidden e-GP Announcement staff publish themselves is taken off again, on
 	});
 });
 
-test("the Hidden tick acts on e-GP Announcements alone and brings back only what it took off: ticked on an Announcement staff posted it changes nothing on the site, a save without it leaves an e-GP Announcement staff unpublished a draft, one ticked while unpublished is published when the tick is turned off, and a Hidden one whose notice the importer forgot is published as it stands", async ({
+test("the Hidden tick acts on e-GP Announcements alone and brings back only what was Hidden: ticked on an Announcement staff posted it changes nothing on the site, a save without it leaves an e-GP Announcement staff unpublished a draft, one ticked while unpublished is published when the tick is turned off, and a Hidden one whose notice the importer forgot is published as it stands", async ({
 	page,
 }) => {
 	const staffTitle = `${SYNTHETIC_FIXTURE_MARK} ประกาศของเจ้าหน้าที่ ${thaiWord()}`;
