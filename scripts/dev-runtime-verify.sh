@@ -27,14 +27,16 @@ source_ok() {
 }
 key_ok() { local logs; logs=$(podman logs "$APP_CTR" 2>&1) && [[ $logs != *'EMDASH_ENCRYPTION_KEY is invalid'* ]]; }
 pat_ok() { [[ $(pat_identity "$STATE_DIR/dev-pat") == 'dev@emdash.local 50' ]]; }
-plugin_ok() { # the Office Contact plugin (#62) is registered and enabled, with its settings form
+# plugin_ok ID [settings]: the plugin is registered and enabled, with a settings form when asked.
+plugin_ok() {
   local plugins
   plugins=$(pat_get "$STATE_DIR/dev-pat" /_emdash/api/admin/plugins) || return 1
   python3 -I -c '
 import json, sys
 items = json.loads(sys.argv[1])["data"]["items"]
-sys.exit(0 if any(p["id"] == "songhealth-office-contact" and p["enabled"] and p["hasSettings"] for p in items) else 1)
-' "$plugins"
+plugin, settings = sys.argv[2], sys.argv[3:] == ["settings"]
+sys.exit(0 if any(p["id"] == plugin and p["enabled"] and (p["hasSettings"] or not settings) for p in items) else 1)
+' "$plugins" "$@"
 }
 fixture_ok() { [[ $(pat_identity "$ROLE_FIXTURE") == "$ROLE_FIXTURE_EMAIL $ROLE_FIXTURE_ROLE" ]]; }
 route_ok() { # the dev-only T021 fixture answers its probe with the 0600 client token, refuses without
@@ -71,7 +73,9 @@ check "role fixture PAT (mode 0600) authenticates as an enabled Author" fixture_
 check "T021 fixture route answers its 0600 route token and refuses without it" route_ok
 check "the database has the seed's content model, block types, fields, reference terms and menus, without EmDash's Categories and Tags or a Health Service's retired latitude and longitude (scripts/dev-runtime-model-update.sh applies them)" \
   model_update --check
-check "the Office Contact plugin is registered and enabled, with its settings form" plugin_ok
+check "the Office Contact plugin is registered and enabled, with its settings form" \
+  plugin_ok songhealth-office-contact settings
+check "the e-GP importer plugin is registered and enabled" plugin_ok songhealth-egp-importer
 printf 'runtime source: %s @ %s\n' "$SRC" "$(git -C "$SRC" rev-parse HEAD 2>/dev/null || printf unknown)"
 if (( failed )); then echo "VERIFY: FAIL"; exit 1; fi
 echo "VERIFY: PASS"

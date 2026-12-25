@@ -35,6 +35,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, fontProviders } from "astro/config";
 import emdash, { local } from "emdash/astro";
 import { postgres } from "emdash/db";
+import { EGP_IMPORTER_PLUGIN } from "./src/lib/egp-announcements.ts";
 import { OFFICE_CONTACT_PLUGIN } from "./src/lib/office-contact-settings.ts";
 
 // Fail-fast runtime configuration validation. `astro dev`, `astro build`, `astro sync` and
@@ -271,6 +272,11 @@ export default defineConfig({
         {
           ...OFFICE_CONTACT_PLUGIN,
           entrypoint: fileURLToPath(new URL("./src/plugins/office-contact.ts", import.meta.url)),
+        },
+        // The e-GP importer (#681), registered the same way.
+        {
+          ...EGP_IMPORTER_PLUGIN,
+          entrypoint: fileURLToPath(new URL("./src/plugins/egp-importer.ts", import.meta.url)),
         },
       ],
       // The admin change log (#115; ADR 0005) wraps EmDash's whole request pipeline, so it also

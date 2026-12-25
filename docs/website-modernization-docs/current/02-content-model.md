@@ -1,9 +1,9 @@
 # Content Model — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 02-content-model
-> **Status:** CLEAN REBASELINE v2.6 — CURRENT native-only publication
-> **Version:** 2.6
-> **Last Updated:** 12 พฤศจิกายน 2569 (2026-11-12): Feature 008, the Service's icon
+> **Status:** CLEAN REBASELINE v2.7 — CURRENT native-only publication
+> **Version:** 2.7
+> **Last Updated:** 25 ธันวาคม 2569 (2026-12-25): Feature 020, e-GP Announcements
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`
 > **Purpose:** กำหนด semantic resources, fields และ relationships ที่ Songhealth ต้องการ โดยไม่สร้าง model ซ้ำกับ native CMS resources
 
@@ -38,6 +38,17 @@
 > 6786631899, #248 comment 6826430670):** Service gains an optional Icon (§12), chosen from a
 > fixed set of 18 by a Thai name for its picture. A Service without one shows the standard icon.
 > It is Feature 008's only model change.
+
+> **Feature 020 decision (Product Owner, 2026-12-22 to 2026-12-25; spec #680, #680 comment
+> 8050119826, `docs/adr/0013`):** an Announcement of the type จัดซื้อจัดจ้าง is an e-GP
+> Announcement (`GLOSSARY.md`): the site writes it from the office's e-GP Notices and keeps it in
+> step with e-GP by itself, and staff post no procurement Announcement by hand (§6). The
+> Announcement gains one field, Hidden, the one thing staff decide about an e-GP Announcement
+> (§6). No collection is added: the notices the site has read are the importer's own data, not
+> content. At the feature's switch-on, done when the redesigned Announcements pages are live, the
+> 20 procurement Announcements staff posted, and their PDF Documents, leave the site (spec #680
+> "The history, and the switch-on"). #681 builds the import of a winner notice, #682 the other
+> kinds of notice, and #683 the Hidden field.
 
 ---
 
@@ -139,6 +150,34 @@ Fields:
 - related Documents
 
 Expiry/Closed เป็น **domain metadata/presentation state** ไม่ใช่เหตุผลสร้าง CMS workflow state ใหม่.
+
+**e-GP Announcement** (`GLOSSARY.md`; Feature 020, spec #680). An Announcement of the type
+จัดซื้อจัดจ้าง comes from e-GP alone. The site's importer writes it from an e-GP Notice and
+publishes it (`07` §3), and rewrites these fields at every later run, so they are the
+notice's, not staff's:
+
+- Title: the kind of notice, then the project's name without a trailing "โดยวิธีเฉพาะเจาะจง",
+  such as "ประกาศผู้ชนะการเสนอราคา ซื้อเครื่องพิมพ์ตัวอย่าง"
+- Details: the notice's text as paragraphs, in the notice's own words and numerals, then a
+  paragraph that links to the original on e-GP
+- Announcement Date: the day the notice went up on e-GP, else the feed's date
+- Announcement Type: จัดซื้อจัดจ้าง
+- Open/Close dates: none; each run clears one staff added (#681 comment 8052723849)
+
+The importer gives it no related Documents. One staff attached stays, since a plugin cannot
+write an entry's related Documents in EmDash 1.1.0 (`docs/agents/emdash-1.1.0.md` "Plugins and
+plugin settings").
+
+It is made at the slug `egp-<project number>-result` for the result of a procurement project,
+`egp-<project number>-invitation` for its invitation and `egp-plan-<plan number>` for a
+procurement plan, which does not change when the title does. If staff change the slug, the
+importer still rewrites that entry, at the address they gave it (#681 comment 8052723849). An
+Announcement someone else made at one of these slugs is taken for the notice's at the next run,
+and rewritten (#681 comment 8053431900).
+
+Hidden ("ซ่อนประกาศนี้จากหน้าเว็บ") is a tick in the Announcement's edit form, which staff alone
+decide: the importer never writes it. It acts on e-GP Announcements only (#680 comment
+8050381591).
 
 ---
 

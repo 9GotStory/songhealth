@@ -26,6 +26,18 @@ _Avoid_: Notice post
 An Announcement whose close day has not passed, or that has no close date; one not open yet is current too.
 _Avoid_: Open announcement, active announcement
 
+**e-GP Notice** (ประกาศใน e-GP):
+One notice the office published in the government procurement system (e-GP): a winner notice, the cancellation of one, or a procurement plan.
+_Avoid_: e-GP Announcement (for this meaning), feed item
+
+**e-GP Announcement** (ประกาศจาก e-GP):
+A procurement Announcement the site creates and keeps in step with e-GP by itself: it shows one procurement plan, or the current state of one stage of a procurement project, its invitation or its result, from that stage's latest e-GP Notice. Every procurement Announcement is one: staff post none themselves.
+_Avoid_: Imported announcement, procurement post
+
+**Hidden** (ซ่อน):
+Said of an e-GP Announcement staff took off the public site on purpose: it stays off until staff unhide it. Unpublishing one lasts only until the site next reads e-GP.
+_Avoid_: Unpublished (for this meaning), closed
+
 **Health Content** (ความรู้สุขภาพ):
 Evergreen public-health knowledge for citizens.
 _Avoid_: Health News, health article

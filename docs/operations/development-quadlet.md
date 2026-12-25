@@ -419,7 +419,8 @@ scripts/dev-runtime-env.sh node scripts/demo-dataset.ts remove   # take all of i
   005's is the terms the migrated content uses (#175): the Announcement types `procurement`,
   `recruitment` and `general`, the Document Type `order` and the Topic `pm25`. Feature 008's is
   Service's `icon` field with its 18 names, in order (#248);
-- the Office Contact plugin is registered and enabled, with its settings form.
+- the Office Contact plugin is registered and enabled, with its settings form;
+- the e-GP importer plugin is registered and enabled (#681).
 
 Runtime results are interpreted only against the commit verify reports.
 
