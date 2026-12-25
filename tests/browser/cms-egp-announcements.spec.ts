@@ -5,10 +5,13 @@
 // site shows it as a published Announcement of the type จัดซื้อจัดจ้าง. The suite checks, on the
 // single development runtime, that:
 // - a winner notice appears at /announcements/egp-<project number>-result with its title, its
-//   lines as paragraphs, the link to its original, its announcement date and its type, and that
-//   the Announcements list and /search show it as they show any Announcement;
+//   lines as paragraphs, the link to its original, its announcement date and its type, that the
+//   Announcements list shows it in the order it gives any Announcement, and that /search finds it;
 // - the same notice given again makes no second entry, changed text shows at the same address,
-//   and what staff changed in the Admin is the notice's again after the next import;
+//   and what staff changed in the Admin is the notice's again after the next import: the title,
+//   details, date and type, and an open or close date they added is gone (#681 comment
+//   8052723849, answer 2);
+// - an entry whose slug staff changed is still the one the next import rewrites (answer 3);
 // - an e-GP Announcement in the trash is restored at its address, since a slug held there would
 //   send a new entry to another address (src/plugins/egp-importer.ts);
 // - a notice without the day it went up takes the feed's date, and a name's trailing
@@ -37,10 +40,12 @@ import {
 	portableTextBlock,
 	publishEntry,
 	readEntry,
+	removeSuiteFixtures,
 	ROLE_FIXTURE_CREDENTIAL_ENV,
 	roleFixtureActor,
 	statusOfItem,
 	SYNTHETIC_FIXTURE_MARK,
+	syntheticSlug,
 	trashEntry,
 	updateEntry,
 	withNativeRole,
@@ -69,8 +74,18 @@ interface Notice {
 let admin: CmsActor;
 let roleFixture: CmsActor | undefined;
 
-/** The notices this test gave the import path and it accepted. */
+/** The notices this test gave the import path, whatever it answered. */
 const given: Notice[] = [];
+
+/**
+ * The id of each entry this test read, by its slug, to remove one it moved or left in the trash.
+ */
+const seen = new Map<string, string>();
+
+/**
+ * The first address of each entry whose slug a test changed: its redirect is removed at the end.
+ */
+const movedSlugs: string[] = [];
 
 test.beforeAll(async () => {
 	admin = await devAdminActor();
@@ -115,9 +130,8 @@ async function importNotices(actor: CmsActor, notices: Notice[]): Promise<unknow
 		method: "POST",
 		body: { notices },
 	});
-	if (!answer.ok) return nativeRefusalOf(answer);
 	given.push(...notices);
-	return nativeDataOf(answer);
+	return answer.ok ? nativeDataOf(answer) : nativeRefusalOf(answer);
 }
 
 /** Have the importer forget `notices` as `actor`, and say what it answered. */
@@ -132,7 +146,9 @@ async function forgetNotices(actor: CmsActor, notices: Notice[]): Promise<unknow
 /** The entry at `slug` as the native API holds it: its id and status, or nothing. */
 async function entryAt(slug: string): Promise<{ id: string; status?: string } | undefined> {
 	const item = nativeItemOf(await readEntry(admin, "announcements", slug));
-	return item ? { id: String(item.id), status: statusOfItem(item) } : undefined;
+	if (!item) return undefined;
+	seen.set(slug, String(item.id));
+	return { id: String(item.id), status: statusOfItem(item) };
 }
 
 /** What an Announcement page shows a citizen. */
@@ -189,14 +205,18 @@ const written = (notice: Notice, date: string): Shown => ({
 test.afterEach(async () => {
 	const notices = given.splice(0);
 	const failures: string[] = [];
-	for (const slug of new Set(notices.map(slugOf))) {
-		const entry = await entryAt(slug);
-		if (!entry) continue;
+	// Each entry at a notice's address, and each the test read: one it moved is at another slug,
+	// and one it left in the trash is not read at any, so a step that finds nothing answers 404.
+	for (const slug of new Set(notices.map(slugOf))) await entryAt(slug);
+	for (const id of new Set(seen.values())) {
 		for (const remove of [trashEntry, permanentlyDeleteEntry]) {
-			const removed = await remove(admin, "announcements", entry.id);
-			if (!removed.ok) failures.push(`${slug}: ${nativeRefusalOf(removed)}`);
+			const removed = await remove(admin, "announcements", id);
+			if (!removed.ok && removed.status !== 404) {
+				failures.push(`${id}: ${nativeRefusalOf(removed)}`);
+			}
 		}
 	}
+	seen.clear();
 	if (notices.length > 0) {
 		const forgotten = await forgetNotices(admin, notices);
 		if (typeof forgotten === "string") failures.push(`forget: ${forgotten}`);
@@ -222,7 +242,9 @@ test("a made-up winner notice given to the import path is published at /announce
 	});
 });
 
-test("the Announcements list and /search show e-GP Announcements as any Announcement: by announcement date, and within one day the one published later first", async ({
+test.afterAll(() => removeSuiteFixtures(admin, { movedSlugs }));
+
+test("the Announcements list shows e-GP Announcements as any Announcement, by announcement date and within one day the one published later first, and /search finds them", async ({
 	page,
 }) => {
 	const word = thaiWord();
@@ -252,7 +274,7 @@ test("the Announcements list and /search show e-GP Announcements as any Announce
 	});
 });
 
-test("the same notice given twice makes one entry, changed text shows at the same address, and a title, details, date and type staff changed in the Admin are the notice's again after the next import", async ({
+test("the same notice given twice makes one entry, changed text shows at the same address, and a title, details, date and type staff changed in the Admin are the notice's again after the next import, an open and close date they added gone", async ({
 	page,
 }) => {
 	const notice = madeUpNotice("ฉบับเดิม");
@@ -279,13 +301,16 @@ test("the same notice given twice makes one entry, changed text shows at the sam
 
 	// A staff member rewrites the entry and publishes it, as the Admin's editor does.
 	let edited: string | undefined;
-	let shownEdited: Pick<Shown, "title" | "type" | "date" | "paragraphs"> | undefined;
+	let shownEdited:
+		(Pick<Shown, "title" | "type" | "date" | "paragraphs"> & { staffDates: boolean }) | undefined;
 	if (made) {
 		const update = await updateEntry(admin, "announcements", made.id, {
 			data: {
 				title: staffTitle,
 				details: [portableTextBlock(staffText)],
 				announcement_at: "2033-05-05T03:00:00.000Z",
+				opens_at: "2033-05-06T03:00:00.000Z",
+				closes_at: "2033-05-20T03:00:00.000Z",
 			},
 			taxonomies: { announcement_type: ["general"] },
 		});
@@ -297,6 +322,7 @@ test("the same notice given twice makes one entry, changed text shows at the sam
 			type: shown.type,
 			date: shown.date,
 			paragraphs: shown.paragraphs,
+			staffDates: shown.others > 0,
 		};
 	}
 	const afterEdit = await importNotices(admin, [changed]);
@@ -324,6 +350,7 @@ test("the same notice given twice makes one entry, changed text shows at the sam
 			type: "ประกาศทั่วไป",
 			date: "5 พ.ค. 2576",
 			paragraphs: [staffText],
+			staffDates: true,
 		},
 		afterEdit: { notices: 1, created: 0, rewritten: 1 },
 		shownAfterEdit: written(changed, "11 มี.ค. 2576"),
@@ -360,6 +387,45 @@ test("an e-GP Announcement staff moved to the trash is restored at its address b
 		sameEntry: true,
 		back: "published",
 		shown: written(notice, "11 มี.ค. 2576"),
+	});
+});
+
+test("an e-GP Announcement whose slug staff changed is still the entry the next import rewrites, and no second entry is made at its first address", async ({
+	page,
+}) => {
+	const notice = madeUpNotice("ย้ายที่อยู่");
+	const changed: Notice = { ...notice, lines: [...notice.lines, `ฉบับแก้ไข ${thaiWord()}`] };
+	const slug = slugOf(notice);
+	const moved = syntheticSlug("egp-moved");
+
+	const first = await importNotices(admin, [notice]);
+	const made = await entryAt(slug);
+	let renamed: string | undefined;
+	if (made) {
+		movedSlugs.push(slug);
+		const update = await updateEntry(admin, "announcements", made.id, { slug: moved });
+		const published = update.ok ? await publishEntry(admin, "announcements", made.id) : update;
+		renamed = published.ok ? "published" : nativeRefusalOf(published);
+	}
+	const again = await importNotices(admin, [changed]);
+	const atFirst = await entryAt(slug);
+	const atMoved = await entryAt(moved);
+	const shown = await shownAt(page, moved);
+
+	expect({
+		first,
+		renamed,
+		again,
+		atFirst,
+		sameEntry: made !== undefined && atMoved?.id === made.id,
+		shown,
+	}).toEqual({
+		first: { notices: 1, created: 1, rewritten: 0 },
+		renamed: "published",
+		again: { notices: 1, created: 0, rewritten: 1 },
+		atFirst: undefined,
+		sameEntry: true,
+		shown: written(changed, "11 มี.ค. 2576"),
 	});
 });
 
@@ -438,12 +504,14 @@ test("the import path refuses a notice that is not whole, naming what is wrong, 
 		(answer.body as { error?: { message?: string } } | null)?.error?.message ?? ""
 	}`;
 	const made = [await entryAt(slugOf(whole)), await entryAt(slugOf(broken))];
-	// Nothing was kept: the whole notice, given alone now, is new to the importer.
+	// Nothing was kept: the importer holds neither notice to forget.
+	const kept = await forgetNotices(admin, [whole, broken]);
 	const alone = await importNotices(admin, [whole]);
 
-	expect({ refusal, made, alone }).toEqual({
+	expect({ refusal, made, kept, alone }).toEqual({
 		refusal: "400 BAD_REQUEST: notice 2: lines is the notice's text, one line or more, none empty",
 		made: [undefined, undefined],
+		kept: { forgotten: 0 },
 		alone: { notices: 1, created: 1, rewritten: 0 },
 	});
 });

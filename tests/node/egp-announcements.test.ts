@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+	addressOf,
 	egpAnnouncement,
 	noticeId,
 	readNotice,
@@ -127,6 +128,20 @@ describe("egpAnnouncement", () => {
 	});
 });
 
+describe("addressOf", () => {
+	it("gives the address from the parts that name a notice, the same for every notice of a project", () => {
+		assert.equal(
+			addressOf({ type: "W0", projectId: "99020000002", seqNo: 1 }),
+			"egp-99020000002-result",
+		);
+		assert.equal(
+			addressOf({ type: "W0", projectId: "99020000002", seqNo: 7 }),
+			"egp-99020000002-result",
+		);
+		assert.equal(addressOf(winnerNotice()), egpAnnouncement(winnerNotice()).slug);
+	});
+});
+
 describe("noticeId", () => {
 	it("names a notice by its type, project number and sequence number", () => {
 		assert.equal(noticeId(winnerNotice()), "W0-99010000001-1");
@@ -139,18 +154,18 @@ describe("noticeId", () => {
 
 describe("readNotice", () => {
 	it("reads a whole winner notice as it is, with or without the day it went up", () => {
-		assert.deepEqual(readNotice(winnerNotice()), { notice: winnerNotice() });
+		assert.deepEqual(readNotice(winnerNotice()), { value: winnerNotice() });
 		assert.deepEqual(readNotice(winnerNotice({ webDate: null })), {
-			notice: winnerNotice({ webDate: null }),
+			value: winnerNotice({ webDate: null }),
 		});
 		assert.deepEqual(readNotice(winnerNotice({ seqNo: 0 })), {
-			notice: winnerNotice({ seqNo: 0 }),
+			value: winnerNotice({ seqNo: 0 }),
 		});
 	});
 
 	it("leaves out what a notice does not hold", () => {
 		const given = { ...winnerNotice(), key: "made-up", id: "made-up" };
-		assert.deepEqual(readNotice(given), { notice: winnerNotice() });
+		assert.deepEqual(readNotice(given), { value: winnerNotice() });
 	});
 
 	const refusals: Array<[string, unknown, string]> = [
@@ -161,10 +176,12 @@ describe("readNotice", () => {
 		["a project number with a letter", winnerNotice({ projectId: "9901000000a" }), "projectId"],
 		["a project number as a number", { ...winnerNotice(), projectId: 99010000001 }, "projectId"],
 		["an empty project number", winnerNotice({ projectId: "" }), "projectId"],
+		["a project number of 31 digits", winnerNotice({ projectId: "9".repeat(31) }), "projectId"],
 		["a sequence number below 0", winnerNotice({ seqNo: -1 }), "seqNo"],
 		["a sequence number with a fraction", winnerNotice({ seqNo: 1.5 }), "seqNo"],
 		["a sequence number as text", { ...winnerNotice(), seqNo: "1" }, "seqNo"],
 		["a title of spaces", winnerNotice({ title: "   " }), "title"],
+		["a title of the method alone", winnerNotice({ title: " โดยวิธีเฉพาะเจาะจง " }), "title"],
 		["no title", { ...winnerNotice(), title: undefined }, "title"],
 		["a link that is no address", winnerNotice({ link: "not a link" }), "link"],
 		[
@@ -190,6 +207,8 @@ describe("readNotice", () => {
 		["a feed date that is no day", winnerNotice({ feedDate: "4 มีนาคม 2574" }), "feedDate"],
 		["a feed date without its day", winnerNotice({ feedDate: "2031-03" }), "feedDate"],
 		["a feed date the calendar lacks", winnerNotice({ feedDate: "2031-02-30" }), "feedDate"],
+		["a feed date before 2000", winnerNotice({ feedDate: "1999-12-31" }), "feedDate"],
+		["a feed date in the year 0000", winnerNotice({ feedDate: "0000-01-01" }), "feedDate"],
 		["no feed date", { ...winnerNotice(), feedDate: null }, "feedDate"],
 		["no lines", winnerNotice({ lines: [] }), "lines"],
 		["lines as one text", { ...winnerNotice(), lines: "ประกาศ" }, "lines"],
@@ -200,6 +219,7 @@ describe("readNotice", () => {
 			winnerNotice({ webDate: "2031-13-01" }),
 			"webDate",
 		],
+		["a day it went up before 2000", winnerNotice({ webDate: "1999-12-31" }), "webDate"],
 		["a day it went up left out", { ...winnerNotice(), webDate: undefined }, "webDate"],
 	];
 	for (const [label, given, field] of refusals) {
@@ -210,12 +230,21 @@ describe("readNotice", () => {
 		});
 	}
 
+	it("reads a project number of 30 digits and a day on the first of 2000", () => {
+		const edge = winnerNotice({
+			projectId: "9".repeat(30),
+			feedDate: "2000-01-01",
+			webDate: "2000-01-01",
+		});
+		assert.deepEqual(readNotice(edge), { value: edge });
+	});
+
 	it("accepts a link on e-GP's own name and on a host under it", () => {
 		for (const link of [
 			"https://gprocurement.go.th/made-up/notice",
 			"https://process3.gprocurement.go.th/made-up/notice",
 		]) {
-			assert.deepEqual(readNotice(winnerNotice({ link })), { notice: winnerNotice({ link }) });
+			assert.deepEqual(readNotice(winnerNotice({ link })), { value: winnerNotice({ link }) });
 		}
 	});
 });
@@ -223,10 +252,10 @@ describe("readNotice", () => {
 describe("readNoticeIdentity", () => {
 	it("reads the three parts that name a notice, from a whole notice too", () => {
 		assert.deepEqual(readNoticeIdentity({ type: "W0", projectId: "99010000001", seqNo: 2 }), {
-			identity: { type: "W0", projectId: "99010000001", seqNo: 2 },
+			value: { type: "W0", projectId: "99010000001", seqNo: 2 },
 		});
 		assert.deepEqual(readNoticeIdentity(winnerNotice()), {
-			identity: { type: "W0", projectId: "99010000001", seqNo: 1 },
+			value: { type: "W0", projectId: "99010000001", seqNo: 1 },
 		});
 	});
 

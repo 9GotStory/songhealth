@@ -1,15 +1,15 @@
 // The Songhealth e-GP importer (Feature 020 #681; spec #680 "The importer is a Songhealth plugin",
 // "From notices to Announcements", "Publishing"; ADR 0013). It keeps each e-GP Notice it is given
 // and writes the e-GP Announcement of that notice (GLOSSARY.md): one published Announcement of the
-// type จัดซื้อจัดจ้าง, at the address src/lib/egp-announcements.ts gives it. This ticket builds its
-// import path: an Administrator hands it notices that were already read, and nothing here asks
-// e-GP for anything.
+// type จัดซื้อจัดจ้าง, made at the address src/lib/egp-announcements.ts gives it. Its import path takes
+// notices an Administrator hands it, already read: nothing here asks e-GP for anything.
 //
 // Extension gate (`10` §22): EmDash has no importer from an outside feed
 // (docs/agents/emdash-1.1.0.md "Plugins and plugin settings"), and a native plugin is the
 // platform's own extension point for content writes behind a route of its own (emdash 1.1.0
 // src/plugins/types.ts PluginDefinition). It adds no collection, no role and no table of its own:
-// the notices live in the plugin's storage, and the Announcements are ordinary entries.
+// the notices, and the id of the entry written for each address, live in the plugin's storage,
+// and the Announcements are ordinary entries.
 //
 // What the build rests on, each read in emdash 1.1.0's source:
 // - A route without `public` needs a signed-in user or a token, and `permission` names the native
@@ -22,10 +22,13 @@
 //   generateUniqueSlug). So an entry is created with its address as the title, and takes its real
 //   title in the update that follows; it is published only after that.
 // - `content.getVersioned` and `content.getTrashedVersioned` find an entry by its slug as well as
-//   by its id (src/emdash-runtime.ts pluginGetVersioned, src/api/handlers/content.ts
-//   handleContentGet), so the address is the importer's only key to an entry.
-// - `content.update` on a published entry writes a draft revision, which `content.publish` makes
-//   live (src/plugins/context.ts createContentAccessWithWrite, `updateDraftAware`).
+//   by its id (src/emdash-runtime.ts pluginGetVersioned and pluginGetTrashedVersioned,
+//   src/api/handlers/content.ts handleContentGet and handleContentGetIncludingTrashed). The
+//   importer finds its entry by the id it recorded, so one whose slug staff changed is still the
+//   one it rewrites (#681 comment 8052723849, answer 3), and else by the address.
+// - `content.update` on a published entry of a collection with revisions, as Announcements are,
+//   writes a draft revision, which `content.publish` makes live (src/plugins/context.ts
+//   createContentAccessWithWrite, src/database/repositories/content.ts `updateDraftAware`).
 // - A slug held by an entry in the trash is still taken, and a new entry would get the slug with
 //   a number after it (generateUniqueSlug). So an e-GP Announcement in the trash is restored
 //   before it is rewritten (`content.restore`, with the `content:restore` capability), and an
@@ -37,11 +40,13 @@ import { definePlugin, PluginRouteError, type PluginContext } from "emdash";
 import {
 	EGP_IMPORTER_PLUGIN,
 	PROCUREMENT_TYPE,
+	addressOf,
 	egpAnnouncement,
 	noticeId,
 	readNotice,
 	readNoticeIdentity,
 	type EgpNotice,
+	type Read,
 } from "../lib/egp-announcements";
 
 const ANNOUNCEMENTS = "announcements";
@@ -59,9 +64,10 @@ function has<T extends object, K extends keyof T>(
 
 /** The storage, content and taxonomy access the importer's capabilities give it. */
 function accessOf({ storage, content, taxonomies }: PluginContext) {
-	const notices = storage.notices;
+	const { notices, entries } = storage;
 	if (
 		!notices ||
+		!entries ||
 		!has(
 			content,
 			"create",
@@ -76,26 +82,23 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 	) {
 		throw new Error("the importer lacks a capability it declares");
 	}
-	return { notices, content, taxonomies };
+	return { notices, entries, content, taxonomies };
 }
 
 type Access = ReturnType<typeof accessOf>;
 
 /** The notices of a request's `notices` list, each read whole, or the first refusal. */
-function readList<T>(
-	input: unknown,
-	read: (given: unknown) => T | { refusal: string },
-): Exclude<T, { refusal: string }>[] {
+function readList<T>(input: unknown, read: (given: unknown) => Read<T>): T[] {
 	const list = (input as { notices?: unknown } | null | undefined)?.notices;
 	if (!Array.isArray(list) || list.length === 0) {
 		throw PluginRouteError.badRequest("notices is a list of one notice or more");
 	}
 	return list.map((given: unknown, index) => {
 		const result = read(given);
-		if (typeof result === "object" && result !== null && "refusal" in result) {
+		if ("refusal" in result) {
 			throw PluginRouteError.badRequest(`notice ${index + 1}: ${result.refusal}`);
 		}
-		return result as Exclude<T, { refusal: string }>;
+		return result.value;
 	});
 }
 
@@ -119,21 +122,41 @@ async function setProcurementType(access: Access, id: string): Promise<void> {
 	await access.taxonomies.addEntryTerms(ANNOUNCEMENTS, id, ANNOUNCEMENT_TYPE, [procurement.id]);
 }
 
+/** The id of the entry the importer wrote for an address, as its record holds it. */
+async function recordedEntry(access: Access, slug: string): Promise<string | undefined> {
+	const record = (await access.entries.get(slug)) as { entryId?: unknown } | null;
+	return typeof record?.entryId === "string" ? record.entryId : undefined;
+}
+
 /**
- * Write the e-GP Announcement of `notice` and publish it: the entry at its address is rewritten,
- * one in the trash is restored first, and without either a new one is made. Says whether it made
- * one.
+ * Write the e-GP Announcement of `notice` and publish it. The entry the importer wrote for the
+ * address before is rewritten wherever staff moved it, else the entry at the address; one in the
+ * trash is restored first, and without either a new one is made. Says whether it made one.
  */
 async function writeAnnouncement(
 	access: Access,
 	notice: EgpNotice,
 ): Promise<"created" | "rewritten"> {
 	const { slug, title, details, announcementAt } = egpAnnouncement(notice);
-	const data = { title, details, announcement_at: announcementAt };
+	// The open and close dates are cleared with the rest (#681 comment 8052723849, answer 2).
+	const data = {
+		title,
+		details,
+		announcement_at: announcementAt,
+		opens_at: null,
+		closes_at: null,
+	};
 
-	const trashed = await access.content.getTrashedVersioned(ANNOUNCEMENTS, slug);
-	if (trashed) await access.content.restore(ANNOUNCEMENTS, trashed.item.id, { _rev: trashed._rev });
-	const existing = await access.content.getVersioned(ANNOUNCEMENTS, slug);
+	const recorded = await recordedEntry(access, slug);
+	let existing: Awaited<ReturnType<Access["content"]["getVersioned"]>> = null;
+	for (const key of recorded === undefined ? [slug] : [recorded, slug]) {
+		const trashed = await access.content.getTrashedVersioned(ANNOUNCEMENTS, key);
+		if (trashed) {
+			await access.content.restore(ANNOUNCEMENTS, trashed.item.id, { _rev: trashed._rev });
+		}
+		existing = await access.content.getVersioned(ANNOUNCEMENTS, key);
+		if (existing) break;
+	}
 
 	let id = existing?.item.id;
 	if (id === undefined) {
@@ -144,6 +167,7 @@ async function writeAnnouncement(
 		}
 		id = made.id;
 	}
+	if (id !== recorded) await access.entries.put(slug, { entryId: id });
 	await access.content.update(ANNOUNCEMENTS, id, data);
 	await setProcurementType(access, id);
 	const written = await access.content.getVersioned(ANNOUNCEMENTS, id);
@@ -156,19 +180,18 @@ export function createPlugin() {
 	return definePlugin({
 		...EGP_IMPORTER_PLUGIN,
 		capabilities: ["content:write", "content:publish", "content:restore", "taxonomies:write"],
-		storage: { notices: { indexes: [] } },
+		storage: { notices: { indexes: [] }, entries: { indexes: [] } },
 		routes: {
 			// Keep each notice given and write its e-GP Announcement. Every notice is read before any
-			// is kept, so a list with one that is not whole changes nothing.
+			// is kept, so a list with one that is not whole changes nothing. A failure part-way
+			// leaves the notices before it written and the failed one kept: the same list given
+			// again finishes it, since every step can be repeated.
 			import: {
 				methods: ["POST"],
 				permission: "plugins:manage",
 				handler: async (ctx) => {
 					const access = accessOf(ctx);
-					const notices = readList(ctx.input, (given) => {
-						const read = readNotice(given);
-						return "notice" in read ? read.notice : read;
-					});
+					const notices = readList(ctx.input, readNotice);
 					const counts = { notices: notices.length, created: 0, rewritten: 0 };
 					for (const notice of notices) {
 						await access.notices.put(noticeId(notice), notice);
@@ -177,20 +200,20 @@ export function createPlugin() {
 					return counts;
 				},
 			},
-			// Forget notices the importer was given, by the three parts that name each. Their
-			// Announcements stay as they are.
+			// Forget notices the importer was given, by the three parts that name each, and the
+			// entry it recorded for the address of each. Their Announcements stay as they are.
 			forget: {
 				methods: ["POST"],
 				permission: "plugins:manage",
 				handler: async (ctx) => {
 					const access = accessOf(ctx);
-					const identities = readList(ctx.input, (given) => {
-						const read = readNoticeIdentity(given);
-						return "identity" in read ? read.identity : read;
-					});
+					const identities = readList(ctx.input, readNoticeIdentity);
 					let forgotten = 0;
 					for (const id of new Set(identities.map(noticeId))) {
 						if (await access.notices.delete(id)) forgotten += 1;
+					}
+					for (const slug of new Set(identities.map(addressOf))) {
+						await access.entries.delete(slug);
 					}
 					return { forgotten };
 				},
