@@ -171,7 +171,9 @@ plugin settings").
 It is made at the slug `egp-<project number>-result` for the result of a procurement project,
 `egp-<project number>-invitation` for its invitation and `egp-plan-<plan number>` for a
 procurement plan, which does not change when the title does. If staff change the slug, the
-importer still rewrites that entry, at the address they gave it (#681 comment 8052723849).
+importer still rewrites that entry, at the address they gave it (#681 comment 8052723849). An
+Announcement someone else made at one of these slugs is taken for the notice's at the next run,
+and rewritten (#681 comment 8053431900).
 
 Hidden ("ซ่อนประกาศนี้จากหน้าเว็บ") is a tick in the Announcement's edit form, which staff alone
 decide: the importer never writes it. It acts on e-GP Announcements only (#680 comment
