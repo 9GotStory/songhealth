@@ -69,6 +69,7 @@ describe("loggedTimes", () => {
 		["a colon", " a.txt: 3 passed"],
 		["a semicolon", " a.txt; exit 0"],
 		["a closing round bracket", " a.txt) and on"],
+		["a backtick, after one before it,", " `a.txt`: 3 passed"],
 	] as const) {
 		it(`reads a file that ${closer} closes`, () => {
 			assert.deepEqual(filesAfter(after), ["a.txt"]);
@@ -82,7 +83,8 @@ describe("loggedTimes", () => {
 		["a file with no space before it", "a.txt"],
 		["a file after two spaces", "  a.txt"],
 		["a file after a tab", "\ta.txt"],
-		["a file in backticks", " `a.txt`"],
+		["a file with a backtick on one side alone", " `a.txt"],
+		["a file with a backtick after it alone", " a.txt`"],
 		["a file in round brackets", " (a.txt)"],
 		["a file further along the line", " node -> a.txt"],
 		["a name with an extension in capitals", " a.PNG"],
@@ -121,7 +123,7 @@ describe("wrongTimes", () => {
 			}),
 			[
 				"line 2: promote-3.txt is of 2026-12-25T06:19:01Z, and the log says 2026-12-25T06:18:59Z",
-				"line 5: gone.txt is not beside the log or in its runs folder",
+				"line 5: gone.txt is not beside the log, in its runs folder or in the clone",
 			],
 		);
 	});
@@ -135,7 +137,7 @@ describe("wrongTimes", () => {
 
 	it("takes a file it was given no time for as not there", () => {
 		assert.deepEqual(wrongTimes(logged.slice(1, 2), {}), [
-			"line 3: residue-3.txt is not beside the log or in its runs folder",
+			"line 3: residue-3.txt is not beside the log, in its runs folder or in the clone",
 		]);
 	});
 });

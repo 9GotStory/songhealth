@@ -4,11 +4,13 @@
 //   node scripts/log-times.ts <evidence log>
 //
 // A line states a file's time as `<time> <file>`, the time in UTC to the second
-// (`LC_ALL=C date -u -r <file> +%FT%TZ`) and the file as the log names it: the one beside the log,
-// else the one in its `runs` folder. Prints each time that is not its file's, with both, and each
-// file that is not there, and exits 1. Else it names each time that no file follows, by its line,
-// for the reader to judge, then how many times match, and exits 0. A log that cannot be read is
-// named, exit 2.
+// (`LC_ALL=C date -u -r <file> +%FT%TZ`) and the file as the log names it, bare or in backticks:
+// the one beside the log, else the one in its `runs` folder, else the one at that path in the
+// clone, where the log is `.tmp/<ticket>/evidence-<ticket>.md`. Prints each time that is not its
+// file's, with both, and each file that is not there, and exits 1. Else it names each time that no
+// file follows, by its line, for the reader to judge, then how many times match, and exits 0, or 1
+// where the log states times and none of them is a file's, since nothing was held against
+// anything (#721 retro). A log that cannot be read is named, exit 2.
 
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -31,9 +33,9 @@ function textOf(path: string): string {
 	}
 }
 
-const folders = [dirname(log), join(dirname(log), "runs")];
+const folders = [dirname(log), join(dirname(log), "runs"), join(dirname(log), "../..")];
 
-/** The file's own time as the log writes one, or null when it is in neither folder. */
+/** The file's own time as the log writes one, or null when it is in none of the folders. */
 function timeOf(file: string): string | null {
 	for (const folder of folders) {
 		const stat = statSync(join(folder, file), { bigint: true, throwIfNoEntry: false });
@@ -53,3 +55,7 @@ for (const sentence of wrong) console.error(sentence);
 if (wrong.length > 0) process.exit(1);
 for (const { line, time } of unjudged) console.log(`line ${line}: no file follows ${time}`);
 console.log(`${times.length} times match their files; ${unjudged.length} are not judged`);
+if (times.length === 0 && unjudged.length > 0) {
+	console.error("no time in the log states a file's: write each as `<time> <file>`");
+	process.exit(1);
+}
