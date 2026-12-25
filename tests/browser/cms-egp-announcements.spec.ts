@@ -1,5 +1,5 @@
-// e-GP Announcements (Feature 020 #681; spec #680 "The importer is a Songhealth plugin", "From
-// notices to Announcements", "Publishing"; GLOSSARY.md).
+// e-GP Announcements (Feature 020 #681, #682; spec #680 "The importer is a Songhealth plugin",
+// "From notices to Announcements", "Publishing"; GLOSSARY.md).
 //
 // An Administrator hands the importer's import path an e-GP Notice that was already read, and the
 // site shows it as a published Announcement of the type จัดซื้อจัดจ้าง. The suite checks, on the
@@ -15,12 +15,23 @@
 // - an entry the importer did not make, at a notice's address, becomes the notice's (#681 comment
 //   8053431900);
 // - an e-GP Announcement in the trash is restored at its address, since a slug held there would
-//   send a new entry to another address (src/plugins/egp-importer.ts);
+//   send a new entry to another address (src/plugins/egp-importer.ts), one staff unpublished is
+//   published again, and one deleted for good is made again at its address;
+// - a cancellation given after its winner notice changes the title at the same address, and the
+//   winner notice given again alone leaves the cancellation showing;
+// - an invitation notice and a winner notice of one project are two Announcements, and a list
+//   with two notices of one stage writes its Announcement once;
+// - a plan the feed lists as three items is one Announcement at /announcements/egp-plan-<plan
+//   number>, titled with its first item and how many more it lists (#682 comment 8056939010),
+//   with its rows in a table;
+// - a notice without text shows one line that says so and the link, and a notice whose text is
+//   held keeps it when it is given again without text;
 // - a notice without the day it went up takes the feed's date, and a name's trailing
 //   "โดยวิธีเฉพาะเจาะจง" leaves the title and stays in the text;
 // - the import path is the Administrator's alone: it asks for the native `plugins:manage`
 //   permission (@emdash-cms/auth 1.1.0 src/rbac.ts), so an Editor, an Author and a visitor are
-//   refused, and a notice it forgets is not held any more.
+//   refused, a notice of a kind it does not take is refused with the list it came in, and a
+//   notice it forgets is not held any more.
 //
 // Every notice is made up (#680 comment 8050119826, row 23): its project number opens with 99, its
 // name carries the suites' synthetic mark, and no request goes to e-GP. Each test removes the
@@ -49,6 +60,7 @@ import {
 	SYNTHETIC_FIXTURE_MARK,
 	syntheticSlug,
 	trashEntry,
+	unpublishEntry,
 	updateEntry,
 	withNativeRole,
 	type CmsActor,
@@ -61,17 +73,31 @@ const IMPORTER = "/_emdash/api/plugins/songhealth-egp-importer";
 /** The words of the paragraph that links to a notice's original. */
 const ORIGINAL = "ดูประกาศต้นฉบับที่ระบบ e-GP";
 
+/** The one line of a notice e-GP serves no text for (#682 comment 8056939010, answer 2). */
+const NO_TEXT = "ระบบ e-GP ไม่มีข้อความของประกาศฉบับนี้ให้แสดง";
+
 /** An e-GP Notice as the import path takes it (src/lib/egp-announcements.ts EgpNotice). */
 interface Notice {
 	type: string;
 	projectId: string;
 	seqNo: number;
+	/** Of a plan's item alone: its code. */
+	item?: string;
 	title: string;
 	link: string;
 	feedDate: string;
-	lines: string[];
+	/** A line, or a row of a table as its cells. */
+	lines: Array<string | string[]>;
 	webDate: string | null;
 }
+
+/** The words that open the title of each kind of notice the suite gives. */
+const KIND_WORDS: Record<string, string> = {
+	W0: "ประกาศผู้ชนะการเสนอราคา",
+	W1: "ยกเลิกประกาศผู้ชนะการเสนอราคา",
+	D0: "ประกาศเชิญชวน",
+	P0: "แผนการจัดซื้อจัดจ้าง",
+};
 
 let admin: CmsActor;
 let roleFixture: CmsActor | undefined;
@@ -92,8 +118,14 @@ test.beforeAll(async () => {
 	roleFixture = await roleFixtureActor(admin);
 });
 
-/** The address an e-GP Announcement of a winner notice lives at. */
-const slugOf = (notice: Notice) => `egp-${notice.projectId}-result`;
+/**
+ * The address the e-GP Announcement of a notice lives at: its plan's, or its project's result or
+ * invitation.
+ */
+function slugOf({ type, projectId }: Notice): string {
+	if (type === "P0") return `egp-plan-${projectId.toLowerCase()}`;
+	return `egp-${projectId}-${type.startsWith("W") ? "result" : "invitation"}`;
+}
 
 /**
  * A made-up winner notice of a project of its own: its name ends with the method, and its lines
@@ -122,7 +154,7 @@ function madeUpNotice(label: string, changes: Partial<Notice> = {}): Notice {
 
 /** The title the importer gives a made-up notice: its kind, then its name without the method. */
 const titleOf = (notice: Notice) =>
-	`ประกาศผู้ชนะการเสนอราคา ${notice.title.replace(" โดยวิธีเฉพาะเจาะจง", "")}`;
+	`${KIND_WORDS[notice.type]} ${notice.title.replace(" โดยวิธีเฉพาะเจาะจง", "")}`;
 
 /** Hand `notices` to the import path as `actor`, and say what it answered. */
 async function importNotices(actor: CmsActor, notices: Notice[]): Promise<unknown> {
@@ -138,7 +170,14 @@ async function importNotices(actor: CmsActor, notices: Notice[]): Promise<unknow
 async function forgetNotices(actor: CmsActor, notices: Notice[]): Promise<unknown> {
 	const answer = await cmsRequest(actor, `${IMPORTER}/forget`, {
 		method: "POST",
-		body: { notices: notices.map(({ type, projectId, seqNo }) => ({ type, projectId, seqNo })) },
+		body: {
+			notices: notices.map(({ type, projectId, seqNo, item }) => ({
+				type,
+				projectId,
+				seqNo,
+				item,
+			})),
+		},
 	});
 	return answer.ok ? nativeDataOf(answer) : nativeRefusalOf(answer);
 }
@@ -159,8 +198,25 @@ interface Shown {
 	date?: string;
 	/** How many of the open date, the close date, the status and the related Documents show. */
 	others: number;
+	/** The paragraphs of the details, without a table's own. */
 	paragraphs: string[];
+	/** Each table of the details: its column headers, then each row's cells. */
+	tables: string[][][];
 	original?: string | null;
+}
+
+/** The column headers of each table in the details, then each row's cells. */
+async function tablesOf(page: Page): Promise<string[][][]> {
+	const tables = [];
+	for (const table of await page.getByRole("main").getByRole("table").all()) {
+		const rows = [await table.getByRole("columnheader").allTextContents()];
+		for (const row of await table.getByRole("row").all()) {
+			const cells = await row.getByRole("cell").allTextContents();
+			if (cells.length > 0) rows.push(cells);
+		}
+		tables.push(rows.map((cells) => cells.map((text) => text.trim())));
+	}
+	return tables;
 }
 
 /**
@@ -183,7 +239,8 @@ async function shownAt(page: Page, slug: string): Promise<Shown | undefined> {
 		type: (await detailOf(page, "ประเภทประกาศ").allTextContents()).join("|").trim(),
 		date: (await detailOf(page, "วันที่ประกาศ").allTextContents()).join("|").trim(),
 		others: others.reduce((sum, count) => sum + count, 0),
-		paragraphs: (await main.locator(".rich-text p").allTextContents()).map((text) => text.trim()),
+		paragraphs: (await main.locator(".rich-text > p").allTextContents()).map((text) => text.trim()),
+		tables: await tablesOf(page),
 		original: await main
 			.getByRole("link", { name: ORIGINAL })
 			.getAttribute("href", { timeout: 5_000 })
@@ -198,7 +255,8 @@ const written = (notice: Notice, date: string): Shown => ({
 	type: "จัดซื้อจัดจ้าง",
 	date,
 	others: 0,
-	paragraphs: [...notice.lines, ORIGINAL],
+	paragraphs: [...notice.lines.filter((line) => typeof line === "string"), ORIGINAL],
+	tables: [],
 	original: notice.link,
 });
 
@@ -539,27 +597,31 @@ test("the import path refuses an Editor, an Author and a visitor, to import and 
 	});
 });
 
-test("the import path refuses a notice that is not whole, naming what is wrong, and makes nothing of the notices given with it", async () => {
-	const whole = madeUpNotice("มาพร้อมฉบับที่ไม่ครบ");
-	const broken = { ...madeUpNotice("ไม่ครบ"), lines: [] };
+test("the import path refuses a notice of a kind it does not take, naming the kinds it takes, and makes nothing of the notices given with it", async () => {
+	const whole = madeUpNotice("มาพร้อมชนิดที่ไม่รับ");
+	const other = { ...madeUpNotice("ชนิดที่ไม่รับ"), type: "W3" };
 
 	const answer = await cmsRequest(admin, `${IMPORTER}/import`, {
 		method: "POST",
-		body: { notices: [whole, broken] },
+		body: { notices: [whole, other] },
 	});
 	const refusal = `${nativeRefusalOf(answer)}: ${
 		(answer.body as { error?: { message?: string } } | null)?.error?.message ?? ""
 	}`;
-	const made = [await entryAt(slugOf(whole)), await entryAt(slugOf(broken))];
-	// Nothing was kept: the importer holds neither notice to forget.
-	const held = await forgetNotices(admin, [whole, broken]);
+	const made = [
+		await entryAt(slugOf(whole)),
+		await entryAt(`egp-${other.projectId}-result`),
+		await entryAt(`egp-${other.projectId}-invitation`),
+	];
+	// Nothing was kept: the importer does not hold the whole notice to forget.
+	const held = await forgetNotices(admin, [whole]);
 	const alone = await importNotices(admin, [whole]);
 
-	expect({ refusal, made, held, alone }).toEqual({
-		refusal: "400 BAD_REQUEST: notice 2: lines is the notice's text, one line or more, none empty",
-		made: [undefined, undefined],
+	expect({ made, held, alone, refusal }).toEqual({
+		made: [undefined, undefined, undefined],
 		held: { forgotten: 0 },
 		alone: { notices: 1, created: 1, rewritten: 0 },
+		refusal: "400 BAD_REQUEST: notice 2: type is one of P0, B0, 15, D0, D2, D1, W0, W2, W1",
 	});
 });
 
@@ -577,5 +639,218 @@ test("a notice the importer forgets is not held any more: forgetting it again fi
 		forgotten: { forgotten: 1 },
 		again: { forgotten: 0 },
 		entry: "published",
+	});
+});
+
+/** A made-up notice of the project and name of `notice`, of another kind and sequence number. */
+function noticeBeside(notice: Notice, type: string, seqNo: number, label: string): Notice {
+	return {
+		...notice,
+		type,
+		seqNo,
+		link: `${notice.link}&type=${type}&made-up=${seqNo}`,
+		feedDate: "2033-04-01",
+		lines: [`ประกาศสำนักงานตัวอย่าง ${thaiWord()}`, `${label} ${thaiWord()}`],
+		webDate: "2033-04-02",
+	};
+}
+
+test("a cancellation given after its winner notice changes the title at the same address, in the same entry, and the winner notice given again alone leaves the cancellation showing", async ({
+	page,
+}) => {
+	const winner = madeUpNotice("ถูกยกเลิก");
+	const cancellation = noticeBeside(winner, "W1", 2, "ยกเลิกประกาศผู้ชนะการเสนอราคา");
+	const slug = slugOf(winner);
+
+	const first = await importNotices(admin, [winner]);
+	const made = await entryAt(slug);
+	const shownFirst = await shownAt(page, slug);
+	const second = await importNotices(admin, [cancellation]);
+	const after = await entryAt(slug);
+	const shownSecond = await shownAt(page, slug);
+	const again = await importNotices(admin, [winner]);
+	const shownAgain = await shownAt(page, slug);
+
+	expect({
+		first,
+		shownFirst,
+		sameAddress: slugOf(cancellation) === slug,
+		second,
+		sameEntry: made !== undefined && after?.id === made.id,
+		shownSecond,
+		again,
+		shownAgain,
+	}).toEqual({
+		first: { notices: 1, created: 1, rewritten: 0 },
+		shownFirst: written(winner, "11 มี.ค. 2576"),
+		sameAddress: true,
+		second: { notices: 1, created: 0, rewritten: 1 },
+		sameEntry: true,
+		shownSecond: written(cancellation, "2 เม.ย. 2576"),
+		again: { notices: 1, created: 0, rewritten: 1 },
+		shownAgain: written(cancellation, "2 เม.ย. 2576"),
+	});
+});
+
+test("an invitation notice and a winner notice of one project given in one list are two Announcements, at -invitation and -result, and a list with two notices of one stage rewrites its Announcement once", async ({
+	page,
+}) => {
+	const winner = madeUpNotice("สองขั้น");
+	const invitation = noticeBeside(winner, "D0", 1, "ประกาศเชิญชวน");
+	const cancellation = noticeBeside(winner, "W1", 2, "ยกเลิกประกาศผู้ชนะการเสนอราคา");
+
+	const both = await importNotices(admin, [invitation, winner]);
+	const atInvitation = await entryAt(`egp-${winner.projectId}-invitation`);
+	const atResult = await entryAt(`egp-${winner.projectId}-result`);
+	const shownInvitation = await shownAt(page, `egp-${winner.projectId}-invitation`);
+	const shownResult = await shownAt(page, `egp-${winner.projectId}-result`);
+	const oneStage = await importNotices(admin, [cancellation, winner]);
+	const shownAfter = await shownAt(page, `egp-${winner.projectId}-result`);
+
+	expect({
+		both,
+		twoEntries:
+			atInvitation !== undefined && atResult !== undefined && atInvitation.id !== atResult.id,
+		shownInvitation,
+		shownResult,
+		oneStage,
+		shownAfter,
+	}).toEqual({
+		both: { notices: 2, created: 2, rewritten: 0 },
+		twoEntries: true,
+		shownInvitation: written(invitation, "2 เม.ย. 2576"),
+		shownResult: written(winner, "11 มี.ค. 2576"),
+		oneStage: { notices: 2, created: 0, rewritten: 1 },
+		shownAfter: written(cancellation, "2 เม.ย. 2576"),
+	});
+});
+
+test("a plan given as three items is one Announcement at /announcements/egp-plan-<plan number>, titled with the item of the lowest code and how many more it lists, with its rows in a table between its paragraphs, and each item is a notice the importer forgets", async ({
+	page,
+}) => {
+	const number = String(Math.floor(Math.random() * 1e9)).padStart(9, "0");
+	const word = thaiWord();
+	const header = ["ลำดับที่", "รหัสแผนจัดซื้อจัดจ้าง", "ชื่อโครงการ", "งบประมาณโครงการ (บาท)"];
+	const rows = [
+		["๑", `P๙๙${word}๑`, `จัดซื้อเครื่องพิมพ์ตัวอย่าง ${word}`, "๙๕,๐๐๐.๐๐"],
+		["๒", `P๙๙${word}๒`, `จัดซื้อโต๊ะตัวอย่าง ${word}`, "๑๘,๐๐๐.๐๐"],
+		["๓", `P๙๙${word}๓`, `จัดซื้อเก้าอี้ตัวอย่าง ${word}`, "๕,๕๐๐.๐๐"],
+	];
+	const item = (code: number, name: string): Notice => ({
+		type: "P0",
+		projectId: `M99${number}`,
+		seqNo: 0,
+		item: `P99${number}${code}`,
+		title: `${SYNTHETIC_FIXTURE_MARK} ${name} ${word}`,
+		link: `https://process.gprocurement.go.th/made-up/plan?projectId=M99${number}`,
+		feedDate: "2033-08-01",
+		lines: [
+			`ประกาศสำนักงานตัวอย่าง ${word}`,
+			"เรื่อง เผยแพร่แผนการจัดซื้อจัดจ้าง ประจำปีงบประมาณ พ.ศ. ๒๕๗๖",
+			header,
+			...rows,
+			"ประกาศ ณ วันที่ ๑ สิงหาคม พ.ศ. ๒๕๗๖",
+		],
+		webDate: "2033-08-02",
+	});
+	const first = item(1, "จัดซื้อเครื่องพิมพ์ตัวอย่าง");
+	const second = item(2, "จัดซื้อโต๊ะตัวอย่าง");
+	const third = item(3, "จัดซื้อเก้าอี้ตัวอย่าง");
+	const slug = `egp-plan-m99${number}`;
+
+	// The item of the lowest code goes in between the two others.
+	const imported = await importNotices(admin, [third, first, second]);
+	const shown = await shownAt(page, slug);
+	const again = await importNotices(admin, [second]);
+	const forgotten = await forgetNotices(admin, [third, first, second]);
+
+	expect({
+		sameAddress: [first, second, third].map(slugOf),
+		imported,
+		shown,
+		again,
+		forgotten,
+	}).toEqual({
+		sameAddress: [slug, slug, slug],
+		imported: { notices: 3, created: 1, rewritten: 0 },
+		shown: {
+			...written(first, "2 ส.ค. 2576"),
+			title: `${titleOf(first)} และอีก 2 รายการ`,
+			tables: [[header, ...rows]],
+		},
+		again: { notices: 1, created: 0, rewritten: 1 },
+		forgotten: { forgotten: 3 },
+	});
+});
+
+test("a notice without text shows one line that says e-GP serves no text for it, then the link, under the feed's date, and a notice whose text is held keeps it when it is given again without text", async ({
+	page,
+}) => {
+	const gone = madeUpNotice("ไม่มีข้อความ", { lines: [], webDate: null });
+	const held = madeUpNotice("ข้อความยังอยู่");
+	const heldGone: Notice = { ...held, lines: [], webDate: null, feedDate: "2033-06-06" };
+
+	const importedGone = await importNotices(admin, [gone]);
+	const shownGone = await shownAt(page, slugOf(gone));
+	const first = await importNotices(admin, [held]);
+	const again = await importNotices(admin, [heldGone]);
+	const shownHeld = await shownAt(page, slugOf(held));
+
+	expect({ first, again, shownHeld, importedGone, shownGone }).toEqual({
+		first: { notices: 1, created: 1, rewritten: 0 },
+		again: { notices: 1, created: 0, rewritten: 1 },
+		shownHeld: written(held, "11 มี.ค. 2576"),
+		importedGone: { notices: 1, created: 1, rewritten: 0 },
+		shownGone: { ...written(gone, "4 มี.ค. 2576"), paragraphs: [NO_TEXT, ORIGINAL] },
+	});
+});
+
+test("an e-GP Announcement staff unpublished is published again by the next import of its notice, as the same entry, and one staff deleted for good is made again at its address", async ({
+	page,
+}) => {
+	const unpublished = madeUpNotice("ยกเลิกเผยแพร่");
+	const deleted = madeUpNotice("ลบถาวร");
+
+	const first = await importNotices(admin, [unpublished, deleted]);
+	const madeUnpublished = await entryAt(slugOf(unpublished));
+	const madeDeleted = await entryAt(slugOf(deleted));
+	const taken = {
+		unpublished:
+			madeUnpublished !== undefined &&
+			(await unpublishEntry(admin, "announcements", madeUnpublished.id)).ok,
+		trashed:
+			madeDeleted !== undefined && (await trashEntry(admin, "announcements", madeDeleted.id)).ok,
+		deleted:
+			madeDeleted !== undefined &&
+			(await permanentlyDeleteEntry(admin, "announcements", madeDeleted.id)).ok,
+	};
+	const away = [
+		(await entryAt(slugOf(unpublished)))?.status,
+		(await entryAt(slugOf(deleted)))?.status,
+	];
+	const again = await importNotices(admin, [unpublished, deleted]);
+	const backUnpublished = await entryAt(slugOf(unpublished));
+	const backDeleted = await entryAt(slugOf(deleted));
+	const shownUnpublished = await shownAt(page, slugOf(unpublished));
+	const shownDeleted = await shownAt(page, slugOf(deleted));
+
+	expect({
+		first,
+		taken,
+		away,
+		again,
+		sameEntry: madeUnpublished !== undefined && backUnpublished?.id === madeUnpublished.id,
+		newEntry: backDeleted !== undefined && backDeleted.id !== madeDeleted?.id,
+		shownUnpublished,
+		shownDeleted,
+	}).toEqual({
+		first: { notices: 2, created: 2, rewritten: 0 },
+		taken: { unpublished: true, trashed: true, deleted: true },
+		away: ["draft", undefined],
+		again: { notices: 2, created: 1, rewritten: 1 },
+		sameEntry: true,
+		newEntry: true,
+		shownUnpublished: written(unpublished, "11 มี.ค. 2576"),
+		shownDeleted: written(deleted, "11 มี.ค. 2576"),
 	});
 });
