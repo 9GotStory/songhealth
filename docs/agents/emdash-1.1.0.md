@@ -738,8 +738,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `{ items: [{ id, data }], cursor?, hasMore }`,
   50 documents a page unless `limit` says otherwise and 100 at most, and only by
   fields its declaration lists in `indexes`: a field that is not there is refused
-  (`src/database/repositories/plugin-storage.ts` `query`, `validateWhereClause`;
-  `src/plugins/types.ts` `QueryOptions`). EmDash makes the declared indexes at startup and logs
+  (`src/database/repositories/plugin-storage.ts` `query`, which calls `validateWhereClause` of
+  `src/plugins/storage-query.ts`; `src/plugins/types.ts` `QueryOptions`). EmDash makes the declared indexes at startup and logs
   one it cannot make, without stopping (`src/plugins/storage-indexes.ts`
   `syncDeclaredStorageIndexes`, called from `src/emdash-runtime.ts`). The e-GP importer keeps
   each notice with its address and asks for the notices of one address by it

@@ -36,9 +36,9 @@
 //   before it is rewritten (`content.restore`, with the `content:restore` capability), and an
 //   entry that still comes out at another address is trashed and the import refused.
 // - A storage collection answers `query` only by a field its `indexes` declare, 100 documents a
-//   page at most (src/database/repositories/plugin-storage.ts `query`, `validateWhereClause`).
-//   Each notice is therefore kept with its address, and the notices of one address are asked for
-//   by it.
+//   page at most (src/database/repositories/plugin-storage.ts `query`, which calls
+//   `validateWhereClause` of src/plugins/storage-query.ts). Each notice is therefore kept with
+//   its address, and the notices of one address are asked for by it.
 //
 // astro.config.mjs registers this file as a native-format plugin entrypoint, which EmDash imports
 // and calls as `createPlugin()` (src/astro/integration/virtual-modules.ts generatePluginsModule).
