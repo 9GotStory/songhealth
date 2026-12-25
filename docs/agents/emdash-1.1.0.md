@@ -847,7 +847,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   - A hook that throws is logged and not run again (`src/emdash-runtime.ts`
     `runAfterSaveHooks`, `runDeferredContentHook`). The e-GP importer's record of an entry says
     Hidden from before the entry is taken off until after it is published again, so the next
-    save, publication or import asks a step that failed again
+    save or import asks a step that failed again, and the next publication a take-off
     (`./src/plugins/egp-importer.ts` `writeAnnouncement`, `followHiddenTick`).
 - `content.getVersioned` answers an entry's draft over its live columns, on a published entry
   too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`

@@ -285,9 +285,10 @@ async function writeAnnouncement(
  * runDeferredContentHook).
  *
  * A step that fails is logged by EmDash and not tried again by it (src/emdash-runtime.ts
- * runAfterSaveHooks, runDeferredContentHook). The next save or publication of the entry, and
- * the next import of its notice, ask the same step again: a take-off is read from the tick, and
- * a put-back from the record, which says Hidden until the entry is published again.
+ * runAfterSaveHooks, runDeferredContentHook). The entry's next save and the next import of its
+ * notice ask the same step again, and its next publication asks a take-off again: a take-off is
+ * read from the tick, and a put-back from the record, which says Hidden until the entry is
+ * published again.
  */
 async function followHiddenTick(
 	event: { content: Record<string, unknown>; collection: string },

@@ -224,10 +224,11 @@ the name (#683 comment 8061591774, answer 1): "มีผลเฉพาะปร
   One that someone publishes or schedules while it is Hidden is taken off again as soon as it is
   published (answer 2). One moved to the Trash is restored by the next run that reads its notice
   (#681 comment 8052723849), still unpublished.
-- **Off.** An entry the tick took off is published again at once, with its latest notice's
-  content; where the importer holds no notice for it any more, as it stands. An e-GP Announcement
-  staff unpublished without the tick is not published by a save: it is back at the next run that
-  reads its notice, as any is.
+- **Off.** An entry that was Hidden and is off the site is published again at once, with its
+  latest notice's content, whether the tick took it off or staff had unpublished it before they
+  turned the tick on (#683 comment 8064374479, decision 2); where the importer holds no notice
+  for it any more, as it stands. An e-GP Announcement staff unpublished and never made Hidden is
+  not published by a save: it is back at the next run that reads its notice, as any is.
 - **The importer never writes the tick, with one exception** (answer 3): when a Hidden entry was
   deleted for good, the entry the next run makes at its address is made Hidden, so the staff
   member's decision lasts. The importer keeps, beside the id of the entry it wrote for an
