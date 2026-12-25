@@ -42,17 +42,19 @@
 //
 // astro.config.mjs registers this file as a native-format plugin entrypoint, which EmDash imports
 // and calls as `createPlugin()` (src/astro/integration/virtual-modules.ts generatePluginsModule).
-import { definePlugin, PluginRouteError, type PluginContext } from "emdash";
+import { definePlugin, PluginRouteError, type PluginContext, type StorageCollection } from "emdash";
 import {
 	EGP_IMPORTER_PLUGIN,
 	PROCUREMENT_TYPE,
 	addressOf,
+	countNotices,
 	egpAnnouncement,
 	noticeId,
 	noticeToKeep,
 	readNotice,
 	readNoticeIdentity,
 	type EgpNotice,
+	type NoticeIdentity,
 	type Read,
 } from "../lib/egp-announcements";
 
@@ -68,6 +70,12 @@ function has<T extends object, K extends keyof T>(
 ): value is Has<T, K> {
 	return value !== undefined && keys.every((key) => value[key] !== undefined);
 }
+
+/**
+ * A notice as the importer keeps it, with its address beside it. The import path alone writes
+ * one, after it read the notice whole.
+ */
+type KeptNotice = EgpNotice & { address: string };
 
 /** The storage, content and taxonomy access the importer's capabilities give it. */
 function accessOf({ storage, content, taxonomies }: PluginContext) {
@@ -89,7 +97,12 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 	) {
 		throw new Error("the importer lacks a capability it declares");
 	}
-	return { notices, entries, content, taxonomies };
+	return {
+		notices: notices as StorageCollection<KeptNotice>,
+		entries,
+		content,
+		taxonomies,
+	};
 }
 
 type Access = ReturnType<typeof accessOf>;
@@ -135,22 +148,13 @@ async function recordedEntryId(access: Access, slug: string): Promise<string | u
 	return typeof record?.entryId === "string" ? record.entryId : undefined;
 }
 
-/** The notice kept under `id`, or nothing. */
-async function keptNotice(access: Access, id: string): Promise<EgpNotice | undefined> {
-	const read = readNotice(await access.notices.get(id));
-	return "value" in read ? read.value : undefined;
-}
-
-/** Every notice the importer holds for an address. */
+/** Every notice the importer holds for an address, a page of its storage at a time. */
 async function noticesOf(access: Access, address: string): Promise<EgpNotice[]> {
 	const held: EgpNotice[] = [];
 	let cursor: string | undefined;
 	do {
 		const page = await access.notices.query({ where: { address }, limit: 100, cursor });
-		for (const { data } of page.items) {
-			const read = readNotice(data);
-			if ("value" in read) held.push(read.value);
-		}
+		held.push(...page.items.map(({ data }) => data));
 		cursor = page.hasMore ? page.cursor : undefined;
 	} while (cursor !== undefined);
 	return held;
@@ -218,10 +222,10 @@ export function createPlugin() {
 			// to, once, from every notice held for it. Every notice is read before any is kept, so a
 			// list with one that is not whole, or of a kind the importer does not take, changes
 			// nothing. A notice whose text is held stays as it is when it comes again without text
-			// (src/lib/egp-announcements.ts noticeToKeep). The answer counts the notices given and
-			// the entries made and rewritten. A failure part-way leaves the notices kept and the
-			// addresses before it written: the same list given again finishes it, since every step
-			// can be repeated.
+			// (src/lib/egp-announcements.ts noticeToKeep). The answer counts the notices given, the
+			// listings of one plan's as one, and the entries made and rewritten. A failure part-way
+			// leaves the notices kept and the addresses before it written: the same list given again
+			// finishes it, since every step can be repeated.
 			import: {
 				methods: ["POST"],
 				permission: "plugins:manage",
@@ -230,12 +234,13 @@ export function createPlugin() {
 					const notices = readList(ctx.input, readNotice);
 					for (const notice of notices) {
 						const id = noticeId(notice);
+						const held = (await access.notices.get(id)) ?? undefined;
 						await access.notices.put(id, {
-							...noticeToKeep(await keptNotice(access, id), notice),
+							...noticeToKeep(held, notice),
 							address: addressOf(notice),
 						});
 					}
-					const counts = { notices: notices.length, created: 0, rewritten: 0 };
+					const counts = { notices: countNotices(notices), created: 0, rewritten: 0 };
 					for (const address of new Set(notices.map(addressOf))) {
 						counts[await writeAnnouncement(access, address)] += 1;
 					}
@@ -243,7 +248,8 @@ export function createPlugin() {
 				},
 			},
 			// Forget notices the importer was given, by the parts that name each, the item's code of
-			// a plan's among them. Their Announcements stay as they are, and so does the record of
+			// a plan's listing among them, and say how many, the listings of one plan's as one. Their
+			// Announcements stay as they are, and so does the record of
 			// an address while its entry is there, in the trash too: it is what keeps a later import
 			// on an entry staff moved. The record of an entry that is gone goes with the notice.
 			forget: {
@@ -252,9 +258,9 @@ export function createPlugin() {
 				handler: async (ctx) => {
 					const access = accessOf(ctx);
 					const identities = readList(ctx.input, readNoticeIdentity);
-					let forgotten = 0;
-					for (const id of new Set(identities.map(noticeId))) {
-						if (await access.notices.delete(id)) forgotten += 1;
+					const forgotten: NoticeIdentity[] = [];
+					for (const identity of identities) {
+						if (await access.notices.delete(noticeId(identity))) forgotten.push(identity);
 					}
 					for (const slug of new Set(identities.map(addressOf))) {
 						const id = await recordedEntryId(access, slug);
@@ -264,7 +270,7 @@ export function createPlugin() {
 							(await access.content.getTrashedVersioned(ANNOUNCEMENTS, id));
 						if (!there) await access.entries.delete(slug);
 					}
-					return { forgotten };
+					return { forgotten: countNotices(forgotten) };
 				},
 			},
 		},

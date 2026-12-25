@@ -21,9 +21,9 @@
 //   winner notice given again alone leaves the cancellation showing;
 // - an invitation notice and a winner notice of one project are two Announcements, and a list
 //   with two notices of one stage writes its Announcement once;
-// - a plan the feed lists as three items is one Announcement at /announcements/egp-plan-<plan
-//   number>, titled with its first item and how many more it lists (#682 comment 8056939010),
-//   with its rows in a table;
+// - a plan the feed lists as three items is one notice and one Announcement at
+//   /announcements/egp-plan-<plan number>, titled with its first item and how many more it lists
+//   (#682 comment 8056939010), with its rows in a table, and one of 101 items counts them all;
 // - a notice without text shows one line that says so and the link, and a notice whose text is
 //   held keeps it when it is given again without text;
 // - a notice without the day it went up takes the feed's date, and a name's trailing
@@ -674,7 +674,6 @@ test("a cancellation given after its winner notice changes the title at the same
 	expect({
 		first,
 		shownFirst,
-		sameAddress: slugOf(cancellation) === slug,
 		second,
 		sameEntry: made !== undefined && after?.id === made.id,
 		shownSecond,
@@ -683,7 +682,6 @@ test("a cancellation given after its winner notice changes the title at the same
 	}).toEqual({
 		first: { notices: 1, created: 1, rewritten: 0 },
 		shownFirst: written(winner, "11 มี.ค. 2576"),
-		sameAddress: true,
 		second: { notices: 1, created: 0, rewritten: 1 },
 		sameEntry: true,
 		shownSecond: written(cancellation, "2 เม.ย. 2576"),
@@ -725,10 +723,30 @@ test("an invitation notice and a winner notice of one project given in one list 
 	});
 });
 
-test("a plan given as three items is one Announcement at /announcements/egp-plan-<plan number>, titled with the item of the lowest code and how many more it lists, with its rows in a table between its paragraphs, and each item is a notice the importer forgets", async ({
+/**
+ * A made-up listing of the plan `number`: its item `code`, that item's name and the plan's text.
+ */
+function planListing(number: string, code: string, name: string, lines: Notice["lines"]): Notice {
+	return {
+		type: "P0",
+		projectId: `M99${number}`,
+		seqNo: 0,
+		item: `P99${number}${code}`,
+		title: `${SYNTHETIC_FIXTURE_MARK} ${name}`,
+		link: `https://process.gprocurement.go.th/made-up/plan?projectId=M99${number}`,
+		feedDate: "2033-08-01",
+		lines,
+		webDate: "2033-08-02",
+	};
+}
+
+/** A made-up plan's number without its opening M99. */
+const planNumber = () => String(Math.floor(Math.random() * 1e9)).padStart(9, "0");
+
+test("a plan given as three items is one notice and one Announcement at /announcements/egp-plan-<plan number>, titled with the item of the lowest code and how many more it lists, with its rows in a table, and the importer forgets it by its items", async ({
 	page,
 }) => {
-	const number = String(Math.floor(Math.random() * 1e9)).padStart(9, "0");
+	const number = planNumber();
 	const word = thaiWord();
 	const header = ["ลำดับที่", "รหัสแผนจัดซื้อจัดจ้าง", "ชื่อโครงการ", "งบประมาณโครงการ (บาท)"];
 	const rows = [
@@ -736,26 +754,16 @@ test("a plan given as three items is one Announcement at /announcements/egp-plan
 		["๒", `P๙๙${word}๒`, `จัดซื้อโต๊ะตัวอย่าง ${word}`, "๑๘,๐๐๐.๐๐"],
 		["๓", `P๙๙${word}๓`, `จัดซื้อเก้าอี้ตัวอย่าง ${word}`, "๕,๕๐๐.๐๐"],
 	];
-	const item = (code: number, name: string): Notice => ({
-		type: "P0",
-		projectId: `M99${number}`,
-		seqNo: 0,
-		item: `P99${number}${code}`,
-		title: `${SYNTHETIC_FIXTURE_MARK} ${name} ${word}`,
-		link: `https://process.gprocurement.go.th/made-up/plan?projectId=M99${number}`,
-		feedDate: "2033-08-01",
-		lines: [
-			`ประกาศสำนักงานตัวอย่าง ${word}`,
-			"เรื่อง เผยแพร่แผนการจัดซื้อจัดจ้าง ประจำปีงบประมาณ พ.ศ. ๒๕๗๖",
-			header,
-			...rows,
-			"ประกาศ ณ วันที่ ๑ สิงหาคม พ.ศ. ๒๕๗๖",
-		],
-		webDate: "2033-08-02",
-	});
-	const first = item(1, "จัดซื้อเครื่องพิมพ์ตัวอย่าง");
-	const second = item(2, "จัดซื้อโต๊ะตัวอย่าง");
-	const third = item(3, "จัดซื้อเก้าอี้ตัวอย่าง");
+	const lines = [
+		`ประกาศสำนักงานตัวอย่าง ${word}`,
+		"เรื่อง เผยแพร่แผนการจัดซื้อจัดจ้าง ประจำปีงบประมาณ พ.ศ. ๒๕๗๖",
+		header,
+		...rows,
+		"ประกาศ ณ วันที่ ๑ สิงหาคม พ.ศ. ๒๕๗๖",
+	];
+	const first = planListing(number, "1", `จัดซื้อเครื่องพิมพ์ตัวอย่าง ${word}`, lines);
+	const second = planListing(number, "2", `จัดซื้อโต๊ะตัวอย่าง ${word}`, lines);
+	const third = planListing(number, "3", `จัดซื้อเก้าอี้ตัวอย่าง ${word}`, lines);
 	const slug = `egp-plan-m99${number}`;
 
 	// The item of the lowest code goes in between the two others.
@@ -764,22 +772,40 @@ test("a plan given as three items is one Announcement at /announcements/egp-plan
 	const again = await importNotices(admin, [second]);
 	const forgotten = await forgetNotices(admin, [third, first, second]);
 
-	expect({
-		sameAddress: [first, second, third].map(slugOf),
-		imported,
-		shown,
-		again,
-		forgotten,
-	}).toEqual({
-		sameAddress: [slug, slug, slug],
-		imported: { notices: 3, created: 1, rewritten: 0 },
+	expect({ imported, shown, again, forgotten }).toEqual({
+		imported: { notices: 1, created: 1, rewritten: 0 },
 		shown: {
 			...written(first, "2 ส.ค. 2576"),
 			title: `${titleOf(first)} และอีก 2 รายการ`,
 			tables: [[header, ...rows]],
 		},
 		again: { notices: 1, created: 0, rewritten: 1 },
-		forgotten: { forgotten: 3 },
+		forgotten: { forgotten: 1 },
+	});
+});
+
+test("a plan given as 101 items is one Announcement whose title counts every one of them", async ({
+	page,
+}) => {
+	const number = planNumber();
+	const word = thaiWord();
+	const listings = Array.from({ length: 101 }, (_, index) =>
+		planListing(
+			number,
+			String(index + 1).padStart(3, "0"),
+			`จัดซื้อวัสดุตัวอย่าง ${word} รายการที่ ${index + 1}`,
+			[`ประกาศสำนักงานตัวอย่าง ${word}`],
+		),
+	);
+	const [first] = listings;
+	if (first === undefined) throw new Error("the plan has no item");
+
+	const imported = await importNotices(admin, listings);
+	const shown = await shownAt(page, `egp-plan-m99${number}`);
+
+	expect({ imported, shown }).toEqual({
+		imported: { notices: 1, created: 1, rewritten: 0 },
+		shown: { ...written(first, "2 ส.ค. 2576"), title: `${titleOf(first)} และอีก 100 รายการ` },
 	});
 });
 

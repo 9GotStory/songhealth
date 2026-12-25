@@ -5,7 +5,8 @@
 // has no runtime import, so astro.config.mjs and node:test load it directly.
 //
 // A project has two Announcements, one for each stage that has a notice: its invitation and its
-// result. A procurement plan has one, whatever number of items the feed lists it as.
+// result. A procurement plan has one. A plan's notice comes to the import path once for each item
+// e-GP's feed lists it as, and those listings are one notice.
 
 /** The importer plugin's identity, which its stored notices are kept under. */
 export const EGP_IMPORTER_PLUGIN = { id: "songhealth-egp-importer", version: "1.0.0" } as const;
@@ -31,13 +32,13 @@ const KINDS = [
 	{ type: "W1", stage: "result", words: "ยกเลิกประกาศผู้ชนะการเสนอราคา" },
 ] as const;
 
-type NoticeType = (typeof KINDS)[number]["type"];
+type Kind = (typeof KINDS)[number];
+type NoticeType = Kind["type"];
 
-/** The place of a notice's kind among a procurement's steps. */
-const stepOf = (type: NoticeType): number => KINDS.findIndex((kind) => kind.type === type);
-
-/** A notice's kind: its stage and the words that open the title. */
-const kindOf = (type: NoticeType) => KINDS[stepOf(type)] ?? KINDS[0];
+/** Each kind by its type, with its place among a procurement's steps. */
+const KIND_OF = Object.fromEntries(
+	KINDS.map((kind, step) => [kind.type, { ...kind, step }]),
+) as Record<NoticeType, Kind & { step: number }>;
 
 /** The method a project's name can end with, which the title leaves out. */
 const TRAILING_METHOD = /โดยวิธีเฉพาะเจาะจง$/;
@@ -52,10 +53,12 @@ const NO_TEXT = "ระบบ e-GP ไม่มีข้อความของ
 const EGP_DOMAIN = "gprocurement.go.th";
 
 /**
- * The most characters a project's or a plan's number may have, and a plan item's code. EmDash
- * cuts a slug at 80 characters (@emdash-cms/admin 1.1.0 dist/slugify.js `slugify`), so a number
- * of 70 or more would put its entry at another address than the one this module names. 30 keeps
- * every address well inside that.
+ * The most characters a project's or a plan's number may have. EmDash cuts a slug at 80
+ * characters (@emdash-cms/admin 1.1.0 dist/slugify.js `slugify`), and the longest address,
+ * egp-<project number>-invitation, has 15 beside the number, so a number of 66 or more would put
+ * its entry at another address than the one this module names. 30 keeps every address well
+ * inside that. The code of a plan's item, which is part of the id its listing is kept under,
+ * takes the same bound.
  */
 const MAX_NUMBER_LENGTH = 30;
 
@@ -87,8 +90,9 @@ export interface NoticeIdentity {
 	/** The notice's place among its project's notices. */
 	seqNo: number;
 	/**
-	 * Of a plan alone: the code of the item this notice lists. The feed lists a plan once for each
-	 * of its items, all with the plan's own page, so the code is what tells them apart.
+	 * Of a plan alone: the code of the item this listing of the notice names. The feed lists a
+	 * plan once for each of its items, all with the plan's own page, so the code is what tells
+	 * the listings of one notice apart.
 	 */
 	item?: string;
 }
@@ -152,9 +156,21 @@ interface EgpAnnouncement {
 	announcementAt: string;
 }
 
-/** The id a notice is stored under: a plan's item has its code at the end. */
-export function noticeId({ type, projectId, seqNo, item }: NoticeIdentity): string {
-	return [type, projectId, seqNo, ...(item === undefined ? [] : [item])].join("-");
+/** What tells one notice from another: its type, its number and its sequence number. */
+const noticeKey = ({ type, projectId, seqNo }: NoticeIdentity): string =>
+	`${type}-${projectId}-${seqNo}`;
+
+/**
+ * The id a notice is kept under: of a plan's, one for each listing, with the item's code at the
+ * end.
+ */
+export function noticeId(notice: NoticeIdentity): string {
+	return notice.item === undefined ? noticeKey(notice) : `${noticeKey(notice)}-${notice.item}`;
+}
+
+/** How many notices a list holds: the listings of one plan's notice count once, as any repeat. */
+export function countNotices(notices: NoticeIdentity[]): number {
+	return new Set(notices.map(noticeKey)).size;
 }
 
 /** The start of a YYYY-MM-DD day in Bangkok, which keeps no daylight saving time. */
@@ -219,14 +235,16 @@ function textBlocks(lines: EgpNotice["lines"]): Array<Paragraph | Table> {
  * comment 8056939010, answer 4).
  */
 export function addressOf({ type, projectId }: NoticeIdentity): string {
-	const { stage } = kindOf(type);
+	const { stage } = KIND_OF[type];
 	return stage === "plan" ? `egp-plan-${projectId.toLowerCase()}` : `egp-${projectId}-${stage}`;
 }
 
-/** The order of a plan's items: by their codes, the lowest first. */
+/**
+ * The order of a plan's items: by their codes, the lowest first, a shorter code before a longer
+ * one, as P9 is before P10.
+ */
 function byItemCode({ item: a = "" }: EgpNotice, { item: b = "" }: EgpNotice): number {
-	if (a === b) return 0;
-	return a < b ? -1 : 1;
+	return a.length - b.length || Number(a > b) - Number(a < b);
 }
 
 /** The day a notice is dated by: the day it went up on e-GP, else the feed's date. */
@@ -235,34 +253,38 @@ const dayOf = (notice: EgpNotice): string => notice.webDate ?? notice.feedDate;
 /**
  * Whether `notice` shows over `other`, a notice of the same address: by the higher sequence
  * number, then the later day, then the later kind (#680 "From notices to Announcements"; #682
- * comment 8056939010, answer 3).
+ * comment 8056939010, answer 3), then, of one plan's listings, the item of the lower code.
  */
 function isLater(notice: EgpNotice, other: EgpNotice): boolean {
 	const order =
 		notice.seqNo - other.seqNo ||
 		dayOf(notice).localeCompare(dayOf(other)) ||
-		stepOf(notice.type) - stepOf(other.type);
+		KIND_OF[notice.type].step - KIND_OF[other.type].step ||
+		byItemCode(other, notice);
 	return order > 0;
 }
 
 /**
  * The e-GP Announcement of the notices held for one address, one or more, in any order (#680
- * "From notices to Announcements"). It shows the latest of them. A plan's notices are its items:
- * the title names the one with the lowest code and how many more there are (#682 comment
- * 8056939010, answer 1), and of items that are equally late that one's text shows.
+ * "From notices to Announcements"). It shows the latest of them. A plan's notice is held as its
+ * listings, one for each item: the title names the item of the lowest code among the latest
+ * notice's and how many more that notice lists (#682 comment 8056939010, answer 1).
  */
 export function egpAnnouncement(notices: EgpNotice[]): EgpAnnouncement {
-	const [first, ...others] = notices.toSorted(byItemCode);
+	const [first, ...others] = notices;
 	if (first === undefined) throw new Error("an e-GP Announcement has a notice");
 	const latest = others.reduce((shown, notice) => (isLater(notice, shown) ? notice : shown), first);
-	const { stage, words } = kindOf(latest.type);
-	const named = stage === "plan" ? first : latest;
-	const more = stage === "plan" && others.length > 0 ? ` และอีก ${others.length} รายการ` : "";
+	const listings = notices.filter((notice) => noticeKey(notice) === noticeKey(latest));
+	const named = listings.reduce(
+		(lowest, notice) => (byItemCode(notice, lowest) < 0 ? notice : lowest),
+		latest,
+	);
+	const more = listings.length > 1 ? ` และอีก ${listings.length - 1} รายการ` : "";
 	return {
 		slug: addressOf(latest),
-		title: `${words} ${projectName(named.title)}${more}`,
+		title: `${KIND_OF[latest.type].words} ${projectName(named.title)}${more}`,
 		details: [
-			...(latest.lines.length > 0 ? textBlocks(latest.lines) : [paragraph("no-text", NO_TEXT)]),
+			...(hasText(latest) ? textBlocks(latest.lines) : [paragraph("no-text", NO_TEXT)]),
 			paragraph("original", ORIGINAL_LINK_TEXT, latest.link),
 		],
 		announcementAt: startOfBangkokDay(dayOf(latest)),
@@ -284,8 +306,8 @@ export function noticeToKeep(held: EgpNotice | undefined, given: EgpNotice): Egp
 const isText = (value: unknown): value is string =>
 	typeof value === "string" && value.trim() !== "";
 
-/** Whether `value` is a number of e-GP's of the `shape` given, `MAX_NUMBER_LENGTH` at most. */
-const isNumber = (value: unknown, shape: RegExp): value is string =>
+/** Whether `value` is a number or a code of e-GP's, of `shape` and `MAX_NUMBER_LENGTH` at most. */
+const isCode = (value: unknown, shape: RegExp): value is string =>
 	typeof value === "string" && shape.test(value) && value.length <= MAX_NUMBER_LENGTH;
 
 /** Whether `value` is a project's name: text with a letter or a digit beside the method. */
@@ -335,7 +357,7 @@ function identityRefusal(given: Record<string, unknown>): string | undefined {
 		return `type is one of ${KINDS.map(({ type }) => type).join(", ")}`;
 	}
 	const isPlan = kind.stage === "plan";
-	if (!isNumber(given.projectId, isPlan ? PLAN_NUMBER : PROJECT_NUMBER)) {
+	if (!isCode(given.projectId, isPlan ? PLAN_NUMBER : PROJECT_NUMBER)) {
 		return isPlan
 			? `projectId is the plan's number as text, digits after one capital letter or none, 1 to ${MAX_NUMBER_LENGTH} characters`
 			: `projectId is the project's number as text, 1 to ${MAX_NUMBER_LENGTH} digits`;
@@ -343,15 +365,16 @@ function identityRefusal(given: Record<string, unknown>): string | undefined {
 	if (typeof given.seqNo !== "number" || !Number.isInteger(given.seqNo) || given.seqNo < 0) {
 		return "seqNo is a whole number, 0 or more";
 	}
-	if (isPlan && !isNumber(given.item, ITEM_CODE)) {
+	if (isPlan && !isCode(given.item, ITEM_CODE)) {
 		return `item is the code of the plan's item as text, 1 to ${MAX_NUMBER_LENGTH} capital letters and digits`;
 	}
 	return undefined;
 }
 
 /**
- * The three parts that name a notice, from what the import path was given to forget, or what is
- * wrong with it: the name of the part, then what it must be.
+ * The parts that name a notice, the item's code of a plan's listing among them, from what the
+ * import path was given to forget, or what is wrong with it: the name of the part, then what it
+ * must be.
  */
 export function readNoticeIdentity(given: unknown): Read<NoticeIdentity> {
 	if (!isRecord(given)) return { refusal: NOT_AN_OBJECT };
@@ -359,7 +382,7 @@ export function readNoticeIdentity(given: unknown): Read<NoticeIdentity> {
 	if (refusal) return { refusal };
 	const { type, projectId, seqNo, item } = given as unknown as NoticeIdentity;
 	return {
-		value: { type, projectId, seqNo, ...(kindOf(type).stage === "plan" ? { item } : {}) },
+		value: { type, projectId, seqNo, ...(KIND_OF[type].stage === "plan" ? { item } : {}) },
 	};
 }
 

@@ -8,8 +8,9 @@
 //   day it went up on e-GP, else the feed's date; then the kind that comes last in a procurement's
 //   steps (answer 3).
 // - The title is the kind of that notice, then the project's name without a trailing
-//   "โดยวิธีเฉพาะเจาะจง". A plan's names its first item, the one with the lowest code, and how many
-//   more it lists (answer 1).
+//   "โดยวิธีเฉพาะเจาะจง". A plan's notice comes once for each item the feed lists it as: its title
+//   names its first item, the one with the lowest code, and how many more the notice lists
+//   (answer 1), and its listings count as one notice.
 // - The details are the notice's lines as paragraphs, in the notice's own words and numerals, its
 //   rows as a table, then a paragraph that links to the original on e-GP. A notice without text
 //   gives one line that says so (answer 2).
@@ -25,6 +26,7 @@ import { describe, it } from "node:test";
 
 import {
 	addressOf,
+	countNotices,
 	egpAnnouncement,
 	noticeId,
 	noticeToKeep,
@@ -529,6 +531,45 @@ describe("egpAnnouncement, of a plan", () => {
 		);
 	});
 
+	it("shows a plan's notice of a higher sequence number alone: its lowest item names the title, and the items of the earlier notice are not counted", () => {
+		const earlier = [first, second, third];
+		const later = [
+			planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง ฉบับแก้ไข", {
+				seqNo: 1,
+				lines: ["ข้อความของฉบับแก้ไข"],
+			}),
+			planItem("P99080000012", "จัดซื้อโต๊ะตัวอย่าง ฉบับแก้ไข", {
+				seqNo: 1,
+				lines: ["ข้อความของฉบับแก้ไข รายการที่สอง"],
+			}),
+		];
+
+		const announcement = announcementInAnyOrder([...earlier, ...later]);
+
+		assert.deepEqual(
+			{ title: announcement.title, shown: shown(announcement.details) },
+			{
+				title: "แผนการจัดซื้อจัดจ้าง จัดซื้อเครื่องพิมพ์ตัวอย่าง ฉบับแก้ไข และอีก 1 รายการ",
+				shown: ["ข้อความของฉบับแก้ไข", ORIGINAL],
+			},
+		);
+	});
+
+	it("takes a shorter item code for the lower one, as P9 is before P10", () => {
+		const announcement = announcementInAnyOrder([
+			planItem("P10", "รายการที่สิบ", { lines: ["ข้อความของรายการที่สิบ"] }),
+			planItem("P9", "รายการที่เก้า", { lines: ["ข้อความของรายการที่เก้า"] }),
+		]);
+
+		assert.deepEqual(
+			{ title: announcement.title, shown: shown(announcement.details) },
+			{
+				title: "แผนการจัดซื้อจัดจ้าง รายการที่เก้า และอีก 1 รายการ",
+				shown: ["ข้อความของรายการที่เก้า", ORIGINAL],
+			},
+		);
+	});
+
 	it("takes its text and date from the item of the lowest code where the items' days are the same", () => {
 		const announcement = announcementInAnyOrder([
 			planItem("P99080000012", "จัดซื้อโต๊ะตัวอย่าง", { lines: ["ข้อความของรายการที่สอง"] }),
@@ -600,7 +641,7 @@ describe("noticeId", () => {
 		);
 	});
 
-	it("names a plan's item by its code too, so each item of one plan is a notice of its own", () => {
+	it("ends the id of a plan's listing with its item's code, so each item of one plan is kept on its own", () => {
 		assert.equal(
 			noticeId(planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง")),
 			"P0-M99080000001-0-P99080000011",
@@ -609,6 +650,35 @@ describe("noticeId", () => {
 			noticeId(planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง")),
 			noticeId(planItem("P99080000012", "จัดซื้อโต๊ะตัวอย่าง")),
 		);
+	});
+});
+
+describe("countNotices", () => {
+	it("counts a plan's listings, one for each item, as one notice", () => {
+		assert.equal(
+			countNotices([
+				planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง"),
+				planItem("P99080000012", "จัดซื้อโต๊ะตัวอย่าง"),
+				planItem("P99080000021", "จัดซื้อเก้าอี้ตัวอย่าง"),
+			]),
+			1,
+		);
+	});
+
+	it("counts notices that differ in their type, their number or their sequence number each, and a repeat once", () => {
+		const plan = planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง");
+		assert.equal(countNotices([noticeOf("W0", 1), noticeOf("W1", 1)]), 2);
+		assert.equal(countNotices([noticeOf("W0", 1), noticeOf("W0", 2)]), 2);
+		assert.equal(
+			countNotices([noticeOf("W0", 1), noticeOf("W0", 1, { projectId: "99020000002" })]),
+			2,
+		);
+		assert.equal(
+			countNotices([plan, { ...plan, seqNo: 1 }, { ...plan, projectId: "M99080000002" }]),
+			3,
+		);
+		assert.equal(countNotices([noticeOf("W0", 1), noticeOf("W0", 1)]), 1);
+		assert.equal(countNotices([]), 0);
 	});
 });
 
