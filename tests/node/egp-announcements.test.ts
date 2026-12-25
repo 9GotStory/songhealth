@@ -18,6 +18,9 @@
 // - A notice whose text is held stays as it is when it is given again without text.
 // - A notice the import path is given is read first, and one that is not whole, or of a kind the
 //   importer does not take, is refused with what is wrong.
+// - After a save or a publication of an e-GP Announcement (#683; spec #680 "Hidden"): one whose
+//   Hidden tick is on leaves the site when it is published, one that was Hidden and is off the
+//   site is put back once the tick is off, and any other is left as staff have it.
 //
 // Every notice here is made up (#680 comment 8050119826, row 23).
 
@@ -28,6 +31,7 @@ import {
 	addressOf,
 	countNotices,
 	egpAnnouncement,
+	hiddenStep,
 	noticeId,
 	noticeToKeep,
 	readNotice,
@@ -627,6 +631,34 @@ describe("noticeToKeep", () => {
 		assert.deepEqual(noticeToKeep(undefined, without), without);
 		assert.deepEqual(noticeToKeep(without, again), again);
 		assert.deepEqual(noticeToKeep(without, held), held);
+	});
+});
+
+describe("hiddenStep", () => {
+	const ticked = { ticked: true };
+	const unticked = { ticked: false };
+
+	it("takes a published entry whose tick is on off the site, whether the tick took it off before or not", () => {
+		assert.equal(hiddenStep({ ...ticked, published: true }, false), "take off");
+		assert.equal(hiddenStep({ ...ticked, published: true }, true), "take off");
+	});
+
+	it("leaves an entry whose tick is on and that is not published as it is", () => {
+		assert.equal(hiddenStep({ ...ticked, published: false }, false), "leave");
+		assert.equal(hiddenStep({ ...ticked, published: false }, true), "leave");
+	});
+
+	it("puts back an entry that was Hidden and is off the site once the tick is off", () => {
+		assert.equal(hiddenStep({ ...unticked, published: false }, true), "put back");
+	});
+
+	it("leaves an entry that is on the site with its tick off as it is, one that was Hidden too", () => {
+		assert.equal(hiddenStep({ ...unticked, published: true }, true), "leave");
+		assert.equal(hiddenStep({ ...unticked, published: true }, false), "leave");
+	});
+
+	it("leaves an entry staff unpublished that was never Hidden off the site", () => {
+		assert.equal(hiddenStep({ ...unticked, published: false }, false), "leave");
 	});
 });
 

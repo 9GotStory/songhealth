@@ -253,8 +253,9 @@ availability/removal guarantees remain D-REF; ITA builds no historical guarantee
 Domain metadata เช่น announcement expiry, health-service operational status และ document successor/expiry ไม่กลายเป็น universal CMS workflow states. ปีงบประมาณของ MOIT เป็น field ไม่ใช่ workflow state (§15).
 
 One publisher is not a person: the e-GP importer (§22) creates, rewrites, publishes and
-restores e-GP Announcements through the native content operations a plugin is given, with no
-lifecycle state of its own (`07` §3, `docs/adr/0013`).
+restores e-GP Announcements, and unpublishes one that staff made Hidden, through the native
+content operations a plugin is given, with no lifecycle state of its own (`07` §3, `02` §6,
+`docs/adr/0013`).
 
 ---
 
@@ -505,9 +506,10 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
    and a whole EmDash site into an empty one (`docs/agents/emdash-1.1.0.md` "Plugins and plugin
    settings")
 3. the smallest way: one native EmDash plugin, the platform's own extension point for a
-   route, a schedule, an outside request and content writes; it adds no collection, no queue
-   console and no custom role, keeps the notices it has read, and the id of the entry it wrote
-   for each address, in the plugin's own storage, and its import path asks for the native `plugins:manage` permission, the Administrator's alone
+   route, a schedule, an outside request, content writes and the hooks after a save and a
+   publication, from which it follows an entry's Hidden switch (`02` §6); it adds no collection,
+   no queue console and no custom role, keeps the notices it has read and, for each address, the
+   id of the entry it wrote and whether that entry is Hidden, in the plugin's own storage, and its import path asks for the native `plugins:manage` permission, the Administrator's alone
 4. its tests: `tests/node/egp-announcements.test.ts` for the rule from a notice to its
    Announcement, `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and
    the runtime's verify check that the plugin is registered and enabled

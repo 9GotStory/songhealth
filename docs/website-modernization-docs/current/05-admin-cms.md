@@ -1,9 +1,9 @@
 # Admin CMS — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 05-admin-cms
-> **Status:** CLEAN REBASELINE v2.11 — CURRENT native-only publication
-> **Version:** 2.11
-> **Last Updated:** 15 ธันวาคม 2569 (2026-12-15): Feature 019 #552, a picture opens in the lightbox
+> **Status:** CLEAN REBASELINE v2.12 — CURRENT native-only publication
+> **Version:** 2.12
+> **Last Updated:** 25 ธันวาคม 2569 (2026-12-25): Feature 020, e-GP Announcements
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`, `04-homepage.md`
 > **Purpose:** กำหนดความต้องการของ Admin CMS ที่จำเป็นต่อการดูแล Songhealth โดยใช้ความสามารถมาตรฐานของ CMS ก่อน และสร้างส่วนขยายเฉพาะเมื่อมี gap ที่พิสูจน์แล้ว
 
@@ -62,6 +62,15 @@
 
 > **Feature 019 decision (Product Owner, 2026-12-15; spec #551):** an Activity's photos and a Post
 > page's picture open over the page in a lightbox, and staff prepare them as before (§5.1).
+
+> **Feature 020 decision (Product Owner, 2026-12-22 to 2026-12-25; spec #680, #680 comment
+> 8050119826, `docs/adr/0013`):** procurement Announcements come from e-GP: the site writes and
+> publishes each e-GP Announcement (`GLOSSARY.md`) itself, and staff post none by hand (`02` §6,
+> `07` §3). In the Admin, staff decide one thing about one: whether it is Hidden, a switch in the
+> Announcement's edit form (§3.2). The importer also gets one Admin page, "ประกาศจาก e-GP", where
+> an Editor or an Administrator asks for a range of days by hand, and a pause switch in its
+> plugin settings, the Administrator's alone. #683 builds the Hidden switch, #684 the page and
+> #685 the pause switch.
 
 ---
 
@@ -164,6 +173,17 @@ Songhealth ไม่สร้าง editor, revision engine, preview system, aut
 - ตัวเลขในหน้าของ taxonomy นับเฉพาะรายการที่เผยแพร่อยู่และไม่อยู่ในถังขยะ: term ที่แสดง 0 อาจยังมี draft ใช้อยู่ และการลบ term จะเอา term นั้นออกจากทุกรายการที่ใช้ รวมถึง draft. Term ที่มี term ย่อยลบไม่ได้จนกว่าจะลบ term ย่อยก่อน
 - ตัวกรองของ `/documents`, `/health/content`, `/news/health` และ `/services` แสดง term เมื่อมีรายการที่เผยแพร่ของรายการนั้นใช้อย่างน้อยหนึ่งรายการ: term ที่เพิ่งสร้าง หรือ term ที่รายการทั้งหมดเป็น draft, ยกเลิกการเผยแพร่ หรืออยู่ในถังขยะ จึงไม่แสดงในตัวกรอง และไม่ใช่ข้อผิดพลาด
 - ตัวกรองเรียง term ตามชื่อในลำดับภาษาไทย การจัดลำดับ term ในหน้าของ taxonomy ไม่เปลี่ยนลำดับในตัวกรอง
+
+## 3.2 ซ่อนประกาศจาก e-GP
+
+ประกาศจาก e-GP (`GLOSSARY.md` e-GP Announcement) เว็บเขียนและเผยแพร่เอง (`07` §3) สิ่งเดียวที่เจ้าหน้าที่ตัดสินใจคือจะซ่อนประกาศนั้นหรือไม่ (`02` §6):
+
+- หน้าแก้ไขของประกาศทุกรายการมีสวิตช์ "ซ่อนประกาศนี้จากหน้าเว็บ" ข้อความช่วยอยู่ในวงเล็บต่อท้ายป้ายชื่อของสวิตช์เอง เพราะสวิตช์ของ Admin ไม่มีที่สำหรับข้อความช่วย (`docs/agents/emdash-1.1.0.md` "Admin input"; #683 comment 8061591774)
+- ผู้ใช้สวิตช์คือผู้ที่แก้ไขรายการนั้นได้: Editor และ Administrator (`06`)
+- สวิตช์มีผลเฉพาะประกาศจาก e-GP: กับประกาศอื่น เปิดแล้วไม่มีอะไรเปลี่ยนบนหน้าเว็บ
+- เปิดสวิตช์แล้วประกาศออกจากหน้าเว็บทันที โดยไม่ต้องกด Save หรือ Publish: Admin บันทึกเอง 2 วินาทีหลังการเปลี่ยน และตัวนำเข้าถอดประกาศออกหลังการบันทึกนั้น. ปิดสวิตช์แล้วประกาศกลับขึ้นหน้าเว็บทันทีด้วยเนื้อหาของประกาศฉบับล่าสุดจาก e-GP
+- หลังสวิตช์ทำงาน ไม่ว่าเปิดหรือปิด หน้าแก้ไขที่เปิดค้างอยู่ยังเป็นรายการตามที่อ่านไว้ก่อนตัวนำเข้าจะเปลี่ยน: หลังเปิดสวิตช์ หน้านั้นยังแสดงว่ามีฉบับที่เผยแพร่อยู่ และการแก้ไขครั้งถัดไปในหน้านั้น รวมถึงการกดสวิตช์อีกครั้ง Admin ไม่บันทึกให้เอง แต่ขึ้นแถบ "This entry changed somewhere else after you opened it." พร้อมปุ่ม "Save anyway" ปุ่มนั้นบันทึกสิ่งที่หน้านั้นถืออยู่ทับรายการที่ใหม่กว่า สวิตช์จึงทำงานตามค่าที่อยู่ในหน้านั้น ส่วนช่องอื่นของประกาศจาก e-GP ตัวนำเข้าเขียนทับเองอยู่แล้ว (`02` §6) หรือเปิดหน้าแก้ไขของรายการใหม่ก่อนแก้ต่อ (`docs/agents/emdash-1.1.0.md` "Admin input"; #683 comment 8064374479 ข้อ 1)
+- ประกาศที่ซ่อนอยู่ซึ่งมีผู้กด Publish หรือตั้งเวลาเผยแพร่ จะถูกถอดออกอีกทันทีที่เผยแพร่ ต้องปิดสวิตช์จึงจะกลับขึ้นหน้าเว็บ
 
 ---
 

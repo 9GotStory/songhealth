@@ -106,7 +106,10 @@ no person presses Publish. Each run rewrites the title, details, date and type f
 notice and clears the open and close dates (`02` §6), so a staff edit of those is gone after
 the next run that reads the notice, and an e-GP
 Announcement that staff unpublished, moved to the Trash or deleted is back then too. Staff
-take one off the site by ticking Hidden, which lasts until they untick it (#683). This is no
+take one off the site by turning on Hidden in its edit form, which lasts until they turn it off
+(#683; `02` §6): the importer unpublishes the entry at once, keeps it unpublished through every
+run, takes it off again as soon as it is published, by a person or on a schedule, and publishes
+it again, with its latest notice's content, when Hidden is turned off. This is no
 approval or review step, and it adds no lifecycle state: the importer writes through the
 native content operations a plugin is given (`10` §22).
 
