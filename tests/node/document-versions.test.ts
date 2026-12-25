@@ -6,7 +6,7 @@
 // version must be the document's own Version line, so amending a current document also brings
 // back every file that cites its version. The Feature 001 and 002 records in specs/ are left out.
 // DESIGN.md also names, in its Updated line and a change-history entry, the ticket whose branch
-// commits a change to it (#286 retro).
+// commits a change to it (#286 retro). It names the blueprint without a version (#681 retro).
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -70,6 +70,16 @@ describe("DESIGN.md's own version", () => {
 		// a v1.2 Status line).
 		const entries = [...design.matchAll(/^- \*\*v(\d+\.\d+)\b/gm)].map(([, version]) => version);
 		assert.equal(entries.at(-1), status);
+	});
+
+	it("names the blueprint in its references without a version", async () => {
+		// A version there made each amendment of the blueprint a version entry of the design
+		// contract, v1.10 at #452, v1.12 at #659 and v1.13 at #681, for tickets that change no
+		// design rule (#681 comment 8055669514, item 4).
+		const design = await readFile(new URL("docs/design/DESIGN.md", ROOT), "utf8");
+		const architecture = /^- Architecture:.*(?:\n {2,}\S.*)*/m.exec(design)?.[0] ?? "";
+		assert.match(architecture, /10-system-blueprint\.md/);
+		assert.doesNotMatch(architecture, /\bv\d+\.\d+/);
 	});
 });
 
