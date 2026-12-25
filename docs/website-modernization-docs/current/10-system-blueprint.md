@@ -1,9 +1,9 @@
 # System Blueprint — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 10-system-blueprint
-> **Status:** CLEAN REBASELINE v2.11 — CURRENT native-only publication
-> **Version:** 2.11
-> **Last Updated:** 24 ธันวาคม 2569 (2026-12-24): upgrades and security patches (#659)
+> **Status:** CLEAN REBASELINE v2.12 — CURRENT native-only publication
+> **Version:** 2.12
+> **Last Updated:** 25 ธันวาคม 2569 (2026-12-25): Feature 020, the e-GP importer
 > **Depends On:** `00-website-foundation.md` through `09-migration-plan.md`
 > **Purpose:** กำหนด architecture ปัจจุบันที่ใช้ Astro + EmDash แบบ platform-native และเพิ่ม Songhealth-specific code เฉพาะ gap ที่พิสูจน์แล้ว
 > **Implementation Authorization:** NONE
@@ -66,6 +66,12 @@
 > an upgrade or a security patch of a pinned version is allowed once the Product Owner approves it.
 > A fork and a vendor patch stay out. This replaces V1's line against every upgrade (§2, §24).
 > `docs/operations/lifecycle.md` says how new versions are watched and how fast each is acted on.
+
+> **Feature 020 decision (Product Owner, 2026-12-22 to 2026-12-25; spec #680, #680 comment
+> 8050119826, `docs/adr/0013`):** procurement notices come from e-GP through a Songhealth plugin,
+> the e-GP importer, which passed the Extension Gate (§22) and publishes e-GP Announcements
+> itself (§7). Its requests go to one outside host, e-GP's, and no other (§19). #681 builds the
+> plugin and its import path, which asks e-GP nothing; #684 builds the requests to e-GP.
 
 ---
 
@@ -246,6 +252,10 @@ availability/removal guarantees remain D-REF; ITA builds no historical guarantee
 
 Domain metadata เช่น announcement expiry, health-service operational status และ document successor/expiry ไม่กลายเป็น universal CMS workflow states. ปีงบประมาณของ MOIT เป็น field ไม่ใช่ workflow state (§15).
 
+One publisher is not a person: the e-GP importer (§22) creates, rewrites, publishes and
+restores e-GP Announcements through the native content operations a plugin is given, with no
+lifecycle state of its own (`07` §3, `docs/adr/0013`).
+
 ---
 
 # 8. Public Routing and Identity
@@ -412,6 +422,8 @@ Runtime secrets/keys ที่จำเป็นต่อการใช้ง�
 - safe errors
 - dependency maintenance
 - no confidential data in public CMS/media
+- the e-GP importer's requests go to one outside host, e-GP's, and no other; its import path
+  is the Administrator's alone (§22)
 
 อย่าสร้าง security framework ซ้ำกับ platformโดยไม่มี gap.
 
@@ -484,6 +496,19 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
 4. มี test ของ gap
 
 ถ้า native capabilityทำได้ ให้ใช้ native.
+
+**The e-GP importer** (Feature 020; spec #680, `docs/adr/0013`) passed this gate:
+
+1. the requirement: the office's procurement notices appear on the site without staff posting
+   each a second time (spec #680)
+2. the gap: EmDash imports content from WordPress alone and has no importer from an outside
+   feed (`docs/agents/emdash-1.1.0.md` "Plugins and plugin settings")
+3. the smallest way: one native EmDash plugin, the platform's own extension point for a
+   route, a schedule, an outside request and content writes; it adds no collection, no queue
+   console and no custom role, and keeps the notices it has read in the plugin's own storage
+4. its tests: `tests/node/egp-announcements.test.ts` for the rule from a notice to its
+   Announcement, `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and
+   the runtime's verify check that the plugin is registered and enabled
 
 ---
 

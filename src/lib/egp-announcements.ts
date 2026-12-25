@@ -18,8 +18,8 @@ const KINDS = { W0: "ประกาศผู้ชนะการเสนอ�
 
 type NoticeType = keyof typeof KINDS;
 
-/** The method every purchase of the office names, which the title leaves out at its end. */
-const TRAILING_METHOD = /\s*โดยวิธีเฉพาะเจาะจง\s*$/;
+/** The method a project's name can end with, which the title leaves out. */
+const TRAILING_METHOD = /โดยวิธีเฉพาะเจาะจง$/;
 
 /** The words of the paragraph that links to the original. */
 const ORIGINAL_LINK_TEXT = "ดูประกาศต้นฉบับที่ระบบ e-GP";
@@ -100,7 +100,7 @@ function paragraph(key: string, text: string, href?: string): Paragraph {
 export function egpAnnouncement(notice: EgpNotice): EgpAnnouncement {
 	return {
 		slug: `egp-${notice.projectId}-result`,
-		title: `${KINDS[notice.type]} ${notice.title.replace(TRAILING_METHOD, "").trim()}`,
+		title: `${KINDS[notice.type]} ${notice.title.trim().replace(TRAILING_METHOD, "").trim()}`,
 		details: [
 			...notice.lines.map((line, index) => paragraph(`line-${index}`, line)),
 			paragraph("original", ORIGINAL_LINK_TEXT, notice.link),

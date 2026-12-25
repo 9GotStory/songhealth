@@ -156,6 +156,7 @@ describe("readNotice", () => {
 	const refusals: Array<[string, unknown, string]> = [
 		["something that is no notice", "W0", "a notice is an object"],
 		["nothing", null, "a notice is an object"],
+		["a list", [winnerNotice()], "a notice is an object"],
 		["a kind other than a winner notice", winnerNotice({ type: "W1" as "W0" }), "type"],
 		["a project number with a letter", winnerNotice({ projectId: "9901000000a" }), "projectId"],
 		["a project number as a number", { ...winnerNotice(), projectId: 99010000001 }, "projectId"],
@@ -176,7 +177,18 @@ describe("readNotice", () => {
 			winnerNotice({ link: "https://gprocurement.go.th.example.invalid/made-up/notice" }),
 			"link",
 		],
+		[
+			"a link to a name that only ends like e-GP's",
+			winnerNotice({ link: "https://not-gprocurement.go.th/made-up/notice" }),
+			"link",
+		],
+		[
+			"a link to a name that only holds e-GP's",
+			winnerNotice({ link: "https://process.gprocurement.go.th.example.invalid/made-up/notice" }),
+			"link",
+		],
 		["a feed date that is no day", winnerNotice({ feedDate: "4 มีนาคม 2574" }), "feedDate"],
+		["a feed date without its day", winnerNotice({ feedDate: "2031-03" }), "feedDate"],
 		["a feed date the calendar lacks", winnerNotice({ feedDate: "2031-02-30" }), "feedDate"],
 		["no feed date", { ...winnerNotice(), feedDate: null }, "feedDate"],
 		["no lines", winnerNotice({ lines: [] }), "lines"],

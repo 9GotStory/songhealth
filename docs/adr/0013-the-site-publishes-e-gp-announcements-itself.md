@@ -28,8 +28,8 @@ that publishes without a person, and e-GP's is the only outside host the applica
   office's name, so the step adds a delay and a duty, and no judgement.
 - Staff edits kept until a newer notice arrives: the site and e-GP would then disagree for as
   long as nobody noticed, with no way to tell an edit meant to last from a slip.
-- The Government Spending API as the source: it is another system's copy of e-GP's data, and it
-  does not carry a notice's text. It stays a reference.
+- The Government Spending API as the source: e-GP is where the law has the office publish, and
+  a notice's page there is the original its Announcement links to. The API stays a reference.
 - PDF Documents, one per notice, as staff posted them: e-GP serves a notice as text, a citizen
   reads it without a download, and the site would keep files it cannot rewrite.
 - A second source beside e-GP, with staff still posting some procurement Announcements: two

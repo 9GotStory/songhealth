@@ -9,6 +9,8 @@
 //   the Announcements list and /search show it as they show any Announcement;
 // - the same notice given again makes no second entry, changed text shows at the same address,
 //   and what staff changed in the Admin is the notice's again after the next import;
+// - an e-GP Announcement in the trash is restored at its address, since a slug held there would
+//   send a new entry to another address (src/plugins/egp-importer.ts);
 // - a notice without the day it went up takes the feed's date, and a name's trailing
 //   "โดยวิธีเฉพาะเจาะจง" leaves the title and stays in the text;
 // - the import path is the Administrator's alone: it asks for the native `plugins:manage`
@@ -325,6 +327,39 @@ test("the same notice given twice makes one entry, changed text shows at the sam
 		},
 		afterEdit: { notices: 1, created: 0, rewritten: 1 },
 		shownAfterEdit: written(changed, "11 มี.ค. 2576"),
+	});
+});
+
+test("an e-GP Announcement staff moved to the trash is restored at its address by the next import of its notice, as the same entry", async ({
+	page,
+}) => {
+	const notice = madeUpNotice("ย้ายไปถังขยะ");
+	const slug = slugOf(notice);
+
+	const first = await importNotices(admin, [notice]);
+	const made = await entryAt(slug);
+	const trashed = made ? (await trashEntry(admin, "announcements", made.id)).ok : undefined;
+	const inTrash = await entryAt(slug);
+	const again = await importNotices(admin, [notice]);
+	const back = await entryAt(slug);
+	const shown = await shownAt(page, slug);
+
+	expect({
+		first,
+		trashed,
+		inTrash,
+		again,
+		sameEntry: made !== undefined && back?.id === made.id,
+		back: back?.status,
+		shown,
+	}).toEqual({
+		first: { notices: 1, created: 1, rewritten: 0 },
+		trashed: true,
+		inTrash: undefined,
+		again: { notices: 1, created: 0, rewritten: 1 },
+		sameEntry: true,
+		back: "published",
+		shown: written(notice, "11 มี.ค. 2576"),
 	});
 });
 
