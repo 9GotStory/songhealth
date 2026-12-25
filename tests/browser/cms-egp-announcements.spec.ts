@@ -1144,7 +1144,16 @@ test("the Hidden tick acts on e-GP Announcements alone and brings back only what
 	});
 });
 
-test("the Announcement's edit form shows the Hidden switch, named with its help text, on an e-GP Announcement and on one staff posted, and turned on in the form it takes the e-GP Announcement off the site without a press of Save, and turned off it puts it back", async ({
+/**
+ * What the Admin's edit form says when a save is refused because the entry changed after the
+ * form read it (@emdash-cms/admin 1.1.0 dist/index.js, the banner's title, message id "zQsEi8").
+ */
+const CHANGED_ELSEWHERE = "This entry changed somewhere else after you opened it.";
+
+/** What the edit form's Publish panel says of an entry that has a published version. */
+const LIVE_VERSION = "Visitors still see the published version";
+
+test("the Announcement's edit form shows the Hidden switch, named with its help text, on an e-GP Announcement and on one staff posted; turned on in the form it takes the e-GP Announcement off the site without a press of Save, the form left open still shows a live version and its next change meets the Admin's notice that the entry changed, and turned off in the form opened again it puts it back", async ({
 	page,
 	context,
 }) => {
@@ -1152,15 +1161,23 @@ test("the Announcement's edit form shows the Hidden switch, named with its help 
 		!devAdminSessionRequested(),
 		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the Admin's edit form`,
 	);
+	// Three loads of the Admin's edit form, and three of its saves, each two seconds after a change.
+	test.setTimeout(90_000);
 	const notice = madeUpNotice("สวิตช์ในแบบฟอร์ม");
 	const staff = await staffAnnouncement(`${SYNTHETIC_FIXTURE_MARK} ประกาศในแบบฟอร์ม ${thaiWord()}`);
 	const imported = await importNotices(admin, [notice]);
 	const entry = await entryAt(slugOf(notice));
-	// The Admin's label component may add "(optional)" to an optional field's label
-	// (docs/agents/emdash-1.1.0.md "Admin input").
-	const toggle = page.getByRole("switch", {
-		name: new RegExp(`^${RegExp.escape(HIDDEN_LABEL)}(\\(optional\\))?$`),
-	});
+	const toggle = page.getByRole("switch", { name: HIDDEN_LABEL, exact: true });
+
+	/** Whether the open form comes to say that the entry changed after the form read it. */
+	const refusal = () =>
+		page
+			.getByText(CHANGED_ELSEWHERE)
+			.waitFor({ timeout: 10_000 })
+			.then(
+				() => "the notice",
+				() => "no notice",
+			);
 
 	/** The switch's state in the edit form of the entry `id`, or that the form has none. */
 	const switchIn = async (id: string | undefined): Promise<string | null | undefined> => {
@@ -1181,10 +1198,21 @@ test("the Announcement's edit form shows the Hidden switch, named with its help 
 		// The form saves by itself two seconds after a change (@emdash-cms/admin 1.1.0
 		// dist/index.js AUTOSAVE_DELAY), and the importer acts on that save.
 		if (entry && seen.egp === "false") {
-			await toggle.click();
+			await toggle.click({ timeout: 10_000 });
 			turnedOn = await statusOnce(entry.id, "draft");
-			await toggle.click();
+			// The importer acted after the form's save was answered, so the open form holds the entry
+			// as it was before: it still shows a live version, and its next save is refused (emdash
+			// 1.1.0 src/api/rev.ts validateRev), which the form says.
+			seen.stillShownLive = await page.getByText(LIVE_VERSION).isVisible();
+			await toggle.click({ timeout: 10_000 });
+			seen.sameForm = await refusal();
+			seen.afterNotice = (await entryAt(slugOf(notice)))?.status;
+			seen.reopened = await switchIn(entry.id);
+			await toggle.click({ timeout: 10_000 });
 			turnedOff = await statusOnce(entry.id, "published");
+			await toggle.click({ timeout: 10_000 });
+			seen.sameFormAfterOff = await refusal();
+			seen.afterSecondNotice = (await entryAt(slugOf(notice)))?.status;
 		}
 	} finally {
 		seen.logout = await closeDevAdminSession(context);
@@ -1192,7 +1220,17 @@ test("the Announcement's edit form shows the Hidden switch, named with its help 
 
 	expect({ imported, seen, turnedOn, turnedOff }).toEqual({
 		imported: { notices: 1, created: 1, rewritten: 0 },
-		seen: { staff: "false", egp: "false", logout: 200 },
+		seen: {
+			staff: "false",
+			egp: "false",
+			stillShownLive: true,
+			sameForm: "the notice",
+			afterNotice: "draft",
+			reopened: "true",
+			sameFormAfterOff: "the notice",
+			afterSecondNotice: "published",
+			logout: 200,
+		},
 		turnedOn: "draft",
 		turnedOff: "published",
 	});

@@ -550,7 +550,18 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   carries its help text in its label, in brackets (`./seed/seed.json`; #683 comment 8061591774,
   answer 1). The editor saves by itself 2 seconds after a change (`AUTOSAVE_DELAY` in the same
   file), so a turn of the switch is a save without a press of Save
-  (`./tests/browser/cms-egp-announcements.spec.ts`).
+  (`./tests/browser/cms-egp-announcements.spec.ts`). The switch's accessible name is its label
+  alone: it gains no "(optional)", unlike the fields below (the same suite reads it by its exact
+  name).
+- An entry's `_rev` is its `version` and `updated_at` (`src/api/rev.ts` `encodeRev`), and a save
+  that sends another is refused with 409 (`validateRev`). A plugin's content action in a hook
+  after a save changes both, so the editor left open holds the entry as it was before: after the
+  e-GP importer unpublished an entry whose Hidden switch was turned on, the open editor still
+  shows "Visitors still see the published version", and its next save, the switch turned again
+  too, is refused under the banner "This entry changed somewhere else after you opened it."
+  (`@emdash-cms/admin/dist/index.js`, message id `zQsEi8`, with the button "Save anyway" beside
+  it). The editor opened again reads the entry as it is
+  (`./tests/browser/cms-egp-announcements.spec.ts`, the edit form's case).
 - The content API answers a boolean field from its column as 0 or 1, and from a draft revision
   as the value that was saved, `true` or 1 (`./tests/browser/cms-personnel.spec.ts`); the public
   query functions hydrate it ("Public reads"). A plugin's `content.getVersioned` reads through
