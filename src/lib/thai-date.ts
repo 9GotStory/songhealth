@@ -33,3 +33,17 @@ export function thaiDateParts(value: Date | string): { day: string; monthAndYear
 	const date = new Date(value);
 	return { day: THAI_DAY.format(date), monthAndYear: THAI_MONTH_AND_YEAR.format(date) };
 }
+
+const BANGKOK_CLOCK = new Intl.DateTimeFormat("en-GB", {
+	hour: "2-digit",
+	minute: "2-digit",
+	timeZone: "Asia/Bangkok",
+});
+
+/**
+ * A stored instant as a Thai date with its time in Bangkok, such as "24 ก.ย. 2569 09:05 น.", for
+ * the Admin's pages (#684). Throws a RangeError for a non-date.
+ */
+export function formatThaiDateTime(value: Date | string): string {
+	return `${formatThaiDate(value)} ${BANGKOK_CLOCK.format(new Date(value))} น.`;
+}

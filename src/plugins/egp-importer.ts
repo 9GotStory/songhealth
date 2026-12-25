@@ -4,14 +4,16 @@
 // (GLOSSARY.md): one published Announcement of the type จัดซื้อจัดจ้าง for a project's invitation,
 // one for its result and one for a plan, each made at the address src/lib/egp-announcements.ts
 // gives it and written from every notice the importer holds for that address. Its import path
-// takes notices an Administrator hands it, already read: nothing here asks e-GP for anything.
-// One that staff made Hidden, by the tick in its edit form, it keeps off the site until they
-// turn the tick off.
+// takes notices an Administrator hands it, already read. Its page in the Admin, "ประกาศจาก
+// e-GP", has an Editor or an Administrator ask for a run over a range of days (#684), which reads
+// e-GP's feed and pages and hands the notices to the same import. One that staff made Hidden, by
+// the tick in its edit form, it keeps off the site until they turn the tick off.
 //
 // This file holds the plugin's routes, its hooks and EmDash's types. The two sequences that
 // write, an address's e-GP Announcement and the step after a save or a publication of one, are
 // in src/lib/egp-importer-writes.ts, which is handed what they call of EmDash, so that node:test
-// reads them without the runtime (#721).
+// reads them without the runtime (#721). A run's steps, the reading of e-GP and the page's blocks
+// are in src/lib/egp-run.ts, egp-source.ts and egp-importer-page.ts in the same way (#684).
 //
 // Extension gate (`10` §22): EmDash has no importer from an outside feed
 // (docs/agents/emdash-1.1.0.md "Plugins and plugin settings"), and a native plugin is the
@@ -60,9 +62,34 @@
 //   draft's fields it names alone (`updateDraftAware`), so a rewrite leaves the tick as staff
 //   saved it.
 //
+// - A request goes out with Node's own `fetch`, not with `ctx.http.fetch`, which asks
+//   cloudflare-dns.com for a host's address before each request (src/plugins/context.ts
+//   validatePluginHttpTarget, src/security/ssrf.ts resolveAndValidateExternalUrl,
+//   cloudflareDohResolver), while the application may reach e-GP's host alone (ADR 0013; #684
+//   comment 8071312175, answer 1). src/lib/egp-source.ts `askEgp` holds the one host.
+// - `cron.schedule` keeps a task in the database, so a run goes on after a restart; a task that
+//   is there already is given its next time anew, and one that is running keeps its lock; one whose
+//   application stopped while it ran is taken up again after 10 minutes (src/plugins/cron.ts
+//   CronAccessImpl `schedule`, CronExecutor `tick`, recoverStaleLocks). The hook's `timeout` ends
+//   the wait for the handler and not the handler (src/plugins/hooks.ts executeWithTimeout), so a
+//   slow call could meet the next one: the run is saved with `kv.compareAndSet`, and the one that
+//   saves second stops.
+// - The Admin draws a plugin's page from the blocks its route named `admin` answers to a POST,
+//   with `type` `page_load` or `form_submit` (@emdash-cms/admin 1.1.0 dist/index.js
+//   SandboxedPluginPage). The page's link shows in the sidebar for every role; the route's
+//   `permission` refuses an Author and a Contributor, since `content:publish_any` is the Editor's
+//   and the Administrator's (@emdash-cms/auth 1.1.0 src/rbac.ts).
+//
 // astro.config.mjs registers this file as a native-format plugin entrypoint, which EmDash imports
 // and calls as `createPlugin()` (src/astro/integration/virtual-modules.ts generatePluginsModule).
-import { definePlugin, PluginRouteError, type PluginContext, type StorageCollection } from "emdash";
+import {
+	definePlugin,
+	getPluginSettings,
+	getSiteSettings,
+	PluginRouteError,
+	type PluginContext,
+	type StorageCollection,
+} from "emdash";
 import {
 	EGP_IMPORTER_PLUGIN,
 	addressOf,
@@ -79,6 +106,17 @@ import {
 	type ImporterAccess,
 	type KeptNotice,
 } from "../lib/egp-importer-writes";
+import {
+	FETCH_ACTION,
+	IMPORTER_PAGE,
+	importerPage,
+	startedMessage,
+	type RefusedRequest,
+} from "../lib/egp-importer-page";
+import { AddressTaken, advanceRun, startRun, type Run, type RunAccess } from "../lib/egp-run";
+import { askEgp, userAgent } from "../lib/egp-source";
+import { OFFICE_CONTACT_PLUGIN, officeContactFrom } from "../lib/office-contact-settings";
+import { publicOrigin } from "../lib/site-identity";
 
 /** `T` with each of `K` present. */
 type Has<T, K extends keyof T> = T & { [P in K]-?: NonNullable<T[P]> };
@@ -123,6 +161,61 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 	} satisfies ImporterAccess;
 }
 
+/** Where the last run is kept in the plugin's key-value store. */
+const RUN_KEY = "state:run";
+
+/**
+ * How long EmDash waits for one call of a run: its steps start within 40 seconds, and the last may
+ * wait 30 for e-GP and then write (src/lib/egp-run.ts, src/lib/egp-source.ts).
+ */
+const TICK_LIMIT_MS = 120_000;
+
+/** The User-Agent of a request to e-GP, from the site's settings as they stand. */
+async function agent(): Promise<string> {
+	const [site, office] = await Promise.all([
+		getSiteSettings(),
+		getPluginSettings(OFFICE_CONTACT_PLUGIN.id),
+	]);
+	const origin = publicOrigin(site);
+	if (origin === undefined) throw new Error("ยังไม่ได้ตั้งที่อยู่ของเว็บไซต์");
+	return userAgent(origin, officeContactFrom(office));
+}
+
+/** What a run calls: the clock, e-GP, the import, and the plugin's own schedule and store. */
+function runAccessOf(ctx: PluginContext): RunAccess {
+	return {
+		now: () => new Date(),
+		wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+		async wake() {
+			if (!ctx.cron) throw new Error("the importer has no schedule");
+			await ctx.cron.schedule("run", { schedule: "* * * * *" });
+		},
+		async load() {
+			const held = await ctx.kv.getVersioned<Run>(RUN_KEY);
+			return held && { run: held.value, revision: held.revision };
+		},
+		async save(run, revision) {
+			const saved = await ctx.kv.compareAndSet(RUN_KEY, revision, run);
+			return saved.applied ? saved.revision : null;
+		},
+		ask: async (url) => askEgp(fetch, await agent(), url),
+		write: (notices) =>
+			importNotices(
+				{ ...accessOf(ctx), addressTaken: (address) => new AddressTaken(address) },
+				notices,
+			),
+		report: (message, cause) => ctx.log.warn(message, cause),
+	};
+}
+
+/** What the Admin sends the page's route (@emdash-cms/blocks 1.1.0
+ * dist/validation-CX9LT920.d.ts `BlockInteraction`). */
+interface PageRequest {
+	type?: unknown;
+	action_id?: unknown;
+	values?: { from?: unknown; to?: unknown };
+}
+
 /** The notices of a request's `notices` list, each read whole, or the first refusal. */
 function readList<T>(input: unknown, read: (given: unknown) => Read<T>): T[] {
 	const list = (input as { notices?: unknown } | null | undefined)?.notices;
@@ -149,8 +242,32 @@ export function createPlugin() {
 		...EGP_IMPORTER_PLUGIN,
 		capabilities: ["content:write", "content:publish", "content:restore", "taxonomies:write"],
 		storage: { notices: { indexes: ["address"] }, entries: { indexes: ["entryId"] } },
-		hooks: { "content:afterSave": followTick, "content:afterPublish": followTick },
+		hooks: {
+			"content:afterSave": followTick,
+			"content:afterPublish": followTick,
+			cron: { timeout: TICK_LIMIT_MS, handler: (_event, ctx) => advanceRun(runAccessOf(ctx)) },
+		},
+		admin: { pages: [{ ...IMPORTER_PAGE, icon: "download" }] },
 		routes: {
+			// The Admin's page: the last run, and the form that asks for one by hand (#684).
+			admin: {
+				methods: ["POST"],
+				permission: "content:publish_any",
+				handler: async (ctx) => {
+					const access = runAccessOf(ctx);
+					const { type, action_id, values } = (ctx.input ?? {}) as PageRequest;
+					let refused: RefusedRequest | undefined;
+					let toast: { message: string; type: "success" } | undefined;
+					if (type === "form_submit" && action_id === FETCH_ACTION) {
+						const days = { from: values?.from, to: values?.to };
+						const answer = await startRun(access, days);
+						if ("refusal" in answer) refused = { ...days, ...answer };
+						else toast = { message: startedMessage(access.now()), type: "success" };
+					}
+					const held = await access.load();
+					return { blocks: importerPage(held?.run ?? null, access.now(), refused), toast };
+				},
+			},
 			// Keep each notice given, then write the e-GP Announcement of each address they belong
 			// to, once, from every notice held for it (src/lib/egp-importer-writes.ts importNotices).
 			// Every notice is read before any is kept, so a list with one that is not whole, or of a

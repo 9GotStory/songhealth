@@ -332,7 +332,7 @@ const isName = (value: unknown): value is string =>
 	typeof value === "string" && /[\p{L}\p{N}]/u.test(projectName(value));
 
 /** Whether `value` is a day of the calendar, written YYYY-MM-DD, in `FIRST_YEAR` or later. */
-function isDay(value: unknown): value is string {
+export function isDay(value: unknown): value is string {
 	if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
 	const time = Date.parse(`${value}T00:00:00Z`);
 	return (

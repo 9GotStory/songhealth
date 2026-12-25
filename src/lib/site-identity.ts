@@ -69,6 +69,14 @@ export function ownSiteOrigin(requestUrl: URL): string {
 	return configuredOrigin() ?? requestUrl.origin;
 }
 
+/**
+ * The site's public origin as its settings, else its configuration, give it, or undefined where
+ * neither does: for work without a request, such as the e-GP importer's (#684).
+ */
+export function publicOrigin(settings: { url?: string }): string | undefined {
+	return (settings.url?.trim() || configuredOrigin())?.replace(/\/$/, "");
+}
+
 export async function getSiteIdentity(requestUrl: URL): Promise<SiteIdentity> {
 	const settings = await getSiteSettings();
 	const title = settings.title?.trim();
@@ -79,6 +87,6 @@ export async function getSiteIdentity(requestUrl: URL): Promise<SiteIdentity> {
 		tagline: tagline || undefined,
 		logo: logo?.url ? { url: logo.url, width: logo.width, height: logo.height } : undefined,
 		titleSeparator: settings.seo?.titleSeparator || " | ",
-		origin: (settings.url?.trim() || configuredOrigin() || requestUrl.origin).replace(/\/$/, ""),
+		origin: publicOrigin(settings) ?? requestUrl.origin,
 	};
 }

@@ -71,8 +71,8 @@ export interface Store<T> {
 
 /**
  * What the sequences call of EmDash: the plugin's two stores, the content and taxonomy
- * operations its capabilities give it, and the refusal its route answers with when an address is
- * taken.
+ * operations its capabilities give it, and the error thrown when an address is taken: the refusal
+ * the import route answers with, or for a run its own (./egp-run.ts AddressTaken).
  */
 export interface ImporterAccess {
 	notices: Store<KeptNotice>;

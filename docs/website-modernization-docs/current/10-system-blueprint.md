@@ -423,8 +423,14 @@ Runtime secrets/keys ที่จำเป็นต่อการใช้ง�
 - safe errors
 - dependency maintenance
 - no confidential data in public CMS/media
-- the e-GP importer's requests go to one outside host, e-GP's, and no other; its import path
-  is the Administrator's alone (§22)
+- the e-GP importer's requests go to one outside host, e-GP's `process.gprocurement.go.th`, over
+  HTTPS, and no other; its import path is the Administrator's alone (§22). They are made with
+  Node's own `fetch`, and the importer's code holds the host (`src/lib/egp-source.ts`), which
+  refuses any other and follows no redirect: EmDash's own request function for a plugin asks
+  Cloudflare's DNS for the host's address before each request, a second outside host (#684
+  comment 8071312175, answer 1). So the plugin declares no `network:request` capability, and
+  the Admin's list of plugins does not say that it makes requests. Each request names the site's address
+  and the office's public contact in its User-Agent
 
 อย่าสร้าง security framework ซ้ำกับ platformโดยไม่มี gap.
 
@@ -509,11 +515,16 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
    route, a schedule, an outside request, content writes and the hooks after a save and a
    publication, from which it follows an entry's Hidden switch (`02` §6); it adds no collection,
    no queue console and no custom role, keeps the notices it has read and, for each address, the
-   id of the entry it wrote and whether that entry is Hidden, in the plugin's own storage, and its import path asks for the native `plugins:manage` permission, the Administrator's alone
+   id of the entry it wrote and whether that entry is Hidden, in the plugin's own storage, and
+   the position of its last run in the plugin's key-value store. Its import path asks for the
+   native `plugins:manage` permission, the Administrator's alone, and its Admin page (`05` §3.3)
+   for `content:publish_any`, the Editor's and the Administrator's
 4. its tests: `tests/node/egp-announcements.test.ts` for the rule from a notice to its
    Announcement, `tests/node/egp-importer-writes.test.ts` for what it writes and for a step that
-   fails part-way (#721), `tests/browser/cms-egp-announcements.spec.ts` on the development
-   runtime, and the runtime's verify check that the plugin is registered and enabled
+   fails part-way (#721), `tests/node/egp-source.test.ts` for the reading of e-GP and its one
+   host, `tests/node/egp-run.test.ts` for a run's requests and its position,
+   `tests/node/egp-importer-page.test.ts` for the Admin page's states (#684),
+   `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and the runtime's verify check that the plugin is registered and enabled
 
 ---
 

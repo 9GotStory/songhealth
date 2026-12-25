@@ -611,6 +611,10 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `SidebarNav` `useCurrentUser`, `fetchCurrentUser`), and filters a manifest that is the same for
   every user: the manifest route reads no user (`src/astro/routes/api/manifest.ts`).
   `./scripts/capture-admin.ts` shows an Editor's or an Author's sidebar that way.
+- A plugin's `admin.pages` each have a link in the sidebar, for every role: the items are built
+  without a `minRole` (same file, `SidebarNav` `pluginItems`), and the plugin's definition has no
+  place for one (`src/plugins/types.ts` `PluginAdminPage`). Who may use the page is the
+  permission of the route it calls ("Plugins and plugin settings").
 - The Admin's content-type editor sets a collection's folder, icon, hidden flag and Dashboard quick
   action in its "การนำทาง" (Navigation) section (same file, `ContentTypeEditor`). Its content-type
   list reorders the collections by drag: `POST /_emdash/api/schema/collections/reorder` gives the
@@ -874,6 +878,34 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
     has published an entry that was Hidden and cleared its record's mark, reads the entry
     again and marks the record again when the tick is on (`./src/lib/egp-importer-writes.ts`
     `clearHiddenMark`; #721).
+- A plugin's Admin page without a React entry of its own is drawn from blocks: the Admin POSTs
+  `{ type: "page_load", page }`, or `{ type: "form_submit", action_id, values, page }`, to the
+  plugin's route named `admin`, and shows the `{ blocks, toast? }` it answers, the toast for 4
+  seconds (`@emdash-cms/admin/dist/index.js` `SandboxedPluginPage`;
+  `@emdash-cms/blocks/dist/index.js`). A refused role sees a box titled "Plugin Error" with
+  "Plugin responded with 403:" and the answer's JSON. A `fields` block cuts a long value
+  to one line, so a sentence goes in a `banner` or a `section`. A date input's label is not tied
+  to its input. The e-GP importer's page is one (`./src/lib/egp-importer-page.ts`; #684).
+- A plugin's `ctx.http.fetch` asks `cloudflare-dns.com` for the host's address, twice, before
+  each request and each redirect (`src/plugins/context.ts` `createHttpAccess`,
+  `validatePluginHttpTarget`; `src/security/ssrf.ts` `resolveAndValidateExternalUrl`,
+  `cloudflareDohResolver`), and the package exports nothing that replaces the resolver. The
+  e-GP importer, which may reach one host alone, uses Node's `fetch`
+  (`./src/lib/egp-source.ts` `askEgp`; #684 comment 8071312175).
+- A plugin's `ctx.cron.schedule(name, { schedule })` keeps a task in the database, its
+  expression read in UTC, and gives the one of that name, when it is there, the new expression
+  and next time; one that is running keeps its lock (`src/plugins/cron.ts`
+  `CronAccessImpl`). The scheduler wakes within a minute of the end of its last wake, claims the due tasks and calls the plugin's `cron` hook (`CronExecutor` `tick`,
+  `src/plugins/scheduler/node.ts`). The next time is counted from when the call began, so a call
+  of 40 seconds is followed by the next at the minute. The scheduled publishing sweep runs
+  beside the calls, and the scheduler's own next wake comes only once both end, so a call that lasts delays the
+  next sweep; a `schedule` or a `cancel` meanwhile sets a wake of its own (`reschedule`). A task whose application stopped during its call is taken up again after 10 minutes
+  (`recoverStaleLocks`, `STALE_LOCK_MINUTES`).
+- `ctx.kv.getVersioned(key)` gives a value with its revision, and
+  `ctx.kv.compareAndSet(key, revision, value)` writes only while that is still the revision,
+  `null` for a key that is not there yet (`src/plugins/types.ts` `KVAccess`, `src/plugins/context.ts`). The e-GP importer
+  saves a run's position with it, so of two calls that overlap the later save changes nothing
+  (`./src/lib/egp-run.ts` `advanceRun`).
 - `content.getVersioned` answers an entry's draft over its live columns, on a published entry
   too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`
   makes the entry a draft, drops its live revision and keeps its draft revision, making one
@@ -1090,7 +1122,8 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
 ## Scheduled publishing
 
 - On Node the runtime's own timer scheduler (`src/plugins/scheduler/node.ts`
-  `NodeCronScheduler`) wakes at least once a minute (`MAX_INTERVAL_MS`) and runs the scheduled
+  `NodeCronScheduler`) wakes within a minute (`MAX_INTERVAL_MS`) of the end of its last wake, a
+  plugin's `cron` call included, and runs the scheduled
   publishing sweep with each wake, with no request (`src/emdash-runtime.ts`, the
   `setSystemCleanup` callback). A sweep that fails writes `[scheduled-publish] Sweep failed:` with
   `console.error`, and one collection's failure writes
