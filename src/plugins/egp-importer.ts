@@ -68,11 +68,12 @@
 //   cloudflareDohResolver), while the application may reach e-GP's host alone (ADR 0013; #684
 //   comment 8071312175, answer 1). src/lib/egp-source.ts `askEgp` holds the one host.
 // - `cron.schedule` keeps a task in the database, so a run goes on after a restart; a task that
-//   is there already keeps its state, and one whose application stopped while it ran is taken up
-//   again after 10 minutes (src/plugins/cron.ts CronAccessImpl `schedule`, CronExecutor `tick`,
-//   recoverStaleLocks). The hook's `timeout` ends the wait for the handler and not the handler
-//   (src/plugins/hooks.ts executeWithTimeout), so a slow call could meet the next one: the run is
-//   saved with `kv.compareAndSet`, and the one that saves second stops.
+//   is there already is given its next time anew, and one that is running keeps its lock; one whose
+//   application stopped while it ran is taken up again after 10 minutes (src/plugins/cron.ts
+//   CronAccessImpl `schedule`, CronExecutor `tick`, recoverStaleLocks). The hook's `timeout` ends
+//   the wait for the handler and not the handler (src/plugins/hooks.ts executeWithTimeout), so a
+//   slow call could meet the next one: the run is saved with `kv.compareAndSet`, and the one that
+//   saves second stops.
 // - The Admin draws a plugin's page from the blocks its route named `admin` answers to a POST,
 //   with `type` `page_load` or `form_submit` (@emdash-cms/admin 1.1.0 dist/index.js
 //   SandboxedPluginPage). The page's link shows in the sidebar for every role; the route's
@@ -112,7 +113,7 @@ import {
 	startedMessage,
 	type RefusedRequest,
 } from "../lib/egp-importer-page";
-import { advanceRun, startRun, type Run, type RunAccess } from "../lib/egp-run";
+import { AddressTaken, advanceRun, startRun, type Run, type RunAccess } from "../lib/egp-run";
 import { askEgp, userAgent } from "../lib/egp-source";
 import { OFFICE_CONTACT_PLUGIN, officeContactFrom } from "../lib/office-contact-settings";
 import { publicOrigin } from "../lib/site-identity";
@@ -198,12 +199,17 @@ function runAccessOf(ctx: PluginContext): RunAccess {
 			return saved.applied ? saved.revision : null;
 		},
 		ask: async (url) => askEgp(fetch, await agent(), url),
-		write: (notices) => importNotices(accessOf(ctx), notices),
+		write: (notices) =>
+			importNotices(
+				{ ...accessOf(ctx), addressTaken: (address) => new AddressTaken(address) },
+				notices,
+			),
 		report: (message, cause) => ctx.log.warn(message, cause),
 	};
 }
 
-/** What the Admin sends the page's route (@emdash-cms/blocks 1.1.0 BlockInteraction). */
+/** What the Admin sends the page's route (@emdash-cms/blocks 1.1.0
+ * dist/validation-CX9LT920.d.ts `BlockInteraction`). */
 interface PageRequest {
 	type?: unknown;
 	action_id?: unknown;

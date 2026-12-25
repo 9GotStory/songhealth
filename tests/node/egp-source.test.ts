@@ -129,6 +129,13 @@ describe("a feed answer", () => {
 		);
 	});
 
+	it("says which listings its own count has and it cannot find, such as one whose end is missing", () => {
+		const text = feedText([feedItem(), feedItem({ link: feedLink("99010000002", 1) })]);
+		const { notices, unread } = readFeed(answer(text.replace("</item>", ""), "text/xml"), "W0");
+		assert.equal(notices.length, 1);
+		assert.deepEqual(unread, ["the feed counts 2 listings and has 1"]);
+	});
+
 	it("is refused when it is not a whole feed: a page in its place, or a feed cut short", () => {
 		const whole = feedText([feedItem()]);
 		for (const text of [
@@ -175,7 +182,16 @@ describe("a notice's page", () => {
 	});
 
 	it("is without text when e-GP answers that the file is not found", () => {
-		assert.deepEqual(read(GONE_CONTENT), { lines: [], webDate: null });
+		for (const content of [
+			GONE_CONTENT,
+			GONE_CONTENT.replace("</span>", "<br>กรุณาติดต่อ</span>"),
+		]) {
+			assert.deepEqual(read(content), { lines: [], webDate: null });
+		}
+	});
+
+	it("is refused when e-GP answers with another error of its own, which is no text of the notice", () => {
+		assert.throws(() => read(GONE_CONTENT.replace("E4514", "E5001")), /ข้อผิดพลาด E5001/);
 	});
 
 	it("is without text when it is a page that shows a file in the notice's place, or a file itself", () => {

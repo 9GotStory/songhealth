@@ -893,13 +893,13 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   e-GP importer, which may reach one host alone, uses Node's `fetch`
   (`./src/lib/egp-source.ts` `askEgp`; #684 comment 8071312175).
 - A plugin's `ctx.cron.schedule(name, { schedule })` keeps a task in the database, its
-  expression read in UTC, and changes the one of that name when it is there, without touching
-  one that is running (`src/plugins/cron.ts` `CronAccessImpl`). The scheduler wakes at least once a
-  minute, claims the due tasks and calls the plugin's `cron` hook (`CronExecutor` `tick`,
+  expression read in UTC, and gives the one of that name, when it is there, the new expression
+  and next time; one that is running keeps its lock (`src/plugins/cron.ts`
+  `CronAccessImpl`). The scheduler wakes within a minute of the end of its last wake, claims the due tasks and calls the plugin's `cron` hook (`CronExecutor` `tick`,
   `src/plugins/scheduler/node.ts`). The next time is counted from when the call began, so a call
   of 40 seconds is followed by the next at the minute. The scheduled publishing sweep runs
-  beside the calls, and the scheduler wakes again only once both end, so a call that lasts delays the next
-  sweep. A task whose application stopped during its call is taken up again after 10 minutes
+  beside the calls, and the scheduler's own next wake comes only once both end, so a call that lasts delays the
+  next sweep; a `schedule` or a `cancel` meanwhile sets a wake of its own (`reschedule`). A task whose application stopped during its call is taken up again after 10 minutes
   (`recoverStaleLocks`, `STALE_LOCK_MINUTES`).
 - `ctx.kv.getVersioned(key)` gives a value with its revision, and
   `ctx.kv.compareAndSet(key, revision, value)` writes only while that is still the revision,
@@ -1122,7 +1122,8 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
 ## Scheduled publishing
 
 - On Node the runtime's own timer scheduler (`src/plugins/scheduler/node.ts`
-  `NodeCronScheduler`) wakes at least once a minute (`MAX_INTERVAL_MS`) and runs the scheduled
+  `NodeCronScheduler`) wakes within a minute (`MAX_INTERVAL_MS`) of the end of its last wake, a
+  plugin's `cron` call included, and runs the scheduled
   publishing sweep with each wake, with no request (`src/emdash-runtime.ts`, the
   `setSystemCleanup` callback). A sweep that fails writes `[scheduled-publish] Sweep failed:` with
   `console.error`, and one collection's failure writes

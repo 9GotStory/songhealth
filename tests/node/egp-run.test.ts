@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 
 import { importNotices } from "../../src/lib/egp-importer-writes.ts";
 import {
+	AddressTaken,
 	advanceRun,
 	isFeedClosed,
 	startRun,
@@ -461,6 +462,27 @@ describe("another failure", () => {
 		assert.doesNotMatch(error!.message, /content\.publish/);
 	});
 
+	it("of the write names the address when another entry holds it", async () => {
+		const s = scene("2031-03-10 18:00:00", { "W0 2031-03-04": [winnerItem("99010000001")] });
+		s.access.write = () => Promise.reject(new AddressTaken("egp-99010000001-result"));
+		await s.start("2031-03-04", "2031-03-04");
+		await s.finish();
+		assert.equal(s.run().skipped, 1);
+		assert.match(s.run().error!.message, /99010000001 .*ที่อยู่ egp-99010000001-result/);
+	});
+
+	it("of a page that shows e-GP's own error leaves the text the site holds", async () => {
+		const s = scene("2031-03-10 18:00:00", { "W0 2031-03-04": [winnerItem("99010000001")] });
+		await s.start("2031-03-04", "2031-03-04");
+		await s.finish();
+		const before = JSON.stringify(s.site.site("egp-99010000001-result"));
+		s.pages.set("99010000001", answer(pageText("99010000001", "<span>E4999:ระบบขัดข้อง</span>")));
+		await s.start("2031-03-04", "2031-03-04");
+		await s.finish();
+		assert.equal(JSON.stringify(s.site.site("egp-99010000001-result")), before);
+		assert.equal(s.run().skipped, 1);
+	});
+
 	it("that comes between refusals does not start their notice over for ever", async () => {
 		const s = scene("2031-03-10 18:00:00", { "W0 2031-03-04": [winnerItem("99010000001")] });
 		await s.start("2031-03-04", "2031-03-04");
@@ -625,6 +647,15 @@ describe("asking for a run", () => {
 		await s.finish();
 		assert.deepEqual(await s.start("2031-03-01", "2031-03-01"), accepted);
 		assert.equal(s.run().finishedAt, undefined);
+	});
+
+	it("right after one finished waits 3 seconds after that one's last answer", async () => {
+		const s = scene(now);
+		await s.start("2031-03-04", "2031-03-04");
+		await s.finish();
+		await s.start("2031-03-05", "2031-03-05");
+		await advanceRun(s.access);
+		assert.equal(s.asked[9].at - s.asked[8].answered, 3000);
 	});
 
 	it("twice at once starts one run and refuses the other", async () => {

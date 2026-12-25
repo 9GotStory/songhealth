@@ -71,7 +71,7 @@
 > 8050119826, `docs/adr/0013`):** procurement notices come from e-GP through a Songhealth plugin,
 > the e-GP importer, which passed the Extension Gate (§22) and publishes e-GP Announcements
 > itself (§7). Its requests go to one outside host, e-GP's, and no other (§19). #681 builds the
-> plugin and its import path, which asks e-GP nothing; #684 builds the requests to e-GP (§19).
+> plugin and its import path, which asks e-GP nothing; #684 builds the requests to e-GP.
 
 ---
 

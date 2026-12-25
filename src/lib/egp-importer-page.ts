@@ -1,10 +1,11 @@
 // The Admin's page "ประกาศจาก e-GP" (Feature 020 #684; spec #680 "Runs"; `05` §3.3): the state
 // of the last run, what it found and wrote, the last error, and the form that asks for a run by
 // hand. The plugin (src/plugins/egp-importer.ts) answers the Admin with these blocks, which
-// EmDash draws in its own look (@emdash-cms/blocks 1.1.0, Block Kit). The module has no runtime
+// EmDash draws in its own look (Block Kit, @emdash-cms/blocks 1.1.0
+// dist/validation-CX9LT920.d.ts `Block`). The module has no runtime
 // import but its neighbours', so node:test reads every state of the page.
 
-import { MOST_DAYS, feedRequests, isFeedClosed, type Run } from "./egp-run.ts";
+import { CLOSES_AT, MOST_DAYS, OPENS_AT, feedRequests, isFeedClosed, type Run } from "./egp-run.ts";
 import { formatThaiDate, formatThaiDateTime } from "./thai-date.ts";
 
 /** The path of the page under the plugin's own, and the name its link shows in the sidebar. */
@@ -20,7 +21,7 @@ interface DateInput {
 	initial_value?: string;
 }
 
-/** The blocks the page is made of, as @emdash-cms/blocks 1.1.0 takes them. */
+/** The blocks the page is made of, of those `Block` names. */
 type Block =
 	| { type: "header" | "section"; text: string }
 	| { type: "divider" }
@@ -49,7 +50,7 @@ const isStopped = ({ waitUntil }: Run, now: Date): boolean =>
 function stateOf(run: Run, now: Date): string {
 	if (run.finishedAt !== undefined) return "เสร็จแล้ว";
 	if (isStopped(run, now)) return `สะดุด จะดึงต่อเอง ${formatThaiDateTime(run.waitUntil!)}`;
-	return isFeedClosed(now) ? "รอเวลา 17:05 น." : "กำลังดึง";
+	return isFeedClosed(now) ? `รอเวลา ${OPENS_AT} น.` : "กำลังดึง";
 }
 
 /** The account of a run: a label and a value each. */
@@ -97,7 +98,7 @@ function runBlocks(run: Run | null, now: Date): Block[] {
 /** What the Admin says for a moment once a run is started at `now`. */
 export const startedMessage = (now: Date): string =>
 	isFeedClosed(now)
-		? "รับคำสั่งแล้ว จะเริ่มดึงเวลา 17:05 น."
+		? `รับคำสั่งแล้ว จะเริ่มดึงเวลา ${OPENS_AT} น.`
 		: "รับคำสั่งแล้ว จะเริ่มดึงภายใน 1 นาที";
 
 /** A day the form is filled with again, when it is one. */
@@ -117,7 +118,7 @@ export function importerPage(run: Run | null, now: Date, refused?: RefusedReques
 		{ type: "header", text: "ดึงเองตามช่วงวันที่" },
 		{
 			type: "section",
-			text: `เลือกได้ไม่เกิน ${MOST_DAYS} วันต่อครั้ง ถ้าสั่งในช่วง 08:25-17:05 น. ที่ปิดการดึง ระบบจะเริ่มดึงเวลา 17:05 น. ของวันเดียวกัน`,
+			text: `เลือกได้ไม่เกิน ${MOST_DAYS} วันต่อครั้ง ถ้าสั่งในช่วง ${CLOSES_AT}-${OPENS_AT} น. ที่ปิดการดึง ระบบจะเริ่มดึงเวลา ${OPENS_AT} น. ของวันเดียวกัน`,
 		},
 		...(refused === undefined
 			? []

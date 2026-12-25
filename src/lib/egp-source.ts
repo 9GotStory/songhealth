@@ -111,7 +111,8 @@ function readListing(item: string, type: NoticeType): ReturnType<typeof readNoti
 
 /**
  * The notices the feed of `type` lists, without their pages' text, and what is wrong with each
- * listing that cannot be read. Throws when the answer is not a whole feed.
+ * listing that cannot be read: one that the feed counts in its `countbyday` and that is not found
+ * among its items is one of these. Throws when the answer is not a whole feed.
  */
 export function readFeed(
 	answer: Answer,
@@ -125,6 +126,11 @@ export function readFeed(
 		const listing = readListing(item, type);
 		if ("refusal" in listing) unread.push(listing.refusal);
 		else notices.push(listing.value);
+	}
+	const found = notices.length + unread.length;
+	const counted = Number(elementOf(channel, "countbyday"));
+	for (let n = found; n < counted; n += 1) {
+		unread.push(`the feed counts ${counted} listings and has ${found}`);
 	}
 	return { notices, unread };
 }
@@ -211,13 +217,17 @@ function projectOf(page: string): string | undefined {
 	return input === undefined ? undefined : /\bvalue="([^"]*)"/i.exec(input)?.[1];
 }
 
-/** e-GP's words for a notice whose file it no longer has, which come with a 200. */
-const FILE_NOT_FOUND = /^E4514:/;
+/** An error of e-GP's own at the start of a page, which comes with a 200, and its code. */
+const EGP_ERROR = /^(E\d+):/;
+
+/** The code of e-GP's error for a notice whose file it no longer has. */
+const FILE_NOT_FOUND = "E4514";
 
 /**
  * The text of `notice`'s page and the day it went up on e-GP. A page whose file e-GP no longer
  * has, one without any text, and an answer that is a file and no page give no text. Throws when
- * the page is not the notice's own, as one that says e-GP is out of order.
+ * the page is not the notice's own, as one that says e-GP is out of order, and when it shows
+ * another error of e-GP's: neither may take the place of a text the site holds.
  */
 export function readPage(
 	answer: Answer,
@@ -230,8 +240,9 @@ export function readPage(
 		throw new Error("หน้าที่ e-GP ส่งกลับมาไม่ใช่หน้าของประกาศนี้");
 	}
 	const lines = linesOf(page);
-	const [only] = lines;
-	if (lines.length === 1 && typeof only === "string" && FILE_NOT_FOUND.test(only)) return none;
+	const error = EGP_ERROR.exec(lines.flat()[0] ?? "")?.[1];
+	if (error === FILE_NOT_FOUND) return none;
+	if (error !== undefined) throw new Error(`e-GP ตอบหน้านี้ด้วยข้อผิดพลาด ${error}`);
 	return { lines, webDate: webDateOf(lines) };
 }
 

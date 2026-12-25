@@ -1,14 +1,18 @@
 # Roles & Permissions — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 06-roles-permissions
-> **Status:** CLEAN REBASELINE v2.4 — CURRENT native-first V1
-> **Version:** 2.4
-> **Last Updated:** 3 พฤศจิกายน 2569 (2026-11-03): Feature 004, ITA in V1
+> **Status:** CLEAN REBASELINE v2.5 — CURRENT native-first V1
+> **Version:** 2.5
+> **Last Updated:** 26 ธันวาคม 2569 (2026-12-26): Feature 020, e-GP Announcements
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`, `04-homepage.md`, `05-admin-cms.md`
 > **Purpose:** กำหนด access-control requirements ที่จำเป็นต่อ Songhealth โดยไม่สร้าง role/permission model ซ้ำกับ CMS
 
 > **Feature 004 decision (Product Owner, 2026-11-02; spec #121, `docs/adr/0006`):** staff maintain
 > ITA with the native roles, as other content. ITA builds no historical-evidence guard (§7).
+
+> **Feature 020 decision (Product Owner, 2026-12-25; spec #680 "Runs"):** an Editor, as well as
+> an Administrator, asks for e-GP's procurement notices by hand (§2 item 7). The importer's own
+> settings stay the Administrator's.
 
 ---
 
@@ -30,6 +34,7 @@ Songhealth ต้อง enforce least privilege ที่ trusted server/system 
 4. Publish/Schedule content
 5. จัดการ content ของผู้อื่นเมื่อได้รับสิทธิ์สูงกว่า
 6. จัดการ schema/users/settings/plugins/backup/import เฉพาะ administrator-level access
+7. สั่งดึงประกาศจาก e-GP ตามช่วงวันที่และดูผล (`05` §3.3) สำหรับ Editor และ Administrator
 
 ไม่จำเป็นต้องสร้างชื่อ Role ของ Songhealth หาก native role model ครอบคลุม responsibility เหล่านี้อยู่แล้ว.
 

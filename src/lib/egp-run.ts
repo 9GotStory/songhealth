@@ -9,7 +9,7 @@
 // and a failure are one case: the next call goes on from the position. An application that stops
 // between a step and its save asks that one request again, which changes nothing, since the
 // import writes the same notices to the same end; an Announcement that step made is then counted
-// as rewritten.
+// as rewritten, as one is whose write failed after it was made.
 //
 // The plugin (src/plugins/egp-importer.ts) hands in the clock, the request, the import and the
 // place the position is saved, `RunAccess`, so node:test gives its own. The module has no runtime
@@ -33,7 +33,7 @@ const SPACING_MS = 3000;
 /** How long a request that was refused or failed waits before it is asked again. */
 const RETRY_MS = 2 * 60_000;
 
-/** How many times in a row a request may be refused, or fail, before it is given up. */
+/** How many refusals in a row, or failures at one position, give a request up. */
 const TRIES = 3;
 
 /**
@@ -72,7 +72,7 @@ export interface Run {
 	askedAt?: string;
 	/** How many times in a row the request at the position was refused, a 429. */
 	refused: number;
-	/** How many times it failed otherwise since the position reached it. */
+	/** How many times it failed otherwise, refusals between them or not, before it was given up. */
 	failed: number;
 	/** No request before this time: the last refusal or failure is waited out until then. */
 	waitUntil?: string;
@@ -83,6 +83,14 @@ export interface Run {
 	/** The notices it gave up, and the listings of the feed it could not read. */
 	skipped: number;
 	error?: RunError;
+}
+
+/** Another entry holds the address a notice's Announcement belongs at. */
+export class AddressTaken extends Error {
+	constructor(address: string) {
+		super(`มีเนื้อหาอื่นใช้ที่อยู่ ${address} อยู่แล้ว`);
+		this.name = "AddressTaken";
+	}
 }
 
 /** What a run calls of the application. */
@@ -100,7 +108,10 @@ export interface RunAccess {
 	save(run: Run, revision: string | null): Promise<string | null>;
 	/** Ask e-GP for an address (./egp-source.ts askEgp). */
 	ask(url: string): Promise<Answer>;
-	/** Import notices that were read whole (./egp-importer-writes.ts importNotices). */
+	/**
+	 * Import notices that were read whole (./egp-importer-writes.ts importNotices). It throws
+	 * `AddressTaken`, whose words are shown to staff; the words of any other error go to the log.
+	 */
 	write(notices: EgpNotice[]): Promise<{ created: number; rewritten: number }>;
 	/** Tell the application's log what went wrong, in its own words. */
 	report(message: string, cause: unknown): void;
@@ -112,13 +123,14 @@ const inBangkok = (time: Date): string => new Date(time.getTime() + 7 * 60 * 60_
 /** The Bangkok day of an instant, as YYYY-MM-DD. */
 const bangkokDay = (time: Date): string => inBangkok(time).slice(0, 10);
 
-/** The time each day the feed opens at, five minutes after e-GP opens it (#680 "The source"). */
-const OPENS_AT = "17:05";
+/** The times each day the feed closes and opens at, five minutes inside e-GP's own (#680). */
+export const CLOSES_AT = "08:25";
+export const OPENS_AT = "17:05";
 
 /** Whether no request may be made at `time`: from 08:25 to 17:05 in Bangkok, each day. */
 export function isFeedClosed(time: Date): boolean {
 	const clock = inBangkok(time).slice(11, 16);
-	return clock >= "08:25" && clock < OPENS_AT;
+	return clock >= CLOSES_AT && clock < OPENS_AT;
 }
 
 /** The first time after `time` that the feed opens. */
@@ -171,6 +183,8 @@ export async function startRun(
 		startedAt: now.toISOString(),
 		next: 0,
 		pages: [],
+		// The first request keeps its distance from the last one of the run before.
+		...(held?.run.askedAt === undefined ? {} : { askedAt: held.run.askedAt }),
 		refused: 0,
 		failed: 0,
 		notices: 0,
@@ -213,6 +227,7 @@ async function afterPage(
 	const { created } = await access
 		.write(listings.map((listing) => ({ ...listing, ...page })))
 		.catch((cause: unknown) => {
+			if (cause instanceof AddressTaken) throw cause;
 			throw new Error("เขียนประกาศลงเว็บไซต์ไม่สำเร็จ", { cause });
 		});
 	const address = addressOf(notice);
@@ -223,7 +238,7 @@ async function afterPage(
 /**
  * The run after its request was refused or failed. It is asked again after `RETRY_MS`, or when
  * the feed opens where that falls in the hours it is closed. Three refusals in a row, or three
- * failures of a feed request, end the night's work: it is asked again when the feed opens next.
+ * failures of one feed request, end the night's work: it is asked again when the feed opens next.
  * Three failures of one notice give the notice up, and the run goes on (#684 comment 8071312175,
  * answer 2).
  */

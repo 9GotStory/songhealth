@@ -1309,6 +1309,8 @@ test("the page ประกาศจาก e-GP shows the Administrator that no 
 		!devAdminSessionRequested(),
 		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the importer's page`,
 	);
+	// Two loads of the Admin and four answers of the page.
+	test.setTimeout(90_000);
 	const main = page.getByRole("main");
 	const days = main.locator('input[type="date"]');
 	const submit = main.getByRole("button", { name: "ดึงจาก e-GP", exact: true });
@@ -1350,7 +1352,8 @@ test("the page ประกาศจาก e-GP shows the Administrator that no 
 		seen.logout = await closeDevAdminSession(context);
 	}
 
-	// A run made by hand on this runtime leaves its account: the run's evidence clears it (#684).
+	// A run made on this runtime leaves its account in the plugin's store, under `state:run`, which
+	// nothing in the plugin clears: whoever made one deletes it (#684).
 	expect(seen).toEqual({
 		neverRun: 1,
 		days: 2,
