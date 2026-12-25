@@ -148,7 +148,11 @@ the real state first and only adds what is missing:
     left behind: synthetic entries (live or in trash), media, terms, bylines, redirects and menu
     items. It exits 1 while any remain. It also counts the demo dataset's entries and lists any
     that is not published, with exit 1: a suite that returns the runtime's content to draft can
-    fail to give it back, and `demo-dataset.ts add` publishes it again.
+    fail to give it back, and `demo-dataset.ts add` publishes it again. What the e-GP importer
+    keeps counts as residue whatever its marks: its notices, the records of their addresses and
+    its last run. After the Announcements are permanently deleted, the plugin's `forget` route
+    takes the notices with their records; the run is the row
+    `plugin:songhealth-egp-importer:state:run` of `options`, which no route deletes (#684 retro).
   - **The database during a run.** Residue's last line counts the database connection errors in
     the app's journal over the last hour, with the first one's time. A suite's timeout or a 500
     from the native API at that time is the host's: run that suite again alone before reading

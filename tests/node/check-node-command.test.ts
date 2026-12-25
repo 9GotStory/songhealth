@@ -1,5 +1,7 @@
 // The Node check run whole (#661 retro): scripts/check-node.sh against the pin of this checkout's
-// `package.json`, with a stand-in `node` on a private PATH that answers another version.
+// `package.json`, with a stand-in `node` on a private PATH that answers another version. And
+// scripts/local-checks.sh, which asks it before the first check (#684 retro: a run outside
+// `fnm exec` failed six node tests on the other Node, minutes in).
 
 import { readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -61,4 +63,24 @@ describe("the Node check", () => {
 				want: 1,
 				has: [`running Node ${running}`, `pins ${PINNED}`, "fnm exec <command>"],
 			}));
+
+	it("stops the local checks before their first one", async () => {
+		const box = new NodeBox();
+		try {
+			for (const name of ["mkdir", "git", "wc", "date", "grep"])
+				symlinkSync(tool(name), box.path(`bin/${name}`));
+			box.script("bin/npm", "echo THE-CHECKS-RAN >&2; exit 1");
+			const env = { PATH: box.path("bin"), RUNNING: `${major}.${minor}.${patch + 1}` };
+			const ran = await runProgram(
+				box,
+				tool("bash"),
+				[join(ROOT, "scripts/local-checks.sh"), box.path("out")],
+				{ env },
+			);
+			const wanted = { want: 2, has: ["fnm exec <command>"], lacks: ["typecheck:"] };
+			expectAsWanted(ran, misses(ran, wanted));
+		} finally {
+			box.remove();
+		}
+	});
 });
