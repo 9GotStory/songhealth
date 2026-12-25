@@ -1,10 +1,12 @@
-// A run of the e-GP importer (Feature 020 #684; spec #680 "The source", "Runs"; #684 comment
-// 8071312175): which requests it makes, in which order and when, what it does about a refusal and
-// a failure, and that it goes on from its saved position whatever stopped it.
+// A run of the e-GP importer (Feature 020 #684, #685; spec #680 "The source", "Runs"; #684 comment
+// 8071312175, #685 comment 8079100629): which requests it makes, in which order and when, what it
+// does about a refusal and a failure, that it goes on from its saved position whatever stopped
+// it, when the weekly run starts by itself, and what the pause switch stops.
 //
-// The test gives the run its clock, its request function, the place its position is saved and the
-// site it writes to, a stand-in for EmDash (egp-importer.helpers.ts). Every answer is made up
-// (egp-source.helpers.ts), and no test asks e-GP for anything.
+// The test gives the run its clock, its request function, its schedule, its pause switch, the
+// place its position is saved and the site it writes to, a stand-in for EmDash
+// (egp-importer.helpers.ts). Every answer is made up (egp-source.helpers.ts), and no test asks
+// e-GP for anything.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -12,8 +14,12 @@ import { describe, it } from "node:test";
 import { importNotices } from "../../src/lib/egp-importer-writes.ts";
 import {
 	AddressTaken,
+	SCHEDULE,
 	advanceRun,
 	isFeedClosed,
+	isPausedBy,
+	onSchedule,
+	readImporter,
 	startRun,
 	type Run,
 	type RunAccess,
@@ -45,6 +51,22 @@ const feedsOf = (day: string): string[] => TYPES.map((type) => `${type} ${day}`)
 class Died extends Error {}
 
 /**
+ * Whether a schedule's expression names the minute `at`: five fields, each a number or "*", read
+ * in UTC, as EmDash reads a plugin's (emdash 1.1.0 src/plugins/cron.ts nextCronTime).
+ */
+function isDue(expression: string, at: number): boolean {
+	const time = new Date(at);
+	const parts = [
+		time.getUTCMinutes(),
+		time.getUTCHours(),
+		time.getUTCDate(),
+		time.getUTCMonth() + 1,
+		time.getUTCDay(),
+	];
+	return expression.split(" ").every((field, n) => field === "*" || Number(field) === parts[n]);
+}
+
+/**
  * e-GP, the clock and the site as a case sets them. A request takes a second, `feeds` holds what
  * the feed lists by "<type> <day>", and every other feed answer lists nothing.
  */
@@ -57,7 +79,9 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 	const failures: Array<{ what: string; times: number; error: Error }> = [];
 	const pages = new Map<string, Answer>();
 	let whileAsking: (() => void) | undefined;
-	let woken = false;
+	/** The tasks the importer asked the schedule for, each with the times it is called at. */
+	const tasks = new Map<string, string>();
+	let paused = false;
 	/** The calls left before the application dies, and whether it is dead. */
 	let life = Number.POSITIVE_INFINITY;
 	let calls = 0;
@@ -84,9 +108,16 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 
 	const access: RunAccess = {
 		now: () => new Date(clock),
-		async wake() {
+		async isPaused() {
 			await live();
-			woken = true;
+			return paused;
+		},
+		async wake(task) {
+			await live();
+			if (!tasks.has(task)) tasks.set(task, SCHEDULE[task]);
+			let next = Math.floor(clock / MINUTE) * MINUTE + MINUTE;
+			while (!isDue(SCHEDULE[task], next)) next += MINUTE;
+			return new Date(next);
 		},
 		async wait(ms) {
 			await live();
@@ -152,7 +183,13 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 		},
 		calls: () => calls,
 		/** Whether a run asked for the schedule. */
-		woken: () => woken,
+		woken: () => tasks.has("run"),
+		/** Turn the pause switch on or off. */
+		pause(on: boolean) {
+			paused = on;
+		},
+		/** What the Admin's page reads when someone opens it. */
+		open: () => readImporter(access),
 		/** Stop the application at the `nth` call from now, and start it again. */
 		dieAt(nth: number) {
 			life = nth - 1;
@@ -162,16 +199,23 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 		},
 		start: (from: string, to: string) => startRun(access, { from, to }),
 		/**
-		 * What the schedule does in `count` minutes, once a run asked for it: one tick at each, none
-		 * beside another.
+		 * What the schedule does in `count` minutes: at each, a call for every task the importer
+		 * asked for that is due then, none beside another. A task asked for during a minute's calls
+		 * is called from the next minute on.
 		 */
 		async minutes(count: number) {
-			assert.ok(woken, "a run asked for the schedule");
 			const end = clock + count * MINUTE;
 			while (clock < end) {
-				clock = Math.floor(clock / MINUTE) * MINUTE + MINUTE;
-				await advanceRun(access);
+				const minute = Math.floor(clock / MINUTE) * MINUTE + MINUTE;
+				clock = minute;
+				for (const [task, expression] of [...tasks]) {
+					if (isDue(expression, minute)) await onSchedule(access, task);
+				}
 			}
+		},
+		/** The schedule's minutes up to a Bangkok time, that minute's calls made. */
+		async until(time: string) {
+			while (clock < bangkok(time)) await this.minutes(1);
 		},
 		/** Tick until the run is finished, `days` at most. */
 		async finish(days = 3) {
@@ -665,5 +709,230 @@ describe("asking for a run", () => {
 			s.start("2031-03-05", "2031-03-05"),
 		]);
 		assert.equal(answers.filter((answered) => "refusal" in answered).length, 1);
+	});
+});
+
+describe("the weekly run", () => {
+	it("starts at Sunday 19:00 in Bangkok once the page was opened, over the 180 days that end that day, on a run by hand's path, and ends the same night", async () => {
+		const s = scene("2031-03-05 10:00:00", { "W0 2031-03-09": [winnerItem("99010000001")] });
+		const { run, paused, nextWeekly } = await s.open();
+		assert.deepEqual(
+			{ run, paused, nextWeekly: timeOf(Date.parse(nextWeekly)) },
+			{ run: null, paused: false, nextWeekly: "2031-03-09 19:00:00" },
+		);
+		await s.until("2031-03-09 18:59:00");
+		assert.equal(await s.access.load(), null);
+		await s.minutes(1);
+		const { kind, from, to, startedAt } = s.run();
+		assert.deepEqual(
+			{ kind, from, to, startedAt: timeOf(Date.parse(startedAt)) },
+			{ kind: "weekly", from: "2030-09-11", to: "2031-03-09", startedAt: "2031-03-09 19:00:00" },
+		);
+		await s.finish();
+		const names = s.names();
+		assert.equal(names.length, 180 * 9 + 1);
+		assert.deepEqual(names.slice(0, 9), feedsOf("2030-09-11"));
+		assert.deepEqual(names.slice(-6), [
+			"W0 2031-03-09",
+			"page 99010000001",
+			...feedsOf("2031-03-09").slice(5),
+		]);
+		assert.ok(s.site.site("egp-99010000001-result"));
+		assert.ok(timeOf(Date.parse(s.run().finishedAt!)) < "2031-03-10 00:00:00");
+	});
+
+	it("goes on as it was when the page is opened again, before it starts and while it runs", async () => {
+		const s = scene("2031-03-05 10:00:00");
+		await s.open();
+		await s.open();
+		await s.until("2031-03-09 19:00:00");
+		await s.open();
+		await s.finish();
+		assert.equal(s.names().length, 180 * 9);
+	});
+
+	for (const [words, at, from, to, first] of [
+		[
+			"after midnight in Bangkok, while the day before lasts in UTC",
+			"2031-03-10 00:30:00",
+			"2030-09-12",
+			"2031-03-10",
+			"2031-03-10 00:31:00",
+		],
+		[
+			"in the hours the feed is closed",
+			"2031-03-10 09:00:00",
+			"2030-09-12",
+			"2031-03-10",
+			"2031-03-10 17:05:00",
+		],
+	] as const) {
+		it(`started late, ${words}, covers the 180 days that end on the day it starts`, async () => {
+			const s = scene(at);
+			await onSchedule(s.access, "weekly");
+			assert.deepEqual([s.run().kind, s.run().from, s.run().to], ["weekly", from, to]);
+			await s.until("2031-03-10 17:06:00");
+			assert.equal(timeOf(s.asked[0].at), first);
+		});
+	}
+
+	it("is left out while another run is unfinished, which goes on to its end, and starts the Sunday after", async () => {
+		const s = scene("2031-03-09 18:50:00");
+		await s.open();
+		assert.deepEqual(await s.start("2031-02-07", "2031-03-09"), accepted);
+		await s.until("2031-03-09 19:05:00");
+		const meanwhile = s.run();
+		assert.deepEqual([meanwhile.kind, meanwhile.finishedAt], ["manual", undefined]);
+		await s.finish();
+		assert.deepEqual([s.run().kind, s.run().to], ["manual", "2031-03-09"]);
+		assert.equal(s.names().length, 31 * 9);
+		await s.until("2031-03-16 19:00:00");
+		assert.deepEqual([s.run().kind, s.run().to], ["weekly", "2031-03-16"]);
+	});
+
+	it("that did not finish goes on the next night, at 17:05, to its end", async () => {
+		const s = scene("2031-03-09 18:59:00");
+		await s.open();
+		await s.minutes(1);
+		s.fail("B0 2030-09-11", 3, new Refused());
+		await s.finish();
+		const times = s.timesOf("B0 2030-09-11");
+		assert.equal(times.length, 4);
+		assert.ok(times[2] < "2031-03-09 19:15", times.join());
+		assert.equal(times[3], "2031-03-10 17:05:00");
+		assert.equal(s.run().kind, "weekly");
+		assert.equal(s.names().length, 180 * 9 + 3);
+	});
+
+	it("leaves a run by hand asked for while it is unfinished refused", async () => {
+		const s = scene("2031-03-09 18:59:00");
+		await s.open();
+		await s.minutes(2);
+		const answered = await s.start("2031-03-04", "2031-03-04");
+		assert.ok("refusal" in answered);
+		assert.match(answered.refusal, /ยังไม่เสร็จ/);
+		assert.equal(s.run().kind, "weekly");
+	});
+});
+
+describe("the pause switch", () => {
+	const PAUSED = /ผู้ดูแลระบบหยุดการดึงจาก e-GP ไว้ จึงยังสั่งดึงไม่ได้/;
+
+	it("is on until it is first turned off: nothing kept for it reads as paused", () => {
+		assert.deepEqual([undefined, null, true, false].map(isPausedBy), [true, true, true, false]);
+	});
+
+	it("is read with the page, on and off", async () => {
+		const s = scene("2031-03-05 10:00:00");
+		s.pause(true);
+		assert.equal((await s.open()).paused, true);
+		s.pause(false);
+		assert.equal((await s.open()).paused, false);
+	});
+
+	it("on, lets no weekly run start at Sunday 19:00; turned off after it, none starts until the Sunday after", async () => {
+		const s = scene("2031-03-09 18:50:00");
+		await s.open();
+		s.pause(true);
+		await s.until("2031-03-09 19:30:00");
+		s.pause(false);
+		await s.until("2031-03-16 18:59:00");
+		assert.equal(await s.access.load(), null);
+		assert.deepEqual(s.names(), []);
+		await s.minutes(1);
+		assert.deepEqual([s.run().kind, s.run().to], ["weekly", "2031-03-16"]);
+	});
+
+	it("on, refuses a fetch by hand in words that say the importer is paused, whatever days it names, and starts none; off, the same fetch starts", async () => {
+		const s = scene("2031-03-10 18:00:00");
+		s.pause(true);
+		for (const days of [
+			{ from: "2031-03-04", to: "2031-03-04" },
+			{ from: "", to: "2031-03-04" },
+		]) {
+			const answered = await startRun(s.access, days);
+			assert.ok("refusal" in answered);
+			assert.match(answered.refusal, PAUSED);
+		}
+		assert.equal(await s.access.load(), null);
+		assert.equal(s.woken(), false);
+		s.pause(false);
+		assert.deepEqual(await s.start("2031-03-04", "2031-03-04"), accepted);
+	});
+
+	it("turned on drops a run that waits for 17:05 within a minute, with no request made, and the run does not come back when it is turned off", async () => {
+		const s = scene("2031-03-10 12:00:20");
+		await s.start("2031-03-04", "2031-03-04");
+		s.pause(true);
+		await s.minutes(1);
+		const dropped = s.run();
+		assert.equal(timeOf(Date.parse(dropped.droppedAt!)), "2031-03-10 12:01:00");
+		assert.equal(dropped.finishedAt, undefined);
+		s.pause(false);
+		await s.until("2031-03-11 19:00:00");
+		assert.deepEqual(s.names(), []);
+		assert.deepEqual(s.run(), dropped);
+	});
+
+	it("turned on drops a run that waits out a failure, before its wait is over", async () => {
+		const s = scene("2031-03-10 18:00:00");
+		await s.start("2031-03-04", "2031-03-04");
+		s.fail("P0 2031-03-04", 1, new Error("พัง"));
+		await s.minutes(1);
+		assert.ok(s.run().waitUntil);
+		s.pause(true);
+		await s.minutes(1);
+		assert.equal(timeOf(Date.parse(s.run().droppedAt!)), "2031-03-10 18:02:00");
+		await s.minutes(10);
+		assert.deepEqual(s.names(), ["P0 2031-03-04"]);
+	});
+
+	it("turned on while a request is under way ends that request and makes no other: the run is dropped with what it had done, and what it wrote stays on the site", async () => {
+		const s = scene("2031-03-10 18:00:00", { "W0 2031-03-04": [winnerItem("99010000001")] });
+		await s.start("2031-03-04", "2031-03-07");
+		s.whileAsking(() => {
+			if (s.names().at(-1) === "D1 2031-03-04") s.pause(true);
+		});
+		await s.minutes(5);
+		assert.deepEqual(s.names(), [
+			...feedsOf("2031-03-04").slice(0, 5),
+			"page 99010000001",
+			"D1 2031-03-04",
+		]);
+		const { next, notices, written, droppedAt, finishedAt } = s.run();
+		assert.deepEqual(
+			{ next, notices, written, finishedAt },
+			{
+				next: 6,
+				notices: 1,
+				written: { "egp-99010000001-result": "created" },
+				finishedAt: undefined,
+			},
+		);
+		assert.ok(timeOf(Date.parse(droppedAt!)) < "2031-03-10 18:02:00", String(droppedAt));
+		assert.ok(s.site.site("egp-99010000001-result"));
+	});
+
+	it("on, leaves a finished run as it ended", async () => {
+		const s = scene("2031-03-10 18:00:00");
+		await s.start("2031-03-04", "2031-03-04");
+		await s.finish();
+		const finished = s.run();
+		s.pause(true);
+		await s.minutes(3);
+		assert.deepEqual(s.run(), finished);
+	});
+
+	it("turned off after it dropped a run lets a new one be asked for, and the dropped run's requests are not made by it", async () => {
+		const s = scene("2031-03-10 18:00:00");
+		await s.start("2031-03-04", "2031-03-07");
+		s.pause(true);
+		await s.minutes(1);
+		assert.ok(s.run().droppedAt);
+		s.pause(false);
+		assert.deepEqual(await s.start("2031-03-08", "2031-03-08"), accepted);
+		await s.finish();
+		assert.deepEqual(s.names(), feedsOf("2031-03-08"));
+		assert.equal(s.run().droppedAt, undefined);
 	});
 });

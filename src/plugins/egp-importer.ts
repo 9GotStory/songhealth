@@ -1,4 +1,4 @@
-// The Songhealth e-GP importer (Feature 020 #681, #682, #683; spec #680 "The importer is a
+// The Songhealth e-GP importer (Feature 020 #681 to #685; spec #680 "The importer is a
 // Songhealth plugin", "From notices to Announcements", "Publishing", "Hidden"; ADR 0013). It keeps
 // each e-GP Notice it is given and writes the e-GP Announcement the notice belongs to
 // (GLOSSARY.md): one published Announcement of the type จัดซื้อจัดจ้าง for a project's invitation,
@@ -6,8 +6,11 @@
 // gives it and written from every notice the importer holds for that address. Its import path
 // takes notices an Administrator hands it, already read. Its page in the Admin, "ประกาศจาก
 // e-GP", has an Editor or an Administrator ask for a run over a range of days (#684), which reads
-// e-GP's feed and pages and hands the notices to the same import. One that staff made Hidden, by
-// the tick in its edit form, it keeps off the site until they turn the tick off.
+// e-GP's feed and pages and hands the notices to the same import, and each Sunday at 19:00 it
+// starts such a run itself, over the last 180 days (#685). One that staff made Hidden, by the tick
+// in its edit form, it keeps off the site until they turn the tick off. Its one setting is the
+// pause switch, the Administrator's alone, which stops every request to e-GP and nothing else, and
+// is on until it is first turned off (#685 comment 8079100629).
 //
 // This file holds the plugin's routes, its hooks and EmDash's types. The two sequences that
 // write, an address's e-GP Announcement and the step after a save or a publication of one, are
@@ -74,6 +77,19 @@
 //   the wait for the handler and not the handler (src/plugins/hooks.ts executeWithTimeout), so a
 //   slow call could meet the next one: the run is saved with `kv.compareAndSet`, and the one that
 //   saves second stops.
+// - One `cron` hook takes every task of the plugin, told apart by the event's `name`
+//   (src/plugins/types.ts CronEvent): `run` for a run's steps and `weekly` for the weekly start.
+//   EmDash calls nothing of a configured plugin when the application starts or when its settings
+//   are saved (src/emdash-runtime.ts runPluginInstallLifecycle, setPluginStatus;
+//   src/api/handlers/plugin-settings.ts), so the weekly task is asked for when the page is read,
+//   and only when `cron.list()` does not hold it: `schedule` would give a weekly start that is
+//   due, and not yet called, the Sunday after.
+// - `ctx.settings.get` gives what is stored for a setting and never its schema's default, which
+//   the Admin's settings form alone shows (src/plugins/settings.ts createSettingsAccess,
+//   src/api/handlers/plugin-settings.ts buildSettingsResponse). The pause switch therefore reads
+//   as on unless `false` is stored (src/lib/egp-run.ts isPausedBy), which is how a new
+//   installation starts paused, and it is read at each call, since a save of the form calls
+//   nothing here.
 // - The Admin draws a plugin's page from the blocks its route named `admin` answers to a POST,
 //   with `type` `page_load` or `form_submit` (@emdash-cms/admin 1.1.0 dist/index.js
 //   SandboxedPluginPage). The page's link shows in the sidebar for every role; the route's
@@ -109,11 +125,21 @@ import {
 import {
 	FETCH_ACTION,
 	IMPORTER_PAGE,
+	IMPORTER_SETTINGS,
 	importerPage,
 	startedMessage,
 	type RefusedRequest,
 } from "../lib/egp-importer-page";
-import { AddressTaken, advanceRun, startRun, type Run, type RunAccess } from "../lib/egp-run";
+import {
+	AddressTaken,
+	SCHEDULE,
+	isPausedBy,
+	onSchedule,
+	readImporter,
+	startRun,
+	type Run,
+	type RunAccess,
+} from "../lib/egp-run";
 import { askEgp, userAgent } from "../lib/egp-source";
 import { OFFICE_CONTACT_PLUGIN, officeContactFrom } from "../lib/office-contact-settings";
 import { publicOrigin } from "../lib/site-identity";
@@ -164,6 +190,9 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 /** Where the last run is kept in the plugin's key-value store. */
 const RUN_KEY = "state:run";
 
+/** The pause switch among the plugin's settings. */
+const PAUSE_SETTING = "paused" satisfies keyof typeof IMPORTER_SETTINGS;
+
 /**
  * How long EmDash waits for one call of a run: its steps start within 40 seconds, and the last may
  * wait 30 for e-GP and then write (src/lib/egp-run.ts, src/lib/egp-source.ts).
@@ -186,9 +215,20 @@ function runAccessOf(ctx: PluginContext): RunAccess {
 	return {
 		now: () => new Date(),
 		wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-		async wake() {
-			if (!ctx.cron) throw new Error("the importer has no schedule");
-			await ctx.cron.schedule("run", { schedule: "* * * * *" });
+		isPaused: async () => isPausedBy(await ctx.settings.get(PAUSE_SETTING)),
+		async wake(task) {
+			const { cron } = ctx;
+			if (!cron) throw new Error("the importer has no schedule");
+			const next = async () => (await cron.list()).find(({ name }) => name === task)?.nextRunAt;
+			let at = await next();
+			// Only a task that is not there is asked for: asking again gives one its next time anew,
+			// and would pass over a weekly start that is due and not yet called.
+			if (at === undefined) {
+				await cron.schedule(task, { schedule: SCHEDULE[task] });
+				at = await next();
+			}
+			if (at === undefined) throw new Error(`the importer's task ${task} is not in the schedule`);
+			return new Date(at);
 		},
 		async load() {
 			const held = await ctx.kv.getVersioned<Run>(RUN_KEY);
@@ -245,9 +285,15 @@ export function createPlugin() {
 		hooks: {
 			"content:afterSave": followTick,
 			"content:afterPublish": followTick,
-			cron: { timeout: TICK_LIMIT_MS, handler: (_event, ctx) => advanceRun(runAccessOf(ctx)) },
+			cron: {
+				timeout: TICK_LIMIT_MS,
+				handler: ({ name }, ctx) => onSchedule(runAccessOf(ctx), name),
+			},
 		},
-		admin: { pages: [{ ...IMPORTER_PAGE, icon: "download" }] },
+		admin: {
+			settingsSchema: IMPORTER_SETTINGS,
+			pages: [{ ...IMPORTER_PAGE, icon: "download" }],
+		},
 		routes: {
 			// The Admin's page: the last run, and the form that asks for one by hand (#684).
 			admin: {
@@ -264,8 +310,8 @@ export function createPlugin() {
 						if ("refusal" in answer) refused = { ...days, ...answer };
 						else toast = { message: startedMessage(access.now()), type: "success" };
 					}
-					const held = await access.load();
-					return { blocks: importerPage(held?.run ?? null, access.now(), refused), toast };
+					const importer = await readImporter(access);
+					return { blocks: importerPage(importer, access.now(), refused), toast };
 				},
 			},
 			// Keep each notice given, then write the e-GP Announcement of each address they belong

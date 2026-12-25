@@ -1,11 +1,21 @@
-// The Admin's page "ประกาศจาก e-GP" (Feature 020 #684; spec #680 "Runs"; `05` §3.3): the state
-// of the last run, what it found and wrote, the last error, and the form that asks for a run by
-// hand. The plugin (src/plugins/egp-importer.ts) answers the Admin with these blocks, which
-// EmDash draws in its own look (Block Kit, @emdash-cms/blocks 1.1.0
+// The Admin's page "ประกาศจาก e-GP" (Feature 020 #684, #685; spec #680 "Runs"; `05` §3.3; #685
+// comment 8079100629, answer 3, item 7): whether the importer is paused, when its weekly run
+// starts next, the state of the last run, what it found and wrote, the last error, and the form
+// that asks for a run by hand. The pause switch itself is the plugin's one setting, which EmDash
+// shows in its own settings form. The plugin (src/plugins/egp-importer.ts) answers the Admin with
+// these blocks, which EmDash draws in its own look (Block Kit, @emdash-cms/blocks 1.1.0
 // dist/validation-CX9LT920.d.ts `Block`). The module has no runtime
 // import but its neighbours', so node:test reads every state of the page.
 
-import { CLOSES_AT, MOST_DAYS, OPENS_AT, feedRequests, isFeedClosed, type Run } from "./egp-run.ts";
+import {
+	CLOSES_AT,
+	MOST_DAYS,
+	OPENS_AT,
+	feedRequests,
+	isFeedClosed,
+	type Importer,
+	type Run,
+} from "./egp-run.ts";
 import { formatThaiDate, formatThaiDateTime } from "./thai-date.ts";
 
 /** The path of the page under the plugin's own, and the name its link shows in the sidebar. */
@@ -41,7 +51,23 @@ export interface RefusedRequest {
 	to?: unknown;
 }
 
-const KIND_WORDS: Record<Run["kind"], string> = { manual: "ดึงเอง" };
+/**
+ * The importer's one setting, the pause switch, as EmDash's settings form shows it to the
+ * Administrator: a switch with its name and this description beside it
+ * (@emdash-cms/admin/dist/index.js SettingFieldInput). The form shows the default, on, until it
+ * is first saved (emdash 1.1.0 src/api/handlers/plugin-settings.ts buildSettingsResponse), which
+ * is what the importer reads of a switch that keeps nothing (./egp-run.ts isPausedBy).
+ */
+export const IMPORTER_SETTINGS = {
+	paused: {
+		type: "boolean",
+		label: "หยุดดึงจาก e-GP ชั่วคราว",
+		description: "เมื่อเปิด รอบประจำสัปดาห์และการดึงเองจะไม่ทำงาน ประกาศที่มีอยู่ยังแสดงตามเดิม",
+		default: true,
+	},
+} as const;
+
+const KIND_WORDS: Record<Run["kind"], string> = { manual: "ดึงเอง", weekly: "ประจำสัปดาห์" };
 
 /** Whether a run waits, at `now`, after a refusal or a failure. */
 const isStopped = ({ waitUntil }: Run, now: Date): boolean =>
@@ -49,16 +75,33 @@ const isStopped = ({ waitUntil }: Run, now: Date): boolean =>
 
 function stateOf(run: Run, now: Date): string {
 	if (run.finishedAt !== undefined) return "เสร็จแล้ว";
+	if (run.droppedAt !== undefined) return "ยกเลิกเมื่อหยุดการดึง";
 	if (isStopped(run, now)) return `สะดุด จะดึงต่อเอง ${formatThaiDateTime(run.waitUntil!)}`;
 	return isFeedClosed(now) ? `รอเวลา ${OPENS_AT} น.` : "กำลังดึง";
 }
 
-/** The account of a run: a label and a value each. */
-function accountOf(run: Run, now: Date): Array<{ label: string; value: string }> {
+/**
+ * The account of the importer and its last run: a label and a value each. Paused, the state says
+ * so over the run's own, and no weekly run is to come.
+ */
+function accountOf(
+	{ run, paused, nextWeekly }: Importer,
+	now: Date,
+): Array<{ label: string; value: string }> {
+	const state = run === null ? "ยังไม่เคยดึง" : stateOf(run, now);
+	const values: Array<[string, string]> = [
+		["สถานะ", paused ? "หยุดไว้" : state],
+		["รอบประจำสัปดาห์ถัดไป", paused ? "-" : formatThaiDateTime(nextWeekly)],
+		...(run === null ? [] : runAccount(run)),
+	];
+	return values.map(([label, value]) => ({ label, value }));
+}
+
+/** What a run was asked and what it did. */
+function runAccount(run: Run): Array<[string, string]> {
 	const did = Object.values(run.written);
 	const first = formatThaiDate(run.from);
-	const values: Array<[string, string]> = [
-		["สถานะ", stateOf(run, now)],
+	return [
 		["รอบล่าสุด", KIND_WORDS[run.kind]],
 		["ช่วงวันที่", run.from === run.to ? first : `${first} ถึง ${formatThaiDate(run.to)}`],
 		["ความคืบหน้า", `อ่านฟีดแล้ว ${run.next} จาก ${feedRequests(run)} ครั้ง`],
@@ -69,16 +112,15 @@ function accountOf(run: Run, now: Date): Array<{ label: string; value: string }>
 		["สร้างใหม่", String(did.filter((what) => what === "created").length)],
 		["ปรับปรุง", String(did.filter((what) => what === "rewritten").length)],
 	];
-	return values.map(([label, value]) => ({ label, value }));
 }
 
-/** What the page shows of the last run, `run`, or of none. */
-function runBlocks(run: Run | null, now: Date): Block[] {
-	if (run === null) {
-		return [{ type: "fields", fields: [{ label: "สถานะ", value: "ยังไม่เคยดึง" }] }];
-	}
-	const blocks: Block[] = [{ type: "fields", fields: accountOf(run, now) }];
-	if (run.finishedAt === undefined) {
+/** What the page shows of the importer and its last run, or of none. */
+function runBlocks(importer: Importer, now: Date): Block[] {
+	const { run, paused } = importer;
+	const blocks: Block[] = [{ type: "fields", fields: accountOf(importer, now) }];
+	if (run === null) return blocks;
+	const goesOn = !paused && run.finishedAt === undefined && run.droppedAt === undefined;
+	if (goesOn) {
 		blocks.push({
 			type: "section",
 			text: "ระบบดึงต่อเองจนเสร็จ ไม่ต้องเปิดหน้านี้ค้างไว้ โหลดหน้านี้ใหม่เพื่อดูความคืบหน้า",
@@ -87,7 +129,7 @@ function runBlocks(run: Run | null, now: Date): Block[] {
 	if (run.error !== undefined) {
 		blocks.push({
 			type: "banner",
-			variant: isStopped(run, now) ? "alert" : "default",
+			variant: goesOn && isStopped(run, now) ? "alert" : "default",
 			title: "ข้อผิดพลาดล่าสุด",
 			description: `${run.error.message} (${formatThaiDateTime(run.error.at)})`,
 		});
@@ -106,14 +148,24 @@ const picked = (day: unknown): { initial_value?: string } =>
 	typeof day === "string" && day !== "" ? { initial_value: day } : {};
 
 /** The page's blocks at `now`, after a request for a run was refused when `refused` is given. */
-export function importerPage(run: Run | null, now: Date, refused?: RefusedRequest): Block[] {
+export function importerPage(importer: Importer, now: Date, refused?: RefusedRequest): Block[] {
 	return [
 		{ type: "header", text: IMPORTER_PAGE.label },
 		{
 			type: "section",
 			text: "เว็บไซต์อ่านประกาศจัดซื้อจัดจ้างของสำนักงานจากระบบ e-GP แล้วเผยแพร่ในหน้าประกาศ",
 		},
-		...runBlocks(run, now),
+		...(importer.paused
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "หยุดดึงชั่วคราว",
+						description: "ผู้ดูแลระบบปิดการดึงจาก e-GP ไว้ ประกาศที่มีอยู่ยังแสดงตามเดิม",
+					} as const,
+				]
+			: []),
+		...runBlocks(importer, now),
 		{ type: "divider" },
 		{ type: "header", text: "ดึงเองตามช่วงวันที่" },
 		{

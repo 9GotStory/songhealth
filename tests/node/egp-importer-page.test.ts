@@ -1,7 +1,8 @@
-// The Admin's page "ประกาศจาก e-GP" (Feature 020 #684; spec #680 "Runs"; #684 comment
-// 8071312175): what it shows staff in each state of a run, and the form that asks for one. The
-// shared development runtime can show few of these states, so they are read here; the browser
-// suite reads the page itself (tests/browser/cms-egp-announcements.spec.ts).
+// The Admin's page "ประกาศจาก e-GP" (Feature 020 #684, #685; spec #680 "Runs"; #684 comment
+// 8071312175, #685 comment 8079100629): what it shows staff in each state of a run and of the
+// pause switch, and the form that asks for a run. The shared development runtime can show few of
+// these states, so they are read here; the browser suite reads the page itself
+// (tests/browser/cms-egp-announcements.spec.ts).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -26,13 +27,21 @@ const run = (changes: Partial<Run> = {}): Run => ({
 	...changes,
 });
 
-/** What the page shows at a Bangkok time: its fields by their labels, its banners and its lines. */
+/** The next weekly run of every case: the Sunday after the cases' days, at 19:00. */
+const NEXT_WEEKLY = "16 มี.ค. 2574 19:00 น.";
+
+/**
+ * What the page shows at a Bangkok time, with the pause switch off unless `paused` says on: its
+ * fields by their labels, its banners and its lines.
+ */
 function shown(
 	held: Run | null,
 	at: string,
 	refused?: { refusal: string; from?: unknown; to?: unknown },
+	paused = false,
 ) {
-	const blocks = importerPage(held, new Date(bangkok(at)), refused);
+	const importer = { run: held, paused, nextWeekly: bangkok("2031-03-16 19:00:00") };
+	const blocks = importerPage(importer, new Date(bangkok(at)), refused);
 	return {
 		blocks,
 		fields: Object.fromEntries(
@@ -52,9 +61,9 @@ const ERROR = {
 };
 
 describe("the page's state", () => {
-	it("is that no run was ever made, with nothing else about a run, and the form", () => {
+	it("is that no run was ever made, with the next weekly run, nothing else about a run, and the form", () => {
 		const page = shown(null, "2031-03-10 18:05:00");
-		assert.deepEqual(page.fields, { สถานะ: "ยังไม่เคยดึง" });
+		assert.deepEqual(page.fields, { สถานะ: "ยังไม่เคยดึง", รอบประจำสัปดาห์ถัดไป: NEXT_WEEKLY });
 		assert.deepEqual(page.banners, []);
 		assert.ok(page.form);
 	});
@@ -86,6 +95,22 @@ describe("the page's state", () => {
 			"2031-03-11 10:00:00",
 			"เสร็จแล้ว",
 		],
+		[
+			"dropped by the pause, once the switch is off again",
+			run({ droppedAt: bangkok("2031-03-10 18:03:00") }),
+			"2031-03-10 18:05:00",
+			"ยกเลิกเมื่อหยุดการดึง",
+		],
+		[
+			"dropped by the pause while it waited out an error, not stopped on it",
+			run({
+				error: ERROR,
+				waitUntil: bangkok("2031-03-11 17:05:00"),
+				droppedAt: bangkok("2031-03-10 18:03:00"),
+			}),
+			"2031-03-10 18:05:00",
+			"ยกเลิกเมื่อหยุดการดึง",
+		],
 	] as const) {
 		it(`is ${words}`, () => {
 			assert.equal(shown(held, at).fields["สถานะ"], state);
@@ -102,6 +127,7 @@ describe("the page's account of a run", () => {
 		});
 		assert.deepEqual(shown(finished, "2031-03-11 10:00:00").fields, {
 			สถานะ: "เสร็จแล้ว",
+			รอบประจำสัปดาห์ถัดไป: NEXT_WEEKLY,
 			รอบล่าสุด: "ดึงเอง",
 			ช่วงวันที่: "4 มี.ค. 2574 ถึง 6 มี.ค. 2574",
 			เริ่ม: "10 มี.ค. 2574 18:00 น.",
@@ -112,6 +138,12 @@ describe("the page's account of a run", () => {
 			ปรับปรุง: "1",
 			ข้ามไป: "2",
 		});
+	});
+
+	it("names a weekly run as one, and a run by hand as one", () => {
+		const at = "2031-03-10 18:05:00";
+		assert.equal(shown(run({ kind: "weekly" }), at).fields["รอบล่าสุด"], "ประจำสัปดาห์");
+		assert.equal(shown(run(), at).fields["รอบล่าสุด"], "ดึงเอง");
 	});
 
 	it("names the one day of a range of a day, and no end while it runs", () => {
@@ -128,6 +160,8 @@ describe("the page's account of a run", () => {
 		const finished = run({ finishedAt: bangkok("2031-03-10 18:09:00") });
 		assert.doesNotMatch(shown(finished, "2031-03-10 18:10:00").lines, reload);
 		assert.doesNotMatch(shown(null, "2031-03-10 18:10:00").lines, reload);
+		const dropped = run({ droppedAt: bangkok("2031-03-10 18:03:00") });
+		assert.doesNotMatch(shown(dropped, "2031-03-10 18:05:00").lines, reload);
 	});
 
 	it("gives the last error whole with its time, as a warning only while the run is stopped on it", () => {
@@ -143,6 +177,70 @@ describe("the page's account of a run", () => {
 		assert.deepEqual(shown(run({ error: ERROR }), "2031-03-10 18:05:00").banners, [
 			{ ...banner, variant: "default" },
 		]);
+		const dropped = { ...stopped, droppedAt: bangkok("2031-03-10 18:03:00") };
+		assert.deepEqual(shown(dropped, "2031-03-10 18:05:00").banners, [
+			{ ...banner, variant: "default" },
+		]);
+	});
+});
+
+describe("the page while the importer is paused", () => {
+	const NOTICE = {
+		type: "banner",
+		variant: "alert",
+		title: "หยุดดึงชั่วคราว",
+		description: "ผู้ดูแลระบบปิดการดึงจาก e-GP ไว้ ประกาศที่มีอยู่ยังแสดงตามเดิม",
+	};
+	const at = "2031-03-10 18:05:00";
+
+	it("says so before anything about a run, with no next weekly run, and keeps the form", () => {
+		const page = shown(null, at, undefined, true);
+		assert.deepEqual(page.fields, { สถานะ: "หยุดไว้", รอบประจำสัปดาห์ถัดไป: "-" });
+		assert.deepEqual(page.banners, [NOTICE]);
+		assert.ok(
+			page.blocks.indexOf(page.banners[0]) <
+				page.blocks.findIndex((block) => block.type === "fields"),
+		);
+		assert.ok(page.form);
+	});
+
+	it("says nothing of it once the switch is off", () => {
+		assert.deepEqual(shown(null, at).banners, []);
+	});
+
+	for (const [words, held] of [
+		["finished", run({ next: 27, finishedAt: bangkok("2031-03-10 18:04:00") })],
+		["the pause dropped", run({ droppedAt: bangkok("2031-03-10 18:03:00") })],
+		["the pause has yet to drop", run()],
+		[
+			"stopped on an error",
+			run({ error: ERROR, failed: 1, waitUntil: bangkok("2031-03-10 18:07:00") }),
+		],
+	] as const) {
+		it(`gives the state as paused over a run ${words}, with the run's account, and does not say the run goes on`, () => {
+			const page = shown(held, at, undefined, true);
+			const { สถานะ: state, รอบล่าสุด: kind, ความคืบหน้า: progress } = page.fields;
+			assert.deepEqual(
+				{ state, kind, progress },
+				{ state: "หยุดไว้", kind: "ดึงเอง", progress: `อ่านฟีดแล้ว ${held.next} จาก 27 ครั้ง` },
+			);
+			assert.doesNotMatch(page.lines, /โหลดหน้านี้ใหม่/);
+			assert.deepEqual(
+				page.banners.map(({ variant }) => variant),
+				held.error ? ["alert", "default"] : ["alert"],
+			);
+		});
+	}
+
+	it("gives a fetch's refusal above the form, as any refusal", () => {
+		const refusal = "ผู้ดูแลระบบหยุดการดึงจาก e-GP ไว้ จึงยังสั่งดึงไม่ได้";
+		const { blocks } = shown(null, at, { refusal, from: "2031-03-04", to: "2031-03-04" }, true);
+		assert.deepEqual(blocks.at(-2), {
+			type: "banner",
+			variant: "error",
+			title: "ยังไม่ได้เริ่มดึง",
+			description: refusal,
+		});
 	});
 });
 

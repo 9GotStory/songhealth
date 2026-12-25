@@ -3,7 +3,7 @@
 > **Document ID:** 10-system-blueprint
 > **Status:** CLEAN REBASELINE v2.12 — CURRENT native-only publication
 > **Version:** 2.12
-> **Last Updated:** 25 ธันวาคม 2569 (2026-12-25): Feature 020, the e-GP importer
+> **Last Updated:** 26 ธันวาคม 2569 (2026-12-26): Feature 020, the e-GP importer
 > **Depends On:** `00-website-foundation.md` through `09-migration-plan.md`
 > **Purpose:** กำหนด architecture ปัจจุบันที่ใช้ Astro + EmDash แบบ platform-native และเพิ่ม Songhealth-specific code เฉพาะ gap ที่พิสูจน์แล้ว
 > **Implementation Authorization:** NONE
@@ -516,14 +516,17 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
    publication, from which it follows an entry's Hidden switch (`02` §6); it adds no collection,
    no queue console and no custom role, keeps the notices it has read and, for each address, the
    id of the entry it wrote and whether that entry is Hidden, in the plugin's own storage, and
-   the position of its last run in the plugin's key-value store. Its import path asks for the
+   the position of its last run in the plugin's key-value store. Its weekly run is a task of
+   EmDash's scheduler, and its pause switch is its one plugin setting, which EmDash gives the
+   Administrator alone (`05` §3.3; `07` §5). Its import path asks for the
    native `plugins:manage` permission, the Administrator's alone, and its Admin page (`05` §3.3)
    for `content:publish_any`, the Editor's and the Administrator's
 4. its tests: `tests/node/egp-announcements.test.ts` for the rule from a notice to its
    Announcement, `tests/node/egp-importer-writes.test.ts` for what it writes and for a step that
    fails part-way (#721), `tests/node/egp-source.test.ts` for the reading of e-GP and its one
-   host, `tests/node/egp-run.test.ts` for a run's requests and its position,
-   `tests/node/egp-importer-page.test.ts` for the Admin page's states (#684),
+   host, `tests/node/egp-run.test.ts` for a run's requests and its position, the weekly start
+   and the pause switch, `tests/node/egp-importer-page.test.ts` for the Admin page's states
+   (#684, #685),
    `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and the runtime's verify check that the plugin is registered and enabled
 
 ---

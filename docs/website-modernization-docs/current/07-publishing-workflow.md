@@ -3,7 +3,7 @@
 > **Document ID:** 07-publishing-workflow
 > **Status:** CLEAN REBASELINE v2.6 — CURRENT native-only publication
 > **Version:** 2.6
-> **Last Updated:** 25 ธันวาคม 2569 (2026-12-25): Feature 020, e-GP Announcements
+> **Last Updated:** 26 ธันวาคม 2569 (2026-12-26): Feature 020, e-GP Announcements
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`, `04-homepage.md`, `05-admin-cms.md`, `06-roles-permissions.md`
 > **Purpose:** กำหนด publishing semantics ที่ Songhealth ต้องการโดยใช้ lifecycle ของ CMS เป็น baseline และไม่สร้าง workflow engine ซ้ำ
 
@@ -40,9 +40,10 @@
 > edit of one does not last, and the one thing staff decide is whether it is Hidden (§3). The
 > importer reads e-GP once a week by itself, the one recurring schedule (§5). Everything else
 > publishes as before. Before the feature's switch-on the code may reach Production in a
-> Release: paused, it asks e-GP nothing and publishes nothing (spec #680 "The history, and the
-> switch-on"). #681 builds the publication at an import, #683 Hidden and #685 the weekly run and
-> the pause.
+> Release: paused, it asks e-GP nothing, and publishes only the notices an Administrator hands
+> its import path, as the history is before the switch-on (spec #680 "The history, and the
+> switch-on"; #685 comment 8079100629, answer 1). #681 builds the publication at an import, #683
+> Hidden and #685 the weekly run and the pause.
 
 ---
 
@@ -151,9 +152,14 @@ Version 1 รองรับ one-time future publishing ผ่าน native sche
 - scheduled-unpublish engine
 
 **One exception to "no recurring schedules"** (Feature 020; `docs/adr/0013`): the e-GP
-importer reads e-GP by itself once a week, on Sunday at 19:00 Asia/Bangkok (#685). It is the
-importer's own schedule, not a schedule staff set on content, and it brings no schedule
-editor, queue console or retry manager.
+importer reads e-GP by itself once a week, on Sunday at 19:00 Asia/Bangkok, over the 180 days
+that end on the day it starts (#685; #685 comment 8079100629). The site runs this schedule
+itself: nobody sets it, and the importer asks EmDash's scheduler for it the first time the
+Admin page "ประกาศจาก e-GP" is opened (`05` §3.3). It is the importer's own schedule, not a
+schedule staff set on content, and it brings no schedule editor, queue console or retry
+manager. The Administrator's pause switch stops it: while the importer is paused no weekly run
+starts, and on a new installation it is paused until an Administrator first turns the switch
+off (`05` §3.3; `docs/operations/production-foundation.md` §7.14).
 
 หาก content type มีวันหมดอายุ ให้ model เป็น domain metadata ก่อน และเลือกกลไกที่เล็กที่สุดใน implementation.
 

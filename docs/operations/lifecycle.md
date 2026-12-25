@@ -158,7 +158,8 @@ integration branch.
 - **SEV-2:** the site serves, and part of it is wrong. Work starts the same working day.
 
 The order: contain it, tell those it affects, recover, verify, close. What an agent may do on
-Production stays as ADR 0012 says, in a SEV-1 too.
+Production stays as ADR 0012 says, in a SEV-1 too. When what goes wrong is the e-GP importer,
+its pause switch contains it (`production-foundation.md` §7.14).
 
 Each incident has one file, `docs/incidents/<date>-<slug>.md`: what happened, when, what was done
 and what changes because of it. It holds no secret, no personal data and nothing that helps an
