@@ -20,15 +20,16 @@ const TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g;
 
 /**
  * What follows a time that states a file's: one space, then a path of letters, digits, `_`, `.`,
- * `/` and `-` that ends in a name, a dot and an extension of lower-case letters and digits, up to
- * the line's end, a space, a comma, colon, semicolon or closing round bracket.
+ * `/` and `-` that ends in a name, a dot and an extension of lower-case letters and digits, bare
+ * or in backticks, up to the line's end, a space, a comma, colon, semicolon or closing round
+ * bracket.
  */
-const FILE = /^ ([\w./-]*\w\.[a-z0-9]+)(?=$|[\s,:;)])/;
+const FILE = /^ (`?)([\w./-]*\w\.[a-z0-9]+)\1(?=$|[\s,:;)])/;
 
 /**
  * The times `log` states: those a file follows, each with its file, and those it does not, which
- * the command names and leaves unjudged. A run's start or end is one; so is a file in backticks or
- * brackets, after two spaces, or named further along the line.
+ * the command names and leaves unjudged. A run's start or end is one; so is a file in brackets,
+ * after two spaces, or named further along the line.
  */
 export function loggedTimes(log: string): { times: LoggedTime[]; unjudged: StatedTime[] } {
 	const times: LoggedTime[] = [];
@@ -36,7 +37,7 @@ export function loggedTimes(log: string): { times: LoggedTime[]; unjudged: State
 	for (const [index, text] of log.split("\n").entries()) {
 		for (const match of text.matchAll(TIME)) {
 			const stated = { line: index + 1, time: match[0] };
-			const file = FILE.exec(text.slice(match.index + match[0].length))?.[1];
+			const file = FILE.exec(text.slice(match.index + match[0].length))?.[2];
 			if (file === undefined) unjudged.push(stated);
 			else times.push({ ...stated, file });
 		}
@@ -47,7 +48,7 @@ export function loggedTimes(log: string): { times: LoggedTime[]; unjudged: State
 /**
  * What the log gets wrong, a sentence for each: a time that is not its file's, and a file that
  * is not there. `fileTimes` holds each file's own time as the log writes one, or null for a file
- * that is not beside the log or in its runs folder.
+ * that is not beside the log, in its runs folder or in the clone.
  */
 export function wrongTimes(
 	logged: LoggedTime[],
@@ -55,7 +56,8 @@ export function wrongTimes(
 ): string[] {
 	return logged.flatMap(({ line, time, file }) => {
 		const own = fileTimes[file] ?? null;
-		if (own === null) return [`line ${line}: ${file} is not beside the log or in its runs folder`];
+		if (own === null)
+			return [`line ${line}: ${file} is not beside the log, in its runs folder or in the clone`];
 		return own === time ? [] : [`line ${line}: ${file} is of ${own}, and the log says ${time}`];
 	});
 }
