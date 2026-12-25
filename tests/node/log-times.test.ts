@@ -8,6 +8,11 @@ import { describe, it } from "node:test";
 
 import { loggedTimes, wrongTimes } from "../../scripts/log-times/plan.ts";
 
+const T = "2026-12-25T06:16:09Z";
+
+/** The files `loggedTimes` reads from one line that holds `T` and then `after`. */
+const filesAfter = (after: string) => loggedTimes(`- ${T}${after}`).times.map(({ file }) => file);
+
 describe("loggedTimes", () => {
 	it("reads each time that a file follows, with its line, two on one line too", () => {
 		const log = [
@@ -22,28 +27,81 @@ describe("loggedTimes", () => {
 				{ line: 2, time: "2026-12-25T04:58:59Z", file: "probe-table-2.txt" },
 				{ line: 3, time: "2026-12-25T07:38:22Z", file: "round-2/browser.txt" },
 			],
-			withoutFile: 0,
+			unjudged: [],
 		});
 	});
 
-	it("counts a time that no file follows, and reads none from it", () => {
+	it("names a time that no file follows as unjudged, with its line, and reads no file from it", () => {
 		const log = [
 			"- 2026-12-25T05:22:34Z node, as written: the test alone -> red-node-load.txt",
-			"- started 2026-12-25T07:01:06Z, ended 2026-12-25T07:38:51Z, round exit 0",
+			"- started 2026-12-25T07:01:06Z, ended 2026-12-25T07:38:51Z",
 			"- 2026-12-25T06:16:09Z mutants-6.txt: 147 of 147 caught",
 		].join("\n");
 
 		assert.deepEqual(loggedTimes(log), {
 			times: [{ line: 3, time: "2026-12-25T06:16:09Z", file: "mutants-6.txt" }],
-			withoutFile: 3,
+			unjudged: [
+				{ line: 1, time: "2026-12-25T05:22:34Z" },
+				{ line: 2, time: "2026-12-25T07:01:06Z" },
+				{ line: 2, time: "2026-12-25T07:38:51Z" },
+			],
+		});
+	});
+
+	it("reads the second of two times in a row with its file, and names the first as unjudged", () => {
+		assert.deepEqual(loggedTimes(`2026-12-25T06:00:00Z ${T} b.txt`), {
+			times: [{ line: 1, time: T, file: "b.txt" }],
+			unjudged: [{ line: 1, time: "2026-12-25T06:00:00Z" }],
 		});
 	});
 
 	it("takes a day without its time, and a time without its Z, for no time", () => {
 		assert.deepEqual(loggedTimes("2026-12-25 runs.txt and 2026-12-25T06:16:09 runs.txt"), {
 			times: [],
-			withoutFile: 0,
+			unjudged: [],
 		});
+	});
+
+	for (const [closer, after] of [
+		["the line's end", " a.txt"],
+		["a space", " a.txt at 6dd680d"],
+		["a comma", " a.txt, then"],
+		["a colon", " a.txt: 3 passed"],
+		["a semicolon", " a.txt; exit 0"],
+		["a closing round bracket", " a.txt) and on"],
+	] as const) {
+		it(`reads a file that ${closer} closes`, () => {
+			assert.deepEqual(filesAfter(after), ["a.txt"]);
+		});
+	}
+
+	for (const [what, after] of [
+		["a file that a full stop closes", " a.txt. Then"],
+		["a file that a square bracket closes", " a.txt] and on"],
+		["a file that a letter runs on from", " a.txt-old"],
+		["a file with no space before it", "a.txt"],
+		["a file after two spaces", "  a.txt"],
+		["a file after a tab", "\ta.txt"],
+		["a file in backticks", " `a.txt`"],
+		["a file in round brackets", " (a.txt)"],
+		["a file further along the line", " node -> a.txt"],
+		["a name with an extension in capitals", " a.PNG"],
+		["a name that is an extension alone", " .txt"],
+		["a word without an extension", " runs"],
+	] as const) {
+		it(`reads no file from ${what}`, () => {
+			assert.deepEqual(loggedTimes(`- ${T}${after}`), {
+				times: [],
+				unjudged: [{ line: 1, time: T }],
+			});
+		});
+	}
+
+	it("reads a file in a folder, one with two dots in its name, and an extension with a digit", () => {
+		assert.deepEqual(
+			[" round-2/browser.txt", " probe.v2.txt", " shots/after_1440.mp4"].flatMap(filesAfter),
+			["round-2/browser.txt", "probe.v2.txt", "shots/after_1440.mp4"],
+		);
 	});
 });
 

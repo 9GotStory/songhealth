@@ -21,7 +21,8 @@ Publish it once these things hold, each checked and not recalled (#241 retro: th
 ## A spec for content the site writes by itself
 
 Publish it once it holds a table of what the next run does, a row for each field of the entry and
-for each thing the Admin lets staff do to it (#681 retro: #680 named four fields and three actions,
+for each thing the Admin lets staff do to it, and says which record gives each field where one
+entry is written from several (#681 retro: #680 named four fields and three actions,
 and three of the Product Owner's five decisions on its first ticket came out of two code reviews).
 
 - **The fields:** every field the entry's collection has, those the run rewrites and those it

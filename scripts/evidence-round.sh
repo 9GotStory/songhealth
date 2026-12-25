@@ -7,10 +7,11 @@
 # commit nothing there until it ends: the public-read suite compares HEAD with the served commit. It
 # refuses a HEAD the runtime does not serve, and a worktree with changes, before the long suite
 # starts. Every step runs whatever the one before it did. Exits 1 when any step failed.
-# It also refuses a workstation short of memory, exit 3 (#682 retro: with 4 GiB available and other
-# work on the host, Claude Code stopped the round for low memory after 133 cases; it ran through
-# from 9 GiB). `--wait` reads the memory every 30 s instead, for 45 minutes at most, each reading
-# in <out-dir>/room.txt. EVIDENCE_ROUND_MIN_MIB moves the bar, 6000 MiB of MemAvailable, which rests
+# It also refuses a workstation short of memory, exit 3 (#682 retro: other work shared the host,
+# and Claude Code stopped the round for low memory after 133 cases, 4006 MiB being available two
+# minutes later; the next round ran through from 9205 MiB). `--wait` reads the memory every 30 s
+# instead, for 45 minutes at most, then reads HEAD and the worktree again. Each reading is in
+# <out-dir>/room.txt. EVIDENCE_ROUND_MIN_MIB moves the bar, 6000 MiB of MemAvailable, which rests
 # on that one round.
 set -uo pipefail
 out=${1:?usage: scripts/evidence-round.sh <out-dir> [--wait]}
@@ -22,17 +23,26 @@ fi
 mkdir -p "$out" || exit 2
 out=$(cd "$out" && pwd)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
-head=$(git rev-parse HEAD) || exit 2
-served=$(git -C "$HOME/dev/songhealth-quadlet" rev-parse HEAD) || exit 2
-if [[ $head != "$served" ]]; then
-  echo "evidence-round: HEAD is $head and the runtime serves $served: promote HEAD first" >&2
-  exit 2
-fi
-if [[ -n $(git status --porcelain) ]]; then
-  echo "evidence-round: the worktree has changes the runtime does not serve: commit them first" >&2
-  exit 2
-fi
+served_and_clean() {
+  local served
+  head=$(git rev-parse HEAD) || exit 2
+  served=$(git -C "$HOME/dev/songhealth-quadlet" rev-parse HEAD) || exit 2
+  if [[ $head != "$served" ]]; then
+    echo "evidence-round: HEAD is $head and the runtime serves $served: promote HEAD first" >&2
+    exit 2
+  fi
+  if [[ -n $(git status --porcelain) ]]; then
+    echo "evidence-round: the worktree has changes the runtime does not serve: commit them first" >&2
+    exit 2
+  fi
+}
+served_and_clean
 need=${EVIDENCE_ROUND_MIN_MIB:-6000}
+if [[ ! $need =~ ^[1-9][0-9]*$ ]]; then
+  echo "evidence-round: EVIDENCE_ROUND_MIN_MIB is a whole number of MiB" >&2
+  exit 2
+fi
+: >>"$out/room.txt" || exit 2
 tries=0
 while :; do
   available=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
@@ -50,6 +60,8 @@ while :; do
   tries=$((tries + 1))
   sleep 30
 done
+# A wait can outlast a promotion or an edit.
+((tries == 0)) || served_and_clean
 # Chromium keeps its shared memory in the temp folder, and /tmp is a tmpfs with a quota for each
 # user: at Release 1.2.2 a suite's pages crashed there while `df` still showed space. /var/tmp is on
 # disk.
