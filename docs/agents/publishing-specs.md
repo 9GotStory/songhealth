@@ -18,6 +18,21 @@ Publish it once these things hold, each checked and not recalled (#241 retro: th
 - Each list of how a piece differs from one the site already has accounts for every part of that one, as kept, changed or left out: #280 listed the deep field's glows and rings under a heading and passed over the `surface-soft` glow, which the prototype's field does not have, so the choice reached the Product Owner after #281's review (#281 retro).
 - A capability the spec gives the site for the first time (a client script, a new kind of token, a page that answers another way) is searched for in the rules and tests that state its absence, `grep -rn` over `CODING_STANDARDS.md`, `docs/design/DESIGN.md` and `tests/`, and the spec names each one its tickets change: #239's "one small inline script" met "Pages work without client JavaScript" in three documents and `public-shell.spec.ts` "the shell adds no client JavaScript", which failed in #246's full suite after its review (#246 retro).
 
+## A spec for content the site writes by itself
+
+Publish it once it holds a table of what the next run does, a row for each field of the entry and
+for each thing the Admin lets staff do to it (#681 retro: #680 named four fields and three actions,
+and three of the Product Owner's five decisions on its first ticket came out of two code reviews).
+
+- **The fields:** every field the entry's collection has, those the run rewrites and those it
+  leaves, each with what the page shows after staff changed it.
+- **The actions:** change the slug, unpublish, move to the trash, delete for good, and make an
+  entry of their own at the address the run writes to.
+- **A row that rests on what the platform lets the writer do,** such as a plugin's capabilities or
+  a relation it cannot write, is read at the pinned version's source before the spec states it.
+- **A case left "to settle at the build"** is a pending confirmation of the feature's first
+  ticket, asked before that ticket's first commit.
+
 ## A ticket that builds a shared piece
 
 **Publish a ticket that builds a shared piece** (`/to-tickets`), such as a heading the next tickets reuse, with the sections that show it first and the text that changes there, so its tests have a page to read and the scope is the Product Owner's (#241 retro: the ticket named neither, and the choice reached the Product Owner as a pending confirmation).

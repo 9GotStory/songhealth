@@ -3518,8 +3518,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 - Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.7, 2026-11-13);
   `03-sitemap.md` (v2.7, 2026-11-13); staff guidance in `05` §5.1.
-- Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md` (v2.12,
-  2026-12-25); `README.md`; `CLAUDE.md`.
+- Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md`; `README.md`;
+  `CLAUDE.md`.
 - Decisions: ADR 0001 (Tailwind CSS v4), ADR 0003 (CMS images in production), ADR 0007 (the
   design's source).
 - Feature 006: spec #144 and tickets #145 to #151.
@@ -4299,3 +4299,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   puts Feature 020's e-GP importer under its Extension Gate. No page, token, component or measure
   changes, and §1 to §12 stand as v1.12 left them. Authority: spec #680 "The public pages" and
   "Documents that change with the code"; CODING_STANDARDS "Documents", Citers and Amendments.
+- **v1.13 §13 names the blueprint without its version (2026-12-25, Feature 020 #681 retro):** each
+  new version of `10` had made a version entry here, v1.12 at #659 and v1.13 at #681, for tickets
+  that change no design rule. No page, token, component or measure changes. Authority: #681
+  comment 8055669514, item 4.
