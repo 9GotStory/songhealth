@@ -502,7 +502,7 @@ describe("another failure", () => {
 		await s.finish();
 		const { skipped, notices, error } = s.run();
 		assert.deepEqual({ skipped, notices }, { skipped: 1, notices: 1 });
-		assert.match(error!.message, /4 มี\.ค\. 2574/);
+		assert.match(error!.message, /1 รายการในฟีดของวันที่ 4 มี\.ค\. 2574 เพราะข้อมูลในรายการไม่ครบ/);
 		assert.equal(s.timesOf("W0 2031-03-04").length, 1);
 		assert.ok(s.site.site("egp-99010000002-result"));
 	});

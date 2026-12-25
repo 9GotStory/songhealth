@@ -210,7 +210,7 @@ function afterFeed(access: RunAccess, run: Run, answer: Answer): Run {
 		skipped: run.skipped + unread.length,
 	};
 	if (unread.length === 0) return after;
-	const message = `อ่านประกาศ ${unread.length} รายการในฟีดของวันที่ ${formatThaiDate(day)} ไม่ได้ จึงข้ามไป`;
+	const message = `ข้ามประกาศ ${unread.length} รายการในฟีดของวันที่ ${formatThaiDate(day)} เพราะข้อมูลในรายการไม่ครบหรือผิดรูปแบบ`;
 	access.report(message, unread);
 	return { ...after, error: { message, at: access.now().toISOString() } };
 }

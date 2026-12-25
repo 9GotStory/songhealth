@@ -134,6 +134,8 @@ describe("a feed answer", () => {
 		const { notices, unread } = readFeed(answer(text.replace("</item>", ""), "text/xml"), "W0");
 		assert.equal(notices.length, 1);
 		assert.deepEqual(unread, ["the feed counts 2 listings and has 1"]);
+		const garbled = feedText([feedItem()]).replace("<countbyday>1<", "<countbyday>99999999<");
+		assert.deepEqual(readFeed(answer(garbled, "text/xml"), "W0").unread, []);
 	});
 
 	it("is refused when it is not a whole feed: a page in its place, or a feed cut short", () => {

@@ -128,7 +128,7 @@ export function readFeed(
 		else notices.push(listing.value);
 	}
 	const found = notices.length + unread.length;
-	const counted = Number(elementOf(channel, "countbyday"));
+	const counted = Number(/<countbyday>\s*(\d{1,3})\s*</.exec(channel)?.[1] ?? 0);
 	for (let n = found; n < counted; n += 1) {
 		unread.push(`the feed counts ${counted} listings and has ${found}`);
 	}
