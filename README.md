@@ -408,8 +408,11 @@ node scripts/red-run-unchanged.ts <run output>
 # T021 public reads, only through the coordinator, from a checkout at the promoted commit
 scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 # the evidence round of a promoted ticket: the full suite, T021, verify and residue, each in a file
-# of its own, with its temp folder on disk (#653 retro)
-scripts/evidence-round.sh <out-dir>
+# of its own, with its temp folder on disk (#653 retro); it refuses a workstation short of memory,
+# and --wait reads the memory until there is room (#682 retro)
+scripts/evidence-round.sh <out-dir> [--wait]
+# each time an evidence log states for a run file, against the file's own time (#682 retro)
+node scripts/log-times.ts <evidence log>
 ```
 
 Public-page suites (Feature 003) take `test` from `tests/browser/public.helpers.ts`. It guards

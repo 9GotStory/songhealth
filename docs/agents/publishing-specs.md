@@ -21,13 +21,19 @@ Publish it once these things hold, each checked and not recalled (#241 retro: th
 ## A spec for content the site writes by itself
 
 Publish it once it holds a table of what the next run does, a row for each field of the entry and
-for each thing the Admin lets staff do to it (#681 retro: #680 named four fields and three actions,
+for each thing the Admin lets staff do to it, and says which record gives each field where one
+entry is written from several (#681 retro: #680 named four fields and three actions,
 and three of the Product Owner's five decisions on its first ticket came out of two code reviews).
 
 - **The fields:** every field the entry's collection has, those the run rewrites and those it
   leaves, each with what the next run does to a value staff changed.
 - **The actions:** change the slug, unpublish, move to the trash, delete for good, and make an
   entry of their own at the address the run writes to.
+- **The records:** where one entry is written from several records of one thing, such as a
+  project's notices or the items a feed lists for one plan, each field of the entry names the
+  record it comes from, and each number a run answers with says what it counts (#682 retro: its
+  ticket said a plan listed as several items is one Announcement; which item gives the text, the
+  link and the date, and whether the counts take a plan once, came out of two code reviews).
 
 ## A ticket that builds a shared piece
 
