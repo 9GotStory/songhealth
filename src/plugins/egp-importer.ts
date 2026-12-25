@@ -54,7 +54,6 @@ import {
 	readNotice,
 	readNoticeIdentity,
 	type EgpNotice,
-	type NoticeIdentity,
 	type Read,
 } from "../lib/egp-announcements";
 
@@ -222,10 +221,10 @@ export function createPlugin() {
 			// to, once, from every notice held for it. Every notice is read before any is kept, so a
 			// list with one that is not whole, or of a kind the importer does not take, changes
 			// nothing. A notice whose text is held stays as it is when it comes again without text
-			// (src/lib/egp-announcements.ts noticeToKeep). The answer counts the notices given, the
-			// listings of one plan's as one, and the entries made and rewritten. A failure part-way
-			// leaves the notices kept and the addresses before it written: the same list given again
-			// finishes it, since every step can be repeated.
+			// (src/lib/egp-announcements.ts noticeToKeep). The answer counts the notices given, each
+			// once and the listings of one plan's as one, and the entries made and rewritten. A failure
+			// part-way leaves the notices kept and the addresses before it written: the same list given
+			// again finishes it, since every step can be repeated.
 			import: {
 				methods: ["POST"],
 				permission: "plugins:manage",
@@ -248,19 +247,19 @@ export function createPlugin() {
 				},
 			},
 			// Forget notices the importer was given, by the parts that name each, the item's code of
-			// a plan's listing among them, and say how many, the listings of one plan's as one. Their
-			// Announcements stay as they are, and so does the record of
-			// an address while its entry is there, in the trash too: it is what keeps a later import
-			// on an entry staff moved. The record of an entry that is gone goes with the notice.
+			// a plan's listing among them, and say how many it removed from what it keeps, a plan's
+			// listings each. Their Announcements stay as they are, and so does the record of an
+			// address while its entry is there, in the trash too: it is what keeps a later import on
+			// an entry staff moved. The record of an entry that is gone goes with the notice.
 			forget: {
 				methods: ["POST"],
 				permission: "plugins:manage",
 				handler: async (ctx) => {
 					const access = accessOf(ctx);
 					const identities = readList(ctx.input, readNoticeIdentity);
-					const forgotten: NoticeIdentity[] = [];
-					for (const identity of identities) {
-						if (await access.notices.delete(noticeId(identity))) forgotten.push(identity);
+					let forgotten = 0;
+					for (const id of new Set(identities.map(noticeId))) {
+						if (await access.notices.delete(id)) forgotten += 1;
 					}
 					for (const slug of new Set(identities.map(addressOf))) {
 						const id = await recordedEntryId(access, slug);
@@ -270,7 +269,7 @@ export function createPlugin() {
 							(await access.content.getTrashedVersioned(ANNOUNCEMENTS, id));
 						if (!there) await access.entries.delete(slug);
 					}
-					return { forgotten: countNotices(forgotten) };
+					return { forgotten };
 				},
 			},
 		},

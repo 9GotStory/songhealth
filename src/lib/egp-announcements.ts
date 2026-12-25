@@ -253,41 +253,41 @@ const dayOf = (notice: EgpNotice): string => notice.webDate ?? notice.feedDate;
 /**
  * Whether `notice` shows over `other`, a notice of the same address: by the higher sequence
  * number, then the later day, then the later kind (#680 "From notices to Announcements"; #682
- * comment 8056939010, answer 3), then, of one plan's listings, the item of the lower code.
+ * comment 8056939010, answer 3).
  */
 function isLater(notice: EgpNotice, other: EgpNotice): boolean {
 	const order =
 		notice.seqNo - other.seqNo ||
 		dayOf(notice).localeCompare(dayOf(other)) ||
-		KIND_OF[notice.type].step - KIND_OF[other.type].step ||
-		byItemCode(other, notice);
+		KIND_OF[notice.type].step - KIND_OF[other.type].step;
 	return order > 0;
 }
 
 /**
  * The e-GP Announcement of the notices held for one address, one or more, in any order (#680
  * "From notices to Announcements"). It shows the latest of them. A plan's notice is held as its
- * listings, one for each item: the title names the item of the lowest code among the latest
- * notice's and how many more that notice lists (#682 comment 8056939010, answer 1).
+ * listings, one for each item, which share the plan's page: the Announcement is written from the
+ * listing of the lowest code among the latest notice's, and its title says how many more that
+ * notice lists (#682 comment 8056939010, answer 1).
  */
 export function egpAnnouncement(notices: EgpNotice[]): EgpAnnouncement {
 	const [first, ...others] = notices;
 	if (first === undefined) throw new Error("an e-GP Announcement has a notice");
-	const latest = others.reduce((shown, notice) => (isLater(notice, shown) ? notice : shown), first);
+	const latest = others.reduce((later, notice) => (isLater(notice, later) ? notice : later), first);
 	const listings = notices.filter((notice) => noticeKey(notice) === noticeKey(latest));
-	const named = listings.reduce(
+	const shown = listings.reduce(
 		(lowest, notice) => (byItemCode(notice, lowest) < 0 ? notice : lowest),
 		latest,
 	);
 	const more = listings.length > 1 ? ` และอีก ${listings.length - 1} รายการ` : "";
 	return {
-		slug: addressOf(latest),
-		title: `${KIND_OF[latest.type].words} ${projectName(named.title)}${more}`,
+		slug: addressOf(shown),
+		title: `${KIND_OF[shown.type].words} ${projectName(shown.title)}${more}`,
 		details: [
-			...(hasText(latest) ? textBlocks(latest.lines) : [paragraph("no-text", NO_TEXT)]),
-			paragraph("original", ORIGINAL_LINK_TEXT, latest.link),
+			...(hasText(shown) ? textBlocks(shown.lines) : [paragraph("no-text", NO_TEXT)]),
+			paragraph("original", ORIGINAL_LINK_TEXT, shown.link),
 		],
-		announcementAt: startOfBangkokDay(dayOf(latest)),
+		announcementAt: startOfBangkokDay(dayOf(shown)),
 	};
 }
 

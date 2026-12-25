@@ -505,32 +505,6 @@ describe("egpAnnouncement, of a plan", () => {
 		}
 	});
 
-	it("names the item of the lowest code in the title when another item's notice is the later one, whose text and date show", () => {
-		const announcement = announcementInAnyOrder([
-			planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง", {
-				lines: ["ข้อความของรายการแรก"],
-				webDate: "2031-08-02",
-			}),
-			planItem("P99080000012", "จัดซื้อโต๊ะตัวอย่าง", {
-				lines: ["ข้อความของรายการที่สอง"],
-				webDate: "2031-08-05",
-			}),
-		]);
-
-		assert.deepEqual(
-			{
-				title: announcement.title,
-				shown: shown(announcement.details),
-				announcementAt: announcement.announcementAt,
-			},
-			{
-				title: "แผนการจัดซื้อจัดจ้าง จัดซื้อเครื่องพิมพ์ตัวอย่าง และอีก 1 รายการ",
-				shown: ["ข้อความของรายการที่สอง", ORIGINAL],
-				announcementAt: "2031-08-04T17:00:00.000Z",
-			},
-		);
-	});
-
 	it("shows a plan's notice of a higher sequence number alone: its lowest item names the title, and the items of the earlier notice are not counted", () => {
 		const earlier = [first, second, third];
 		const later = [
@@ -570,15 +544,39 @@ describe("egpAnnouncement, of a plan", () => {
 		);
 	});
 
-	it("takes its text and date from the item of the lowest code where the items' days are the same", () => {
-		const announcement = announcementInAnyOrder([
-			planItem("P99080000012", "จัดซื้อโต๊ะตัวอย่าง", { lines: ["ข้อความของรายการที่สอง"] }),
-			planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง", {
-				lines: ["ข้อความของรายการแรก"],
-			}),
-		]);
+	it("writes a plan's Announcement from the listing of the lowest code, title, text, link and date, whatever the listings' days", () => {
+		const lowest = planItem("P99080000011", "จัดซื้อเครื่องพิมพ์ตัวอย่าง", {
+			lines: ["ข้อความของรายการแรก"],
+			link: "https://process.gprocurement.go.th/made-up/plan?projectId=M99080000001&made-up=1",
+			webDate: "2031-08-02",
+		});
+		// A later day, and a later feed date without the day it went up, do not make a listing show.
+		const laterDay = planItem("P99080000012", "จัดซื้อโต๊ะตัวอย่าง", {
+			lines: ["ข้อความของรายการที่สอง"],
+			webDate: "2031-08-05",
+		});
+		const withoutText = planItem("P99080000021", "จัดซื้อเก้าอี้ตัวอย่าง", {
+			lines: [],
+			webDate: null,
+			feedDate: "2031-08-09",
+		});
 
-		assert.deepEqual(shown(announcement.details), ["ข้อความของรายการแรก", ORIGINAL]);
+		const announcement = announcementInAnyOrder([laterDay, withoutText, lowest]);
+
+		assert.deepEqual(
+			{
+				title: announcement.title,
+				shown: shown(announcement.details),
+				announcementAt: announcement.announcementAt,
+			},
+			{
+				title: "แผนการจัดซื้อจัดจ้าง จัดซื้อเครื่องพิมพ์ตัวอย่าง และอีก 2 รายการ",
+				shown: ["ข้อความของรายการแรก", ORIGINAL],
+				announcementAt: "2031-08-01T17:00:00.000Z",
+			},
+		);
+		const last = announcement.details.at(-1);
+		assert.equal(last?._type === "block" && last.markDefs[0]?.href, lowest.link);
 	});
 });
 

@@ -743,7 +743,7 @@ function planListing(number: string, code: string, name: string, lines: Notice["
 /** A made-up plan's number without its opening M99. */
 const planNumber = () => String(Math.floor(Math.random() * 1e9)).padStart(9, "0");
 
-test("a plan given as three items is one notice and one Announcement at /announcements/egp-plan-<plan number>, titled with the item of the lowest code and how many more it lists, with its rows in a table, and the importer forgets it by its items", async ({
+test("a plan given as three items is one notice and one Announcement at /announcements/egp-plan-<plan number>, titled with the item of the lowest code and how many more it lists, with its rows in a table, and the importer forgets each of its three listings", async ({
 	page,
 }) => {
 	const number = planNumber();
@@ -771,8 +771,9 @@ test("a plan given as three items is one notice and one Announcement at /announc
 	const shown = await shownAt(page, slug);
 	const again = await importNotices(admin, [second]);
 	const forgotten = await forgetNotices(admin, [third, first, second]);
+	const forgottenAgain = await forgetNotices(admin, [third, first, second]);
 
-	expect({ imported, shown, again, forgotten }).toEqual({
+	expect({ imported, shown, again, forgotten, forgottenAgain }).toEqual({
 		imported: { notices: 1, created: 1, rewritten: 0 },
 		shown: {
 			...written(first, "2 ส.ค. 2576"),
@@ -780,7 +781,8 @@ test("a plan given as three items is one notice and one Announcement at /announc
 			tables: [[header, ...rows]],
 		},
 		again: { notices: 1, created: 0, rewritten: 1 },
-		forgotten: { forgotten: 1 },
+		forgotten: { forgotten: 3 },
+		forgottenAgain: { forgotten: 0 },
 	});
 });
 
