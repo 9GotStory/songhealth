@@ -4,7 +4,8 @@
 # had each written their own).
 #   scripts/local-checks.sh <out-dir>
 # Typecheck comes first and its failure stops the run, since the others then fail for the same
-# reason. Every other check runs whatever the one before it did. Exits 1 when any check failed. A
+# reason. Every other check runs whatever the one before it did. Exits 1 when any check failed, and
+# 2 before the first on another Node than package.json pins (scripts/check-node.sh, #684 retro). A
 # fresh worktree runs `npm ci` and `npm run build:check` once before it: the build writes the types
 # that typecheck reads.
 set -uo pipefail
@@ -12,6 +13,7 @@ out=${1:?usage: scripts/local-checks.sh <out-dir>}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+scripts/check-node.sh || exit 2
 failed=0
 run() {
   local name=$1 start=$SECONDS status=0

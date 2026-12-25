@@ -201,7 +201,8 @@ and their workflow:
   [private names](#private-names) out, and the first keeps [secrets](#secret-scanning) out.
   `node scripts/check-setup.ts` reports a clone whose hooks are not enabled or whose Gitleaks is
   not the pinned version; `scripts/local-checks.sh` runs it. `scripts/check-node.sh` also stops
-  `scripts/dev-runtime-env.sh`, and with it every runtime test, on another Node.
+  `scripts/local-checks.sh` and `scripts/dev-runtime-env.sh`, and with it every runtime test, on
+  another Node.
 - **`main` is protected on GitHub** (#506 comment 8000751094): a change comes through a pull
   request whose `checks` and `windows-client` passed. No force push and no deletion, for anyone.
 - **Workspace and runtime:** source development happens in `/home/thanakorn/dev/songhealth`
