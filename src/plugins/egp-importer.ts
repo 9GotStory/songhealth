@@ -123,15 +123,16 @@ async function setProcurementType(access: Access, id: string): Promise<void> {
 }
 
 /** The id of the entry the importer wrote for an address, as its record holds it. */
-async function recordedEntry(access: Access, slug: string): Promise<string | undefined> {
+async function recordedEntryId(access: Access, slug: string): Promise<string | undefined> {
 	const record = (await access.entries.get(slug)) as { entryId?: unknown } | null;
 	return typeof record?.entryId === "string" ? record.entryId : undefined;
 }
 
 /**
  * Write the e-GP Announcement of `notice` and publish it. The entry the importer wrote for the
- * address before is rewritten wherever staff moved it, else the entry at the address; one in the
- * trash is restored first, and without either a new one is made. Says whether it made one.
+ * address before is rewritten wherever staff moved it, else the entry at the address, which is
+ * taken for the notice's whoever made it (#681 comment 8053431900); one in the trash is restored
+ * first, and without either a new one is made. Says whether it made one.
  */
 async function writeAnnouncement(
 	access: Access,
@@ -147,7 +148,7 @@ async function writeAnnouncement(
 		closes_at: null,
 	};
 
-	const recorded = await recordedEntry(access, slug);
+	const recorded = await recordedEntryId(access, slug);
 	let existing: Awaited<ReturnType<Access["content"]["getVersioned"]>> = null;
 	for (const key of recorded === undefined ? [slug] : [recorded, slug]) {
 		const trashed = await access.content.getTrashedVersioned(ANNOUNCEMENTS, key);
@@ -184,8 +185,8 @@ export function createPlugin() {
 		routes: {
 			// Keep each notice given and write its e-GP Announcement. Every notice is read before any
 			// is kept, so a list with one that is not whole changes nothing. A failure part-way
-			// leaves the notices before it written and the failed one kept: the same list given
-			// again finishes it, since every step can be repeated.
+			// leaves the notices before it written: the same list given again finishes it, since
+			// every step can be repeated.
 			import: {
 				methods: ["POST"],
 				permission: "plugins:manage",
@@ -200,8 +201,10 @@ export function createPlugin() {
 					return counts;
 				},
 			},
-			// Forget notices the importer was given, by the three parts that name each, and the
-			// entry it recorded for the address of each. Their Announcements stay as they are.
+			// Forget notices the importer was given, by the three parts that name each. Their
+			// Announcements stay as they are, and so does the record of an address while its entry
+			// is there, in the trash too: it is what keeps a later import on an entry staff moved.
+			// The record of an entry that is gone goes with the notice.
 			forget: {
 				methods: ["POST"],
 				permission: "plugins:manage",
@@ -213,7 +216,12 @@ export function createPlugin() {
 						if (await access.notices.delete(id)) forgotten += 1;
 					}
 					for (const slug of new Set(identities.map(addressOf))) {
-						await access.entries.delete(slug);
+						const id = await recordedEntryId(access, slug);
+						if (id === undefined) continue;
+						const there =
+							(await access.content.getVersioned(ANNOUNCEMENTS, id)) ??
+							(await access.content.getTrashedVersioned(ANNOUNCEMENTS, id));
+						if (!there) await access.entries.delete(slug);
 					}
 					return { forgotten };
 				},

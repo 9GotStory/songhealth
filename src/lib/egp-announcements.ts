@@ -29,14 +29,17 @@ const EGP_DOMAIN = "gprocurement.go.th";
 
 /**
  * The most digits a project's number may have. EmDash cuts a slug at 80 characters
- * (@emdash-cms/admin 1.1.0 dist/slugify.js `slugify`), and a longer number would put its entry
- * at another address than the one this module names.
+ * (@emdash-cms/admin 1.1.0 dist/slugify.js `slugify`), so a number of 70 digits or more would put
+ * its entry at another address than the one this module names. 30 keeps every address well inside
+ * that.
  */
 const MAX_PROJECT_DIGITS = 30;
 
 /**
- * The first year a notice's day may be in: e-GP's history of the office starts in 2017 (#680 "The
- * history, and the switch-on"), so an earlier year is a misreading.
+ * The first year a notice's day may be in, a round floor under the office's notices, which were
+ * pulled from 2017-10-01 on (#680 "The history, and the switch-on"). A day far below it is a
+ * misreading, and the first day of the year 0000 starts, in Bangkok, in a year an ISO string
+ * writes with a sign.
  */
 const FIRST_YEAR = 2000;
 
@@ -138,8 +141,9 @@ export function egpAnnouncement(notice: EgpNotice): EgpAnnouncement {
 const isText = (value: unknown): value is string =>
 	typeof value === "string" && value.trim() !== "";
 
-/** Whether `value` is a project's name: text that holds more than the method. */
-const isName = (value: unknown): value is string => isText(value) && projectName(value) !== "";
+/** Whether `value` is a project's name: text with a letter or a digit beside the method. */
+const isName = (value: unknown): value is string =>
+	typeof value === "string" && /[\p{L}\p{N}]/u.test(projectName(value));
 
 /** Whether `value` is a day of the calendar, written YYYY-MM-DD, in `FIRST_YEAR` or later. */
 function isDay(value: unknown): value is string {

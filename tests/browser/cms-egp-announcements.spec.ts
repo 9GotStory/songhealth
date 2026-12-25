@@ -12,6 +12,8 @@
 //   details, date and type, and an open or close date they added is gone (#681 comment
 //   8052723849, answer 2);
 // - an entry whose slug staff changed is still the one the next import rewrites (answer 3);
+// - an entry the importer did not make, at a notice's address, becomes the notice's (#681 comment
+//   8053431900);
 // - an e-GP Announcement in the trash is restored at its address, since a slug held there would
 //   send a new entry to another address (src/plugins/egp-importer.ts);
 // - a notice without the day it went up takes the feed's date, and a name's trailing
@@ -77,10 +79,8 @@ let roleFixture: CmsActor | undefined;
 /** The notices this test gave the import path, whatever it answered. */
 const given: Notice[] = [];
 
-/**
- * The id of each entry this test read, by its slug, to remove one it moved or left in the trash.
- */
-const seen = new Map<string, string>();
+/** The id of each entry this test read, to remove one it moved or left in the trash too. */
+const readIds = new Set<string>();
 
 /**
  * The first address of each entry whose slug a test changed: its redirect is removed at the end.
@@ -147,7 +147,7 @@ async function forgetNotices(actor: CmsActor, notices: Notice[]): Promise<unknow
 async function entryAt(slug: string): Promise<{ id: string; status?: string } | undefined> {
 	const item = nativeItemOf(await readEntry(admin, "announcements", slug));
 	if (!item) return undefined;
-	seen.set(slug, String(item.id));
+	readIds.add(String(item.id));
 	return { id: String(item.id), status: statusOfItem(item) };
 }
 
@@ -202,13 +202,17 @@ const written = (notice: Notice, date: string): Shown => ({
 	original: notice.link,
 });
 
+test.afterAll(() => removeSuiteFixtures(admin, { movedSlugs }));
+
 test.afterEach(async () => {
 	const notices = given.splice(0);
 	const failures: string[] = [];
 	// Each entry at a notice's address, and each the test read: one it moved is at another slug,
-	// and one it left in the trash is not read at any, so a step that finds nothing answers 404.
+	// and one it left in the trash is not read at any. A step with nothing to do answers 404: the
+	// trash of an entry already there, and the permanent deletion of one that is gone (emdash 1.1.0
+	// src/api/handlers/content.ts handleContentDelete, handleContentPermanentDelete).
 	for (const slug of new Set(notices.map(slugOf))) await entryAt(slug);
-	for (const id of new Set(seen.values())) {
+	for (const id of readIds) {
 		for (const remove of [trashEntry, permanentlyDeleteEntry]) {
 			const removed = await remove(admin, "announcements", id);
 			if (!removed.ok && removed.status !== 404) {
@@ -216,7 +220,7 @@ test.afterEach(async () => {
 			}
 		}
 	}
-	seen.clear();
+	readIds.clear();
 	if (notices.length > 0) {
 		const forgotten = await forgetNotices(admin, notices);
 		if (typeof forgotten === "string") failures.push(`forget: ${forgotten}`);
@@ -241,8 +245,6 @@ test("a made-up winner notice given to the import path is published at /announce
 		shown: written(notice, "11 มี.ค. 2576"),
 	});
 });
-
-test.afterAll(() => removeSuiteFixtures(admin, { movedSlugs }));
 
 test("the Announcements list shows e-GP Announcements as any Announcement, by announcement date and within one day the one published later first, and /search finds them", async ({
 	page,
@@ -301,8 +303,7 @@ test("the same notice given twice makes one entry, changed text shows at the sam
 
 	// A staff member rewrites the entry and publishes it, as the Admin's editor does.
 	let edited: string | undefined;
-	let shownEdited:
-		(Pick<Shown, "title" | "type" | "date" | "paragraphs"> & { staffDates: boolean }) | undefined;
+	let shownEdited: Pick<Shown, "title" | "type" | "date" | "paragraphs" | "others"> | undefined;
 	if (made) {
 		const update = await updateEntry(admin, "announcements", made.id, {
 			data: {
@@ -322,7 +323,7 @@ test("the same notice given twice makes one entry, changed text shows at the sam
 			type: shown.type,
 			date: shown.date,
 			paragraphs: shown.paragraphs,
-			staffDates: shown.others > 0,
+			others: shown.others,
 		};
 	}
 	const afterEdit = await importNotices(admin, [changed]);
@@ -350,7 +351,8 @@ test("the same notice given twice makes one entry, changed text shows at the sam
 			type: "ประกาศทั่วไป",
 			date: "5 พ.ค. 2576",
 			paragraphs: [staffText],
-			staffDates: true,
+			// The open date, the close date and the status they give the page.
+			others: 3,
 		},
 		afterEdit: { notices: 1, created: 0, rewritten: 1 },
 		shownAfterEdit: written(changed, "11 มี.ค. 2576"),
@@ -390,7 +392,7 @@ test("an e-GP Announcement staff moved to the trash is restored at its address b
 	});
 });
 
-test("an e-GP Announcement whose slug staff changed is still the entry the next import rewrites, and no second entry is made at its first address", async ({
+test("an e-GP Announcement whose slug staff changed is still the entry the next import rewrites, after its notice was forgotten and from the trash too, and no second entry is made at its first address", async ({
 	page,
 }) => {
 	const notice = madeUpNotice("ย้ายที่อยู่");
@@ -407,25 +409,70 @@ test("an e-GP Announcement whose slug staff changed is still the entry the next 
 		const published = update.ok ? await publishEntry(admin, "announcements", made.id) : update;
 		renamed = published.ok ? "published" : nativeRefusalOf(published);
 	}
+	// Forgetting the notice leaves the importer's record of the entry, which is still there.
+	const forgotten = await forgetNotices(admin, [notice]);
 	const again = await importNotices(admin, [changed]);
 	const atFirst = await entryAt(slug);
 	const atMoved = await entryAt(moved);
 	const shown = await shownAt(page, moved);
+	const trashed = made ? (await trashEntry(admin, "announcements", made.id)).ok : undefined;
+	const fromTrash = await importNotices(admin, [changed]);
+	const atFirstStill = await entryAt(slug);
+	const back = await entryAt(moved);
 
 	expect({
 		first,
 		renamed,
+		forgotten,
 		again,
 		atFirst,
 		sameEntry: made !== undefined && atMoved?.id === made.id,
 		shown,
+		trashed,
+		fromTrash,
+		atFirstStill,
+		back: made !== undefined && back?.id === made.id ? back.status : back,
 	}).toEqual({
 		first: { notices: 1, created: 1, rewritten: 0 },
 		renamed: "published",
+		forgotten: { forgotten: 1 },
 		again: { notices: 1, created: 0, rewritten: 1 },
 		atFirst: undefined,
 		sameEntry: true,
 		shown: written(changed, "11 มี.ค. 2576"),
+		trashed: true,
+		fromTrash: { notices: 1, created: 0, rewritten: 1 },
+		atFirstStill: undefined,
+		back: "published",
+	});
+});
+
+test("an Announcement staff made at a notice's address and moved to the trash is restored by the import and becomes the notice's e-GP Announcement", async ({
+	page,
+}) => {
+	const notice = madeUpNotice("ที่อยู่มีรายการอยู่");
+	const slug = slugOf(notice);
+	const staffTitle = `${SYNTHETIC_FIXTURE_MARK} ประกาศของเจ้าหน้าที่ ${thaiWord()}`;
+
+	const made = await cmsRequest(admin, "/_emdash/api/content/announcements", {
+		method: "POST",
+		body: { slug, data: { title: staffTitle, announcement_at: "2033-05-05T03:00:00.000Z" } },
+	});
+	const staffId = nativeItemOf(made)?.id;
+	let trashed: unknown = nativeRefusalOf(made);
+	if (typeof staffId === "string") {
+		readIds.add(staffId);
+		trashed = (await trashEntry(admin, "announcements", staffId)).ok;
+	}
+	const imported = await importNotices(admin, [notice]);
+	const entry = await entryAt(slug);
+	const shown = await shownAt(page, slug);
+
+	expect({ trashed, imported, sameEntry: entry?.id === staffId, shown }).toEqual({
+		trashed: true,
+		imported: { notices: 1, created: 0, rewritten: 1 },
+		sameEntry: true,
+		shown: written(notice, "11 มี.ค. 2576"),
 	});
 });
 
@@ -505,13 +552,13 @@ test("the import path refuses a notice that is not whole, naming what is wrong, 
 	}`;
 	const made = [await entryAt(slugOf(whole)), await entryAt(slugOf(broken))];
 	// Nothing was kept: the importer holds neither notice to forget.
-	const kept = await forgetNotices(admin, [whole, broken]);
+	const held = await forgetNotices(admin, [whole, broken]);
 	const alone = await importNotices(admin, [whole]);
 
-	expect({ refusal, made, kept, alone }).toEqual({
+	expect({ refusal, made, held, alone }).toEqual({
 		refusal: "400 BAD_REQUEST: notice 2: lines is the notice's text, one line or more, none empty",
 		made: [undefined, undefined],
-		kept: { forgotten: 0 },
+		held: { forgotten: 0 },
 		alone: { notices: 1, created: 1, rewritten: 0 },
 	});
 });

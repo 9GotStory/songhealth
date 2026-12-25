@@ -138,7 +138,7 @@ describe("addressOf", () => {
 			addressOf({ type: "W0", projectId: "99020000002", seqNo: 7 }),
 			"egp-99020000002-result",
 		);
-		assert.equal(addressOf(winnerNotice()), egpAnnouncement(winnerNotice()).slug);
+		assert.equal(addressOf(winnerNotice()), "egp-99010000001-result");
 	});
 });
 
@@ -182,6 +182,12 @@ describe("readNotice", () => {
 		["a sequence number as text", { ...winnerNotice(), seqNo: "1" }, "seqNo"],
 		["a title of spaces", winnerNotice({ title: "   " }), "title"],
 		["a title of the method alone", winnerNotice({ title: " โดยวิธีเฉพาะเจาะจง " }), "title"],
+		[
+			"a title of the method and a character nobody sees",
+			winnerNotice({ title: "\u200B โดยวิธีเฉพาะเจาะจง" }),
+			"title",
+		],
+		["a title of marks alone", winnerNotice({ title: "--- ..." }), "title"],
 		["no title", { ...winnerNotice(), title: undefined }, "title"],
 		["a link that is no address", winnerNotice({ link: "not a link" }), "link"],
 		[
