@@ -1,0 +1,2214 @@
+/* PROTOTYPE (throwaway): the inner pages, on the Homepage's tokens and parts. */
+
+/* ---------- Breadcrumb ---------- */
+.crumbs ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.9375rem;
+}
+.crumbs li {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	min-height: 44px;
+	color: var(--ink-2s);
+}
+.crumbs li + li::before {
+	content: "/";
+	margin-right: 8px;
+	color: var(--ink-2s);
+}
+.crumbs a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	color: var(--deep);
+	font-weight: 500;
+	text-underline-offset: 4px;
+}
+/* The page's own title stands right under it, so its crumb keeps to one line. */
+.crumbs li[aria-current] {
+	flex: 1 1 0;
+}
+.crumbs li[aria-current] span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* ---------- A list's heading: the Homepage hero, lower ---------- */
+.ph {
+	--next: var(--page);
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	padding-block: 12px clamp(56px, 7vw, 96px);
+	background:
+		radial-gradient(42% 90% at 4% 0%, var(--sky) 0, transparent 70%),
+		radial-gradient(38% 90% at 96% 0%, var(--peach) 0, transparent 70%),
+		radial-gradient(60% 80% at 60% 100%, var(--lilac) 0, transparent 72%),
+		var(--mint);
+}
+.ph h1 {
+	margin-top: clamp(8px, 2vw, 24px);
+	color: var(--deep);
+	font: var(--hw) clamp(1.875rem, 4.4vw, 3.25rem) / 1.25 var(--fh);
+}
+.ph-lead {
+	margin-top: 8px;
+	font-size: 1.0625rem;
+}
+.ph-chips {
+	margin: 20px 0 0;
+}
+.ph-chips a {
+	background: #fff;
+}
+.chips a[aria-current] {
+	border-color: var(--deep);
+	background: var(--deep);
+	color: #fff;
+}
+.ph .waves {
+	position: absolute;
+	inset: auto 0 -1px;
+	z-index: -1;
+	width: 100%;
+	height: clamp(32px, 5vw, 72px);
+}
+.ph .wv1 {
+	fill: color-mix(in srgb, var(--next) 32%, transparent);
+}
+.ph .wv2 {
+	fill: color-mix(in srgb, var(--next) 58%, transparent);
+}
+.ph .wv3 {
+	fill: var(--next);
+}
+.ph-art {
+	display: none;
+}
+@media (min-width: 62.5em) {
+	.ph-art {
+		position: absolute;
+		z-index: -1;
+		top: 64px;
+		right: max(40px, calc((100vw - 1200px) / 2 + 24px));
+		display: block;
+		--il-size: 148px;
+		rotate: 8deg;
+	}
+}
+
+/* ---------- The list ---------- */
+.list {
+	padding-block: clamp(16px, 2vw, 28px) var(--sp);
+}
+.nc-grid {
+	display: grid;
+	gap: 0 var(--gap);
+}
+.nc {
+	display: grid;
+	grid-template-columns: 96px minmax(0, 1fr);
+	align-items: center;
+	gap: 16px;
+	padding-block: 14px;
+	text-decoration: none;
+}
+.nc-grid li + li {
+	border-top: 1px solid var(--line);
+}
+.nc-pic {
+	overflow: hidden;
+	aspect-ratio: 1;
+	border-radius: 14px;
+	background: var(--mint);
+}
+.nc-pic img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+	transition: transform 0.4s;
+}
+.nc:hover img {
+	transform: scale(1.04);
+}
+.nc-title {
+	margin-top: 2px;
+	font: 500 1.0625rem/1.45 var(--fh);
+}
+.nc:hover .nc-title {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+@media (min-width: 40em) {
+	/*
+	 * A: cards. The frame shows a portrait poster and a landscape picture whole, as the Homepage's.
+	 */
+	.nc-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: calc(var(--gap) * 1.5) var(--gap);
+	}
+	.nc-grid li {
+		border: 0;
+	}
+	.nc {
+		display: block;
+		padding: 0;
+	}
+	.nc-pic {
+		display: block;
+		aspect-ratio: 4 / 3;
+		padding: 12px;
+		border-radius: 20px;
+		background: var(--mint);
+		box-shadow: inset 0 0 0 1px var(--line);
+	}
+	.nc-pic img {
+		object-fit: contain;
+		object-position: center;
+	}
+	.nc-text {
+		padding-top: 12px;
+	}
+	.nc-title {
+		font-size: 1.125rem;
+	}
+	/* B: rows in one white panel, two to a line from 1000 px. */
+}
+@media (min-width: 62.5em) {
+	.nc-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+.pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 12px 24px;
+	margin-top: clamp(28px, 4vw, 48px);
+}
+
+/* ---------- A News page: the layout follows the picture's shape ---------- */
+.ar-top {
+	padding-top: 12px;
+	background: linear-gradient(var(--mint), var(--page));
+}
+.ar {
+	padding-block: clamp(8px, 1.6vw, 20px) var(--sp);
+}
+.ar-in {
+	display: grid;
+	gap: clamp(20px, 3vw, 32px);
+}
+.ar h1 {
+	color: var(--deep);
+	font: var(--hw) clamp(1.625rem, 3.4vw, 2.5rem) / 1.35 var(--fh);
+	text-wrap: balance;
+}
+.ar-meta time {
+	color: var(--ink-2s);
+	font-size: 0.9375rem;
+}
+.ar-head .chips {
+	margin: 16px 0 0;
+}
+.ar-pic {
+	margin: 0;
+}
+.ar-pic > a {
+	display: block;
+	overflow: hidden;
+	border-radius: 20px;
+	background: #fff;
+	box-shadow: var(--soft);
+}
+.ar-pic img {
+	width: 100%;
+}
+.full {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	margin-top: 8px;
+	color: var(--deep);
+	font-weight: 600;
+	text-underline-offset: 4px;
+}
+.ar-body {
+	max-width: 68ch;
+}
+.ar-body > * + * {
+	margin-top: 1em;
+}
+.ar-body h2 {
+	margin-top: 1.6em;
+	font-size: 1.25rem;
+	line-height: 1.45;
+}
+.ar-body ul,
+.ar-body ol {
+	padding-left: 1.4em;
+	list-style: revert;
+}
+.ar-gal h2 {
+	margin-bottom: 16px;
+	font-size: 1.375rem;
+}
+.ar-gal ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+	gap: var(--gap);
+}
+.ar-gal a {
+	display: block;
+	overflow: hidden;
+	border-radius: 14px;
+}
+.ar-gal img {
+	width: 100%;
+}
+@media (min-width: 62.5em) {
+	/* A portrait or square picture on the left, the heading and the text on the right. The article's
+	   own order stays heading, picture, text, as a phone shows it. */
+	.is-beside,
+	.is-beside .ar-in {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		grid-template-rows: auto 1fr;
+		column-gap: 56px;
+		row-gap: 0;
+		align-items: start;
+	}
+	.is-beside .ar-in {
+		grid-column: 1 / -1;
+		grid-row: 1 / 3;
+	}
+	.is-beside:has(.beside) .ar-in,
+	.is-beside:has(.beside) {
+		grid-template-rows: auto auto;
+	}
+	.is-beside:has(.beside) .ar-in {
+		display: contents;
+	}
+	.is-beside .ar-pic {
+		grid-column: 1;
+		grid-row: 1 / 3;
+	}
+	.is-beside :is(.ar-head, .ar-body, .beside) {
+		grid-column: 2;
+	}
+	.is-beside .ar-head {
+		grid-row: 1;
+		padding-top: 12px;
+	}
+	.is-beside :is(.ar-body, .beside) {
+		grid-row: 2;
+		margin-top: 24px;
+	}
+}
+/* The picture stays in view beside a long text, where the window is tall enough for all of it. */
+@media (min-width: 62.5em) and (min-height: 54em) {
+	.is-beside .ar-pic {
+		position: sticky;
+		top: 96px;
+	}
+}
+/* A story that is only a poster: the latest News stand beside it, in place of an empty column. */
+.beside {
+	margin-top: 28px;
+	padding: 20px clamp(16px, 2vw, 28px) 8px;
+	border-radius: 24px;
+	background: #fff;
+	box-shadow: var(--soft);
+}
+.beside .sh {
+	margin-bottom: 8px;
+}
+.beside .sh h2 {
+	font-size: 1.25rem;
+}
+.beside li + li {
+	border-top: 1px solid var(--line);
+}
+.beside .nw-row {
+	padding-block: 14px !important;
+}
+
+/* ---------- Latest News, under an article ---------- */
+.next {
+	padding-block: var(--sp);
+	background: #fff;
+}
+.next .sh h2 {
+	font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+}
+.next-grid {
+	display: grid;
+	gap: 0 var(--gap);
+}
+@media (max-width: 62.49em) {
+	.next-grid li + li {
+		border-top: 1px solid var(--line);
+	}
+}
+@media (min-width: 62.5em) {
+	.next-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+.beside .next-grid {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- Footer of the inner pages ---------- */
+.ft-tel {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	color: #fff;
+	font: 600 1.5rem/1.2 var(--fb);
+	text-decoration: none;
+}
+@media (min-width: 62.5em) {
+	.ft-inner {
+		grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr);
+	}
+}
+.ft-inner a {
+	min-width: 44px;
+}
+
+/* ---------- The Announcements list: the Homepage's rows in one panel ---------- */
+.an-panel {
+	overflow: hidden;
+	border-radius: 24px;
+	background: #fff;
+	box-shadow: var(--soft);
+}
+.an-panel li + li {
+	border-top: 1px solid var(--line);
+}
+.an3-type {
+	margin-bottom: 2px;
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.an3-state {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	margin-top: 6px;
+	font-size: 0.875rem;
+}
+.an3-state .sample {
+	margin-left: 0;
+}
+.st {
+	padding: 1px 12px;
+	border-radius: 99px;
+	font-weight: 600;
+}
+.st-open {
+	background: var(--deep);
+	color: #fff;
+}
+.st-closed {
+	box-shadow: inset 0 0 0 1px var(--ink-2s);
+	color: var(--ink-2s);
+}
+.is-closed .an-date {
+	background: #fff;
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+@media (min-width: 48em) {
+	.an3-text {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 8rem;
+		column-gap: 32px;
+		align-items: center;
+	}
+	.an3-text > * {
+		grid-column: 1;
+	}
+	.an3-type {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		margin: 0;
+	}
+	.an3-text:not(:has(.an3-type)) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* ---------- An Announcement's page: its facts and its files ---------- */
+.ad {
+	display: grid;
+	gap: clamp(20px, 3vw, 32px);
+	padding-block: clamp(8px, 1.6vw, 20px) var(--sp);
+}
+.ad-head .chips {
+	margin: 0 0 12px;
+}
+.ad-head .chips a {
+	background: #fff;
+}
+.ad h1 {
+	max-width: 30em;
+	text-wrap: balance;
+	color: var(--deep);
+	font: var(--hw) clamp(1.5rem, 3vw, 2.25rem) / 1.4 var(--fh);
+}
+.ad-facts {
+	padding: clamp(16px, 2vw, 24px);
+	border-radius: 24px;
+	background: var(--mint);
+}
+.ad-state {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-bottom: 16px;
+	padding-bottom: 16px;
+	border-bottom: 1px solid color-mix(in srgb, var(--deep) 16%, transparent);
+	font-size: 1.125rem;
+}
+.ad-state .st {
+	font-size: 0.9375rem;
+}
+.ad-state .sample {
+	margin-left: 0;
+}
+.ad-facts dl {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+	gap: 14px 24px;
+	margin: 0;
+}
+.ad-facts dt {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.ad-facts dd {
+	margin: 0;
+	font-weight: 600;
+}
+.ad-files h2 {
+	margin-bottom: 14px;
+	font-size: 1.375rem;
+}
+.ad-files ul {
+	display: grid;
+	gap: 12px;
+}
+.fl {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 14px 16px;
+	padding: 16px;
+	border-radius: 20px;
+	background: #fff;
+	box-shadow: var(--soft);
+}
+.fl-type {
+	display: grid;
+	place-items: center;
+	width: 3.25rem;
+	height: 3.75rem;
+	border-radius: 10px 18px 10px 10px;
+	background: var(--mint);
+	color: var(--deep);
+	font: 600 0.875rem/1 var(--fb);
+}
+.fl h3 {
+	font: 600 1.0625rem/1.5 var(--fb);
+}
+.fl h3 a {
+	color: var(--deep);
+	text-decoration: none;
+}
+.fl h3 a:hover {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+.fl p {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.fl-get {
+	grid-column: 1 / -1;
+}
+@media (min-width: 40em) {
+	.fl {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		padding: 18px 24px;
+	}
+	.fl-get {
+		grid-column: auto;
+	}
+}
+@media (min-width: 62.5em) {
+	.ad {
+		grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+		column-gap: 48px;
+		align-items: start;
+	}
+	.ad-head {
+		grid-column: 1 / -1;
+	}
+	.ad-files {
+		grid-column: 1;
+		grid-row: 2;
+	}
+	.ad-facts {
+		grid-column: 2;
+		grid-row: 2;
+	}
+	.ad-facts dl {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.an-flat {
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.ad-facts time {
+	color: inherit;
+	font-size: inherit;
+}
+.fl h3 a {
+	display: block;
+	margin-block: -11px;
+	padding-block: 11px;
+}
+
+/* ---------- The Activities list: photo cards ---------- */
+.ac-grid {
+	display: grid;
+	gap: 28px var(--gap);
+}
+.ac {
+	display: block;
+	text-decoration: none;
+}
+.ac-pic {
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 3 / 2;
+	border-radius: 20px;
+	background: var(--mint);
+}
+.ac-pic img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: transform 0.4s;
+}
+/* A portrait picture is a poster: shown whole. */
+.is-poster .ac-pic {
+	padding: 12px;
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.is-poster .ac-pic img {
+	object-fit: contain;
+}
+.ac:hover img {
+	transform: scale(1.04);
+}
+.ac:hover .nc-title {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+.ac-text {
+	padding-top: 12px;
+}
+.ac-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 8px;
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.ac-meta span::before {
+	content: "·";
+	margin-right: 8px;
+}
+.ac-sum {
+	display: none;
+}
+@media (min-width: 40em) {
+	.ac-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		row-gap: 36px;
+	}
+	/* The story's opening lines, as a taste; the whole of it is on the Activity's page. */
+	.ac-sum {
+		display: -webkit-box;
+		overflow: hidden;
+		margin-top: 6px;
+		color: var(--ink-2s);
+		font-size: 0.9375rem;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+}
+@media (min-width: 62.5em) {
+	.ac-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+/* ---------- An Activity's page: its story and its photos ---------- */
+.ac-story {
+	white-space: pre-line;
+}
+.gal ul {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+.gal li a {
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 4 / 3;
+	border-radius: 18px;
+	background: var(--mint);
+}
+.gal img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: transform 0.4s;
+}
+.gal li a:hover img {
+	transform: scale(1.04);
+}
+/* A folding set shows its first nine, or eight on a phone where two stand in a row; the rest while
+   the control under them is open. */
+@supports selector(:has(*)) {
+	.gal-folds:not(:has(.gal-more[open])) li:nth-child(n + 10) {
+		display: none;
+	}
+	@media (max-width: 39.99em) {
+		.gal-folds:not(:has(.gal-more[open])) li:nth-child(n + 9) {
+			display: none;
+		}
+	}
+}
+@supports not selector(:has(*)) {
+	.gal-more {
+		display: none;
+	}
+}
+.gal-more {
+	margin-top: 16px;
+	text-align: center;
+}
+.gal-more summary {
+	display: inline-flex;
+	list-style: none;
+}
+.gal-more summary::-webkit-details-marker {
+	display: none;
+}
+.gal-more[open] .when-closed,
+.gal-more:not([open]) .when-open {
+	display: none;
+}
+@media (min-width: 40em) {
+	.gal ul {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 12px;
+	}
+}
+@media (min-width: 62.5em) {
+	.gal ul {
+		gap: 16px;
+	}
+}
+@media print {
+	.gal li {
+		display: block !important;
+	}
+}
+
+
+/* ---------- The Activities pages on the Homepage's own parts (accepted, H28) ---------- */
+/* The Homepage's hero, with the breadcrumb at its top. */
+/* Tighter than the Homepage's: "ช่องว่างเยอะไปหน่อย" (H26). */
+.ah {
+	padding-block: 12px clamp(52px, 6.4vw, 96px);
+}
+.ah .hero-grid {
+	margin-top: clamp(8px, 1.4vw, 16px);
+}
+.ah .waves {
+	height: clamp(36px, 5.6vw, 84px);
+}
+/* When and where, under the title (H26). */
+.ah-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 28px;
+	margin: clamp(16px, 2vw, 24px) 0 0;
+}
+.ah-facts div {
+	padding-left: 14px;
+	border-left: 3px solid var(--jade);
+}
+.ah-facts dt {
+	color: var(--ink);
+	font-size: 0.875rem;
+}
+.ah-facts dd {
+	margin: 0;
+	color: var(--deep);
+	font-weight: 600;
+}
+.ah-h1 {
+	text-wrap: balance;
+	color: var(--deep);
+	font: var(--hw) clamp(1.625rem, 3.4vw, 2.75rem) / 1.3 var(--fh);
+}
+.ah-h1.ah-big {
+	font-size: clamp(2rem, 5.6vw, 4.25rem);
+	line-height: 1.25;
+}
+/*
+ * On a phone with text at 200% a kept word of the large heading is wider than the screen: it may
+ * break.
+ */
+@media (max-width: 39.99em) {
+	.ah-big .kw {
+		white-space: normal;
+	}
+}
+.ah-meta {
+	margin-bottom: 8px;
+	color: var(--ink);
+}
+/* The white card holds the lead picture whole, as the hero's card holds a poster. */
+.ah-photo {
+	display: block;
+	margin: 0;
+	padding: 14px;
+}
+.ah-photo:hover {
+	transform: none;
+}
+.ah-photo .ft-pic img {
+	max-height: min(480px, 66vh);
+}
+/* At the right: the heart drawing stands on the card's lower left corner. */
+.ah-photo figcaption {
+	display: flex;
+	justify-content: flex-end;
+	padding: 6px 6px 0;
+}
+.ah-photo .full {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	color: var(--deep);
+	font-weight: 500;
+	text-underline-offset: 4px;
+}
+/* The backgrounds alternate, as the Homepage's sections do. */
+.ah-white {
+	padding-block: clamp(28px, 4vw, 56px);
+	background: #fff;
+}
+.ah-tint {
+	padding-block: clamp(28px, 4vw, 56px);
+	background: var(--page);
+}
+/* The story: one column (H26), under the hero's waves. */
+.ah-story {
+	padding-top: clamp(12px, 2vw, 28px);
+}
+/* The column stands in the middle of the page (H27); its lines still start at the left. */
+.ah-story .ac-story {
+	max-width: 60em;
+	margin-inline: auto;
+}
+.act-pic.is-poster img {
+	object-fit: contain;
+}
+
+/* ---------- The News and Announcements pages on the same parts (H29) ---------- */
+.ah-chips {
+	margin: 16px 0 0;
+}
+.ah-chips a {
+	background: #fff;
+}
+.ah-type {
+	margin: 0 0 12px;
+}
+/* No card: the Homepage's hero without a Featured item. */
+.ah-center .hero-grid {
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: center;
+	text-align: center;
+}
+.ah-center .hero-sub {
+	margin-inline: auto;
+}
+/* The centred words keep clear of the drawings at the hero's top corners. */
+@media (min-width: 62.5em) {
+	.ah-center .hero-copy {
+		max-width: min(54rem, 66vw);
+	}
+}
+.ah-center .chips {
+	justify-content: center;
+}
+@media (min-width: 62.5em) {
+	.ah-center .floaters {
+		display: block;
+	}
+}
+/* A poster has words to read: taller than a photograph in the card. */
+.ah-poster .ft-pic img {
+	max-height: min(620px, 78vh);
+}
+/* Beside a tall poster the words start at the top, not half-way down an empty column. */
+@media (min-width: 62.5em) {
+	.hero-grid:has(.ah-poster) {
+		align-items: start;
+	}
+	.hero-grid:has(.ah-poster) .hero-copy {
+		padding-top: clamp(16px, 3vw, 44px);
+	}
+}
+.ah-story .ar-body {
+	max-width: 60em;
+	margin-inline: auto;
+}
+.ah-tint .sh h2 {
+	margin-bottom: 0;
+	font-size: clamp(1.625rem, 3.2vw, 2.375rem);
+}
+/* An Announcement: its state and dates under the title, its files in the card. */
+.ah-state {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-top: clamp(16px, 2vw, 24px);
+	font-size: 1.125rem;
+}
+.ah-state .sample {
+	margin-left: 0;
+}
+.ah-facts time {
+	color: inherit;
+	font-size: inherit;
+}
+.ah-files {
+	display: block;
+	padding: clamp(16px, 2.4vw, 28px);
+}
+.ah-files:hover {
+	transform: none;
+}
+.ah-files h2 {
+	margin-bottom: 14px;
+	font-size: 1.375rem;
+}
+.ah-files ul {
+	display: grid;
+	gap: 12px;
+}
+.ah-files .fl {
+	background: var(--page);
+	box-shadow: none;
+}
+
+/* ---------- Health News and Health Content (H30) ---------- */
+/* Health News: the Health Topic after the date; the topics' own row of chips under its label. */
+.nc-meta {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.nc-meta time {
+	color: inherit;
+	font-size: inherit;
+}
+.ah-topics {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-top: 14px;
+	font-size: 0.9375rem;
+}
+.ah-topics > span {
+	color: var(--ink);
+	font-weight: 600;
+}
+.ah-topics .chips {
+	margin: 0;
+}
+.ah-topics .chips a {
+	background: #fff;
+}
+.ah-topics .chips a[aria-current] {
+	background: var(--deep);
+	color: #fff;
+}
+/* Health Content: the Homepage's text cards; on its own list the summary shows at every width. */
+.hl .hc-sum {
+	display: block;
+}
+.hc-topic time {
+	color: inherit;
+	font-size: inherit;
+}
+.ah-tint .hc {
+	background: #fff;
+}
+.ah-center .ah-meta {
+	margin-bottom: 8px;
+}
+.hc-source {
+	margin-top: 1.6em;
+	padding-top: 1em;
+	border-top: 1px solid var(--line);
+	color: var(--ink-2s);
+	font-size: 0.9375rem;
+	overflow-wrap: anywhere;
+}
+
+/* ---------- Services (first draft after H31) ---------- */
+/* The catalog: the Homepage's service cards, with the Service Category over the name. */
+.sv-lead {
+	max-width: 56ch;
+}
+.sv-links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 4px 28px;
+	margin-top: 16px;
+}
+/* A long link may break, as at 200% text on a phone. */
+.sv-links li {
+	max-width: 100%;
+}
+.sv-links .more {
+	white-space: normal;
+}
+.sv-links .more .ic {
+	flex: none;
+}
+.sv-note {
+	margin-bottom: 16px;
+	color: var(--ink-2s);
+	font-size: 0.9375rem;
+}
+.sv-note .sample {
+	margin: 0 8px 0 0;
+}
+.hero-copy .sv-note {
+	margin: 14px 0 0;
+}
+.svc-cat {
+	margin-bottom: 2px;
+	color: var(--ink);
+	font-size: 0.8125rem;
+}
+.sv-empty {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: clamp(28px, 5vw, 56px) 16px;
+	border: 1px dashed var(--line);
+	border-radius: 24px;
+	background: var(--page);
+	color: var(--ink);
+	font: 500 1.125rem/1.6 var(--fh);
+	text-align: center;
+}
+.sv-empty .il {
+	--il-size: 88px;
+}
+/* A Service: who provides it, in the hero's card. */
+/* Room under the last line: the drawing at the card's lower left corner must not cover it. */
+.sv-who {
+	padding-bottom: clamp(32px, 3.6vw, 48px);
+}
+.sv-who h2 {
+	margin-bottom: 8px;
+}
+.sv-own {
+	color: var(--deep);
+	font-weight: 600;
+}
+.sv-dl {
+	display: grid;
+	gap: 12px;
+	margin: 16px 0 0;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+}
+.sv-dl dt {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.sv-dl dd {
+	margin: 0;
+}
+.sv-ext {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	margin-top: 16px;
+}
+.sv-ext .btn {
+	gap: 8px;
+}
+.sv-ext span:not(.vh) {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+	overflow-wrap: anywhere;
+}
+.sv-body a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	color: var(--deep);
+	font-weight: 600;
+	text-underline-offset: 4px;
+}
+/* Related Documents and Health Services: in the story's column. */
+.sv-narrow > * {
+	max-width: 60em;
+	margin-inline: auto;
+}
+.sv-files {
+	display: grid;
+	gap: 12px;
+}
+.sv-files .sample {
+	margin-left: 8px;
+}
+.hs-list {
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 24px;
+	background: #fff;
+}
+.hs {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 8px 16px;
+	padding: 16px clamp(16px, 2.2vw, 24px);
+}
+.hs + .hs {
+	border-top: 1px solid var(--line);
+}
+.hs-ic {
+	display: grid;
+	place-items: center;
+	width: 52px;
+	height: 52px;
+	border-radius: 16px;
+	background: var(--mint);
+	color: var(--deep);
+}
+.hs-meta {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.hs h3 {
+	font: 500 1.125rem/1.45 var(--fh);
+}
+/* 44 px by padding, not a flex box: the name must wrap as text, between its kept words. */
+.hs h3 a {
+	display: inline-block;
+	padding-block: 9px;
+	text-decoration: none;
+}
+.hs h3 a:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.hs-addr {
+	color: var(--ink);
+	font-size: 0.9375rem;
+}
+.hs-map {
+	grid-column: 2;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	justify-self: start;
+	min-height: 44px;
+	color: var(--deep);
+	font-weight: 600;
+	text-underline-offset: 4px;
+}
+@media (min-width: 40em) {
+	.hs {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+	}
+	.hs-map {
+		grid-column: 3;
+	}
+}
+
+/*
+ * ---------- Health Service Directory and a Health Service's page (first draft after H32)
+ * ----------
+ */
+/* The Homepage's search form as the hero's card. */
+.hs-form {
+	position: relative;
+}
+.hs-h1 {
+	font-size: clamp(1.75rem, 4vw, 3.25rem);
+}
+.hs-count {
+	margin-bottom: 12px;
+	color: var(--ink);
+	font-size: 0.9375rem;
+}
+.hs h2 {
+	font: 500 1.125rem/1.45 var(--fh);
+}
+.hs h2 a {
+	display: inline-block;
+	padding-block: 9px;
+	text-decoration: none;
+}
+.hs h2 a:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.sv-empty .btn {
+	margin-top: 4px;
+}
+/* A Health Service: its kind over the name, its facts under it, where it is in the card. */
+.hs-kind {
+	display: inline-block;
+	margin-bottom: 12px;
+	padding: 6px 16px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: #fff;
+	color: var(--ink);
+	font-size: 0.9375rem;
+}
+.ah-facts a {
+	display: inline-block;
+	margin-block: -10px;
+	padding-block: 10px;
+	color: inherit;
+	text-underline-offset: 4px;
+}
+.hs-dl {
+	margin-top: 0;
+	padding-top: 0;
+	border-top: 0;
+}
+.hs-dl dd {
+	white-space: pre-line;
+}
+.hs-open {
+	display: flex;
+	width: fit-content;
+	min-height: 44px;
+	margin-top: 10px;
+	gap: 8px;
+}
+
+/* ---------- Documents (first draft after H33) ---------- */
+/* The list's rows are the Announcement page's file rows, the name an H2 here. */
+.fl h2 {
+	font: 600 1.0625rem/1.5 var(--fb);
+}
+.fl h2 a {
+	display: block;
+	margin-block: -11px;
+	padding-block: 11px;
+	color: var(--deep);
+	text-decoration: none;
+}
+.fl h2 a:hover {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+}
+/* A Document: its file in the card, the download across it. */
+.doc-file {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	color: var(--ink);
+}
+.doc-get {
+	display: flex;
+	width: 100%;
+	margin-top: 16px;
+	text-align: center;
+}
+.doc-next {
+	margin-top: 12px;
+	padding: 12px 16px;
+	border-radius: 16px;
+	background: #fff;
+	color: var(--ink);
+}
+.doc-next a {
+	color: var(--deep);
+	font-weight: 600;
+	text-underline-offset: 4px;
+}
+
+/* ---------- ITA (first draft after H34) ---------- */
+/* The list's heading is long: a size under the other lists'. */
+.ita-h1 {
+	font-size: clamp(1.75rem, 4vw, 3.25rem);
+}
+/* The fiscal years: the Homepage's service cards, the year in the heading's place. */
+.ita-year {
+	font-size: clamp(1.75rem, 3vw, 2.25rem);
+	line-height: 1.2;
+}
+@media (min-width: 62.5em) {
+	.ita-years {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.ita-years .il {
+		--il-size: 88px;
+	}
+}
+/* A fiscal year's MOITs: the directory's rows, the MOIT's number in the icon's place. */
+.ita-no {
+	align-content: center;
+	width: 60px;
+	height: 60px;
+	font: 500 1.375rem/1.1 var(--fh);
+}
+.ita-no small {
+	font: 600 0.6875rem/1.2 var(--fb);
+}
+.hs h2 + .hs-meta {
+	margin-top: -4px;
+}
+/* A MOIT: its label over the title. */
+.ita-pre {
+	display: block;
+	color: var(--jade);
+	font-size: 0.6em;
+}
+.ah-center .ah-facts {
+	justify-content: center;
+	text-align: left;
+}
+.ah-center .hs-kind {
+	margin-inline: auto;
+}
+/* The contents beside the Requirements from 62.5em, over them below. */
+.rq-grid {
+	display: grid;
+	gap: 20px;
+}
+.rq-toc {
+	padding: 16px;
+	border: 1px solid var(--line);
+	border-radius: 24px;
+	background: #fff;
+}
+.rq-toc p {
+	margin-bottom: 8px;
+	color: var(--deep);
+	font: 500 1rem/1.5 var(--fh);
+}
+.rq-toc ol {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.rq-toc a {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 6px 8px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	color: var(--deep);
+	font-size: 0.9375rem;
+	line-height: 1.45;
+	text-decoration: none;
+}
+.rq-toc a:hover {
+	border-color: var(--jade);
+}
+.rq-no {
+	display: grid;
+	flex: none;
+	place-items: center;
+	min-width: 28px;
+	height: 28px;
+	padding-inline: 6px;
+	border-radius: 99px;
+	background: var(--mint);
+	color: var(--deep);
+	font-weight: 600;
+}
+/* Below 62.5em a link of the contents shows its number alone; its title still names it. */
+.rq-toc-t,
+.rq-toc-n {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+@media (min-width: 62.5em) {
+	.rq-grid {
+		grid-template-columns: 19rem minmax(0, 1fr);
+		align-items: start;
+		gap: 32px;
+	}
+	.rq-toc {
+		position: sticky;
+		top: 100px;
+		max-height: calc(100dvh - 124px);
+		overflow-y: auto;
+	}
+	.rq-toc ol {
+		flex-direction: column;
+		flex-wrap: nowrap;
+		gap: 4px;
+	}
+	.rq-toc a {
+		border-color: transparent;
+	}
+	.rq-toc-t,
+	.rq-toc-n {
+		position: static;
+		width: auto;
+		height: auto;
+		overflow: visible;
+		clip-path: none;
+		white-space: normal;
+	}
+	.rq-toc-t {
+		flex: 1;
+	}
+	.rq-toc-n {
+		color: var(--ink-2s);
+	}
+}
+.rq-list {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+.rq {
+	border: 1px solid var(--line);
+	border-radius: 24px;
+	background: #fff;
+	scroll-margin-top: 100px;
+}
+.rq summary {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px 14px;
+	padding: 16px clamp(16px, 2.2vw, 24px);
+	border-radius: 24px;
+	cursor: pointer;
+	list-style: none;
+}
+.rq summary::-webkit-details-marker {
+	display: none;
+}
+.rq summary .rq-no {
+	min-width: 40px;
+	height: 40px;
+	border-radius: 14px;
+}
+.rq h2 {
+	color: var(--deep);
+	font: 500 1.125rem/1.5 var(--fh);
+}
+.rq-count {
+	grid-column: 2;
+	justify-self: start;
+	padding: 2px 12px;
+	border-radius: 99px;
+	background: var(--mint);
+	color: var(--deep);
+	font-size: 0.875rem;
+}
+.rq summary > .ic {
+	grid-column: 3;
+	grid-row: 1;
+	color: var(--jade);
+}
+.rq[open] summary > .ic {
+	rotate: 180deg;
+}
+@media (min-width: 40em) {
+	.rq summary {
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+	}
+	.rq-count {
+		grid-column: 3;
+		grid-row: 1;
+	}
+	.rq summary > .ic {
+		grid-column: 4;
+	}
+}
+.rq-body {
+	display: grid;
+	gap: 20px;
+	padding: 16px clamp(16px, 2.2vw, 24px) 20px;
+	border-top: 1px solid var(--line);
+}
+.rq-body section {
+	display: grid;
+	gap: 8px;
+}
+.rq-body h3 {
+	color: var(--ink);
+	font: 600 1rem/1.55 var(--fb);
+}
+/* An Evidence: a link as wide as its words. */
+.ev-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.ev-list li {
+	max-width: 100%;
+}
+.ev {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 100%;
+	min-height: 44px;
+	padding: 8px 16px;
+	border: 1px solid var(--line);
+	border-radius: 22px;
+	background: var(--page);
+	color: var(--deep);
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	text-decoration: none;
+}
+.ev:hover {
+	border-color: var(--jade);
+	background: #fff;
+}
+.ev .ic {
+	flex: none;
+	color: var(--jade);
+}
+.ev-text {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 8px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ev-detail {
+	color: var(--ink-2s);
+}
+.ev-now {
+	padding: 0 10px;
+	border-radius: 99px;
+	background: var(--deep);
+	color: #fff;
+	font-size: 0.8125rem;
+}
+/* The MOIT before and the MOIT after, at the page's foot: two short buttons (H35). */
+.ita-nb {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 24px;
+}
+.ita-nb-a {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 44px;
+	padding: 8px 22px;
+	border: 1px solid var(--line);
+	border-radius: 99px;
+	background: #fff;
+	color: var(--deep);
+	line-height: 1.4;
+	text-decoration: none;
+}
+.ita-nb-a:hover {
+	border-color: var(--jade);
+}
+.ita-nb-a > span {
+	display: grid;
+}
+.ita-nb-a small {
+	color: var(--ink-2s);
+	font-size: 0.8125rem;
+}
+.ita-nb-a b {
+	font-weight: 600;
+}
+.ita-nb-a .ic {
+	flex: none;
+	color: var(--jade);
+}
+.ita-nb-a.is-next {
+	margin-left: auto;
+	text-align: right;
+}
+
+/* An ordered list of rows has no numbers of its own and no indent. */
+ol.hs-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+/*
+ * A short crumb, such as "ITA", is still 44 px wide to touch: room at its sides that moves nothing.
+ */
+.crumbs a {
+	margin-inline: -10px;
+	padding-inline: 10px;
+}
+/* The ITA list's lead is four lines in the narrow column: a wider measure. */
+.ita-lead {
+	max-width: 46rem;
+}
+
+/* ---------- Feedback (first draft after H35) ---------- */
+.fb-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 16px;
+	padding: 8px 18px;
+	border: 1px solid var(--line);
+	border-radius: 22px;
+	background: #fff;
+	color: var(--deep);
+	font-weight: 500;
+	font-size: 0.9375rem;
+	text-align: left;
+}
+.fb-chip .ic {
+	flex: none;
+	color: var(--jade);
+}
+/* The form, and the other ways to reach the office beside it from 62.5em. */
+.fb-grid {
+	display: grid;
+	gap: 24px;
+}
+@media (min-width: 62.5em) {
+	.fb-grid {
+		grid-template-columns: minmax(0, 1fr) 21rem;
+		align-items: start;
+		gap: 32px;
+	}
+}
+.fb-form,
+.fb-other,
+.fb-sent {
+	padding: clamp(20px, 3vw, 36px);
+	border-radius: 28px;
+	background: #fff;
+	box-shadow: var(--soft);
+}
+.fb-form {
+	display: grid;
+	gap: 24px;
+	min-width: 0;
+}
+.fb-form :is(legend, label, h2),
+.fb-other h2 {
+	color: var(--deep);
+	font: 500 1.0625rem/1.5 var(--fh);
+}
+.fb-req,
+.fb-err {
+	color: #a4262c;
+}
+.fb-opt {
+	color: var(--ink-2s);
+	font: 400 0.875rem/1.5 var(--fb);
+}
+.fb-types {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.fb-types legend {
+	margin-bottom: 10px;
+	padding: 0;
+}
+.fb-type-grid {
+	display: grid;
+	gap: 10px;
+}
+@media (min-width: 35em) {
+	.fb-type-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+/* A kind of matter: the whole card is the radio button. */
+.fb-form .fb-type {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 64px;
+	padding: 10px 14px;
+	border: 1.5px solid #8a9891;
+	border-radius: 18px;
+	color: var(--ink);
+	font: 500 1rem/1.45 var(--fb);
+	cursor: pointer;
+}
+.fb-type input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.fb-type-ic {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 14px;
+	background: var(--mint);
+	color: var(--deep);
+}
+.fb-type > span:not(.fb-type-ic) {
+	flex: 1;
+}
+.fb-type > .ic {
+	flex: none;
+	color: var(--jade);
+	visibility: hidden;
+}
+.fb-type:hover {
+	border-color: var(--jade);
+}
+.fb-type:has(input:checked) {
+	border-color: var(--deep);
+	background: var(--mint);
+	box-shadow: inset 0 0 0 1px var(--deep);
+}
+.fb-type:has(input:checked) > .ic {
+	visibility: visible;
+}
+.fb-type:has(input:checked) .fb-type-ic {
+	background: #fff;
+}
+.fb-type:has(input:focus-visible) {
+	outline: 3px solid var(--focus);
+	outline-offset: 3px;
+}
+.fb-type:has(input[aria-invalid]) {
+	border-color: #a4262c;
+}
+.fb-note {
+	display: flex;
+	gap: 12px;
+	padding: 14px 16px;
+	border-radius: 18px;
+	background: var(--page);
+	color: var(--ink);
+	font-size: 0.9375rem;
+}
+.fb-note .ic {
+	flex: none;
+	margin-top: 2px;
+	color: var(--jade);
+}
+.fb-note a,
+.fb-info a,
+.fb-alert a {
+	color: var(--deep);
+	font-weight: 600;
+	text-underline-offset: 4px;
+}
+.fb-field {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+.fb-form :is(input:not([type="radio"]), textarea) {
+	width: 100%;
+	min-height: 52px;
+	padding: 0 14px;
+	border: 1.5px solid #8a9891;
+	border-radius: 14px;
+	background: #fff;
+	color: var(--ink);
+	font: inherit;
+}
+.fb-form textarea {
+	padding-block: 12px;
+	resize: vertical;
+}
+.fb-form :is(input, textarea)[aria-invalid] {
+	border-color: #a4262c;
+}
+.fb-err {
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+.fb-types .fb-err {
+	margin-top: 8px;
+}
+.fb-hint {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+.fb-part {
+	display: grid;
+	gap: 16px;
+	padding-top: 24px;
+	border-top: 1px solid var(--line);
+}
+.fb-contact {
+	display: grid;
+	gap: 16px;
+}
+@media (min-width: 48em) {
+	.fb-contact {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: start;
+	}
+}
+.fb-info {
+	display: flex;
+	gap: 8px;
+	color: var(--ink);
+	font-size: 0.9375rem;
+}
+.fb-info .ic {
+	flex: none;
+	margin-top: 4px;
+	color: var(--jade);
+}
+/* Never wider than the form: at 200% text 12rem is more than a phone's width. */
+.fb-send {
+	min-width: min(12rem, 100%);
+}
+.fb-form > * {
+	min-width: 0;
+}
+.fb-alert {
+	display: flex;
+	gap: 12px;
+	padding: 14px 16px;
+	border: 1.5px solid #a4262c;
+	border-radius: 18px;
+	background: #fdf3f2;
+	color: var(--ink);
+}
+.fb-alert .ic {
+	flex: none;
+	margin-top: 3px;
+	color: #a4262c;
+}
+/* The other ways to reach the office. */
+.fb-other .sv-dl {
+	margin-top: 12px;
+}
+.fb-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	color: var(--deep);
+	font-weight: 600;
+	text-underline-offset: 4px;
+	overflow-wrap: anywhere;
+}
+.fb-link .ic {
+	flex: none;
+	color: var(--jade);
+}
+/* The sent state: the Reference number. */
+.fb-sent {
+	display: grid;
+	justify-items: start;
+	gap: 20px;
+	max-width: 46rem;
+	margin-inline: auto;
+}
+.fb-sent-head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	color: var(--jade);
+}
+.fb-sent-head h2 {
+	color: var(--deep);
+	font: 500 clamp(1.375rem, 2.6vw, 1.75rem) / 1.35 var(--fh);
+}
+.fb-ref {
+	display: grid;
+	gap: 8px;
+	width: 100%;
+	padding: 18px 20px;
+	border-radius: 20px;
+	background: var(--mint);
+}
+.fb-ref-l {
+	color: var(--ink);
+	font-size: 0.9375rem;
+}
+.fb-ref-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 20px;
+}
+.fb-ref-n {
+	color: var(--deep);
+	font: 600 clamp(1.625rem, 5vw, 2.25rem) / 1.2 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+	letter-spacing: 0.04em;
+}
+.fb-ref .fb-hint {
+	color: var(--ink);
+}
+
+/* A link inside a sentence of the form: 44 px to touch, by padding that moves no line. */
+.fb-note a,
+.fb-info a,
+.fb-alert a {
+	margin-inline: -4px;
+	padding: 12.5px 4px;
+}
+
+/* ---------- About (first draft after H36) ---------- */
+/* A Basic Page's text: its third-level heading and its table. */
+.ab-body h3 {
+	margin-top: 1.4em;
+	color: var(--deep);
+	font: 500 1.0625rem/1.5 var(--fh);
+}
+.ab-table {
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 18px;
+}
+.ab-table table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+}
+.ab-table :is(th, td) {
+	padding: 10px 12px;
+	text-align: left;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}
+.ab-table th {
+	background: var(--mint);
+	color: var(--deep);
+	font-weight: 600;
+}
+.ab-table tr + tr td {
+	border-top: 1px solid var(--line);
+}
+.ab-table p {
+	margin: 0;
+}
+/* A person: the picture at the left, the name, the position, the unit. (`.pp` is the Homepage's own
+   row of
+   people, with round pictures: these cards have their own name.) */
+.sf-grid {
+	display: grid;
+	gap: 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+@media (min-width: 40em) {
+	.sf-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (min-width: 62.5em) {
+	.sf-grid:not(.sf-two) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+.sf {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 14px;
+	border: 1px solid var(--line);
+	border-radius: 22px;
+	background: #fff;
+}
+.sf-pic {
+	display: block;
+	flex: none;
+	width: 84px;
+	aspect-ratio: 4 / 5;
+	overflow: hidden;
+	border-radius: 16px;
+	background: var(--mint);
+}
+.sf-pic img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: 50% 20%;
+}
+.sf-none {
+	display: grid;
+	place-items: center;
+	color: var(--jade);
+}
+.sf-text {
+	min-width: 0;
+}
+.sf :is(h2, h3),
+.sf-head h2 {
+	color: var(--deep);
+	font: 500 1.125rem/1.45 var(--fh);
+}
+.sf-role {
+	color: var(--ink);
+	font-size: 0.9375rem;
+}
+.sf-unit {
+	color: var(--ink-2s);
+	font-size: 0.875rem;
+}
+/* The head of the office, in the hero's card. */
+.sf-head {
+	display: flex;
+	align-items: center;
+	gap: clamp(16px, 2.4vw, 28px);
+	padding: clamp(18px, 2.6vw, 30px);
+}
+.sf-head .sf-pic {
+	width: clamp(120px, 15vw, 176px);
+	border-radius: 20px;
+}
+.sf-head h2 {
+	font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+}
+.sf-head .sf-role {
+	margin-top: 4px;
+	font-size: 1rem;
+}
+/* The people of a unit: one white panel a unit. */
+.sf-units {
+	display: grid;
+	gap: 24px;
+}
+.sf-unit-box {
+	padding: clamp(18px, 2.4vw, 28px);
+	border: 1px solid var(--line);
+	border-radius: 28px;
+	background: #fff;
+}
+.sf-unit-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 16px;
+	margin-bottom: 16px;
+}
+.sf-unit-head h2 {
+	color: var(--deep);
+	font: 500 clamp(1.1875rem, 2vw, 1.375rem) / 1.4 var(--fh);
+}
+.sf-unit-head p {
+	color: var(--ink-2s);
+	font-size: 0.9375rem;
+}
+.sf-unit-box .sf {
+	background: var(--page);
+}
+
+/* ---------- Contact (first draft after H37) ---------- */
+/* The telephone number under the lead: the Homepage's own number, with its label. */
+.ct-call {
+	display: grid;
+	justify-items: start;
+	margin-top: clamp(16px, 2.4vw, 28px);
+}
+.ct-call span {
+	color: var(--ink-2s);
+	font-size: 0.9375rem;
+}
+.ct-call .tel {
+	margin-top: 0;
+}
+.ct-dl dd {
+	white-space: normal;
+}
+/* `.ah-files ul` is a grid: the channels stay a row of chips. */
+.ah-files .ct-chips {
+	display: flex;
+	gap: 8px;
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+}
+.ct-chips a {
+	gap: 6px;
+	text-decoration: none;
+}
+/* The two routes: two cards side by side at every width that has columns. */
+@media (min-width: 62.5em) {
+	.ct-routes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* ---------- Search, the 404 page and the Basic Pages (first draft after H38) ---------- */
+/* The Homepage's search form in a centred hero: in the middle, a little wider. */
+.sr-form {
+	width: 100%;
+	max-width: 640px;
+	margin-inline: auto;
+	text-align: left;
+}
+/* The words' column takes the room it may have, so the form is as wide in every state. */
+.ah-center .hero-copy:has(> .sr-form) {
+	width: 100%;
+}
+/* The groups under the form: each with its count. */
+.sr-groups {
+	margin: 20px 0 0;
+}
+.sr-groups a {
+	gap: 8px;
+}
+.sr-n {
+	color: var(--ink-2s);
+	font-weight: 400;
+}
+.sr-groups a[aria-current] .sr-n {
+	color: #fff;
+}
+.sr-count {
+	margin-bottom: 14px;
+	color: var(--ink-2s);
+	font-size: 0.9375rem;
+}
+/* A result's lines of text: the matched words darker, on no colour. */
+.sr-snip {
+	color: var(--ink-2s);
+	overflow-wrap: anywhere;
+}
+.sr-snip mark {
+	background: none;
+	color: var(--ink);
+	font-weight: 600;
+}
+/* A state without results: the message, the hint in the page's own type, the places to browse. */
+.sr-empty {
+	background: #fff;
+	overflow-wrap: anywhere;
+}
+.sr-hint {
+	max-width: 44rem;
+	color: var(--ink-2s);
+	font: 400 1rem/1.7 var(--fb);
+}
+.sr-browse {
+	justify-content: center;
+	margin: 8px 0 0;
+	font: 400 1rem/1.7 var(--fb);
+}
+/* The 404 page: the room a breadcrumb would take, and its two links in the middle. */
+/*
+ * The number stands for the page's state (H39): a picture for the eye, the heading says it in
+ * words.
+ */
+.nf-code {
+	margin-bottom: 4px;
+	color: var(--jade);
+	/* Numbers are in the text's family, as the telephone number. */
+	font: 600 clamp(4.5rem, 13vw, 8.5rem) / 1 var(--fb);
+	letter-spacing: 0.02em;
+}
+.nf-top {
+	height: clamp(20px, 4vw, 44px);
+}
+.nf-acts {
+	justify-content: center;
+	margin-top: 20px;
+}
+
+/* A status page's line with the telephone number, under its buttons. */
+.nf-tel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0 10px;
+	margin-top: 12px;
+	color: var(--ink);
+}
+
+/* ---------- Health hub and Health Reports (first draft after H41) ---------- */
+/* A Health Report: its Document's title over the file's line, a link to the Document's page. */
+.hr-doc {
+	margin-bottom: 12px;
+}
+.hr-doc a {
+	display: inline-block;
+	padding-block: 9px;
+	color: var(--deep);
+	font-weight: 600;
+	text-underline-offset: 4px;
+	overflow-wrap: anywhere;
+}

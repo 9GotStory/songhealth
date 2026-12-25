@@ -20,8 +20,9 @@
 		"src/plugins/office-contact.ts",
 		"src/middleware/admin-change-log.ts",
 	],
-	// Accepted Feature 002 evidence drivers: records, not maintained code.
-	"ignore": ["specs/**"],
+	// Accepted Feature 002 evidence drivers: records, not maintained code. The Feature 021
+	// prototype's builders on this throwaway branch: records too.
+	"ignore": ["specs/**", "docs/prototypes/**"],
 	// The host's own commands: podman, which scripts/dev-runtime-opened.ts runs to read the app's
 	// log, NSS's certutil, which scripts/rehearsal-admins/browser.ts runs to trust the test CA,
 	// tailscale, which scripts/windows-drive.ts asks for the Windows computer, gitleaks, which
