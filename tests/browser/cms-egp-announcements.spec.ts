@@ -38,8 +38,14 @@
 //   staff publish themselves is taken off again, one in the trash is restored unpublished, and
 //   one deleted for good is made again Hidden; the tick changes nothing on an Announcement staff
 //   posted, and brings back only what was Hidden; and the Admin's edit form shows it as a switch
-//   named with its help text, which acts without a press of Save.
+//   named with its help text, which acts without a press of Save;
+// - the importer's page in the Admin (#684; spec #680 "Runs") shows the Administrator that no run
+//   was ever made and the form for one, refuses a range it cannot take with a message, answers
+//   an Editor and refuses an Author, a Contributor and a visitor. No case starts a run, which would
+//   ask e-GP: what a run does is read in tests/node/egp-run.test.ts, and every state of the page
+//   in tests/node/egp-importer-page.test.ts.
 //
+// It opens the Admin in the browser for two cases, which skip without the development session.
 // Every notice is made up (#680 comment 8050119826, row 23): its project number opens with 99, its
 // name carries the suites' synthetic mark, and no request goes to e-GP. Each test removes the
 // Announcements it made and has the importer forget the notices it gave. The Editor phase
@@ -1289,5 +1295,113 @@ test("an Announcement staff made at a notice's address with its Hidden tick on i
 		taken: "draft",
 		unticked: "published",
 		shown: written(notice, "11 มี.ค. 2576"),
+	});
+});
+
+/** The importer's page in the Admin, under the path the plugin gives it. */
+const IMPORTER_PAGE = "/_emdash/admin/plugins/songhealth-egp-importer/egp";
+
+test("the page ประกาศจาก e-GP shows the Administrator that no run was ever made and the form, and refuses 32 days, an end before the start, a day to come and a day left empty with a message above the form, starting none", async ({
+	page,
+	context,
+}) => {
+	test.skip(
+		!devAdminSessionRequested(),
+		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the importer's page`,
+	);
+	const main = page.getByRole("main");
+	const days = main.locator('input[type="date"]');
+	const submit = main.getByRole("button", { name: "ดึงจาก e-GP", exact: true });
+
+	/** Ask for a run over the days given, and read the page's answer. */
+	const ask = async (from: string, to: string, refusal: string) => {
+		await days.nth(0).fill(from);
+		await days.nth(1).fill(to);
+		await submit.click({ timeout: 10_000 });
+		return main
+			.getByText(refusal)
+			.waitFor({ timeout: 10_000 })
+			.then(
+				() => "refused",
+				() => "no such message",
+			);
+	};
+
+	const seen: Record<string, unknown> = {};
+	await openDevAdminSession(context);
+	try {
+		await page.goto(IMPORTER_PAGE);
+		await main
+			.getByRole("heading", { name: "ประกาศจาก e-GP", exact: true })
+			.waitFor({ timeout: 20_000 })
+			.catch(() => undefined);
+		seen.neverRun = await main.getByText("ยังไม่เคยดึง", { exact: true }).count();
+		seen.days = await days.count();
+		if (seen.days === 2) {
+			seen.of32 = await ask("2020-01-01", "2020-02-01", "ช่วงที่เลือกมี 32 วัน");
+			seen.backwards = await ask("2020-01-02", "2020-01-01", "วันที่สิ้นสุดอยู่ก่อนวันที่เริ่มต้น");
+			seen.toCome = await ask("2099-01-01", "2099-01-02", "เลือกวันที่หลังวันนี้ไม่ได้");
+			seen.empty = await ask("2020-01-01", "", "ให้ครบทั้งสองวัน");
+			await page.reload();
+			await days.first().waitFor({ timeout: 20_000 });
+			seen.after = await main.getByText("ยังไม่เคยดึง", { exact: true }).count();
+		}
+	} finally {
+		seen.logout = await closeDevAdminSession(context);
+	}
+
+	// A run made by hand on this runtime leaves its account: the run's evidence clears it (#684).
+	expect(seen).toEqual({
+		neverRun: 1,
+		days: 2,
+		of32: "refused",
+		backwards: "refused",
+		toCome: "refused",
+		empty: "refused",
+		after: 1,
+		logout: 200,
+	});
+});
+
+test("the page ประกาศจาก e-GP answers an Editor, and refuses an Author, a Contributor and a visitor, to read and to ask for a run", async () => {
+	test.skip(
+		roleFixture === undefined,
+		`set ${ROLE_FIXTURE_CREDENTIAL_ENV} to the role fixture PAT`,
+	);
+	const requests = {
+		read: { type: "page_load", page: "/egp" },
+		// A range that is refused whoever asks, so no answer can start a run.
+		fetch: {
+			type: "form_submit",
+			action_id: "fetch",
+			values: { from: "2020-01-02", to: "2020-01-01" },
+		},
+	};
+
+	const answers: Record<string, unknown> = {};
+	for (const [what, body] of Object.entries(requests)) {
+		for (const role of ["editor", "author", "contributor"] as const) {
+			await withNativeRole(admin, roleFixture!, NATIVE_ROLES[role], async (actor) => {
+				const answer = await cmsRequest(actor, `${IMPORTER}/admin`, { method: "POST", body });
+				answers[`${role} ${what}`] = answer.ok ? "the page" : nativeRefusalOf(answer);
+			});
+		}
+		answers[`visitor ${what}`] = nativeRefusalOf(
+			await anonymousRequest(configuredDevelopmentOrigin(), `${IMPORTER}/admin`, {
+				method: "POST",
+				body,
+			}),
+		);
+	}
+
+	expect(answers).toEqual({
+		"editor read": "the page",
+		"author read": "403 FORBIDDEN",
+		"contributor read": "403 FORBIDDEN",
+		"visitor read": "401 UNAUTHORIZED",
+		"editor fetch": "the page",
+		"author fetch": "403 FORBIDDEN",
+		"contributor fetch": "403 FORBIDDEN",
+		"visitor fetch": "401 UNAUTHORIZED",
 	});
 });
