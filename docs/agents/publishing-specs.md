@@ -34,6 +34,13 @@ and three of the Product Owner's five decisions on its first ticket came out of 
   record it comes from, and each number a run answers with says what it counts (#682 retro: its
   ticket said a plan listed as several items is one Announcement; which item gives the text, the
   link and the date, and whether the counts take a plan once, came out of two code reviews).
+- **A switch or a status staff set on the entry:** a table of each of its values against each
+  state the entry can be in when staff change it (published, unpublished by staff, in the trash,
+  deleted for good), each cell with what happens at the save and at the next run, and what the
+  edit form left open shows once the site has acted on that save (#683 retro: its ticket said
+  "Unticked and saved, it is published again at once", which left out an entry staff had
+  unpublished before they hid it, so that choice reached the Product Owner after two code
+  reviews; the open form's state came out of the first green run).
 
 ## A ticket that builds a shared piece
 

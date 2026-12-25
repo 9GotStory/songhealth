@@ -104,6 +104,14 @@ the real state first and only adds what is missing:
     `PLAYWRIGHT_BASE_URL`, the credential file paths (`SONGHEALTH_DEV_ACCESS`,
     `SONGHEALTH_ROLE_FIXTURE_ACCESS`, `SONGHEALTH_T021_ROUTE_ACCESS`) and
     `SONGHEALTH_ADMIN_SESSION=dev-bypass`. A variable set beforehand, even to empty, wins.
+  - **Frames.** The wrapper first looks whether headless Chromium draws a frame on the
+    workstation (`scripts/browser-frames.ts`, about a second, three when none comes). A graphics
+    card that hangs its driver leaves a page without frames: a read and a `goto` pass, and a
+    click or a screenshot waits out the case's time limit. On no frame the command gets
+    Chromium's own software driver (`VK_DRIVER_FILES`, `VK_ICD_FILENAMES`,
+    `LIBGL_ALWAYS_SOFTWARE=1`) and the wrapper says so in one line on standard error, which a
+    run's evidence keeps. A browser started without the wrapper, the Playwright MCP's too, is not
+    covered (#683 retro).
   - **One run at a time, and a quiet host.** The runtime is one application and one database, and
     a suite's cases have 30 seconds each: start no second suite, and run no build, typecheck or
     formatter on the host while one runs (#247 retro: four cases timed out beside
