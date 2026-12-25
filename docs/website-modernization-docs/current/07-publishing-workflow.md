@@ -39,9 +39,10 @@
 > and rewrites them at every run of its importer: no person presses Publish on one, a staff
 > edit of one does not last, and the one thing staff decide is whether it is Hidden (§3). The
 > importer reads e-GP once a week by itself, the one recurring schedule (§5). Everything else
-> publishes as before. The importer publishes nothing in Production before the feature's
-> switch-on (spec #680 "The history, and the switch-on"). #681 builds the publication at an
-> import, #683 Hidden and #685 the weekly run.
+> publishes as before. Before the feature's switch-on the code may reach Production in a
+> Release: paused, it asks e-GP nothing and publishes nothing (spec #680 "The history, and the
+> switch-on"). #681 builds the publication at an import, #683 Hidden and #685 the weekly run and
+> the pause.
 
 ---
 
@@ -102,11 +103,12 @@ Draft-only author    → Native Save Draft
 **One exception: e-GP Announcements** (Feature 020; `docs/adr/0013`; `02` §6). The site's
 importer publishes an e-GP Announcement when it creates it and each time it rewrites it, and
 no person presses Publish. Each run rewrites the title, details, date and type from the
-notice, so a staff edit of those is gone after the next run that reads the notice, and an e-GP
+notice and clears the open and close dates (`02` §6), so a staff edit of those is gone after
+the next run that reads the notice, and an e-GP
 Announcement that staff unpublished, moved to the Trash or deleted is back then too. Staff
-take one off the site by ticking Hidden, which lasts until they untick it (#683). A wrong
-notice is corrected in e-GP. This is no approval or review step, and it adds no lifecycle
-state: the importer uses the native create, update, publish and restore.
+take one off the site by ticking Hidden, which lasts until they untick it (#683). This is no
+approval or review step, and it adds no lifecycle state: the importer writes through the
+native content operations a plugin is given (`10` §22).
 
 ---
 

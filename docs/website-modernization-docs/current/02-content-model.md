@@ -45,10 +45,10 @@
 > step with e-GP by itself, and staff post no procurement Announcement by hand (§6). The
 > Announcement gains one field, Hidden, the one thing staff decide about an e-GP Announcement
 > (§6). No collection is added: the notices the site has read are the importer's own data, not
-> content. The rule takes effect at the feature's switch-on (spec #680 "The history, and the
-> switch-on"), when the redesigned Announcements pages are live: until that day the procurement
-> Announcements staff posted stay on the site as they are. #681 builds the import of a winner
-> notice, #682 the other kinds of notice, and #683 the Hidden field.
+> content. At the feature's switch-on, done when the redesigned Announcements pages are live, the
+> 20 procurement Announcements staff posted, and their PDF Documents, leave the site (spec #680
+> "The history, and the switch-on"). #681 builds the import of a winner notice, #682 the other
+> kinds of notice, and #683 the Hidden field.
 
 ---
 
@@ -153,7 +153,7 @@ Expiry/Closed เป็น **domain metadata/presentation state** ไม่ใ�
 
 **e-GP Announcement** (`GLOSSARY.md`; Feature 020, spec #680). An Announcement of the type
 จัดซื้อจัดจ้าง comes from e-GP alone. The site's importer writes it from an e-GP Notice and
-publishes it (`07` §3), and writes it again at every later run, so these fields are the
+publishes it (`07` §3), and rewrites these fields at every later run, so they are the
 notice's, not staff's:
 
 - Title: the kind of notice, then the project's name without a trailing "โดยวิธีเฉพาะเจาะจง",
@@ -162,16 +162,20 @@ notice's, not staff's:
   paragraph that links to the original on e-GP
 - Announcement Date: the day the notice went up on e-GP, else the feed's date
 - Announcement Type: จัดซื้อจัดจ้าง
-- no Open/Close dates and no related Documents
+- Open/Close dates: none; each run clears one staff added (#681 comment 8052723849)
 
-Its slug is `egp-<project number>-result` for the result of a procurement project, and never
-changes when the title does. A winner notice (W0) is the kind #681 builds; the other kinds, the
-invitation stage (`egp-<project number>-invitation`) and a procurement plan
-(`egp-plan-<plan number>`) are #682's.
+The importer gives it no related Documents. One staff attached stays, since a plugin cannot
+write an entry's related Documents in EmDash 1.1.0 (`docs/agents/emdash-1.1.0.md` "Plugins and
+plugin settings").
 
-Hidden ("ซ่อนประกาศนี้จากหน้าเว็บ") is a tick in the Announcement's edit form, which #683 adds to
-the model: the one field of an e-GP Announcement the importer never writes. It acts on e-GP
-Announcements only (#680 comment 8050381591).
+It is made at the slug `egp-<project number>-result` for the result of a procurement project,
+`egp-<project number>-invitation` for its invitation and `egp-plan-<plan number>` for a
+procurement plan, which does not change when the title does. If staff change the slug, the
+importer still rewrites that entry, at the address they gave it (#681 comment 8052723849).
+
+Hidden ("ซ่อนประกาศนี้จากหน้าเว็บ") is a tick in the Announcement's edit form, which staff alone
+decide: the importer never writes it. It acts on e-GP Announcements only (#680 comment
+8050381591).
 
 ---
 

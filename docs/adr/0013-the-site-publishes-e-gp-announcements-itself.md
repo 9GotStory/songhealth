@@ -19,8 +19,8 @@ each as an Announcement of the type จัดซื้อจัดจ้าง, 
 Every run rewrites its title, details, date and type from the latest notice, so a staff edit of
 those does not last, and one staff unpublished or deleted is back at the next run that reads its
 notice. The one thing staff decide is whether an e-GP Announcement is Hidden. Procurement comes
-from e-GP only: staff post no procurement Announcement by hand. The importer is the only code
-that publishes without a person, and e-GP's is the only outside host the application reaches.
+from e-GP only: staff post no procurement Announcement by hand. The importer's requests go to
+one outside host, e-GP's, and no other.
 
 **Considered options.**
 
@@ -32,15 +32,13 @@ that publishes without a person, and e-GP's is the only outside host the applica
   a notice's page there is the original its Announcement links to. The API stays a reference.
 - PDF Documents, one per notice, as staff posted them: e-GP serves a notice as text, a citizen
   reads it without a download, and the site would keep files it cannot rewrite.
-- A second source beside e-GP, with staff still posting some procurement Announcements: two
-  sources for one type, and duplicates of the same project.
 
 **Consequences.**
 
 - `current/07`'s rule that a person publishes has one exception, the e-GP Announcement, and its
   line against recurring schedules has one, the importer's weekly run.
-- An e-GP Announcement cannot be corrected on the site: a wrong notice is corrected in e-GP, and
-  the site follows at its next run. Until then staff can hide it.
+- A staff edit of an e-GP Announcement does not last: the site follows the notice at its next
+  run, and staff never correct an entry by hand. What they can do is hide it.
 - A notice's text names its signers and, where a person sells to the office, the winner. They
   are public on e-GP, and the site shows them as e-GP does. No real notice goes into the
   repository: the tests use made-up notices.

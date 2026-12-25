@@ -688,10 +688,12 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   also needs the `admin` scope for any `/_emdash/api/admin` route (`src/astro/middleware/auth.ts`).
 - `getPluginSettings(id)` returns the stored values only, without the schema's defaults
   (`src/settings/index.ts`).
-- EmDash imports content from WordPress alone: its import sources are a WXR file, WordPress's REST
-  API and its own WordPress plugin (`src/import/index.ts`, `src/import/sources/`). It has no
-  importer from an RSS feed or any other outside source, so Songhealth's e-GP importer is a plugin
-  (`./src/plugins/egp-importer.ts`; #681).
+- EmDash's content import has three sources, all WordPress's: a WXR file, WordPress's REST API
+  and its own WordPress plugin (`src/import/index.ts`, `src/import/sources/`). Its other import,
+  the site transfer, brings a whole exported EmDash site into an empty one (`src/transfer/`,
+  `transfer:import` in `@emdash-cms/auth/src/rbac.ts`). Neither reads an RSS feed or another
+  outside source, so Songhealth's e-GP importer is a plugin (`./src/plugins/egp-importer.ts`;
+  #681).
 - A plugin's `routes` answer at `/_emdash/api/plugins/{plugin id}/{route name}`
   (`src/astro/routes/api/plugins/[pluginId]/[...path].ts`). A route without `public: true` is
   private: a visitor is answered 401 `UNAUTHORIZED`, and a user without the route's `permission`
@@ -701,7 +703,9 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `authorizePrivatePluginRouteRequest`, `src/api/authorize.ts` `requirePerm`,
   `@emdash-cms/auth/src/rbac.ts`). A method outside the route's `methods` is answered 405, after
   the permission check (`dispatchPluginApiRequest`). An unknown route or plugin is answered 404
-  `NOT_FOUND`, "Plugin route not found", before any check of the caller.
+  `NOT_FOUND`, "Plugin route not found", before that function's permission check; the
+  middleware runs earlier still, and answers a token that is invalid 401 `INVALID_TOKEN`
+  (`src/astro/middleware/auth.ts` `handlePluginRouteAuth`).
 - A route without a `request` declaration takes the JSON body of a POST, PUT or PATCH as
   `ctx.input`, and `undefined` when the body is not JSON (`src/plugins/routes.ts`
   `parseRouteInput`). What the handler returns is the response's `data`. A `PluginRouteError` it
@@ -711,15 +715,18 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
 - A plugin's context holds only what its capabilities name (`src/plugins/context.ts`):
   `content:write` gives `content.create`, `update` and `delete`; `content:publish` adds
   `getVersioned`, `publish`, `unpublish`, `schedule` and `unschedule`; `content:restore` adds
-  `getTrashedVersioned` and `restore`; `taxonomies:write` gives `addEntryTerms` and
-  `removeEntryTerms` beside the reads. Each write capability brings its read
-  (`src/plugins/types.ts`). `storage` declares the plugin's own collections, each with `get`,
+  `getTrashedVersioned` and `restore`; `taxonomies:write` gives `createTerm`, `addEntryTerms` and
+  `removeEntryTerms` beside the reads. `content:write`, `content:publish` and `taxonomies:write`
+  each bring their read, and `content:restore` brings none (`src/plugins/types.ts`
+  `PLUGIN_CAPABILITY_IMPLICATIONS`). `storage` declares the plugin's own collections, each with `get`,
   `put` and `delete` by id (`src/plugins/types.ts` `StorageCollection`).
 - A plugin's `content.create` cannot name the slug: its callback passes on the data, the SEO
   panel, the locale and the translation alone (`src/emdash-runtime.ts` `contentCreate`), and
   EmDash makes the slug from the title, adding `-1`, `-2` and so on while an entry of the
   collection holds it, one in the trash included (`src/api/handlers/content.ts`,
-  `src/database/repositories/content.ts` `generateUniqueSlug`). The e-GP importer therefore
+  `src/database/repositories/content.ts` `generateUniqueSlug`). The slug is cut at 80 characters
+  (`@emdash-cms/admin/dist/slugify.js` `slugify`), so the importer takes a project number of 30
+  digits at most. The e-GP importer therefore
   creates an entry with its address as the title and gives it the real title in the update that
   follows (`./src/plugins/egp-importer.ts`; shown on the development runtime by #680's
   prototype).
@@ -735,6 +742,16 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `content.delete` moves the entry to the trash (`src/database/repositories/content.ts`
   `delete`). `taxonomies.addEntryTerms` adds to the entry's terms and replaces none
   (`src/plugins/context.ts` `createTaxonomyAccessWithWrite`).
+- A plugin cannot write an entry's references, such as an Announcement's related Documents. A
+  reference field bound to a relation has no column of its own (`src/loader.ts`
+  `findStoragelessQueryKey`), so `content.update`, which writes data columns, does not reach
+  it. Its writers are `writeReferenceSelection`, `applyStagedReferences` and
+  `recordPublishedReferences`, called from `src/api/handlers/content.ts`,
+  `src/api/handlers/relations.ts`, `src/api/handlers/staged-references.ts` and
+  `src/api/handlers/revision.ts` alone (`grep -rn` of the three names over `src/`),
+  and a plugin's content access has no method for them (`src/plugins/types.ts` `ContentAccess`).
+  So the e-GP importer clears an open and a close date and leaves a Document staff attached
+  (#681 comment 8052723849).
 - `EMDASH_ENCRYPTION_KEY` encrypts one thing: a plugin setting whose schema type is `secret`
   (`src/plugins/settings.ts` `encodePluginSettingValue`, `isSecretField`; the key is read in
   `src/config/secrets.ts` alone). The stored value is then an envelope, a JSON object with

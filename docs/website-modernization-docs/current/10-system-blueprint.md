@@ -501,11 +501,13 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
 
 1. the requirement: the office's procurement notices appear on the site without staff posting
    each a second time (spec #680)
-2. the gap: EmDash imports content from WordPress alone and has no importer from an outside
-   feed (`docs/agents/emdash-1.1.0.md` "Plugins and plugin settings")
+2. the gap: EmDash has no importer from an outside feed: it imports content from WordPress,
+   and a whole EmDash site into an empty one (`docs/agents/emdash-1.1.0.md` "Plugins and plugin
+   settings")
 3. the smallest way: one native EmDash plugin, the platform's own extension point for a
    route, a schedule, an outside request and content writes; it adds no collection, no queue
-   console and no custom role, and keeps the notices it has read in the plugin's own storage
+   console and no custom role, keeps the notices it has read, and the id of the entry it wrote
+   for each address, in the plugin's own storage, and its import path asks for the native `plugins:manage` permission, the Administrator's alone
 4. its tests: `tests/node/egp-announcements.test.ts` for the rule from a notice to its
    Announcement, `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and
    the runtime's verify check that the plugin is registered and enabled
