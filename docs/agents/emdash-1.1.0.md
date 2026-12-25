@@ -486,6 +486,20 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
 - The Admin's Portable Text editor saves paragraphs, headings, bullet and numbered lists, quotes,
   code, HTML and iframe blocks, images, galleries, tables and rules. A link is a mark with an
   `href`, and there is no file block (`src/content/converters/prosemirror-to-portable-text.ts`).
+- A table is one block: `{ _type: "table", _key, hasHeaderRow?, rows }`, each row
+  `{ _type: "tableRow", _key, cells }` and each cell
+  `{ _type: "tableCell", _key, content, isHeader? }`
+  with `content` a list of spans (`@emdash-cms/admin/dist/portable-text-table.d.ts`
+  `PortableTextTableBlock`; the editor's `convertNode` case "table" in
+  `src/content/converters/prosemirror-to-portable-text.ts`). `PortableText` shows it through
+  EmDash's own component, with no component of the site's: a `div.emdash-table-wrapper` that
+  scrolls sideways around a `table.emdash-table`, whose first row is a `thead` of
+  `th scope="col"` when `hasHeaderRow` is true and every cell of that row has `isHeader`, and
+  each cell's text in a `p` (`src/components/Table.astro`, in `emdashComponents.type` of
+  `src/components/index.ts`). The wrapper takes no keyboard focus. So a plugin that writes a
+  table block into a Portable Text field has it on the public page (the e-GP importer's plan
+  rows, `./src/lib/egp-announcements.ts`; seen on the development runtime at 375 and 320 px,
+  where the table scrolls inside its wrapper and the page does not, #682 comment 8056939010).
 - A collection, field or block-type slug matches `^[a-z][a-z0-9_]*$`: no hyphen
   (`src/api/schemas/common.ts` `slugPattern`). An entry's slug keeps its hyphens and is unique
   within its collection (`src/database/repositories/content.ts` `generateUniqueSlug`,
@@ -719,14 +733,35 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `removeEntryTerms` beside the reads. `content:write`, `content:publish` and `taxonomies:write`
   each bring their read, and `content:restore` brings none (`src/plugins/types.ts`
   `PLUGIN_CAPABILITY_IMPLICATIONS`). `storage` declares the plugin's own collections, each with `get`,
-  `put` and `delete` by id (`src/plugins/types.ts` `StorageCollection`).
+  `put` and `delete` by id (`src/plugins/types.ts` `StorageCollection`). A collection also
+  answers `query({ where, orderBy, limit, cursor })` with
+  `{ items: [{ id, data }], cursor?, hasMore }`,
+  50 documents a page unless `limit` says otherwise and 100 at most, and only by
+  fields its declaration lists in `indexes`: a field that is not there is refused
+  (`src/database/repositories/plugin-storage.ts` `query`, which calls `validateWhereClause` of
+  `src/plugins/storage-query.ts`; `src/plugins/types.ts` `QueryOptions`). EmDash makes the declared indexes once in a process's life, from its scheduler's tick and
+  not from a request, and logs one it cannot make, without stopping (`src/emdash-runtime.ts`
+  `syncPluginStorageIndexesOnce`, which calls `syncDeclaredStorageIndexes` of
+  `src/plugins/storage-indexes.ts`). `query` checks a field against the declaration, not
+  against the database's indexes, so it answers before they are made. The e-GP importer keeps
+  each notice with its address and asks for the notices of one address by it
+  (`./src/plugins/egp-importer.ts`).
+- A plugin restores an entry in the trash with `content.restore(collection, id, { _rev })`,
+  the `_rev` being the one `content.getTrashedVersioned` answered with
+  (`src/plugins/context.ts`; `src/emdash-runtime.ts` `pluginRestore`, which goes through the
+  content API's `handleContentRestore` in `src/api/handlers/content.ts`). The entry comes back
+  as the content API's restore leaves it, a draft at its own slug ("Native API for tests"), so
+  the importer publishes it after. An entry deleted for good answers neither
+  `getVersioned` nor `getTrashedVersioned`, and its slug is free again: the importer makes a
+  new entry there (`./tests/browser/cms-egp-announcements.spec.ts`).
 - A plugin's `content.create` cannot name the slug: its callback passes on the data, the SEO
   panel, the locale and the translation alone (`src/emdash-runtime.ts` `contentCreate`), and
   EmDash makes the slug from the title, adding `-1`, `-2` and so on while an entry of the
   collection holds it, one in the trash included (`src/api/handlers/content.ts`,
   `src/database/repositories/content.ts` `generateUniqueSlug`). The slug is cut at 80 characters
-  (`@emdash-cms/admin/dist/slugify.js` `slugify`), so the importer takes a project number of 30
-  digits at most. The e-GP importer therefore
+  (`@emdash-cms/admin/dist/slugify.js` `slugify`), so the importer takes a project's or a plan's number of 30
+  characters at most. `slugify` also writes the slug in lowercase, so a plan's number that
+  opens with a letter has it in lowercase in its address. The e-GP importer therefore
   creates an entry with its address as the title and gives it the real title in the update that
   follows (`./src/plugins/egp-importer.ts`; shown on the development runtime by #680's
   prototype).

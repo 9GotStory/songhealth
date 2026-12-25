@@ -1,8 +1,10 @@
-// The Songhealth e-GP importer (Feature 020 #681; spec #680 "The importer is a Songhealth plugin",
-// "From notices to Announcements", "Publishing"; ADR 0013). It keeps each e-GP Notice it is given
-// and writes the e-GP Announcement of that notice (GLOSSARY.md): one published Announcement of the
-// type จัดซื้อจัดจ้าง, made at the address src/lib/egp-announcements.ts gives it. Its import path takes
-// notices an Administrator hands it, already read: nothing here asks e-GP for anything.
+// The Songhealth e-GP importer (Feature 020 #681, #682; spec #680 "The importer is a Songhealth
+// plugin", "From notices to Announcements", "Publishing"; ADR 0013). It keeps each e-GP Notice it
+// is given and writes the e-GP Announcement the notice belongs to (GLOSSARY.md): one published
+// Announcement of the type จัดซื้อจัดจ้าง for a project's invitation, one for its result and one for a
+// plan, each made at the address src/lib/egp-announcements.ts gives it and written from every
+// notice the importer holds for that address. Its import path takes notices an Administrator
+// hands it, already read: nothing here asks e-GP for anything.
 //
 // Extension gate (`10` §22): EmDash has no importer from an outside feed
 // (docs/agents/emdash-1.1.0.md "Plugins and plugin settings"), and a native plugin is the
@@ -33,16 +35,22 @@
 //   a number after it (generateUniqueSlug). So an e-GP Announcement in the trash is restored
 //   before it is rewritten (`content.restore`, with the `content:restore` capability), and an
 //   entry that still comes out at another address is trashed and the import refused.
+// - A storage collection answers `query` only by a field its `indexes` declare, 100 documents a
+//   page at most (src/database/repositories/plugin-storage.ts `query`, which calls
+//   `validateWhereClause` of src/plugins/storage-query.ts). Each notice is therefore kept with
+//   its address, and the notices of one address are asked for by it.
 //
 // astro.config.mjs registers this file as a native-format plugin entrypoint, which EmDash imports
 // and calls as `createPlugin()` (src/astro/integration/virtual-modules.ts generatePluginsModule).
-import { definePlugin, PluginRouteError, type PluginContext } from "emdash";
+import { definePlugin, PluginRouteError, type PluginContext, type StorageCollection } from "emdash";
 import {
 	EGP_IMPORTER_PLUGIN,
 	PROCUREMENT_TYPE,
 	addressOf,
+	countNotices,
 	egpAnnouncement,
 	noticeId,
+	noticeToKeep,
 	readNotice,
 	readNoticeIdentity,
 	type EgpNotice,
@@ -61,6 +69,12 @@ function has<T extends object, K extends keyof T>(
 ): value is Has<T, K> {
 	return value !== undefined && keys.every((key) => value[key] !== undefined);
 }
+
+/**
+ * A notice as the importer keeps it, with its address beside it. The import path alone writes
+ * one, after it read the notice whole.
+ */
+type KeptNotice = EgpNotice & { address: string };
 
 /** The storage, content and taxonomy access the importer's capabilities give it. */
 function accessOf({ storage, content, taxonomies }: PluginContext) {
@@ -82,7 +96,12 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 	) {
 		throw new Error("the importer lacks a capability it declares");
 	}
-	return { notices, entries, content, taxonomies };
+	return {
+		notices: notices as StorageCollection<KeptNotice>,
+		entries,
+		content,
+		taxonomies,
+	};
 }
 
 type Access = ReturnType<typeof accessOf>;
@@ -128,17 +147,32 @@ async function recordedEntryId(access: Access, slug: string): Promise<string | u
 	return typeof record?.entryId === "string" ? record.entryId : undefined;
 }
 
+/** Every notice the importer holds for an address, a page of its storage at a time. */
+async function noticesOf(access: Access, address: string): Promise<EgpNotice[]> {
+	const held: EgpNotice[] = [];
+	let cursor: string | undefined;
+	do {
+		const page = await access.notices.query({ where: { address }, limit: 100, cursor });
+		held.push(...page.items.map(({ data }) => data));
+		cursor = page.hasMore ? page.cursor : undefined;
+	} while (cursor !== undefined);
+	return held;
+}
+
 /**
- * Write the e-GP Announcement of `notice` and publish it. The entry the importer wrote for the
- * address before is rewritten wherever staff moved it, else the entry at the address, which is
- * taken for the notice's whoever made it (#681 comment 8053431900); one in the trash is restored
- * first, and without either a new one is made. Says whether it made one.
+ * Write the e-GP Announcement at `address` from the notices held for it, and publish it, whatever
+ * state staff left it in. The entry the importer wrote for the address before is rewritten
+ * wherever staff moved it, else the entry at the address, which is taken for the notices' whoever
+ * made it (#681 comment 8053431900); one in the trash is restored first, and without either, as
+ * after an entry was deleted for good, a new one is made. Says whether it made one.
  */
 async function writeAnnouncement(
 	access: Access,
-	notice: EgpNotice,
+	address: string,
 ): Promise<"created" | "rewritten"> {
-	const { slug, title, details, announcementAt } = egpAnnouncement(notice);
+	const { slug, title, details, announcementAt } = egpAnnouncement(
+		await noticesOf(access, address),
+	);
 	// The open and close dates are cleared with the rest (#681 comment 8052723849, answer 2).
 	const data = {
 		title,
@@ -181,30 +215,42 @@ export function createPlugin() {
 	return definePlugin({
 		...EGP_IMPORTER_PLUGIN,
 		capabilities: ["content:write", "content:publish", "content:restore", "taxonomies:write"],
-		storage: { notices: { indexes: [] }, entries: { indexes: [] } },
+		storage: { notices: { indexes: ["address"] }, entries: { indexes: [] } },
 		routes: {
-			// Keep each notice given and write its e-GP Announcement. Every notice is read before any
-			// is kept, so a list with one that is not whole changes nothing. A failure part-way
-			// leaves the notices before it written: the same list given again finishes it, since
-			// every step can be repeated.
+			// Keep each notice given, then write the e-GP Announcement of each address they belong
+			// to, once, from every notice held for it. Every notice is read before any is kept, so a
+			// list with one that is not whole, or of a kind the importer does not take, changes
+			// nothing. A notice whose text is held stays as it is when it comes again without text
+			// (src/lib/egp-announcements.ts noticeToKeep). The answer counts the notices given, each
+			// once and the listings of one plan's as one, and the entries made and rewritten. A failure
+			// part-way leaves the notices kept and the addresses before it written: the same list given
+			// again finishes it, since every step can be repeated.
 			import: {
 				methods: ["POST"],
 				permission: "plugins:manage",
 				handler: async (ctx) => {
 					const access = accessOf(ctx);
 					const notices = readList(ctx.input, readNotice);
-					const counts = { notices: notices.length, created: 0, rewritten: 0 };
 					for (const notice of notices) {
-						await access.notices.put(noticeId(notice), notice);
-						counts[await writeAnnouncement(access, notice)] += 1;
+						const id = noticeId(notice);
+						const held = (await access.notices.get(id)) ?? undefined;
+						await access.notices.put(id, {
+							...noticeToKeep(held, notice),
+							address: addressOf(notice),
+						});
+					}
+					const counts = { notices: countNotices(notices), created: 0, rewritten: 0 };
+					for (const address of new Set(notices.map(addressOf))) {
+						counts[await writeAnnouncement(access, address)] += 1;
 					}
 					return counts;
 				},
 			},
-			// Forget notices the importer was given, by the three parts that name each. Their
-			// Announcements stay as they are, and so does the record of an address while its entry
-			// is there, in the trash too: it is what keeps a later import on an entry staff moved.
-			// The record of an entry that is gone goes with the notice.
+			// Forget notices the importer was given, by the parts that name each, the item's code of
+			// a plan's listing among them, and say how many it removed from what it keeps, a plan's
+			// listings each. Their Announcements stay as they are, and so does the record of an
+			// address while its entry is there, in the trash too: it is what keeps a later import on
+			// an entry staff moved. The record of an entry that is gone goes with the notice.
 			forget: {
 				methods: ["POST"],
 				permission: "plugins:manage",

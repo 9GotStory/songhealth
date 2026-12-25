@@ -152,17 +152,50 @@ Fields:
 Expiry/Closed เป็น **domain metadata/presentation state** ไม่ใช่เหตุผลสร้าง CMS workflow state ใหม่.
 
 **e-GP Announcement** (`GLOSSARY.md`; Feature 020, spec #680). An Announcement of the type
-จัดซื้อจัดจ้าง comes from e-GP alone. The site's importer writes it from an e-GP Notice and
-publishes it (`07` §3), and rewrites these fields at every later run, so they are the
+จัดซื้อจัดจ้าง comes from e-GP alone. The site's importer writes it from the e-GP Notices of one
+stage of a procurement project, or of one procurement plan, and publishes it (`07` §3). It
+shows one of them, the latest, and rewrites these fields at every later run, so they are that
 notice's, not staff's:
 
 - Title: the kind of notice, then the project's name without a trailing "โดยวิธีเฉพาะเจาะจง",
   such as "ประกาศผู้ชนะการเสนอราคา ซื้อเครื่องพิมพ์ตัวอย่าง"
-- Details: the notice's text as paragraphs, in the notice's own words and numerals, then a
-  paragraph that links to the original on e-GP
+- Details: the notice's text as paragraphs, in the notice's own words and numerals, with the
+  rows of a table in it as a table, then a paragraph that links to the original on e-GP. A
+  notice e-GP serves no text for has one line in their place, "ระบบ e-GP
+  ไม่มีข้อความของประกาศฉบับนี้ให้แสดง", then the link (#682 comment 8056939010)
 - Announcement Date: the day the notice went up on e-GP, else the feed's date
 - Announcement Type: จัดซื้อจัดจ้าง
 - Open/Close dates: none; each run clears one staff added (#681 comment 8052723849)
+
+The kinds of e-GP Notice, by the type e-GP gives each, with the Announcement a kind belongs to
+and the words that open its title:
+
+| Announcement | Slug | Type | Title opens with |
+| --- | --- | --- | --- |
+| A procurement plan | `egp-plan-<plan number>` | P0 | แผนการจัดซื้อจัดจ้าง |
+| A project's invitation | `egp-<project number>-invitation` | B0 | ร่างเอกสารประกวดราคา |
+| | | 15 | ประกาศราคากลาง |
+| | | D0 | ประกาศเชิญชวน |
+| | | D2 | เปลี่ยนแปลงประกาศเชิญชวน |
+| | | D1 | ยกเลิกประกาศเชิญชวน |
+| A project's result | `egp-<project number>-result` | W0 | ประกาศผู้ชนะการเสนอราคา |
+| | | W2 | เปลี่ยนแปลงประกาศผู้ชนะการเสนอราคา |
+| | | W1 | ยกเลิกประกาศผู้ชนะการเสนอราคา |
+
+The latest notice of a stage is the one with the highest sequence number, then of the later
+day, which is the day it went up on e-GP, else the feed's date, then of the kind lower in the
+table (#682 comment 8056939010). So a winner notice that is cancelled shows as
+"ยกเลิกประกาศผู้ชนะการเสนอราคา …" at the same address, and shows as a winner notice again when it
+is issued again.
+
+A procurement plan is one notice and one Announcement, whatever number of items e-GP lists it
+as. Its title names the item with the lowest code, and how many more the notice lists, such as
+"แผนการจัดซื้อจัดจ้าง จัดซื้อเครื่องพิมพ์ตัวอย่าง และอีก 2 รายการ"; its items are the rows of the table
+in its details. A plan's number may open with a letter, which its slug has in lowercase, such
+as `egp-plan-m99080000001`.
+
+The importer keeps every notice it has read. Once it holds a notice's text, the same notice
+read again without text changes nothing.
 
 The importer gives it no related Documents. One staff attached stays, since a plugin cannot
 write an entry's related Documents in EmDash 1.1.0 (`docs/agents/emdash-1.1.0.md` "Plugins and
