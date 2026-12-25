@@ -31,7 +31,14 @@
 // - the import path is the Administrator's alone: it asks for the native `plugins:manage`
 //   permission (@emdash-cms/auth 1.1.0 src/rbac.ts), so an Editor, an Author and a visitor are
 //   refused, a notice of a kind it does not take is refused with the list it came in, and a
-//   notice it forgets is not held any more.
+//   notice it forgets is not held any more;
+// - the Hidden tick (#683; spec #680 "Hidden"; #683 comment 8061591774) takes an e-GP
+//   Announcement off its address, the list, /search and the Homepage, an import of its notice
+//   leaves it off, and the tick turned off brings it back with the latest text; a Hidden one
+//   staff publish themselves is taken off again, one in the trash is restored unpublished, and
+//   one deleted for good is made again Hidden; the tick changes nothing on an Announcement staff
+//   posted, and brings back only what it took off; and the Admin's edit form shows it as a switch
+//   named with its help text, which acts without a press of Save.
 //
 // Every notice is made up (#680 comment 8050119826, row 23): its project number opens with 99, its
 // name carries the suites' synthetic mark, and no request goes to e-GP. Each test removes the
@@ -41,14 +48,18 @@
 import type { Page } from "@playwright/test";
 
 import {
+	ADMIN_SESSION_ENV,
 	anonymousRequest,
+	closeDevAdminSession,
 	cmsRequest,
 	configuredDevelopmentOrigin,
 	devAdminActor,
+	devAdminSessionRequested,
 	nativeDataOf,
 	nativeItemOf,
 	nativeRefusalOf,
 	NATIVE_ROLES,
+	openDevAdminSession,
 	permanentlyDeleteEntry,
 	portableTextBlock,
 	publishEntry,
@@ -880,5 +891,341 @@ test("an e-GP Announcement staff unpublished is published again by the next impo
 		newEntry: true,
 		shownUnpublished: written(unpublished, "11 มี.ค. 2576"),
 		shownDeleted: written(deleted, "11 มี.ค. 2576"),
+	});
+});
+
+/**
+ * The Hidden tick's label in the Admin's edit form: its name, then its help text in brackets
+ * (seed/seed.json; #683 comment 8061591774, answer 1).
+ */
+const HIDDEN_LABEL =
+	"ซ่อนประกาศนี้จากหน้าเว็บ (มีผลเฉพาะประกาศจาก e-GP: เปิดแล้วประกาศออกจากหน้าเว็บทันที จนกว่าจะปิด ส่วนช่องอื่นของประกาศจาก e-GP เว็บเขียนทับจาก e-GP เองทุกครั้งที่ดึงข้อมูล)";
+
+/** How long the importer has to act on a save or a publication, which it does after the answer. */
+const ACTS_WITHIN_MS = 10_000;
+
+/** An entry's status once it is `wanted`, or what it still is when the importer's time is up. */
+async function statusOnce(id: string, wanted: string): Promise<string | undefined> {
+	const deadline = Date.now() + ACTS_WITHIN_MS;
+	for (;;) {
+		const status = statusOfItem(nativeItemOf(await readEntry(admin, "announcements", id)));
+		if (status === wanted || Date.now() >= deadline) return status;
+		await new Promise((resolve) => setTimeout(resolve, 250));
+	}
+}
+
+/**
+ * Save an entry's Hidden tick as the Admin's edit form does, and say the status the entry comes
+ * to, which is `wanted` once the importer acted on the save. A refused save says why.
+ */
+async function saveHidden(id: string, hidden: boolean, wanted: string): Promise<string> {
+	const saved = await updateEntry(admin, "announcements", id, { data: { hidden } });
+	return saved.ok ? String(await statusOnce(id, wanted)) : nativeRefusalOf(saved);
+}
+
+/**
+ * A published Announcement a staff member posted, at `slug` when one is given, with its id when
+ * it was made and published.
+ */
+async function staffAnnouncement(
+	title: string,
+	slug = syntheticSlug("staff-announcement"),
+): Promise<{ id?: string; slug: string }> {
+	const made = await cmsRequest(admin, "/_emdash/api/content/announcements", {
+		method: "POST",
+		body: { slug, data: { title, announcement_at: "2033-05-05T03:00:00.000Z" } },
+	});
+	const id = nativeItemOf(made)?.id;
+	if (typeof id !== "string") return { slug };
+	readIds.add(id);
+	return (await publishEntry(admin, "announcements", id)).ok ? { id, slug } : { slug };
+}
+
+/** Where the site shows an Announcement. */
+interface OnSite {
+	/** What its address answers. */
+	address?: number;
+	/** Whether the Announcements list, /search for its word and the Homepage name it. */
+	listed: boolean;
+	found: boolean;
+	home: boolean;
+}
+
+const ON_SITE: OnSite = { address: 200, listed: true, found: true, home: true };
+const OFF_SITE: OnSite = { address: 404, listed: false, found: false, home: false };
+
+async function onSite(page: Page, slug: string, title: string, word: string): Promise<OnSite> {
+	const address = (await page.goto(`/announcements/${slug}`))?.status();
+	await page.goto("/announcements");
+	const listed = (await listedTitles(page)).includes(title);
+	await page.goto(searchPath({ q: word }));
+	const found = (await listedTitles(page)).includes(title);
+	await page.goto("/");
+	const home = (await page.getByRole("main").getByText(title, { exact: true }).count()) > 0;
+	return { address, listed, found, home };
+}
+
+test("an e-GP Announcement whose Hidden tick is turned on leaves its address, the Announcements list, /search and the Homepage, an import of its notice with changed text leaves it off, and the tick turned off brings it back with the changed text", async ({
+	page,
+}) => {
+	const word = thaiWord();
+	const made = madeUpNotice("ซ่อนจากหน้าเว็บ");
+	const notice: Notice = { ...made, title: `${word} ${made.title}` };
+	const changed: Notice = { ...notice, lines: [...notice.lines, `ฉบับแก้ไข ${thaiWord()}`] };
+	const slug = slugOf(notice);
+	const where = () => onSite(page, slug, titleOf(notice), word);
+
+	const first = await importNotices(admin, [notice]);
+	const entry = await entryAt(slug);
+	const before = await where();
+	const ticked = entry && (await saveHidden(entry.id, true, "draft"));
+	const hidden = await where();
+	const again = await importNotices(admin, [changed]);
+	const afterImport = await entryAt(slug);
+	const stillHidden = await where();
+	const unticked = entry && (await saveHidden(entry.id, false, "published"));
+	const back = await where();
+	const shown = await shownAt(page, slug);
+
+	expect({
+		first,
+		before,
+		ticked,
+		hidden,
+		again,
+		afterImport:
+			entry !== undefined && afterImport?.id === entry.id ? afterImport.status : afterImport,
+		stillHidden,
+		unticked,
+		back,
+		shown,
+	}).toEqual({
+		first: { notices: 1, created: 1, rewritten: 0 },
+		before: ON_SITE,
+		ticked: "draft",
+		hidden: OFF_SITE,
+		again: { notices: 1, created: 0, rewritten: 1 },
+		afterImport: "draft",
+		stillHidden: OFF_SITE,
+		unticked: "published",
+		back: ON_SITE,
+		shown: written(changed, "11 มี.ค. 2576"),
+	});
+});
+
+test("a Hidden e-GP Announcement staff publish themselves is taken off again, one in the trash is restored unpublished by the next import of its notice, and one deleted for good is made again Hidden and is published when its tick is turned off", async ({
+	page,
+}) => {
+	const byHand = madeUpNotice("ซ่อนแล้วเผยแพร่เอง");
+	const inTrash = madeUpNotice("ซ่อนแล้วย้ายไปถังขยะ");
+	const deleted = madeUpNotice("ซ่อนแล้วลบถาวร");
+	const notices = [byHand, inTrash, deleted];
+
+	const first = await importNotices(admin, notices);
+	const made = [];
+	for (const notice of notices) made.push(await entryAt(slugOf(notice)));
+	const ticked = [];
+	for (const entry of made) ticked.push(entry && (await saveHidden(entry.id, true, "draft")));
+	const [madeByHand, madeInTrash, madeDeleted] = made;
+
+	// A staff member presses Publish on a Hidden one. Without the tick saved there is nothing to
+	// wait for.
+	let published: string | undefined;
+	if (madeByHand && ticked[0] === "draft") {
+		const answer = await publishEntry(admin, "announcements", madeByHand.id);
+		published = answer.ok ? await statusOnce(madeByHand.id, "draft") : nativeRefusalOf(answer);
+	}
+	const taken = {
+		trashed:
+			madeInTrash !== undefined && (await trashEntry(admin, "announcements", madeInTrash.id)).ok,
+		deleted:
+			madeDeleted !== undefined &&
+			(await trashEntry(admin, "announcements", madeDeleted.id)).ok &&
+			(await permanentlyDeleteEntry(admin, "announcements", madeDeleted.id)).ok,
+	};
+	const again = await importNotices(admin, [inTrash, deleted]);
+	const restored = await entryAt(slugOf(inTrash));
+	const remade = await entryAt(slugOf(deleted));
+	const unticked =
+		remade && remade.id !== madeDeleted?.id
+			? await saveHidden(remade.id, false, "published")
+			: undefined;
+	const shown = await shownAt(page, slugOf(deleted));
+
+	expect({
+		first,
+		ticked,
+		published,
+		taken,
+		again,
+		restored:
+			madeInTrash !== undefined && restored?.id === madeInTrash.id ? restored.status : restored,
+		remade: remade?.status,
+		unticked,
+		shown,
+	}).toEqual({
+		first: { notices: 3, created: 3, rewritten: 0 },
+		ticked: ["draft", "draft", "draft"],
+		published: "draft",
+		taken: { trashed: true, deleted: true },
+		again: { notices: 2, created: 1, rewritten: 1 },
+		restored: "draft",
+		remade: "draft",
+		unticked: "published",
+		shown: written(deleted, "11 มี.ค. 2576"),
+	});
+});
+
+test("the Hidden tick acts on e-GP Announcements alone and brings back only what it took off: ticked on an Announcement staff posted it changes nothing on the site, a save without it leaves an e-GP Announcement staff unpublished a draft, one ticked while unpublished is published when the tick is turned off, and a Hidden one whose notice the importer forgot is published as it stands", async ({
+	page,
+}) => {
+	const staffTitle = `${SYNTHETIC_FIXTURE_MARK} ประกาศของเจ้าหน้าที่ ${thaiWord()}`;
+	const unpublished = madeUpNotice("ยกเลิกเผยแพร่แล้วบันทึก");
+	const forgotten = madeUpNotice("ซ่อนแล้วลืมประกาศ");
+
+	const staff = await staffAnnouncement(staffTitle);
+	const first = await importNotices(admin, [unpublished, forgotten]);
+	const madeUnpublished = await entryAt(slugOf(unpublished));
+	const madeForgotten = await entryAt(slugOf(forgotten));
+	const taken =
+		madeUnpublished !== undefined &&
+		(await unpublishEntry(admin, "announcements", madeUnpublished.id)).ok;
+
+	// The importer acts after a save's answer, and neither of the first two saves shows when it
+	// has: the wait for the third entry to leave the site gives them their time.
+	const staffTicked = staff.id && (await saveHidden(staff.id, true, "published"));
+	const savedWithout = madeUnpublished && (await saveHidden(madeUnpublished.id, false, "draft"));
+	const hidden = madeForgotten && (await saveHidden(madeForgotten.id, true, "draft"));
+	const staffAfter = {
+		status: (await entryAt(staff.slug))?.status,
+		address: (await page.goto(`/announcements/${staff.slug}`))?.status(),
+		title: (await page.getByRole("main").getByRole("heading", { level: 1 }).textContent())?.trim(),
+	};
+	const unpublishedAfter = (await entryAt(slugOf(unpublished)))?.status;
+
+	// The same wait, for the tick saved on the unpublished entry.
+	const forgot = await forgetNotices(admin, [forgotten]);
+	const tickedUnpublished =
+		madeUnpublished && (await saveHidden(madeUnpublished.id, true, "draft"));
+	const forgottenBack = madeForgotten && (await saveHidden(madeForgotten.id, false, "published"));
+	const shownForgotten = await shownAt(page, slugOf(forgotten));
+	const unpublishedBack =
+		madeUnpublished && (await saveHidden(madeUnpublished.id, false, "published"));
+	const shownUnpublished = await shownAt(page, slugOf(unpublished));
+
+	expect({
+		first,
+		taken,
+		staffTicked,
+		savedWithout,
+		hidden,
+		staffAfter,
+		unpublishedAfter,
+		forgot,
+		tickedUnpublished,
+		forgottenBack,
+		shownForgotten,
+		unpublishedBack,
+		shownUnpublished,
+	}).toEqual({
+		first: { notices: 2, created: 2, rewritten: 0 },
+		taken: true,
+		staffTicked: "published",
+		savedWithout: "draft",
+		hidden: "draft",
+		staffAfter: { status: "published", address: 200, title: staffTitle },
+		unpublishedAfter: "draft",
+		forgot: { forgotten: 1 },
+		tickedUnpublished: "draft",
+		forgottenBack: "published",
+		shownForgotten: written(forgotten, "11 มี.ค. 2576"),
+		unpublishedBack: "published",
+		shownUnpublished: written(unpublished, "11 มี.ค. 2576"),
+	});
+});
+
+test("the Announcement's edit form shows the Hidden switch, named with its help text, on an e-GP Announcement and on one staff posted, and turned on in the form it takes the e-GP Announcement off the site without a press of Save, and turned off it puts it back", async ({
+	page,
+	context,
+}) => {
+	test.skip(
+		!devAdminSessionRequested(),
+		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the Admin's edit form`,
+	);
+	const notice = madeUpNotice("สวิตช์ในแบบฟอร์ม");
+	const staff = await staffAnnouncement(`${SYNTHETIC_FIXTURE_MARK} ประกาศในแบบฟอร์ม ${thaiWord()}`);
+	const imported = await importNotices(admin, [notice]);
+	const entry = await entryAt(slugOf(notice));
+	// The Admin's label component may add "(optional)" to an optional field's label
+	// (docs/agents/emdash-1.1.0.md "Admin input").
+	const toggle = page.getByRole("switch", {
+		name: new RegExp(`^${RegExp.escape(HIDDEN_LABEL)}(\\(optional\\))?$`),
+	});
+
+	/** The switch's state in the edit form of the entry `id`, or that the form has none. */
+	const switchIn = async (id: string | undefined): Promise<string | null | undefined> => {
+		if (id === undefined) return undefined;
+		await page.goto(`/_emdash/admin/content/announcements/${id}`);
+		await page.locator("#emdash-boot-loader").waitFor({ state: "detached", timeout: 20_000 });
+		await page.locator("#field-title").waitFor({ timeout: 20_000 });
+		return toggle.getAttribute("aria-checked", { timeout: 5_000 }).catch(() => "no switch");
+	};
+
+	await openDevAdminSession(context);
+	const seen: Record<string, unknown> = {};
+	let turnedOn: string | undefined;
+	let turnedOff: string | undefined;
+	try {
+		seen.staff = await switchIn(staff.id);
+		seen.egp = await switchIn(entry?.id);
+		// The form saves by itself two seconds after a change (@emdash-cms/admin 1.1.0
+		// dist/index.js AUTOSAVE_DELAY), and the importer acts on that save.
+		if (entry && seen.egp === "false") {
+			await toggle.click();
+			turnedOn = await statusOnce(entry.id, "draft");
+			await toggle.click();
+			turnedOff = await statusOnce(entry.id, "published");
+		}
+	} finally {
+		seen.logout = await closeDevAdminSession(context);
+	}
+
+	expect({ imported, seen, turnedOn, turnedOff }).toEqual({
+		imported: { notices: 1, created: 1, rewritten: 0 },
+		seen: { staff: "false", egp: "false", logout: 200 },
+		turnedOn: "draft",
+		turnedOff: "published",
+	});
+});
+
+test("an Announcement staff made at a notice's address with its Hidden tick on is taken off the site by the import that makes it the notice's e-GP Announcement, and is published with the notice's content when the tick is turned off", async ({
+	page,
+}) => {
+	const notice = madeUpNotice("ที่อยู่มีรายการที่ซ่อนไว้");
+	const slug = slugOf(notice);
+
+	const staff = await staffAnnouncement(
+		`${SYNTHETIC_FIXTURE_MARK} ประกาศของเจ้าหน้าที่ที่ซ่อนไว้ ${thaiWord()}`,
+		slug,
+	);
+	// The entry is no e-GP Announcement yet: the tick leaves it published.
+	const ticked = staff.id && (await saveHidden(staff.id, true, "published"));
+	const imported = await importNotices(admin, [notice]);
+	const taken = await entryAt(slug);
+	const unticked = staff.id && (await saveHidden(staff.id, false, "published"));
+	const shown = await shownAt(page, slug);
+
+	expect({
+		ticked,
+		imported,
+		taken: staff.id !== undefined && taken?.id === staff.id ? taken.status : taken,
+		unticked,
+		shown,
+	}).toEqual({
+		ticked: "published",
+		imported: { notices: 1, created: 0, rewritten: 1 },
+		taken: "draft",
+		unticked: "published",
+		shown: written(notice, "11 มี.ค. 2576"),
 	});
 });

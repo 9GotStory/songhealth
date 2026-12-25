@@ -148,6 +148,7 @@ Fields:
 - Announcement Date
 - Application/Open/Close datesเมื่อมี
 - related Documents
+- Hidden (Feature 020; acts on an e-GP Announcement only, below)
 
 Expiry/Closed เป็น **domain metadata/presentation state** ไม่ใช่เหตุผลสร้าง CMS workflow state ใหม่.
 
@@ -208,9 +209,29 @@ importer still rewrites that entry, at the address they gave it (#681 comment 80
 Announcement someone else made at one of these slugs is taken for the notice's at the next run,
 and rewritten (#681 comment 8053431900).
 
-Hidden ("ซ่อนประกาศนี้จากหน้าเว็บ") is a tick in the Announcement's edit form, which staff alone
-decide: the importer never writes it. It acts on e-GP Announcements only (#680 comment
-8050381591).
+Hidden ("ซ่อนประกาศนี้จากหน้าเว็บ") is a field of every Announcement, a tick that shows as a switch
+in the edit form and nowhere on a public page. Whoever may edit the entry decides it, an Editor
+or an Administrator (`06`). It acts on e-GP Announcements only (#680 comment 8050381591): on any
+other Announcement it changes nothing. The Admin's switch has no help text of its own
+(`docs/agents/emdash-1.1.0.md` "Admin input"), so the field's label carries it in brackets after
+the name (#683 comment 8061591774, answer 1): "มีผลเฉพาะประกาศจาก e-GP: เปิดแล้วประกาศออกจากหน้าเว็บทันที
+จนกว่าจะปิด ส่วนช่องอื่นของประกาศจาก e-GP เว็บเขียนทับจาก e-GP เองทุกครั้งที่ดึงข้อมูล".
+
+- **On.** The entry leaves the site at once: its address answers as a missing page, and the
+  Announcements list, the Homepage and `/search` no longer show it. The edit form saves by itself
+  two seconds after a change, so the switch needs no press of Save or Publish. The entry stays
+  off through every later run, which goes on rewriting it, unpublished, from its latest notice.
+  One that someone publishes or schedules while it is Hidden is taken off again as soon as it is
+  published (answer 2). One moved to the Trash is restored by the next run that reads its notice
+  (#681 comment 8052723849), still unpublished.
+- **Off.** An entry the tick took off is published again at once, with its latest notice's
+  content; where the importer holds no notice for it any more, as it stands. An e-GP Announcement
+  staff unpublished without the tick is not published by a save: it is back at the next run that
+  reads its notice, as any is.
+- **The importer never writes the tick, with one exception** (answer 3): when a Hidden entry was
+  deleted for good, the entry the next run makes at its address is made Hidden, so the staff
+  member's decision lasts. The importer keeps, beside the id of the entry it wrote for an
+  address, whether that entry is Hidden.
 
 ---
 

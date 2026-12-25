@@ -542,6 +542,20 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   while the autosave still sent its `PUT` 2 seconds after the change (#546 comment 7694136543). A
   Health Service's coordinates are therefore one `string` field, พิกัด, parsed when read
   (`./src/lib/map-link.ts` `coordinatesFrom`).
+- The content editor renders a collection's `boolean` field as a switch with the field's label
+  and nothing else (`@emdash-cms/admin/dist/index.js` `FieldRenderer`, the `boolean` case), and a
+  field has no description or help text of its own (`src/schema/types.ts` `Field`). A plugin can
+  ship a field component of its own (`src/astro/integration/virtual-modules.ts`
+  `generateAdminRegistryModule`), which Songhealth does not: the Announcement's Hidden switch
+  carries its help text in its label, in brackets (`./seed/seed.json`; #683 comment 8061591774,
+  answer 1). The editor saves by itself 2 seconds after a change (`AUTOSAVE_DELAY` in the same
+  file), so a turn of the switch is a save without a press of Save
+  (`./tests/browser/cms-egp-announcements.spec.ts`).
+- The content API answers a boolean field from its column as 0 or 1, and from a draft revision
+  as the value that was saved, `true` or 1 (`./tests/browser/cms-personnel.spec.ts`); the public
+  query functions hydrate it ("Public reads"). A plugin's `content.getVersioned` reads through
+  the same handler, so the e-GP importer takes both for a tick that is on
+  (`./src/plugins/egp-importer.ts` `isTicked`).
 - The content editor's label adds "(optional)" to each field that is not `required`, with no space:
   พิกัด's accessible name is "พิกัด(optional)" (`@cloudflare/kumo` 2.6.0
   `@cloudflare/kumo/dist/chunks/label-himqjkdhh0hgfdsa.js` line 33; #546 comment 7694972798). A test finds such a
@@ -787,6 +801,38 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   and a plugin's content access has no method for them (`src/plugins/types.ts` `ContentAccess`).
   So the e-GP importer clears an open and a close date and leaves a Document staff attached
   (#681 comment 8052723849).
+- A plugin's `hooks` name a handler for each event, alone or as `{ handler, timeout }`; a hook
+  has 5 seconds unless its `timeout` says otherwise (`src/plugins/types.ts` `HookConfig`,
+  `src/plugins/define-plugin.ts`). `content:afterSave` and `content:afterPublish` each need
+  `content:read` (`src/plugins/hooks.ts` `HOOK_REQUIRED_CAPABILITY`), which `content:write` and
+  `content:publish` bring: `definePlugin` keeps the capabilities with the ones they imply
+  (`src/plugins/define-plugin.ts`, `normalizePluginCapabilities` of `src/plugins/types.ts`). A
+  hook without its capability is left out with a warning in the log.
+  - `content:afterSave` runs after a save was answered, a create's and an update's, the
+    Admin's own save 2 seconds after a change among them. Its `event.content` is the whole
+    item, `{ id, slug, status, data, … }`, with `data` the draft just saved, and
+    `event.collection` names the collection (`src/emdash-runtime.ts` `runAfterSaveHooks`,
+    `contentItemToRecord`, `hydrateDraftData`; `src/plugins/types.ts` `ContentHookEvent`).
+  - `content:afterPublish` runs after a publication, a person's, a scheduled one and a
+    plugin's (`src/emdash-runtime.ts` `runDeferredContentHook`; the scheduled sweep publishes
+    through the runtime's own `handleContentPublish`, `src/scheduled-publish.ts`).
+  - A plugin's own `content.update` runs no hook, and its `content.create` leaves out the
+    plugin's own `content:afterSave` (`src/plugins/context.ts` `createContentAccessWithWrite`;
+    `src/emdash-runtime.ts`, `excludeAfterSavePluginId`).
+  - While the hooks of a plugin's own publish, unpublish, schedule, unschedule or restore of
+    an entry run, a plugin's content action on that entry is refused with
+    `CONTENT_ACTION_REENTRANT`; after a person's or the scheduler's there is no such guard
+    (`src/emdash-runtime.ts` `runDeferredContentHook`, `runPluginContentAction`). The e-GP
+    importer therefore keeps its record of an entry before it publishes or unpublishes it, so
+    that the hook after its own publication finds nothing to do
+    (`./src/plugins/egp-importer.ts` `followHiddenTick`).
+- `content.getVersioned` answers an entry's draft over its live columns, on a published entry
+  too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`
+  makes the entry a draft, drops its live revision and keeps its draft revision, making one
+  from the live revision when there is none (`src/database/repositories/content.ts`
+  `unpublish`), and `content.update` merges the fields it names into that draft
+  (`updateDraftAware`). So a field the importer never names, the Announcement's Hidden tick,
+  stays as staff saved it through an unpublish and every rewrite.
 - `EMDASH_ENCRYPTION_KEY` encrypts one thing: a plugin setting whose schema type is `secret`
   (`src/plugins/settings.ts` `encodePluginSettingValue`, `isSecretField`; the key is read in
   `src/config/secrets.ts` alone). The stored value is then an envelope, a JSON object with

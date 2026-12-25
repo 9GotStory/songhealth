@@ -253,8 +253,9 @@ availability/removal guarantees remain D-REF; ITA builds no historical guarantee
 Domain metadata เช่น announcement expiry, health-service operational status และ document successor/expiry ไม่กลายเป็น universal CMS workflow states. ปีงบประมาณของ MOIT เป็น field ไม่ใช่ workflow state (§15).
 
 One publisher is not a person: the e-GP importer (§22) creates, rewrites, publishes and
-restores e-GP Announcements through the native content operations a plugin is given, with no
-lifecycle state of its own (`07` §3, `docs/adr/0013`).
+restores e-GP Announcements, and unpublishes one that staff made Hidden, through the native
+content operations a plugin is given, with no lifecycle state of its own (`07` §3, `02` §6,
+`docs/adr/0013`).
 
 ---
 

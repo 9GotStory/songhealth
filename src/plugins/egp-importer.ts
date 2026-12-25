@@ -1,10 +1,12 @@
-// The Songhealth e-GP importer (Feature 020 #681, #682; spec #680 "The importer is a Songhealth
-// plugin", "From notices to Announcements", "Publishing"; ADR 0013). It keeps each e-GP Notice it
-// is given and writes the e-GP Announcement the notice belongs to (GLOSSARY.md): one published
-// Announcement of the type จัดซื้อจัดจ้าง for a project's invitation, one for its result and one for a
-// plan, each made at the address src/lib/egp-announcements.ts gives it and written from every
-// notice the importer holds for that address. Its import path takes notices an Administrator
-// hands it, already read: nothing here asks e-GP for anything.
+// The Songhealth e-GP importer (Feature 020 #681, #682, #683; spec #680 "The importer is a
+// Songhealth plugin", "From notices to Announcements", "Publishing", "Hidden"; ADR 0013). It keeps
+// each e-GP Notice it is given and writes the e-GP Announcement the notice belongs to
+// (GLOSSARY.md): one published Announcement of the type จัดซื้อจัดจ้าง for a project's invitation,
+// one for its result and one for a plan, each made at the address src/lib/egp-announcements.ts
+// gives it and written from every notice the importer holds for that address. Its import path
+// takes notices an Administrator hands it, already read: nothing here asks e-GP for anything.
+// One that staff made Hidden, by the tick in its edit form, it keeps off the site until they
+// turn the tick off.
 //
 // Extension gate (`10` §22): EmDash has no importer from an outside feed
 // (docs/agents/emdash-1.1.0.md "Plugins and plugin settings"), and a native plugin is the
@@ -38,7 +40,19 @@
 // - A storage collection answers `query` only by a field its `indexes` declare, 100 documents a
 //   page at most (src/database/repositories/plugin-storage.ts `query`, which calls
 //   `validateWhereClause` of src/plugins/storage-query.ts). Each notice is therefore kept with
-//   its address, and the notices of one address are asked for by it.
+//   its address, and the notices of one address are asked for by it; the record of an address
+//   is asked for by its entry's id, which is how a save tells an e-GP Announcement (#683).
+// - `content:afterSave` runs after a save by a person or a token was answered, the Admin's own
+//   save two seconds after a change among them, and `content:afterPublish` after a publication,
+//   a scheduled one too; each needs `content:read`, which `content:write` brings
+//   (src/emdash-runtime.ts runAfterSaveHooks and runDeferredContentHook, src/plugins/hooks.ts
+//   HOOK_REQUIRED_CAPABILITY, src/plugins/define-plugin.ts with normalizePluginCapabilities of
+//   src/plugins/types.ts; @emdash-cms/admin 1.1.0 dist/index.js AUTOSAVE_DELAY). The Hidden tick
+//   is followed from the two (`followHiddenTick` below).
+// - `content.unpublish` makes the entry a draft and keeps its draft revision, the tick in it
+//   (src/database/repositories/content.ts `unpublish`), and `content.update` writes over the
+//   draft's fields it names alone (`updateDraftAware`), so a rewrite leaves the tick as staff
+//   saved it.
 //
 // astro.config.mjs registers this file as a native-format plugin entrypoint, which EmDash imports
 // and calls as `createPlugin()` (src/astro/integration/virtual-modules.ts generatePluginsModule).
@@ -49,6 +63,7 @@ import {
 	addressOf,
 	countNotices,
 	egpAnnouncement,
+	hiddenStep,
 	noticeId,
 	noticeToKeep,
 	readNotice,
@@ -76,6 +91,15 @@ function has<T extends object, K extends keyof T>(
  */
 type KeptNotice = EgpNotice & { address: string };
 
+/**
+ * The importer's record of an address: the entry it wrote there, which is what tells an e-GP
+ * Announcement from any other, and whether that entry is Hidden (GLOSSARY.md).
+ */
+interface EntryRecord {
+	entryId: string;
+	hidden?: true;
+}
+
 /** The storage, content and taxonomy access the importer's capabilities give it. */
 function accessOf({ storage, content, taxonomies }: PluginContext) {
 	const { notices, entries } = storage;
@@ -89,6 +113,7 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 			"delete",
 			"getVersioned",
 			"publish",
+			"unpublish",
 			"getTrashedVersioned",
 			"restore",
 		) ||
@@ -98,7 +123,7 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 	}
 	return {
 		notices: notices as StorageCollection<KeptNotice>,
-		entries,
+		entries: entries as StorageCollection<EntryRecord>,
 		content,
 		taxonomies,
 	};
@@ -141,10 +166,23 @@ async function setProcurementType(access: Access, id: string): Promise<void> {
 	await access.taxonomies.addEntryTerms(ANNOUNCEMENTS, id, ANNOUNCEMENT_TYPE, [procurement.id]);
 }
 
-/** The id of the entry the importer wrote for an address, as its record holds it. */
-async function recordedEntryId(access: Access, slug: string): Promise<string | undefined> {
-	const record = (await access.entries.get(slug)) as { entryId?: unknown } | null;
-	return typeof record?.entryId === "string" ? record.entryId : undefined;
+/**
+ * Whether a Hidden tick read from an entry is on. The content API answers a boolean from its
+ * column as 0 or 1 and from a draft revision as the value that was saved
+ * (tests/browser/cms-personnel.spec.ts), and a plugin's read goes through the same handler.
+ */
+const isTicked = (value: unknown): boolean => value === true || value === 1;
+
+/** Keep the importer's record of an address, unless the one `held` says the same. */
+async function keepRecord(
+	access: Access,
+	slug: string,
+	held: EntryRecord | undefined,
+	entryId: string,
+	hidden: boolean,
+): Promise<void> {
+	if (held?.entryId === entryId && (held.hidden === true) === hidden) return;
+	await access.entries.put(slug, { entryId, ...(hidden ? { hidden: true as const } : {}) });
 }
 
 /** Every notice the importer holds for an address, a page of its storage at a time. */
@@ -160,19 +198,23 @@ async function noticesOf(access: Access, address: string): Promise<EgpNotice[]> 
 }
 
 /**
- * Write the e-GP Announcement at `address` from the notices held for it, and publish it, whatever
- * state staff left it in. The entry the importer wrote for the address before is rewritten
- * wherever staff moved it, else the entry at the address, which is taken for the notices' whoever
- * made it (#681 comment 8053431900); one in the trash is restored first, and without either, as
- * after an entry was deleted for good, a new one is made. Says whether it made one.
+ * Write the e-GP Announcement of `notices`, the ones held for one address, and publish it,
+ * whatever state staff left it in, unless it is Hidden. The entry the importer wrote for the
+ * address before is rewritten wherever staff moved it, else the entry at the address, which is
+ * taken for the notices' whoever made it (#681 comment 8053431900); one in the trash is restored
+ * first, and without either, as after an entry was deleted for good, a new one is made. Says
+ * whether it made one.
+ *
+ * A Hidden entry is rewritten as any other and stays off the site: it is not published, and is
+ * unpublished when it is on the site (#683; spec #680 "Hidden"). The tick is read from the entry,
+ * and the importer writes it once alone: a new entry made where the Hidden one was deleted for
+ * good is made Hidden (#683 comment 8061591774, answer 3).
  */
 async function writeAnnouncement(
 	access: Access,
-	address: string,
+	notices: EgpNotice[],
 ): Promise<"created" | "rewritten"> {
-	const { slug, title, details, announcementAt } = egpAnnouncement(
-		await noticesOf(access, address),
-	);
+	const { slug, title, details, announcementAt } = egpAnnouncement(notices);
 	// The open and close dates are cleared with the rest (#681 comment 8052723849, answer 2).
 	const data = {
 		title,
@@ -182,9 +224,9 @@ async function writeAnnouncement(
 		closes_at: null,
 	};
 
-	const recorded = await recordedEntryId(access, slug);
+	const record = (await access.entries.get(slug)) ?? undefined;
 	let existing: Awaited<ReturnType<Access["content"]["getVersioned"]>> = null;
-	for (const key of recorded === undefined ? [slug] : [recorded, slug]) {
+	for (const key of record === undefined ? [slug] : [record.entryId, slug]) {
 		const trashed = await access.content.getTrashedVersioned(ANNOUNCEMENTS, key);
 		if (trashed) {
 			await access.content.restore(ANNOUNCEMENTS, trashed.item.id, { _rev: trashed._rev });
@@ -195,27 +237,89 @@ async function writeAnnouncement(
 
 	let id = existing?.item.id;
 	if (id === undefined) {
-		const made = await access.content.create(ANNOUNCEMENTS, { ...data, title: slug });
+		const made = await access.content.create(ANNOUNCEMENTS, {
+			...data,
+			title: slug,
+			...(record?.hidden ? { hidden: true } : {}),
+		});
 		if (made.slug !== slug) {
 			await access.content.delete(ANNOUNCEMENTS, made.id);
 			throw PluginRouteError.conflict(`the address ${slug} is taken`);
 		}
 		id = made.id;
 	}
-	if (id !== recorded) await access.entries.put(slug, { entryId: id });
 	await access.content.update(ANNOUNCEMENTS, id, data);
 	await setProcurementType(access, id);
 	const written = await access.content.getVersioned(ANNOUNCEMENTS, id);
 	if (!written) throw new Error(`the entry at ${slug} is gone`);
-	await access.content.publish(ANNOUNCEMENTS, id, { _rev: written._rev });
+	const hidden = isTicked(written.item.data.hidden);
+	// The record is kept before the publication, since the hook that follows one reads it.
+	await keepRecord(access, slug, record, id, hidden);
+	if (!hidden) {
+		await access.content.publish(ANNOUNCEMENTS, id, { _rev: written._rev });
+	} else if (written.item.status === "published") {
+		await access.content.unpublish(ANNOUNCEMENTS, id, { _rev: written._rev });
+	}
 	return existing ? "rewritten" : "created";
+}
+
+/**
+ * How long a hook of the importer may take: one that puts an entry back rewrites and publishes
+ * it, which EmDash's 5 seconds for a hook (emdash 1.1.0 src/plugins/types.ts HookConfig) may not
+ * cover.
+ */
+const HOOK_TIMEOUT_MS = 30_000;
+
+/**
+ * After an Announcement was saved or published: when it is an e-GP Announcement, do what its
+ * Hidden tick asks (src/lib/egp-announcements.ts hiddenStep). An entry the importer has no
+ * record of is another Announcement, and is left alone. One that is put back takes the latest
+ * notice's content, and is published as it stands when the importer holds no notice for its
+ * address any more.
+ *
+ * The importer's own writes do not come back here as work: its create and update run no hook
+ * of its own, and after its own publication the entry is not Hidden, so nothing is asked of it.
+ * That matters, since EmDash refuses a plugin's content action on an entry while the hooks of
+ * its own action on that entry run (emdash 1.1.0 src/emdash-runtime.ts runDeferredContentHook,
+ * runPluginContentAction).
+ */
+async function followHiddenTick(
+	event: { content: Record<string, unknown>; collection: string },
+	ctx: PluginContext,
+): Promise<void> {
+	const id = event.content.id;
+	if (event.collection !== ANNOUNCEMENTS || typeof id !== "string") return;
+	const access = accessOf(ctx);
+	const [record] = (await access.entries.query({ where: { entryId: id }, limit: 1 })).items;
+	if (record === undefined) return;
+	// The entry's draft, which holds the tick as it was saved, on a published entry too
+	// (src/emdash-runtime.ts pluginGetVersioned, hydrateDraftData).
+	const entry = await access.content.getVersioned(ANNOUNCEMENTS, id);
+	if (!entry) return;
+	const hidden = isTicked(entry.item.data.hidden);
+	const step = hiddenStep(
+		{ ticked: hidden, published: entry.item.status === "published" },
+		record.data.hidden === true,
+	);
+	await keepRecord(access, record.id, record.data, id, hidden);
+	if (step === "take off") {
+		await access.content.unpublish(ANNOUNCEMENTS, id, { _rev: entry._rev });
+	} else if (step === "put back") {
+		const notices = await noticesOf(access, record.id);
+		if (notices.length > 0) await writeAnnouncement(access, notices);
+		else await access.content.publish(ANNOUNCEMENTS, id, { _rev: entry._rev });
+	}
 }
 
 export function createPlugin() {
 	return definePlugin({
 		...EGP_IMPORTER_PLUGIN,
 		capabilities: ["content:write", "content:publish", "content:restore", "taxonomies:write"],
-		storage: { notices: { indexes: ["address"] }, entries: { indexes: [] } },
+		storage: { notices: { indexes: ["address"] }, entries: { indexes: ["entryId"] } },
+		hooks: {
+			"content:afterSave": { timeout: HOOK_TIMEOUT_MS, handler: followHiddenTick },
+			"content:afterPublish": { timeout: HOOK_TIMEOUT_MS, handler: followHiddenTick },
+		},
 		routes: {
 			// Keep each notice given, then write the e-GP Announcement of each address they belong
 			// to, once, from every notice held for it. Every notice is read before any is kept, so a
@@ -241,7 +345,7 @@ export function createPlugin() {
 					}
 					const counts = { notices: countNotices(notices), created: 0, rewritten: 0 };
 					for (const address of new Set(notices.map(addressOf))) {
-						counts[await writeAnnouncement(access, address)] += 1;
+						counts[await writeAnnouncement(access, await noticesOf(access, address))] += 1;
 					}
 					return counts;
 				},
@@ -262,7 +366,7 @@ export function createPlugin() {
 						if (await access.notices.delete(id)) forgotten += 1;
 					}
 					for (const slug of new Set(identities.map(addressOf))) {
-						const id = await recordedEntryId(access, slug);
+						const id = (await access.entries.get(slug))?.entryId;
 						if (id === undefined) continue;
 						const there =
 							(await access.content.getVersioned(ANNOUNCEMENTS, id)) ??

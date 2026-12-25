@@ -1,8 +1,9 @@
-// From e-GP Notices to their e-GP Announcement (Feature 020 #681, #682; spec #680 "From notices to
-// Announcements"; GLOSSARY.md): the address, title, details and announcement date the importer
-// (src/plugins/egp-importer.ts) writes for the notices it holds of one address, which of two
-// copies of a notice it keeps, and the reading of a notice handed to its import path. The module
-// has no runtime import, so astro.config.mjs and node:test load it directly.
+// From e-GP Notices to their e-GP Announcement (Feature 020 #681, #682, #683; spec #680 "From
+// notices to Announcements", "Hidden"; GLOSSARY.md): the address, title, details and announcement
+// date the importer (src/plugins/egp-importer.ts) writes for the notices it holds of one address,
+// which of two copies of a notice it keeps, the reading of a notice handed to its import path,
+// and what its Hidden tick asks of the importer after staff saved or published the entry. The
+// module has no runtime import, so astro.config.mjs and node:test load it directly.
 //
 // A project has two Announcements, one for each stage that has a notice: its invitation and its
 // result. A procurement plan has one. A plan's notice comes to the import path once for each item
@@ -301,6 +302,21 @@ const hasText = (notice: EgpNotice): boolean => notice.lines.length > 0;
  */
 export function noticeToKeep(held: EgpNotice | undefined, given: EgpNotice): EgpNotice {
 	return held !== undefined && hasText(held) && !hasText(given) ? held : given;
+}
+
+/**
+ * What the importer does about an e-GP Announcement after staff saved or published it (#683; spec
+ * #680 "Hidden"): one whose Hidden tick is on is taken off the site when it is published, by a
+ * person or a schedule too (#683 comment 8061591774, answer 2), and one the tick took off before,
+ * `wasHidden`, is put back once the tick is off. Any other is left as staff have it: one they
+ * unpublished without the tick is back at the next run that reads its notice, not at a save.
+ */
+export function hiddenStep(
+	entry: { ticked: boolean; published: boolean },
+	wasHidden: boolean,
+): "take off" | "put back" | "leave" {
+	if (entry.ticked) return entry.published ? "take off" : "leave";
+	return wasHidden ? "put back" : "leave";
 }
 
 const isText = (value: unknown): value is string =>
