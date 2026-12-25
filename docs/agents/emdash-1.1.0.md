@@ -739,17 +739,19 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   50 documents a page unless `limit` says otherwise and 100 at most, and only by
   fields its declaration lists in `indexes`: a field that is not there is refused
   (`src/database/repositories/plugin-storage.ts` `query`, which calls `validateWhereClause` of
-  `src/plugins/storage-query.ts`; `src/plugins/types.ts` `QueryOptions`). EmDash makes the declared indexes at startup and logs
-  one it cannot make, without stopping (`src/plugins/storage-indexes.ts`
-  `syncDeclaredStorageIndexes`, called from `src/emdash-runtime.ts`). The e-GP importer keeps
+  `src/plugins/storage-query.ts`; `src/plugins/types.ts` `QueryOptions`). EmDash makes the declared indexes once in a process's life, from its scheduler's tick and
+  not from a request, and logs one it cannot make, without stopping (`src/emdash-runtime.ts`
+  `syncPluginStorageIndexesOnce`, which calls `syncDeclaredStorageIndexes` of
+  `src/plugins/storage-indexes.ts`). `query` checks a field against the declaration, not
+  against the database's indexes, so it answers before they are made. The e-GP importer keeps
   each notice with its address and asks for the notices of one address by it
   (`./src/plugins/egp-importer.ts`).
 - A plugin restores an entry in the trash with `content.restore(collection, id, { _rev })`,
   the `_rev` being the one `content.getTrashedVersioned` answered with
   (`src/plugins/context.ts`; `src/emdash-runtime.ts` `pluginRestore`, which goes through the
   content API's `handleContentRestore` in `src/api/handlers/content.ts`). The entry comes back
-  as a draft with no live revision, at its own slug (`src/database/repositories/content.ts`
-  `restore`), so the importer publishes it after. An entry deleted for good answers neither
+  as the content API's restore leaves it, a draft at its own slug ("Native API for tests"), so
+  the importer publishes it after. An entry deleted for good answers neither
   `getVersioned` nor `getTrashedVersioned`, and its slug is free again: the importer makes a
   new entry there (`./tests/browser/cms-egp-announcements.spec.ts`).
 - A plugin's `content.create` cannot name the slug: its callback passes on the data, the SEO

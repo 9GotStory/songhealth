@@ -188,8 +188,8 @@ table (#682 comment 8056939010). So a winner notice that is cancelled shows as
 "ยกเลิกประกาศผู้ชนะการเสนอราคา …" at the same address, and shows as a winner notice again when it
 is issued again.
 
-A procurement plan is one Announcement whatever number of items e-GP lists it as. Its title
-names the item with the lowest code, and how many more the plan lists, such as
+A procurement plan is one notice and one Announcement, whatever number of items e-GP lists it
+as. Its title names the item with the lowest code, and how many more the notice lists, such as
 "แผนการจัดซื้อจัดจ้าง จัดซื้อเครื่องพิมพ์ตัวอย่าง และอีก 2 รายการ"; its items are the rows of the table
 in its details. A plan's number may open with a letter, which its slug has in lowercase, such
 as `egp-plan-m99080000001`.

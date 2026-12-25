@@ -27,7 +27,7 @@ An Announcement whose close day has not passed, or that has no close date; one n
 _Avoid_: Open announcement, active announcement
 
 **e-GP Notice** (ประกาศใน e-GP):
-One notice the office published in the government procurement system (e-GP), of one of nine kinds: a procurement plan; for a project's invitation, the draft bidding documents, the reference price, the invitation, a change to it or its cancellation; for a project's result, the winner notice, a change to it or its cancellation.
+One notice the office published in the government procurement system (e-GP), of one of nine kinds: a procurement plan; for a project's invitation, the draft bidding documents, the reference price, the invitation, a change to it or its cancellation; for a project's result, the winner notice, a change to it or its cancellation. A procurement plan is one notice, which e-GP's feed lists once for each of the plan's items.
 _Avoid_: e-GP Announcement (for this meaning), feed item
 
 **e-GP Announcement** (ประกาศจาก e-GP):

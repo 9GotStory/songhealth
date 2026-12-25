@@ -15,8 +15,9 @@ its comment 8050119826.
 
 **Decision.** An e-GP Announcement (`GLOSSARY.md`) is published and rewritten by the site itself.
 A Songhealth plugin, the importer, reads the office's e-GP Notices from e-GP's RSS feed and writes
-each as an Announcement of the type จัดซื้อจัดจ้าง, published at once: no person presses Publish.
-Every run rewrites its title, details, date and type from the latest notice, so a staff edit of
+them as Announcements of the type จัดซื้อจัดจ้าง, one for each stage of a project and one for each
+plan, published at once: no person presses Publish.
+Every run rewrites an Announcement's title, details, date and type from its latest notice, so a staff edit of
 those does not last, and one staff unpublished or deleted is back at the next run that reads its
 notice. The one thing staff decide is whether an e-GP Announcement is Hidden. Procurement comes
 from e-GP only: staff post no procurement Announcement by hand. The importer's requests go to
