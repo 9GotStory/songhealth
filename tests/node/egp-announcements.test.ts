@@ -648,14 +648,17 @@ describe("hiddenStep", () => {
 		assert.equal(hiddenStep({ ...ticked, published: false }, true), "leave");
 	});
 
-	it("puts back an entry the tick took off once the tick is off, one published since too", () => {
+	it("puts back an entry that was Hidden and is off the site once the tick is off", () => {
 		assert.equal(hiddenStep({ ...unticked, published: false }, true), "put back");
-		assert.equal(hiddenStep({ ...unticked, published: true }, true), "put back");
 	});
 
-	it("leaves an entry the tick never took off as staff have it, one they unpublished too", () => {
-		assert.equal(hiddenStep({ ...unticked, published: false }, false), "leave");
+	it("leaves an entry that is on the site with its tick off as it is, one that was Hidden too", () => {
+		assert.equal(hiddenStep({ ...unticked, published: true }, true), "leave");
 		assert.equal(hiddenStep({ ...unticked, published: true }, false), "leave");
+	});
+
+	it("leaves an entry staff unpublished that was never Hidden off the site", () => {
+		assert.equal(hiddenStep({ ...unticked, published: false }, false), "leave");
 	});
 });
 

@@ -42,9 +42,10 @@
 //   `validateWhereClause` of src/plugins/storage-query.ts). Each notice is therefore kept with
 //   its address, and the notices of one address are asked for by it; the record of an address
 //   is asked for by its entry's id, which is how a save tells an e-GP Announcement (#683).
-// - `content:afterSave` runs after a save by a person or a token was answered, the Admin's own
-//   save two seconds after a change among them, and `content:afterPublish` after a publication,
-//   a scheduled one too; each needs `content:read`, which `content:write` brings
+// - A save by a person or a token, the Admin's own save two seconds after a change among them,
+//   starts `content:afterSave` once its answer is built, and a publication, a scheduled one too,
+//   starts `content:afterPublish`; neither answer waits for its hook, which on Node is started
+//   and left to run (src/after.ts). Each needs `content:read`, which `content:write` brings
 //   (src/emdash-runtime.ts runAfterSaveHooks and runDeferredContentHook, src/plugins/hooks.ts
 //   HOOK_REQUIRED_CAPABILITY, src/plugins/define-plugin.ts with normalizePluginCapabilities of
 //   src/plugins/types.ts; @emdash-cms/admin 1.1.0 dist/index.js AUTOSAVE_DELAY). The Hidden tick
@@ -253,22 +254,20 @@ async function writeAnnouncement(
 	const written = await access.content.getVersioned(ANNOUNCEMENTS, id);
 	if (!written) throw new Error(`the entry at ${slug} is gone`);
 	const hidden = isTicked(written.item.data.hidden);
-	// The record is kept before the publication, since the hook that follows one reads it.
-	await keepRecord(access, slug, record, id, hidden);
-	if (!hidden) {
+	const wasHidden = record?.hidden === true;
+	// The record says Hidden from before the entry is taken off until after it is published
+	// again, so a step that stops part-way is asked again by the next save and the next import.
+	await keepRecord(access, slug, record, id, hidden || wasHidden);
+	if (hidden) {
+		if (written.item.status === "published") {
+			await access.content.unpublish(ANNOUNCEMENTS, id, { _rev: written._rev });
+		}
+	} else {
 		await access.content.publish(ANNOUNCEMENTS, id, { _rev: written._rev });
-	} else if (written.item.status === "published") {
-		await access.content.unpublish(ANNOUNCEMENTS, id, { _rev: written._rev });
+		if (wasHidden) await access.entries.put(slug, { entryId: id });
 	}
 	return existing ? "rewritten" : "created";
 }
-
-/**
- * How long a hook of the importer may take: one that puts an entry back rewrites and publishes
- * it, which EmDash's 5 seconds for a hook (emdash 1.1.0 src/plugins/types.ts HookConfig) may not
- * cover.
- */
-const HOOK_TIMEOUT_MS = 30_000;
 
 /**
  * After an Announcement was saved or published: when it is an e-GP Announcement, do what its
@@ -278,10 +277,17 @@ const HOOK_TIMEOUT_MS = 30_000;
  * address any more.
  *
  * The importer's own writes do not come back here as work: its create and update run no hook
- * of its own, and after its own publication the entry is not Hidden, so nothing is asked of it.
- * That matters, since EmDash refuses a plugin's content action on an entry while the hooks of
- * its own action on that entry run (emdash 1.1.0 src/emdash-runtime.ts runDeferredContentHook,
- * runPluginContentAction).
+ * of its own, and after its own publication the entry is on the site with its tick off, which
+ * asks for no step. That matters, since EmDash refuses a publish, an unpublish, a schedule or
+ * a restore a plugin asks for on an entry while another of them on that entry, or the hooks
+ * after one, is running, whichever plugin asked (emdash 1.1.0 src/emdash-runtime.ts
+ * runPluginContentAction, whose guard is the collection and the entry, and
+ * runDeferredContentHook).
+ *
+ * A step that fails is logged by EmDash and not tried again by it (src/emdash-runtime.ts
+ * runAfterSaveHooks, runDeferredContentHook). The next save or publication of the entry, and
+ * the next import of its notice, ask the same step again: a take-off is read from the tick, and
+ * a put-back from the record, which says Hidden until the entry is published again.
  */
 async function followHiddenTick(
 	event: { content: Record<string, unknown>; collection: string },
@@ -301,13 +307,19 @@ async function followHiddenTick(
 		{ ticked: hidden, published: entry.item.status === "published" },
 		record.data.hidden === true,
 	);
+	if (step === "put back") {
+		const notices = await noticesOf(access, record.id);
+		if (notices.length > 0) {
+			await writeAnnouncement(access, notices);
+		} else {
+			await access.content.publish(ANNOUNCEMENTS, id, { _rev: entry._rev });
+			await access.entries.put(record.id, { entryId: id });
+		}
+		return;
+	}
 	await keepRecord(access, record.id, record.data, id, hidden);
 	if (step === "take off") {
 		await access.content.unpublish(ANNOUNCEMENTS, id, { _rev: entry._rev });
-	} else if (step === "put back") {
-		const notices = await noticesOf(access, record.id);
-		if (notices.length > 0) await writeAnnouncement(access, notices);
-		else await access.content.publish(ANNOUNCEMENTS, id, { _rev: entry._rev });
 	}
 }
 
@@ -316,10 +328,7 @@ export function createPlugin() {
 		...EGP_IMPORTER_PLUGIN,
 		capabilities: ["content:write", "content:publish", "content:restore", "taxonomies:write"],
 		storage: { notices: { indexes: ["address"] }, entries: { indexes: ["entryId"] } },
-		hooks: {
-			"content:afterSave": { timeout: HOOK_TIMEOUT_MS, handler: followHiddenTick },
-			"content:afterPublish": { timeout: HOOK_TIMEOUT_MS, handler: followHiddenTick },
-		},
+		hooks: { "content:afterSave": followHiddenTick, "content:afterPublish": followHiddenTick },
 		routes: {
 			// Keep each notice given, then write the e-GP Announcement of each address they belong
 			// to, once, from every notice held for it. Every notice is read before any is kept, so a

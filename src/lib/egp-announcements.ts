@@ -307,16 +307,17 @@ export function noticeToKeep(held: EgpNotice | undefined, given: EgpNotice): Egp
 /**
  * What the importer does about an e-GP Announcement after staff saved or published it (#683; spec
  * #680 "Hidden"): one whose Hidden tick is on is taken off the site when it is published, by a
- * person or a schedule too (#683 comment 8061591774, answer 2), and one the tick took off before,
- * `wasHidden`, is put back once the tick is off. Any other is left as staff have it: one they
- * unpublished without the tick is back at the next run that reads its notice, not at a save.
+ * person or a schedule too (#683 comment 8061591774, answer 2), and one the importer holds as
+ * Hidden, `wasHidden`, that is off the site is put back once the tick is off. Any other is left
+ * as it is: one that is on the site already, and one staff unpublished without the tick, which is
+ * back at the next run that reads its notice, not at a save.
  */
 export function hiddenStep(
 	entry: { ticked: boolean; published: boolean },
 	wasHidden: boolean,
 ): "take off" | "put back" | "leave" {
 	if (entry.ticked) return entry.published ? "take off" : "leave";
-	return wasHidden ? "put back" : "leave";
+	return wasHidden && !entry.published ? "put back" : "leave";
 }
 
 const isText = (value: unknown): value is string =>

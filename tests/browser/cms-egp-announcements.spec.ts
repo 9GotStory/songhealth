@@ -901,7 +901,10 @@ test("an e-GP Announcement staff unpublished is published again by the next impo
 const HIDDEN_LABEL =
 	"ซ่อนประกาศนี้จากหน้าเว็บ (มีผลเฉพาะประกาศจาก e-GP: เปิดแล้วประกาศออกจากหน้าเว็บทันที จนกว่าจะปิด ส่วนช่องอื่นของประกาศจาก e-GP เว็บเขียนทับจาก e-GP เองทุกครั้งที่ดึงข้อมูล)";
 
-/** How long the importer has to act on a save or a publication, which it does after the answer. */
+/**
+ * How long the importer has to act on a save or a publication, whose answer does not wait for it
+ * (emdash 1.1.0 src/after.ts).
+ */
 const ACTS_WITHIN_MS = 10_000;
 
 /** An entry's status once it is `wanted`, or what it still is when the importer's time is up. */
@@ -965,7 +968,7 @@ async function onSite(page: Page, slug: string, title: string, word: string): Pr
 	return { address, listed, found, home };
 }
 
-test("an e-GP Announcement whose Hidden tick is turned on leaves its address, the Announcements list, /search and the Homepage, an import of its notice with changed text leaves it off, and the tick turned off brings it back with the changed text", async ({
+test("an e-GP Announcement whose Hidden tick is turned on leaves its address, the Announcements list, /search and the Homepage, an import of its notice with changed text rewrites it and leaves it off, and the tick turned off brings it back with the notice's text, over a title staff gave it meanwhile", async ({
 	page,
 }) => {
 	const word = thaiWord();
@@ -983,6 +986,17 @@ test("an e-GP Announcement whose Hidden tick is turned on leaves its address, th
 	const again = await importNotices(admin, [changed]);
 	const afterImport = await entryAt(slug);
 	const stillHidden = await where();
+	// What the import wrote into the Hidden entry's draft, then a title staff give that draft: the
+	// tick turned off publishes the notice's own.
+	const draft = entry && nativeItemOf(await readEntry(admin, "announcements", entry.id))?.data;
+	const draftBlocks = (draft as { details?: unknown[] } | undefined)?.details?.length;
+	const retitled =
+		entry &&
+		(
+			await updateEntry(admin, "announcements", entry.id, {
+				data: { title: `${SYNTHETIC_FIXTURE_MARK} ชื่อที่เจ้าหน้าที่แก้ ${thaiWord()}` },
+			})
+		).ok;
 	const unticked = entry && (await saveHidden(entry.id, false, "published"));
 	const back = await where();
 	const shown = await shownAt(page, slug);
@@ -996,6 +1010,8 @@ test("an e-GP Announcement whose Hidden tick is turned on leaves its address, th
 		afterImport:
 			entry !== undefined && afterImport?.id === entry.id ? afterImport.status : afterImport,
 		stillHidden,
+		draftBlocks,
+		retitled,
 		unticked,
 		back,
 		shown,
@@ -1007,6 +1023,9 @@ test("an e-GP Announcement whose Hidden tick is turned on leaves its address, th
 		again: { notices: 1, created: 0, rewritten: 1 },
 		afterImport: "draft",
 		stillHidden: OFF_SITE,
+		// Each line of the changed notice, then the link to the original.
+		draftBlocks: changed.lines.length + 1,
+		retitled: true,
 		unticked: "published",
 		back: ON_SITE,
 		shown: written(changed, "11 มี.ค. 2576"),
@@ -1153,7 +1172,7 @@ const CHANGED_ELSEWHERE = "This entry changed somewhere else after you opened it
 /** What the edit form's Publish panel says of an entry that has a published version. */
 const LIVE_VERSION = "Visitors still see the published version";
 
-test("the Announcement's edit form shows the Hidden switch, named with its help text, on an e-GP Announcement and on one staff posted; turned on in the form it takes the e-GP Announcement off the site without a press of Save, the form left open still shows a live version and its next change meets the Admin's notice that the entry changed, and turned off in the form opened again it puts it back", async ({
+test("the Announcement's edit form shows the Hidden switch, named with its help text, on an e-GP Announcement and on one staff posted; turned on in the form it takes the e-GP Announcement off the site without a press of Save, the form left open still shows a live version and its next change meets the Admin's notice that the entry changed, whose Save anyway saves the switch as the form holds it, and turned off in the form opened again it puts it back", async ({
 	page,
 	context,
 }) => {
@@ -1200,9 +1219,9 @@ test("the Announcement's edit form shows the Hidden switch, named with its help 
 		if (entry && seen.egp === "false") {
 			await toggle.click({ timeout: 10_000 });
 			turnedOn = await statusOnce(entry.id, "draft");
-			// The importer acted after the form's save was answered, so the open form holds the entry
-			// as it was before: it still shows a live version, and its next save is refused (emdash
-			// 1.1.0 src/api/rev.ts validateRev), which the form says.
+			// The form's save was answered with the entry as it stood before the importer acted on it,
+			// and the open form holds that: it still shows a live version, and its next save is refused
+			// (emdash 1.1.0 src/api/rev.ts validateRev), which the form says.
 			seen.stillShownLive = await page.getByText(LIVE_VERSION).isVisible();
 			await toggle.click({ timeout: 10_000 });
 			seen.sameForm = await refusal();
@@ -1213,6 +1232,10 @@ test("the Announcement's edit form shows the Hidden switch, named with its help 
 			await toggle.click({ timeout: 10_000 });
 			seen.sameFormAfterOff = await refusal();
 			seen.afterSecondNotice = (await entryAt(slugOf(notice)))?.status;
+			// The notice's own button saves what the form holds over the newer entry: the switch as
+			// it stands in the form, on, which the importer then follows.
+			await page.getByRole("button", { name: "Save anyway" }).click({ timeout: 10_000 });
+			seen.savedAnyway = await statusOnce(entry.id, "draft");
 		}
 	} finally {
 		seen.logout = await closeDevAdminSession(context);
@@ -1229,6 +1252,7 @@ test("the Announcement's edit form shows the Hidden switch, named with its help 
 			reopened: "true",
 			sameFormAfterOff: "the notice",
 			afterSecondNotice: "published",
+			savedAnyway: "draft",
 			logout: 200,
 		},
 		turnedOn: "draft",
