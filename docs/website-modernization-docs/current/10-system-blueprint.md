@@ -511,8 +511,9 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
    no queue console and no custom role, keeps the notices it has read and, for each address, the
    id of the entry it wrote and whether that entry is Hidden, in the plugin's own storage, and its import path asks for the native `plugins:manage` permission, the Administrator's alone
 4. its tests: `tests/node/egp-announcements.test.ts` for the rule from a notice to its
-   Announcement, `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and
-   the runtime's verify check that the plugin is registered and enabled
+   Announcement, `tests/node/egp-importer-writes.test.ts` for what it writes and for a step that
+   fails part-way (#721), `tests/browser/cms-egp-announcements.spec.ts` on the development
+   runtime, and the runtime's verify check that the plugin is registered and enabled
 
 ---
 

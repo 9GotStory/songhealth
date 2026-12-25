@@ -567,7 +567,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   as the value that was saved, `true` or 1 (`./tests/browser/cms-personnel.spec.ts`); the public
   query functions hydrate it ("Public reads"). A plugin's `content.getVersioned` reads through
   the same handler, so the e-GP importer takes both for a tick that is on
-  (`./src/plugins/egp-importer.ts` `isTicked`).
+  (`./src/lib/egp-importer-writes.ts` `isTicked`).
 - The content editor's label adds "(optional)" to each field that is not `required`, with no space:
   พิกัด's accessible name is "พิกัด(optional)" (`@cloudflare/kumo` 2.6.0
   `@cloudflare/kumo/dist/chunks/label-himqjkdhh0hgfdsa.js` line 33; #546 comment 7694972798). A test finds such a
@@ -771,7 +771,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `src/plugins/storage-indexes.ts`). `query` checks a field against the declaration, not
   against the database's indexes, so it answers before they are made. The e-GP importer keeps
   each notice with its address and asks for the notices of one address by it
-  (`./src/plugins/egp-importer.ts`).
+  (`./src/lib/egp-importer-writes.ts` `importNotices`, `noticesOf`).
 - A plugin restores an entry in the trash with `content.restore(collection, id, { _rev })`,
   the `_rev` being the one `content.getTrashedVersioned` answered with
   (`src/plugins/context.ts`; `src/emdash-runtime.ts` `pluginRestore`, which goes through the
@@ -789,8 +789,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   characters at most. `slugify` also writes the slug in lowercase, so a plan's number that
   opens with a letter has it in lowercase in its address. The e-GP importer therefore
   creates an entry with its address as the title and gives it the real title in the update that
-  follows (`./src/plugins/egp-importer.ts`; shown on the development runtime by #680's
-  prototype).
+  follows (`./src/lib/egp-importer-writes.ts` `writeAnnouncement`; shown on the development
+  runtime by #680's prototype).
 - `content.get` finds an entry by its id alone (`src/plugins/content-access.ts`, `findById`),
   while `content.getVersioned` and `content.getTrashedVersioned` take an id or a slug: they read
   through the content API's own handlers (`src/emdash-runtime.ts` `pluginGetVersioned`,
@@ -848,7 +848,21 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
     `runAfterSaveHooks`, `runDeferredContentHook`). The e-GP importer's record of an entry says
     Hidden from before the entry is taken off until after it is published again, so the next
     save or import asks a step that failed again, and the next publication a take-off
-    (`./src/plugins/egp-importer.ts` `writeAnnouncement`, `followHiddenTick`).
+    (`./src/lib/egp-importer-writes.ts` `writeAnnouncement`, `followHiddenTick`;
+    `./tests/node/egp-importer-writes.test.ts` fails each call of the two in turn).
+  - A plugin's `content.publish` and `content.unpublish` are refused with `CONFLICT`,
+    "Revision precondition did not match", when the `_rev` they are given is no longer the
+    entry's, and the plugin's call throws an error with that message (`src/emdash-runtime.ts`
+    `checkContentPolicy`, `pluginVersionedResult`); `content.restore` is refused the same way
+    (`src/api/handlers/content.ts` `handleContentRestore`, `src/database/repositories/content.ts`
+    `assertRevisionPrecondition`). Every save changes an entry's `_rev`, a save of a published
+    entry's draft too, which adds one to its `version` (`src/database/repositories/content.ts`
+    `updateDraftAware`, `replaceDraftRevisionForUpdate`). So a save by staff that lands between
+    the e-GP importer's read of an entry and its publication of it stops that publication. A
+    save that lands after the publication is not stopped by anything, so the importer, once it
+    has published an entry that was Hidden and cleared its record's mark, reads the entry
+    again and marks the record again when the tick is on (`./src/lib/egp-importer-writes.ts`
+    `clearHiddenMark`; #721).
 - `content.getVersioned` answers an entry's draft over its live columns, on a published entry
   too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`
   makes the entry a draft, drops its live revision and keeps its draft revision, making one
