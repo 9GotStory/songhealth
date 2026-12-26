@@ -1,0 +1,189 @@
+/* ---------- 13 The shell as picked on 2026-12-26: one button, a panel, a card footer ---------- */
+.sx .hd-in {
+	min-height: 68px;
+}
+.sx .hd-tools {
+	margin-left: auto;
+}
+.sx summary {
+	list-style: none;
+	cursor: pointer;
+}
+.sx summary::-webkit-details-marker {
+	display: none;
+}
+.sx-menu-btn {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 18px 0 14px;
+	border-radius: 999px;
+	background: var(--deep);
+	color: #fff;
+	font-weight: 600;
+	white-space: nowrap;
+}
+/* With little room for the word, the button is its three lines alone; its name stays for a screen
+   reader. */
+@media (max-width: 22.4em) {
+	.sx-menu-btn {
+		justify-content: center;
+		width: 44px;
+		padding: 0;
+	}
+	.sx-menu-btn span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+.sx-menu > nav {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 100%;
+	z-index: 2;
+	max-height: calc(100vh - 80px);
+	overflow: auto;
+	padding: 8px var(--gut) 16px;
+}
+.sx-panel {
+	max-width: var(--wrap);
+	margin-inline: auto;
+	padding: clamp(16px, 2.4vw, 28px);
+	border-radius: 28px;
+	background: #fff;
+	box-shadow: var(--lift);
+}
+.sx-groups {
+	display: grid;
+	gap: 4px 28px;
+}
+.sx-groups section {
+	padding: 10px 0;
+	border-top: 1px solid var(--line);
+}
+.sx-groups section:first-child {
+	border-top: 0;
+}
+.sx-groups h2 {
+	font: var(--hw) 1.125rem/1.4 var(--fh);
+}
+.sx-groups h2 a {
+	display: inline-block;
+	padding-block: 10px;
+	color: var(--deep);
+	text-decoration: none;
+}
+.sx-groups h2 a[aria-current] {
+	box-shadow: inset 0 -3px 0 var(--sun);
+}
+.sx-groups li a {
+	display: block;
+	padding-block: 10px;
+	color: var(--ink);
+	text-decoration: none;
+}
+.sx-groups a:hover,
+.zf a:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.sx-panel-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 20px;
+	margin-top: 12px;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+	color: var(--ink-2s);
+}
+.sx-tel {
+	padding-block: 10px;
+	color: var(--deep);
+	font: 700 1.25rem/1.2 var(--fb);
+	text-decoration: none;
+}
+@media (min-width: 48em) {
+	.sx-groups {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.sx-groups section {
+		border-top: 0;
+	}
+}
+@media (min-width: 68.75em) {
+	.sx-groups {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+	}
+}
+.zf {
+	padding-block: 0 20px;
+	background: var(--page);
+}
+/* The prototype's own bar of choices sits over the foot of a page that has one. */
+.zf:has(~ .pbar) {
+	padding-bottom: 96px;
+}
+.zf-card {
+	padding: clamp(24px, 4vw, 44px);
+	border-radius: 32px;
+}
+.zf .brand b {
+	font-size: 1.0625rem;
+}
+.zf-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 24px 48px;
+}
+.zf-top h2 {
+	margin-bottom: 6px;
+	color: #fff;
+	font: var(--hw) 1rem/1.4 var(--fh);
+}
+.zf-top p {
+	color: #d6ece2;
+}
+.zf-line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 28px;
+	margin-top: 24px;
+}
+.zf-line a,
+.zf-bottom a {
+	padding-block: 10px;
+	color: #fff;
+	text-decoration: none;
+}
+.zf-line a {
+	font-weight: 600;
+}
+.zf-bottom {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 24px;
+	margin-top: 28px;
+	padding-top: 18px;
+	border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+/* A window narrower than the name and the two buttons side by side (a 32 px text size at
+   320 px): the name takes its own row over them, so that neither covers the other. */
+@media (max-width: 15em) {
+	.sx .hd-in {
+		flex-wrap: wrap;
+		row-gap: 4px;
+		padding-block: 8px;
+	}
+	.sx .brand {
+		flex: 1 0 100%;
+	}
+}

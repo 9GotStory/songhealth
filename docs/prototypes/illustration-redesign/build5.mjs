@@ -7,9 +7,10 @@ import { join } from "node:path";
 import { art, icon, landscape, waves } from "./art.mjs";
 import { KEPT_WORDS, titleSplitter } from "../../../src/lib/thai-title.ts";
 import { c, LIVE, esc, url, img, nav, motion, here, leaders } from "./build.mjs";
+import { makeShell } from "./shell.mjs";
 
 const c2 = JSON.parse(readFileSync(join(here, "content2.json"), "utf8"));
-const css = readFileSync(join(here, "styles5.css"), "utf8").replace("/* @@MOTION@@ */", motion);
+const css = readFileSync(join(here, "styles5.css"), "utf8").replace("/* @@MOTION@@ */", motion) + "\n" + readFileSync(join(here, "shell.css"), "utf8");
 const DC = "https://songhealth-dc.pages.dev";
 // v9: the site's own rule for Thai titles (src/lib/thai-title.ts), with the words this page needs.
 const runs = titleSplitter([...KEPT_WORDS, "เจ้าพนักงาน", "อ่านรายละเอียด", "พระบรมราชินีนาถ", "พระบรมราชชนนี", "บรมราชชนนี", "พันปีหลวง", "ระดับสี", "(รายวัน)", "สิ่งก่อสร้าง", "ประจำวันที่", "เฉพาะเจาะจง", "ศรีนครินทรา", "พัชรกิติยาภา", "มหาวชิรุณหิศ", "ราชานุเคราะห์", "บรมโอรสาธิราช", "มกุฎราชกุมาร", "เจ้าฟ้า", "รู้ตัวเลข", "เช็กเลข", "ส่งเสริมสุขภาพ", "โรงพยาบาล", "สุขภาพ"]);
@@ -63,7 +64,8 @@ const chart = il(
 );
 
 // ---------- 01 Header ----------
-const headerFor = (current) => `
+// Until 2026-12-26 (H47): the bar with the menu's seven entries. shell.mjs holds the shell since.
+const headerBefore = (current) => `
 <a class="skip" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
 <header class="hd"><div class="wrap hd-in"><a class="brand" href="${LIVE}/">${img(c.site.logo)}<span><b>${k(c.site.title)}</b><small>จังหวัดแพร่ กระทรวงสาธารณสุข</small></span></a>
 <nav class="nav" aria-label="เมนูหลัก">${nav.map(([t, h], i) => `<a href="${url(h)}"${i === current ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
@@ -201,7 +203,7 @@ const contactSec = `
 </div></section>`;
 
 // ---------- 12 Footer ----------
-const footer = `
+const footerBefore = `
 <footer class="ft-site"><div class="wrap"><div class="ft-grid">
 <div><a class="brand" href="${LIVE}/">${img(c.site.logo)}<span><b>${k(c.site.title)}</b><small>จังหวัดแพร่ กระทรวงสาธารณสุข</small></span></a></div>
 <nav aria-label="เมนูหลักท้ายหน้า"><h2>เมนูหลัก</h2><ul>${nav
@@ -216,13 +218,20 @@ const bar = `
 </aside>`;
 
 // The menu closes with Escape, a click outside it, or focus leaving it, as the live site's does.
-const script = `<script>
+const scriptBefore = `<script>
 const menu = document.querySelector("details.menu");
 const button = menu.querySelector("summary");
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) { menu.open = false; button.focus(); } });
 document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target)) menu.open = false; });
 menu.addEventListener("focusout", (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
 </script>`;
+
+void [headerBefore, footerBefore, scriptBefore];
+const shell = makeShell({ brand: `<a class="brand" href="${LIVE}/">${img(c.site.logo)}<span><b>${k(c.site.title)}</b><small>จังหวัดแพร่ กระทรวงสาธารณสุข</small></span></a>`, url, icon });
+const headerFor = shell.headerFor;
+const footer = shell.footerFor(true);
+const innerFooter = shell.footerFor(false);
+const script = shell.script;
 
 const html = `<!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -234,4 +243,4 @@ writeFileSync(join(here, "out", "songhealth-home-layout.html"), html);
 console.log("songhealth-home-layout.html", Math.round(html.length / 1024) + " kB");
 
 // The inner pages (build6.mjs) stand on the same parts.
-export { c, c2, chosenFonts, css, footer, headerFor, icon, img, k, LIVE, mail, more, phone, script, url, art, book, chart, waves, here, esc };
+export { c, c2, chosenFonts, css, footer, innerFooter, headerFor, icon, img, k, LIVE, mail, more, phone, script, url, art, book, chart, waves, here, esc };

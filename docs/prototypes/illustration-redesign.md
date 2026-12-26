@@ -29,6 +29,7 @@ pages and screenshots stay on the development host, in the clone's ignored
 | `art.mjs` | The illustration set and the small icons, as SVG strings. |
 | `build.mjs` | The first round's builder; `build5.mjs` imports its helpers. |
 | `build5.mjs` | The Homepage's builder (v9, the signed-off one). |
+| `shell.mjs`, `shell.css` | The header, the menu's panel and the footer as picked on 2026-12-26 (#692 comment 8097192458), with their measures. `build5.mjs` puts them on every page; the header and footer it had before stay in it as `headerBefore` and `footerBefore`, and their rules in `styles5.css` "01 Header" and "12 Footer". |
 | `build6.mjs` | Every inner page's builder: the shared `hero`, the section head, and one block a page. |
 | `round7.cjs` | The check each page went through: ten widths, axe-core, targets, headings. |
 
@@ -88,10 +89,27 @@ hand.
 
 - **Look:** illustration-led on the current tokens; Mitr 500/600 for headings, Anuphan 400 to 600 for
   text and for numbers (telephone, date tiles). Content 1200 px wide; gutters 16 / 24 / 40 px.
-- **Header:** the Homepage's, the current section marked. Below 1100 px the menu is behind a button.
-- **Footer of an inner page:** office name, the telephone number with hours, the main menu and the
-  three policy links. The Homepage's footer has no telephone number: its Contact section stands
-  right above it.
+- **Header (drawn again on 2026-12-26, #692 comment 8097192458):** a white bar, the same at every
+  width: the emblem and the office's name, the search link and one dark button "เมนู". No entry of
+  the menu stands in the bar.
+- **The menu's panel,** opened by the button, white, under the bar: five entries as headings
+  (เกี่ยวกับเรา, ข่าวสาร, บริการประชาชน, ข้อมูลสุขภาพ, เอกสารและ ITA), each a link to its section with
+  its pages under it, the current section's heading marked. One column under 768 px, three from
+  768 px, five from 1,100 px. At its foot "ติดต่อเรา" and, off the Homepage, the telephone number
+  with the hours.
+- **Footer:** a dark rounded card in the page's column on the page's colour: the emblem, the name
+  and the tagline; on an inner page "ติดต่อสำนักงาน" with the telephone number and the hours; the
+  five entries in one line; then Contact and the two policy links. The Homepage's footer has no
+  telephone number: its Contact section stands right above it.
+- **The shell's checks** (2026-12-26, self-review, Chromium): on the 113 built pages nothing is past
+  the window at 320 and 1,440 px with the panel closed or open; on five pages at 320, 375, 768,
+  1,024, 1,100 and 1,440 px the bar is 68 px, no target is under 44 px and the open panel ends
+  inside an 800 px window; axe-core reports no violation on those five at 375 and 1,440 px, the
+  panel closed and open. **Known limit:** a 160 px window, which is a 32 px text size at 320 px,
+  puts the name on its own row over the two buttons (a bar of 119 px), and the name's longest
+  word is still past the window. Not checked: the keyboard's order, forced colours, the pages
+  without JavaScript (the panel is a `details` element; closing it with Escape or a press outside
+  is a script).
 - **Top of every inner page: the Homepage's hero** (H28, H29), lower and tighter (H26): the tinted
   band with waves; the breadcrumb at its top, the page's own name last, on one line, cut with an
   ellipsis when long; words at the left (H1, then what belongs to it: a lead and filter on a list,

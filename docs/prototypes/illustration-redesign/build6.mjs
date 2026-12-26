@@ -4,7 +4,7 @@
 // text? Run from the repository root: node .tmp/prototypes/redesign-home/build6.mjs <fonts-dir>
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { art, book, chart, c2, chosenFonts, css, esc, footer, headerFor, here, icon, img, k, LIVE, more, script, url, waves } from "./build5.mjs";
+import { art, book, chart, c2, chosenFonts, css, esc, footer, innerFooter, headerFor, here, icon, img, k, LIVE, more, script, url, waves } from "./build5.mjs";
 
 const c3 = JSON.parse(readFileSync(join(here, "content3.json"), "utf8"));
 const css6 = readFileSync(join(here, "styles6.css"), "utf8");
@@ -14,7 +14,7 @@ const pages = { "/news": "news-list.html", "/news/news-360": "news-portrait.html
 const to = (h) => pages[h] ?? url(h);
 
 // The inner pages' footer says how to reach the office: they have no Contact section.
-const innerFooter = footer.replace('<nav aria-label="เมนูหลักท้ายหน้า">', `<div class="ft-contact"><h2>ติดต่อสำนักงาน</h2><a class="ft-tel" href="tel:054000000">054 000 000</a><p>จันทร์–ศุกร์ 08:30–16:30 น.</p></div>
+void footer.replace('<nav aria-label="เมนูหลักท้ายหน้า">', `<div class="ft-contact"><h2>ติดต่อสำนักงาน</h2><a class="ft-tel" href="tel:054000000">054 000 000</a><p>จันทร์–ศุกร์ 08:30–16:30 น.</p></div>
 <nav aria-label="เมนูหลักท้ายหน้า">`).replace('class="ft-grid"', 'class="ft-grid ft-inner"');
 
 const crumbs = (items) => `<nav class="crumbs" aria-label="เส้นทางหน้า"><ol>${items
