@@ -663,7 +663,7 @@ describe(
 				expectCheck(
 					got,
 					raised(
-						`no run has finished since the watch first read the importer switched on, at ${got.state.egpSwitchedOnAt}`,
+						`no run has finished since the watch first knew the importer had been switched on, at ${got.state.egpSwitchedOnAt}`,
 					),
 				);
 			}));
@@ -676,7 +676,7 @@ describe(
 				assert.ok(state.egpSwitchedOnAt !== undefined);
 				box.switchedOnEarlier(14);
 				const got = await box.check();
-				assert.match(got.alert ?? "", /no run has finished since the watch first read/);
+				assert.match(got.alert ?? "", /no run has finished since the watch first knew/);
 			}));
 
 		it("sends one message for each new way it fails, and one once it passes again", () =>

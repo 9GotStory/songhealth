@@ -1049,10 +1049,10 @@ const EGP_ROW = `plugin:${EGP_IMPORTER_PLUGIN.id}:`;
  * store (emdash 1.1.0 src/plugins/settings.ts createSettingsAccess, src/plugins/context.ts
  * createKVAccess, src/database/repositories/options.ts `set` and `compareAndSet`). The switch is
  * off only as `false`, as the importer reads it (src/lib/egp-run.ts isPausedBy). No other word of
- * the run leaves the database: PostgreSQL quotes a value it cannot cast in its error, so a row that
+ * the run leaves the database: PostgreSQL quotes a value it cannot read in its error, so a row that
  * is no JSON object is told as such, and each escape in the run's strings is taken out first, since
- * one that is no whole character, which a notice's title may hold, passes `IS JSON` and fails the
- * cast (#686 comment 8083639000).
+ * one that is no whole character, which a notice's title may hold, passes `IS JSON` and fails
+ * after it (#686 comment 8083639000).
  */
 export const EGP_QUERY = `SELECT json_build_object(
 	'off', (SELECT value = 'false' FROM options WHERE name = '${EGP_ROW}settings:${PAUSE_SETTING}'),
@@ -1112,11 +1112,12 @@ function egpLastFinished(run: unknown): Date | undefined | "wrong content" {
 
 /**
  * The e-GP importer's runs (#686): failing once `EGP_SILENT_MS` have passed since the last finished
- * run, paused or not, or, when none ever finished, since the check that first read the importer
- * switched on. One never switched on fails nothing, and neither does one whose rows are not there,
- * which the watch cannot tell from it. Not judged while the database's unit does not run or systemd
- * does not report it; rows it cannot read from one that runs, and a time that is not one, each fail
- * by a code of their own (Product Owner, #686 comment 8083243856). A state, as most checks are.
+ * run, paused or not, or, when none ever finished, since `switchedOnAt`, also once the rows are
+ * gone (Product Owner, #686 comment 8083787576). One never switched on fails nothing, and neither
+ * does one whose rows are not there with no such time kept, which the watch cannot tell from it.
+ * Not judged while the database's unit does not run or systemd does not report it; rows it cannot
+ * read from one that runs, and a time that is not one, each fail by a code of their own (Product
+ * Owner, #686 comment 8083243856). A state, as most checks are.
  */
 export function egpRunsFinding(facts: {
 	/** The database's answer; undefined when its unit is not active, and it was not asked. */
@@ -1157,7 +1158,7 @@ export function egpRunsFinding(facts: {
 			code: "none finished",
 			text:
 				finished === undefined
-					? `no run has finished since the watch first read the importer switched on, at ${at}`
+					? `no run has finished since the watch first knew the importer had been switched on, at ${at}`
 					: `no run has finished in the last 14 days: the last one finished at ${at}`,
 		};
 	}
@@ -1166,7 +1167,7 @@ export function egpRunsFinding(facts: {
 		state: "ok",
 		text:
 			finished === undefined
-				? `no run has finished yet; the watch first read the importer switched on at ${at}`
+				? `no run has finished yet; the watch has known since ${at} that the importer was switched on`
 				: `the last run finished at ${at}`,
 	};
 }

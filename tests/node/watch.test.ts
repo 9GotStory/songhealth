@@ -1377,14 +1377,14 @@ describe("the e-GP importer's runs (#686; PO, #686 comment 8083243856)", () => {
 				assert.deepEqual(judged(read(off, run), fresh), {
 					check: "egp-runs",
 					state: "ok",
-					text: `no run has finished yet; the watch first read the importer switched on at ${fresh.toISOString()}`,
+					text: `no run has finished yet; the watch has known since ${fresh.toISOString()} that the importer was switched on`,
 				});
 				const old = ago(14 * DAY);
 				assert.deepEqual(judged(read(off, run), old), {
 					check: "egp-runs",
 					state: "failing",
 					code: "none finished",
-					text: `no run has finished since the watch first read the importer switched on, at ${old.toISOString()}`,
+					text: `no run has finished since the watch first knew the importer had been switched on, at ${old.toISOString()}`,
 				});
 			}
 		}
