@@ -92,14 +92,14 @@ hand.
 - **Header (drawn again on 2026-12-26, #692 comment 8097192458):** a white bar, the same at every
   width: the emblem and the office's name, the search link and one dark button "เมนู". No entry of
   the menu stands in the bar.
-- **The menu's panel,** opened by the button, white, under the bar: five entries as headings
-  (เกี่ยวกับเรา, ข่าวสาร, บริการประชาชน, ข้อมูลสุขภาพ, เอกสารและ ITA), each a link to its section with
+- **The menu's panel,** opened by the button, white, under the bar: six entries as headings
+  (เกี่ยวกับเรา, ข่าวสาร, บริการประชาชน, ข้อมูลสุขภาพ, เอกสารเผยแพร่, ITA), each a link to its section with
   its pages under it, the current section's heading marked. One column under 768 px, three from
-  768 px, five from 1,100 px. At its foot "ติดต่อเรา" and, off the Homepage, the telephone number
+  768 px, six from 1,100 px. At its foot "ติดต่อเรา" and, off the Homepage, the telephone number
   with the hours.
 - **Footer:** a dark rounded card in the page's column on the page's colour: the emblem, the name
   and the tagline; on an inner page "ติดต่อสำนักงาน" with the telephone number and the hours; the
-  five entries in one line; then Contact and the two policy links. The Homepage's footer has no
+  six entries in one line; then Contact and the two policy links. The Homepage's footer has no
   telephone number: its Contact section stands right above it.
 - **The shell's checks** (2026-12-26, self-review, Chromium): on the 113 built pages nothing is past
   the window at 320 and 1,440 px with the panel closed or open; on five pages at 320, 375, 768,

@@ -1,17 +1,18 @@
 // The shell every page of the prototype stands in, as picked on 2026-12-26 (#692 comment
 // 8097192458): a white bar with the emblem, the name, the search link and one button; the button
-// opens a panel of the menu's five entries with their pages; the footer is a dark card. Its
+// opens a panel of the menu's six entries with their pages; the footer is a dark card. Its
 // measures are in `shell.css`.
 const GROUPS = [
 	{ key: "about", label: "เกี่ยวกับเรา", href: "/about", links: [["โครงสร้างองค์กร", "/about/organization"], ["ผู้บริหาร", "/about/leadership"], ["บุคลากร", "/about/personnel"], ["นโยบาย แผน และผลการดำเนินงาน", "/about"]] },
 	{ key: "news", label: "ข่าวสาร", href: "/news", links: [["ข่าวประชาสัมพันธ์", "/news"], ["กิจกรรม", "/activities"], ["ประกาศ", "/announcements"], ["จัดซื้อจัดจ้าง", "/announcements?type=procurement"]] },
 	{ key: "services", label: "บริการประชาชน", href: "/services", links: [["บริการทั้งหมด", "/services"], ["สถานบริการสุขภาพ", "/health-services"], ["ร้องเรียน ชมเชย เสนอแนะ", "/contact/feedback"]] },
 	{ key: "health", label: "ข้อมูลสุขภาพ", href: "/health", links: [["ความรู้สุขภาพ", "/health/content"], ["รายงานสุขภาพ", "/health/reports"], ["ข่าวสุขภาพ", "/news/health"]] },
-	{ key: "open", label: "เอกสารและ ITA", href: "/documents", links: [["เอกสารเผยแพร่", "/documents"], ["ITA การประเมินคุณธรรมและความโปร่งใส", "/ita"]] },
+	{ key: "documents", label: "เอกสารเผยแพร่", href: "/documents", links: [["เอกสารทั้งหมด", "/documents"]] },
+	{ key: "ita", label: "ITA", href: "/ita", links: [["การประเมินคุณธรรมและความโปร่งใส", "/ita"]] },
 ];
 // The old menu's seven entries by their place, as the builders name a page's section: the entry
 // that holds it.
-const SECTION = [null, "about", "news", "services", "health", "open", "open"];
+const SECTION = [null, "about", "news", "services", "health", "documents", "ita"];
 
 /**
  * The shell's parts. `brand` is the emblem and the name as a link; `url` turns a site address into

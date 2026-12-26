@@ -75,6 +75,7 @@
 }
 .sx-groups h2 a {
 	display: inline-block;
+	min-width: 44px;
 	padding-block: 10px;
 	color: var(--deep);
 	text-decoration: none;
@@ -119,7 +120,7 @@
 }
 @media (min-width: 68.75em) {
 	.sx-groups {
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 	}
 }
 .zf {
@@ -160,6 +161,7 @@
 }
 .zf-line a,
 .zf-bottom a {
+	min-width: 44px;
 	padding-block: 10px;
 	color: #fff;
 	text-decoration: none;
