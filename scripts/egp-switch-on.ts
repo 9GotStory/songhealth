@@ -21,17 +21,20 @@
 //   its link, status, content_type and file; and pages/<file>. It prints counts and no notice. A
 //   second run creates nothing. With --dry-run it stops after the counts, and reaches no site.
 // - take-out moves the 20 old procurement Announcements and their Documents to the trash;
-//   put-back brings them back, published with the date each had.
+//   put-back brings them back, published with the date each had, and reads their addresses as a
+//   visitor. It refuses while the table's redirects hide them.
 // - redirect gives the site the redirect table (scripts/egp-switch-on/plan.ts REDIRECT_TABLE), as
-//   EmDash's own redirects; undo-redirects gives it back the ones it had.
+//   EmDash's own redirects; undo-redirects gives it back the migration's.
 // - verify reads the site as a visitor and as the Administrator and changes nothing.
-// - delete-files deletes the 20 Documents' files from the Media Library. Only a Recovery Set brings
-//   them back, so it refuses while an old entry is not in the trash or another entry uses a file.
+// - delete-files deletes the 20 Documents' files from the Media Library, and reads that no address
+//   of theirs answers. Only a Recovery Set brings them back, so it refuses while an old entry is
+//   not in the trash or another entry uses a file.
 //
-// Each command that writes reads the site first and does what is left, so one that stopped is run
-// again. It exits 0 when it did all of it or found nothing left; 1 on a refusal, a failure or, for
-// verify, an address or an entry that is not as it should be; 2 on a wrong command line. An error
-// it did not expect is told by where it was thrown: a parser's message can quote a notice.
+// One that stopped is run again: import sends the whole history again, and each other command that
+// writes reads the site first and does what is left. It exits 0 when it did all of it or found
+// nothing left; 1 on a refusal, a failure or an address or an entry that is not as it should be; 2
+// on a wrong command line. An error it did not expect is told by where it was thrown: a parser's
+// message can quote a notice.
 
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
@@ -42,8 +45,10 @@ import { OwnWords, failureText, outputLost } from "./command-failure.ts";
 import {
 	REDIRECT_TABLE,
 	deleteFilesRefusals,
+	hiddenByRedirects,
 	historyCounts,
 	importLists,
+	missingSuccessors,
 	oldFiles,
 	putBackSteps,
 	readHistory,
@@ -141,13 +146,21 @@ async function moveEntries(
 
 async function setRedirects(admin: CmsActor, steps: RedirectSteps): Promise<number> {
 	await site.changeRedirects(admin, steps);
-	const { create, update, remove, asWanted, left } = steps;
+	const { create, update, remove, asWanted, left, replaced } = steps;
 	console.log(
 		`redirects: ${create.length} made, ${update.length} changed, ${remove.length} removed, ` +
 			`${asWanted} already as wanted`,
 	);
 	for (const source of left) console.log(`left as it is, sent elsewhere since: ${source}`);
+	for (const { source, destination } of replaced) {
+		console.log(`was sent elsewhere before: ${source} to ${destination}`);
+	}
 	return 0;
+}
+
+async function redirect(admin: CmsActor): Promise<number> {
+	stopOn(missingSuccessors(await site.readSite(admin)));
+	return setRedirects(admin, redirectSteps(await site.readRedirects(admin)));
 }
 
 async function verify(admin: CmsActor): Promise<number> {
@@ -182,10 +195,11 @@ async function deleteFiles(admin: CmsActor): Promise<number> {
 		collections.map(({ slug }) => slug),
 	);
 	stopOn([...refusals, ...deleteFilesRefusals(held, files, entries)]);
-	const there = await site.heldFiles(admin, files);
-	await site.deleteFiles(admin, there);
-	console.log(`files: ${there.length} deleted, ${files.length - there.length} already gone`);
-	return 0;
+	const deleted = await site.deleteFiles(admin, files);
+	console.log(`files: ${deleted} deleted, ${files.length - deleted} already gone`);
+	const served = await site.filesStillServed(admin, files);
+	for (const line of served) console.log(`  ${line}`);
+	return served.length === 0 ? 0 : 1;
 }
 
 async function putBack(admin: CmsActor): Promise<number> {
@@ -198,8 +212,14 @@ async function putBack(admin: CmsActor): Promise<number> {
 			`${files.length - there.length} files are deleted: only a Recovery Set brings them back`,
 		);
 	}
+	refusals.push(...hiddenByRedirects(await site.readRedirects(admin)));
 	const all = { ...steps, refusals: [...steps.refusals, ...refusals] };
-	return moveEntries(admin, all, site.putBack, "back on the site");
+	await moveEntries(admin, all, site.putBack, "back on the site");
+	const wrong = await site.notAsBefore(admin);
+	const rows = REDIRECT_TABLE.length;
+	console.log(`old addresses: ${rows - wrong.length} of ${rows} answer as before the switch-on`);
+	for (const line of wrong) console.log(`  ${line}`);
+	return wrong.length === 0 ? 0 : 1;
 }
 
 /** The commands that take a target and nothing else. */
@@ -207,7 +227,7 @@ const ON_A_SITE: Record<string, (admin: CmsActor) => Promise<number>> = {
 	"take-out": async (admin) =>
 		moveEntries(admin, takeOutSteps(await site.readSite(admin)), site.takeOut, "in the trash"),
 	"put-back": putBack,
-	redirect: async (admin) => setRedirects(admin, redirectSteps(await site.readRedirects(admin))),
+	redirect,
 	"undo-redirects": async (admin) =>
 		setRedirects(admin, undoRedirectSteps(await site.readRedirects(admin))),
 	verify,

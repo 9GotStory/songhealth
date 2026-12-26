@@ -4,6 +4,7 @@
 // and tests/browser/cms.helpers.ts give them; the site's own are said beside them. Every notice and
 // every number but those of the redirect table is made up.
 
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -16,8 +17,16 @@ import {
 
 export const TOKEN = `ec_pat_${"t".repeat(32)}`;
 
+/** The content model's collections: a request for another is refused. */
+const { collections } = JSON.parse(
+	readFileSync(new URL("../../seed/seed.json", import.meta.url), "utf8"),
+) as { collections: { slug: string }[] };
+const MODELLED = new Set(collections.map(({ slug }) => slug));
+
 interface StoredEntry extends Entry {
 	trashed: boolean;
+	/** A saved change nobody published: the entry's own read answers with it, and no list does. */
+	draftData?: Record<string, unknown>;
 	type?: string;
 	/** Raised by each change: the request that publishes names the one it read. */
 	rev: number;
@@ -68,6 +77,8 @@ export class SwitchOnSite {
 		}),
 	);
 	files = new Set(OLD_NOTICES.map(({ slug }) => slug));
+	/** The files whose storage keeps them once their Media Library item is deleted. */
+	stuck = new Set<string>();
 	/** The lists the import path was given: how many notices each held. */
 	imported: number[] = [];
 	/** What the import path answers each list with. */
@@ -145,7 +156,7 @@ export class SwitchOnSite {
 		const entries = this.entries[collection as Collection] as StoredEntry[] | undefined;
 		const there =
 			path === "/announcements" ||
-			[...this.files].some((file) => path.endsWith(`/KEY-${file}.pdf`)) ||
+			[...this.files, ...this.stuck].some((file) => path.endsWith(`/KEY-${file}.pdf`)) ||
 			entries?.some((held) => held.slug === slug && !held.trashed && held.status === "published");
 		response.writeHead(there ? 200 : 404).end();
 	}
@@ -170,25 +181,31 @@ export class SwitchOnSite {
 			const there = this.files.has(name.replace("media-", ""));
 			return there ? success({ item: { id: name } }) : refusal(404, "NOT_FOUND");
 		}
+		if (area !== "content" || !MODELLED.has(name)) return refusal(404, "NOT_FOUND");
 		const entries = this.entries[name as Collection] ?? [];
 		if (id === undefined) {
-			return this.list(
-				entries.filter(({ trashed }) => !trashed),
-				query,
-			);
+			const live = entries
+				.filter(({ trashed }) => !trashed)
+				.map(({ draftData: _draft, ...entry }) => entry);
+			return this.list(live, query);
 		}
 		if (id === "trash") {
 			// The trash's list names no revision (src/api/handlers/content.ts handleContentListTrashed).
 			const trashed = entries
 				.filter((entry) => entry.trashed)
-				.map(({ liveRevisionId: _live, draftRevisionId: _draft, ...entry }) => entry);
+				.map(
+					({ liveRevisionId: _live, draftRevisionId: _id, draftData: _draft, ...entry }) => entry,
+				);
 			return this.list(trashed, query);
 		}
 		const entry = entries.find((held) => held.id === id && !held.trashed);
 		if (!entry) return refusal(404, "NOT_FOUND");
 		return part === "terms"
 			? success({ terms: entry.type === undefined ? [] : [{ slug: entry.type }] })
-			: success({ item: entry, _rev: String(entry.rev) });
+			: success({
+					item: { ...entry, data: entry.draftData ?? entry.data },
+					_rev: String(entry.rev),
+				});
 	}
 
 	private write(method: string, path: string, body: Record<string, unknown>): Reply {
@@ -204,7 +221,10 @@ export class SwitchOnSite {
 			this.imported.push(length);
 			return success(this.importAnswer);
 		}
-		const entry = this.entries[name as Collection].find((held) => held.id === id);
+		const entry =
+			area === "content"
+				? this.entries[name as Collection].find((held) => held.id === id)
+				: undefined;
 		if (!entry) return refusal(404, "NOT_FOUND");
 		entry.rev += 1;
 		if (method === "DELETE" && act === undefined && !entry.trashed) {

@@ -1,8 +1,7 @@
 // What the switch-on command does on a site (#687): it reads and writes through EmDash's native
 // APIs and the importer's own import path, with the helpers the migration and the demo dataset use
 // (tests/browser/cms.helpers.ts). What to do comes from scripts/egp-switch-on/plan.ts; this module
-// carries it out, a step at a time, and stops at the first refusal. Each step reads the site first
-// and does only what is left, so a run that stopped is finished by running it again.
+// carries it out, a step at a time, and stops at the first refusal.
 
 import { EGP_IMPORTER_PLUGIN, PROCUREMENT_TYPE } from "../../src/lib/egp-announcements.ts";
 import type { EgpNotice } from "../../src/lib/egp-announcements.ts";
@@ -10,8 +9,10 @@ import * as helpers from "../../tests/browser/cms.helpers.ts";
 import { OwnWords } from "../command-failure.ts";
 import {
 	LIST,
+	OLD_COLLECTIONS,
 	OLD_NOTICES,
 	REDIRECT_TABLE,
+	hasUnpublishedChange,
 	type Collection,
 	type Entry,
 	type EntryStep,
@@ -57,13 +58,33 @@ export async function readSite(admin: helpers.CmsActor): Promise<Site> {
 	return { announcements: await held("announcements"), documents: await held("documents") };
 }
 
-/** Every entry outside the trash, by collection. */
+const OLD_SLUGS = new Set<string | null>(OLD_NOTICES.map(({ slug }) => slug));
+
+/**
+ * Every entry that may hold a file, by collection: those outside the trash, and those in it but the
+ * old ones. A list gives an entry as it is published, so one with an unpublished change is read by
+ * itself too, which answers with the change (emdash 1.1.0 src/emdash-runtime.ts
+ * `handleContentList`, `handleContentGet`). EmDash's own list of a file's uses is complete only
+ * once the Administrator has indexed the site for it (docs/agents/emdash-1.1.0.md).
+ */
 export async function readEntries(
 	admin: helpers.CmsActor,
 	collections: readonly string[],
 ): Promise<Record<string, Entry[]>> {
 	const entries: Record<string, Entry[]> = {};
-	for (const collection of collections) entries[collection] = await entriesAt(admin, collection);
+	for (const collection of collections) {
+		const live = await entriesAt(admin, collection);
+		const changes: Entry[] = [];
+		for (const { id } of live.filter(hasUnpublishedChange)) {
+			const path = `/content/${collection}/${id}`;
+			const answer = await call(admin, `reading ${collection}/${id}`, path);
+			changes.push(helpers.nativeDataOf(answer)?.item as Entry);
+		}
+		const old = (OLD_COLLECTIONS as readonly string[]).includes(collection);
+		const trash = await entriesAt(admin, `${collection}/trash`);
+		const others = trash.filter(({ slug }) => !old || !OLD_SLUGS.has(slug));
+		entries[collection] = [...live, ...changes, ...others];
+	}
 	return entries;
 }
 
@@ -158,17 +179,51 @@ async function visit(origin: string, path: string) {
 	};
 }
 
-/** Deletes each file for good, and reads that its address answers 404 to a visitor. */
+/** Deletes for good each of `files` the Media Library still holds, and says how many it did. */
 export async function deleteFiles(
 	admin: helpers.CmsActor,
 	files: readonly OldFile[],
-): Promise<void> {
-	for (const { slug, mediaId, storageKey } of files) {
-		const name = `the file of documents/${slug}`;
-		taken(`deleting ${name}`, await helpers.deleteMedia(admin, mediaId));
-		const { status } = await visit(admin.baseUrl, `${API}/media/file/${storageKey}`);
-		if (status !== 404) throw new OwnWords(`${name} is deleted and still answers ${status}`);
+): Promise<number> {
+	const there = await heldFiles(admin, files);
+	for (const { slug, mediaId } of there) {
+		taken(`deleting the file of documents/${slug}`, await helpers.deleteMedia(admin, mediaId));
 	}
+	return there.length;
+}
+
+/**
+ * The deleted files whose address does not answer 404 to a visitor, each with what it answers.
+ * EmDash deletes the item first, and a file its storage did not give up then stays until a later
+ * cleanup (emdash 1.1.0 src/api/handlers/media.ts `handleMediaDelete`).
+ */
+export async function filesStillServed(
+	admin: helpers.CmsActor,
+	files: readonly OldFile[],
+): Promise<string[]> {
+	const served: string[] = [];
+	for (const { slug, storageKey } of files) {
+		const { status } = await visit(admin.baseUrl, `${API}/media/file/${storageKey}`);
+		if (status !== 404) {
+			served.push(`the file of documents/${slug} is deleted and still answers ${status}`);
+		}
+	}
+	return served;
+}
+
+/** An address and what it answers a visitor, as a line. */
+const answers = (path: string, { status, to }: Awaited<ReturnType<typeof visit>>): string =>
+	`${path} answers ${status}${to === undefined ? "" : ` to ${to}`}`;
+
+/** The table's addresses that do not answer as before the switch-on: a page, or a Legacy 301. */
+export async function notAsBefore(admin: helpers.CmsActor): Promise<string[]> {
+	const wrong: string[] = [];
+	for (const { source, before } of REDIRECT_TABLE) {
+		const answer = await visit(admin.baseUrl, source);
+		if (answer.status !== (before === undefined ? 200 : 301) || answer.to !== before) {
+			wrong.push(answers(source, answer));
+		}
+	}
+	return wrong;
 }
 
 /** What a visitor meets at the table's addresses, and what the site holds. */
@@ -191,29 +246,28 @@ export interface Findings {
 export async function findings(admin: helpers.CmsActor): Promise<Findings> {
 	const redirects: string[] = [];
 	for (const { source, destination } of REDIRECT_TABLE) {
-		const { status, to } = await visit(admin.baseUrl, source);
-		if (status !== 301 || to !== destination) {
-			redirects.push(`${source} answers ${status}${to === undefined ? "" : ` to ${to}`}`);
-		}
+		const answer = await visit(admin.baseUrl, source);
+		if (answer.status !== 301 || answer.to !== destination) redirects.push(answers(source, answer));
 	}
 	const targets: string[] = [];
 	const addresses = new Set(REDIRECT_TABLE.map(({ destination }) => destination));
 	for (const address of addresses) {
-		const { status } = await visit(admin.baseUrl, address);
-		if (status !== 200) targets.push(`${address} answers ${status}`);
+		const answer = await visit(admin.baseUrl, address);
+		if (answer.status !== 200) targets.push(answers(address, answer));
 	}
 	const site = await readSite(admin);
-	const old = new Set<string | null>(OLD_NOTICES.map(({ slug }) => slug));
-	const standing = (["announcements", "documents"] as const).flatMap((collection) =>
+	const standing = OLD_COLLECTIONS.flatMap((collection) =>
 		site[collection].live
-			.filter(({ slug }) => old.has(slug))
+			.filter(({ slug }) => OLD_SLUGS.has(slug))
 			.map(({ slug }) => `${collection}/${slug}`),
 	);
-	const importers = site.announcements.live.filter(({ slug }) => slug?.startsWith("egp-"));
+	const isImporters = ({ slug }: Entry) => slug?.startsWith("egp-") === true;
+	const importers = site.announcements.live.filter(isImporters);
 	const published = importers.filter(({ status }) => status === "published").length;
 	const others: string[] = [];
-	for (const { id, slug, status } of site.announcements.live) {
-		if (status !== "published" || old.has(slug) || slug?.startsWith("egp-")) continue;
+	for (const entry of site.announcements.live) {
+		const { id, slug, status } = entry;
+		if (status !== "published" || OLD_SLUGS.has(slug) || isImporters(entry)) continue;
 		const answer = await call(
 			admin,
 			`reading the type of announcements/${slug ?? id}`,

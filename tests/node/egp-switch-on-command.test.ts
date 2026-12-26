@@ -233,7 +233,13 @@ describe("egp-switch-on take-out and put-back", () => {
 
 	it("brings the 40 back, Documents first, each with the date it had", async (t) => {
 		const site = takenOut();
-		await onSite(t, site, ["put-back"], { want: 0, has: ["back on the site: 40 now, 0 already"] });
+		await onSite(t, site, ["put-back"], {
+			want: 0,
+			has: [
+				"back on the site: 40 now, 0 already",
+				"old addresses: 60 of 60 answer as before the switch-on",
+			],
+		});
 		assert.deepEqual(inTrash(site), [false]);
 		assert.equal(site.writes[0], "POST content/documents/documents-procurement-1/restore");
 		const before = new SwitchOnSite();
@@ -268,6 +274,41 @@ describe("egp-switch-on take-out and put-back", () => {
 			has: ["announcements/procurement-8 is neither on the site nor in the trash"],
 		});
 		assert.deepEqual(site.writes, []);
+	});
+
+	it("brings nothing back while a redirect of the table hides an old address", async (t) => {
+		const site = switchedOn();
+		await onSite(t, site, ["put-back"], {
+			want: 1,
+			has: [
+				"put-back: stopped before changing anything:",
+				"40 old addresses are redirected: run undo-redirects first",
+			],
+		});
+		assert.deepEqual(site.writes, []);
+	});
+
+	it("exits 1 when an old address does not answer as it did, and names it", async (t) => {
+		const site = takenOut();
+		site.redirects.shift();
+		site.redirects[1].destination = "/y";
+		site.redirects.push({
+			id: "own",
+			source: "/documents/procurement-2",
+			destination: "/x",
+			type: 301,
+			enabled: true,
+		});
+		await onSite(t, site, ["put-back"], {
+			want: 1,
+			has: [
+				"back on the site: 40 now, 0 already",
+				"old addresses: 57 of 60 answer as before the switch-on",
+				"  /procurement/procurement-1/ answers 404",
+				"  /documents/procurement-2 answers 301 to /x",
+				"  /procurement/procurement-3/ answers 301 to /y",
+			],
+		});
 	});
 
 	it("brings nothing back once a file is deleted", async (t) => {
@@ -322,6 +363,31 @@ describe("egp-switch-on redirect and undo-redirects", () => {
 			before,
 		);
 		assert.equal(destinationOf(site, "/staff"), "/x");
+	});
+
+	it("sends no address to an e-GP Announcement that is not on the site", async (t) => {
+		const site = new SwitchOnSite();
+		await onSite(t, site, ["redirect"], {
+			want: 1,
+			has: [
+				"redirect: stopped before changing anything:",
+				"announcements/egp-67129074717-result is not published",
+			],
+		});
+		assert.deepEqual(site.writes, []);
+	});
+
+	it("says where a redirect it changes was sent by somebody else", async (t) => {
+		const site = takenOut();
+		site.redirects[0].destination = "/staff-choice";
+		await onSite(t, site, ["redirect"], {
+			want: 0,
+			has: [
+				"redirects: 40 made, 20 changed, 0 removed, 0 already as wanted",
+				"was sent elsewhere before: /procurement/procurement-1/ to /staff-choice",
+			],
+			lacks: ["before: /procurement/procurement-2/"],
+		});
 	});
 
 	it("leaves a redirect somebody sent elsewhere, and names it", async (t) => {
@@ -428,6 +494,39 @@ describe("egp-switch-on delete-files", () => {
 		});
 	});
 
+	it("exits 1 as long as a deleted file still answers, however often it runs", async (t) => {
+		const site = switchedOn();
+		site.stuck.add("procurement-3");
+		const has = ["the file of documents/procurement-3 is deleted and still answers 200"];
+		await onSite(t, site, ["delete-files"], {
+			want: 1,
+			has: ["files: 20 deleted, 0 already gone", ...has],
+		});
+		await onSite(t, site, ["delete-files"], {
+			want: 1,
+			has: ["files: 0 deleted, 20 already gone", ...has],
+		});
+		site.stuck.clear();
+		await onSite(t, site, ["delete-files"], { want: 0, has: ["files: 0 deleted"] });
+	});
+
+	it("deletes nothing while an unpublished change or an entry in the trash uses a file", async (t) => {
+		const site = switchedOn();
+		const uses = (slug: string) => ({ body: `/_emdash/api/media/file/KEY-${slug}.pdf` });
+		site.add("pages", "changed", { draftRevisionId: "d", draftData: uses("procurement-7") });
+		// Of another collection, so no old entry, though it has the slug of one.
+		site.add("pages", "procurement-1", { trashed: true, data: uses("procurement-8") });
+		await onSite(t, site, ["delete-files"], {
+			want: 1,
+			has: [
+				"pages/pages-changed uses the file of documents/procurement-7",
+				"pages/pages-procurement-1 uses the file of documents/procurement-8",
+			],
+			lacks: ["announcements/", "documents/documents-"],
+		});
+		assert.deepEqual(site.writes, []);
+	});
+
 	it("deletes nothing while an old entry is out of the trash or an entry uses a file", async (t) => {
 		const site = switchedOn();
 		site.entry("announcements", "procurement-4").trashed = false;
@@ -441,7 +540,7 @@ describe("egp-switch-on delete-files", () => {
 				"delete-files: stopped before changing anything:",
 				"announcements/procurement-4 is not in the trash",
 				"documents/procurement-11 names no file",
-				"pages/a-page uses the file of documents/procurement-7",
+				"pages/pages-a-page uses the file of documents/procurement-7",
 			],
 		});
 		assert.deepEqual(site.writes, []);

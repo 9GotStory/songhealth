@@ -93,6 +93,7 @@ describe("redirectSteps", () => {
 			{ id: `id of ${second.source}`, source: second.source, destination: second.destination },
 			{ id: `id of ${third.source}`, source: third.source, destination: third.destination },
 		]);
+		assert.deepEqual(steps.replaced, []);
 		assert.equal(steps.asWanted, 1);
 		assert.equal(steps.create.length, 56);
 		assert.deepEqual(steps.remove, []);
@@ -112,7 +113,21 @@ describe("redirectSteps", () => {
 describe("undoRedirectSteps", () => {
 	it("finds nothing to undo where the migration's redirects stand alone", () => {
 		const steps = undoRedirectSteps(LEGACY.map(({ source, before }) => held(source, before!)));
-		assert.deepEqual(steps, { create: [], update: [], remove: [], asWanted: 60, left: [] });
+		assert.equal(steps.asWanted, 60);
+		assert.deepEqual([steps.create, steps.update, steps.remove, steps.left], [[], [], [], []]);
+	});
+
+	it("puts right a Legacy redirect that is switched off or of another type", () => {
+		const [first, second] = LEGACY;
+		const { update, asWanted } = undoRedirectSteps([
+			held(first.source, first.before!, { enabled: false }),
+			held(second.source, second.before!, { type: 302 }),
+		]);
+		assert.deepEqual(
+			update.map(({ source, destination }) => [source, destination]),
+			[first, second].map(({ source, before }) => [source, before]),
+		);
+		assert.equal(asWanted, 40);
 	});
 
 	it("makes a Legacy redirect that is gone, and leaves the others gone", () => {
@@ -254,7 +269,7 @@ describe("the old Documents' files", () => {
 				],
 			}),
 			[
-				"pages/a uses the file of documents/procurement-3",
+				"pages/id of a uses the file of documents/procurement-3",
 				"services/an id uses the file of documents/procurement-4",
 			],
 		);

@@ -100,9 +100,23 @@ export interface RedirectSteps {
 	asWanted: number;
 	/** The sources whose redirect somebody has since sent elsewhere, which an undo leaves. */
 	left: string[];
+	/** The redirects changed that went to neither place the table knows, and where they went. */
+	replaced: { source: string; destination: string }[];
 }
 
-/** EmDash matches an address with or without its last slash, so two such sources are one. */
+const noSteps = (): RedirectSteps => ({
+	create: [],
+	update: [],
+	remove: [],
+	asWanted: 0,
+	left: [],
+	replaced: [],
+});
+
+/**
+ * EmDash matches an address with or without its last slash, so two such sources are one (emdash
+ * 1.1.0 src/astro/middleware/redirect.ts).
+ */
 const withoutSlash = (source: string): string => source.replace(/(?<=.)\/$/, "");
 
 function heldFor(row: TableRow, held: readonly HeldRedirect[]): HeldRedirect | undefined {
@@ -116,31 +130,37 @@ const isWanted = (held: HeldRedirect, destination: string): boolean =>
 
 /** The steps that give a site which holds `held` every redirect of the table. */
 export function redirectSteps(held: readonly HeldRedirect[]): RedirectSteps {
-	const steps: RedirectSteps = { create: [], update: [], remove: [], asWanted: 0, left: [] };
+	const steps = noSteps();
 	for (const row of REDIRECT_TABLE) {
-		const { source, destination } = row;
+		const { source, destination, before } = row;
 		const found = heldFor(row, held);
 		if (found === undefined) steps.create.push({ source, destination });
 		else if (isWanted(found, destination)) steps.asWanted += 1;
-		else steps.update.push({ id: found.id, source, destination });
+		else {
+			steps.update.push({ id: found.id, source, destination });
+			if (found.destination !== destination && found.destination !== before) {
+				steps.replaced.push({ source, destination: found.destination });
+			}
+		}
 	}
 	return steps;
 }
 
 /**
- * The steps that give the site its redirects as they were: a Legacy address goes to its old
- * Announcement again, and the others lose theirs. One sent elsewhere since is left as it is.
+ * The steps that give the site the migration's redirects again: a Legacy address goes to its old
+ * Announcement, and the others lose theirs. One sent elsewhere since is left as it is.
  */
 export function undoRedirectSteps(held: readonly HeldRedirect[]): RedirectSteps {
-	const steps: RedirectSteps = { create: [], update: [], remove: [], asWanted: 0, left: [] };
+	const steps = noSteps();
 	for (const row of REDIRECT_TABLE) {
 		const { source, before } = row;
 		const found = heldFor(row, held);
-		if (found?.destination === before) {
+		if (found === undefined) {
+			if (before === undefined) steps.asWanted += 1;
+			else steps.create.push({ source, destination: before });
+		} else if (before !== undefined && isWanted(found, before)) {
 			steps.asWanted += 1;
-		} else if (found === undefined) {
-			steps.create.push({ source, destination: before! });
-		} else if (found.destination !== row.destination) {
+		} else if (found.destination !== row.destination && found.destination !== before) {
 			steps.left.push(source);
 		} else if (before === undefined) {
 			steps.remove.push({ id: found.id, source });
@@ -151,11 +171,24 @@ export function undoRedirectSteps(held: readonly HeldRedirect[]): RedirectSteps 
 	return steps;
 }
 
+/** What hides the old entries from a visitor: a redirect of the table at an entry's own address. */
+export function hiddenByRedirects(held: readonly HeldRedirect[]): string[] {
+	const hidden = REDIRECT_TABLE.filter(
+		(row) => row.before === undefined && heldFor(row, held)?.destination === row.destination,
+	);
+	return hidden.length === 0
+		? []
+		: [`${hidden.length} old addresses are redirected: run undo-redirects first`];
+}
+
 // ---------------------------------------------------------------------------
 // The old entries
 // ---------------------------------------------------------------------------
 
-/** An entry as EmDash's content list or its trash gives it (emdash 1.1.0 ContentItem). */
+/**
+ * An entry as EmDash's content list or its trash gives it (emdash 1.1.0
+ * src/database/repositories/types.ts ContentItem).
+ */
 export interface Entry {
 	id: string;
 	slug: string | null;
@@ -172,7 +205,9 @@ interface Held {
 	trash: readonly Entry[];
 }
 
-export type Collection = "announcements" | "documents";
+/** The collections an old notice has an entry in. */
+export const OLD_COLLECTIONS = ["announcements", "documents"] as const;
+export type Collection = (typeof OLD_COLLECTIONS)[number];
 export type Site = Record<Collection, Held>;
 
 export interface EntryStep {
@@ -231,9 +266,19 @@ function eachOld(
 	return result;
 }
 
-/** Whether staff saved a change of a published entry that they have not published. */
-const hasUnpublishedChange = ({ draftRevisionId, liveRevisionId }: Entry): boolean =>
+/** Whether staff saved a change of an entry that they have not published. */
+export const hasUnpublishedChange = ({ draftRevisionId, liveRevisionId }: Entry): boolean =>
 	draftRevisionId != null && draftRevisionId !== liveRevisionId;
+
+/** The e-GP Announcements of the table that are not on the site, each as a reason to stop. */
+export function missingSuccessors(site: Site): string[] {
+	const announcements = slugsOf(site.announcements.live);
+	return OLD_NOTICES.flatMap(({ successor }) =>
+		successor === undefined || announcements.get(successor)?.status === "published"
+			? []
+			: `announcements/${successor} is not published: import the history, or see whether it is Hidden`,
+	);
+}
 
 /**
  * The steps that move the old Announcements, then their Documents, to the trash. An entry that is
@@ -241,27 +286,21 @@ const hasUnpublishedChange = ({ draftRevisionId, liveRevisionId }: Entry): boole
  * publishes it (`putBackSteps`). So does an e-GP Announcement of the table that is not on the site.
  */
 export function takeOutSteps(site: Site): EntrySteps {
-	const result = eachOld(site, ["announcements", "documents"], ({ collection, slug, live }) => {
+	const result = eachOld(site, OLD_COLLECTIONS, ({ collection, slug, live }) => {
 		if (live === undefined) return "done";
 		if (live.status !== "published") return { refusal: "is not published" };
 		if (hasUnpublishedChange(live)) return { refusal: "holds a change that is not published" };
 		return stepOf(collection, slug, live, false);
 	});
-	const announcements = slugsOf(site.announcements.live);
-	for (const { successor } of OLD_NOTICES) {
-		if (successor !== undefined && announcements.get(successor)?.status !== "published") {
-			result.refusals.push(
-				`announcements/${successor} is not published: import the history, or see whether it is Hidden`,
-			);
-		}
-	}
+	result.refusals.push(...missingSuccessors(site));
 	return result;
 }
 
 /**
  * The steps that bring the old Documents, then their Announcements, back with the date each had.
- * EmDash restores an entry as a draft, so each is published again; one an earlier run restored and
- * did not publish is published now.
+ * EmDash restores an entry as a draft (emdash 1.1.0 src/database/repositories/content.ts
+ * `restore`), so each is published again; one an earlier run restored and did not publish is
+ * published now.
  */
 export const putBackSteps = (site: Site): EntrySteps =>
 	eachOld(site, ["documents", "announcements"], ({ collection, slug, live, trashed }) => {
@@ -304,8 +343,9 @@ export function oldFiles(site: Site): { files: OldFile[]; refusals: string[] } {
 
 /**
  * What stands in the way of deleting `files` for good: an old entry that is not in the trash, or a
- * file that another entry holds, since EmDash deletes a file whether it is used or not. `entries`
- * are every collection's entries outside the trash, by collection.
+ * file that another entry holds, since EmDash deletes a file whether it is used or not (emdash
+ * 1.1.0 src/api/handlers/media.ts `handleMediaDelete`). `entries` are the other entries that may
+ * hold one, by collection. Each is named by its id: a draft's slug can hold words nobody published.
  */
 export function deleteFilesRefusals(
 	site: Site,
@@ -313,7 +353,7 @@ export function deleteFilesRefusals(
 	entries: Readonly<Record<string, readonly Entry[]>>,
 ): string[] {
 	const refusals: string[] = [];
-	for (const collection of ["announcements", "documents"] as const) {
+	for (const collection of OLD_COLLECTIONS) {
 		const trash = slugsOf(site[collection].trash);
 		for (const { slug } of OLD_NOTICES) {
 			if (!trash.has(slug)) refusals.push(`${collection}/${slug} is not in the trash`);
@@ -324,9 +364,7 @@ export function deleteFilesRefusals(
 			const text = JSON.stringify(entry);
 			for (const { slug, mediaId, storageKey } of files) {
 				if (text.includes(mediaId) || text.includes(storageKey)) {
-					refusals.push(
-						`${collection}/${entry.slug ?? entry.id} uses the file of documents/${slug}`,
-					);
+					refusals.push(`${collection}/${entry.id} uses the file of documents/${slug}`);
 				}
 			}
 		}
