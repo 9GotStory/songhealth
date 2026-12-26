@@ -949,6 +949,17 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `src/database/repositories/options.ts` `set`, `compareAndSet`). The host's watch reads the e-GP
   importer's switch and run there (`./scripts/watch/plan.ts` `EGP_QUERY`, #686), so an EmDash that
   moves them needs that query changed: with no row, the watch reads an importer never switched on.
+- A read through the API tells an entry's unpublished change in one place only. The list
+  `GET …/content/{collection}` and the trash's list hold the published fields alone, and the trash's
+  names no draft revision (`src/emdash-runtime.ts` `handleContentList`,
+  `src/api/handlers/content.ts` `handleContentListTrashed`). `GET …/content/{collection}/{id}`
+  answers the change over them, with the published ones as `liveData`; where the draft revision is
+  gone or cannot be read, it answers the published fields with no sign but the missing `liveData`
+  (`src/emdash-runtime.ts` `hydrateDraftData`). `GET …/content/{collection}/{id}/revisions` holds
+  the change itself, the newest first, of an entry in the trash too (`src/api/handlers/revision.ts`
+  `handleRevisionList`, `src/database/repositories/revision.ts` `findByEntry`). So a search for what
+  uses a file or an address reads the revisions (#687: two reviews each found an unpublished change
+  the search had missed).
 - `content.getVersioned` answers an entry's draft over its live columns, on a published entry
   too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`
   makes the entry a draft, drops its live revision and keeps its draft revision, making one

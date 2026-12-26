@@ -212,7 +212,8 @@ Read "Every test", then the heading that fits the ticket's tests.
 - A case fails without the clause it is for. `node scripts/mutants.ts <module> <test> <list.json>
   <out-dir>` shows it for a module's clauses: it runs the test against a copy of the module for each
   clause changed, and prints the mutants no case notices (#631 retro: six tickets had each copied a
-  script for this). A line holds more clauses than its removal shows: its place after the step it
+  script for this). For a module the test reaches by starting a command, the command's file is a
+  fifth argument (#687 retro). A line holds more clauses than its removal shows: its place after the step it
   must follow, each argument against its neighbouring value, and each member of a list or object
   it builds. A mutant of each kind stands beside the one that removes the line (#644 retro: the
   ticket's nine mutants were all caught, and six of the reviewer's passed: a line moved, an
@@ -544,6 +545,19 @@ its refusals before it asks. Review reads each against the steps that run after 
   (`scripts/deployment.ts` `activeState`).
 
 Three review rounds of #463's code did not find these; the rehearsal machine did.
+
+A command that changes a site or a host in several steps, such as `scripts/egp-switch-on.ts`, exits
+0 only where it has read the outcome the step is for, as the person it is for meets it: a visitor's
+answer from the address, not the row that should cause it. Its "already done" is that same reading. A
+step that leaves the reading to a later command, as `redirect` does to `verify`, has the runbook run
+that command next.
+Review writes a table and tries each cell: one row a step, one column a state the step can start
+from, which are the one it expects, its own run stopped half-way, its own run repeated, and each
+other step not yet run, run or undone. Each cell either refuses before the first change, or ends in
+the outcome, or exits 1 and names what is missing. In #687 three cells exited 0 on something else: a
+second `delete-files` while a deleted file still answered, `put-back` under redirects that hid what
+it brought back, and `redirect` to pages not yet imported. The steps' order in the runbook was the
+only guard, and the rehearsal, which kept that order, passed.
 
 A refusal, an exit status or a line that a host command gains has a case in
 `tests/node/<command>-command.test.ts`, which runs the command itself with stand-ins

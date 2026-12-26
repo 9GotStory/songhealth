@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
 	copies,
+	limitAfter,
 	outputFile,
 	parseMutants,
 	UNCHANGED,
@@ -97,6 +98,55 @@ describe("the mutants of a module (#631 retro)", () => {
 		assert.equal(beside[0]?.test.text, 'import "./mut-none.ts";');
 	});
 
+	it("reaches a module through the file the test names, with a copy of that file for each mutant (#687 retro)", () => {
+		const command = {
+			path: "scripts/sum.ts",
+			text: 'import { add } from "./sum/plan.ts";\nimport { other } from "./sum/other.ts";\n',
+		};
+		const test = {
+			path: "tests/node/sum-command.test.ts",
+			text: 'import { twice } from "../../scripts/sum/plan.ts";\nnew URL("../../scripts/sum.ts", import.meta.url);\n',
+		};
+		const made = copies(
+			MODULE,
+			test,
+			[{ name: "add-takes-away", from: "a + b", to: "a - b" }],
+			command,
+		);
+		assert.ok(!("error" in made));
+		assert.deepEqual(
+			made.map(({ through }) => through),
+			["none", "add-takes-away"].map((name) => ({
+				path: `scripts/mut-${name}.through.ts`,
+				text: `import { add } from "./sum/mut-${name}.ts";\nimport { other } from "./sum/other.ts";\n`,
+			})),
+		);
+		// The test starts the copy of the command, and what it imports of the module itself stays.
+		assert.equal(
+			made[1]?.test.text,
+			'import { twice } from "../../scripts/sum/plan.ts";\nnew URL("../../scripts/mut-add-takes-away.through.ts", import.meta.url);\n',
+		);
+		// Without that file no copy of one is made.
+		const direct = copies(MODULE, TEST, []);
+		assert.ok(!("error" in direct));
+		assert.equal(direct[0]?.through, undefined);
+	});
+
+	it("refuses a file between them that does not import the module, and a test that does not name that file", () => {
+		const command = { path: "scripts/sum.ts", text: 'import "./sum/plan.ts";' };
+		assert.deepEqual(copies(MODULE, TEST, [], { ...command, text: "" }), {
+			error: 'scripts/sum.ts does not import "./sum/plan.ts"',
+		});
+		assert.deepEqual(copies(MODULE, TEST, [], command), {
+			error: 'tests/node/sum.test.ts does not import "../../scripts/sum.ts"',
+		});
+	});
+
+	it("gives a mutant's run a minute more than four times the unchanged copy's", () => {
+		assert.equal(limitAfter(0), 60_000);
+		assert.equal(limitAfter(40_000), 220_000);
+	});
+
 	it("wants the unchanged copy to pass and each mutant's run to fail, and names the first case that failed", () => {
 		const failing =
 			"▶ sums\n  ✖ adds two numbers (0.5ms)\n  ✖ adds two numbers (0.5ms)\n  ✖ adds three (1ms)\n✖ sums (2ms)\n";
@@ -116,10 +166,20 @@ describe("the mutants of a module (#631 retro)", () => {
 			line: "add-takes-away: PASSES",
 			wanted: false,
 		});
-		// A run that was killed at its time limit has no status and names no case.
-		assert.deepEqual(verdict("loops", { status: null, output: "" }), {
-			line: "loops: caught, 0 failed: no case named",
+		// A run ended at its time limit says so: a mutant that hangs its test is caught, and the
+		// unchanged copy has shown nothing.
+		assert.deepEqual(verdict("loops", { status: null, output: "", limitMs: 60_000 }), {
+			line: "loops: caught, ended at its limit of 60 s, 0 failed: no case named",
 			wanted: true,
+		});
+		assert.deepEqual(verdict(UNCHANGED, { status: null, output: "", limitMs: 300_000 }), {
+			line: "none: ended at its limit of 300 s, before any mutant",
+			wanted: false,
+		});
+		// One that could not start has no status either.
+		assert.deepEqual(verdict(UNCHANGED, { status: null, output: "spawn node ENOENT\n" }), {
+			line: "none: FAILS, before any mutant",
+			wanted: false,
 		});
 	});
 
