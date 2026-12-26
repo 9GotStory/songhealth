@@ -12,6 +12,13 @@
 /** The importer plugin's identity, which its stored notices are kept under. */
 export const EGP_IMPORTER_PLUGIN = { id: "songhealth-egp-importer", version: "1.0.0" } as const;
 
+/**
+ * Where the importer keeps its last run in the plugin's key-value store, and its pause switch among
+ * the plugin's settings. The host's watch reads both rows (scripts/watch/plan.ts `EGP_QUERY`).
+ */
+export const RUN_KEY = "state:run";
+export const PAUSE_SETTING = "paused";
+
 /** The Announcement type every e-GP Announcement has, by its term's slug (seed/seed.json). */
 export const PROCUREMENT_TYPE = "procurement";
 

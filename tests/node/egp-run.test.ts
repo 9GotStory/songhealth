@@ -729,6 +729,30 @@ describe("asking for a run", () => {
 		assert.equal(s.asked[9].at - s.asked[8].answered, 3000);
 	});
 
+	it("keeps when the last finished run ended, through a run under way, one the pause drops and the one after it, for the host's watch (#686)", async () => {
+		const s = scene(now);
+		await s.start("2031-03-04", "2031-03-04");
+		assert.equal(s.run().lastFinishedAt, undefined);
+		await s.finish();
+		const first = s.run().finishedAt;
+		assert.ok(first);
+		await s.start("2031-03-05", "2031-03-05");
+		assert.equal(s.run().lastFinishedAt, first);
+		s.pause(true);
+		await s.minutes(1);
+		const { droppedAt, finishedAt, lastFinishedAt } = s.run();
+		assert.ok(droppedAt);
+		assert.deepEqual([finishedAt, lastFinishedAt], [undefined, first]);
+		s.pause(false);
+		await s.start("2031-03-06", "2031-03-06");
+		assert.equal(s.run().lastFinishedAt, first);
+		await s.finish();
+		const second = s.run().finishedAt;
+		assert.ok(second && second > first);
+		await s.start("2031-03-07", "2031-03-07");
+		assert.equal(s.run().lastFinishedAt, second);
+	});
+
 	it("twice at once starts one run and refuses the other", async () => {
 		const s = scene(now);
 		const answers = await Promise.all([

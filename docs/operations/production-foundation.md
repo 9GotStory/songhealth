@@ -1909,6 +1909,7 @@ comment 7221708960, item 3). A message names each check as the first column does
 | the proxy's notice while the application runs | 1 or more of the proxy's notices since the last check that were answered while the application ran (Product Owner, #631 comment 7936470939, decision 1): the whole request, from its arrival (the line's `ts` less its `duration`, which Caddy measures before it writes the notice, so a moment after the arrival) to its answer (`ts`), lies inside the time systemd records the application's unit as active, from the second after it last became active to when it last left active, or with no end while it is still active. The night's run, a Release's update and a restart take the unit out of active, so their notices are not counted here. Nor is a notice from before a stop that has since ended in a new start, since systemd keeps the last run's times only (each night, the two minutes or so between the check before 03:00 and the stop; decision 2), and a run showed a stopped unit keep them while `default.target` wants it, as the boot enablement of §4.6 makes it, and print none when nothing refers to the unit, any other reference being untried (#631 comment 7937557363), a notice whose line carries no time or duration the watch can read, or any notice while systemd does not report the unit. A state: the "ok again" at the next check that finds none says the count is back to 0, not that a fault is mended, and an alert the command refused is not sent again once a check finds none, its count staying in the weekly report (decision 3). It fails at the notices it counted, whatever else the watch could not see (#631 comment 7938509183, decision 7). Counting none, it is not judged while the watch cannot see: the access log was not read, systemd does not report the application's unit at that reading, or "Songhealth's access log" fails at the same check; what was said of the check then stands, and no "ok again" goes out (#631 comment 7937714525, decision 4, and 7938509183, decision 8) | the access log's JSON lines; `systemctl --user show`, read again once the lines are |
 | the application's errors | 5 or more lines of priority `err` from the application's container since the last check, once its start has ended: the start's own lines (npm's notices, the startup gate's verdicts) are not counted | `journalctl --user -u songhealth-app.service`, from the last check's cursor |
 | the Feedback form | one or more lines from the application's container since the last check that begin `feedback: `: each is a Feedback that did not reach the office (a send that failed, no mail transport set, the Action's refusal, or the hourly cap reached, #516). An event, not a state: each check that finds such lines sends a message, and a check that finds none sends nothing, no "ok again", since a quiet check does not show that mail works again (Product Owner, #516 comment 7586818832). Not judged when the journal cannot be read, which the application's errors report | the same journal |
+| the e-GP importer's runs | 14 days (14 × 24 hours) have passed since a run of the e-GP importer (§7.14) last finished, whether the importer is paused or not; or, when none ever finished, since the check that first read its pause switch off, or paused with a run of its own, a time the watch keeps in its own state. An importer whose switch was never turned off fails nothing, and neither does one whose rows are not in the database, which the watch cannot tell from it; where it keeps that time, as after a restore from a set taken before the switch-on, it goes on counting (#686 comment 8083787576). Also when the rows cannot be read from a database that runs, or hold a time that is not one, each with a message of its own. Not judged while the database's unit does not run or systemd does not report it (Product Owner, #686 comment 8083243856). Untried on a machine: #687's rehearsal is its first run on one | two rows of the database's `options` table, `plugin:songhealth-egp-importer:settings:paused` and `plugin:songhealth-egp-importer:state:run`, where EmDash 1.1.0 keeps them, through `podman exec systemd-songhealth-db` and psql on the container's own socket: the switch and the times a run finished, no notice |
 | the night's Recovery Set | the night's result says it failed or was refused and its own message was refused or could not be sent; its result file is there and cannot be read, or is not one the night's run writes, each with a message of its own; or at 04:00 Asia/Bangkok there is no result of the 03:00 run, or no result file | `~/.local/state/songhealth/nightly-recovery-set.json` (§7.9) |
 | the copy off the host | the backup's status file is missing, cannot be read, or does not hold the contract's three keys, each with a message of its own (Product Owner, #582 comment 7768893469, decision 1); it says `"failed"`, is older than 26 hours, or its `newestSet` is older than the newest set in `~/recovery-sets` that was published more than 30 minutes before the status's time; or the status is fresh and `"ok"` and `~/recovery-sets` is there and cannot be read, since nothing then shows that the copy is not behind (Product Owner, #580 comment 7761686553, decision 3). A folder that is not there holds no sets. Not judged where the host names no `SONGHEALTH_BACKUP_STATUS` | the status file (contract item 3); `~/recovery-sets` |
 
@@ -1931,7 +1932,7 @@ T022, a restore or a Release's update sends its alerts and its "ok again" like a
 
 **The weekly health report** goes out through the same command on Monday at 08:00 Asia/Bangkok, or
 at the first check after it when the machine was off. It lists every check and its state at that
-check, then the week's counts: checks, messages sent and refused, failures announced and passed
+check, the time the e-GP importer's last run finished among them, then the week's counts: checks, messages sent and refused, failures announced and passed
 again, restarts by systemd, the application's error lines, requests through the proxy (the
 watch's own among them), 5xx answers, the proxy's notices in two counts, and the Recovery Sets kept
 that week, or that `~/recovery-sets` cannot be read. The first count of notices is of those
@@ -1978,8 +1979,11 @@ its alert channel's sending (contract item 4). The weekly report says so, and na
   read is named with the error's code, such as `(EACCES)`; without a `host.env` it can read, no
   message can go out.
 - `~/.local/state/songhealth/watch.json`: what stands announced and since when, the week's counts so
-  far and where the next check reads the journal and the access log from. Removing it starts the
-  watch again from its next check, which announces again whatever is failing then. One that is
+  far, where the next check reads the journal and the access log from, and when a check first read
+  that the e-GP importer had been switched on. Removing it starts the
+  watch again from its next check, which announces again whatever is failing then; the 14 days of an
+  importer that was switched on and never finished a run start again too, except for one paused before
+  it started any, which then reads as never switched on. One that is
   there and cannot be read starts it again from that check in the same way: the week's counts and
   any Feedback lines waiting to be sent again are lost, and where the state can be written a new
   file takes its place (Product Owner, #580 comment 7761686553, decision 2).
@@ -2003,6 +2007,37 @@ machine's loopback that requires that login and keeps each message (`mail-list`,
 Production host's certificate does not need (a run of `scripts/watch.ts` by hand there sets
 `NODE_EXTRA_CA_CERTS=/usr/local/share/songhealth-test-ca.crt` itself); the Caddyfile defines
 `songhealth_log`. Nothing leaves the machine.
+
+**When "the e-GP importer's runs" fails** (#686). The message's line says which of these it is, with
+the times in UTC:
+
+- `no run has finished in the last 14 days: the last one finished at <time>`, or `no run has
+  finished since the watch first knew the importer had been switched on, at <time>`. The site
+  goes on showing what it has; notices e-GP put up since may be missing. As an Editor or an Administrator, open the Admin page
+  "ประกาศจาก e-GP" and read "สถานะ":
+  - "หยุดไว้": the importer is paused, and no run finishes until an Administrator turns the switch
+    off (§7.14 "Turning it off"). When the pause is meant to last, nothing is to be done: no other
+    message comes while the check fails for the same reason, and the weekly report goes on listing it.
+  - "กำลังดึง", "รอเวลา 17:05 น." or "สะดุด จะดึงต่อเอง …": a run is on and goes on by itself. Read
+    "ความคืบหน้า" and "ข้อผิดพลาดล่าสุด" there, and look again the next day: progress that stands
+    still over a night is a fault to report, with that error.
+  - any other state: no run is on. "รอบประจำสัปดาห์ถัดไป" gives the next weekly run, which the
+    page's opening puts in the schedule when it was not there. To have a run finish before it, ask
+    for one by hand on the same page.
+
+  One "ok again" comes at the first check after a run finishes, one by hand too. The weekly run
+  reads the last 180 days, so a gap no longer than that closes by itself; an older day is asked for
+  by hand.
+- `the importer's rows cannot be read from the database`: the watch's journal names how podman or
+  psql ended, on a line that begins `watch: the e-GP importer's rows:`, with the tool's own words
+  before it, or says `the database's answer is not whole` when psql ended well without one. A
+  restore, or an update in progress, can cause one such message and its "ok again". When it comes
+  while the 14 days stand announced, their message comes once more after it, unless a run has
+  finished by then. While it stands, the 14 days are not watched: the Admin page is where the last run is
+  read.
+- `the importer's record of its last run is not one the importer writes`: a fault of the
+  application or of a change by hand in the database. Report it. The Admin page may
+  fail to open on the same record, and no run may start until it is put right.
 
 ### 7.12 Updating to a Release, and rolling it back (Feature 016)
 
@@ -3108,6 +3143,11 @@ its line "รอบประจำสัปดาห์ถัดไป", with th
 is. The page takes a fetch by hand again. Nothing
 starts by itself before that Sunday: the days of a dropped run are asked for by hand, 31 at
 a time, or left to the next weekly run when they are among its 180.
+
+**The alert.** Songhealth's watch sends one message when 14 days have passed without a finished
+run, paused or not, and one when a run finishes again; before the switch is first turned off it
+sends none (§7.11 "the e-GP importer's runs", which says what to do on it). A run that a pause
+dropped is not a finished one. Pausing for longer than that therefore raises the message, once.
 
 **The weekly run.** The site sets its schedule itself, the first time someone opens the
 page after the importer reached the machine, and the page shows the next time whenever the

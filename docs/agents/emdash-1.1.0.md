@@ -943,6 +943,12 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `null` for a key that is not there yet (`src/plugins/types.ts` `KVAccess`, `src/plugins/context.ts`). The e-GP importer
   saves a run's position with it, so of two calls that overlap the later save changes nothing
   (`./src/lib/egp-run.ts` `advanceRun`).
+- A plugin's setting is the `options` row `plugin:<plugin id>:settings:<key>`, and a value of its
+  key-value store the row `plugin:<plugin id>:<key>`, each as JSON text (`src/plugins/settings.ts`
+  `createSettingsAccess`, `src/plugins/context.ts` `createKVAccess`,
+  `src/database/repositories/options.ts` `set`, `compareAndSet`). The host's watch reads the e-GP
+  importer's switch and run there (`./scripts/watch/plan.ts` `EGP_QUERY`, #686), so an EmDash that
+  moves them needs that query changed: with no row, the watch reads an importer never switched on.
 - `content.getVersioned` answers an entry's draft over its live columns, on a published entry
   too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`
   makes the entry a draft, drops its live revision and keeps its draft revision, making one

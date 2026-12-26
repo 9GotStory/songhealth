@@ -1,6 +1,7 @@
 // The access log's lines that the watch's tests read (#462, #631), and the changes their cases
-// make to them: shared by the planning module's test (tests/node/watch.test.ts) and the
-// command's (tests/node/watch-command.test.ts).
+// make to them, and the database's answer about the e-GP importer's run (#686): shared by the
+// planning module's test (tests/node/watch.test.ts) and the command's
+// (tests/node/watch-command.test.ts).
 
 import assert from "node:assert/strict";
 
@@ -14,6 +15,12 @@ export const PROXY_403 =
 	'{"level":"info","ts":1795792604.1978827,"logger":"http.log.access.log1","msg":"handled request","request":{"remote_ip":"127.0.0.1","remote_port":"44788","client_ip":"127.0.0.1","proto":"HTTP/1.1","method":"GET","host":"songhealth.moph.go.th","uri":"/_image?href=https://example.invalid/x.png&w=10","headers":{"User-Agent":["songhealth-watch/462-probe"],"Connection":["keep-alive"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"","server_name":"songhealth.moph.go.th","ech":false}},"bytes_read":0,"user_id":"","duration":0.000072475,"size":51,"status":403,"resp_headers":{"Server":["Caddy"],"Alt-Svc":["h3=\\":443\\"; ma=2592000"],"Content-Type":["text/plain; charset=utf-8"]}}';
 export const NOTICE_503 =
 	'{"level":"error","ts":1795792604.716408,"logger":"http.log.access.log1","msg":"handled request","request":{"remote_ip":"127.0.0.1","remote_port":"44800","client_ip":"127.0.0.1","proto":"HTTP/1.1","method":"GET","host":"songhealth.moph.go.th","uri":"/","headers":{"User-Agent":["songhealth-watch/462-probe"],"Connection":["keep-alive"]},"tls":{"resumed":false,"version":772,"cipher_suite":4865,"proto":"","server_name":"songhealth.moph.go.th","ech":false}},"bytes_read":0,"user_id":"","duration":0.000529563,"size":1125,"status":503,"resp_headers":{"Server":["Caddy"],"Alt-Svc":["h3=\\":443\\"; ma=2592000"],"Content-Type":["text/html; charset=utf-8"],"Retry-After":["300"],"Cache-Control":["no-store"]}}';
+/**
+ * The two times of the e-GP importer's run in the answer to the watch's query, null for one the run
+ * does not hold, in the form PostgreSQL 18.7 printed them (#686 comment 8083277782).
+ */
+export const egpTimes = (finishedAt: string | null, lastFinishedAt: string | null): string =>
+	`{"finishedAt" : ${JSON.stringify(finishedAt)}, "lastFinishedAt" : ${JSON.stringify(lastFinishedAt)}}`;
 /** The User-Agent of the probe's own requests, which a case changes for another. */
 export const WATCH_AGENT_IN_PROBE = "songhealth-watch/462-probe";
 /** The Homepage's line as a visitor's. */

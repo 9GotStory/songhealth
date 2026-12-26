@@ -14,8 +14,10 @@
 // Decisions: spec #450 "Monitoring and alerts"; the host contract's §3, §4 and §5
 // (docs/operations/production-host-contract.md); the notes on #462 from #452, #456, #459 and #460;
 // the Product Owner's answers before the build (#462 comment 7221708960), and those on the proxy's
-// notice while the application runs (#631 comments 7936470939, 7937714525 and 7938509183).
+// notice while the application runs (#631 comments 7936470939, 7937714525 and 7938509183) and on
+// the e-GP importer's runs (#686 comment 8083243856).
 
+import { EGP_IMPORTER_PLUGIN, PAUSE_SETTING, RUN_KEY } from "../../src/lib/egp-announcements.ts";
 import { isSetName, STEPS } from "../nightly-recovery-set/plan.ts";
 
 /** The units the watch reads, by systemd's names. */
@@ -43,6 +45,8 @@ const COUNT_THRESHOLD = 5;
  * #609's comes one at a time (Product Owner, #631 comment 7936470939, decision 1).
  */
 const NOTICE_THRESHOLD = 1;
+/** The e-GP importer is failing once no run has finished for this long (#680 "Runs"). */
+const EGP_SILENT_MS = 14 * 24 * 60 * MINUTE;
 
 /** The watch's own request through the proxy names itself so, and its log lines are told by it. */
 export const WATCH_AGENT = "songhealth-watch";
@@ -71,7 +75,8 @@ export type CheckName =
 	| "http-5xx"
 	| "notice-while-running"
 	| "app-errors"
-	| "feedback";
+	| "feedback"
+	| "egp-runs";
 
 export interface Finding {
 	check: CheckName;
@@ -1035,6 +1040,138 @@ export function feedbackPendingAfter(
 	};
 }
 
+const EGP_ROW = `plugin:${EGP_IMPORTER_PLUGIN.id}:`;
+
+/**
+ * What the watch asks the database of the e-GP importer: whether its pause switch is off, null when
+ * its form was never saved, and the two times its run holds, null when there is no run. They are
+ * rows of `options`, their values JSON text, by the names EmDash gives a plugin's settings and
+ * store (emdash 1.1.0 src/plugins/settings.ts createSettingsAccess, src/plugins/context.ts
+ * createKVAccess, src/database/repositories/options.ts `set` and `compareAndSet`). The switch is
+ * off only as `false`, as the importer reads it (src/lib/egp-run.ts isPausedBy). No other word of
+ * the run leaves the database: PostgreSQL quotes a value it cannot read in its error, so a row that
+ * is no JSON object is told as such, and each escape in the run's strings is taken out first, since
+ * one that is no whole character, which a notice's title may hold, passes `IS JSON` and fails
+ * after it (#686 comment 8083639000).
+ */
+export const EGP_QUERY = `SELECT json_build_object(
+	'off', (SELECT value = 'false' FROM options WHERE name = '${EGP_ROW}settings:${PAUSE_SETTING}'),
+	'run', (SELECT CASE WHEN run IS JSON OBJECT
+		THEN json_build_object(
+			'finishedAt', run::json -> 'finishedAt',
+			'lastFinishedAt', run::json -> 'lastFinishedAt')
+		ELSE to_json('not an object'::text) END
+		FROM (SELECT regexp_replace(value, '\\\\(u[[:xdigit:]]{4}|.)', '?', 'g') AS run
+			FROM options WHERE name = '${EGP_ROW}${RUN_KEY}') AS held))`;
+
+/** The database's answer to `EGP_QUERY`. `run` is judged by `egpRunsFinding`. */
+export interface EgpAnswer {
+	off: boolean | null;
+	run: unknown;
+}
+
+/** What psql printed for `EGP_QUERY`, or that it is not the whole answer. */
+export function parseEgp(text: string): EgpAnswer | { error: string } {
+	const error = "the database's answer is not whole";
+	let answer: unknown;
+	try {
+		answer = JSON.parse(text);
+	} catch {
+		return { error };
+	}
+	const { off, run } = (answer ?? {}) as Record<string, unknown>;
+	const whole = (off === null || typeof off === "boolean") && run !== undefined;
+	return whole ? { off, run } : { error };
+}
+
+/**
+ * The first check that read the importer switched on, or paused with a run of its own, which only
+ * one that was switched on starts. The watch's state keeps it from then on: nothing in the
+ * application records that day (#685's note on #686).
+ */
+export function egpSwitchedOnAt(
+	read: EgpAnswer | { error: string } | undefined,
+	kept: string | undefined,
+	now: Date,
+): string | undefined {
+	if (kept !== undefined || read === undefined || "error" in read) return kept;
+	return read.off === true || read.run !== null ? now.toISOString() : undefined;
+}
+
+/** When the last finished run ended: the run held, or the one it keeps from before it. */
+function egpLastFinished(run: unknown): Date | undefined | "wrong content" {
+	if (run === null) return undefined;
+	if (typeof run !== "object") return "wrong content";
+	const { finishedAt, lastFinishedAt } = run as Record<string, unknown>;
+	const time = finishedAt ?? lastFinishedAt ?? undefined;
+	if (time === undefined) return undefined;
+	const at = new Date(typeof time === "string" ? time : Number.NaN);
+	// `new Date` reads a day in many a text: only the form the importer writes is a time here.
+	return !Number.isNaN(at.getTime()) && at.toISOString() === time ? at : "wrong content";
+}
+
+/**
+ * The e-GP importer's runs (#686): failing once `EGP_SILENT_MS` have passed since the last finished
+ * run, paused or not, or, when none ever finished, since `switchedOnAt`, also once the rows are
+ * gone (Product Owner, #686 comment 8083787576). One never switched on fails nothing, and neither
+ * does one whose rows are not there with no such time kept, which the watch cannot tell from it.
+ * Not judged while the database's unit does not run or systemd does not report it; rows it cannot
+ * read from one that runs, and a time that is not one, each fail by a code of their own (Product
+ * Owner, #686 comment 8083243856). A state, as most checks are.
+ */
+export function egpRunsFinding(facts: {
+	/** The database's answer; undefined when its unit is not active, and it was not asked. */
+	read: EgpAnswer | { error: string } | undefined;
+	/** As `egpSwitchedOnAt` gives it for this check. */
+	switchedOnAt: string | undefined;
+	now: Date;
+}): Finding {
+	const check = "egp-runs";
+	const { read, switchedOnAt, now } = facts;
+	if (read === undefined) return { check, state: "skipped", text: "the database is not running" };
+	if ("error" in read) {
+		return {
+			check,
+			state: "failing",
+			code: "unreadable",
+			text: "the importer's rows cannot be read from the database",
+		};
+	}
+	const finished = egpLastFinished(read.run);
+	if (finished === "wrong content") {
+		return {
+			check,
+			state: "failing",
+			code: finished,
+			text: "the importer's record of its last run is not one the importer writes",
+		};
+	}
+	const from = finished ?? (switchedOnAt === undefined ? undefined : new Date(switchedOnAt));
+	if (from === undefined) {
+		return { check, state: "ok", text: "the importer was never switched on" };
+	}
+	const at = from.toISOString();
+	if (now.getTime() - from.getTime() >= EGP_SILENT_MS) {
+		return {
+			check,
+			state: "failing",
+			code: "none finished",
+			text:
+				finished === undefined
+					? `no run has finished since the watch first knew the importer had been switched on, at ${at}`
+					: `no run has finished in the last 14 days: the last one finished at ${at}`,
+		};
+	}
+	return {
+		check,
+		state: "ok",
+		text:
+			finished === undefined
+				? `no run has finished yet; the watch has known since ${at} that the importer was switched on`
+				: `the last run finished at ${at}`,
+	};
+}
+
 /** Each check's name in a message, in the order the messages list them. */
 export const CHECK_LABELS: Record<CheckName, string> = {
 	"app-service": "the application's service",
@@ -1042,6 +1179,7 @@ export const CHECK_LABELS: Record<CheckName, string> = {
 	"app-ready": "the application's readiness",
 	"app-errors": "the application's errors",
 	feedback: "the Feedback form",
+	"egp-runs": "the e-GP importer's runs",
 	"db-service": "the database's service",
 	"db-restarts": "the database's restarts",
 	"db-health": "the database container's health",
@@ -1210,6 +1348,8 @@ export interface WatchState {
 	journal: { cursor?: string; startedInvocation?: string };
 	/** Feedback lines a refused message carried (#516). */
 	feedback?: FeedbackPending;
+	/** When a check first read the e-GP importer switched on (#686). */
+	egpSwitchedOnAt?: string;
 	accessLog?: { ino: number; offset: number };
 	week: Week;
 }
@@ -1323,6 +1463,7 @@ export function parseState(text: string): WatchState | { error: string } {
 				typeof state.feedback.lines === "number" &&
 				typeof state.feedback.first === "string" &&
 				iso(state.feedback.since))) &&
+		(state.egpSwitchedOnAt === undefined || iso(state.egpSwitchedOnAt)) &&
 		iso(state.week?.since) &&
 		["number", "undefined"].includes(typeof state.week?.noticesWhileRunning);
 	if (!ok) return { error: "the watch's state is not one it writes" };
