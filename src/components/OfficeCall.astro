@@ -1,6 +1,6 @@
 ---
-// Office Contact's main telephone number and its opening hours in the shell: at the foot of the
-// menu's panel and in the footer, on every page but the Homepage, whose Contact section shows them
+// Office Contact's main telephone number and its opening hours at the foot of the menu's panel, on
+// every page but the Homepage, whose Contact section shows them
 // (Feature 021 #693, comment 8097453330; spec #692 decision 7). Each shows when it is set. The
 // number is a link that dials it while it is one number (src/lib/contact-links.ts telephoneHref),
 // and its text as staff typed it otherwise. The hours keep the lines staff gave them.
@@ -9,19 +9,19 @@ import { telephoneHref } from "../lib/contact-links";
 interface Props {
 	telephone?: string;
 	openingHours?: string;
-	/** The number's colour class, by the surface it stands on. */
-	class: string;
 }
 
-const { telephone, openingHours, class: numberClass } = Astro.props;
+const { telephone, openingHours } = Astro.props;
 const dial = telephone && telephoneHref(telephone);
 const Tag = dial ? "a" : "p";
-const numberClasses = ["py-2.5 text-card-title font-semibold wrap-anywhere", numberClass];
 ---
 
 {telephone && (
 	<Tag
-		class:list={[numberClasses, dial && "inline-block underline-offset-4 hover:underline"]}
+		class:list={[
+			"py-2.5 text-card-title font-semibold wrap-anywhere text-brand-dark",
+			dial && "inline-block underline-offset-4 hover:underline",
+		]}
 		href={dial}
 	>
 		{telephone}

@@ -32,9 +32,10 @@
 > every page, and "ติดต่อเรา" is in the footer on every page and in the Contact Summary (§4, §11;
 > spec #239 "Header (every page)", #239 comment 6786536858; #240, #250).
 
-> **Feature 021 decision (Product Owner, 2026-12-26; #692 comments 8097192458 and 8097715583):** the
+> **Feature 021 decision (Product Owner, 2026-12-26 and 2026-12-27; #692 comments
+> 8097192458 and 8097715583, #693 comment 8099520843):** the
 > header holds the logo, the office's name, the search link and one button, "เมนู", whose panel
-> shows the main navigation and "ติดต่อเรา" (§4; `03` §2; #693).
+> shows the main navigation and "ติดต่อเรา", which leaves the footer (§4, §12; `03` §2; #693).
 
 ---
 
@@ -99,7 +100,7 @@ Requirements:
 - logo links to `/`
 - Main navigationชัดเจน อยู่ในแผงที่ปุ่ม "เมนู" เปิด (`03` §2); ไม่มี utility bar
 - Searchเข้าถึงง่ายทั้ง desktop/mobile: header มี link ไป `/search` ทุกหน้าทุกความกว้าง (`03` §2)
-- `/contact` เข้าถึงจากท้ายแผงเมนูและ footer ทุกหน้า และจาก Contact Summary (§11)
+- `/contact` เข้าถึงจากท้ายแผงเมนูทุกหน้า และจาก Contact Summary (§11)
 - ไม่สร้าง mobile content/navigationอีกชุด
 - keyboard/focus behaviorต้องเหมาะสม
 
@@ -240,18 +241,14 @@ Map link เป็น enhancement; essential address/contact textต้องอ
 
 # 12. Footer
 
-Footer ช่วย orientation/trust/utility ไม่เป็น second sitemap.
+Footer ช่วย orientation/trust/utility ไม่เป็น second sitemap. ทุกหน้าแสดงเท่ากันและมีเพียง:
 
-อาจมี:
+- agency identification: ตราและชื่อสำนักงาน จังหวัดและกระทรวง
+- privacy/PDPA: link ไปหน้านโยบายความเป็นส่วนตัว
+- accessibility statement: link ไปหน้าการเข้าถึงเว็บไซต์
 
-- essential navigation
-- contact
-- privacy/PDPA
-- accessibility statement
-- official social/digital channels
-- copyright/agency identification
-
-แสดงเฉพาะ official channelsที่ดูแลจริง.
+แต่ละ link แสดงเมื่อหน้านั้นเผยแพร่แล้ว. Navigation และ contact อยู่ในแผงเมนู (§4); official channels
+ที่ดูแลจริงอยู่ที่ `/contact`.
 
 Cookie consent/bannerเกิดเมื่อ actual technology/privacy requirementต้องการ ไม่ใช่เพราะมี Cookie Policy document.
 

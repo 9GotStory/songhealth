@@ -119,9 +119,6 @@ const MENU: ReadonlyArray<{ name: string; href: string; pages: Array<[string, st
 	{ name: "ITA", href: "/ita", pages: [["การประเมินคุณธรรมและความโปร่งใส", "/ita"]] },
 ];
 
-/** The menu's entries as a list of links reads them. */
-const ENTRIES = MENU.map(({ name, href }) => [name, href]);
-
 /** An address no page will ever have, optionally inside a section such as "/news". */
 function unknownPath(within = ""): string {
 	return `${within}/songhealth-unknown-${crypto.randomUUID()}`;
@@ -139,7 +136,7 @@ function shellParts(page: Page) {
 		word: banner.locator("summary").getByText("เมนู", { exact: true }),
 		panel: page.getByRole("navigation", { name: "เมนูหลัก", exact: true }),
 		footer,
-		entries: footer.getByRole("navigation", { name: "เมนูหลักท้ายหน้า", exact: true }),
+		card: footer.locator(":scope > div"),
 		pageLinks: footer.getByRole("navigation", { name: "ลิงก์ท้ายหน้า", exact: true }),
 	};
 }
@@ -537,9 +534,8 @@ test("the gutters are 16 px at 320 and 767 px, 24 px at 768 and 1099 px and 40 p
 		await page.setViewportSize({ width, height: 900 });
 		for (const path of [INNER_PAGE, "/contact"]) {
 			await page.goto(path);
-			const { identity, menu, entries } = shellParts(page);
+			const { identity, menu, card } = shellParts(page);
 			const crumbs = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
-			const card = entries.locator("xpath=..");
 			const [left, button, column, dark] = await Promise.all(
 				[identity, menu, crumbs, card].map(shownBox),
 			);
@@ -557,7 +553,7 @@ test("the gutters are 16 px at 320 and 767 px, 24 px at 768 and 1099 px and 40 p
 	expect(seen, "how far each part stands from the window's edges").toEqual(expected);
 });
 
-/** Office Contact as the footer and the menu's foot can meet it, and what each then shows. */
+/** Office Contact as the menu's foot can meet it, and what it then shows. */
 const OFFICE_CONTACTS: ReadonlyArray<{
 	state: string;
 	values: OfficeContactValues;
@@ -589,7 +585,7 @@ const OFFICE_CONTACTS: ReadonlyArray<{
 	{ state: "neither", values: {}, shown: { telephone: [], texts: [] } },
 ];
 
-test("the footer is a dark card with the emblem, the name and the affiliation, the menu's six entries, then the links to Contact, the privacy page and the accessibility page; an inner page's adds ติดต่อสำนักงาน with Office Contact's number and hours, each when set, as the menu's foot does; the Homepage's never does, and no footer shows เมนูหลัก or an official channel", async ({
+test("the footer is a dark card with the emblem, the name, the affiliation and the links to the privacy page and the accessibility page alone: no entry of the menu, no link to Contact, no number, no hours and no official channel; the menu's foot shows Office Contact's number and hours, each when set, on every page but the Homepage", async ({
 	page,
 }) => {
 	const admin = await devAdminActor();
@@ -600,7 +596,7 @@ test("the footer is a dark card with the emblem, the name and the affiliation, t
 			for (const path of ["/", INNER_PAGE, "/contact", unknownPath()]) {
 				const place = path.includes("unknown") ? "the 404 page" : path;
 				await page.goto(path);
-				const { footer, entries, pageLinks, menu, panel } = shellParts(page);
+				const { footer, pageLinks, menu, panel } = shellParts(page);
 				await expect(footer).toContainText(DEFAULT_SITE_TITLE);
 				await expect(footer.getByText(FOOTER_AFFILIATION, { exact: true })).toBeVisible();
 				await expect(footer.getByText(OFFICE_NAME, { exact: true })).toHaveCount(0);
@@ -621,19 +617,19 @@ test("the footer is a dark card with the emblem, the name and the affiliation, t
 					headings: await footer.getByRole("heading").allInnerTexts(),
 					footer: await contactOf(footer),
 					menu: await contactOf(panel),
-					entries: await linkList(entries.getByRole("link")),
-					pageLinks: (await linkList(pageLinks.getByRole("link"))).map(([, href]) => href),
-					otherSites: await footer.locator('a[target="_blank"], a[href^="http"]').count(),
+					pageLinks: await linkList(pageLinks.getByRole("link")),
+					links: await footer.getByRole("link").count(),
 				};
-				const set = place !== "/" && shown.texts.length > 0;
-				const contact = place === "/" ? { telephone: [], texts: [] } : shown;
+				const none = { telephone: [], texts: [] };
 				expected[`${place}, ${state}`] = {
-					headings: set ? ["ติดต่อสำนักงาน"] : [],
-					footer: contact,
-					menu: contact,
-					entries: ENTRIES,
-					pageLinks: ["/contact", "/pages/privacy", "/pages/accessibility"],
-					otherSites: 0,
+					headings: [],
+					footer: none,
+					menu: place === "/" ? none : shown,
+					pageLinks: [
+						["นโยบายความเป็นส่วนตัว", "/pages/privacy"],
+						["การเข้าถึงเว็บไซต์", "/pages/accessibility"],
+					],
+					links: 2,
 				};
 			}
 		});
@@ -657,12 +653,11 @@ test("the footer's card is brand-dark with rounded corners on the page's own col
 	for (const width of [320, 768, 1100, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto(INNER_PAGE);
-		const { footer, entries } = shellParts(page);
+		const { footer, card } = shellParts(page);
 		const [dark, ground] = await Promise.all([
 			tokenColor(page, "brand-dark"),
 			tokenColor(page, "bg-page"),
 		]);
-		const card = entries.locator("xpath=..");
 		seen[width] = {
 			card: (await card.count()) === 1 ? await read(card) : "missing",
 			around: (await read(footer))[0],
@@ -1150,7 +1145,7 @@ test("under forced colours the search link, the menu's button and its ติด�
 }) => {
 	await page.emulateMedia({ forcedColors: "active" });
 	await page.goto(INNER_PAGE);
-	const { search, menu, panel, entries } = shellParts(page);
+	const { search, menu, panel, card } = shellParts(page);
 	if (await menu.isVisible()) await menu.click();
 	const edge = async (part: Locator) =>
 		(await part.count()) === 1
@@ -1171,7 +1166,7 @@ test("under forced colours the search link, the menu's button and its ติด�
 			menu: await edge(menu),
 			contact: await edge(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
 			panel: await edge(panel.locator(":scope > div")),
-			footer: await edge(entries.locator("xpath=..")),
+			footer: await edge(card),
 		},
 		"which parts of the shell keep an edge",
 	).toEqual({ search: true, menu: true, contact: true, panel: true, footer: true });
@@ -1227,12 +1222,10 @@ test.describe("keyboard", () => {
 		page,
 	}) => {
 		await page.goto(INNER_PAGE);
-		const contact = page
-			.getByRole("contentinfo")
-			.getByRole("link", { name: "ติดต่อเรา", exact: true });
-		await contact.focus();
-		await expect(contact).toHaveCSS("outline-color", await tokenColor(page, "accent-warm"));
-		await expect(contact).toHaveCSS("outline-style", "solid");
+		const privacy = shellParts(page).pageLinks.getByRole("link").first();
+		await privacy.focus();
+		await expect(privacy).toHaveCSS("outline-color", await tokenColor(page, "accent-warm"));
+		await expect(privacy).toHaveCSS("outline-style", "solid");
 		const search = page.getByRole("banner").getByRole("link", { name: "ค้นหา", exact: true });
 		await search.focus();
 		await expect(search).toHaveCSS("outline-style", "solid");

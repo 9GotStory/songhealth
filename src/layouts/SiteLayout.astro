@@ -40,11 +40,11 @@
 // field passes none and shows the same breadcrumb on its field
 // (src/components/ListHeading.astro; spec #280 "Scope of the change").
 //
-// The footer is a dark card in the page's column: the site identity, the menu's six entries, then
-// Contact and the reserved Basic Pages `privacy` and `accessibility` while they are published
-// (src/lib/basic-pages.ts). It holds no official channel: /contact and the Homepage show them. On
-// every page but the Homepage the footer and the panel's foot show Office Contact's telephone
-// number and opening hours, each when set (src/components/OfficeCall.astro).
+// The footer is a dark card in the page's column: the site identity and the links to the reserved
+// Basic Pages `privacy` and `accessibility` while they are published (src/lib/basic-pages.ts), and
+// nothing else (Product Owner, 2026-12-27: comment 8099520843). The menu leads to /contact, and on
+// every page but the Homepage the panel's foot shows Office Contact's telephone number and opening
+// hours, each when set (src/components/OfficeCall.astro).
 import Menu from "@lucide/astro/icons/menu";
 import Search from "@lucide/astro/icons/search";
 import X from "@lucide/astro/icons/x";
@@ -101,7 +101,6 @@ const [identity, footerPages, { contact }] = await Promise.all([
 	footerPageLinks(),
 	readOfficeContact(),
 ]);
-const footerLinks = [{ label: "ติดต่อเรา", href: "/contact" }, ...footerPages];
 /** What the shell shows of Office Contact: nothing on the Homepage (#692 decision 7). */
 const officeCall =
 	pathname === "/" ? {} : { telephone: contact.telephone, openingHours: contact.openingHours };
@@ -220,7 +219,7 @@ const navigation = MAIN_NAVIGATION.map((entry) => ({
 								>
 									ติดต่อเรา
 								</a>
-								<OfficeCall {...officeCall} class="text-brand-dark" />
+								<OfficeCall {...officeCall} />
 							</div>
 						</div>
 					</nav>
@@ -236,51 +235,32 @@ const navigation = MAIN_NAVIGATION.map((entry) => ({
 			<slot />
 		</main>
 		<footer class="page-container pb-5">
-			<div class="focus-ring-on-dark rounded-32 border border-transparent bg-brand-dark p-[clamp(1.5rem,4vw,2.75rem)] text-surface-base">
-				<div class="flex flex-wrap items-start justify-between gap-x-12 gap-y-6">
-					<div class="flex min-w-0 items-center gap-3">
-						<SiteLogo logo={identity.logo} deep />
-						<div class="min-w-0">
-							<p class="font-heading text-body-large leading-(--text-body--line-height) font-medium wrap-anywhere">
-								<ThaiTitle text={identity.title} />
-							</p>
-							<p class="text-small text-surface-base/80">{OFFICE_AFFILIATION}</p>
-						</div>
+			<div class="focus-ring-on-dark flex flex-wrap items-center justify-between gap-x-12 gap-y-4 rounded-32 border border-transparent bg-brand-dark p-[clamp(1.5rem,4vw,2.75rem)] text-surface-base">
+				<div class="flex min-w-0 items-center gap-3">
+					<SiteLogo logo={identity.logo} deep />
+					<div class="min-w-0">
+						<p class="font-heading text-body-large leading-(--text-body--line-height) font-medium wrap-anywhere">
+							<ThaiTitle text={identity.title} />
+						</p>
+						<p class="text-small text-surface-base/80">{OFFICE_AFFILIATION}</p>
 					</div>
-					{(officeCall.telephone || officeCall.openingHours) && (
-						<div class="min-w-0 text-surface-base/80">
-							<h2 class="text-body font-medium text-surface-base">
-								<ThaiTitle text="ติดต่อสำนักงาน" />
-							</h2>
-							<OfficeCall {...officeCall} class="text-surface-base" />
-						</div>
-					)}
 				</div>
-				<nav aria-label="เมนูหลักท้ายหน้า" class="mt-6">
-					<ul class="flex flex-wrap gap-x-7 gap-y-1">
-						{MAIN_NAVIGATION.map((entry) => (
-							<li>
-								<a
-									class="inline-block min-w-11 py-2.5 font-semibold underline-offset-4 hover:underline"
-									href={entry.href}
-								>
-									{entry.label}
-								</a>
-							</li>
-						))}
-					</ul>
-				</nav>
-				<nav aria-label="ลิงก์ท้ายหน้า" class="mt-7 border-t border-surface-base/18 pt-4">
-					<ul class="flex flex-wrap gap-x-6 gap-y-1.5">
-						{footerLinks.map((link) => (
-							<li>
-								<a class="inline-block py-2.5 underline-offset-4 hover:underline" href={link.href}>
-									{link.label}
-								</a>
-							</li>
-						))}
-					</ul>
-				</nav>
+				{footerPages.length > 0 && (
+					<nav aria-label="ลิงก์ท้ายหน้า">
+						<ul class="flex flex-wrap gap-x-6 gap-y-1.5">
+							{footerPages.map((link) => (
+								<li>
+									<a
+										class="inline-block py-2.5 underline-offset-4 hover:underline"
+										href={link.href}
+									>
+										{link.label}
+									</a>
+								</li>
+							))}
+						</ul>
+					</nav>
+				)}
 			</div>
 		</footer>
 	</body>

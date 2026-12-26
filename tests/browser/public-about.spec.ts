@@ -280,12 +280,8 @@ function navigationLink(page: Page, label: string) {
 
 /** The footer's page links, by their text. */
 async function footerLinks(page: Page): Promise<string[]> {
-	// The footer's page links start with ติดต่อเรา; the menu's entries are a list of their own (#693).
-	const pageLinks = page
-		.getByRole("contentinfo")
-		.getByRole("list")
-		.filter({ hasText: "ติดต่อเรา" });
-	return (await pageLinks.getByRole("link").allTextContents()).map((text) => text.trim());
+	const links = page.getByRole("contentinfo").getByRole("link");
+	return (await links.allTextContents()).map((text) => text.trim());
 }
 
 test.use({ viewport: DESKTOP_VIEWPORT });
@@ -1452,15 +1448,15 @@ test("the footer links to the privacy and accessibility Basic Pages only while t
 	const [privacyLabel, accessibilityLabel] = FOOTER_PAGES.map(({ label }) => label);
 
 	await page.goto("/");
-	expect(await footerLinks(page), "drafts get no footer link").toEqual(["ติดต่อเรา"]);
+	expect(await footerLinks(page), "drafts get no footer link").toEqual([]);
 
 	await publish("pages", privacy);
 	await page.goto("/");
-	expect(await footerLinks(page)).toEqual(["ติดต่อเรา", privacyLabel]);
+	expect(await footerLinks(page)).toEqual([privacyLabel]);
 
 	await publish("pages", accessibility);
 	await page.goto("/");
-	expect(await footerLinks(page)).toEqual(["ติดต่อเรา", privacyLabel, accessibilityLabel]);
+	expect(await footerLinks(page)).toEqual([privacyLabel, accessibilityLabel]);
 	await expect(
 		page.getByRole("contentinfo").getByRole("link", { name: accessibilityLabel }),
 	).toHaveAttribute("href", "/pages/accessibility");
@@ -1470,7 +1466,7 @@ test("the footer links to the privacy and accessibility Basic Pages only while t
 
 	await unpublish("pages", privacy);
 	await page.goto("/");
-	expect(await footerLinks(page)).toEqual(["ติดต่อเรา", accessibilityLabel]);
+	expect(await footerLinks(page)).toEqual([accessibilityLabel]);
 });
 
 test.describe("accessibility and reflow", () => {

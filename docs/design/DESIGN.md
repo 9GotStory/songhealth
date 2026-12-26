@@ -409,7 +409,7 @@ Current Announcements use `procurement-text` and `procurement-border` on the pro
 Announcements list shows (§8.7; Feature 010 #314), and of the label in the details card
 on its page (§9.4; #316): the Homepage lists current Announcements only. Some fills are a token at an opacity, not a token of their own: the hero's decorations and
 chip (`accent-warm` at 28 %, 30 %, 38 % and 50 %, `surface-soft` at 16 %, `surface-base` at 18 %
-and 22 %), the footer's quiet text and rule, `surface-base` at 80 % and 18 % (§7.4), the label pill on a list's large card, its outline
+and 22 %), the footer's quiet text, `surface-base` at 80 % (§7.4), the label pill on a list's large card, its outline
 `surface-base` at 40 % and its fill `brand-dark` at 40 % (§7.3), the category pill on a Post
 page's header, its outline `surface-base` at 40 % (§9.1), and the breadcrumb's separators on the
 deep field, `surface-base` at 75 % (§7.5).
@@ -700,7 +700,7 @@ this document names:
 
 | Area | Components |
 | --- | --- |
-| Shell | `src/layouts/SiteLayout.astro`: the header with the identity (`SiteLogo`), the search link and the menu's button with its panel; the footer; `OfficeCall`, Office Contact's telephone number and opening hours in the panel's foot and in the footer (§7.4) |
+| Shell | `src/layouts/SiteLayout.astro`: the header with the identity (`SiteLogo`), the search link and the menu's button with its panel; the footer; `OfficeCall`, Office Contact's telephone number and opening hours in the panel's foot (§7.4) |
 | Headings | `SectionHeading`, `ListHeading` on its `DeepField` with `ListBody` after it (and a MOIT's header, §9.11), or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435); on the Feedback page with the handling pill in its `under-lead` slot (§9.12, Feature 018 #513), `ThaiTitle` |
 | Cards | `ContentCard` (the Homepage's Latest News; the News, Health News, Health Content and Activities lists, in `ListCardGrid` through `ContentCardGrid` and `ActivityCardGrid`, §7.3), `HomeServiceCard` (the Homepage's Frequently Used Services; `kind="list"`, the Service catalog, and with a destination in place of a Service, `/health`'s and `/about`'s cards with `DestinationIcon`, Feature 014 #420; and `kind="section"`, a Health Service's "บริการที่ให้", §7.3, §8.4, §9.8), `HomeQuickLink` (the Homepage's Quick Access, §8.11), `ItaYearCard` (a fiscal year's card on the ITA landing, §8.3), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the 40 px `surface-soft` tile that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10, and with `other` the same rows without the card under the Feedback page's "ติดต่อทางอื่น", §9.12); a person's picture in its ring, `PersonPicture`, which `LeaderCard`, `UnitPanel` and the Homepage's Leadership strip share (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
 | Homepage | `HomeHero`; `SearchPill`, the site's white search pill, the hero's, `/search`'s and the 404 page's, each with its own placeholder, the Homepage's alone with its submit state (§7.8, §8.1, §8.9; Feature 015 #433, #435) |
@@ -1082,10 +1082,11 @@ native menu it keeps:
 
 **Footer.** A `brand-dark` card with radius 32 in the page's column, on the page's own colour: the
 logo or placeholder mark (`accent-warm` here; a configured logo sits on a white tile), the site
-title and "จังหวัดแพร่ · กระทรวงสาธารณสุข" under it; at the right on every page but the Homepage, while
-Office Contact has either, "ติดต่อสำนักงาน" over the telephone number and the opening hours; the six
-entries in one line that wraps; then, under a rule, "ติดต่อเรา" and the published policy pages
-(`src/lib/basic-pages.ts`). It shows no official channel: `/contact` has them (§9.10).
+title and "จังหวัดแพร่ · กระทรวงสาธารณสุข" under it, and at the right, or under them where they do not
+fit, the links to the published policy pages, "นโยบายความเป็นส่วนตัว" and "การเข้าถึงเว็บไซต์"
+(`src/lib/basic-pages.ts`), and nothing else (Product Owner, 2026-12-27: #693 comment 8099520843).
+It holds no menu, no contact detail and no official channel: the menu's panel leads to `/contact`,
+which has them (§9.10).
 
 `tests/browser/public-shell.spec.ts` holds the shell's cases, and restores the settings it changes in
 `finally`.
@@ -4366,6 +4367,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   changes its value. §6 brings `md` and `wide` into use, with gutters of 16, 24 and 40 px in place of
   16 and 24. §7.4 is the new shell: the menu behind one button at every width, its panel over the page
   and hidden once focus leaves the header, six entries without "หน้าแรก", and the footer's card
-  without the official channels, which `/contact` keeps. §3.2, §7.1, §9.10, §10 and §11 follow.
+  with the identity and the policy pages' links alone; `/contact` keeps the official channels. §3.2, §7.1, §9.10, §10 and §11 follow.
   Authority: spec #692 "Foundations" and "The shell", its comments 8097192458 and 8097715583, and
-  #693 comment 8098093299 (how the panel closes, and the button under 360 px).
+  #693 comments 8098093299 (how the panel closes, and the button under 360 px) and 8099520843 (the
+  footer's two links).

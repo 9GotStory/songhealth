@@ -3,14 +3,14 @@
 // module, so node:test checks it directly.
 //
 // - MAIN_NAVIGATION is `03` §2 in order: six entries, each with the pages under it, and ITA last.
-//   The menu's panel shows both and the footer the entries alone (#693 comments 8097453330 and
-//   8097722788). Each page names the section it belongs to, and the shell marks that entry as
-//   current. The section is declared by the page, not derived from URL segments (`03` §14). About,
-//   Services, Health Information and ITA take their address, About and Health Information their
-//   title and ITA its label, from the constants their own modules export.
+//   The menu's panel shows both (#693 comments 8097453330 and 8097722788). Each page names the
+//   section it belongs to, and the shell marks that entry as current. The section is declared by
+//   the page, not derived from URL segments (`03` §14). About, Services, Health Information and ITA
+//   take their address, About and Health Information their title and ITA its label, from the
+//   constants their own modules export.
 // - หน้าแรก is no entry: the header's emblem and name lead to the Homepage.
 // - The `03` §2 utility items are the shell's own links: ค้นหา in the header, and ติดต่อเรา at the
-//   foot of the menu's panel and in the footer.
+//   foot of the menu's panel.
 // - The breadcrumb leads with หน้าแรก and the page's section, so no page writes them (`03` §14).
 //   EmDash 1.1.0 builds and renders none; its page context only carries a trail for SEO plugins
 //   (docs/agents/emdash-1.1.0.md "Head, settings, sitemap").

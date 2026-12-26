@@ -34,11 +34,12 @@
 > "ติดต่อเรา" is in the footer on every page, not in the header (§2; #240). The main navigation,
 > its order and every route remain.
 
-> **Feature 021 decision (Product Owner, 2026-12-26; #692 comments 8097192458 and 8097715583):**
+> **Feature 021 decision (Product Owner, 2026-12-26 and 2026-12-27; #692 comments
+> 8097192458 and 8097715583, #693 comment 8099520843):**
 > "หน้าแรก" leaves the main navigation, since the logo and the office's name lead to `/`; the other
 > six entries, their order and every route remain, "ITA" last (§2). The header shows no entry: one
 > button, "เมนู", opens a panel of the six with their pages at every width, and "ติดต่อเรา" is at the
-> panel's foot and in the footer (§2; #693).
+> panel's foot on every page and no longer in the footer (§2; #693).
 
 ---
 
@@ -69,12 +70,12 @@ Main Navigation
 
 Utility
 ├── ค้นหา       (header ทุกหน้า)
-└── ติดต่อเรา    (ท้ายแผงเมนู และ footer ทุกหน้า)
+└── ติดต่อเรา    (ท้ายแผงเมนู ทุกหน้า)
 ```
 
-Utility items ไม่มีแถบของตนเอง: "ค้นหา" เป็น link ใน header ไป `/search` ทุกความกว้าง และ "ติดต่อเรา" อยู่ท้ายแผงเมนูและใน footer ไป `/contact`.
+Utility items ไม่มีแถบของตนเอง: "ค้นหา" เป็น link ใน header ไป `/search` ทุกความกว้าง และ "ติดต่อเรา" อยู่ท้ายแผงเมนู ไป `/contact`.
 
-Main Navigation อยู่ในแผงที่ปุ่ม "เมนู" ใน header เปิด ทุกความกว้าง แต่ละหัวข้อเป็น link ไปหน้าหลักของหมวด มีหน้าของหมวดอยู่ใต้หัวข้อ และ footer แสดงหัวข้อทั้งหก.
+Main Navigation อยู่ในแผงที่ปุ่ม "เมนู" ใน header เปิด ทุกความกว้าง แต่ละหัวข้อเป็น link ไปหน้าหลักของหมวด มีหน้าของหมวดอยู่ใต้หัวข้อ.
 
 Logo และชื่อสำนักงานชี้ `/`. Footer/Quick Links reuse canonical destinations ไม่สร้าง sitemap อีกชุด.
 
