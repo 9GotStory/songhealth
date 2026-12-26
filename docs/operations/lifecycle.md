@@ -13,6 +13,7 @@ commands are in the runbooks it names. It comes from spec #506, as the Product O
 | [Hotfix](#a-hotfix) | when a fix cannot wait for `main` | Claude Code | as a Release | below |
 | [Incident](#an-incident) | when it happens | the Operator, with Claude Code | the Operator | below |
 | [Restore drill](#the-restore-drill) | every six months | the Operator, with Claude Code | the Operator, each time | `production-foundation.md` §7.10 |
+| The e-GP importer's switch-on | once, when the redesigned Announcements pages are live | Claude Code, the Administrator | the Operator, each command | [`egp-switch-on.md`](egp-switch-on.md) |
 
 On the Production host an agent reads what its task needs, and changes something only once the
 Operator has approved the exact command

@@ -1359,6 +1359,9 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   these routes: `SCOPE_RULES` has no redirects entry, and an unmatched route falls to the
   fail-closed default ("No rule matched — default to admin scope",
   `src/astro/middleware/auth.ts`).
+  `PUT /_emdash/api/redirects/{id}` changes any of `source`, `destination`, `type` and `enabled`
+  and leaves the rest (`src/api/schemas/redirects.ts` `updateRedirectBody`), which keeps an address
+  that already has a redirect from needing a second one (#687).
   `./tests/browser/cms.helpers.ts` `deleteAutoRedirects` removes the ones a suite's slug changes
   left.
 - EmDash's redirect middleware matches `url.pathname` exactly, with or without its last slash, and
@@ -1434,6 +1437,9 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   `POST …/{id}/restore` brings a trashed entry back as a draft: it clears the live revision and the
   schedule (`src/database/repositories/content.ts` `restore`). `./scripts/demo-dataset/plan.ts`
   therefore restores the dataset's trashed entries and publishes them again.
+  The restore keeps `published_at`. `GET …/content/{collection}/trash` lists the trashed entries
+  (`src/astro/routes/api/content/[collection]/trash.ts`), so a publish that hands an entry its
+  own `publishedAt` back puts it on the site as it was (run on the rehearsal machine, #687).
 - `GET /_emdash/api/media` takes `q`, a case-insensitive part of a filename
   (`src/api/schemas/media.ts` `mediaListQuery`, `src/database/repositories/media.ts`
   `applyListFilters`).
