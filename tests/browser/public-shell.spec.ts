@@ -167,6 +167,8 @@ function smallTargets(part: Locator): Promise<string[]> {
 		targets.flatMap((target) => {
 			const { width, height } = target.getBoundingClientRect();
 			if (width === 0 || (width >= 43.99 && height >= 43.99)) return [];
+			// A link of the closed menu has a box, and is not there to press.
+			if (!target.checkVisibility()) return [];
 			// The skip link stands out of the way until it has focus.
 			if (getComputedStyle(target).opacity === "0") return [];
 			return [`${target.textContent?.trim()} ${Math.round(width)} × ${Math.round(height)}`];
@@ -485,6 +487,7 @@ test("with a browser text size of 32 px the header is one bar at 320, 375, 768 a
 							(node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim(),
 						);
 						if (own.length === 0 || one.getBoundingClientRect().width <= 1) return [];
+						if (!one.checkVisibility()) return [];
 						const box = (one.closest("a, summary, p") ?? one).getBoundingClientRect();
 						return own.flatMap((node) => {
 							range.selectNodeContents(node);
@@ -1137,7 +1140,7 @@ test("the shell's words stay whole with the text spacing of WCAG 2.2 SC 1.4.12 a
 			if (state === "open") await openMenu(page);
 			const where = `the shell at ${width} px, the menu ${state}`;
 			await expectNoHorizontalScroll(page, where);
-			await expectNoTextCutOff(page, where);
+			await expectNoTextCutOff(page, where, ":is(header, footer)");
 		}
 	}
 });
@@ -1157,7 +1160,7 @@ test("under forced colours the search link, the menu's button and its ติด�
 					return (
 						Number.parseFloat(borderTopWidth) >= 1 &&
 						borderTopStyle === "solid" &&
-						!/, 0\)$/.test(borderTopColor) &&
+						!/^rgba.*, 0\)$/.test(borderTopColor) &&
 						borderTopColor !== ground
 					);
 				})
@@ -1323,7 +1326,7 @@ for (const [width, viewport] of Object.entries(VIEWPORTS)) {
 const OTHER_TITLES = [
 	'header a[href="/"] > span > span:first-child',
 	"footer p",
-	"main h1 + p",
+	"main h1.sr-only + p",
 	"main a.min-h-22 > span",
 	'main a:is([rel="prev"], [rel="next"]) .font-semibold',
 	'main p > a[href^="/documents/"]',
@@ -1348,20 +1351,15 @@ test("headings and titles are set in Mitr and every other text and every number 
 			selector: `[data-read="${kind}"]`,
 		});
 		const names = new Set<string>();
-		for (const nodeId of nodeIds) {
-			const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+		const reads = await Promise.all(
+			nodeIds.map((nodeId) => session.send("CSS.getPlatformFontsForNode", { nodeId })),
+		);
+		for (const { fonts } of reads)
 			for (const font of fonts) names.add(font.familyName.split(/[ -]/)[0]);
-		}
 		return { read: nodeIds.length > 0, faces: [...names].sort() };
 	};
 	const seen: Record<string, unknown> = {};
 	const expected: Record<string, unknown> = {};
-	await page.goto("/ita/2570");
-	const moit = (await page
-		.getByRole("main")
-		.locator('a[href^="/ita/moit-"]')
-		.first()
-		.getAttribute("href"))!;
 	for (const path of [
 		"/",
 		"/news",
@@ -1369,7 +1367,7 @@ test("headings and titles are set in Mitr and every other text and every number 
 		"/announcements",
 		"/documents",
 		"/ita",
-		moit,
+		"/ita/demo-moit-2-2570",
 		"/health/reports/demo-report-dengue-q4",
 		"/contact",
 		unknownPath(),
@@ -1383,7 +1381,7 @@ test("headings and titles are set in Mitr and every other text and every number 
 				for (const title of document.querySelectorAll(titles)) {
 					if (
 						title.localName !== "p" ||
-						title.matches("h1 + p") ||
+						title.matches("h1.sr-only + p") ||
 						title.textContent?.trim() === name
 					)
 						title.setAttribute("data-title", "");

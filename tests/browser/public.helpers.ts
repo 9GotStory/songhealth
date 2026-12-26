@@ -197,13 +197,13 @@ export async function expectNoHorizontalScroll(page: Page, label: string): Promi
  * meant to be so and pass. A link or button shaped as a pill also fails when its words come
  * within 4 px of its top or bottom edge, as Impeccable's `cramped-padding` reads it: #369's
  * outlined button wrapped at 320 px with its words on the pill's edge, and only the frontend gate
- * saw it (#369 retro).
+ * saw it (#369 retro). `part` is a selector of the one part of the page to read.
  */
-export async function expectNoTextCutOff(page: Page, label: string): Promise<void> {
-	const cut = await page.evaluate(() => {
+export async function expectNoTextCutOff(page: Page, label: string, part = "body"): Promise<void> {
+	const cut = await page.evaluate((part) => {
 		const scrolls = (element: Element) => /auto|scroll/.test(getComputedStyle(element).overflowX);
 		const found: string[] = [];
-		for (const element of document.body.querySelectorAll("*")) {
+		for (const element of document.querySelectorAll(`${part} *`)) {
 			const ownText = [...element.childNodes]
 				.filter((node) => node.nodeType === Node.TEXT_NODE)
 				.map((node) => node.textContent ?? "")
@@ -246,7 +246,7 @@ export async function expectNoTextCutOff(page: Page, label: string): Promise<voi
 			}
 		}
 		return found;
-	});
+	}, part);
 	expect(
 		cut,
 		`${label}: a text cut off at its own edge or past the window, or on its pill's edge`,

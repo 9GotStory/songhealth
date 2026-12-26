@@ -222,7 +222,8 @@
 	/*
 	 * Side gutter of the page container: 16 px on phones, 24 px from `md` and 40 px from `wide`
 	 * (spec #692 "Foundations"), in px, so a larger browser text size takes no room from the text.
-	 * The room the header takes at the top of the window: its 68 px bar, and none in a window under
+	 * The room the header takes at the top of the window: its 68 px bar, in rem, since the bar grows
+	 * with a larger browser text size at the narrow widths, and none in a window under
 	 * 480 px high, where it leaves with the page (src/layouts/SiteLayout.astro). How far the
 	 * Homepage's Frequently Used Services extend below the deep field from `sm`, which is also the
 	 * room the field leaves under it: 110 px (spec #239 "Frequently Used Services").
@@ -264,7 +265,8 @@
 	 * footer, and never covers what has focus (SC 2.4.11; Product Owner, 2026-12-26: #693 comment
 	 * 8098093299). It shows again when focus is back in the header.
 	 */
-	html:has(:is(#main, body > footer):focus-within) #site-menu > nav {
+	html:has(:is(#main, body > footer):focus-within)
+		:is(#site-menu > nav, #site-menu > summary::before) {
 		display: none;
 	}
 

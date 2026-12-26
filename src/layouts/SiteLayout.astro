@@ -15,7 +15,8 @@
 // so does a press outside it: while the menu is open, a box of the button's own (its `before`)
 // covers the window, under the bar's other links and the panel and over the page. Escape does not
 // close it: that takes a script. When focus moves on into the page the panel hides
-// (src/styles/global.css), so it never covers what has focus (WCAG 2.2 SC 2.4.11).
+// (src/styles/global.css), so it never covers what has focus (WCAG 2.2 SC 2.4.11), and so does the
+// box.
 //
 // The button is named เมนู at every width and shows the word from 360 px (22.5rem), where the bar
 // has the room beside the office's name; its icon is Lucide's menu while closed and x while open,
@@ -145,7 +146,7 @@ const navigation = MAIN_NAVIGATION.map((entry) => ({
 			>
 				ข้ามไปยังเนื้อหาหลัก
 			</a>
-			<div class="page-container flex min-h-17 items-center gap-2 py-1.5">
+			<div class="page-container flex min-h-[68px] items-center gap-[8px] py-[6px]">
 				<a
 					href="/"
 					class="mr-auto flex min-h-[44px] min-w-0 items-center gap-[clamp(8px,2.5vw,12px)]"
@@ -179,7 +180,7 @@ const navigation = MAIN_NAVIGATION.map((entry) => ({
 						aria-label="เมนูหลัก"
 						class="pointer-events-none absolute inset-x-0 top-full page-container pt-2"
 					>
-						<div class="pointer-events-auto max-h-[calc(100dvh-5.75rem)] overflow-y-auto overscroll-contain rounded-28 border border-transparent bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift">
+						<div class="pointer-events-auto max-h-[calc(100dvh-5.75rem)] scroll-p-2 overflow-y-auto overscroll-contain rounded-28 border border-transparent bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift">
 							<div class="grid gap-x-7 gap-y-1 md:grid-cols-3 wide:grid-cols-6">
 								{navigation.map((entry) => (
 									<section class="border-border-default py-2.5 max-md:not-first:border-t">
