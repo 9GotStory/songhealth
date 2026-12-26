@@ -392,6 +392,11 @@ Read "Every test", then the heading that fits the ticket's tests.
 - A stand-in for a tool the command writes to, such as psql given a script on its standard input,
   reads that input before it answers, as the real tool does. One that answers first ends the
   command's write with EPIPE on a loaded machine (#590 retro: R13 failed once so).
+- A stand-in answers one command line: its pattern holds every option and argument the command
+  gives, and it refuses any other call (`exit 99`). A query that no test runs against the real tool
+  is held, whole, to the text its probe ran (`tests/node/watch.test.ts`, the e-GP importer's runs).
+  #686 retro: the psql stand-in matched the call's two ends alone, and seven mutants of the query
+  and of psql's options passed.
 - A fixture for a tool the script runs with a field list, such as `journalctl --output-fields`,
   holds only the fields that list asks for, passed through the script's own list (`asPrinted` in
   `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
@@ -448,6 +453,14 @@ row a reading, and review tries each row. A question to the Product Owner about 
 rule for the whole table. In #631 the new check passed with "0 notices" while systemd did not
 report the application's unit; the first answer named two readings, and the next review found the
 same pass in two more.
+
+A time such a command reads is one in the form its writer gives it, and any other text is wrong
+content. `Date.parse` and `new Date` take a day out of other text: `notice 2026-12-25` reads as that
+day and `A-TEXT 5` as one in 2001 (Node 26.15.1). A time Songhealth's own code wrote equals its own
+`toISOString()` (`scripts/watch/plan.ts` `egpLastFinished`). Review runs
+`git grep -n -e 'Date\.parse(' -e 'new Date(' -- 'scripts/*.ts'` and tries text that only holds a day
+on each reading the change adds. In #686 such a text passed as the time of a finished run; the
+readings from before it are #730's.
 
 A tool that such a command, or `scripts/release.ts`, asks a question answers "no" only by the exit
 its documentation gives that meaning: `podman image exists` exits 1 for an image that is not there
