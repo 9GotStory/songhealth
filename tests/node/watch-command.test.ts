@@ -35,7 +35,14 @@ import {
 	tool,
 	wrap,
 } from "./host-commands.helpers.ts";
-import { OK_200, VISITOR_200, WATCH_AGENT_IN_PROBE, noticeAt, retimed } from "./watch.helpers.ts";
+import {
+	OK_200,
+	VISITOR_200,
+	WATCH_AGENT_IN_PROBE,
+	egpTimes,
+	noticeAt,
+	retimed,
+} from "./watch.helpers.ts";
 
 const WATCH = fileURLToPath(new URL("../../scripts/watch.ts", import.meta.url));
 const LOG = "log/access.log";
@@ -92,7 +99,7 @@ journalctl)
 podman)
 	case "$*" in "container inspect --format {{.State.Health.Status}} systemd-songhealth-"*)
 		echo healthy; exit 0;;
-	"exec systemd-songhealth-db sh -c exec psql "*"FROM options"*)
+	'exec systemd-songhealth-db sh -c exec psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1" sh SELECT '*"FROM options"*)
 		[ $# -eq 7 ] || exit 99
 		echo x >> "$STAND/egp-asked"
 		if [ ! -f "$STAND/egp" ]; then
@@ -275,17 +282,20 @@ class WatchBox extends Sandbox {
 
 	/**
 	 * What the database answers of the importer's rows from now on: whether the switch is off, null
-	 * for no row, and the times its run holds. `null`: podman cannot reach the container.
+	 * for no row, and the times its run holds, or that it holds one without a time (`unfinished`).
+	 * `null`: podman cannot reach the container.
 	 */
-	importer(rows: { off: boolean | null; finished?: string; before?: string } | null): void {
+	importer(
+		rows: { off: boolean | null; finished?: string; before?: string; unfinished?: true } | null,
+	): void {
 		rmSync(this.path("stand/egp"), { force: true });
 		if (rows === null) return;
-		const { off, finished = null, before = null } = rows;
-		const run =
-			finished === null && before === null
-				? "null"
-				: `{"finishedAt" : ${JSON.stringify(finished)}, "lastFinishedAt" : ${JSON.stringify(before)}}`;
-		this.write("stand/egp", `{"off" : ${off}, "run" : ${run}}\n`);
+		const { off, finished = null, before = null, unfinished = false } = rows;
+		const held = unfinished || finished !== null || before !== null;
+		this.write(
+			"stand/egp",
+			`{"off" : ${off}, "run" : ${held ? egpTimes(finished, before) : "null"}}\n`,
+		);
 	}
 
 	/** Has the host's alert command refuse each message, or take them again. */
@@ -656,6 +666,33 @@ describe(
 						`no run has finished since the watch first read the importer switched on, at ${got.state.egpSwitchedOnAt}`,
 					),
 				);
+			}));
+
+		it("counts one that was paused in its first run anew once the watch's state was removed", () =>
+			onHost(async (box) => {
+				box.importer({ off: false, unfinished: true });
+				await box.firstCheck();
+				const { state } = await box.check();
+				assert.ok(state.egpSwitchedOnAt !== undefined);
+				box.switchedOnEarlier(14);
+				const got = await box.check();
+				assert.match(got.alert ?? "", /no run has finished since the watch first read/);
+			}));
+
+		it("sends one message for each new way it fails, and one once it passes again", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				const last = daysAgo(14);
+				const overdue = `no run has finished in the last 14 days: the last one finished at ${last}`;
+				box.importer({ off: true, finished: last });
+				assert.ok((await box.check()).alert?.includes(overdue));
+				box.importer(null);
+				assert.ok((await box.check()).alert?.includes("cannot be read from the database"));
+				box.importer({ off: true, finished: last });
+				assert.ok((await box.check()).alert?.includes(overdue));
+				assert.equal((await box.check()).alert, undefined);
+				box.importer({ off: true, finished: daysAgo(0) });
+				assert.match((await box.check()).alert ?? "", /ok again/i);
 			}));
 
 		it("sends the message again at the next check when the alert command refused it", () =>

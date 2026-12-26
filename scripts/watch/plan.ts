@@ -1049,17 +1049,20 @@ const EGP_ROW = `plugin:${EGP_IMPORTER_PLUGIN.id}:`;
  * store (emdash 1.1.0 src/plugins/settings.ts createSettingsAccess, src/plugins/context.ts
  * createKVAccess, src/database/repositories/options.ts `set` and `compareAndSet`). The switch is
  * off only as `false`, as the importer reads it (src/lib/egp-run.ts isPausedBy). No other word of
- * the run leaves the database: a row that is no JSON object is told as such, where a cast would
- * have PostgreSQL quote it in its error.
+ * the run leaves the database: PostgreSQL quotes a value it cannot cast in its error, so a row that
+ * is no JSON object is told as such, and each escape in the run's strings is taken out first, since
+ * one that is no whole character, which a notice's title may hold, passes `IS JSON` and fails the
+ * cast (#686 comment 8083639000).
  */
 export const EGP_QUERY = `SELECT json_build_object(
 	'off', (SELECT value = 'false' FROM options WHERE name = '${EGP_ROW}settings:${PAUSE_SETTING}'),
-	'run', (SELECT CASE WHEN value IS JSON OBJECT
+	'run', (SELECT CASE WHEN run IS JSON OBJECT
 		THEN json_build_object(
-			'finishedAt', value::json -> 'finishedAt',
-			'lastFinishedAt', value::json -> 'lastFinishedAt')
+			'finishedAt', run::json -> 'finishedAt',
+			'lastFinishedAt', run::json -> 'lastFinishedAt')
 		ELSE to_json('not an object'::text) END
-		FROM options WHERE name = '${EGP_ROW}${RUN_KEY}'))`;
+		FROM (SELECT regexp_replace(value, '\\\\(u[[:xdigit:]]{4}|.)', '?', 'g') AS run
+			FROM options WHERE name = '${EGP_ROW}${RUN_KEY}') AS held))`;
 
 /** The database's answer to `EGP_QUERY`. `run` is judged by `egpRunsFinding`. */
 export interface EgpAnswer {
@@ -1082,8 +1085,9 @@ export function parseEgp(text: string): EgpAnswer | { error: string } {
 }
 
 /**
- * The first check that read the importer switched on, which the watch's state keeps from then on:
- * nothing in the application records that day (#685's note on #686).
+ * The first check that read the importer switched on, or paused with a run of its own, which only
+ * one that was switched on starts. The watch's state keeps it from then on: nothing in the
+ * application records that day (#685's note on #686).
  */
 export function egpSwitchedOnAt(
 	read: EgpAnswer | { error: string } | undefined,
@@ -1091,7 +1095,7 @@ export function egpSwitchedOnAt(
 	now: Date,
 ): string | undefined {
 	if (kept !== undefined || read === undefined || "error" in read) return kept;
-	return read.off === true ? now.toISOString() : undefined;
+	return read.off === true || read.run !== null ? now.toISOString() : undefined;
 }
 
 /** When the last finished run ended: the run held, or the one it keeps from before it. */
@@ -1101,8 +1105,9 @@ function egpLastFinished(run: unknown): Date | undefined | "wrong content" {
 	const { finishedAt, lastFinishedAt } = run as Record<string, unknown>;
 	const time = finishedAt ?? lastFinishedAt ?? undefined;
 	if (time === undefined) return undefined;
-	const at = typeof time === "string" ? new Date(time) : new Date(Number.NaN);
-	return Number.isNaN(at.getTime()) ? "wrong content" : at;
+	const at = new Date(typeof time === "string" ? time : Number.NaN);
+	// `new Date` reads a day in many a text: only the form the importer writes is a time here.
+	return !Number.isNaN(at.getTime()) && at.toISOString() === time ? at : "wrong content";
 }
 
 /**

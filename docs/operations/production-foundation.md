@@ -1982,7 +1982,8 @@ its alert channel's sending (contract item 4). The weekly report says so, and na
   far, where the next check reads the journal and the access log from, and when a check first read
   the e-GP importer switched on. Removing it starts the
   watch again from its next check, which announces again whatever is failing then; the 14 days of an
-  importer that was switched on and never finished a run start again too. One that is
+  importer that was switched on and never finished a run start again too, except for one paused before
+  it started any, which then reads as never switched on. One that is
   there and cannot be read starts it again from that check in the same way: the week's counts and
   any Feedback lines waiting to be sent again are lost, and where the state can be written a new
   file takes its place (Product Owner, #580 comment 7761686553, decision 2).
@@ -2011,12 +2012,12 @@ Production host's certificate does not need (a run of `scripts/watch.ts` by hand
 the times in UTC:
 
 - `no run has finished in the last 14 days: the last one finished at <time>`, or `no run has
-  finished since the watch first read the importer switched on, at <time>`. The site shows what it
-  had; notices e-GP put up since are missing. As an Editor or an Administrator, open the Admin page
+  finished since the watch first read the importer switched on, at <time>`. The site
+  goes on showing what it has; notices e-GP put up since may be missing. As an Editor or an Administrator, open the Admin page
   "ประกาศจาก e-GP" and read "สถานะ":
   - "หยุดไว้": the importer is paused, and no run finishes until an Administrator turns the switch
     off (§7.14 "Turning it off"). When the pause is meant to last, nothing is to be done: no other
-    message comes.
+    message comes while the check fails for the same reason.
   - "กำลังดึง", "รอเวลา 17:05 น." or "สะดุด จะดึงต่อเอง …": a run is on and goes on by itself. Read
     "ความคืบหน้า" and "ข้อผิดพลาดล่าสุด" there, and look again the next day: progress that stands
     still over a night is a fault to report, with that error.
@@ -2029,11 +2030,14 @@ the times in UTC:
   by hand.
 - `the importer's rows cannot be read from the database`: the watch's journal names how podman or
   psql ended, on a line that begins `watch: the e-GP importer's rows:`, with the tool's own words
-  before it. A restore, or an update in progress, can cause one such message and its "ok again".
-  While it stands, the 14 days are not watched: the Admin page is where the last run is read.
+  before it, or says `the database's answer is not whole` when psql ended well without one. A
+  restore, or an update in progress, can cause one such message and its "ok again". When it comes
+  while the 14 days stand announced, their message comes once more after it, in place of the "ok
+  again". While it stands, the 14 days are not watched: the Admin page is where the last run is
+  read.
 - `the importer's record of its last run is not one the importer writes`: a fault of the
-  application or of a change by hand in the database. Report it; the Admin page is where the last
-  run is read.
+  application or of a change by hand in the database. Report it. The Admin page may
+  fail to open on the same record, and no run may start until it is put right.
 
 ### 7.12 Updating to a Release, and rolling it back (Feature 016)
 
