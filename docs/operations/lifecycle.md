@@ -13,6 +13,7 @@ commands are in the runbooks it names. It comes from spec #506, as the Product O
 | [Hotfix](#a-hotfix) | when a fix cannot wait for `main` | Claude Code | as a Release | below |
 | [Incident](#an-incident) | when it happens | the Operator, with Claude Code | the Operator | below |
 | [Restore drill](#the-restore-drill) | every six months | the Operator, with Claude Code | the Operator, each time | `production-foundation.md` §7.10 |
+| The e-GP importer's switch-on | once, when the redesigned Announcements pages are live | Claude Code, the Administrator | the Operator, each command | [`egp-switch-on.md`](egp-switch-on.md) |
 
 On the Production host an agent reads what its task needs, and changes something only once the
 Operator has approved the exact command
@@ -177,4 +178,6 @@ secret ever goes to Staging. The next run on Staging also tries the steps of
 [`runtime-secret-recovery.md`](runtime-secret-recovery.md) §9.1 that are still "untried as written"
 and that Staging can try (Product Owner, #660 comment 8036622577), and the one of
 `production-foundation.md` §7.12, the restore that fails under the earlier PostgreSQL, as one
-sequence (#674 comment 8048987120).
+sequence (#674 comment 8048987120), and, if the e-GP importer's switch-on has not come first, the
+making and the revoking of a token as [`egp-switch-on.md`](egp-switch-on.md) "Before" and step 10
+have them.

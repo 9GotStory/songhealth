@@ -6,7 +6,7 @@
 import type { Answer } from "../../src/lib/egp-source.ts";
 
 /** `text` in Windows-874, which has Thai at 0xA1 to 0xFB and a no-break space at 0xA0. */
-function windows874(text: string): ArrayBuffer {
+export function windows874(text: string): ArrayBuffer {
 	const bytes = Array.from(text, (character) => {
 		const code = character.codePointAt(0)!;
 		if (code < 0x80 || code === 0xa0) return code;
