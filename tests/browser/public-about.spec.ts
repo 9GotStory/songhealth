@@ -102,6 +102,7 @@ import {
 	testListOnField,
 	thaiDate,
 	tokenColor,
+	menuEntry,
 } from "./public.helpers";
 
 /**
@@ -274,12 +275,12 @@ async function expectBasicPage(
 
 /** The main-navigation link to `label`. */
 function navigationLink(page: Page, label: string) {
-	return page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: label });
+	return menuEntry(page, label);
 }
 
 /** The footer's page links, by their text. */
 async function footerLinks(page: Page): Promise<string[]> {
-	// The footer's page links end in ติดต่อเรา; its official channels are a list of their own (#62).
+	// The footer's page links start with ติดต่อเรา; the menu's entries are a list of their own (#693).
 	const pageLinks = page
 		.getByRole("contentinfo")
 		.getByRole("list")
@@ -540,7 +541,7 @@ test("/pages/{slug} renders a published Basic Page with its summary, body and re
 	);
 	await expectBreadcrumb(page, [HOME_CRUMB], basic.title);
 	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).locator("[aria-current]"),
+		page.locator("#site-menu [aria-current]"),
 		"a Basic Page belongs to no main-navigation section",
 	).toHaveCount(0);
 	const documents = page.getByRole("region", { name: "เอกสารที่เกี่ยวข้อง" });
@@ -1455,11 +1456,11 @@ test("the footer links to the privacy and accessibility Basic Pages only while t
 
 	await publish("pages", privacy);
 	await page.goto("/");
-	expect(await footerLinks(page)).toEqual([privacyLabel, "ติดต่อเรา"]);
+	expect(await footerLinks(page)).toEqual(["ติดต่อเรา", privacyLabel]);
 
 	await publish("pages", accessibility);
 	await page.goto("/");
-	expect(await footerLinks(page)).toEqual([privacyLabel, accessibilityLabel, "ติดต่อเรา"]);
+	expect(await footerLinks(page)).toEqual(["ติดต่อเรา", privacyLabel, accessibilityLabel]);
 	await expect(
 		page.getByRole("contentinfo").getByRole("link", { name: accessibilityLabel }),
 	).toHaveAttribute("href", "/pages/accessibility");
@@ -1469,7 +1470,7 @@ test("the footer links to the privacy and accessibility Basic Pages only while t
 
 	await unpublish("pages", privacy);
 	await page.goto("/");
-	expect(await footerLinks(page)).toEqual([accessibilityLabel, "ติดต่อเรา"]);
+	expect(await footerLinks(page)).toEqual(["ติดต่อเรา", accessibilityLabel]);
 });
 
 test.describe("accessibility and reflow", () => {

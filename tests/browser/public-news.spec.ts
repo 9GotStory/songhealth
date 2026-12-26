@@ -95,6 +95,7 @@ import {
 	thaiDate,
 	tokenColor,
 	whileNonePublished,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of News a list page shows. */
@@ -226,9 +227,7 @@ test("/news lists only published News, newest first, each with its date and its 
 	const response = await page.goto("/news");
 	expect(response?.status(), "GET /news").toBe(200);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("ข่าวประชาสัมพันธ์");
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ข่าวสาร" }),
-	).toHaveAttribute("aria-current", "page");
+	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "page");
 	await expectBreadcrumb(page, [HOME_CRUMB], "ข่าวสาร");
 
 	const titles = await listedTitles(page);
@@ -309,9 +308,7 @@ test("/news opens on the deep field with its breadcrumb, the label ข่าว�
 
 	await page.goto("/news");
 	expect(await page.title(), "the head's title").toBe(`ข่าวสาร${separator}${siteTitle}`);
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ข่าวสาร" }),
-	).toHaveAttribute("aria-current", "page");
+	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "page");
 	await expectBreadcrumb(page, [HOME_CRUMB], "ข่าวสาร");
 	await expect(main.getByText(NEWS_LEAD, { exact: true })).toBeVisible();
 
@@ -703,9 +700,7 @@ test("a News page shows its title, Thai date, category, topics, image with its a
 	expect(sizing.fits, "the image fits the page").toBe(true);
 
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.news], news.title);
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ข่าวสาร" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "true");
 });
 
 test("a News item whose featured image was deleted from the media library shows no broken image on the lists or its page", async ({

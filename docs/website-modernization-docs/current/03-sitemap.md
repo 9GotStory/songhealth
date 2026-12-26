@@ -1,9 +1,9 @@
 # Sitemap — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 03-sitemap
-> **Status:** CLEAN REBASELINE v2.7 — CURRENT native-first V1
-> **Version:** 2.7
-> **Last Updated:** 13 พฤศจิกายน 2569 (2026-11-13): Feature 008, the utility links' places
+> **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
+> **Version:** 2.8
+> **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, the main navigation without "หน้าแรก" and the places of "ติดต่อเรา"
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -34,6 +34,12 @@
 > "ติดต่อเรา" is in the footer on every page, not in the header (§2; #240). The main navigation,
 > its order and every route remain.
 
+> **Feature 021 decision (Product Owner, 2026-12-26; #692 comments 8097192458 and 8097715583):**
+> "หน้าแรก" leaves the main navigation, since the logo and the office's name lead to `/`; the other
+> six entries, their order and every route remain, "ITA" last (§2). The header shows no entry: one
+> button, "เมนู", opens a panel of the six with their pages at every width, and "ติดต่อเรา" is at the
+> panel's foot and in the footer (§2; #693).
+
 ---
 
 # 1. Principles
@@ -54,7 +60,6 @@
 
 ```text
 Main Navigation
-├── หน้าแรก
 ├── เกี่ยวกับเรา
 ├── ข่าวสาร
 ├── บริการประชาชน
@@ -64,12 +69,14 @@ Main Navigation
 
 Utility
 ├── ค้นหา       (header ทุกหน้า)
-└── ติดต่อเรา    (footer ทุกหน้า)
+└── ติดต่อเรา    (ท้ายแผงเมนู และ footer ทุกหน้า)
 ```
 
-Utility items ไม่มีแถบของตนเอง: "ค้นหา" เป็น link ใน header ไป `/search` ทุกความกว้าง และ "ติดต่อเรา" อยู่ใน footer ไป `/contact`; header ไม่มี link ไป `/contact`.
+Utility items ไม่มีแถบของตนเอง: "ค้นหา" เป็น link ใน header ไป `/search` ทุกความกว้าง และ "ติดต่อเรา" อยู่ท้ายแผงเมนูและใน footer ไป `/contact`.
 
-Logo และหน้าแรกชี้ `/`. Footer/Quick Links reuse canonical destinations ไม่สร้าง sitemap อีกชุด.
+Main Navigation อยู่ในแผงที่ปุ่ม "เมนู" ใน header เปิด ทุกความกว้าง แต่ละหัวข้อเป็น link ไปหน้าหลักของหมวด มีหน้าของหมวดอยู่ใต้หัวข้อ และ footer แสดงหัวข้อทั้งหก.
+
+Logo และชื่อสำนักงานชี้ `/`. Footer/Quick Links reuse canonical destinations ไม่สร้าง sitemap อีกชุด.
 
 ---
 

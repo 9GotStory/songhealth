@@ -144,6 +144,7 @@ import {
 	unavailableNoticeIn,
 	whileNonePublished,
 	linkCoversRow,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of Health Content items a list page shows. */
@@ -235,8 +236,7 @@ const healthCards = (page: Page) =>
 		.filter({ has: page.getByRole("link", { name: HEALTH_CARDS[0].title, exact: true }) });
 
 /** The main navigation's ข้อมูลสุขภาพ item. */
-const healthNavItem = (page: Page) =>
-	page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ข้อมูลสุขภาพ" });
+const healthNavItem = (page: Page) => menuEntry(page, "ข้อมูลสุขภาพ");
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 

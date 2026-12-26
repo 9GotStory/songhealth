@@ -1,12 +1,14 @@
 // The breadcrumb the shell derives for an inner page (#86; spec #51 user story 5, `03` §14), and
-// the main navigation's ITA item (#124; spec #121 "Public routes").
+// the main navigation's entries and their pages (`03` §2; Feature 021 #693, comments 8097453330 and
+// 8097722788).
 //
 // - It leads with หน้าแรก and the main-navigation section the page declares, then the page's own
 //   crumbs, and ends with the current page as text without a link.
 // - A section's landing page has no crumbs of its own, so its breadcrumb ends at the section.
 // - A page that belongs to no section follows หน้าแรก directly.
-// - ITA is the last main-navigation item. The shell marks it as the page on the ITA landing and as
-//   the current section on a year's page and a MOIT's.
+// - The main navigation has six entries and หน้าแรก is none of them. ITA is the last. The shell
+//   marks it as the page on the ITA landing and as the current section on a year's page and a
+//   MOIT's.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -65,6 +67,57 @@ describe("breadcrumbTrail", () => {
 });
 
 describe("the main navigation", () => {
+	it("has six entries, each over its own pages, and หน้าแรก is none of them", () => {
+		assert.deepEqual(
+			MAIN_NAVIGATION.map(({ label, href, pages }) => [
+				label,
+				href,
+				pages.map((page) => [page.label, page.href]),
+			]),
+			[
+				[
+					"เกี่ยวกับเรา",
+					"/about",
+					[
+						["โครงสร้างองค์กร", "/about/organization"],
+						["ผู้บริหาร", "/about/leadership"],
+						["บุคลากร", "/about/personnel"],
+						["นโยบาย แผน และผลการดำเนินงาน", "/about"],
+					],
+				],
+				[
+					"ข่าวสาร",
+					"/news",
+					[
+						["ข่าวประชาสัมพันธ์", "/news"],
+						["กิจกรรม", "/activities"],
+						["ประกาศ", "/announcements"],
+					],
+				],
+				[
+					"บริการประชาชน",
+					"/services",
+					[
+						["บริการทั้งหมด", "/services"],
+						["สถานบริการสุขภาพ", "/health-services"],
+						["ร้องเรียน ชมเชย เสนอแนะ", "/contact/feedback"],
+					],
+				],
+				[
+					"ข้อมูลสุขภาพ",
+					"/health",
+					[
+						["ความรู้สุขภาพ", "/health/content"],
+						["รายงานสุขภาพ", "/health/reports"],
+						["ข่าวสุขภาพ", "/news/health"],
+					],
+				],
+				["เอกสารเผยแพร่", "/documents", [["เอกสารทั้งหมด", "/documents"]]],
+				["ITA", "/ita", [["การประเมินคุณธรรมและความโปร่งใส", "/ita"]]],
+			],
+		);
+	});
+
 	it("ends with ITA, the page on the ITA landing and the current section on a year's page and a MOIT's", () => {
 		const ita = MAIN_NAVIGATION[MAIN_NAVIGATION.length - 1];
 		assert.deepEqual({ label: ita.label, href: ita.href }, { label: "ITA", href: "/ita" });

@@ -49,6 +49,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - Colours, type, radii, shadows and the page container come from the tokens in
   `src/styles/global.css`. A colour or type style that the tokens lack becomes a named token
   there, with its source, and `docs/design/DESIGN.md` §3.1 records it.
+- Headings and titles are set in Mitr, every other text and every number in Anuphan, both served by
+  the site itself (`src/lib/typefaces.ts`; spec #692 "Foundations"; Feature 021 #693). An `h1` to
+  `h6` takes Mitr by itself, and a title that is no heading takes `font-heading`.
 - The design's source is the code with `docs/design/DESIGN.md` (ADR 0007, Feature 006): a
   design change updates both in the same pull request. A page that departs from `DESIGN.md`, or a
   difference between it and a decision, is a pending confirmation (Product Owner, 2026-10-31: #64
@@ -150,8 +153,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   and year `brand-dark`; a closed Announcement's white with a `border-default` edge and
   `text-secondary` lines; §3.2; spec #417 decisions 12 and 13; spec #432 decision 10), which
   holds no `accent-warm`.
-- Pages work without client JavaScript. Something that opens without JavaScript, like the
-  mobile menu, opens in the flow of the page. The site has three scripts, each an addition to what
+- Pages work without client JavaScript. Something that opens without JavaScript opens in the flow of
+  the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
+  into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what
   works without it, the first two inline. The Homepage's is its submit state, which a form does not
   need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.9): the same search pill on
   `/search` and the 404 page has no submit state, and those pages no script (spec #432 "The search

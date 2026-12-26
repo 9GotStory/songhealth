@@ -1,6 +1,6 @@
 # Songhealth — Design System & Public UI Contract
 
-> **Status:** v1.13, current. Feature 006's design was accepted on #144; Feature 007's
+> **Status:** v2.0, current. Feature 006's design was accepted on #144; Feature 007's
 > bounded refinements follow spec #190, implemented by #191–#198, and were accepted on #190
 > (Product Owner, 2026-11-10: #190 comment 6759434955). Feature 008's redesign follows spec #239,
 > implemented by #240–#250, and was accepted on #239 (Product Owner, 2026-11-13: #239 comment
@@ -24,7 +24,9 @@
 > follows spec #512, built by #513 to #516. Feature 019's lightbox follows spec #551, built by
 > #552. Feature 020, procurement notices from e-GP (spec #680), changes no page in its first
 > tickets; v1.13 is its version, and §13 names the blueprint without one (#681 and its retro).
-> **Updated:** 2026-12-25 (Feature 020 #681); first drafted 2026-10-30
+> Feature 021's illustration-led redesign of every public page follows spec #692, built from #693:
+> v2.0 is its version, rewritten section by section with its tickets.
+> **Updated:** 2026-12-27 (Feature 021 #693); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -189,6 +191,18 @@
 > date. #681 brings §13's citation of `10` to its new version; each ticket's decisions go in §13's
 > change history.
 
+> **Feature 021 decision (Product Owner, 2026-12-24 to 2026-12-26; spec #692, #692 comments
+> 8062454817, 8062590272, 8063394880, 8097192458 and 8097715583):** every public page is redesigned
+> in the illustration-led look the Product Owner signed off from a prototype, page by page, in
+> place of the bold modern look of Features 008 to 015: Mitr for headings and titles and Anuphan
+> for every other text and every number; a tinted hero with a white card and drawings in place of
+> the deep green field; white cards with two soft shadows; and drawings on tinted cards. The
+> colours keep their values and three tints join them. The shell comes first, on every page at
+> once: a white bar with one button "เมนู" and no menu entry, a panel of six entries with their
+> pages, and a dark card as the footer (§7.4). A page keeps the look this document gives it until
+> its own ticket. Every address, the model and the Admin stay. Each ticket records its part here,
+> with its own decisions in §13's change history.
+
 ## 1. Scope, authority and status
 
 This document records the public presentation of Songhealth: its tokens, its components, the
@@ -214,14 +228,22 @@ custom CMS or page builder.
 
 ## 2. Design direction
 
-**Bold modern, on the site's own colours:** citizen-first, useful, credible and accessible, in a
+**Illustration-led, page by page** (Feature 021, spec #692): the look the Product Owner signed off
+from a prototype, on the branch `prototype/illustration-redesign`. Friendly drawings on tinted
+grounds, white cards with soft shadows, rounded Thai headings in Mitr over text in Anuphan (§4),
+and quiet surfaces between them: sections on white and on the page's tint, `brand-dark` for text
+and the footer. The shell and the typefaces have it on every page since #693 (§7.4); a page's
+content has it from its own ticket, and until then keeps the direction below.
+
+**Bold modern, on the site's own colours,** the direction of Features 008 to 015, which each page's
+content keeps until its ticket of Feature 021: citizen-first, useful, credible and accessible, in a
 layered look that reads as a current official site and stays recognizably connected to the local
 health-service network.
 
 - **A redesign, page by page, the Homepage first** (spec #239). The Product Owner found the site
   too plain, "ตอนนี้ฉันอยากปรับปรุง design frontend ทั้งหมด เนื่องจากมันดูเรียบง่ายเกินไป" (2026-11-10),
-  and asked for a new design: "รอบนี้ออกแบบใหม่เลย". The Homepage and the shell every page shares
-  have it (§7.4, §8). Feature 009 brings it to the News, Health News and Health Content lists and
+  and asked for a new design: "รอบนี้ออกแบบใหม่เลย". The Homepage has it (§8), and the shell had it
+  until Feature 021's (§7.4). Feature 009 brings it to the News, Health News and Health Content lists and
   the Post page of a News, Activity or Health Content item (spec #280): a list has its heading on
   the deep field (§7.8), and over the field's edge, after the filter form on Health News and
   Health Content (§7.7), the Homepage's News cards, the newest large on a first page that no
@@ -292,8 +314,8 @@ health-service network.
   to aim for, <https://spss.up.ac.th/default> and <https://www.up.ac.th/>. The prototype is a
   throwaway on the branch `prototype/home-redesign` (`docs/prototypes/home-redesign.md` there): it
   shows the look, and each rule is in this document and the code.
-- **The identity stays:** the tokens' colours and radii and Noto Sans Thai ("สีควรใช้สีเดิมของระบบ
-  design token ของเราดีอยู่แล้ว", "ใช้ Noto Sans Thai และมุมโค้งตาม token เดิม"). A colour or a type
+- **The identity stays:** the tokens' colours and radii ("สีควรใช้สีเดิมของระบบ design token
+  ของเราดีอยู่แล้ว"); Feature 021 changes the typeface alone of what stayed (§4). A colour or a type
   size the look needs beyond them is a named token or utility with its source (§3 rule 6, §3.1).
 - **Brand-colour fields and layered cards.** Green is a surface as well as an accent: the deep
   green field under the hero and the Services and under a list's heading or a post's header, the
@@ -322,9 +344,10 @@ health-service network.
 2. The tokens are `@theme` variables in `src/styles/global.css`, which clears Tailwind's default
    colours, type scale, radii and shadows, so a template can use only these tokens (§3.1).
 3. Templates style with utility classes in Astro components. The global stylesheet holds only the
-   tokens, the base styles (the page gutter and the focus ring), the utilities (`page-container`;
-   `focus-ring-on-dark`, `focus-ring-on-light` and `focus-ring-banded`; the header's `header-title` and
-   `header-nav-item`; the Homepage's `deep-field`, `deep-band`, `deep-visual`, `plain-visual`, `hero-headline`,
+   tokens, the base styles (the page gutter, the focus ring, the headings' typeface, and the rule that
+   hides the open menu's panel while focus is in the page or the footer, §7.4), the utilities (`page-container`;
+   `focus-ring-on-dark`, `focus-ring-on-light` and `focus-ring-banded`; the header's `header-title`;
+   the Homepage's `deep-field`, `deep-band`, `deep-visual`, `plain-visual`, `hero-headline`,
    `hero-headline-alone` and `section-title`; the Homepage's motion, §8.12: `hero-enter`,
    `featured-card-enter`, `featured-sheet-enter`, `scroll-reveal` and `picture-shimmer`, with the keyframes they run) and the `.rich-text` typography of Portable Text
    bodies, which EmDash renders as plain HTML that takes no utility classes. A list's heading
@@ -335,7 +358,7 @@ health-service network.
    `picture-shimmer` (§7.3).
 4. No other plain CSS selectors for component styling, no CSS Modules, Astro `<style>` blocks or
    CSS-in-JS, and no Tailwind v3 setup or `tailwind.config.js`. An inline `style` carries only a
-   value computed from content: the shell's `--menu-height` from its number of menu items (§7.4).
+   value computed from content.
    **One named exception** (spec #551 decision 19): the lightbox (§9.13), whose elements PhotoSwipe
    5.4.4 makes itself, where no utility class can reach them. `src/styles/lightbox.css` imports the
    library's stylesheet and overrides it with the tokens, and loads only when a picture is first
@@ -356,7 +379,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | --- | --- | --- |
 | `brand-primary` | `#0b6b57` | links, primary buttons, the focus ring on light surfaces; the icon, a MOIT's number or an Announcement's day on a row's light tile (§7.3, §8.7) |
 | `brand-dark` | `#123c33` | headings, the deep green field, dark bands; the file's type, "MOIT", a report's fiscal year or an Announcement's month and year on a row's light tile (§7.3, §8.7) |
-| `accent-warm` | `#f3c95f` | a status that needs attention, the skip link, the focus ring and eyebrows on dark surfaces; on the Homepage, the words the hero's headline marks, the search's submit button, the sheet behind the Featured card, a section heading's icon tile, a Service card's tile under the pointer, the ring of the first person in the Leadership strip and, on `/about/leadership`, of the featured first leader (§7.3), the large News card's date pill and the tile of its visual, and on an Announcement row (the Current Announcements and the Announcements list) the recruitment badge, a status that is not open yet and the arrow's circle under the pointer; on the field under a list's heading, the heading's icon tile and its link under the pointer (§7.8); on `/services`, `/health` and `/about`, as on the Homepage, a Service card's tile under the pointer (§8.4; Feature 011 #340, Feature 014 #420); on a list's large card, as on the Homepage's, its date pill and the tile of its visual (§7.3); on a Post page's and an Announcement's header, the pill of "เผยแพร่" and the date (§9.1, §9.4), on a Document's header the pill of a superseded or expired status (§9.5), and on a Health Report's header the pill of "วันที่รายงาน" and the report date (§9.6); on a fiscal year's card on the ITA landing, the `calendar-check` on its gradient tile (§8.3); the rows' light tile, an Announcement's date tile among them, holds none (Feature 014 #418, #419); on a MOIT's header, "MOIT n" opening its H1 on the deep field (§9.11) |
+| `accent-warm` | `#f3c95f` | the line under the menu's current entry (§7.4) and, in Feature 021, the `sun` ground of a card with a drawing; a status that needs attention, the skip link, the focus ring and eyebrows on dark surfaces; on the Homepage, the words the hero's headline marks, the search's submit button, the sheet behind the Featured card, a section heading's icon tile, a Service card's tile under the pointer, the ring of the first person in the Leadership strip and, on `/about/leadership`, of the featured first leader (§7.3), the large News card's date pill and the tile of its visual, and on an Announcement row (the Current Announcements and the Announcements list) the recruitment badge, a status that is not open yet and the arrow's circle under the pointer; on the field under a list's heading, the heading's icon tile and its link under the pointer (§7.8); on `/services`, `/health` and `/about`, as on the Homepage, a Service card's tile under the pointer (§8.4; Feature 011 #340, Feature 014 #420); on a list's large card, as on the Homepage's, its date pill and the tile of its visual (§7.3); on a Post page's and an Announcement's header, the pill of "เผยแพร่" and the date (§9.1, §9.4), on a Document's header the pill of a superseded or expired status (§9.5), and on a Health Report's header the pill of "วันที่รายงาน" and the report date (§9.6); on a fiscal year's card on the ITA landing, the `calendar-check` on its gradient tile (§8.3); the rows' light tile, an Announcement's date tile among them, holds none (Feature 014 #418, #419); on a MOIT's header, "MOIT n" opening its H1 on the deep field (§9.11) |
 | `text-primary` | `#16211d` | body text |
 | `text-secondary` | `#65736d` | leads, meta lines; the day and the month and year on a closed Announcement's date tile (§8.7; Feature 014 #419) |
 | `bg-page` | `#f6f9f7` | the page |
@@ -368,12 +391,13 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the hero's chip, and the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
 | `text-secondary-on-soft` | `#5d6a64` | secondary text on `surface-soft` (contrast fix, #51) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
-| `procurement-text`, `procurement-border` | `#1d4f91`, `#c9dbf3` | the procurement Announcement badge's text and border, on `topic-blue` (Feature 008, #239) |
+| `procurement-text`, `procurement-border` | `#1d4f91`, `#c9dbf3` | the procurement Announcement badge's text and border, on `topic-blue` (Feature 008, #239); in Feature 021 `procurement-border` is also the `blue` ground of a card with a drawing |
 | `status-closed` | `#e7ecea` | a closed Announcement's status label on the Announcements list and on its page (Feature 008, #239; Feature 010, #314, #316) |
 | `status-error` | `#b42318` | a refused field's message and the required mark `*`; the failed send's alert: its 1.5 px edge, its `circle-alert` and "ส่งเรื่องไม่สำเร็จ" (§9.12; spec #512, P2; Feature 018 #513) |
 | `status-error-soft` | `#fef3f2` | the failed send's alert's fill (§9.12; spec #512, P2; Feature 018 #513) |
 | `deep-highlight` | `#0f8a70` | the highlight in the deep green field's gradient and in the deep visual's (Feature 008, #239) |
-| `plain-visual-to` | `#d6ece2` | the plain visual's second stop, after `surface-soft` (Feature 008, #239) |
+| `plain-visual-to` | `#d6ece2` | the plain visual's second stop, after `surface-soft` (Feature 008, #239); in Feature 021 the `mint` ground of a card with a drawing |
+| `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. No template uses them before the hero's and the cards' tickets |
 
 The Homepage's hero uses `deep-highlight`, in the `deep-field` utility's gradient, and
 `plain-visual-to`, in the `plain-visual` utility that stands in for a missing picture (§8.1).
@@ -385,14 +409,30 @@ Current Announcements use `procurement-text` and `procurement-border` on the pro
 Announcements list shows (§8.7; Feature 010 #314), and of the label in the details card
 on its page (§9.4; #316): the Homepage lists current Announcements only. Some fills are a token at an opacity, not a token of their own: the hero's decorations and
 chip (`accent-warm` at 28 %, 30 %, 38 % and 50 %, `surface-soft` at 16 %, `surface-base` at 18 %
-and 22 %), the header's
-surface, `surface-base` at 90 %, the footer's quiet text, pills and rule, `surface-base` at
-70 %, 85 %, 20 %, 15 % and 10 %, the label pill on a list's large card, its outline
+and 22 %), the footer's quiet text and rule, `surface-base` at 80 % and 18 % (§7.4), the label pill on a list's large card, its outline
 `surface-base` at 40 % and its fill `brand-dark` at 40 % (§7.3), the category pill on a Post
 page's header, its outline `surface-base` at 40 % (§9.1), and the breadcrumb's separators on the
 deep field, `surface-base` at 75 % (§7.5).
 
-Type, Noto Sans Thai, as size / line height / weight in px:
+Two scales stand side by side. Feature 021's (spec #692 "Foundations"; #693), as size / line
+height / weight, the size in px between its two ends, which are rem so that it follows the
+visitor's text size:
+
+| Token | Style | Use |
+| --- | --- | --- |
+| `headline` | 32 to 68 / 1.25 / 500 | the Homepage's headline |
+| `page-title` | 30 to 52 / 1.25 / 500 | an inner page's H1 |
+| `page-title-44`, `-40`, `-36` | 26 to 44 / 1.3, 26 to 40 / 1.35, 24 to 36 / 1.4, at 500 | the H1's smaller steps for a long title |
+| `section-heading` | 26 to 38 / 1.25 / 500 | a section's H2 |
+| `card-title-large`, `card-title` | 22, 20 / 1.4 / 500 | a card's title; the shell's telephone number is `card-title` at 600 (§7.4) |
+| `copy` | 16 / 1.7 / 400 | text |
+| `15`, `14`, `13`, `12` | their px / 1.7 / 400 | small text |
+| `telephone-large` | 40 to 60 / 1 / 600 | the Homepage's Contact section's number |
+| `status-number` | 72 to 136 / 1 / 600 | a status page's number |
+
+The scale of the pages that wait for their ticket, as size / line height / weight in px. The
+shell takes `body`, `body-large` and `small` from it. The typefaces' heaviest weight is 600, so a
+weight of 700 shows the 600 face:
 
 | Token | Style | Token | Style |
 | --- | --- | --- | --- |
@@ -402,9 +442,8 @@ Type, Noto Sans Thai, as size / line height / weight in px:
 | `h3` | 24 / 34 / 600 | `small` | 13 / 20 / 400 |
 | `telephone` | 40 / 52 / 700, the office's telephone number on the Homepage's contact card from 640 px (spec #239 "Tokens"; §8.11) | | |
 
-Two header styles scale with the window from 1,024 px and are utilities, not steps of the scale
-(§7.4): `header-title`, 16 to 18 px on a 24 px line, and `header-nav-item`, 15 to 16 px on a 26 px
-line. Below 640 px the site title is `body` at 700 on `label`'s 22 px line.
+One header style is a utility, not a step of the scale (§7.4): `header-title`, the office's name,
+14 px at 320 px growing with the window to 16 px at 411 px, at 500 on a line of 1.3.
 
 Three Homepage styles are utilities beyond the scale too (spec #239 "Tokens"), each at 700 with
 -0.01 em letter spacing:
@@ -414,13 +453,19 @@ window on a line of 1.42; `hero-headline-alone`, the headline with nothing Featu
 38, then 36 / 48 from 640 px and 42 / 54 from 1,024 px. A list page's H1 on the deep field is
 `section-title` too (§7.8), and so is the H2 over an Activity's photos (§9.2).
 
-Radii are named by their size in px: 14, 16, 18, 20, 22, 24, 26 and 32, and `pill` (999 px). Four
-shadows: `card`, `0 10px 15px rgb(13 46 36 / 0.08)`; `header`, the sticky header's lower edge,
-a 1 px `border-default` hairline with `0 8px 24px -16px rgb(13 46 36 / 0.25)`; `deep`, a card on
-the deep green field or a Post page's frame over it, `0 30px 60px -20px rgb(13 46 36 / 0.35)`; and `tile`, a section heading's
-icon tile on a light surface, `0 14px 26px -12px rgb(11 107 87 / 0.7)`. One container,
-`content`: 75 rem (1,200 px). One length, `--header-offset`: the room the sticky header takes at
-the top of the window, 88 px below 640 px and 84 px from 640 px (§7.4).
+Radii are named by their size in px: 14, 16, 18, 20, 22, 24, 26, 28 and 32, and `pill` (999 px).
+In Feature 021 (spec #692 "Foundations") 28 is the hero's card's, a Service card's and the menu's
+panel's, 24 another card's or panel's, 14 to 20 a tile's, a row's or a field's, the pill a chip's
+or a button's, and 32 the footer's card's (§7.4). Six shadows: Feature 021's two, `soft`, a card at
+rest, `0 1px 2px rgb(18 60 51 / 0.05), 0 12px 28px -16px rgb(18 60 51 / 0.18)`, and `lift`, a card
+under the pointer, the hero's card and the menu's panel, `0 2px 4px rgb(18 60 51 / 0.06), 0 24px
+48px -20px rgb(18 60 51 / 0.3)`; `card`, `0 10px 15px rgb(13 46 36 / 0.08)`; `header`, the header's
+lower edge, a 1 px `border-default` hairline; `deep`, a card on the deep green field or a Post
+page's frame over it, `0 30px 60px -20px rgb(13 46 36 / 0.35)`; and `tile`, a section heading's icon
+tile on a light surface, `0 14px 26px -12px rgb(11 107 87 / 0.7)`. One container, `content`: 75 rem
+(1,200 px). One breakpoint of the site's own, `wide`: 68.75 rem (1,100 px, §6). One length,
+`--header-offset`: the room the sticky header takes at the top of the window, 68 px, and none on a
+window under 480 px high, where the header does not stay (§7.4).
 
 ### 3.2 Contrast
 
@@ -441,9 +486,10 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `accent-warm` focus ring on `brand-dark`, `brand-primary` | 7.75, 4.10:1 |
 | `accent-warm` text on `brand-dark`; on `brand-primary` and the deep field, where small text is `surface-base` instead (§8.4) | 7.75:1; 4.10:1 or less |
 | `accent-warm` ("MOIT n" opening a MOIT's H1, large text at H3 size and more) on the deep field: measured, 3:1 or more at the five widths (§9.11; spec #392 decision 8) | 5.46:1 or more (#395, at 320 px) |
-| `text-secondary-on-soft` (the tagline) on the header's surface over `brand-dark`, the darkest fill a page scrolls under it (`text-secondary` there would be 4.15:1) | 4.73:1 |
-| `brand-primary` on the header's surface over `brand-dark` | 5.39:1 |
-| `surface-base` at 70 % (the footer's quiet text) on `brand-dark` | 6.83:1 |
+| `text-secondary` (the tagline) on the header's `surface-base` | 4.97:1 |
+| `brand-dark` (the office's name, the menu's entries and pages, the telephone number) on `surface-base`, and `surface-base` (the menu's button and "ติดต่อเรา") on `brand-dark` (§7.4) | 12.21:1 |
+| `text-secondary-on-soft` (the opening hours) on the menu's panel, `surface-base` | 5.66:1 |
+| `surface-base` at 80 % (the footer's quiet text) on `brand-dark` | 8.41:1 |
 | `brand-primary` (the day) and `brand-dark` (the month and year) on a current Announcement's date tile, the light tile (`RowTile`, flat `surface-soft`), on the Homepage and the Announcements list, whatever its status (§8.7; spec #417 decisions 1 and 12, #419); `text-secondary` (the day, the month and year) on a closed Announcement's tile, `surface-base` with a `border-default` edge, on the Announcements list (spec #417 decision 13) | measured with `scripts/measure-text-contrast.ts --all-text --fold` at the five widths at `404bffc` (#419) on the Homepage (the demo dataset and `homepage-announcements`) and `/announcements` (the demo dataset and `lists-by-count` with 21, pages 1 and 2): the day 5.78:1, the month and year 10.94:1, a closed tile's day and month and year 4.97:1, as the token values and the prototype give them |
 | `brand-primary` (the icon, a MOIT's number) and `brand-dark` (the file's type or "ไฟล์", "MOIT", a report's fiscal year) on a row's light tile (`RowTile`, flat `surface-soft`): the file tile of a Document row on `/documents`, on the About Document pages and in an Announcement's, a Service's and a Basic Page's related Documents, and in the card on a Document's and a Health Report's page (§9.4 to §9.9), a MOIT's row (§8.3), a Health Report's row and a Health Service's (§7.3; spec #417 decision 12, prototype P1 A), and a search result's row, its icon alone (§7.3; Feature 015 #434), the same `brand-primary` on `surface-soft` as a MOIT's number by the token values | measured with `scripts/measure-text-contrast.ts --all-text --fold` at the five widths at `2d2b027` (#418): a MOIT's number 5.78:1; "PDF", "ไฟล์", "MOIT" and a report's fiscal year 10.94:1, as the token values and the prototype give them |
 | `procurement-text` on `topic-blue` (the procurement badge, §8.7) | 7.43:1 |
@@ -470,8 +516,15 @@ is stated in text with colour in support.
 
 ## 4. Typography
 
-- **Typeface:** Noto Sans Thai, self-hosted through Astro's Fonts API (`astro.config.mjs`,
-  `src/assets/fonts/README.md`).
+- **Typefaces** (Feature 021 #693; spec #692 "Foundations"): Mitr at 500 and 600 for headings and
+  titles, Anuphan at 400, 500 and 600 for every other text and for every number, one inside a
+  heading too. Both are self-hosted through Astro's Fonts API (`src/lib/typefaces.ts`,
+  `astro.config.mjs`, `src/assets/fonts/README.md`), and no font request leaves the site. An `h1` to
+  `h6` takes Mitr by itself; a title that is no heading, such as the site title or a Quick Access
+  card's label, takes `font-heading`. Mitr's files are asked for no digit, so a number falls to
+  Anuphan.
+- **Feature 021's scale** is §3.1's first table. A page takes it with its own ticket; the sizes
+  below are of the pages that wait for theirs.
 - **Headings:** a page's H1 is H3 size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1
   of a list page on the deep field (the News, Health News, Health Content, Activities,
   Announcements and Documents lists) is
@@ -484,7 +537,7 @@ is stated in text with colour in support.
   `hero-headline` and
   `hero-headline-alone` for the hero's headline, up to 44 px beside a Featured card and 52 px
   without one; `section-title`, up to 42 / 54, also a list page's H1 on the deep field (§7.8) and the H2 over an Activity's photos (§9.2); and `telephone`, 40 / 52, on the contact card from 640 px. The
-  header's title and navigation items scale with the window from 1,024 px (§7.4).
+  header's title scales with the window below 411 px (§7.4).
 - **Copy:** concise, natural Thai. Dates and categories sit below the title in emphasis, wherever
   they come: on the News cards and a Post page's header the publication date and the category
   come before it, and Health Content's review date after the summary (§7.3, §8.6, §9.1).
@@ -512,7 +565,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
 - **Where it does not:** body text, summaries and labels, such as the menu, the breadcrumb, the
   MOIT page's table of contents, Evidence pills, eyebrows, meta lines and link labels.
 - **The header:** the site title uses the space beside the logo, before the search link and the
-  menu button, at §7.4's sizes. Its line count depends on the configured title, logo and tagline;
+  menu's button, at §7.4's size. Its line count depends on the configured title, logo and tagline;
   it has no fixed line count. ThaiTitle still keeps listed words whole.
 - **Rejected** (spec #144): `word-break: keep-all`, which in Thai breaks only at spaces and
   overflows; `text-wrap: pretty` alone; a word joiner, which would end up in copied text and in
@@ -594,7 +647,8 @@ production sets the office's approved file: the MOPH emblem, as the legacy site 
 
 - **Mobile-first**, with the same routes and content at every width; phones show them more
   compactly (`04` §15, §8.2).
-- **Breakpoints:** Tailwind's own, with no custom one.
+- **Breakpoints:** Tailwind's own, and one of the site's own, `wide`, at 1,100 px (spec #692,
+  confirmation 1; #693).
   - below `sm` (640 px): phones;
   - `sm`, from 640 px: wider phones and tablets. On the Homepage the Featured card sits beside
     the hero's headline (§8.1), the Services, the small News cards and the Health Content cards
@@ -606,7 +660,9 @@ production sets the office's approved file: the MOPH emblem, as the legacy site 
     92 px and its radius from 14 to 18, and the row's name
     or title from body to body-large size, and a Health Report row shows its summary and its round
     arrow (§7.3);
-  - `lg`, from 1,024 px: desktop, with the main navigation in the header (§7.4), the two-column
+  - `md`, from 768 px: 24 px gutters, the tagline in the header and the menu's panel in three
+    columns (§7.4);
+  - `lg`, from 1,024 px: desktop, with the two-column
     layouts (the post pages, the MOIT page's table of contents) and, on the Homepage, up to
     three Services and four Health Content cards to a row, the Leadership strip in one row, the large
     News card and the large Activity tile beside their small ones, and the Current Announcements'
@@ -617,15 +673,18 @@ production sets the office's approved file: the MOPH emblem, as the legacy site 
     under the text at its start and below `sm` across the row (§7.3), and a
     Post page's frame starts on the field beside the text and stays in view while the text is the
     longer (§9.1, §10).
-  - `md` and `xl` are not used.
+  - `wide`, from 1,100 px: 40 px gutters and the menu's panel in six columns (§7.4).
+  - `xl` is not used.
+  - One control has a threshold of its own: from 360 px the menu's button shows its word (§7.4).
 - **Widths checked:** 1,440 px (desktop), 375 px (a common phone) and 320 px (reflow, WCAG 2.2
   SC 1.4.10). A rule from a breakpoint is checked on both sides of it, as at 1,023 and 1,024 px
   (CODING_STANDARDS "Tests"). The Homepage and the shell are also measured and captured at
   1,024 and 768 px, the five widths of Feature 008 (spec #239 "Testing Decisions"; §8.2), and so
   are Feature 009's to Feature 013's pages (spec #280, spec #311, spec #338, spec #365 and spec
   #392 "Testing Decisions"; §7.8).
-- **Container:** the 1,200 px content column, centred (`page-container`), with a gutter of 16 px
-  below `sm` and 24 px from `sm`, so a 1,440 px window has 120 px either side.
+- **Container:** the 1,200 px content column, centred (`page-container`), with a gutter of 16 px,
+  24 px from `md` and 40 px from `wide` (Feature 021 #693), so a 1,440 px window has 120 px either
+  side. The gutter is in px: a larger browser text size leaves the text its room.
 - **Spacing:** the 4/8/12/16/24/32/48/64/80 px rhythm. Between two Homepage sections after the deep
   field there is one space of 32 px below `sm`, 64 px from `sm` and 80 px from `lg`; the Leadership
   strip has its own smaller space above it (§8, §8.5).
@@ -641,7 +700,7 @@ this document names:
 
 | Area | Components |
 | --- | --- |
-| Shell | `src/layouts/SiteLayout.astro`: the sticky header with the identity (`SiteLogo`), the main navigation, the search link and the mobile menu; the footer |
+| Shell | `src/layouts/SiteLayout.astro`: the header with the identity (`SiteLogo`), the search link and the menu's button with its panel; the footer; `OfficeCall`, Office Contact's telephone number and opening hours in the panel's foot and in the footer (§7.4) |
 | Headings | `SectionHeading`, `ListHeading` on its `DeepField` with `ListBody` after it (and a MOIT's header, §9.11), or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435); on the Feedback page with the handling pill in its `under-lead` slot (§9.12, Feature 018 #513), `ThaiTitle` |
 | Cards | `ContentCard` (the Homepage's Latest News; the News, Health News, Health Content and Activities lists, in `ListCardGrid` through `ContentCardGrid` and `ActivityCardGrid`, §7.3), `HomeServiceCard` (the Homepage's Frequently Used Services; `kind="list"`, the Service catalog, and with a destination in place of a Service, `/health`'s and `/about`'s cards with `DestinationIcon`, Feature 014 #420; and `kind="section"`, a Health Service's "บริการที่ให้", §7.3, §8.4, §9.8), `HomeQuickLink` (the Homepage's Quick Access, §8.11), `ItaYearCard` (a fiscal year's card on the ITA landing, §8.3), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the 40 px `surface-soft` tile that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10, and with `other` the same rows without the card under the Feedback page's "ติดต่อทางอื่น", §9.12); a person's picture in its ring, `PersonPicture`, which `LeaderCard`, `UnitPanel` and the Homepage's Leadership strip share (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
 | Homepage | `HomeHero`; `SearchPill`, the site's white search pill, the hero's, `/search`'s and the 404 page's, each with its own placeholder, the Homepage's alone with its submit state (§7.8, §8.1, §8.9; Feature 015 #433, #435) |
@@ -649,7 +708,7 @@ this document names:
 | Posts | `PostHeader`, `PostColumns`, `PostBody` with `TopicPills`, `ActivityPhotos`, `RichText`; `Lightbox`, the script and the icons with which the photos and the post's picture open over the page (§9.13; Feature 019 #552); `CardOverField`, an Announcement's, a Document's, a Health Report's, a Service's and a Health Service's page under a Post page's header (§9.4 to §9.8), with `FileBlock`, the file first in the card of a Document's and a Health Report's page (§9.5, §9.6); `BasicPageContent`, a Basic Page on `/pages/{slug}` and `/about/organization`, its header in `PostColumns` without a picture, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9), and a MOIT's page, on its own `DeepField` with `ListBody` after it, with "MOIT n" opening its H1 and the H1 no larger than H2 size (§9.11) |
 | Forms | `FeedbackForm`, the Feedback page's form in its card over the field's edge, with the type picker's radio tiles, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515) |
 | Chips | `TopicChip`: a Health Topic chip, on the Homepage's Health Information (§8.8) and a post's Health Topics (§9.1) |
-| Links | `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10, and the Feedback page's "กลับหน้าติดต่อเรา", §9.12), `Pagination`, `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under `/services`' lead and under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, the footer's official channels and `/contact`'s pills (§9.10) |
+| Links | `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10, and the Feedback page's "กลับหน้าติดต่อเรา", §9.12), `Pagination`, `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under `/services`' lead and under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, `/contact`'s pills (§9.10) |
 | Lists | `FilterForm`; `DocumentDownloadRow`, the Document row on `/documents`, on the About Document pages and in an Announcement's, a Service's and a Basic Page's related Documents (§7.3, §7.8, §9.4, §9.7, §9.9), with `FileTile` and `FileDownloadLink`, which a Document's and a Health Report's page share through `FileBlock` (§9.5, §9.6); `HealthServiceMapRow`, the Health Service row on `/health-services` and under a Service's "หน่วยบริการสุขภาพที่ให้บริการนี้", with `MapLink`'s row pill (§7.3, §9.7); `HealthReportRow`, the Health Report row on `/health/reports`, the Announcement row's look without its badge (§7.3); `SearchResultRow`, a search result's row on `/search`, the Health Report row's with a result's content (§7.3, §7.8; Feature 015 #434); `LinkRow`, the row that is one link with its round arrow, which `AnnouncementRow`, `HealthReportRow` and `SearchResultRow` share, each with its own tile and text (§7.3, §8.7; #434); `ItaMoitRow`, a MOIT's row on a fiscal year's page (§8.3); `RequirementCard`, a MOIT's Requirement card, and `MoitNeighbours`, the links to the MOITs before and after it, on a MOIT's page (§8.3, §9.11); `RowTile`, the light row tile of 68 px and 92 px from `sm` on flat `surface-soft`, which `FileTile`, `ItaMoitRow`, `HealthReportRow`, `HealthServiceMapRow`, `AnnouncementRow` and `SearchResultRow` share, each with its own lines (Feature 014 #418, #419; Feature 015 #434), read aloud on an Announcement's row and white with an edge on a closed one's (§8.7); `RelatedDocuments` |
 
 ### 7.2 Component rules
@@ -989,54 +1048,47 @@ this document names:
 
 ### 7.4 Header and navigation
 
-`src/layouts/SiteLayout.astro` (#240; spec #239 "Header (every page)", "Footer (every page)";
-Product Owner, #239 comment 6786536858). It replaces Feature 007's Header B (#191), whose native
-menu, screen-reader labels and identity roles it keeps:
+`src/layouts/SiteLayout.astro` (Feature 021 #693; Product Owner, 2026-12-26: #692 comments
+8097192458 and 8097715583, #693 comment 8098093299). It replaces Feature 008's shell (#240), whose
+native menu it keeps:
 
-- **One sticky row** on `surface-base` at 90 % with a backdrop blur and the `header` shadow: the
-  logo or placeholder mark, the site title, the optional tagline, the main navigation from
-  1,024 px, and a round 48 px search link to `/search` at every width, named "ค้นหา" for assistive
-  technology. The row is 84 px tall from 640 px and at least 68 px below.
-- **No utility bar.** No header link goes to `/contact`: the footer links there on every page.
-- **Navigation from 1,024 px:** the same order, destinations and current-section marks as before.
-  The current item is a `surface-soft` pill with `brand-primary` semibold text; the others are
-  medium weight and take the pill on hover.
-- **Text that scales from 1,024 px,** so the row fits at 1,024 px without a third breakpoint: the
-  title is `clamp(16px, 1.3vw, 18px)` on a 24 px line, and a navigation item
-  `clamp(15px, 1.15vw, 16px)` with `clamp(8px, 0.9vw, 12px)` either side. Below 1,024 px the title
-  is 18 px, and below 640 px 16 px on a 22 px line.
-- **Below 1,024 px** the navigation is the native `<details>` menu, with no client JavaScript. Its
-  48×48 px button, with 14 px corners, shows a 20 px Lucide menu icon while closed and X while open,
-  when it turns `brand-primary`; screen-reader-only "เปิดเมนู" / "ปิดเมนู" labels name its state. The
-  panel lists the same items as full-width 56 px rows, each ending in `chevron-right`, the current
-  one on `surface-soft`. The same button closes it; there is no Escape handler.
-- **The open menu is part of the header's flow.** At the top of the page it pushes the page down.
-  It stays with the header while the page scrolls, no taller than the window below the row, and
-  scrolls inside itself when it is.
+- **One white bar at every width,** 68 px high, with a hairline under it: the logo or placeholder
+  mark, 40 to 44 px with the window, the site title in Mitr (`header-title`), the optional tagline
+  from 768 px, a round 44 px search link to `/search`, named "ค้นหา" for assistive technology, and
+  the menu's button. No entry of the menu stands in the bar, and no link to `/contact`.
+- **It stays at the window's top** while the page scrolls, and not on a window under 480 px high.
+- **The menu's button** is a `brand-dark` pill, 44 px high, with a 20 px Lucide `menu` icon while
+  closed and `x` while open, both decorative. It is named "เมนู" at every width and shows the word
+  from 360 px; below that the icon stands alone, so the title keeps its two lines at 320 px.
+- **The panel** opens under the bar, over the page: white, radius 28, the `lift` shadow, in the
+  page's column. It holds the main navigation's six entries (`src/lib/navigation.ts`), each an H2
+  that links to its section with the section's pages under it, in one column, three from 768 px and
+  six from 1,100 px. The entry of the page's section is semibold over a 3 px `accent-warm` line and
+  says so with `aria-current`; the Homepage marks none. Under a rule, "ติดต่อเรา" as a `brand-dark`
+  pill and, on every page but the Homepage, Office Contact's telephone number and opening hours,
+  each when set (`OfficeCall`). A panel taller than the window scrolls inside it.
+- **It is a native `<details>`,** with no client JavaScript. The button closes it, and so does a
+  press outside it. When focus moves on into the page or the footer the panel hides, so it never
+  covers what has focus (WCAG 2.2 SC 2.4.11). Escape does not close it.
 - **Nothing is left under the header.** `scroll-padding-top` keeps what focus or an anchor link
-  scrolls to below `--header-offset`, and below the open menu too, whose height the shell sets as
-  `--menu-height` from its number of items. A sticky box elsewhere (a post's picture, the MOIT
-  page's table of contents) sits `--header-offset` plus 24 px from the top.
+  scrolls to below `--header-offset`. A sticky box elsewhere (a post's picture, the MOIT page's table
+  of contents) sits `--header-offset` plus 24 px from the top.
 - **The skip link** is the header's first link and shows under the header's lower edge when it
   takes focus, as an `accent-warm` pill.
-- **The title wraps** rather than push a button off the row. The office's own name is three lines
-  at 320 px, which makes the header 86 px tall, and two at 375 px, within the 68 px. A longer
-  configured title takes more lines at any width, and the row grows with it (§10).
+- **A larger browser text size** keeps the header one bar: its buttons, its emblem and the gutters are
+  in px, the words in rem, and the title wraps rather than push a button off the bar. A longer
+  configured title takes more lines, and the bar grows with it (§10).
 - **Focus rings:** `brand-primary` in the header, `accent-warm` in the footer.
 
-**Footer.** `brand-dark` with 32 px top corners (24 px below 640 px): the logo or placeholder mark
-(`accent-warm` here; a configured logo sits on a white tile) and the site title, with
-"จังหวัดแพร่ · กระทรวงสาธารณสุข" under it; "ช่องทางทางการ" before the official channels, each a pill
-that ends in `arrow-up-right`; then, under a rule, the published policy pages and "ติดต่อเรา". The
-channels, the policy pages and their sources are as before (#62, `src/lib/basic-pages.ts`).
+**Footer.** A `brand-dark` card with radius 32 in the page's column, on the page's own colour: the
+logo or placeholder mark (`accent-warm` here; a configured logo sits on a white tile), the site
+title and "จังหวัดแพร่ · กระทรวงสาธารณสุข" under it; at the right on every page but the Homepage, while
+Office Contact has either, "ติดต่อสำนักงาน" over the telephone number and the opening hours; the six
+entries in one line that wraps; then, under a rule, "ติดต่อเรา" and the published policy pages
+(`src/lib/basic-pages.ts`). It shows no official channel: `/contact` has them (§9.10).
 
-The header's heights were read on the development runtime at `67340c9`, with the office's own
-name as the title and no tagline, from `scripts/capture-screenshots.mjs` close-ups of `header` on
-`/news` and `/` at 1,440, 1,280, 1,024, 1,023, 768, 640, 639, 375 and 320 px: 84 px from 640 px,
-68 px at 639 and 375 px, 86 px at 320 px. The public-shell suite
-checks the search link and the absent utility bar on two pages, the sticky header, the footer, the
-menu without JavaScript, both sides of 1,024 and 640 px, reflow at 375 and 320 px, keyboard order,
-the focus rings, axe, and the configured and fallback identities, restoring settings in `finally`.
+`tests/browser/public-shell.spec.ts` holds the shell's cases, and restores the settings it changes in
+`finally`.
 
 ### 7.5 Breadcrumb
 
@@ -1418,7 +1470,7 @@ without a breadcrumb.
 
 ## 8. Homepage
 
-Source: `current/04-homepage.md` v2.7 and `current/03-sitemap.md` v2.7. The sections, in `04` §3's
+Source: `current/04-homepage.md` v2.8 and `current/03-sitemap.md` v2.8. The sections, in `04` §3's
 order:
 
 1. Header / navigation / reachable search.
@@ -2630,8 +2682,8 @@ takes a list's field and heading (§7.8), though it lists nothing.
   network's name at body size, semibold, in `brand-primary`, and the 16 px `arrow-up-right`;
   `brand-primary` with white words under the pointer; 44 px high and 20 px across inside, 10 px
   apart, wrapping. Each opens in a new tab and says for assistive technology alone that it leaves
-  the site and opens a new tab (`ContentLink`'s `compact`), as the footer's channel links (Product
-  Owner, #62 comment 6516956505), so "(เว็บไซต์ภายนอก)" leaves the visible text. No section
+  the site and opens a new tab (`ContentLink`'s `compact`; Product Owner, #62 comment
+  6516956505), so "(เว็บไซต์ภายนอก)" leaves the visible text. No section
   without a channel.
 - **The two routes** 48 px under the channels, or under the card, or under the field as the
   channels would be: white cards with the `card` shadow and radius 24, side by side from `sm` and
@@ -3384,9 +3436,9 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
     code change;
   - summaries still break inside words, such as "ออกกำลัง / กาย";
   - a configured header title can occupy multiple lines; its space and type follow §7.4;
-  - `--header-offset` is a fixed 88 or 84 px (§3.1), so under a header made taller than that by a
-    long configured title or a tagline below 640 px, what focus scrolls to can sit partly under the
-    header (Product Owner, #240 comment 6788678539).
+  - `--header-offset` is a fixed 68 px (§3.1), so under a header made taller than that by a long
+    configured title or tagline, what focus scrolls to can sit partly under the header (Product
+    Owner, #240 comment 6788678539).
 - **A compact Quick Link card's height** grows with its label (§7.3), the taller proportions
   accepted with Quick Access B (#190 comment 6707205912).
 - **The Homepage's height** moves with the titles and the number of items (§8.2).
@@ -3473,7 +3525,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   reading and tab order.
 - Every link and button shows its focus: a 3 px `brand-primary` ring, `accent-warm` on dark
   surfaces. No keyboard trap.
-- Pages work without client JavaScript. The mobile menu, the MOIT page's Requirements and an
+- Pages work without client JavaScript. The menu, the MOIT page's Requirements and an
   Activity's folded photos are native disclosures that name their state. The site's three scripts
   add to what works without them: the Homepage's submit state to forms that submit without it
   (§8.9), the Feedback page's copy button to a Reference number that stays selectable text
@@ -3481,7 +3533,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - Touch targets of about 44×44 CSS px, with room between them. On the Homepage every link and control
   in view is 24 px high or more (spec #239 "Accessibility"; read on the runtime at `94b8621` at 1,440,
   1,024, 768, 375 and 320 px, `docs/evidence/250-homepage-redesign-evidence-round.md`), and the
-  header's search link and menu button are 48 px and the open menu's rows 56 px (§7.4).
+  header's search link and menu button and every link of the menu's panel and the footer are 44 px or
+  more (§7.4).
 - Contrast: WCAG 2.2 AA (§3.2).
 - An informative image has alt text, a decorative one empty alt. A card's or the Featured picture
   is decorative, as its title names the link. An icon-only button has a name, and the search input
@@ -3516,8 +3569,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 ## 13. References and change history
 
-- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.7, 2026-11-13);
-  `03-sitemap.md` (v2.7, 2026-11-13); staff guidance in `05` §5.1.
+- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.8, 2026-12-27);
+  `03-sitemap.md` (v2.8, 2026-12-27); staff guidance in `05` §5.1.
 - Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md`; `README.md`;
   `CLAUDE.md`.
 - Decisions: ADR 0001 (Tailwind CSS v4), ADR 0003 (CMS images in production), ADR 0007 (the
@@ -3528,6 +3581,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - Feature 011: spec #338 and tickets #339 to #346.
 - Feature 012: spec #365 and tickets #366 to #372.
 - Feature 018: spec #512 and tickets #513 to #516; ADR 0010.
+- Feature 021: spec #692 and its tickets from #693.
 - Figma, as history: [Songhealth — Homepage Concept v1](https://www.figma.com/design/Lxdfd1dBgNNO28Rx62zGYO),
   described in `docs/design/homepage-concept-v1.md`.
 - Tailwind official: [Astro installation](https://tailwindcss.com/docs/installation/framework-guides/astro),
@@ -4303,3 +4357,15 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   new version of `10` had made a version entry here, v1.10 at #452, v1.12 at #659 and v1.13 at
   #681, for tickets that change no design rule. No page, token, component or measure changes. Authority: #681
   comment 8055669514, item 4.
+- **v2.0 the foundations and the shell (2026-12-27, Feature 021 #693):** §2 opens with Feature 021's
+  direction, and Features 008 to 015's stands for each page's content until its ticket. §4 has Mitr
+  and Anuphan in place of Noto Sans Thai, whose files leave. §3.1 gains `sky`, `peach` and `sage`,
+  Feature 021's type scale, the radius 28, the shadows `soft` and `lift` and the breakpoint `wide`,
+  and loses `header-nav-item` and `--menu-height`; `header` is a hairline alone, `header-title` is
+  fluid below 411 px, and `--header-offset` is 68 px, none on a window under 480 px high. No colour
+  changes its value. §6 brings `md` and `wide` into use, with gutters of 16, 24 and 40 px in place of
+  16 and 24. §7.4 is the new shell: the menu behind one button at every width, its panel over the page
+  and hidden once focus leaves the header, six entries without "หน้าแรก", and the footer's card
+  without the official channels, which `/contact` keeps. §3.2, §7.1, §9.10, §10 and §11 follow.
+  Authority: spec #692 "Foundations" and "The shell", its comments 8097192458 and 8097715583, and
+  #693 comment 8098093299 (how the panel closes, and the button under 360 px).

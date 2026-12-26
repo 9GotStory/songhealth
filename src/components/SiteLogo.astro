@@ -1,9 +1,12 @@
 ---
-// The site's logo beside the site title, in the header and in the footer (#52, #240; spec #239
-// "Header (every page)", "Footer (every page)"): the logo the native site settings name, or the
+// The site's logo beside the site title, in the header and in the footer (#52, #240; Feature 021
+// #693): the logo the native site settings name, or the
 // placeholder mark until the office's logo arrives (docs/design/DESIGN.md §5: a logo is not an
 // icon). It is decorative: the title beside it names the link. On the footer's deep surface the
 // mark is accent-warm, and a configured logo sits on a white tile, so a dark logo stays readable.
+//
+// It is 40 px at 320 px and 44 px from 400 px, in px: at a browser text size of 32 px it leaves the
+// room to the office's name, so the header stays one bar (#693).
 import type { SiteIdentity } from "../lib/site-identity";
 
 interface Props {
@@ -18,24 +21,24 @@ const { logo, deep = false } = Astro.props;
 {logo ? (
 	<img
 		class:list={[
-			"size-11 shrink-0 object-contain sm:size-12",
+			"size-[clamp(40px,11vw,44px)] shrink-0 object-contain",
 			deep && "rounded-14 bg-surface-base p-1",
 		]}
 		src={logo.url}
 		alt=""
-		width={logo.width ?? 48}
-		height={logo.height ?? 48}
+		width={logo.width ?? 44}
+		height={logo.height ?? 44}
 	/>
 ) : (
 	<span
 		data-testid="placeholder-mark"
 		aria-hidden="true"
 		class:list={[
-			"flex size-11 shrink-0 items-center justify-center rounded-14 sm:size-12",
+			"flex size-[clamp(40px,11vw,44px)] shrink-0 items-center justify-center rounded-14",
 			deep ? "bg-accent-warm text-brand-dark" : "bg-brand-primary text-surface-base",
 		]}
 	>
-		<svg class="size-6" viewBox="0 0 24 24" fill="currentColor">
+		<svg class="size-[24px]" viewBox="0 0 24 24" fill="currentColor">
 			<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" />
 		</svg>
 	</span>

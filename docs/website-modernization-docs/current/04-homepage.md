@@ -1,9 +1,9 @@
 # Homepage — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 04-homepage
-> **Status:** CLEAN REBASELINE v2.7 — CURRENT
-> **Version:** 2.7
-> **Last Updated:** 13 พฤศจิกายน 2569 (2026-11-13): Feature 008, Leadership section, five Activities, the Contact Summary without a map stand-in, and the header without a utility bar
+> **Status:** CLEAN REBASELINE v2.8 — CURRENT
+> **Version:** 2.8
+> **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, the header's one menu button and where it links to `/contact`
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`
 > **Purpose:** กำหนด homepage information priority, sections, curation, responsive/accessibility behavior โดยไม่กำหนด component implementation หรือสร้าง homepage CMS subsystem
 
@@ -31,6 +31,10 @@
 > Quick Access (§10.1) is unchanged. The header has no utility bar: it carries the search link on
 > every page, and "ติดต่อเรา" is in the footer on every page and in the Contact Summary (§4, §11;
 > spec #239 "Header (every page)", #239 comment 6786536858; #240, #250).
+
+> **Feature 021 decision (Product Owner, 2026-12-26; #692 comments 8097192458 and 8097715583):** the
+> header holds the logo, the office's name, the search link and one button, "เมนู", whose panel
+> shows the main navigation and "ติดต่อเรา" (§4; `03` §2; #693).
 
 ---
 
@@ -93,9 +97,9 @@ Header ใช้ navigation จาก `03-sitemap.md`.
 Requirements:
 
 - logo links to `/`
-- Main navigationชัดเจน; ไม่มี utility bar
+- Main navigationชัดเจน อยู่ในแผงที่ปุ่ม "เมนู" เปิด (`03` §2); ไม่มี utility bar
 - Searchเข้าถึงง่ายทั้ง desktop/mobile: header มี link ไป `/search` ทุกหน้าทุกความกว้าง (`03` §2)
-- `/contact` เข้าถึงจาก footer ทุกหน้า และจาก Contact Summary (§11); header ไม่มี link ไป `/contact`
+- `/contact` เข้าถึงจากท้ายแผงเมนูและ footer ทุกหน้า และจาก Contact Summary (§11)
 - ไม่สร้าง mobile content/navigationอีกชุด
 - keyboard/focus behaviorต้องเหมาะสม
 

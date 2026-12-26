@@ -1,39 +1,49 @@
-# Noto Sans Thai (self-hosted)
+# Mitr and Anuphan (self-hosted)
 
-The public site's typeface (Feature 003 #52; ADR 0001). The site serves these files from its
-own origin through Astro's Fonts API (`fonts` in `astro.config.mjs`), with `font-display: swap`.
-No font request ever leaves the site.
+The public site's typefaces (Feature 021 #693; ADR 0001): Mitr for headings and titles, Anuphan for
+every other text and for every number. The site serves these files from its own origin through
+Astro's Fonts API (`fonts` in `astro.config.mjs`, by the list in `src/lib/typefaces.ts`), with
+`font-display: swap`. No font request ever leaves the site.
 
 ## Licence
 
-SIL Open Font License 1.1, in [`OFL.txt`](OFL.txt).
-Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai). Each file also
-carries the licence and copyright in its `name` table.
+SIL Open Font License 1.1, as each family publishes it:
+
+- Mitr: [`OFL-Mitr.txt`](OFL-Mitr.txt). Copyright 2015 Cadson Demak.
+- Anuphan: [`OFL-Anuphan.txt`](OFL-Anuphan.txt). Copyright 2019 The Anuphan Project Authors
+  (https://github.com/cadsondemak/Anuphan).
 
 ## Source
 
-- Upstream: Google Fonts' build of Noto Sans Thai v2.002, which covers Thai and Latin
-  (`notofonts/thai` release `NotoSansThai-v2.002`).
-- File: `ofl/notosansthai/NotoSansThai[wdth,wght].ttf` and `ofl/notosansthai/OFL.txt` in
-  `google/fonts` at commit `8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5`.
-- Git blob SHAs as published: `34b48ab6f74867dbfce19410a2f452abef34e3ff` (font) and
-  `7fa8dcb08ce4d2667b683ac4a8e79166e44e5277` (licence).
+Google Fonts' builds of Mitr v13 and Anuphan v6, as Fontsource packs them: `files/*.woff2` and
+`LICENSE` of these two packages in the npm registry, copied as published. Neither package is a
+dependency of the site.
 
-## How the files were made
+| Package | Registry `integrity` |
+|---|---|
+| `@fontsource/mitr` 5.3.1 | `sha512-XzZhuSXQfIWXurWo2KIECHxBJ/VueFu5zbDY7G2g01+CjnaKDhvCXzdzBJwKqas3mMayIP5DZYVZ1C9fKQMz5g==` |
+| `@fontsource/anuphan` 5.3.1 | `sha512-6zNWG7Sh29zDA1tGo3iJ6/a9aN04MrmuU9FHDkrNhgrTxPhG+gl477pu1oA0eJnOUktRRjdRjUAP3t1LTgNMWg==` |
 
-Static instances of the variable font at normal width, compressed to WOFF2 with fontTools 4.68.0
-(brotli 1.2.1):
+The archives fetched on 2026-12-27 had these hashes:
 
 ```sh
-fonttools varLib.instancer --update-name-table -o NotoSansThai-Regular.ttf \
-  'NotoSansThai[wdth,wght].ttf' wght=400 wdth=100
-fonttools ttLib.woff2 compress -o NotoSansThai-Regular.woff2 NotoSansThai-Regular.ttf
-# likewise wght=500 Medium, 600 SemiBold, 700 Bold
+curl -sS -o mitr.tgz https://registry.npmjs.org/@fontsource/mitr/-/mitr-5.3.1.tgz
+openssl dgst -sha512 -binary mitr.tgz | base64 -w0
 ```
+
+Google Fonts splits a family by script. The site takes the `thai` and the `latin` file of each
+weight and leaves `latin-ext` and `vietnamese` out: a letter only they hold shows in the visitor's
+own sans-serif.
 
 | File | Weight | SHA-256 |
 |---|---|---|
-| `NotoSansThai-Regular.woff2` | 400 | `32d1469bb97e5fb5ee8cac6f5ad1e7b888a2d385ac6c167d446430721eddf640` |
-| `NotoSansThai-Medium.woff2` | 500 | `1ff3dc041d0b40e010ee1dfdd8ea5be57da2682d175881f6054d59c3a2f1458b` |
-| `NotoSansThai-SemiBold.woff2` | 600 | `29fcff1948ae93f0d5a1dca99308d79d81bd886d60a8134676399a62722b3b8d` |
-| `NotoSansThai-Bold.woff2` | 700 | `dedbda7145fe35e5b166bc667228d2af111b8ef282d2ee7a3a6b54e37e75d49b` |
+| `anuphan-latin-400-normal.woff2` | 400 | `4bfe70eadc9d78764a16700c6eea705562bdbaeca81965263de49ea120d710d1` |
+| `anuphan-latin-500-normal.woff2` | 500 | `c6a75dbe3b4cea56c0ad4db885fa35629ca04ba14219b26a7f5f27605e2be454` |
+| `anuphan-latin-600-normal.woff2` | 600 | `d5832efea8f892ee3c2a7640b517c5ffbb14c961dff7587cab144e34a612e56a` |
+| `anuphan-thai-400-normal.woff2` | 400 | `1fed8bc2088d64d1f349bf515bf7e6dbaae78ad3919ca3a9a1120b6e83b7f707` |
+| `anuphan-thai-500-normal.woff2` | 500 | `fba1bafc20e1e743eba428e80cac945022423b5cf4a11a14098f6d3900926bdc` |
+| `anuphan-thai-600-normal.woff2` | 600 | `20b1e9490fe0f1614a4b9dc161507dde27d9317ef95bcb07be324eded2b57e3e` |
+| `mitr-latin-500-normal.woff2` | 500 | `464991abe01ec18609e12e5c055c0c327bd2ac0b5a77d9765e95571859274097` |
+| `mitr-latin-600-normal.woff2` | 600 | `abbee5fd4170c31b19fb5d3810783ebd9d225cbfa7e43da7edc07ae78750d45b` |
+| `mitr-thai-500-normal.woff2` | 500 | `1237c67ea8058bb6cfc142a278c0bc7486f91c079d9b5afec968ca9a3c198c07` |
+| `mitr-thai-600-normal.woff2` | 600 | `91b3b89d3ab30bff5a05434bb968f0e01c51404add18327f327e5e5d1d290c4f` |

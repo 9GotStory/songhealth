@@ -204,7 +204,7 @@ try {
 		}
 		written.set(file, target);
 		if (menu !== undefined) {
-			await page.locator("summary").filter({ hasText: "เปิดเมนู" }).click();
+			await page.locator("#site-menu > summary").click();
 			const menuFile = join(outDir, menu.file);
 			await page.screenshot({ path: menuFile, fullPage: true });
 			written.set(menuFile, menu.target);

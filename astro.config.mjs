@@ -37,6 +37,7 @@ import emdash, { local } from "emdash/astro";
 import { postgres } from "emdash/db";
 import { EGP_IMPORTER_PLUGIN } from "./src/lib/egp-announcements.ts";
 import { OFFICE_CONTACT_PLUGIN } from "./src/lib/office-contact-settings.ts";
+import { ANUPHAN, MITR, fontVariants } from "./src/lib/typefaces.ts";
 
 // Fail-fast runtime configuration validation. `astro dev`, `astro build`, `astro sync` and
 // `astro preview` each load this file (astro 7.4.14 dist/core/config/config.js `resolveConfig`),
@@ -226,29 +227,27 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
   },
-  // The public site's typeface (#52): Noto Sans Thai in the four weights the
-  // Figma type styles use, self-hosted through Astro's Fonts API. The local
-  // provider serves the committed files (src/assets/fonts/, with their OFL
-  // licence and provenance) from the site's own origin, so no page sends a
-  // font request elsewhere.
+  // The public site's typefaces (#693; spec #692 "Foundations"): Anuphan for text and numbers and
+  // Mitr for headings and titles, self-hosted through Astro's Fonts API. The local provider serves
+  // the committed files (src/assets/fonts/, with their OFL licences and provenance) from the site's
+  // own origin, so no page sends a font request elsewhere. Mitr has no fallback of its own: a digit
+  // it is not asked for, and all its text until its files arrive, takes Anuphan, the next family of
+  // the heading's stack (src/styles/global.css --font-heading). With Astro 7.4.14's default the
+  // list would end in a metric copy of a local sans-serif, which holds digits
+  // (dist/assets/fonts/core/collect-component-data.js).
   fonts: [
     {
       provider: fontProviders.local(),
-      name: "Noto Sans Thai",
-      cssVariable: "--font-noto-sans-thai",
-      options: {
-        variants: [
-          [400, "Regular"],
-          [500, "Medium"],
-          [600, "SemiBold"],
-          [700, "Bold"],
-        ].map(([weight, file]) => ({
-          weight,
-          style: "normal",
-          display: "swap",
-          src: [`./src/assets/fonts/NotoSansThai-${file}.woff2`],
-        })),
-      },
+      name: "Anuphan",
+      cssVariable: "--font-anuphan",
+      options: { variants: fontVariants(ANUPHAN) },
+    },
+    {
+      provider: fontProviders.local(),
+      name: "Mitr",
+      cssVariable: "--font-mitr",
+      fallbacks: [],
+      options: { variants: fontVariants(MITR) },
     },
   ],
   integrations: [

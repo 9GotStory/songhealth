@@ -631,9 +631,7 @@ export const SECTION_CRUMBS = {
  * section, the breadcrumb leads through it to `current`, and the canonical address is `path`.
  */
 export async function expectAboutSubpage(page: Page, path: string, current: string): Promise<void> {
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เกี่ยวกับเรา" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "เกี่ยวกับเรา")).toHaveAttribute("aria-current", "true");
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.about], current);
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		"href",
@@ -3622,6 +3620,14 @@ export function linkFacts(
 	}));
 }
 
+/**
+ * The menu's entry named `label`, a link to its section. It is on the page while the menu is closed
+ * too, so a test reads its mark without opening the menu.
+ */
+export function menuEntry(page: Page, label: string) {
+	return page.locator("#site-menu h2").getByText(label, { exact: true });
+}
+
 /** The header's identity, the logo and the site title: its first link to the Homepage. */
 export function siteIdentityLink(page: Page) {
 	return page.getByRole("banner").locator('a[href="/"]').first();
@@ -3996,8 +4002,8 @@ export async function expectDestinationCardsUnderPointer(
 /** The widest header on the field (a Post's, an Announcement's, a Document's page), 48 rem. */
 export const HEADER_WIDEST = 768;
 
-/** The page's gutter beside its column, below `sm` and from `sm`. */
-export const gutterAt = (width: number) => (width < 640 ? 16 : 24);
+/** The page's gutter beside its column: 16 px, 24 px from 768 and 40 px from 1,100 (#693). */
+export const gutterAt = (width: number) => (width < 768 ? 16 : width < 1100 ? 24 : 40);
 
 /**
  * An Announcement's or a Document's page as it lies on the deep field: the field, the breadcrumb,

@@ -74,7 +74,7 @@ describe("UAT proxy: the Vite server's own paths", () => {
 			"/@vite/client",
 			"/node_modules/vite/dist/client/env.mjs",
 			"/src/styles/global.css?direct",
-			"/_astro/fonts/font-noto-sans-thai-400-normal-8a1ab9da7e233587.woff2",
+			"/_astro/fonts/font-anuphan-400-normal-8a1ab9da7e233587.woff2",
 			"/media-centre",
 			"/mediation",
 		]) {

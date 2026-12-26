@@ -107,6 +107,7 @@ import {
 	testListOnField,
 	tokenColor,
 	whileNonePublished,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of Services a catalog page shows. */
@@ -259,9 +260,7 @@ test("/services lists only published Services by name, each with its summary and
 	const response = await page.goto("/services");
 	expect(response?.status(), "GET /services").toBe(200);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("บริการประชาชน");
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "บริการประชาชน" }),
-	).toHaveAttribute("aria-current", "page");
+	await expect(menuEntry(page, "บริการประชาชน")).toHaveAttribute("aria-current", "page");
 	await expectBreadcrumb(page, [HOME_CRUMB], "บริการประชาชน");
 
 	expect(
@@ -547,9 +546,7 @@ test("a Service page says who actually provides it, in plain Thai, for each owne
 		[HOME_CRUMB, SECTION_CRUMBS.services],
 		fixtures.at(-1)!.service.title,
 	);
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "บริการประชาชน" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "บริการประชาชน")).toHaveAttribute("aria-current", "true");
 	expect(seen, "each page on the field, its details in the card").toEqual(expected);
 });
 
