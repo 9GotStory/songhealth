@@ -13,7 +13,8 @@
 // pages, in a native <details> disclosure that works without JavaScript. The panel lies over the
 // page, under the bar, and scrolls inside the window when it is taller. The button closes it, and
 // so does a press outside it: while the menu is open, a box of the button's own (its `before`)
-// covers the window, under the bar's other links and the panel and over the page. Escape does not
+// covers the window, under the bar's other links and the panel and over the page. The bar's row
+// lets a press on its blank part through to that box. Escape does not
 // close it: that takes a script. When focus moves on into the page the panel hides
 // (src/styles/global.css), so it never covers what has focus (WCAG 2.2 SC 2.4.11), and so does the
 // box.
@@ -145,7 +146,7 @@ const navigation = MAIN_NAVIGATION.map((entry) => ({
 			>
 				ข้ามไปยังเนื้อหาหลัก
 			</a>
-			<div class="page-container flex min-h-[68px] items-center gap-[8px] py-[6px]">
+			<div class="pointer-events-none page-container flex min-h-[68px] items-center gap-[8px] py-[6px] *:pointer-events-auto">
 				<a
 					href="/"
 					class="mr-auto flex min-h-[44px] min-w-0 items-center gap-[clamp(8px,2.5vw,12px)]"

@@ -359,7 +359,7 @@ test("the open panel lies under the bar over the page, in one column at 320 and 
 	expect(seen, "the open panel at each width").toEqual(expected);
 });
 
-test("the button opens and closes the panel and shows a cross while it is open; a press outside the panel closes it and opens nothing under it, and the bar's own links still lead on; focus that moves on into the page hides the panel, and back at the button shows it", async ({
+test("the button opens and closes the panel and shows a cross while it is open; a press outside the panel, on the bar's blank part too, closes it and opens nothing under it, and the bar's own links still lead on; focus that moves on into the page hides the panel, and back at the button shows it; after the skip link a press that takes no focus, as a screen reader's, shows it too", async ({
 	page,
 }) => {
 	const seen: Record<string, unknown> = {};
@@ -384,6 +384,11 @@ test("the button opens and closes the panel and shows a cross while it is open; 
 			// A point of the page under the bar's edge and beside the panel, over the page's gutter.
 			await page.mouse.click(4, viewport.height - 4);
 			steps.pressedOutside = { ...(await state()), address: shownAddress(page) };
+			await menu.click();
+			// The bar's blank part, in the gap before the search link.
+			const link = await boxOf(search, "the search link");
+			await page.mouse.click(link.x - 4, link.y + link.height / 2);
+			steps.pressedOnBar = { ...(await state()), address: shownAddress(page) };
 			await menu.focus();
 			await page.keyboard.press("Enter");
 			await panel.getByRole("link").last().focus();
@@ -398,6 +403,10 @@ test("the button opens and closes the panel and shows a cross while it is open; 
 			steps.movedBack = { onButton: await menu.evaluate((b) => b === document.activeElement) };
 			await menu.focus();
 			steps.atButton = await state();
+			await menu.click();
+			await page.locator("#main").focus();
+			await menu.evaluate((button: HTMLElement) => button.click());
+			steps.pressedWithoutFocus = await state();
 			await search.click();
 			steps.searched = shownAddress(page);
 		}
@@ -410,9 +419,11 @@ test("the button opens and closes the panel and shows a cross while it is open; 
 		pressed: cross,
 		pressedAgain: lines,
 		pressedOutside: { ...lines, address: INNER_PAGE },
+		pressedOnBar: { ...lines, address: INNER_PAGE },
 		movedOn: { open: false, inPage: true },
 		movedBack: { onButton: true },
 		atButton: cross,
+		pressedWithoutFocus: cross,
 		searched: "/search",
 	};
 	expect(seen, "what opens and closes the panel").toEqual({

@@ -260,12 +260,14 @@
 	}
 
 	/*
-	 * The open menu's panel lies over the page, so it hides while focus is in the page or in the
-	 * footer, and never covers what has focus (SC 2.4.11; Product Owner, 2026-12-26: #693 comment
-	 * 8098093299). It shows again when focus is back in the header.
+	 * The open menu's panel lies over the page, so it hides while something in the page or in the
+	 * footer has focus, and never covers it (SC 2.4.11; Product Owner, 2026-12-26: #693 comment
+	 * 8098093299). It shows again when focus is back in the header. The page itself having focus, as
+	 * after the skip link, does not hide it: a screen reader can press the button and leave focus
+	 * there, and the menu would open unseen.
 	 */
-	html:has(:is(#main, body > footer):focus-within) #site-menu > nav,
-	html:has(:is(#main, body > footer):focus-within) #site-menu > summary::before {
+	html:has(:is(#main, body > footer) :focus) #site-menu > nav,
+	html:has(:is(#main, body > footer) :focus) #site-menu > summary::before {
 		display: none;
 	}
 

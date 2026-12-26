@@ -562,8 +562,9 @@ evidence"). A title therefore keeps the words of a curated list on one line:
 - **Where it applies:** every page's H1, every section heading (a rich-text body's own headings
   excepted), every card and row title, the Featured title, and the site title in the header and
   the footer.
-- **Where it does not:** body text, summaries and labels, such as the menu, the breadcrumb, the
-  MOIT page's table of contents, Evidence pills, eyebrows, meta lines and link labels.
+- **Where it does not:** body text, summaries and labels, such as the pages under a menu's entry (the
+  entry itself is an H2 and keeps its words, §7.4), the breadcrumb, the MOIT page's table of
+  contents, Evidence pills, eyebrows, meta lines and link labels.
 - **The header:** the site title uses the space beside the logo, before the search link and the
   menu's button, at §7.4's size. Its line count depends on the configured title, logo and tagline;
   it has no fixed line count. ThaiTitle still keeps listed words whole.
@@ -1068,8 +1069,8 @@ native menu it keeps:
   pill and, on every page but the Homepage, Office Contact's telephone number and opening hours,
   each when set (`OfficeCall`). A panel taller than the window scrolls inside it.
 - **It is a native `<details>`,** with no client JavaScript. The button closes it, and so does a
-  press outside it. When focus moves on into the page or the footer the panel hides, so it never
-  covers what has focus (WCAG 2.2 SC 2.4.11). Escape does not close it.
+  press outside it. When focus moves on to a part of the page or the footer the panel hides, so it
+  never covers what has focus (WCAG 2.2 SC 2.4.11). Escape does not close it.
 - **Nothing is left under the header.** `scroll-padding-top` keeps what focus or an anchor link
   scrolls to below `--header-offset`. A sticky box elsewhere (a post's picture, the MOIT page's table
   of contents) sits `--header-offset` plus 24 px from the top.
