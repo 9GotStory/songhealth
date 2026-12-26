@@ -153,6 +153,9 @@ the real state first and only adds what is missing:
     its last run. After the Announcements are permanently deleted, the plugin's `forget` route
     takes the notices with their records; the run is the row
     `plugin:songhealth-egp-importer:state:run` of `options`, which no route deletes (#684 retro).
+    The importer's pause switch left off counts too: on this runtime the importer stays paused,
+    and whoever turns the switch off for a fetch by hand turns it on again, in the plugin's
+    settings form (`production-foundation.md` §7.14; #685).
   - **The database during a run.** Residue's last line counts the database connection errors in
     the app's journal over the last hour, with the first one's time. A suite's timeout or a 500
     from the native API at that time is the host's: run that suite again alone before reading

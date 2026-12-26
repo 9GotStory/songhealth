@@ -3080,7 +3080,9 @@ Production it is the Administrator's step, and an agent turns it there only as A
 it off and saves, so a Release that brings the importer to a machine asks e-GP nothing. The
 switch is site data, in the database: a restore brings it back as the Recovery Set held it.
 
-**What pausing does**, within a minute of the save:
+**What pausing does**, within a minute of the save (ten minutes, when the application stopped
+in the middle of one of the importer's calls: EmDash takes such a call up again only then, and
+nothing is asked of e-GP meanwhile):
 
 - no weekly run starts, and a Sunday that passed while paused is not made up later;
 - a fetch by hand is refused, with a message that says the importer is paused;
@@ -3100,8 +3102,10 @@ switch is site data, in the database: a restore brings it back as the Recovery S
   only what asks e-GP;
 - the notices the importer has read, and the account of its last run.
 
-**Turning it off.** Save the form with the switch off. The page then shows "รอบประจำสัปดาห์ถัดไป"
-with the day and time of the next weekly run, and takes a fetch by hand again. Nothing
+**Turning it off.** Save the form with the switch off, then open the page "ประกาศจาก e-GP". The
+weekly run is in the site's schedule only once that page has been opened on the machine, and
+its line "รอบประจำสัปดาห์ถัดไป", with the day and time of the next weekly run, is the sign that it
+is. The page takes a fetch by hand again. Nothing
 starts by itself before that Sunday: the days of a dropped run are asked for by hand, 31 at
 a time, or left to the next weekly run when they are among its 180.
 
@@ -3109,12 +3113,13 @@ a time, or left to the next weekly run when they are among its 180.
 page after the importer reached the machine, and the page shows the next time whenever the
 importer is not paused. It is not started while another run is unfinished: that week's run
 is left out. When the application was down at Sunday 19:00, the run starts within a minute
-of its return. A weekly run makes 1,620 requests for the feed, and one more for each notice
+of its return, and makes its first request at 17:05 when that is in the hours the feed is
+closed. A weekly run makes 1,620 requests for the feed, and one more for each notice
 it finds. At the pace of #684's fetch by hand on the development runtime, 27 requests and 3
-pages in about 3 minutes, that is about three hours: from 19:00 it ends the same night when
-nothing goes wrong, and a run that did not goes on at 17:05 the next day. It
-rewrites every e-GP Announcement of its 180 days, of which EmDash keeps the 50 newest
-revisions each.
+pages in about 3 minutes, that is about three hours (spec #680 "Runs" counted two and a half
+at the prototype's pace): from 19:00 it ends the same night when nothing goes wrong, and a run that did not goes on at 17:05 the next day. It
+rewrites every e-GP Announcement of its 180 days, and EmDash prunes each to its 50 newest
+revisions, some entries at a time.
 
 ## 8. Readiness interpretation
 

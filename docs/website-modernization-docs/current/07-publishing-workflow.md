@@ -40,8 +40,9 @@
 > edit of one does not last, and the one thing staff decide is whether it is Hidden (§3). The
 > importer reads e-GP once a week by itself, the one recurring schedule (§5). Everything else
 > publishes as before. Before the feature's switch-on the code may reach Production in a
-> Release: paused, it asks e-GP nothing, and publishes only the notices an Administrator hands
-> its import path, as the history is before the switch-on (spec #680 "The history, and the
+> Release: paused, it asks e-GP nothing. It still publishes from notices it holds already: the
+> ones an Administrator hands its import path, as the history is before the switch-on, and an
+> e-GP Announcement whose Hidden switch staff turn off (spec #680 "The history, and the
 > switch-on"; #685 comment 8079100629, answer 1). #681 builds the publication at an import, #683
 > Hidden and #685 the weekly run and the pause.
 

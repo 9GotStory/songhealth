@@ -724,10 +724,13 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   runtime, #685), and both verbs ask for `plugins:manage`, so an Editor, an Author and a
   Contributor get `403 FORBIDDEN`.
 - A save of the settings form calls no code of the plugin: the handler has no hook
-  (`src/api/handlers/plugin-settings.ts` `handlePluginSettingsUpdate`). `plugin:install` and
-  `plugin:activate` run only at a marketplace installation or update and when an Administrator
-  enables a plugin (`src/emdash-runtime.ts` `runPluginInstallLifecycle`, `setPluginStatus`),
-  never when the application starts. A configured plugin therefore has no moment of its own at
+  (`src/api/handlers/plugin-settings.ts` `handlePluginSettingsUpdate`). `plugin:install` runs
+  only at an installation from the marketplace or a registry, and `plugin:activate` only at an
+  update of an active plugin and when an Administrator enables one
+  (`src/emdash-runtime.ts` `runPluginInstallLifecycle`, `runPluginActivateLifecycle`,
+  `setPluginStatus`; their callers are the routes under
+  `src/astro/routes/api/admin/plugins/` and `src/plugins/lifecycle.ts`), never when the
+  application starts. A configured plugin therefore has no moment of its own at
   a start or a settings change: the e-GP importer asks for its weekly task when its Admin page
   is read, and reads its pause switch at each call (`./src/lib/egp-run.ts` `readImporter`,
   `advanceRun`; #685 comment 8079100629).
@@ -929,9 +932,11 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   and its next time is counted from that call (`CronExecutor` `tick`). Since `schedule` gives a
   task that is there its next time anew, a call of it for a task that is due and not yet
   claimed passes that time over: the e-GP importer asks only for a task `list()` does not hold
-  (`./src/plugins/egp-importer.ts` `wake`; #685).
-- EmDash keeps an entry's 50 newest revisions (`src/cleanup.ts` `REVISION_KEEP_COUNT`,
-  `pruneQueuedRevisions`), so an importer that rewrites its entries each week does not grow
+  at its times (`./src/lib/egp-run.ts` `keepScheduled`; #685).
+- EmDash prunes an entry to its 50 newest revisions, from a queue it takes 10 entries from at
+  each sweep (`src/cleanup.ts` `REVISION_KEEP_COUNT`, `REVISION_PRUNE_BATCH_SIZE`,
+  `pruneQueuedRevisions`), so the count holds only some time after many entries were rewritten,
+  and an importer that rewrites its entries each week does not grow
   their history without end (#685 comment 8079100629, answer 3, item 6).
 - `ctx.kv.getVersioned(key)` gives a value with its revision, and
   `ctx.kv.compareAndSet(key, revision, value)` writes only while that is still the revision,
