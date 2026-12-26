@@ -25,7 +25,7 @@ const MODELLED = new Set(collections.map(({ slug }) => slug));
 
 interface StoredEntry extends Entry {
 	trashed: boolean;
-	/** A saved change nobody published: the entry's own read answers with it, and no list does. */
+	/** A saved change nobody published: only the entry's list of revisions gives it. */
 	draftData?: Record<string, unknown>;
 	type?: string;
 	/** Raised by each change: the request that publishes names the one it read. */
@@ -198,14 +198,18 @@ export class SwitchOnSite {
 				);
 			return this.list(trashed, query);
 		}
+		if (part === "revisions") {
+			// It answers for an entry in the trash too (src/api/handlers/revision.ts handleRevisionList).
+			const { draftRevisionId, draftData } = entries.find((held) => held.id === id) ?? {};
+			return success({
+				items: draftData === undefined ? [] : [{ id: draftRevisionId, data: draftData }],
+			});
+		}
 		const entry = entries.find((held) => held.id === id && !held.trashed);
 		if (!entry) return refusal(404, "NOT_FOUND");
 		return part === "terms"
 			? success({ terms: entry.type === undefined ? [] : [{ slug: entry.type }] })
-			: success({
-					item: { ...entry, data: entry.draftData ?? entry.data },
-					_rev: String(entry.rev),
-				});
+			: success({ item: entry, _rev: String(entry.rev) });
 	}
 
 	private write(method: string, path: string, body: Record<string, unknown>): Reply {

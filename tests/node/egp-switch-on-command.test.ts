@@ -516,13 +516,29 @@ describe("egp-switch-on delete-files", () => {
 		site.add("pages", "changed", { draftRevisionId: "d", draftData: uses("procurement-7") });
 		// Of another collection, so no old entry, though it has the slug of one.
 		site.add("pages", "procurement-1", { trashed: true, data: uses("procurement-8") });
+		site.add("pages", "both", {
+			trashed: true,
+			draftRevisionId: "e",
+			draftData: uses("procurement-9"),
+		});
 		await onSite(t, site, ["delete-files"], {
 			want: 1,
 			has: [
+				"pages/pages-both uses the file of documents/procurement-9",
 				"pages/pages-changed uses the file of documents/procurement-7",
 				"pages/pages-procurement-1 uses the file of documents/procurement-8",
 			],
 			lacks: ["announcements/", "documents/documents-"],
+		});
+		assert.deepEqual(site.writes, []);
+	});
+
+	it("deletes nothing while an unpublished change cannot be read", async (t) => {
+		const site = switchedOn();
+		site.add("pages", "changed", { draftRevisionId: "gone" });
+		await onSite(t, site, ["delete-files"], {
+			want: 1,
+			has: ["delete-files: the unpublished change of pages/pages-changed cannot be read"],
 		});
 		assert.deepEqual(site.writes, []);
 	});

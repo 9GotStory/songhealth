@@ -22,13 +22,13 @@
 //   second run creates nothing. With --dry-run it stops after the counts, and reaches no site.
 // - take-out moves the 20 old procurement Announcements and their Documents to the trash;
 //   put-back brings them back, published with the date each had, and reads their addresses as a
-//   visitor. It refuses while the table's redirects hide them.
+//   visitor. It refuses while a redirect of the table stands at one of the 40.
 // - redirect gives the site the redirect table (scripts/egp-switch-on/plan.ts REDIRECT_TABLE), as
 //   EmDash's own redirects; undo-redirects gives it back the migration's.
 // - verify reads the site as a visitor and as the Administrator and changes nothing.
 // - delete-files deletes the 20 Documents' files from the Media Library, and reads that no address
 //   of theirs answers. Only a Recovery Set brings them back, so it refuses while an old entry is
-//   not in the trash or another entry uses a file.
+//   not in the trash or another entry uses a file, in an unpublished change or the trash too.
 //
 // One that stopped is run again: import sends the whole history again, and each other command that
 // writes reads the site first and does what is left. It exits 0 when it did all of it or found

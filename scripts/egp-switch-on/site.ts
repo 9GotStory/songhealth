@@ -60,12 +60,24 @@ export async function readSite(admin: helpers.CmsActor): Promise<Site> {
 
 const OLD_SLUGS = new Set<string | null>(OLD_NOTICES.map(({ slug }) => slug));
 
+/** The saved revisions of an entry, in the trash or not, the newest first, 100 at most. */
+async function revisionsOf(
+	admin: helpers.CmsActor,
+	collection: string,
+	{ id }: Entry,
+): Promise<Pick<Entry, "id" | "data">[]> {
+	const path = `/content/${collection}/${id}/revisions?limit=100`;
+	const answer = await call(admin, `reading the revisions of ${collection}/${id}`, path);
+	return helpers.nativeDataOf(answer)?.items as Pick<Entry, "id" | "data">[];
+}
+
 /**
- * Every entry that may hold a file, by collection: those outside the trash, and those in it but the
- * old ones. A list gives an entry as it is published, so one with an unpublished change is read by
- * itself too, which answers with the change (emdash 1.1.0 src/emdash-runtime.ts
- * `handleContentList`, `handleContentGet`). EmDash's own list of a file's uses is complete only
- * once the Administrator has indexed the site for it (docs/agents/emdash-1.1.0.md).
+ * Every entry but the old ones in the trash, by collection, for `deleteFilesRefusals`. Both lists
+ * give an entry's published fields alone, so an unpublished change is read from its revision, and
+ * of an entry in the trash, whose list does not say whether it has one, the newest revision (emdash
+ * 1.1.0 src/api/handlers/content.ts `handleContentListTrashed`, src/api/handlers/revision.ts
+ * `handleRevisionList`). EmDash's own list of a file's uses is complete only once the Administrator
+ * has indexed the site for it (docs/agents/emdash-1.1.0.md).
  */
 export async function readEntries(
 	admin: helpers.CmsActor,
@@ -75,14 +87,21 @@ export async function readEntries(
 	for (const collection of collections) {
 		const live = await entriesAt(admin, collection);
 		const changes: Entry[] = [];
-		for (const { id } of live.filter(hasUnpublishedChange)) {
-			const path = `/content/${collection}/${id}`;
-			const answer = await call(admin, `reading ${collection}/${id}`, path);
-			changes.push(helpers.nativeDataOf(answer)?.item as Entry);
+		for (const entry of live.filter(hasUnpublishedChange)) {
+			const revisions = await revisionsOf(admin, collection, entry);
+			const change = revisions.find(({ id }) => id === entry.draftRevisionId);
+			if (change === undefined) {
+				throw new OwnWords(`the unpublished change of ${collection}/${entry.id} cannot be read`);
+			}
+			changes.push({ ...entry, data: change.data });
 		}
 		const old = (OLD_COLLECTIONS as readonly string[]).includes(collection);
 		const trash = await entriesAt(admin, `${collection}/trash`);
 		const others = trash.filter(({ slug }) => !old || !OLD_SLUGS.has(slug));
+		for (const entry of others) {
+			const [newest] = await revisionsOf(admin, collection, entry);
+			if (newest !== undefined) changes.push({ ...entry, data: newest.data });
+		}
 		entries[collection] = [...live, ...changes, ...others];
 	}
 	return entries;
