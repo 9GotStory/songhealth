@@ -15,8 +15,8 @@
 # What the e-GP importer keeps must be gone too, whatever its marks: the notices, the records of
 # their addresses and the last run. No native route lists them, so they are counted in the
 # database (#684 retro: a suite's notice stayed for a day while the count read NONE). Its pause
-# switch left off is residue as well: the runtime would start a run of 1,620 requests to e-GP each
-# Sunday at 19:00 (#685).
+# switch left off is residue as well: the runtime would start a run of 1,620 requests for e-GP's
+# feed, and one more for each notice, each Sunday at 19:00 (#685).
 # EmDash's 404 log keeps the tests' misses too, but they can be removed only by clearing the log or
 # pruning it by age, not one by one, so those are counted without failing
 # (docs/operations/development-quadlet.md). A miss without the synthetic marks, such as one a person

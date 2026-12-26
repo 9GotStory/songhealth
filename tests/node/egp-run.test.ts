@@ -966,7 +966,8 @@ describe("the pause switch", () => {
 				finishedAt: undefined,
 			},
 		);
-		assert.ok(timeOf(Date.parse(droppedAt!)) < "2031-03-10 18:05:00", String(droppedAt));
+		// The run starts after the 18:01 call that ended the earlier one, and is dropped in the next.
+		assert.ok(timeOf(Date.parse(droppedAt!)) < "2031-03-10 18:03:00", String(droppedAt));
 		assert.ok(s.site.site("egp-99010000001-result"));
 		assert.deepEqual(
 			s.site.everyEntry().filter(({ slug }) => slug === "egp-99010000009-result"),

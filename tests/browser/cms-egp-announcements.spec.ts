@@ -300,8 +300,9 @@ test.afterAll(() => removeSuiteFixtures(admin, { movedSlugs }));
 test.afterEach(async () => {
 	const notices = given.splice(0);
 	const failures: string[] = [];
-	// First of all, since nothing below may keep it from running.
-	const pause = await restorePause();
+	// First of all, since nothing below may keep it from running; and what it throws keeps
+	// nothing below from running.
+	const pause = await restorePause().catch((error: unknown) => String(error));
 	if (pause !== "untouched" && pause !== "saved") failures.push(`the pause switch: ${pause}`);
 	// Each entry at a notice's address, and each the test read: one it moved is at another slug,
 	// and one it left in the trash is not read at any. A step with nothing to do answers 404: the
@@ -1426,11 +1427,12 @@ test("the page ประกาศจาก e-GP says on a fresh state that the i
 		// The pause this case turns on drops a run for good (#685 comment 8079100629, answer 3,
 		// item 4), so with a run kept on this runtime it changes nothing. "รอบล่าสุด" is the first
 		// line of a run's account, which the page shows of any run, whatever the switch.
+		// The form's two days show that the page was drawn, without which no line means anything.
 		await open();
 		expect(
-			await shows("รอบล่าสุด"),
-			'no run is kept on this runtime: its owner ends it and deletes it first (docs/operations/development-quadlet.md "Residue")',
-		).toBe(0);
+			{ days: await days.count(), runs: await shows("รอบล่าสุด") },
+			'the page is drawn and no run is kept on this runtime: its owner ends it and deletes it first (docs/operations/development-quadlet.md "Residue")',
+		).toEqual({ days: 2, runs: 0 });
 		pauseFound = { was: found };
 		// A fresh state: nothing kept for the switch.
 		seen.fresh = await writePause(admin, null);
@@ -1496,7 +1498,7 @@ test("the page ประกาศจาก e-GP says on a fresh state that the i
 	});
 });
 
-test("the pause switch is the Administrator's alone: an Editor, an Author, a Contributor and a visitor are refused to read it and to turn it off, and it stays as it was", async () => {
+test("the pause switch is the Administrator's alone: an Editor, an Author, a Contributor and a visitor are refused to read it and to turn it the other way, and it stays as it was", async () => {
 	test.skip(
 		roleFixture === undefined,
 		`set ${ROLE_FIXTURE_CREDENTIAL_ENV} to the role fixture PAT`,
