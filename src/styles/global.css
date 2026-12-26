@@ -209,9 +209,8 @@
 /*
  * The page's typefaces (#693; spec #692 "Foundations"), self-hosted by Astro's Fonts API, which
  * defines --font-anuphan and --font-mitr (astro.config.mjs). Anuphan sets all text; Mitr sets
- * headings and titles. Mitr's files are asked for no digit (src/lib/typefaces.ts), so a number in a
- * heading takes the next family, Anuphan. `inline` hands Tailwind the variables themselves, so the
- * page's default font follows them.
+ * headings and titles, the numbers in them too, with Anuphan until its files arrive. `inline` hands
+ * Tailwind the variables themselves, so the page's default font follows them.
  */
 @theme inline {
 	--font-sans: var(--font-anuphan);

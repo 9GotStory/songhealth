@@ -517,12 +517,12 @@ is stated in text with colour in support.
 ## 4. Typography
 
 - **Typefaces** (Feature 021 #693; spec #692 "Foundations"): Mitr at 500 and 600 for headings and
-  titles, Anuphan at 400, 500 and 600 for every other text and for every number, one inside a
-  heading too. Both are self-hosted through Astro's Fonts API (`src/lib/typefaces.ts`,
+  titles, Anuphan at 400, 500 and 600 for every other text. A number inside a heading or a title is
+  Mitr as its words are, and one that stands by itself, such as a date, a telephone number or a
+  count, is Anuphan (Product Owner, 2026-12-27: #693 comment 8099701394). Both are self-hosted through Astro's Fonts API (`src/lib/typefaces.ts`,
   `astro.config.mjs`, `src/assets/fonts/README.md`), and no font request leaves the site. An `h1` to
   `h6` takes Mitr by itself; a title that is no heading, such as the site title or a Quick Access
-  card's label, takes `font-heading`. Mitr's files are asked for no digit and no slash, so a number such as 4/2569
-  falls to Anuphan whole.
+  card's label, takes `font-heading`. Until Mitr's files arrive its text shows in Anuphan.
 - **Feature 021's scale** is §3.1's first table. A page takes it with its own ticket; the sizes
   below are of the pages that wait for theirs.
 - **Headings:** a page's H1 is H3 size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1
@@ -4367,7 +4367,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   changes its value. §6 brings `md` and `wide` into use, with gutters of 16, 24 and 40 px in place of
   16 and 24. §7.4 is the new shell: the menu behind one button at every width, its panel over the page
   and hidden once focus leaves the header, six entries without "หน้าแรก", and the footer's card
-  with the identity and the policy pages' links alone; `/contact` keeps the official channels. §3.2, §7.1, §9.10, §10 and §11 follow.
+  with the identity and the policy pages' links alone; `/contact` keeps the official channels.
+  §3.2, §7.1, §9.10, §10 and §11 follow.
   Authority: spec #692 "Foundations" and "The shell", its comments 8097192458 and 8097715583, and
-  #693 comments 8098093299 (how the panel closes, and the button under 360 px) and 8099520843 (the
-  footer's two links).
+  #693 comments 8098093299 (how the panel closes, and the button under 360 px), 8099520843 (the
+  footer's two links) and 8099701394 (a heading's numbers in Mitr).

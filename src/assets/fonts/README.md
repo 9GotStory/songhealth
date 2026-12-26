@@ -1,7 +1,7 @@
 # Mitr and Anuphan (self-hosted)
 
-The public site's typefaces (Feature 021 #693; ADR 0001): Mitr for headings and titles, Anuphan for
-every other text and for every number. The site serves these files from its own origin through
+The public site's typefaces (Feature 021 #693; ADR 0001): Mitr for headings and titles, the numbers
+in them too, and Anuphan for every other text and number. The site serves these files from its own origin through
 Astro's Fonts API (`fonts` in `astro.config.mjs`, by the list in `src/lib/typefaces.ts`), with
 `font-display: swap`. No font request ever leaves the site.
 

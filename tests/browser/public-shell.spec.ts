@@ -1325,7 +1325,7 @@ const OTHER_TITLES = [
 	'main p > a[href^="/documents/"]',
 ].join(", ");
 
-test("headings and titles are set in Mitr and every other text and every number in Anuphan, from files of the site's own origin with font-display swap, in weights 500 and 600 and 400, 500 and 600; no page asks for Noto Sans Thai", async ({
+test("headings and titles are set in Mitr, their numbers too, and every other text and number in Anuphan, from files of the site's own origin with font-display swap, in weights 500 and 600 and 400, 500 and 600; no page asks for Noto Sans Thai", async ({
 	page,
 	baseURL,
 }) => {
@@ -1353,6 +1353,8 @@ test("headings and titles are set in Mitr and every other text and every number 
 	};
 	const seen: Record<string, unknown> = {};
 	const expected: Record<string, unknown> = {};
+	/** The kinds of number met on any page, so neither reading is of nothing. */
+	const numbers = new Set<string>();
 	for (const path of [
 		"/",
 		"/news",
@@ -1391,11 +1393,9 @@ test("headings and titles are set in Mitr and every other text and every number 
 					for (const piece of text.data.split(/([0-9๐-๙]+)/).filter(Boolean)) {
 						const part = document.createElement("span");
 						part.textContent = piece;
-						if (/^[0-9๐-๙]+$/.test(piece)) part.dataset.read = "number";
-						else if (/[\p{L}]/u.test(piece)) {
-							const title = holder.closest(`${headings}, [data-title]`);
-							part.dataset.read = title ? "title" : "text";
-						}
+						const kind = holder.closest(`${headings}, [data-title]`) ? "title" : "text";
+						if (/^[0-9๐-๙]+$/.test(piece)) part.dataset.read = `number in ${kind}`;
+						else if (/[\p{L}]/u.test(piece)) part.dataset.read = kind;
 						text.before(part);
 					}
 					text.remove();
@@ -1403,17 +1403,23 @@ test("headings and titles are set in Mitr and every other text and every number 
 			},
 			[OTHER_TITLES, DEFAULT_SITE_TITLE] as const,
 		);
+		const inTitle = await facesOf("number in title");
+		const inText = await facesOf("number in text");
+		if (inTitle.read) numbers.add("in a title");
+		if (inText.read) numbers.add("in a text");
 		seen[place] = {
 			title: await facesOf("title"),
 			text: await facesOf("text"),
-			number: (await facesOf("number")).faces,
+			numbers: [inTitle.faces, inText.faces],
 		};
 		expected[place] = {
 			title: { read: true, faces: ["Mitr"] },
 			text: { read: true, faces: ["Anuphan"] },
-			number: seen[place] && ["Anuphan"],
+			numbers: [inTitle.read ? ["Mitr"] : [], inText.read ? ["Anuphan"] : []],
 		};
 	}
+	seen.numbers = [...numbers].sort();
+	expected.numbers = ["in a text", "in a title"];
 	const faces = await page.evaluate(() =>
 		[...document.fonts]
 			.map(({ family, weight, display }) => {

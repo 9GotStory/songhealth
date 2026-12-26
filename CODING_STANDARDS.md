@@ -49,8 +49,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - Colours, type, radii, shadows and the page container come from the tokens in
   `src/styles/global.css`. A colour or type style that the tokens lack becomes a named token
   there, with its source, and `docs/design/DESIGN.md` §3.1 records it.
-- Headings and titles are set in Mitr, every other text and every number in Anuphan, both served by
-  the site itself (`src/lib/typefaces.ts`; spec #692 "Foundations"; Feature 021 #693). An `h1` to
+- Headings and titles are set in Mitr, the numbers in them too, and every other text and number in
+  Anuphan, both served by the site itself (`src/lib/typefaces.ts`; spec #692 "Foundations"; Feature 021 #693). An `h1` to
   `h6` takes Mitr by itself, and a title that is no heading takes `font-heading`.
 - The design's source is the code with `docs/design/DESIGN.md` (ADR 0007, Feature 006): a
   design change updates both in the same pull request. A page that departs from `DESIGN.md`, or a

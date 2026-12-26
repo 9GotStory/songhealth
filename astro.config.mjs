@@ -227,13 +227,13 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
   },
-  // The public site's typefaces (#693; spec #692 "Foundations"): Anuphan for text and numbers and
+  // The public site's typefaces (#693; spec #692 "Foundations"): Anuphan for text and
   // Mitr for headings and titles, self-hosted through Astro's Fonts API. The local provider serves
   // the committed files (src/assets/fonts/, with their OFL licences and provenance) from the site's
-  // own origin, so no page sends a font request elsewhere. Mitr has no fallback of its own: a digit
-  // it is not asked for, and all its text until its files arrive, takes Anuphan, the next family of
-  // the heading's stack (src/styles/global.css --font-heading). With Astro 7.4.14's default the
-  // list would end in a metric copy of a local sans-serif, which holds digits
+  // own origin, so no page sends a font request elsewhere. Mitr has no fallback of its own: its
+  // text takes Anuphan, the next family of the heading's stack (src/styles/global.css
+  // --font-heading), until its files arrive. With Astro 7.4.14's default the list would end in a
+  // metric copy of a local sans-serif, which would come before Anuphan
   // (dist/assets/fonts/core/collect-component-data.js).
   fonts: [
     {
