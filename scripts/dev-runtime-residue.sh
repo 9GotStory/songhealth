@@ -12,6 +12,11 @@
 # listed and the exit status is 1. A fixture writes every Office Contact key at once, so a marked
 # value means its unmarked neighbours are a test's too, and `demo-dataset.ts add` replaces them all
 # with the dataset's (#316 retro: a full suite failed on /contact while the count read NONE).
+# What the e-GP importer keeps must be gone too, whatever its marks: the notices, the records of
+# their addresses and the last run. No native route lists them, so they are counted in the
+# database (#684 retro: a suite's notice stayed for a day while the count read NONE). Its pause
+# switch left off is residue as well: the runtime would start a run of 1,620 requests for e-GP's
+# feed, and one more for each notice, each Sunday at 19:00 (#685).
 # EmDash's 404 log keeps the tests' misses too, but they can be removed only by clearing the log or
 # pruning it by age, not one by one, so those are counted without failing
 # (docs/operations/development-quadlet.md). A miss without the synthetic marks, such as one a person
@@ -43,7 +48,14 @@ esac
 
 [[ -s $STATE_DIR/dev-pat && $(stat -c %a "$STATE_DIR/dev-pat") == 600 ]] \
   || die "the development PAT $STATE_DIR/dev-pat is missing or not mode 0600"
-python3 -I - "$STATE_DIR/dev-pat" "$ORIGIN" "$clear" <<'PY'
+# Notices, records and runs; empty when the database did not answer, which the count reports.
+importer=$(db_sql "SELECT count(*) FILTER (WHERE collection = 'notices'),
+  count(*) FILTER (WHERE collection = 'entries'),
+  (SELECT count(*) FROM options WHERE name = 'plugin:songhealth-egp-importer:state:run'),
+  (SELECT count(*) FROM options
+    WHERE name = 'plugin:songhealth-egp-importer:settings:paused' AND value::text = 'false')
+  FROM _plugin_storage WHERE plugin_id = 'songhealth-egp-importer'") || importer=
+python3 -I - "$STATE_DIR/dev-pat" "$ORIGIN" "$clear" "$importer" <<'PY'
 import json, sys, urllib.error, urllib.parse, urllib.request
 
 AUTH = {"Authorization": "Bearer " + open(sys.argv[1]).read().strip()}
@@ -131,6 +143,7 @@ try:
     left["redirects"] = marked(every("/_emdash/api/redirects", search=FIXTURE))
     misses = marked(every("/_emdash/api/redirects/404s"), MISSES)
     others = other_misses()
+    notices, records, runs, unpaused = map(int, sys.argv[4].split("|"))
 except (OSError, KeyError, ValueError) as error:  # urllib's errors and timeouts are OSErrors
     reason = error.code if isinstance(error, urllib.error.HTTPError) else type(error).__name__
     print(f"RESIDUE: UNKNOWN (the {'clear or the ' if clear != 'none' else ''}count failed: {reason})")
@@ -139,6 +152,12 @@ except (OSError, KeyError, ValueError) as error:  # urllib's errors and timeouts
 for kind, count in left.items():
     if count:
         print(f"LEFT: {count} synthetic {kind}")
+if notices or records or runs:
+    print(f"LEFT: the e-GP importer keeps {notices} notices, {records} address records and {runs} runs "
+          "(docs/operations/development-quadlet.md \"Residue\")")
+if unpaused:
+    print("LEFT: the e-GP importer's pause switch is off: it starts a run each Sunday at 19:00 "
+          "(docs/operations/development-quadlet.md \"Residue\")")
 print(f"404 log: {misses} synthetic misses counted, not cleared (--clear-404-log clears them)")
 print(f"404 log: {len(others)} misses without the synthetic marks")
 for miss in others:
@@ -150,7 +169,7 @@ if demo_unpublished:
     print("DEMO DATASET: INCOMPLETE (scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add)")
 if left["Office Contact values"] or left["social handles"]:
     print("SETTINGS: a test's (scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add)")
-found = any(left.values())
+found = any(left.values()) or notices or records or runs or unpaused
 if demo_unpublished:
     print("RESIDUE: FOUND (the demo dataset is incomplete)")
 else:

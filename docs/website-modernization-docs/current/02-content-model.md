@@ -1,9 +1,9 @@
 # Content Model — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 02-content-model
-> **Status:** CLEAN REBASELINE v2.6 — CURRENT native-only publication
-> **Version:** 2.6
-> **Last Updated:** 12 พฤศจิกายน 2569 (2026-11-12): Feature 008, the Service's icon
+> **Status:** CLEAN REBASELINE v2.7 — CURRENT native-only publication
+> **Version:** 2.7
+> **Last Updated:** 25 ธันวาคม 2569 (2026-12-25): Feature 020, e-GP Announcements
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`
 > **Purpose:** กำหนด semantic resources, fields และ relationships ที่ Songhealth ต้องการ โดยไม่สร้าง model ซ้ำกับ native CMS resources
 
@@ -38,6 +38,17 @@
 > 6786631899, #248 comment 6826430670):** Service gains an optional Icon (§12), chosen from a
 > fixed set of 18 by a Thai name for its picture. A Service without one shows the standard icon.
 > It is Feature 008's only model change.
+
+> **Feature 020 decision (Product Owner, 2026-12-22 to 2026-12-25; spec #680, #680 comment
+> 8050119826, `docs/adr/0013`):** an Announcement of the type จัดซื้อจัดจ้าง is an e-GP
+> Announcement (`GLOSSARY.md`): the site writes it from the office's e-GP Notices and keeps it in
+> step with e-GP by itself, and staff post no procurement Announcement by hand (§6). The
+> Announcement gains one field, Hidden, the one thing staff decide about an e-GP Announcement
+> (§6). No collection is added: the notices the site has read are the importer's own data, not
+> content. At the feature's switch-on, done when the redesigned Announcements pages are live, the
+> 20 procurement Announcements staff posted, and their PDF Documents, leave the site (spec #680
+> "The history, and the switch-on"). #681 builds the import of a winner notice, #682 the other
+> kinds of notice, and #683 the Hidden field.
 
 ---
 
@@ -137,8 +148,91 @@ Fields:
 - Announcement Date
 - Application/Open/Close datesเมื่อมี
 - related Documents
+- Hidden (Feature 020; acts on an e-GP Announcement only, below)
 
 Expiry/Closed เป็น **domain metadata/presentation state** ไม่ใช่เหตุผลสร้าง CMS workflow state ใหม่.
+
+**e-GP Announcement** (`GLOSSARY.md`; Feature 020, spec #680). An Announcement of the type
+จัดซื้อจัดจ้าง comes from e-GP alone. The site's importer writes it from the e-GP Notices of one
+stage of a procurement project, or of one procurement plan, and publishes it (`07` §3). It
+shows one of them, the latest, and rewrites these fields at every later run, so they are that
+notice's, not staff's:
+
+- Title: the kind of notice, then the project's name without a trailing "โดยวิธีเฉพาะเจาะจง",
+  such as "ประกาศผู้ชนะการเสนอราคา ซื้อเครื่องพิมพ์ตัวอย่าง"
+- Details: the notice's text as paragraphs, in the notice's own words and numerals, with the
+  rows of a table in it as a table, then a paragraph that links to the original on e-GP. A
+  notice e-GP serves no text for has one line in their place, "ระบบ e-GP
+  ไม่มีข้อความของประกาศฉบับนี้ให้แสดง", then the link (#682 comment 8056939010)
+- Announcement Date: the day the notice went up on e-GP, else the feed's date
+- Announcement Type: จัดซื้อจัดจ้าง
+- Open/Close dates: none; each run clears one staff added (#681 comment 8052723849)
+
+The kinds of e-GP Notice, by the type e-GP gives each, with the Announcement a kind belongs to
+and the words that open its title:
+
+| Announcement | Slug | Type | Title opens with |
+| --- | --- | --- | --- |
+| A procurement plan | `egp-plan-<plan number>` | P0 | แผนการจัดซื้อจัดจ้าง |
+| A project's invitation | `egp-<project number>-invitation` | B0 | ร่างเอกสารประกวดราคา |
+| | | 15 | ประกาศราคากลาง |
+| | | D0 | ประกาศเชิญชวน |
+| | | D2 | เปลี่ยนแปลงประกาศเชิญชวน |
+| | | D1 | ยกเลิกประกาศเชิญชวน |
+| A project's result | `egp-<project number>-result` | W0 | ประกาศผู้ชนะการเสนอราคา |
+| | | W2 | เปลี่ยนแปลงประกาศผู้ชนะการเสนอราคา |
+| | | W1 | ยกเลิกประกาศผู้ชนะการเสนอราคา |
+
+The latest notice of a stage is the one with the highest sequence number, then of the later
+day, which is the day it went up on e-GP, else the feed's date, then of the kind lower in the
+table (#682 comment 8056939010). So a winner notice that is cancelled shows as
+"ยกเลิกประกาศผู้ชนะการเสนอราคา …" at the same address, and shows as a winner notice again when it
+is issued again.
+
+A procurement plan is one notice and one Announcement, whatever number of items e-GP lists it
+as. Its title names the item with the lowest code, and how many more the notice lists, such as
+"แผนการจัดซื้อจัดจ้าง จัดซื้อเครื่องพิมพ์ตัวอย่าง และอีก 2 รายการ"; its items are the rows of the table
+in its details. A plan's number may open with a letter, which its slug has in lowercase, such
+as `egp-plan-m99080000001`.
+
+The importer keeps every notice it has read. Once it holds a notice's text, the same notice
+read again without text changes nothing.
+
+The importer gives it no related Documents. One staff attached stays, since a plugin cannot
+write an entry's related Documents in EmDash 1.1.0 (`docs/agents/emdash-1.1.0.md` "Plugins and
+plugin settings").
+
+It is made at the slug `egp-<project number>-result` for the result of a procurement project,
+`egp-<project number>-invitation` for its invitation and `egp-plan-<plan number>` for a
+procurement plan, which does not change when the title does. If staff change the slug, the
+importer still rewrites that entry, at the address they gave it (#681 comment 8052723849). An
+Announcement someone else made at one of these slugs is taken for the notice's at the next run,
+and rewritten (#681 comment 8053431900).
+
+Hidden ("ซ่อนประกาศนี้จากหน้าเว็บ") is a field of every Announcement, a tick that shows as a switch
+in the edit form and nowhere on a public page. Whoever may edit the entry decides it, an Editor
+or an Administrator (`06`). It acts on e-GP Announcements only (#680 comment 8050381591): on any
+other Announcement it changes nothing. The Admin's switch has no help text of its own
+(`docs/agents/emdash-1.1.0.md` "Admin input"), so the field's label carries it in brackets after
+the name (#683 comment 8061591774, answer 1): "มีผลเฉพาะประกาศจาก e-GP: เปิดแล้วประกาศออกจากหน้าเว็บทันที
+จนกว่าจะปิด ส่วนช่องอื่นของประกาศจาก e-GP เว็บเขียนทับจาก e-GP เองทุกครั้งที่ดึงข้อมูล".
+
+- **On.** The entry leaves the site at once: its address answers as a missing page, and the
+  Announcements list, the Homepage and `/search` no longer show it. The edit form saves by itself
+  two seconds after a change, so the switch needs no press of Save or Publish. The entry stays
+  off through every later run, which goes on rewriting it, unpublished, from its latest notice.
+  One that someone publishes or schedules while it is Hidden is taken off again as soon as it is
+  published (answer 2). One moved to the Trash is restored by the next run that reads its notice
+  (#681 comment 8052723849), still unpublished.
+- **Off.** An entry that was Hidden and is off the site is published again at once, with its
+  latest notice's content, whether the tick took it off or staff had unpublished it before they
+  turned the tick on (#683 comment 8064374479, decision 2); where the importer holds no notice
+  for it any more, as it stands. An e-GP Announcement staff unpublished and never made Hidden is
+  not published by a save: it is back at the next run that reads its notice, as any is.
+- **The importer never writes the tick, with one exception** (answer 3): when a Hidden entry was
+  deleted for good, the entry the next run makes at its address is made Hidden, so the staff
+  member's decision lasts. The importer keeps, beside the id of the entry it wrote for an
+  address, whether that entry is Hidden.
 
 ---
 

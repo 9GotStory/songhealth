@@ -5,12 +5,14 @@
 // its first check, which leaves one. Each case reads what the command did: its exit status, its
 // journal lines, the state file it leaves and the message the alert command received.
 //
-// The cases are for the lines #631 gave the command's `main`, which the planning module's test
-// (`tests/node/watch.test.ts`) does not reach: the units read a second time once the access log's
-// new lines are read, the time of that reading, and what "the proxy's notice while the application
-// runs" is handed. The site is not answered in any case: the request ends as one to a port nobody
-// listens on, so every check finds "the site through the proxy" failing, and "Songhealth's access
-// log" expects no line of the watch's own request. A case with the site answered is not here.
+// The cases are for the lines the planning module's test (`tests/node/watch.test.ts`) does not
+// reach. #631's: the units read a second time once the access log's new lines are read, the time of
+// that reading, and what "the proxy's notice while the application runs" is handed. #686's: the
+// importer's rows read from the database, the day the state keeps, and the messages and the weekly
+// report over a run of checks. The site is not answered in any case: the request ends as one to a
+// port nobody listens on, so every check finds "the site through the proxy" failing, and
+// "Songhealth's access log" expects no line of the watch's own request. A case with the site
+// answered is not here.
 //
 // The command reads its own clock, so the cases give times around the moment they run. One window
 // fails them: a case whose first check ends before Monday 01:00 UTC and whose next begins after it
@@ -33,10 +35,21 @@ import {
 	tool,
 	wrap,
 } from "./host-commands.helpers.ts";
-import { OK_200, VISITOR_200, WATCH_AGENT_IN_PROBE, noticeAt, retimed } from "./watch.helpers.ts";
+import {
+	OK_200,
+	VISITOR_200,
+	WATCH_AGENT_IN_PROBE,
+	egpTimes,
+	noticeAt,
+	retimed,
+} from "./watch.helpers.ts";
 
 const WATCH = fileURLToPath(new URL("../../scripts/watch.ts", import.meta.url));
 const LOG = "log/access.log";
+
+const DAY_MS = 24 * 60 * 60_000;
+/** An instant `days` days before the test's own clock, as the importer writes one. */
+const daysAgo = (days: number): string => new Date(Date.now() - days * DAY_MS).toISOString();
 
 /** The test's own clock, in Unix seconds, as an access line's `ts` gives a time. */
 const seconds = (): number => Date.now() / 1000;
@@ -61,6 +74,10 @@ const AHEAD = 60;
  *   last check. Its third, the manager's last lines about a failed unit (`-n 30`), no case asks: no
  *   run has shown its answer (untried), and the stand-in refuses it.
  * - `podman container inspect --format {{.State.Health.Status}} <container>`: `healthy`.
+ * - `podman exec <the database's container> sh -c '… psql …' sh <query>`: the case's answer
+ *   (`$STAND/egp`), in the forms PostgreSQL 18.7 printed on the development runtime (#686 comment
+ *   8083277782). Without one it ends as the real one did for a container that is not there: its
+ *   words on standard error and exit 125.
  */
 const TOOLS = `case "\${0##*/}" in
 systemctl)
@@ -82,6 +99,14 @@ journalctl)
 podman)
 	case "$*" in "container inspect --format {{.State.Health.Status}} systemd-songhealth-"*)
 		echo healthy; exit 0;;
+	'exec systemd-songhealth-db sh -c exec psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1" sh SELECT '*"FROM options"*)
+		[ $# -eq 7 ] || exit 99
+		echo x >> "$STAND/egp-asked"
+		if [ ! -f "$STAND/egp" ]; then
+			echo 'Error: no container with name or ID "systemd-songhealth-db" found: no such container' >&2
+			exit 125
+		fi
+		while IFS= read -r line; do printf '%s\\n' "$line"; done < "$STAND/egp"; exit 0;;
 	esac;;
 esac
 exit 99`;
@@ -190,6 +215,7 @@ class WatchBox extends Sandbox {
 				`SONGHEALTH_ALERT_COMMAND=${this.path("bin/alert")}\nSONGHEALTH_ACCESS_LOG=${this.path(LOG)}\n`,
 			);
 			this.write("stand/site.mjs", NO_SITE);
+			this.importer({ off: null });
 			this.write(LOG, "");
 		});
 	}
@@ -201,7 +227,7 @@ class WatchBox extends Sandbox {
 	 * 7946600943, probe 1). The names and the times are the case's; the application's own unit is
 	 * untried while it stops. `stopped`: when the application's stop began, in Unix seconds.
 	 */
-	units(stopped?: number): string {
+	units(stopped?: number, database = { state: "active", sub: "running" }): string {
 		const app = block("songhealth-app.service", {
 			state: stopped === undefined ? "active" : "deactivating",
 			sub: stopped === undefined ? "running" : "stop",
@@ -211,8 +237,7 @@ class WatchBox extends Sandbox {
 			invocation: "155260663416447ca8c9caac55b4b941",
 		});
 		const db = block("songhealth-db.service", {
-			state: "active",
-			sub: "running",
+			...database,
 			leftInactive: this.up - 67,
 			entered: this.up - 60,
 			invocation: "7ef16a78b9b645218beede33d7c9e69d",
@@ -256,16 +281,58 @@ class WatchBox extends Sandbox {
 	}
 
 	/**
+	 * What the database answers of the importer's rows from now on: whether the switch is off, null
+	 * for no row, and the times its run holds, or that it holds one without a time (`unfinished`).
+	 * `null`: podman cannot reach the container.
+	 */
+	importer(
+		rows: { off: boolean | null; finished?: string; before?: string; unfinished?: true } | null,
+	): void {
+		rmSync(this.path("stand/egp"), { force: true });
+		if (rows === null) return;
+		const { off, finished = null, before = null, unfinished = false } = rows;
+		const held = unfinished || finished !== null || before !== null;
+		this.write(
+			"stand/egp",
+			`{"off" : ${off}, "run" : ${held ? egpTimes(finished, before) : "null"}}\n`,
+		);
+	}
+
+	/** Has the host's alert command refuse each message, or take them again. */
+	refuse(on: boolean): void {
+		const end = on ? "exit 1" : "exit 0";
+		this.script(
+			"bin/alert",
+			`{ printf 'Subject: %s\\n' "$1"; ${tool("cat")}; } > "$STAND/alert"; ${end}`,
+		);
+	}
+
+	/** Moves the day the state holds for the importer's switch back by `days`. */
+	switchedOnEarlier(days: number): void {
+		const state = JSON.parse(this.read(`${STATE}/watch.json`) ?? "") as WatchState;
+		assert.ok(state.egpSwitchedOnAt !== undefined);
+		const at = Date.parse(state.egpSwitchedOnAt) - days * DAY_MS;
+		this.write(
+			`${STATE}/watch.json`,
+			JSON.stringify({ ...state, egpSwitchedOnAt: new Date(at).toISOString() }),
+		);
+	}
+
+	/**
 	 * One check, `node scripts/watch.ts`: systemctl answers its first call with the first reading
 	 * and its second with the second; `null` is the user manager out of reach. By default the
 	 * application is active at both.
 	 */
-	async check(first: string | null = this.units(), second = first): Promise<Checked> {
-		for (const file of ["readings", "alert", "site-asked", "units-1", "units-2"])
+	async check(
+		first: string | null = this.units(),
+		second = first,
+		args: readonly string[] = [],
+	): Promise<Checked> {
+		for (const file of ["readings", "alert", "site-asked", "egp-asked", "units-1", "units-2"])
 			rmSync(this.path(`stand/${file}`), { force: true });
 		if (first !== null) this.write("stand/units-1", first);
 		if (second !== null) this.write("stand/units-2", second);
-		const ran = await runCommand(this, WATCH, [], {
+		const ran = await runCommand(this, WATCH, args, {
 			PATH: this.path("bin"),
 			HOME: this.path("home"),
 			TMPDIR: this.path("tmp"),
@@ -290,7 +357,7 @@ class WatchBox extends Sandbox {
 			has: [
 				"watch: no state yet: this is the watch's first check",
 				`watch: sent through <sandbox>/bin/alert: Songhealth: ${SITE} failing`,
-				`checked: 11 ok, 1 failing (site), ${UNJUDGED}; message sent`,
+				`checked: 12 ok, 1 failing (site), ${UNJUDGED}; message sent`,
 			],
 			alert: [
 				`Subject: Songhealth: ${SITE} failing\n`,
@@ -305,10 +372,11 @@ class WatchBox extends Sandbox {
 const SITE = "the site through the proxy";
 const NOTICE = "the proxy's notice while the application runs";
 const ACCESS_LOG = "Songhealth's access log";
+const EGP = "the e-GP importer's runs";
 /** The checks no case here has judged: no night is due yet, and the host names no backup status. */
 const UNJUDGED = "2 not judged (night, offsite)";
 /** The journal's last line of a check that found nothing new: the site still does not answer. */
-const NOTHING_NEW = `checked: 11 ok, 1 failing (site), ${UNJUDGED}; message not due`;
+const NOTHING_NEW = `checked: 12 ok, 1 failing (site), ${UNJUDGED}; message not due`;
 /**
  * The message and the journal of a check that found one notice answered while the unit ran, among
  * `requests` new lines of which `others` are notices it could not place there.
@@ -316,7 +384,7 @@ const NOTHING_NEW = `checked: 11 ok, 1 failing (site), ${UNJUDGED}; message not 
 const announced = (requests = 1, others = 0) => ({
 	has: [
 		`watch: sent through <sandbox>/bin/alert: Songhealth: ${NOTICE} failing`,
-		`checked: 10 ok, 2 failing (site, notice-while-running), ${UNJUDGED}; message sent`,
+		`checked: 11 ok, 2 failing (site, notice-while-running), ${UNJUDGED}; message sent`,
 	],
 	alert: [
 		`Subject: Songhealth: ${NOTICE} failing\n`,
@@ -450,7 +518,7 @@ describe(
 					has: [
 						"Failed to connect to user scope bus",
 						"watch: the units' state: systemctl exited 1",
-						`checked: 10 ok, 1 failing (site), 3 not judged (notice-while-running, night, offsite); message not due`,
+						`checked: 11 ok, 1 failing (site), 3 not judged (notice-while-running, night, offsite); message not due`,
 					],
 					week: { requests: 2, notices: 2, noticesWhileRunning: 1 },
 				});
@@ -491,7 +559,7 @@ describe(
 				expectCheck(await box.check(), {
 					want: 0,
 					has: [
-						`checked: 9 ok, 2 failing (site, access-log), 3 not judged (notice-while-running, night, offsite); message sent`,
+						`checked: 10 ok, 2 failing (site, access-log), 3 not judged (notice-while-running, night, offsite); message sent`,
 					],
 					alert: [
 						`Subject: Songhealth: ${ACCESS_LOG} failing\n`,
@@ -500,6 +568,202 @@ describe(
 					notAlert: [NOTICE],
 					week: { requests: 1, notices: 0, noticesWhileRunning: 0 },
 				});
+			}));
+	},
+);
+
+describe(
+	"watch.ts: the e-GP importer's runs, read from the database (#686)",
+	{ concurrency: true },
+	() => {
+		/** No access line is added in these cases. */
+		const week = { requests: 0, notices: 0, noticesWhileRunning: 0 };
+		const quiet = { want: 0, has: [NOTHING_NEW], week };
+		const failing = `checked: 11 ok, 2 failing (egp-runs, site), ${UNJUDGED}`;
+		/** The check that announces it, with what its line says. */
+		const raised = (text: string) => ({
+			want: 0,
+			has: [
+				`watch: sent through <sandbox>/bin/alert: Songhealth: ${EGP} failing`,
+				`${failing}; message sent`,
+			],
+			alert: [`Subject: Songhealth: ${EGP} failing\n`, `Failing now:\n- ${EGP}: ${text}\n`],
+			week,
+		});
+		const recovered = {
+			want: 0,
+			has: [`checked: 12 ok, 1 failing (site), ${UNJUDGED}; message sent`],
+			alert: [`Subject: Songhealth: ok again: ${EGP}\n`, `OK again:\n- ${EGP} (failing since `],
+			notAlert: ["Failing now"],
+			week,
+		};
+
+		it("raises nothing for a run that finished 13 days ago, one message at 14 days, none at the next check, and one when a newer run has finished", () =>
+			onHost(async (box) => {
+				box.importer({ off: true, finished: daysAgo(13) });
+				await box.firstCheck();
+				expectCheck(await box.check(), quiet);
+				assert.equal(box.read("stand/egp-asked"), "x\n", "one question to the database a check");
+				const last = daysAgo(14);
+				box.importer({ off: true, finished: last });
+				expectCheck(
+					await box.check(),
+					raised(`no run has finished in the last 14 days: the last one finished at ${last}`),
+				);
+				const silent = { want: 0, has: [`${failing}; message not due`], week };
+				expectCheck(await box.check(), silent);
+				box.importer({ off: true, before: last });
+				expectCheck(await box.check(), silent);
+				box.importer({ off: true, finished: daysAgo(0), before: last });
+				expectCheck(await box.check(), recovered);
+				expectCheck(await box.check(), quiet);
+			}));
+
+		it("raises it while the importer is paused", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				const last = daysAgo(14);
+				box.importer({ off: false, finished: last });
+				expectCheck(
+					await box.check(),
+					raised(`no run has finished in the last 14 days: the last one finished at ${last}`),
+				);
+			}));
+
+		it("raises nothing of an importer that was never switched on, and keeps no day for it", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				for (const off of [null, false]) {
+					box.importer({ off });
+					const got = await box.check();
+					expectCheck(got, quiet);
+					assert.equal(got.state.egpSwitchedOnAt, undefined);
+				}
+			}));
+
+		it("counts one that never finished a run from the check that first read the switch off, which the state keeps when it is paused again", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				box.importer({ off: true });
+				const before = new Date().toISOString();
+				const first = await box.check();
+				expectCheck(first, quiet);
+				const since = first.state.egpSwitchedOnAt;
+				assert.ok(
+					since !== undefined && since >= before && since <= new Date().toISOString(),
+					String(since),
+				);
+				assert.equal((await box.check()).state.egpSwitchedOnAt, since);
+				box.importer({ off: false });
+				box.switchedOnEarlier(13);
+				expectCheck(await box.check(), quiet);
+				box.switchedOnEarlier(1);
+				const got = await box.check();
+				assert.ok(got.state.egpSwitchedOnAt !== undefined);
+				expectCheck(
+					got,
+					raised(
+						`no run has finished since the watch first knew the importer had been switched on, at ${got.state.egpSwitchedOnAt}`,
+					),
+				);
+			}));
+
+		it("counts one that was paused in its first run anew once the watch's state was removed", () =>
+			onHost(async (box) => {
+				box.importer({ off: false, unfinished: true });
+				await box.firstCheck();
+				const { state } = await box.check();
+				assert.ok(state.egpSwitchedOnAt !== undefined);
+				box.switchedOnEarlier(14);
+				const got = await box.check();
+				assert.match(got.alert ?? "", /no run has finished since the watch first knew/);
+			}));
+
+		it("sends one message for each new way it fails, and one once it passes again", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				const last = daysAgo(14);
+				const overdue = `no run has finished in the last 14 days: the last one finished at ${last}`;
+				box.importer({ off: true, finished: last });
+				assert.ok((await box.check()).alert?.includes(overdue));
+				box.importer(null);
+				assert.ok((await box.check()).alert?.includes("cannot be read from the database"));
+				box.importer({ off: true, finished: last });
+				assert.ok((await box.check()).alert?.includes(overdue));
+				assert.equal((await box.check()).alert, undefined);
+				box.importer({ off: true, finished: daysAgo(0) });
+				assert.match((await box.check()).alert ?? "", /ok again/i);
+			}));
+
+		it("sends the message again at the next check when the alert command refused it", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				const last = daysAgo(14);
+				box.importer({ off: true, finished: last });
+				box.refuse(true);
+				const refused = await box.check();
+				expectCheck(refused, {
+					...raised("no run has finished in the last 14 days"),
+					alert: [`Subject: Songhealth: ${EGP} failing\n`],
+					want: 1,
+					has: [`${failing}; message refused`],
+				});
+				assert.equal(refused.state.announced["egp-runs"], undefined);
+				box.refuse(false);
+				expectCheck(
+					await box.check(),
+					raised(`no run has finished in the last 14 days: the last one finished at ${last}`),
+				);
+			}));
+
+		it("raises one message when podman cannot reach the database that runs, its words in the journal alone, and one once the rows are read again", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				box.importer(null);
+				const wanted = raised("the importer's rows cannot be read from the database");
+				expectCheck(await box.check(), {
+					...wanted,
+					has: [
+						...wanted.has,
+						"Error: no container with name or ID",
+						"watch: the e-GP importer's rows: podman exited 125",
+					],
+					notAlert: ["no container with name"],
+				});
+				expectCheck(await box.check(), { want: 0, has: [`${failing}; message not due`], week });
+				box.importer({ off: null });
+				expectCheck(await box.check(), recovered);
+			}));
+
+		it("asks nothing and judges nothing while the database's unit does not run or systemd does not report it, and what it said stands", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				box.importer({ off: true, finished: daysAgo(14) });
+				const before = await box.check();
+				assert.ok(before.state.announced["egp-runs"] !== undefined);
+				for (const units of [
+					box.units(undefined, { state: "deactivating", sub: "stop" }),
+					box.units(undefined, { state: "activating", sub: "start" }),
+					null,
+				]) {
+					const got = await box.check(units);
+					assert.match(got.ran.out, /not judged \((?:[\w-]+, )*egp-runs, /);
+					assert.equal(box.read("stand/egp-asked"), undefined);
+					assert.ok(!(got.alert ?? "").includes(EGP), String(got.alert));
+					assert.deepEqual(got.state.announced["egp-runs"], before.state.announced["egp-runs"]);
+					assert.equal(got.state.egpSwitchedOnAt, before.state.egpSwitchedOnAt);
+				}
+			}));
+
+		it("names the last finished run in the weekly report", () =>
+			onHost(async (box) => {
+				await box.firstCheck();
+				const last = daysAgo(3);
+				box.importer({ off: true, before: last });
+				const { ran, alert = "" } = await box.check(undefined, undefined, ["--report"]);
+				assert.equal(ran.code, 0, ran.err);
+				assert.ok(alert.startsWith("Subject: Songhealth: weekly health report"), alert);
+				assert.ok(alert.includes(`\n- ${EGP}: OK, the last run finished at ${last}\n`), alert);
 			}));
 	},
 );

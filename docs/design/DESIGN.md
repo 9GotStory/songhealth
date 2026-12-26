@@ -1,6 +1,6 @@
 # Songhealth — Design System & Public UI Contract
 
-> **Status:** v1.12, current. Feature 006's design was accepted on #144; Feature 007's
+> **Status:** v1.13, current. Feature 006's design was accepted on #144; Feature 007's
 > bounded refinements follow spec #190, implemented by #191–#198, and were accepted on #190
 > (Product Owner, 2026-11-10: #190 comment 6759434955). Feature 008's redesign follows spec #239,
 > implemented by #240–#250, and was accepted on #239 (Product Owner, 2026-11-13: #239 comment
@@ -22,8 +22,9 @@
 > with it every public page has the new design. Feature 016, the production track (spec #450),
 > changes no page; v1.10 records the blueprint's new version (#452). Feature 018's Feedback page
 > follows spec #512, built by #513 to #516. Feature 019's lightbox follows spec #551, built by
-> #552.
-> **Updated:** 2026-12-24 (#665); first drafted 2026-10-30
+> #552. Feature 020, procurement notices from e-GP (spec #680), changes no page in its first
+> tickets; v1.13 is its version, and §13 names the blueprint without one (#681 and its retro).
+> **Updated:** 2026-12-25 (Feature 020 #681); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -177,6 +178,16 @@
 > closing it, with the browser's Back too, leaves the page where it was, and where it cannot run the
 > links open the files (§9.1, §9.2, §9.13). PhotoSwipe 5.4.4's stylesheet joins as the one named
 > exception to §3 rule 4. #552 builds it, with its decisions in §13's change history.
+
+> **Feature 020 decision (Product Owner, 2026-12-22 to 2026-12-25; spec #680, #680 comment
+> 8050119826):** the office's procurement notices come to the site from e-GP as e-GP
+> Announcements (`GLOSSARY.md`), and on the pages as they are an e-GP Announcement is an
+> Announcement like any other: the feature's first tickets change no page, token, component or
+> measure. A later ticket of the feature, after the redesigned Announcements pages are in `main`,
+> designs three states on them, from a prototype screenshot the Product Owner picks: the
+> Announcement page with text and no file, the kind of notice on a row, and the page header's
+> date. #681 brings §13's citation of `10` to its new version; each ticket's decisions go in §13's
+> change history.
 
 ## 1. Scope, authority and status
 
@@ -3507,8 +3518,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 - Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.7, 2026-11-13);
   `03-sitemap.md` (v2.7, 2026-11-13); staff guidance in `05` §5.1.
-- Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md` (v2.11,
-  2026-12-24); `README.md`; `CLAUDE.md`.
+- Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md`; `README.md`;
+  `CLAUDE.md`.
 - Decisions: ADR 0001 (Tailwind CSS v4), ADR 0003 (CMS images in production), ADR 0007 (the
   design's source).
 - Feature 006: spec #144 and tickets #145 to #151.
@@ -4284,3 +4295,11 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   baseline follows the move of the database image from 18.6 for the vulnerabilities 18.7 fixes. No
   page, token, component or measure changes. Authority: #665, which the Product Owner chose on
   2026-12-24 (#659's decisions of that date, item 3).
+- **v1.13 the blueprint's version (2026-12-25, Feature 020 #681):** §13 cites `10` at v2.12, which
+  puts Feature 020's e-GP importer under its Extension Gate. No page, token, component or measure
+  changes, and §1 to §12 stand as v1.12 left them. Authority: spec #680 "The public pages" and
+  "Documents that change with the code"; CODING_STANDARDS "Documents", Citers and Amendments.
+- **v1.13 §13 names the blueprint without its version (2026-12-25, Feature 020 #681 retro):** each
+  new version of `10` had made a version entry here, v1.10 at #452, v1.12 at #659 and v1.13 at
+  #681, for tickets that change no design rule. No page, token, component or measure changes. Authority: #681
+  comment 8055669514, item 4.

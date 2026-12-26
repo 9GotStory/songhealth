@@ -212,7 +212,8 @@ Read "Every test", then the heading that fits the ticket's tests.
 - A case fails without the clause it is for. `node scripts/mutants.ts <module> <test> <list.json>
   <out-dir>` shows it for a module's clauses: it runs the test against a copy of the module for each
   clause changed, and prints the mutants no case notices (#631 retro: six tickets had each copied a
-  script for this). A line holds more clauses than its removal shows: its place after the step it
+  script for this). For a module the test reaches by starting a command, the command's file is a
+  fifth argument (#687 retro). A line holds more clauses than its removal shows: its place after the step it
   must follow, each argument against its neighbouring value, and each member of a list or object
   it builds. A mutant of each kind stands beside the one that removes the line (#644 retro: the
   ticket's nine mutants were all caught, and six of the reviewer's passed: a line moved, an
@@ -392,6 +393,11 @@ Read "Every test", then the heading that fits the ticket's tests.
 - A stand-in for a tool the command writes to, such as psql given a script on its standard input,
   reads that input before it answers, as the real tool does. One that answers first ends the
   command's write with EPIPE on a loaded machine (#590 retro: R13 failed once so).
+- A stand-in answers one command line: its pattern holds every option and argument the command
+  gives, and it refuses any other call (`exit 99`). A query that no test runs against the real tool
+  is held, whole, to the text its probe ran (`tests/node/watch.test.ts`, the e-GP importer's runs).
+  #686 retro: the psql stand-in matched the call's two ends alone, and seven mutants of the query
+  and of psql's options passed.
 - A fixture for a tool the script runs with a field list, such as `journalctl --output-fields`,
   holds only the fields that list asks for, passed through the script's own list (`asPrinted` in
   `tests/node/watch.test.ts`). #462 retro: the fixtures carried `_SYSTEMD_INVOCATION_ID`, which
@@ -448,6 +454,14 @@ row a reading, and review tries each row. A question to the Product Owner about 
 rule for the whole table. In #631 the new check passed with "0 notices" while systemd did not
 report the application's unit; the first answer named two readings, and the next review found the
 same pass in two more.
+
+A time such a command reads is one in the form its writer gives it, and any other text is wrong
+content. `Date.parse` and `new Date` take a day out of other text: `notice 2026-12-25` reads as that
+day and `A-TEXT 5` as one in 2001 (Node 26.15.1). A time Songhealth's own code wrote equals its own
+`toISOString()` (`scripts/watch/plan.ts` `egpLastFinished`). Review runs
+`git grep -n -e 'Date\.parse(' -e 'new Date(' -- 'scripts/*.ts'` and tries text that only holds a day
+on each reading the change adds. In #686 such a text passed as the time of a finished run; the
+readings from before it are #730's.
 
 A tool that such a command, or `scripts/release.ts`, asks a question answers "no" only by the exit
 its documentation gives that meaning: `podman image exists` exits 1 for an image that is not there
@@ -531,6 +545,19 @@ its refusals before it asks. Review reads each against the steps that run after 
   (`scripts/deployment.ts` `activeState`).
 
 Three review rounds of #463's code did not find these; the rehearsal machine did.
+
+A command that changes a site or a host in several steps, such as `scripts/egp-switch-on.ts`, exits
+0 only where it has read the outcome the step is for, as the person it is for meets it: a visitor's
+answer from the address, not the row that should cause it. Its "already done" is that same reading. A
+step that leaves the reading to a later command, as `redirect` does to `verify`, has the runbook run
+that command next.
+Review writes a table and tries each cell: one row a step, one column a state the step can start
+from, which are the one it expects, its own run stopped half-way, its own run repeated, and each
+other step not yet run, run or undone. Each cell either refuses before the first change, or ends in
+the outcome, or exits 1 and names what is missing. In #687 three cells exited 0 on something else: a
+second `delete-files` while a deleted file still answered, `put-back` under redirects that hid what
+it brought back, and `redirect` to pages not yet imported. The steps' order in the runbook was the
+only guard, and the rehearsal, which kept that order, passed.
 
 A refusal, an exit status or a line that a host command gains has a case in
 `tests/node/<command>-command.test.ts`, which runs the command itself with stand-ins

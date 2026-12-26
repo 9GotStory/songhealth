@@ -1,9 +1,9 @@
 # Native Publishing Lifecycle — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 07-publishing-workflow
-> **Status:** CLEAN REBASELINE v2.5 — CURRENT native-only publication
-> **Version:** 2.5
-> **Last Updated:** 3 พฤศจิกายน 2569 (2026-11-03): Feature 004, ITA in V1
+> **Status:** CLEAN REBASELINE v2.6 — CURRENT native-only publication
+> **Version:** 2.6
+> **Last Updated:** 26 ธันวาคม 2569 (2026-12-26): Feature 020, e-GP Announcements
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`, `04-homepage.md`, `05-admin-cms.md`, `06-roles-permissions.md`
 > **Purpose:** กำหนด publishing semantics ที่ Songhealth ต้องการโดยใช้ lifecycle ของ CMS เป็น baseline และไม่สร้าง workflow engine ซ้ำ
 
@@ -33,6 +33,18 @@
 > **Feature 004 decision (Product Owner, 2026-11-02; spec #121, `docs/adr/0006`):** MOITs publish
 > through the same native lifecycle as other content (§6, §12). ITA has no historical-evidence
 > guard; the staff precautions are in `05` §7.
+
+> **Feature 020 decision (Product Owner, 2026-12-22 to 2026-12-25; spec #680, #680 comment
+> 8050119826, `docs/adr/0013`):** the site publishes e-GP Announcements (`GLOSSARY.md`) itself
+> and rewrites them at every run of its importer: no person presses Publish on one, a staff
+> edit of one does not last, and the one thing staff decide is whether it is Hidden (§3). The
+> importer reads e-GP once a week by itself, the one recurring schedule (§5). Everything else
+> publishes as before. Before the feature's switch-on the code may reach Production in a
+> Release: paused, it asks e-GP nothing. It still publishes from notices it holds already: the
+> ones an Administrator hands its import path, as the history is before the switch-on, and an
+> e-GP Announcement whose Hidden switch staff turn off (spec #680 "The history, and the
+> switch-on"; #685 comment 8079100629, answer 1). #681 builds the publication at an import, #683
+> Hidden and #685 the weekly run and the pause.
 
 ---
 
@@ -90,6 +102,19 @@ Draft-only author    → Native Save Draft
 
 เปิด requirement เหล่านี้ใหม่ได้เมื่อมี workflow จริงของหน่วยงานหรือข้อกำกับที่ต้องพิสูจน์การอนุมัติอย่างเป็นทางการ.
 
+**One exception: e-GP Announcements** (Feature 020; `docs/adr/0013`; `02` §6). The site's
+importer publishes an e-GP Announcement when it creates it and each time it rewrites it, and
+no person presses Publish. Each run rewrites the title, details, date and type from the
+notice and clears the open and close dates (`02` §6), so a staff edit of those is gone after
+the next run that reads the notice, and an e-GP
+Announcement that staff unpublished, moved to the Trash or deleted is back then too. Staff
+take one off the site by turning on Hidden in its edit form, which lasts until they turn it off
+(#683; `02` §6): the importer unpublishes the entry at once, keeps it unpublished through every
+run, takes it off again as soon as it is published, by a person or on a schedule, and publishes
+it again, with its latest notice's content, when Hidden is turned off. This is no
+approval or review step, and it adds no lifecycle state: the importer writes through the
+native content operations a plugin is given (`10` §22).
+
 ---
 
 # 4. Published Changes
@@ -126,6 +151,16 @@ Version 1 รองรับ one-time future publishing ผ่าน native sche
 - queue console
 - custom retry manager
 - scheduled-unpublish engine
+
+**One exception to "no recurring schedules"** (Feature 020; `docs/adr/0013`): the e-GP
+importer reads e-GP by itself once a week, on Sunday at 19:00 Asia/Bangkok, over the 180 days
+that end on the day it starts (#685; #685 comment 8079100629). The site runs this schedule
+itself: nobody sets it, and the importer asks EmDash's scheduler for it the first time the
+Admin page "ประกาศจาก e-GP" is opened (`05` §3.3). It is the importer's own schedule, not a
+schedule staff set on content, and it brings no schedule editor, queue console or retry
+manager. The Administrator's pause switch stops it: while the importer is paused no weekly run
+starts, and on a new installation it is paused until an Administrator first turns the switch
+off (`05` §3.3; `docs/operations/production-foundation.md` §7.14).
 
 หาก content type มีวันหมดอายุ ให้ model เป็น domain metadata ก่อน และเลือกกลไกที่เล็กที่สุดใน implementation.
 

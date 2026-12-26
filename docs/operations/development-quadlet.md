@@ -104,6 +104,14 @@ the real state first and only adds what is missing:
     `PLAYWRIGHT_BASE_URL`, the credential file paths (`SONGHEALTH_DEV_ACCESS`,
     `SONGHEALTH_ROLE_FIXTURE_ACCESS`, `SONGHEALTH_T021_ROUTE_ACCESS`) and
     `SONGHEALTH_ADMIN_SESSION=dev-bypass`. A variable set beforehand, even to empty, wins.
+  - **Frames.** The wrapper first looks whether headless Chromium draws a frame on the
+    workstation (`scripts/browser-frames.ts`, about a second, three when none comes). A graphics
+    card that hangs its driver leaves a page without frames: a read and a `goto` pass, and a
+    click or a screenshot waits out the case's time limit. On no frame the command gets
+    Chromium's own software driver (`VK_DRIVER_FILES`, `VK_ICD_FILENAMES`,
+    `LIBGL_ALWAYS_SOFTWARE=1`) and the wrapper says so in one line on standard error, which a
+    run's evidence keeps. A browser started without the wrapper, the Playwright MCP's too, is not
+    covered (#683 retro).
   - **One run at a time, and a quiet host.** The runtime is one application and one database, and
     a suite's cases have 30 seconds each: start no second suite, and run no build, typecheck or
     formatter on the host while one runs (#247 retro: four cases timed out beside
@@ -140,7 +148,14 @@ the real state first and only adds what is missing:
     left behind: synthetic entries (live or in trash), media, terms, bylines, redirects and menu
     items. It exits 1 while any remain. It also counts the demo dataset's entries and lists any
     that is not published, with exit 1: a suite that returns the runtime's content to draft can
-    fail to give it back, and `demo-dataset.ts add` publishes it again.
+    fail to give it back, and `demo-dataset.ts add` publishes it again. What the e-GP importer
+    keeps counts as residue whatever its marks: its notices, the records of their addresses and
+    its last run. After the Announcements are permanently deleted, the plugin's `forget` route
+    takes the notices with their records; the run is the row
+    `plugin:songhealth-egp-importer:state:run` of `options`, which no route deletes (#684 retro).
+    The importer's pause switch left off counts too: on this runtime the importer stays paused,
+    and whoever turns the switch off for a fetch by hand turns it on again, in the plugin's
+    settings form (`production-foundation.md` §7.14; #685).
   - **The database during a run.** Residue's last line counts the database connection errors in
     the app's journal over the last hour, with the first one's time. A suite's timeout or a 500
     from the native API at that time is the host's: run that suite again alone before reading
@@ -419,7 +434,8 @@ scripts/dev-runtime-env.sh node scripts/demo-dataset.ts remove   # take all of i
   005's is the terms the migrated content uses (#175): the Announcement types `procurement`,
   `recruitment` and `general`, the Document Type `order` and the Topic `pm25`. Feature 008's is
   Service's `icon` field with its 18 names, in order (#248);
-- the Office Contact plugin is registered and enabled, with its settings form.
+- the Office Contact plugin is registered and enabled, with its settings form;
+- the e-GP importer plugin is registered and enabled (#681).
 
 Runtime results are interpreted only against the commit verify reports.
 

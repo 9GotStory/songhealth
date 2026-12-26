@@ -3019,14 +3019,19 @@ export async function openDevAdminSession(context: SessionContext): Promise<void
 /**
  * End the development Admin session through the native logout route
  * (POST /_emdash/api/auth/logout, which destroys the server-side session).
- * Returns the HTTP status so the caller can report a failed logout.
+ * Returns the HTTP status so the caller can report a failed logout. The session is recorded though
+ * the logout fails, as it does once the test's time is up: unrecorded, its page loads read as a
+ * person's, and the next promotion waits ten minutes for them (#684 retro).
  */
 export async function closeDevAdminSession(context: SessionContext): Promise<number> {
-	const response = await context.request.post("/_emdash/api/auth/logout", {
-		headers: { "X-EmDash-Request": "1" },
-	});
-	await recordAdminSession(context);
-	return response.status();
+	try {
+		const response = await context.request.post("/_emdash/api/auth/logout", {
+			headers: { "X-EmDash-Request": "1" },
+		});
+		return response.status();
+	} finally {
+		await recordAdminSession(context);
+	}
 }
 
 /**

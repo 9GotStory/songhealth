@@ -486,6 +486,20 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
 - The Admin's Portable Text editor saves paragraphs, headings, bullet and numbered lists, quotes,
   code, HTML and iframe blocks, images, galleries, tables and rules. A link is a mark with an
   `href`, and there is no file block (`src/content/converters/prosemirror-to-portable-text.ts`).
+- A table is one block: `{ _type: "table", _key, hasHeaderRow?, rows }`, each row
+  `{ _type: "tableRow", _key, cells }` and each cell
+  `{ _type: "tableCell", _key, content, isHeader? }`
+  with `content` a list of spans (`@emdash-cms/admin/dist/portable-text-table.d.ts`
+  `PortableTextTableBlock`; the editor's `convertNode` case "table" in
+  `src/content/converters/prosemirror-to-portable-text.ts`). `PortableText` shows it through
+  EmDash's own component, with no component of the site's: a `div.emdash-table-wrapper` that
+  scrolls sideways around a `table.emdash-table`, whose first row is a `thead` of
+  `th scope="col"` when `hasHeaderRow` is true and every cell of that row has `isHeader`, and
+  each cell's text in a `p` (`src/components/Table.astro`, in `emdashComponents.type` of
+  `src/components/index.ts`). The wrapper takes no keyboard focus. So a plugin that writes a
+  table block into a Portable Text field has it on the public page (the e-GP importer's plan
+  rows, `./src/lib/egp-announcements.ts`; seen on the development runtime at 375 and 320 px,
+  where the table scrolls inside its wrapper and the page does not, #682 comment 8056939010).
 - A collection, field or block-type slug matches `^[a-z][a-z0-9_]*$`: no hyphen
   (`src/api/schemas/common.ts` `slugPattern`). An entry's slug keeps its hyphens and is unique
   within its collection (`src/database/repositories/content.ts` `generateUniqueSlug`,
@@ -528,6 +542,32 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   while the autosave still sent its `PUT` 2 seconds after the change (#546 comment 7694136543). A
   Health Service's coordinates are therefore one `string` field, พิกัด, parsed when read
   (`./src/lib/map-link.ts` `coordinatesFrom`).
+- The content editor renders a collection's `boolean` field as a switch with the field's label
+  and nothing else (`@emdash-cms/admin/dist/index.js` `FieldRenderer`, the `boolean` case), and a
+  field has no description or help text of its own (`src/schema/types.ts` `Field`). A plugin can
+  ship a field component of its own (`src/astro/integration/virtual-modules.ts`
+  `generateAdminRegistryModule`), which Songhealth does not: the Announcement's Hidden switch
+  carries its help text in its label, in brackets (`./seed/seed.json`; #683 comment 8061591774,
+  answer 1). The editor saves by itself 2 seconds after a change (`AUTOSAVE_DELAY` in the same
+  file), so a turn of the switch is a save without a press of Save
+  (`./tests/browser/cms-egp-announcements.spec.ts`). The switch's accessible name is its label
+  alone: it gains no "(optional)", unlike the fields below (the same suite reads it by its exact
+  name).
+- An entry's `_rev` is its `version` and `updated_at` (`src/api/rev.ts` `encodeRev`), and a save
+  that sends another is refused with 409 (`validateRev`). A plugin's content action in a hook
+  after a save changes both, so the editor left open holds the entry as it was before: after the
+  e-GP importer unpublished an entry whose Hidden switch was turned on, the open editor still
+  shows "Visitors still see the published version", and its next save, the switch turned again
+  too, is refused under the banner "This entry changed somewhere else after you opened it."
+  (`@emdash-cms/admin/dist/index.js`, message id `zQsEi8`, with the button "Save anyway" beside
+  it, which saves what the editor holds over the newer entry: `savesOverConflict` in the same
+  file). The editor opened again reads the entry as it is
+  (`./tests/browser/cms-egp-announcements.spec.ts`, the edit form's case).
+- The content API answers a boolean field from its column as 0 or 1, and from a draft revision
+  as the value that was saved, `true` or 1 (`./tests/browser/cms-personnel.spec.ts`); the public
+  query functions hydrate it ("Public reads"). A plugin's `content.getVersioned` reads through
+  the same handler, so the e-GP importer takes both for a tick that is on
+  (`./src/lib/egp-importer-writes.ts` `isTicked`).
 - The content editor's label adds "(optional)" to each field that is not `required`, with no space:
   พิกัด's accessible name is "พิกัด(optional)" (`@cloudflare/kumo` 2.6.0
   `@cloudflare/kumo/dist/chunks/label-himqjkdhh0hgfdsa.js` line 33; #546 comment 7694972798). A test finds such a
@@ -571,6 +611,10 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `SidebarNav` `useCurrentUser`, `fetchCurrentUser`), and filters a manifest that is the same for
   every user: the manifest route reads no user (`src/astro/routes/api/manifest.ts`).
   `./scripts/capture-admin.ts` shows an Editor's or an Author's sidebar that way.
+- A plugin's `admin.pages` each have a link in the sidebar, for every role: the items are built
+  without a `minRole` (same file, `SidebarNav` `pluginItems`), and the plugin's definition has no
+  place for one (`src/plugins/types.ts` `PluginAdminPage`). Who may use the page is the
+  permission of the route it calls ("Plugins and plugin settings").
 - The Admin's content-type editor sets a collection's folder, icon, hidden flag and Dashboard quick
   action in its "การนำทาง" (Navigation) section (same file, `ContentTypeEditor`). Its content-type
   list reorders the collections by drag: `POST /_emdash/api/schema/collections/reorder` gives the
@@ -667,6 +711,29 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`@emdash-cms/admin/dist/index.js`, `PluginSettings`). `PUT` with `null` deletes the stored value
   (`src/api/handlers/plugin-settings.ts`). A `url` field is checked only with `URL.canParse`, so
   any scheme passes, and an `email` field only for an "@".
+- A `boolean` setting renders as a switch with its label and its description, on only for a
+  value that is `true`, and the form sends `true` or `false` as it stands
+  (`@emdash-cms/admin/dist/index.js` `SettingFieldInput`, `PluginSettings` `handleSubmit`). The
+  settings API answers the schema's `default` for a key with nothing stored
+  (`src/api/handlers/plugin-settings.ts` `buildSettingsResponse`), but a plugin's own
+  `ctx.settings.get(key)` and `getPluginSettings(id)` give stored values alone, with no default
+  (`src/plugins/settings.ts` `createSettingsAccess`; `src/settings/index.ts`). So a switch that
+  must read on before its first save is one the plugin reads as on unless `false` is stored: the
+  e-GP importer's pause switch (`./src/lib/egp-run.ts` `isPausedBy`; #685). The API refuses a
+  `PUT` for a plugin with no `settingsSchema`, `400 VALIDATION_ERROR` (seen on the development
+  runtime, #685), and both verbs ask for `plugins:manage`, so an Editor, an Author and a
+  Contributor get `403 FORBIDDEN`.
+- A save of the settings form calls no code of the plugin: the handler has no hook
+  (`src/api/handlers/plugin-settings.ts` `handlePluginSettingsUpdate`). `plugin:install` runs
+  only at an installation from the marketplace or a registry, and `plugin:activate` only at an
+  update of an active plugin and when an Administrator enables one
+  (`src/emdash-runtime.ts` `runPluginInstallLifecycle`, `runPluginActivateLifecycle`,
+  `setPluginStatus`; their callers are the routes under
+  `src/astro/routes/api/admin/plugins/` and `src/plugins/lifecycle.ts`), never when the
+  application starts. A configured plugin therefore has no moment of its own at
+  a start or a settings change: the e-GP importer asks for its weekly task when its Admin page
+  is read, and reads its pause switch at each call (`./src/lib/egp-run.ts` `readImporter`,
+  `advanceRun`; #685 comment 8079100629).
 - A `number` setting renders as `<input type="number">` with the field's `min` and `max` and no
   `step`, inside `<form id="plugin-settings-form" onSubmit>` without `noValidate`
   (`@emdash-cms/admin/dist/index.js`, `SettingFieldInput`, `PluginSettings`). HTML's default step
@@ -688,6 +755,218 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   also needs the `admin` scope for any `/_emdash/api/admin` route (`src/astro/middleware/auth.ts`).
 - `getPluginSettings(id)` returns the stored values only, without the schema's defaults
   (`src/settings/index.ts`).
+- EmDash's content import has three sources, all WordPress's: a WXR file, WordPress's REST API
+  and its own WordPress plugin (`src/import/index.ts`, `src/import/sources/`). Its other import,
+  the site transfer, brings a whole exported EmDash site into an empty one (`src/transfer/`,
+  `transfer:import` in `@emdash-cms/auth/src/rbac.ts`). Neither reads an RSS feed or another
+  outside source, so Songhealth's e-GP importer is a plugin (`./src/plugins/egp-importer.ts`;
+  #681).
+- A plugin's `routes` answer at `/_emdash/api/plugins/{plugin id}/{route name}`
+  (`src/astro/routes/api/plugins/[pluginId]/[...path].ts`). A route without `public: true` is
+  private: a visitor is answered 401 `UNAUTHORIZED`, and a user without the route's `permission`
+  403 `FORBIDDEN`. A route that names no permission asks for `plugins:manage`, the
+  Administrator's alone; a token also needs the `admin` scope, and a session's request the
+  `X-EmDash-Request: 1` header (`src/plugins/http-route-dispatch.ts`
+  `authorizePrivatePluginRouteRequest`, `src/api/authorize.ts` `requirePerm`,
+  `@emdash-cms/auth/src/rbac.ts`). A method outside the route's `methods` is answered 405, after
+  the permission check (`dispatchPluginApiRequest`). An unknown route or plugin is answered 404
+  `NOT_FOUND`, "Plugin route not found", before that function's permission check; the
+  middleware runs earlier still, and answers a token that is invalid 401 `INVALID_TOKEN`
+  (`src/astro/middleware/auth.ts` `handlePluginRouteAuth`).
+- A route without a `request` declaration takes the JSON body of a POST, PUT or PATCH as
+  `ctx.input`, and `undefined` when the body is not JSON (`src/plugins/routes.ts`
+  `parseRouteInput`). What the handler returns is the response's `data`. A `PluginRouteError` it
+  throws gives the response its code, message and status, such as `PluginRouteError.badRequest`'s
+  400 `BAD_REQUEST`; any other error is logged and answered without its message
+  (`src/plugins/route-error.ts`, `src/plugins/routes.ts`, `src/plugins/http-route-dispatch.ts`).
+- A plugin's context holds only what its capabilities name (`src/plugins/context.ts`):
+  `content:write` gives `content.create`, `update` and `delete`; `content:publish` adds
+  `getVersioned`, `publish`, `unpublish`, `schedule` and `unschedule`; `content:restore` adds
+  `getTrashedVersioned` and `restore`; `taxonomies:write` gives `createTerm`, `addEntryTerms` and
+  `removeEntryTerms` beside the reads. `content:write`, `content:publish` and `taxonomies:write`
+  each bring their read, and `content:restore` brings none (`src/plugins/types.ts`
+  `PLUGIN_CAPABILITY_IMPLICATIONS`). `storage` declares the plugin's own collections, each with `get`,
+  `put` and `delete` by id (`src/plugins/types.ts` `StorageCollection`). A collection also
+  answers `query({ where, orderBy, limit, cursor })` with
+  `{ items: [{ id, data }], cursor?, hasMore }`,
+  50 documents a page unless `limit` says otherwise and 100 at most, and only by
+  fields its declaration lists in `indexes`: a field that is not there is refused
+  (`src/database/repositories/plugin-storage.ts` `query`, which calls `validateWhereClause` of
+  `src/plugins/storage-query.ts`; `src/plugins/types.ts` `QueryOptions`). Without `orderBy` the
+  documents come in the order they were first kept, `created_at` then `id`, and a `put` over a
+  document that is there leaves its `created_at` (the same `query`, and `put`'s `doUpdateSet`).
+  EmDash makes the declared indexes once in a process's life, from its scheduler's tick and
+  not from a request, and logs one it cannot make, without stopping (`src/emdash-runtime.ts`
+  `syncPluginStorageIndexesOnce`, which calls `syncDeclaredStorageIndexes` of
+  `src/plugins/storage-indexes.ts`). `query` checks a field against the declaration, not
+  against the database's indexes, so it answers before they are made. The e-GP importer keeps
+  each notice with its address and asks for the notices of one address by it
+  (`./src/lib/egp-importer-writes.ts` `importNotices`, `noticesOf`).
+- A plugin restores an entry in the trash with `content.restore(collection, id, { _rev })`,
+  the `_rev` being the one `content.getTrashedVersioned` answered with
+  (`src/plugins/context.ts`; `src/emdash-runtime.ts` `pluginRestore`, which goes through the
+  content API's `handleContentRestore` in `src/api/handlers/content.ts`). The entry comes back
+  as the content API's restore leaves it, a draft at its own slug ("Native API for tests"), so
+  the importer publishes it after. An entry deleted for good answers neither
+  `getVersioned` nor `getTrashedVersioned`, and its slug is free again: the importer makes a
+  new entry there (`./tests/browser/cms-egp-announcements.spec.ts`).
+- A plugin's `content.create` cannot name the slug: its callback passes on the data, the SEO
+  panel, the locale and the translation alone (`src/emdash-runtime.ts` `contentCreate`), and
+  EmDash makes the slug from the title, adding `-1`, `-2` and so on while an entry of the
+  collection holds it, one in the trash included (`src/api/handlers/content.ts`,
+  `src/database/repositories/content.ts` `generateUniqueSlug`). The slug is cut at 80 characters
+  (`@emdash-cms/admin/dist/slugify.js` `slugify`), so the importer takes a project's or a plan's number of 30
+  characters at most. `slugify` also writes the slug in lowercase, so a plan's number that
+  opens with a letter has it in lowercase in its address. The e-GP importer therefore
+  creates an entry with its address as the title and gives it the real title in the update that
+  follows (`./src/lib/egp-importer-writes.ts` `writeAnnouncement`; shown on the development
+  runtime by #680's prototype).
+- `content.get` finds an entry by its id alone (`src/plugins/content-access.ts`, `findById`),
+  while `content.getVersioned` and `content.getTrashedVersioned` take an id or a slug: they read
+  through the content API's own handlers (`src/emdash-runtime.ts` `pluginGetVersioned`,
+  `pluginGetTrashedVersioned`; `src/api/handlers/content.ts`, `findByIdOrSlug`).
+  `getTrashedVersioned` answers only for an entry in the trash.
+- A plugin's `content.update` of a published entry in a collection with revisions writes a draft
+  revision and leaves the live one, as the Admin's save does (`src/plugins/context.ts`
+  `createContentAccessWithWrite`, `src/database/repositories/content.ts` `updateDraftAware`);
+  `content.publish(collection, id, { _rev })` makes it live, and takes no publication date.
+  `content.delete` moves the entry to the trash (`src/database/repositories/content.ts`
+  `delete`). `taxonomies.addEntryTerms` adds to the entry's terms and replaces none
+  (`src/plugins/context.ts` `createTaxonomyAccessWithWrite`).
+- A plugin cannot write an entry's references, such as an Announcement's related Documents. A
+  reference field bound to a relation has no column of its own (`src/loader.ts`
+  `findStoragelessQueryKey`), so `content.update`, which writes data columns, does not reach
+  it. Its writers are `writeReferenceSelection`, `applyStagedReferences` and
+  `recordPublishedReferences`, called from `src/api/handlers/content.ts`,
+  `src/api/handlers/relations.ts`, `src/api/handlers/staged-references.ts` and
+  `src/api/handlers/revision.ts` alone (`grep -rn` of the three names over `src/`),
+  and a plugin's content access has no method for them (`src/plugins/types.ts` `ContentAccess`).
+  So the e-GP importer clears an open and a close date and leaves a Document staff attached
+  (#681 comment 8052723849).
+- A plugin's `hooks` name a handler for each event, alone or as `{ handler, timeout }`; a hook
+  has 5 seconds unless its `timeout` says otherwise (`src/plugins/types.ts` `HookConfig`,
+  `src/plugins/define-plugin.ts`); the limit ends the wait for the handler and reports an error,
+  and does not stop the handler (`src/plugins/hooks.ts` `executeWithTimeout`). `content:afterSave` and `content:afterPublish` each need
+  `content:read` (`src/plugins/hooks.ts` `HOOK_REQUIRED_CAPABILITY`), which `content:write` and
+  `content:publish` bring: `definePlugin` keeps the capabilities with the ones they imply
+  (`src/plugins/define-plugin.ts`, `normalizePluginCapabilities` of `src/plugins/types.ts`). A
+  hook without its capability is left out with a warning in the log.
+  - A save, a create's and an update's, the Admin's own save 2 seconds after a change among
+    them, starts `content:afterSave` once its answer is built, and the answer does not wait for
+    the hook: on Node the hook is started and left to run, its error logged (`src/after.ts`;
+    `src/astro/integration/virtual-modules.ts` `generateWaitUntilModule` gives the Node adapter
+    no `waitUntil`). Its `event.content` is the whole
+    item, `{ id, slug, status, data, … }`, with `data` the draft just saved, and
+    `event.collection` names the collection (`src/emdash-runtime.ts` `runAfterSaveHooks`,
+    `contentItemToRecord`, `hydrateDraftData`; `src/plugins/types.ts` `ContentHookEvent`).
+  - `content:afterPublish` is started the same way by a publication, a person's, a scheduled
+    one and a plugin's (`src/emdash-runtime.ts` `runDeferredContentHook`; the scheduled sweep publishes
+    through the runtime's own `handleContentPublish`, `src/scheduled-publish.ts`).
+  - A plugin's own `content.update` runs no hook, and its `content.create` leaves out the
+    plugin's own `content:afterSave` (`src/plugins/context.ts` `createContentAccessWithWrite`;
+    `src/emdash-runtime.ts`, `excludeAfterSavePluginId`).
+  - A plugin's publish, unpublish, schedule, unschedule or restore of an entry is refused
+    with `CONTENT_ACTION_REENTRANT` while another of them on that entry is running, or while the
+    hooks after one that a plugin made are running: the guard is the collection and the entry,
+    whichever plugin asks (`src/emdash-runtime.ts` `runPluginContentAction`,
+    `pluginContentActionKey`, `runDeferredContentHook`). A plugin's `content.update` and
+    `content.create` are not behind it (`src/plugins/context.ts`), and after a person's or the
+    scheduler's action there is no such guard. The hook after the e-GP importer's own
+    publication therefore asks for no content action: the entry is on the site with its tick
+    off, which is left as it is (`./src/lib/egp-announcements.ts` `hiddenStep`).
+  - A hook that throws is logged and not run again (`src/emdash-runtime.ts`
+    `runAfterSaveHooks`, `runDeferredContentHook`). The e-GP importer's record of an entry says
+    Hidden from before the entry is taken off until after it is published again, so the next
+    save or import asks a step that failed again, and the next publication a take-off
+    (`./src/lib/egp-importer-writes.ts` `writeAnnouncement`, `followHiddenTick`;
+    `./tests/node/egp-importer-writes.test.ts` fails each call of the two in turn). The mark
+    itself is not asked again by a save with the tick off: an entry staff unpublished and then
+    ticked, whose step failed before it wrote the mark, stays a draft when the tick is turned
+    off next, until the next import of its notice (#721 comment 8069133214).
+  - A plugin's `content.publish` and `content.unpublish` are refused with `CONFLICT`,
+    "Revision precondition did not match", when the `_rev` they are given is no longer the
+    entry's, and the plugin's call throws an error with that message (`src/emdash-runtime.ts`
+    `checkContentPolicy`, `pluginVersionedResult`); `content.restore` is refused with the same
+    code and another message, "Content changed while the operation was in progress"
+    (`src/api/handlers/content.ts` `handleContentRestore`, `src/database/repositories/content.ts`
+    `assertRevisionPrecondition`, `src/database/repositories/types.ts`
+    `ContentMutationConflictError`). Every save changes an entry's `_rev`, a save of a published
+    entry's draft too, which adds one to its `version`: a save through the Admin
+    (`src/emdash-runtime.ts` `handleContentUpdate`, `src/database/repositories/content.ts`
+    `replaceDraftRevision`) and a plugin's `content.update` (`src/plugins/context.ts`,
+    `src/database/repositories/content.ts` `updateDraftAware`,
+    `replaceDraftRevisionForUpdate`). So a save by staff that lands between the e-GP importer's
+    read of an entry and its publication or its unpublish of it stops that call. A
+    save that lands after the publication is not stopped by anything, so the importer, once it
+    has published an entry that was Hidden and cleared its record's mark, reads the entry
+    again and marks the record again when the tick is on (`./src/lib/egp-importer-writes.ts`
+    `clearHiddenMark`; #721).
+- A plugin's Admin page without a React entry of its own is drawn from blocks: the Admin POSTs
+  `{ type: "page_load", page }`, or `{ type: "form_submit", action_id, values, page }`, to the
+  plugin's route named `admin`, and shows the `{ blocks, toast? }` it answers, the toast for 4
+  seconds (`@emdash-cms/admin/dist/index.js` `SandboxedPluginPage`;
+  `@emdash-cms/blocks/dist/index.js`). A refused role sees a box titled "Plugin Error" with
+  "Plugin responded with 403:" and the answer's JSON. A `fields` block cuts a long value
+  to one line, so a sentence goes in a `banner` or a `section`. A date input's label is not tied
+  to its input. The e-GP importer's page is one (`./src/lib/egp-importer-page.ts`; #684).
+- A plugin's `ctx.http.fetch` asks `cloudflare-dns.com` for the host's address, twice, before
+  each request and each redirect (`src/plugins/context.ts` `createHttpAccess`,
+  `validatePluginHttpTarget`; `src/security/ssrf.ts` `resolveAndValidateExternalUrl`,
+  `cloudflareDohResolver`), and the package exports nothing that replaces the resolver. The
+  e-GP importer, which may reach one host alone, uses Node's `fetch`
+  (`./src/lib/egp-source.ts` `askEgp`; #684 comment 8071312175).
+- A plugin's `ctx.cron.schedule(name, { schedule })` keeps a task in the database, its
+  expression read in UTC, and gives the one of that name, when it is there, the new expression
+  and next time; one that is running keeps its lock (`src/plugins/cron.ts`
+  `CronAccessImpl`). The scheduler wakes within a minute of the end of its last wake, claims the due tasks and calls the plugin's `cron` hook (`CronExecutor` `tick`,
+  `src/plugins/scheduler/node.ts`). The next time is counted from when the call began, so a call
+  of 40 seconds is followed by the next at the minute. The scheduled publishing sweep runs
+  beside the calls, and the scheduler's own next wake comes only once both end, so a call that lasts delays the
+  next sweep; a `schedule` or a `cancel` meanwhile sets a wake of its own (`reschedule`). A task whose application stopped during its call is taken up again after 10 minutes
+  (`recoverStaleLocks`, `STALE_LOCK_MINUTES`).
+- The `cron` hook's event is `{ name, data?, scheduledAt }`, one hook for every task of the
+  plugin, and `ctx.cron.list()` gives the plugin's enabled tasks as
+  `{ name, schedule, nextRunAt, lastRunAt }` (`src/plugins/types.ts` `CronEvent`,
+  `CronTaskInfo`; `src/plugins/cron.ts` `CronAccessImpl`). A task whose time passed while the
+  application was down is claimed at the first wake after its return, `next_run_at <= now`,
+  and its next time is counted from that call (`CronExecutor` `tick`). Since `schedule` gives a
+  task that is there its next time anew, a call of it for a task that is due and not yet
+  claimed passes that time over: the e-GP importer asks only for a task `list()` does not hold
+  at its times (`./src/lib/egp-run.ts` `keepScheduled`; #685).
+- EmDash prunes an entry to its 50 newest revisions, from a queue it takes 10 entries from at
+  each sweep (`src/cleanup.ts` `REVISION_KEEP_COUNT`, `REVISION_PRUNE_BATCH_SIZE`,
+  `pruneQueuedRevisions`), so the count holds only some time after many entries were rewritten,
+  and an importer that rewrites its entries each week does not grow
+  their history without end (#685 comment 8079100629, answer 3, item 6).
+- `ctx.kv.getVersioned(key)` gives a value with its revision, and
+  `ctx.kv.compareAndSet(key, revision, value)` writes only while that is still the revision,
+  `null` for a key that is not there yet (`src/plugins/types.ts` `KVAccess`, `src/plugins/context.ts`). The e-GP importer
+  saves a run's position with it, so of two calls that overlap the later save changes nothing
+  (`./src/lib/egp-run.ts` `advanceRun`).
+- A plugin's setting is the `options` row `plugin:<plugin id>:settings:<key>`, and a value of its
+  key-value store the row `plugin:<plugin id>:<key>`, each as JSON text (`src/plugins/settings.ts`
+  `createSettingsAccess`, `src/plugins/context.ts` `createKVAccess`,
+  `src/database/repositories/options.ts` `set`, `compareAndSet`). The host's watch reads the e-GP
+  importer's switch and run there (`./scripts/watch/plan.ts` `EGP_QUERY`, #686), so an EmDash that
+  moves them needs that query changed: with no row, the watch reads an importer never switched on.
+- A read through the API tells an entry's unpublished change in one place only. The list
+  `GET …/content/{collection}` and the trash's list hold the published fields alone, and the trash's
+  names no draft revision (`src/emdash-runtime.ts` `handleContentList`,
+  `src/api/handlers/content.ts` `handleContentListTrashed`). `GET …/content/{collection}/{id}`
+  answers the change over them, with the published ones as `liveData`; where the draft revision is
+  gone or cannot be read, it answers the published fields with no sign but the missing `liveData`
+  (`src/emdash-runtime.ts` `hydrateDraftData`). `GET …/content/{collection}/{id}/revisions` holds
+  the change itself, the newest first, of an entry in the trash too (`src/api/handlers/revision.ts`
+  `handleRevisionList`, `src/database/repositories/revision.ts` `findByEntry`). So a search for what
+  uses a file or an address reads the revisions (#687: two reviews each found an unpublished change
+  the search had missed).
+- `content.getVersioned` answers an entry's draft over its live columns, on a published entry
+  too (`src/emdash-runtime.ts` `pluginGetVersioned`, `hydrateDraftData`). `content.unpublish`
+  makes the entry a draft, drops its live revision and keeps its draft revision, making one
+  from the live revision when there is none (`src/database/repositories/content.ts`
+  `unpublish`), and `content.update` merges the fields it names into that draft
+  (`updateDraftAware`). So a field the importer never names, the Announcement's Hidden tick,
+  stays as staff saved it through an unpublish and every rewrite.
 - `EMDASH_ENCRYPTION_KEY` encrypts one thing: a plugin setting whose schema type is `secret`
   (`src/plugins/settings.ts` `encodePluginSettingValue`, `isSecretField`; the key is read in
   `src/config/secrets.ts` alone). The stored value is then an envelope, a JSON object with
@@ -897,7 +1176,8 @@ What production sign-in rests on, read for spec #450 on 2026-11-25.
 ## Scheduled publishing
 
 - On Node the runtime's own timer scheduler (`src/plugins/scheduler/node.ts`
-  `NodeCronScheduler`) wakes at least once a minute (`MAX_INTERVAL_MS`) and runs the scheduled
+  `NodeCronScheduler`) wakes within a minute (`MAX_INTERVAL_MS`) of the end of its last wake, a
+  plugin's `cron` call included, and runs the scheduled
   publishing sweep with each wake, with no request (`src/emdash-runtime.ts`, the
   `setSystemCleanup` callback). A sweep that fails writes `[scheduled-publish] Sweep failed:` with
   `console.error`, and one collection's failure writes
@@ -1090,6 +1370,9 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   these routes: `SCOPE_RULES` has no redirects entry, and an unmatched route falls to the
   fail-closed default ("No rule matched — default to admin scope",
   `src/astro/middleware/auth.ts`).
+  `PUT /_emdash/api/redirects/{id}` changes any of `source`, `destination`, `type`, `enabled`
+  and `groupName` and leaves the rest (`src/api/schemas/redirects.ts` `updateRedirectBody`), which keeps an address
+  that already has a redirect from needing a second one (#687).
   `./tests/browser/cms.helpers.ts` `deleteAutoRedirects` removes the ones a suite's slug changes
   left.
 - EmDash's redirect middleware matches `url.pathname` exactly, with or without its last slash, and
@@ -1165,6 +1448,9 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   `POST …/{id}/restore` brings a trashed entry back as a draft: it clears the live revision and the
   schedule (`src/database/repositories/content.ts` `restore`). `./scripts/demo-dataset/plan.ts`
   therefore restores the dataset's trashed entries and publishes them again.
+  The restore keeps `published_at`. `GET …/content/{collection}/trash` lists the trashed entries
+  (`src/astro/routes/api/content/[collection]/trash.ts`), so a publish that hands an entry its
+  own `publishedAt` back puts it on the site as it was (run on the rehearsal machine, #687).
 - `GET /_emdash/api/media` takes `q`, a case-insensitive part of a filename
   (`src/api/schemas/media.ts` `mediaListQuery`, `src/database/repositories/media.ts`
   `applyListFilters`).

@@ -155,6 +155,16 @@ integrated CMS/Admin, backed by PostgreSQL 18.7.
   The Production host serves it since 2026-12-13, from Release 1.1.0 on
   ([production-foundation.md](docs/operations/production-foundation.md) §7.12). The Product
   Owner accepted it on 2026-12-14 (#512 comment 7684076345), and it was merged into `main`.
+- **Feature 020 `egp-procurement`:** its data and Admin part is complete. The site reads the
+  office's procurement notices from e-GP and publishes each as an e-GP Announcement; staff can only
+  hide one (ADR 0013). An Admin page fetches a range of days by hand and shows the last run, a
+  weekly run does the rest, and the Administrator's pause switch stops both; a new installation
+  starts paused (spec #680, tickets #681–#687 and #721).
+  [docs/operations/egp-switch-on.md](docs/operations/egp-switch-on.md) is the switch-on on
+  Production, and `docs/evidence/687-switch-on-rehearsal.md` its rehearsal. The Product Owner
+  accepted this part on 2026-12-26 (#680 comment 8096125429), and it was merged into `main`. It
+  goes to Production in one Release with Feature 021's redesign, not before. How an e-GP
+  Announcement looks on the redesigned pages, and the switch-on, are tickets still to be opened.
 
 A checked task marker in `specs/` records completion only; acceptance is a separate state,
 evidenced per artifact. Runtime testing targets the single development runtime documented below,
@@ -201,7 +211,8 @@ and their workflow:
   [private names](#private-names) out, and the first keeps [secrets](#secret-scanning) out.
   `node scripts/check-setup.ts` reports a clone whose hooks are not enabled or whose Gitleaks is
   not the pinned version; `scripts/local-checks.sh` runs it. `scripts/check-node.sh` also stops
-  `scripts/dev-runtime-env.sh`, and with it every runtime test, on another Node.
+  `scripts/local-checks.sh` and `scripts/dev-runtime-env.sh`, and with it every runtime test, on
+  another Node.
 - **`main` is protected on GitHub** (#506 comment 8000751094): a change comes through a pull
   request whose `checks` and `windows-client` passed. No force push and no deletion, for anyone.
 - **Workspace and runtime:** source development happens in `/home/thanakorn/dev/songhealth`
@@ -408,8 +419,11 @@ node scripts/red-run-unchanged.ts <run output>
 # T021 public reads, only through the coordinator, from a checkout at the promoted commit
 scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 # the evidence round of a promoted ticket: the full suite, T021, verify and residue, each in a file
-# of its own, with its temp folder on disk (#653 retro)
-scripts/evidence-round.sh <out-dir>
+# of its own, with its temp folder on disk (#653 retro); it refuses a workstation short of memory,
+# and --wait reads the memory until there is room (#682 retro)
+scripts/evidence-round.sh <out-dir> [--wait]
+# each time an evidence log states for a run file, against the file's own time (#682 retro)
+node scripts/log-times.ts <evidence log>
 ```
 
 Public-page suites (Feature 003) take `test` from `tests/browser/public.helpers.ts`. It guards

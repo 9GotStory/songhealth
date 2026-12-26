@@ -1,9 +1,9 @@
 # System Blueprint — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 10-system-blueprint
-> **Status:** CLEAN REBASELINE v2.11 — CURRENT native-only publication
-> **Version:** 2.11
-> **Last Updated:** 24 ธันวาคม 2569 (2026-12-24): upgrades and security patches (#659)
+> **Status:** CLEAN REBASELINE v2.12 — CURRENT native-only publication
+> **Version:** 2.12
+> **Last Updated:** 26 ธันวาคม 2569 (2026-12-26): Feature 020, the e-GP importer
 > **Depends On:** `00-website-foundation.md` through `09-migration-plan.md`
 > **Purpose:** กำหนด architecture ปัจจุบันที่ใช้ Astro + EmDash แบบ platform-native และเพิ่ม Songhealth-specific code เฉพาะ gap ที่พิสูจน์แล้ว
 > **Implementation Authorization:** NONE
@@ -66,6 +66,12 @@
 > an upgrade or a security patch of a pinned version is allowed once the Product Owner approves it.
 > A fork and a vendor patch stay out. This replaces V1's line against every upgrade (§2, §24).
 > `docs/operations/lifecycle.md` says how new versions are watched and how fast each is acted on.
+
+> **Feature 020 decision (Product Owner, 2026-12-22 to 2026-12-25; spec #680, #680 comment
+> 8050119826, `docs/adr/0013`):** procurement notices come from e-GP through a Songhealth plugin,
+> the e-GP importer, which passed the Extension Gate (§22) and publishes e-GP Announcements
+> itself (§7). Its requests go to one outside host, e-GP's, and no other (§19). #681 builds the
+> plugin and its import path, which asks e-GP nothing; #684 builds the requests to e-GP.
 
 ---
 
@@ -246,6 +252,11 @@ availability/removal guarantees remain D-REF; ITA builds no historical guarantee
 
 Domain metadata เช่น announcement expiry, health-service operational status และ document successor/expiry ไม่กลายเป็น universal CMS workflow states. ปีงบประมาณของ MOIT เป็น field ไม่ใช่ workflow state (§15).
 
+One publisher is not a person: the e-GP importer (§22) creates, rewrites, publishes and
+restores e-GP Announcements, and unpublishes one that staff made Hidden, through the native
+content operations a plugin is given, with no lifecycle state of its own (`07` §3, `02` §6,
+`docs/adr/0013`).
+
 ---
 
 # 8. Public Routing and Identity
@@ -378,7 +389,7 @@ Runtime monitoringขั้นต่ำต้องเห็น:
 
 ไม่ Freeze monitoring stack.
 
-**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors จาก journal ของตนเอง และ HTTP 5xx จาก access log ของตนเอง. Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และส่งการแจ้งเตือนผ่านช่องทางแจ้งเตือนของ host เอง แทน email (Product Owner, 2026-12-04, #468 comment 7403308859). Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
+**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors จาก journal ของตนเอง, HTTP 5xx จาก access log ของตนเอง และรอบดึงของ e-GP importer ที่ไม่เสร็จครบ 14 วัน โดยอ่านจาก PostgreSQL ผ่าน container ของฐานข้อมูล (Feature 020, #686). Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และส่งการแจ้งเตือนผ่านช่องทางแจ้งเตือนของ host เอง แทน email (Product Owner, 2026-12-04, #468 comment 7403308859). Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
 
 ---
 
@@ -412,6 +423,14 @@ Runtime secrets/keys ที่จำเป็นต่อการใช้ง�
 - safe errors
 - dependency maintenance
 - no confidential data in public CMS/media
+- the e-GP importer's requests go to one outside host, e-GP's `process.gprocurement.go.th`, over
+  HTTPS, and no other; its import path is the Administrator's alone (§22). They are made with
+  Node's own `fetch`, and the importer's code holds the host (`src/lib/egp-source.ts`), which
+  refuses any other and follows no redirect: EmDash's own request function for a plugin asks
+  Cloudflare's DNS for the host's address before each request, a second outside host (#684
+  comment 8071312175, answer 1). So the plugin declares no `network:request` capability, and
+  the Admin's list of plugins does not say that it makes requests. Each request names the site's address
+  and the office's public contact in its User-Agent
 
 อย่าสร้าง security framework ซ้ำกับ platformโดยไม่มี gap.
 
@@ -484,6 +503,32 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
 4. มี test ของ gap
 
 ถ้า native capabilityทำได้ ให้ใช้ native.
+
+**The e-GP importer** (Feature 020; spec #680, `docs/adr/0013`) passed this gate:
+
+1. the requirement: the office's procurement notices appear on the site without staff posting
+   each a second time (spec #680)
+2. the gap: EmDash has no importer from an outside feed: it imports content from WordPress,
+   and a whole EmDash site into an empty one (`docs/agents/emdash-1.1.0.md` "Plugins and plugin
+   settings")
+3. the smallest way: one native EmDash plugin, the platform's own extension point for a
+   route, a schedule, an outside request, content writes and the hooks after a save and a
+   publication, from which it follows an entry's Hidden switch (`02` §6); it adds no collection,
+   no queue console and no custom role, keeps the notices it has read and, for each address, the
+   id of the entry it wrote and whether that entry is Hidden, in the plugin's own storage, and
+   the position of its last run in the plugin's key-value store. Its weekly run is a task of
+   EmDash's scheduler, and its pause switch is its one plugin setting, which EmDash gives the
+   Administrator alone (`05` §3.3; `07` §5). Its import path asks for the
+   native `plugins:manage` permission, the Administrator's alone, and its Admin page (`05` §3.3)
+   for `content:publish_any`, the Editor's and the Administrator's
+4. its tests: `tests/node/egp-announcements.test.ts` for the rule from a notice to its
+   Announcement, `tests/node/egp-importer-writes.test.ts` for what it writes and for a step that
+   fails part-way (#721), `tests/node/egp-source.test.ts` for the reading of e-GP and its one
+   host, `tests/node/egp-run.test.ts` for a run's requests and its position, the weekly start
+   and the pause switch, `tests/node/egp-importer-page.test.ts` for the Admin page's states
+   (#684, #685), `tests/node/watch-command.test.ts` for the watch's alert when no run has
+   finished for 14 days (§17; #686),
+   `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and the runtime's verify check that the plugin is registered and enabled
 
 ---
 
