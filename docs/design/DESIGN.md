@@ -762,7 +762,7 @@ this document names:
   `sm`; each card reveals as it comes into the window and shows whole while it holds the
   keyboard's focus (§8.12). Their focus rings lie on the card's white, inside its edge, where the
   first row meets the field too, so they need no band. A summary longer than three lines is cut at
-  the third, as the catalog's: `/health`'s two at 640 px. At `2b70970` (#420), `--all-text --fold`
+  the third, as the catalog's: `/health`'s two at 640 px and its reports' at 768 px too (#693). At `2b70970` (#420), `--all-text --fold`
   at the five widths read each name 16.54:1 and each summary 5.07:1 at its lowest (768 px on
   `/health`, 1,024 px on `/about`, over the corner circle), as the prototype did (§9.9).
 - **The list card**, on the News, Health News and Health Content lists (Feature 009 #283; spec
@@ -988,7 +988,7 @@ this document names:
   the grid even.
 - **The Homepage's Quick Access card** (`HomeQuickLink`; §8.11) is compact below 640 px:
   - its side padding is 12 px, a measured fit: a card keeps 112 px for a label at 320 px, and
-    "ความดันโลหิตสูง" is 107 px at body size, semibold;
+    "ความดันโลหิตสูง" is 112 px at body size, semibold, in Mitr (#693);
   - its label lies across the card's content width, and its 24 px arrow on a row of its own at
     the lower right, at least 8 px below the label. The card grows with its label, with no one
     fixed height, and the cards of a row share one height. One line of label makes it 82 px tall
@@ -1783,7 +1783,7 @@ section heading "ข่าวประชาสัมพันธ์" with its "
   semibold in `brand-primary`, and the title at 18 / 30 semibold in two lines at most. **Below
   `sm`** it is a compact row: a 120 px picture at 4:3, radius 14, 10 px inside the card, with the
   date and the title, at body size, beside it (item 3). At 320 px the title has 130 px: the row's 288 px less the picture's 140 px
-  and 18 px of padding, above the 107 px of "ความดันโลหิตสูง" (§7.3), which the Homepage suite
+  and 18 px of padding, above the 112 px of "ความดันโลหิตสูง" (§7.3), which the Homepage suite
   checks.
   Without a picture it shows the plain visual with a 48 px tile, the section heading's gradient,
   and its 24 px icon.
@@ -1914,7 +1914,7 @@ Announcements on the page's colour:
     card's lower edge.
 - **Below `sm`** a card is a compact row, 12 px from the next: a 112 px picture at 4:3 at the
   left, then the badge and the title at 16 / 26 semibold, without the summary and "อ่านต่อ". At
-  320 px that leaves 142 px for the title, above the 107 px of "ความดันโลหิตสูง" (§7.3).
+  320 px that leaves 142 px for the title, above the 112 px of "ความดันโลหิตสูง" (§7.3).
 - **The link:** the title is an H3 that names one link over the whole card; the topic and the
   summary stay outside the link's name, and "อ่านต่อ" with its arrow is decoration, hidden from
   assistive technology.
@@ -2004,7 +2004,7 @@ held, at every width, fewer when fewer exist; with none the section is left out.
   `scripts/screenshot-fixtures/homepage-activities.ts`, whose pictures are white all over, at the
   application code of `1faa861`, at the five widths: the large tile's title 8.55:1 or more, a
   small tile's 8.15:1, and one on the visual 11.28:1. A small tile keeps 114 px for its title at
-  320 px, above the 96 px of "ความดันโลหิตสูง" at 14 px, semibold (measured on the runtime). A long title's end is out of sight
+  320 px, above the 100 px of "ความดันโลหิตสูง" at 14 px, semibold (measured on the runtime). A long title's end is out of sight
   after two lines, as on a Latest News card (§8.6).
 
 ### 8.11 Quick Access and the Contact Summary
@@ -2920,10 +2920,10 @@ form with several fields; its pattern below is the one a later form follows.
 - **The copy button** (Feature 018 #515; Product Owner, #515 comments 7577911855 and
   7578700272): "คัดลอก" with the 20 px `copy` in a wrapping row 12 px from the Reference number,
   beside it where the line holds both and under it, at its start, where not. A random number's
-  letters move where that is: with the narrowest letters (eight J's) and the widest (eight W's),
-  the button is under both at 320 px, beside both at 639 px, and at 375 px beside the J's and under
-  the W's (`public-feedback.spec.ts` "a sent Feedback answers with its Reference number…",
-  `letters`, at `ba648f6`). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px
+  letters move where that is: with the narrowest letters (eight L's) and the widest (eight W's),
+  the button is under both at 320 and 375 px, beside both at 639 px, and at 414 px beside the L's
+  and under the W's (`public-feedback.spec.ts` "a sent Feedback answers with its Reference
+  number…", `letters`, in Anuphan since #693). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px
   `border-input` edge, `brand-primary` words at label size, semibold, 44 px high at least,
   `surface-soft` under the pointer, and the page's focus ring. A press, by pointer, Enter or
   Space, puts exactly the Reference number on the clipboard; the label becomes "คัดลอกแล้ว" with
@@ -4368,7 +4368,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   16 and 24. §7.4 is the new shell: the menu behind one button at every width, its panel over the page
   and hidden once focus leaves the header, six entries without "หน้าแรก", and the footer's card
   with the identity and the policy pages' links alone; `/contact` keeps the official channels.
-  §3.2, §7.1, §9.10, §10 and §11 follow.
+  §3.2, §7.1, §7.3, §9.10, §9.12, §10 and §11 follow.
   Authority: spec #692 "Foundations" and "The shell", its comments 8097192458 and 8097715583, and
   #693 comments 8098093299 (how the panel closes, and the button under 360 px), 8099520843 (the
   footer's two links) and 8099701394 (a heading's numbers in Mitr).

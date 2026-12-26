@@ -851,7 +851,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	expect(seen, "the refused states").toEqual(expected);
 });
 
-test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill, 1 วันทำการ joined, and กลับหน้าติดต่อเรา to /contact; the copy button beside the number where the line holds both and under it where not, at 320 px for every number; no form, no pill on the field", async ({
+test("a sent Feedback answers with its Reference number in a card over the field's edge: the 24 px circle-check-big and ส่งเรื่องเรียบร้อยแล้ว, เลขอ้างอิงของคุณ in text-secondary, the number bold in brand-dark at H2 size from 640 px and H3 below, on one line at 320 px, the keeping sentence, the handling sentence in a surface-soft pill, 1 วันทำการ joined, and กลับหน้าติดต่อเรา to /contact; the copy button beside the number where the line holds both and under it where not, at 320 and 375 px for every number; no form, no pill on the field", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -923,7 +923,7 @@ test("a sent Feedback answers with its Reference number in a card over the field
 		// Beside: the button starts on the number's line, 12 px after it; under: 12 px below it, at
 		// its start. It is beside where the card's line holds the number, the 12 px and the button,
 		// and under where not (Product Owner, #515 comment 7577911855, item 4): a random number's
-		// letters move that width, so at 375 px the narrowest numbers fit (DESIGN.md §9.12).
+		// letters move that width (DESIGN.md §9.12).
 		const room = await parts.sent.evaluate((card) => {
 			const style = getComputedStyle(card);
 			return (
@@ -958,8 +958,8 @@ test("a sent Feedback answers with its Reference number in a card over the field
 	}
 	seen.sizes = sizes;
 	// The fit with the narrowest and the widest letters of the number's alphabet in its place,
-	// eight J's and eight W's: under at 320 px for both, beside at 639 px for both, and at 375 px
-	// the two sides of the edge, J's beside and W's under.
+	// eight L's and eight W's: under at 320 and 375 px for both, beside at 639 px for both, and at
+	// 414 px the two sides of the edge, L's beside and W's under.
 	const placeOf = async (letter: string) => {
 		const numberBox = await number.evaluate(
 			(element, text) => {
@@ -980,24 +980,23 @@ test("a sent Feedback answers with its Reference number in a card over the field
 			);
 	};
 	const letters: Record<number, unknown> = {};
-	for (const width of [320, 375, 639]) {
+	for (const width of [320, 375, 414, 639]) {
 		await page.setViewportSize({ width, height: 900 });
-		letters[width] = { J: await placeOf("J"), W: await placeOf("W") };
+		letters[width] = { L: await placeOf("L"), W: await placeOf("W") };
 	}
 	seen.letters = letters;
 	expected.letters = {
-		320: { J: ["under"], W: ["under"] },
-		375: { J: ["beside"], W: ["under"] },
-		639: { J: ["beside"], W: ["beside"] },
+		320: { L: ["under"], W: ["under"] },
+		375: { L: ["under"], W: ["under"] },
+		414: { L: ["beside"], W: ["under"] },
+		639: { L: ["beside"], W: ["beside"] },
 	};
 	const under = { fits: false, place: ["under", 12, 0] };
 	const beside = { fits: true, place: ["beside", 12] };
-	// At 375 px only the narrowest numbers fit beside; every number fits at 639 px and up, none at
-	// 320.
-	const at375 = (sizes[375] as { copy: { fits: boolean }[] }).copy[0]?.fits ? beside : under;
+	// No number fits beside at 320 and 375 px; every number does at 639 px and up.
 	expected.sizes = {
 		320: { size: 24, lines: 1, copy: [under], edge: 64 },
-		375: { size: 24, lines: 1, copy: [at375], edge: 64 },
+		375: { size: 24, lines: 1, copy: [under], edge: 64 },
 		639: { size: 24, lines: 1, copy: [beside], edge: 64 },
 		640: { size: 34, lines: 1, copy: [beside], edge: 88 },
 		1440: { size: 34, lines: 1, copy: [beside], edge: 88 },

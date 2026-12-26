@@ -184,7 +184,7 @@ const HEALTH_CARDS = [
 		href: "/health/reports",
 		icon: "file-chart-column",
 		summary: REPORTS_LEAD,
-		cutAt: [640],
+		cutAt: [640, 768],
 	},
 ] as const satisfies readonly DestinationCard[];
 

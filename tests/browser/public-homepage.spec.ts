@@ -963,9 +963,9 @@ test("from 1,024 px the large News card stands at the left beside the other four
 			expect(visual.x + visual.width, `row ${index}'s title beside it`).toBeLessThanOrEqual(
 				title.x,
 			);
-			// "ความดันโลหิตสูง" is 107 px at body size, semibold (docs/design/DESIGN.md §7.3).
+			// "ความดันโลหิตสูง" is 112 px at body size, semibold (docs/design/DESIGN.md §7.3).
 			expect(title.width, `row ${index}'s room for a title at ${width} px`).toBeGreaterThanOrEqual(
-				107,
+				112,
 			);
 			expect(await titleOf(index), `row ${index}'s title at ${width} px`).toEqual({
 				lines: 2,
