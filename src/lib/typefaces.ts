@@ -4,9 +4,9 @@
 // PDFs and One Pages in them. The module imports nothing, so both read it as it is.
 //
 // Each weight is two files, as Google Fonts splits a family: one of Thai and one of Latin, each
-// asked for its own characters. Mitr is asked for no digit, Arabic or Thai, so a number inside a
-// heading falls to the next family of the heading's stack, Anuphan (src/styles/global.css
-// --font-heading).
+// asked for its own characters. Mitr is asked for no digit, Arabic or Thai, nor for the slash that
+// joins two numbers (4/2569), so a number inside a heading falls to the next family of the
+// heading's stack, Anuphan (src/styles/global.css --font-heading).
 
 type UnicodeRange = [string, ...string[]];
 
@@ -53,7 +53,7 @@ export const ANUPHAN = facesOf("anuphan", [400, 500, 600], {
 /** Headings and titles, without their numbers. */
 export const MITR = facesOf("mitr", [500, 600], {
 	thai: ["U+0E01-0E4F", "U+0E5A-0E5B", ...THAI_MARKS],
-	latin: ["U+0000-002F", "U+003A-00FF", ...LATIN_MARKS],
+	latin: ["U+0000-002E", "U+003A-00FF", ...LATIN_MARKS],
 });
 
 /** `faces` as the variants of Astro's local font provider. */

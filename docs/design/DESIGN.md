@@ -521,8 +521,8 @@ is stated in text with colour in support.
   heading too. Both are self-hosted through Astro's Fonts API (`src/lib/typefaces.ts`,
   `astro.config.mjs`, `src/assets/fonts/README.md`), and no font request leaves the site. An `h1` to
   `h6` takes Mitr by itself; a title that is no heading, such as the site title or a Quick Access
-  card's label, takes `font-heading`. Mitr's files are asked for no digit, so a number falls to
-  Anuphan.
+  card's label, takes `font-heading`. Mitr's files are asked for no digit and no slash, so a number such as 4/2569
+  falls to Anuphan whole.
 - **Feature 021's scale** is §3.1's first table. A page takes it with its own ticket; the sizes
   below are of the pages that wait for theirs.
 - **Headings:** a page's H1 is H3 size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1
