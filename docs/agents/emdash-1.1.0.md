@@ -711,6 +711,29 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`@emdash-cms/admin/dist/index.js`, `PluginSettings`). `PUT` with `null` deletes the stored value
   (`src/api/handlers/plugin-settings.ts`). A `url` field is checked only with `URL.canParse`, so
   any scheme passes, and an `email` field only for an "@".
+- A `boolean` setting renders as a switch with its label and its description, on only for a
+  value that is `true`, and the form sends `true` or `false` as it stands
+  (`@emdash-cms/admin/dist/index.js` `SettingFieldInput`, `PluginSettings` `handleSubmit`). The
+  settings API answers the schema's `default` for a key with nothing stored
+  (`src/api/handlers/plugin-settings.ts` `buildSettingsResponse`), but a plugin's own
+  `ctx.settings.get(key)` and `getPluginSettings(id)` give stored values alone, with no default
+  (`src/plugins/settings.ts` `createSettingsAccess`; `src/settings/index.ts`). So a switch that
+  must read on before its first save is one the plugin reads as on unless `false` is stored: the
+  e-GP importer's pause switch (`./src/lib/egp-run.ts` `isPausedBy`; #685). The API refuses a
+  `PUT` for a plugin with no `settingsSchema`, `400 VALIDATION_ERROR` (seen on the development
+  runtime, #685), and both verbs ask for `plugins:manage`, so an Editor, an Author and a
+  Contributor get `403 FORBIDDEN`.
+- A save of the settings form calls no code of the plugin: the handler has no hook
+  (`src/api/handlers/plugin-settings.ts` `handlePluginSettingsUpdate`). `plugin:install` runs
+  only at an installation from the marketplace or a registry, and `plugin:activate` only at an
+  update of an active plugin and when an Administrator enables one
+  (`src/emdash-runtime.ts` `runPluginInstallLifecycle`, `runPluginActivateLifecycle`,
+  `setPluginStatus`; their callers are the routes under
+  `src/astro/routes/api/admin/plugins/` and `src/plugins/lifecycle.ts`), never when the
+  application starts. A configured plugin therefore has no moment of its own at
+  a start or a settings change: the e-GP importer asks for its weekly task when its Admin page
+  is read, and reads its pause switch at each call (`./src/lib/egp-run.ts` `readImporter`,
+  `advanceRun`; #685 comment 8079100629).
 - A `number` setting renders as `<input type="number">` with the field's `min` and `max` and no
   `step`, inside `<form id="plugin-settings-form" onSubmit>` without `noValidate`
   (`@emdash-cms/admin/dist/index.js`, `SettingFieldInput`, `PluginSettings`). HTML's default step
@@ -901,6 +924,20 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   beside the calls, and the scheduler's own next wake comes only once both end, so a call that lasts delays the
   next sweep; a `schedule` or a `cancel` meanwhile sets a wake of its own (`reschedule`). A task whose application stopped during its call is taken up again after 10 minutes
   (`recoverStaleLocks`, `STALE_LOCK_MINUTES`).
+- The `cron` hook's event is `{ name, data?, scheduledAt }`, one hook for every task of the
+  plugin, and `ctx.cron.list()` gives the plugin's enabled tasks as
+  `{ name, schedule, nextRunAt, lastRunAt }` (`src/plugins/types.ts` `CronEvent`,
+  `CronTaskInfo`; `src/plugins/cron.ts` `CronAccessImpl`). A task whose time passed while the
+  application was down is claimed at the first wake after its return, `next_run_at <= now`,
+  and its next time is counted from that call (`CronExecutor` `tick`). Since `schedule` gives a
+  task that is there its next time anew, a call of it for a task that is due and not yet
+  claimed passes that time over: the e-GP importer asks only for a task `list()` does not hold
+  at its times (`./src/lib/egp-run.ts` `keepScheduled`; #685).
+- EmDash prunes an entry to its 50 newest revisions, from a queue it takes 10 entries from at
+  each sweep (`src/cleanup.ts` `REVISION_KEEP_COUNT`, `REVISION_PRUNE_BATCH_SIZE`,
+  `pruneQueuedRevisions`), so the count holds only some time after many entries were rewritten,
+  and an importer that rewrites its entries each week does not grow
+  their history without end (#685 comment 8079100629, answer 3, item 6).
 - `ctx.kv.getVersioned(key)` gives a value with its revision, and
   `ctx.kv.compareAndSet(key, revision, value)` writes only while that is still the revision,
   `null` for a key that is not there yet (`src/plugins/types.ts` `KVAccess`, `src/plugins/context.ts`). The e-GP importer

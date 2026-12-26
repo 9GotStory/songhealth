@@ -1,4 +1,4 @@
-// e-GP Announcements (Feature 020 #681, #682; spec #680 "The importer is a Songhealth plugin",
+// e-GP Announcements (Feature 020 #681 to #685; spec #680 "The importer is a Songhealth plugin",
 // "From notices to Announcements", "Publishing"; GLOSSARY.md).
 //
 // An Administrator hands the importer's import path an e-GP Notice that was already read, and the
@@ -43,7 +43,17 @@
 //   was ever made and the form for one, refuses a range it cannot take with a message, answers
 //   an Editor and refuses an Author, a Contributor and a visitor. No case starts a run, which would
 //   ask e-GP: what a run does is read in tests/node/egp-run.test.ts, and every state of the page
-//   in tests/node/egp-importer-page.test.ts.
+//   in tests/node/egp-importer-page.test.ts;
+// - the pause switch (#685; spec #680 "Runs"; #685 comment 8079100629): with nothing kept for it,
+//   as on a new installation, the page says the importer is paused and refuses a fetch for that;
+//   with it off the page says so no more, shows the next weekly run, and refuses 32 days for their
+//   number (answer 2: the suite starts no run); only the Administrator reads or turns it; and the
+//   suite puts it back as it found it, after a case that was cut short too. Every other case
+//   runs with the switch as it finds it, on unless someone turned it off: the import path and
+//   the Hidden tick work while the importer is paused (answer 1). The page case has the switch
+//   off for the seconds it reads the page so: a weekly start that came due in them, on a Sunday
+//   at 19:00, would begin a run, which the switch put back drops within the minute. With a run
+//   kept on the runtime the case fails before it touches the switch, which would drop it.
 //
 // It opens the Admin in the browser for two cases, which skip without the development session.
 // Every notice is made up (#680 comment 8050119826, row 23): its project number opens with 99, its
@@ -82,7 +92,15 @@ import {
 	withNativeRole,
 	type CmsActor,
 } from "./cms.helpers";
-import { detailOf, expect, listedTitles, searchPath, test, thaiWord } from "./public.helpers";
+import {
+	detailOf,
+	expect,
+	listedTitles,
+	searchPath,
+	test,
+	thaiDate,
+	thaiWord,
+} from "./public.helpers";
 
 /** The importer's routes (emdash 1.1.0 src/astro/routes/api/plugins/[pluginId]/[...path].ts). */
 const IMPORTER = "/_emdash/api/plugins/songhealth-egp-importer";
@@ -282,6 +300,10 @@ test.afterAll(() => removeSuiteFixtures(admin, { movedSlugs }));
 test.afterEach(async () => {
 	const notices = given.splice(0);
 	const failures: string[] = [];
+	// First of all, since nothing below may keep it from running; and what it throws keeps
+	// nothing below from running.
+	const pause = await restorePause().catch((error: unknown) => String(error));
+	if (pause !== "untouched" && pause !== "saved") failures.push(`the pause switch: ${pause}`);
 	// Each entry at a notice's address, and each the test read: one it moved is at another slug,
 	// and one it left in the trash is not read at any. A step with nothing to do answers 404: the
 	// trash of an entry already there, and the permanent deletion of one that is gone (emdash 1.1.0
@@ -1301,7 +1323,64 @@ test("an Announcement staff made at a notice's address with its Hidden tick on i
 /** The importer's page in the Admin, under the path the plugin gives it. */
 const IMPORTER_PAGE = "/_emdash/admin/plugins/songhealth-egp-importer/egp";
 
-test("the page ประกาศจาก e-GP shows the Administrator that no run was ever made and the form, and refuses 32 days, an end before the start, a day to come and a day left empty with a message above the form, starting none", async ({
+/**
+ * The importer's settings, its pause switch alone (emdash 1.1.0
+ * src/astro/routes/api/admin/plugins/[id]/settings.ts; src/lib/egp-importer-page.ts
+ * IMPORTER_SETTINGS). GET answers `values.paused`, true while nothing is kept for it, and PUT
+ * `{ values: { paused } }` keeps true or false, or nothing again for null
+ * (src/api/handlers/plugin-settings.ts).
+ */
+const PAUSE_SWITCH = "/_emdash/api/admin/plugins/songhealth-egp-importer/settings";
+
+/** What the importer answers a fetch with while it is paused (#685 comment 8079100629). */
+const PAUSED_FETCH = "ผู้ดูแลระบบหยุดการดึงจาก e-GP ไว้ จึงยังสั่งดึงไม่ได้";
+
+/** Whether the pause switch is on, as the Administrator reads it, or the refusal. */
+async function readPause(actor: CmsActor): Promise<unknown> {
+	const read = await cmsRequest(actor, PAUSE_SWITCH);
+	if (!read.ok) return nativeRefusalOf(read);
+	return (nativeDataOf(read)?.values as { paused?: unknown } | undefined)?.paused;
+}
+
+/** Turn the pause switch on or off, or with null keep nothing for it, and say how it went. */
+async function writePause(actor: CmsActor, paused: boolean | null): Promise<string> {
+	const written = await cmsRequest(actor, PAUSE_SWITCH, {
+		method: "PUT",
+		body: { values: { paused } },
+	});
+	return written.ok ? "saved" : nativeRefusalOf(written);
+}
+
+/**
+ * The pause switch as a case found it, held from before the case's first write of it until the
+ * case has put it back. A case that was cut short, by its time limit or a step that threw, leaves
+ * it here, and `afterEach` puts the switch back: left off, it would have the runtime ask e-GP
+ * the next Sunday.
+ */
+let pauseFound: { was: unknown } | undefined;
+
+/**
+ * Put the pause switch back as it was found: off when it was off, and else with nothing kept for
+ * it, which is a new installation's state and reads as on. The settings API does not tell a
+ * switch saved on from one never saved. "untouched" when no case holds it changed.
+ */
+async function restorePause(): Promise<string> {
+	if (pauseFound === undefined) return "untouched";
+	const restored = await writePause(admin, pauseFound.was === false ? false : null);
+	if (restored === "saved") pauseFound = undefined;
+	return restored;
+}
+
+/** The Sunday 19:00 in Bangkok, 12:00 UTC, that comes first after `now`, as the page writes it. */
+function nextWeeklyAfter(now: Date): string {
+	const next = new Date(now);
+	next.setUTCHours(12, 0, 0, 0);
+	next.setUTCDate(next.getUTCDate() + ((7 - next.getUTCDay()) % 7));
+	if (next <= now) next.setUTCDate(next.getUTCDate() + 7);
+	return `${thaiDate(next.toISOString())} 19:00 น.`;
+}
+
+test("the page ประกาศจาก e-GP says on a fresh state that the importer is paused and refuses a fetch for that; with the pause switch off it says so no more, shows that no run was ever made, the next weekly run and the form, and refuses 32 days, an end before the start, a day to come and a day left empty for their days, starting none; and the switch is put back as it was found", async ({
 	page,
 	context,
 }) => {
@@ -1309,8 +1388,8 @@ test("the page ประกาศจาก e-GP shows the Administrator that no 
 		!devAdminSessionRequested(),
 		`set ${ADMIN_SESSION_ENV}=dev-bypass to open the importer's page`,
 	);
-	// Two loads of the Admin and four answers of the page.
-	test.setTimeout(90_000);
+	// Three loads of the Admin and five answers of the page.
+	test.setTimeout(120_000);
 	const main = page.getByRole("main");
 	const days = main.locator('input[type="date"]');
 	const submit = main.getByRole("button", { name: "ดึงจาก e-GP", exact: true });
@@ -1329,40 +1408,139 @@ test("the page ประกาศจาก e-GP shows the Administrator that no 
 			);
 	};
 
-	const seen: Record<string, unknown> = {};
-	await openDevAdminSession(context);
-	try {
+	/** How many times the page shows the words given, alone in their element. */
+	const shows = (words: string) => main.getByText(words, { exact: true }).count();
+	/** Load the page, and wait for its form. */
+	const open = async () => {
 		await page.goto(IMPORTER_PAGE);
-		await main
-			.getByRole("heading", { name: "ประกาศจาก e-GP", exact: true })
+		await days
+			.first()
 			.waitFor({ timeout: 20_000 })
 			.catch(() => undefined);
-		seen.neverRun = await main.getByText("ยังไม่เคยดึง", { exact: true }).count();
+	};
+
+	const seen: Record<string, unknown> = {};
+	const found = await readPause(admin);
+	const before = new Date();
+	await openDevAdminSession(context);
+	try {
+		// The pause this case turns on drops a run for good (#685 comment 8079100629, answer 3,
+		// item 4), so with a run kept on this runtime it changes nothing. "รอบล่าสุด" is the first
+		// line of a run's account, which the page shows of any run, whatever the switch.
+		// The form's two days show that the page was drawn, without which no line means anything.
+		await open();
+		expect(
+			{ days: await days.count(), runs: await shows("รอบล่าสุด") },
+			'the page is drawn and no run is kept on this runtime: its owner ends it and deletes it first (docs/operations/development-quadlet.md "Residue")',
+		).toEqual({ days: 2, runs: 0 });
+		pauseFound = { was: found };
+		// A fresh state: nothing kept for the switch.
+		seen.fresh = await writePause(admin, null);
+		seen.freshSwitch = await readPause(admin);
+		await open();
 		seen.days = await days.count();
+		seen.pausedNotice = await shows("หยุดดึงชั่วคราว");
+		seen.pausedState = await shows("หยุดไว้");
+		// The pause is what refuses, before the days are read: 32 days start no run either way.
+		seen.pausedFetch =
+			seen.days === 2 ? await ask("2020-01-01", "2020-02-01", PAUSED_FETCH) : "no form";
+
+		seen.off = await writePause(admin, false);
+		await open();
+		seen.offNotice = await shows("หยุดดึงชั่วคราว");
+		seen.offState = await shows("หยุดไว้");
+		seen.neverRun = await shows("ยังไม่เคยดึง");
+		const text = await main.innerText({ timeout: 10_000 }).catch(() => "");
+		seen.nextWeekly = /รอบประจำสัปดาห์ถัดไป\s+([^\n]+)/.exec(text)?.[1];
 		if (seen.days === 2) {
 			seen.of32 = await ask("2020-01-01", "2020-02-01", "ช่วงที่เลือกมี 32 วัน");
+			seen.offPausedFetch = await shows(PAUSED_FETCH);
 			seen.backwards = await ask("2020-01-02", "2020-01-01", "วันที่สิ้นสุดอยู่ก่อนวันที่เริ่มต้น");
 			seen.toCome = await ask("2099-01-01", "2099-01-02", "เลือกวันที่หลังวันนี้ไม่ได้");
 			seen.empty = await ask("2020-01-01", "", "ให้ครบทั้งสองวัน");
-			await page.reload();
-			await days.first().waitFor({ timeout: 20_000 });
-			seen.after = await main.getByText("ยังไม่เคยดึง", { exact: true }).count();
+			await open();
+			seen.after = await shows("ยังไม่เคยดึง");
 		}
 	} finally {
+		seen.restored = await restorePause();
 		seen.logout = await closeDevAdminSession(context);
 	}
+	seen.switchAfter = await readPause(admin);
 
 	// A run made on this runtime leaves its account in the plugin's store, under `state:run`, which
-	// nothing in the plugin clears: whoever made one deletes it (#684).
-	expect(seen).toEqual({
-		neverRun: 1,
+	// nothing in the plugin clears: whoever made one deletes it (#684). The next weekly run is the
+	// Sunday at 19:00 that follows the test, whichever side of one it began on.
+	const weekly = [nextWeeklyAfter(before), nextWeeklyAfter(new Date())];
+	expect({
+		...seen,
+		nextWeekly: weekly.includes(String(seen.nextWeekly)) || seen.nextWeekly,
+	}).toEqual({
+		fresh: "saved",
+		freshSwitch: true,
 		days: 2,
+		pausedNotice: 1,
+		pausedState: 1,
+		pausedFetch: "refused",
+		off: "saved",
+		offNotice: 0,
+		offState: 0,
+		neverRun: 1,
+		nextWeekly: true,
 		of32: "refused",
+		offPausedFetch: 0,
 		backwards: "refused",
 		toCome: "refused",
 		empty: "refused",
 		after: 1,
+		restored: "saved",
 		logout: 200,
+		switchAfter: found,
+	});
+});
+
+test("the pause switch is the Administrator's alone: an Editor, an Author, a Contributor and a visitor are refused to read it and to turn it the other way, and it stays as it was", async () => {
+	test.skip(
+		roleFixture === undefined,
+		`set ${ROLE_FIXTURE_CREDENTIAL_ENV} to the role fixture PAT`,
+	);
+	const found = await readPause(admin);
+	// What each tries to save: the other side of the switch, so one that got through would show.
+	const other = found === false;
+	const answers: Record<string, unknown> = {};
+	pauseFound = { was: found };
+	try {
+		for (const role of ["editor", "author", "contributor"] as const) {
+			await withNativeRole(admin, roleFixture!, NATIVE_ROLES[role], async (actor) => {
+				answers[`${role} read`] = await readPause(actor);
+				answers[`${role} write`] = await writePause(actor, other);
+			});
+		}
+		const origin = configuredDevelopmentOrigin();
+		answers["visitor read"] = nativeRefusalOf(await anonymousRequest(origin, PAUSE_SWITCH));
+		answers["visitor write"] = nativeRefusalOf(
+			await anonymousRequest(origin, PAUSE_SWITCH, {
+				method: "PUT",
+				body: { values: { paused: other } },
+			}),
+		);
+		answers.after = await readPause(admin);
+	} finally {
+		answers.restored = await restorePause();
+	}
+
+	expect(answers).toEqual({
+		"editor read": "403 FORBIDDEN",
+		"editor write": "403 FORBIDDEN",
+		"author read": "403 FORBIDDEN",
+		"author write": "403 FORBIDDEN",
+		"contributor read": "403 FORBIDDEN",
+		"contributor write": "403 FORBIDDEN",
+		"visitor read": "401 NOT_AUTHENTICATED",
+		// A write with neither a credential nor the `X-EmDash-Request` header is refused for that,
+		// before the permission is read (docs/agents/emdash-1.1.0.md).
+		"visitor write": "403 CSRF_REJECTED",
+		after: found,
+		restored: "saved",
 	});
 });
 

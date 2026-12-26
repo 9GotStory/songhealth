@@ -3062,6 +3062,65 @@ On a host, 1.2.0's updates and rollbacks ran whole in the unit with their output
 that restarts during a run; a unit stopped on a host while a tool works inside the database's
 container, which may go on there for a while.
 
+### 7.14 Pausing the e-GP importer (Feature 020)
+
+The e-GP importer (`10` §22) asks e-GP for the office's procurement notices by itself. Each
+Sunday at 19:00 Asia/Bangkok it starts a run over the 180 days that end that day, and staff
+ask for a run by hand on the Admin page "ประกาศจาก e-GP" (`05` §3.3). One switch stops both
+(#685; spec #680 "Runs"; #685 comment 8079100629). It is a setting in the Admin, so on
+Production it is the Administrator's step, and an agent turns it there only as ADR 0012 says.
+
+**Where.** The importer's settings form in the Admin,
+`/_emdash/admin/plugins-manager/songhealth-egp-importer/settings`: the switch "หยุดดึงจาก e-GP
+ชั่วคราว", then Save Settings ("บันทึกการตั้งค่า"). Only an Administrator opens or saves that form. The page
+"ประกาศจาก e-GP" then says which state the importer is in: paused, it shows the notice
+"หยุดดึงชั่วคราว" and the state "หยุดไว้".
+
+**A new installation starts paused.** The switch reads on until an Administrator first turns
+it off and saves, so a Release that brings the importer to a machine asks e-GP nothing. The
+switch is site data, in the database: a restore brings it back as the Recovery Set held it.
+
+**What pausing does**, within a minute of the save (ten minutes, when the application stopped
+in the middle of one of the importer's calls: EmDash takes such a call up again only then, and
+nothing is asked of e-GP meanwhile):
+
+- no weekly run starts, and a Sunday that passed while paused is not made up later;
+- a fetch by hand is refused, with a message that says the importer is paused;
+- a run that is under way, or one that waits (for 17:05, or after a failure), is dropped once
+  the request it has sent has ended. A dropped run does not go on when the switch is turned
+  off: the page keeps it as the last run, in the state "ยกเลิกเมื่อหยุดการดึง", with what it had
+  done. Pausing is the one way to end a run before it finishes. A switch turned on and off
+  again inside one minute may drop nothing.
+
+**What pausing leaves:**
+
+- every e-GP Announcement stays on the site as it is, published or Hidden, with what a
+  dropped run had already written;
+- the Hidden switch of an Announcement works (`05` §3.2);
+- the import path takes the notices an Administrator hands it and publishes them, as the
+  history is before the switch-on (spec #680 "The history, and the switch-on"): pausing stops
+  only what asks e-GP;
+- the notices the importer has read, and the account of its last run.
+
+**Turning it off.** Save the form with the switch off, then open the page "ประกาศจาก e-GP". The
+weekly run is in the site's schedule only once that page has been opened on the machine, and
+its line "รอบประจำสัปดาห์ถัดไป", with the day and time of the next weekly run, is the sign that it
+is. The page takes a fetch by hand again. Nothing
+starts by itself before that Sunday: the days of a dropped run are asked for by hand, 31 at
+a time, or left to the next weekly run when they are among its 180.
+
+**The weekly run.** The site sets its schedule itself, the first time someone opens the
+page after the importer reached the machine, and the page shows the next time whenever the
+importer is not paused. It is not started while another run is unfinished: that week's run
+is left out. When the application was down at Sunday 19:00, the run starts within a minute
+of its return, and makes its first request at 17:05 when that is in the hours the feed is
+closed. A weekly run makes 1,620 requests for the feed, and one more for each notice
+it finds. At the pace of #684's fetch by hand on the development runtime, 27 requests and 3
+pages in about 3 minutes, that is about three hours (spec #680 "Runs" counted two and a half
+at the prototype's pace): from 19:00 it ends the same night when nothing goes wrong, and a run that did not goes on at 17:05 the next day. It
+rewrites every e-GP Announcement of its 180 days, and EmDash prunes each to its 50 newest
+revisions, some entries at a time.
+
 ## 8. Readiness interpretation
 
 ### 8.1 What each observable signal proves — and does not
