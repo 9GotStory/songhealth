@@ -7,8 +7,9 @@
 //
 // It watches only what is Songhealth's own: its two services' failures and restart loops, the
 // application's readiness and both containers' health, the site through the host's proxy, the
-// night's Recovery Set and the copy off the host, application errors in its own journal, and in its
-// own access log HTTP 5xx answers and the proxy's notice answered while the application ran (#631).
+// night's Recovery Set and the copy off the host, application errors in its own journal, in its own
+// access log HTTP 5xx answers and the proxy's notice answered while the application ran (#631), and
+// how long ago a run of the e-GP importer last finished (#686).
 // The host watches CPU, memory, disk and the certificate, and sends the email
 // (production-host-contract.md §4). Each message goes out through the host's
 // alert command, named in ~/.config/songhealth/host.env: one when a check starts failing or fails
@@ -19,8 +20,9 @@
 // report.
 //
 // It reads, as the account and without sudo: `systemctl --user show`, its own user journal
-// (`journalctl --user`), `podman container inspect`, the night's result, the backup's status file,
-// the folder of finished sets and the access log; and it sends one request to the site's name at
+// (`journalctl --user`), `podman container inspect`, the importer's two rows through psql in the
+// database's container, the night's result, the backup's status file, the folder of finished sets
+// and the access log; and it sends one request to the site's name at
 // the machine's own loopback. It keeps its state in ~/.local/state/songhealth/watch.json. The
 // rules are scripts/watch/plan.ts's. A failed tool's own words go to this journal only, never into
 // a message, which leaves the host (CODING_STANDARDS.md "Exposure"); a message carries counts and
@@ -66,6 +68,10 @@ import {
 	feedbackFinding,
 	feedbackPendingAfter,
 	type FileRead,
+	EGP_QUERY,
+	type EgpAnswer,
+	egpRunsFinding,
+	egpSwitchedOnAt,
 	appReadyFinding,
 	applicationDown,
 	changes,
@@ -87,6 +93,7 @@ import {
 	nightFinding,
 	nightRunning,
 	offsiteFinding,
+	parseEgp,
 	parseJournal,
 	parseState,
 	parseUnits,
@@ -286,6 +293,26 @@ function health(container: string): string | undefined {
 	]);
 	if ("error" in read) return undefined;
 	return read.stdout.trim() || undefined;
+}
+
+/**
+ * What the database holds of the e-GP importer's runs, asked as its administrator over the
+ * container's local socket, by the names the container's own environment gives, as
+ * scripts/recovery-set.ts reads them.
+ */
+function egpRows(): EgpAnswer | { error: string } {
+	const read = run("podman", [
+		"exec",
+		DB_CONTAINER,
+		"sh",
+		"-c",
+		'exec psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"',
+		"sh",
+		EGP_QUERY,
+	]);
+	const answer = "error" in read ? read : parseEgp(read.stdout);
+	if ("error" in answer) say(`the e-GP importer's rows: ${answer.error}`);
+	return answer;
 }
 
 /** The access log's file before the request: its identity and size, or why it cannot be read. */
@@ -491,6 +518,10 @@ async function main(argv: readonly string[]): Promise<number> {
 	}
 	findings.push(feedbackFinding(journal, state.feedback));
 
+	const egp = db?.activeState === "active" ? egpRows() : undefined;
+	const switchedOnAt = egpSwitchedOnAt(egp, state.egpSwitchedOnAt, now);
+	findings.push(egpRunsFinding({ read: egp, switchedOnAt, now }));
+
 	const sets = finishedSets();
 	findings.push(
 		nightFinding({
@@ -524,6 +555,7 @@ async function main(argv: readonly string[]): Promise<number> {
 			state.lastCheckAt === undefined ? now : new Date(state.lastCheckAt),
 			accepted,
 		),
+		...(switchedOnAt === undefined ? {} : { egpSwitchedOnAt: switchedOnAt }),
 		...(position === undefined ? {} : { accessLog: position }),
 		week: weekAfter(state.week, {
 			result,

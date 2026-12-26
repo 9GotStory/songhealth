@@ -68,6 +68,11 @@ export interface Run {
 	to: string;
 	startedAt: string;
 	finishedAt?: string;
+	/**
+	 * When the last run that finished before it ended, none before any did: this record takes that
+	 * run's place, and the host's watch counts from the last finished one (#686).
+	 */
+	lastFinishedAt?: string;
 	/** When the pause switch dropped it, unfinished. */
 	droppedAt?: string;
 	/** How many of its feed requests are answered: day by day, the types of a day in order. */
@@ -234,11 +239,13 @@ async function begin(
 	{ from, to }: Pick<Run, "from" | "to">,
 	held: { run: Run; revision: string } | null,
 ): Promise<boolean> {
+	const lastFinishedAt = held?.run.finishedAt ?? held?.run.lastFinishedAt;
 	const run: Run = {
 		kind,
 		from,
 		to,
 		startedAt: access.now().toISOString(),
+		...(lastFinishedAt === undefined ? {} : { lastFinishedAt }),
 		next: 0,
 		pages: [],
 		// The first request keeps its distance from the last one of the run before.

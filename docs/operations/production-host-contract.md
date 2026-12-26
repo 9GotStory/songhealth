@@ -173,7 +173,8 @@ Each item gives:
   nightly run calls it for a night that did not keep its set (#460); Songhealth's watch calls it when its
   service fails or restarts in a loop, when its readiness or its container's health fails, when the
   night's Recovery Set or the copy off the host fails (§3), when application errors appear in its
-  own journal, and when HTTP 5xx answers appear in its access log (§5); it also sends the weekly
+  own journal, when HTTP 5xx answers appear in its access log (§5), and when no run of the e-GP
+  importer has finished for 14 days (#686); it also sends the weekly
   health report through it. The
   watch sends one message when a check starts failing or fails in a new way and one when it passes
   again, and nothing while it stays as it was (#462, `production-foundation.md` §7.11).

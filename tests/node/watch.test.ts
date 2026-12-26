@@ -33,6 +33,10 @@ import {
 	countAccess,
 	countAppErrors,
 	dbHealthFinding,
+	EGP_QUERY,
+	type EgpAnswer,
+	egpRunsFinding,
+	egpSwitchedOnAt,
 	http5xxFinding,
 	inCheckOrder,
 	isNotice,
@@ -44,6 +48,7 @@ import {
 	nightFinding,
 	nightRunning,
 	offsiteFinding,
+	parseEgp,
 	parseJournal,
 	parseUnits,
 	plannedStop,
@@ -58,6 +63,7 @@ import {
 	UNIT_PROPERTIES,
 	WATCH_AGENT,
 } from "../../scripts/watch/plan.ts";
+import { EGP_IMPORTER_PLUGIN, PAUSE_SETTING, RUN_KEY } from "../../src/lib/egp-announcements.ts";
 import {
 	NOTICE_503,
 	noticeAt,
@@ -1271,6 +1277,160 @@ describe("the proxy's notice while the application runs (#631; PO, #631 comments
 	});
 });
 
+describe("the e-GP importer's runs (#686; PO, #686 comment 8083243856)", () => {
+	const DAY = 24 * 60;
+	/** The query's answer, in the form PostgreSQL 18.7 printed it (#686 comment 8083277782). */
+	const printed = (off: boolean | null, run: string): string =>
+		`{"off" : ${off}, "run" : ${run}}\n`;
+	const times = (finishedAt: string | null, lastFinishedAt: string | null): string =>
+		`{"finishedAt" : ${JSON.stringify(finishedAt)}, "lastFinishedAt" : ${JSON.stringify(lastFinishedAt)}}`;
+	const read = (off: boolean | null, run = "null"): EgpAnswer => {
+		const answer = parseEgp(printed(off, run));
+		assert.ok(!("error" in answer));
+		return answer;
+	};
+	const judged = (answer: Parameters<typeof egpRunsFinding>[0]["read"], switchedOnAt?: Date) =>
+		egpRunsFinding({
+			read: answer,
+			switchedOnAt: switchedOnAt?.toISOString(),
+			now: NOW,
+		});
+
+	it("asks for the rows the importer keeps its switch and its run in, and for the run's two times alone", () => {
+		const prefix = `plugin:${EGP_IMPORTER_PLUGIN.id}:`;
+		assert.deepEqual(EGP_QUERY.match(/'plugin:[^']+'/g), [
+			`'${prefix}settings:${PAUSE_SETTING}'`,
+			`'${prefix}${RUN_KEY}'`,
+		]);
+		assert.deepEqual(EGP_QUERY.match(/-> '\w+'/g), ["-> 'finishedAt'", "-> 'lastFinishedAt'"]);
+	});
+
+	it("passes a run that finished less than 14 days ago and fails one that finished 14 days ago, naming its time, whether the importer is paused or not", () => {
+		for (const off of [true, false]) {
+			const fresh = ago(14 * DAY - 1).toISOString();
+			assert.deepEqual(judged(read(off, times(fresh, null))), {
+				check: "egp-runs",
+				state: "ok",
+				text: `the last run finished at ${fresh}`,
+			});
+			const old = ago(14 * DAY).toISOString();
+			assert.deepEqual(judged(read(off, times(old, null))), {
+				check: "egp-runs",
+				state: "failing",
+				code: "none finished",
+				text: `no run has finished in the last 14 days: the last one finished at ${old}`,
+			});
+		}
+	});
+
+	it("reads the run before one that has not finished, and the run itself once it has", () => {
+		const before = ago(20 * DAY).toISOString();
+		const last = ago(DAY).toISOString();
+		assert.equal(judged(read(true, times(null, before))).state, "failing");
+		assert.equal(judged(read(true, times(null, last))).state, "ok");
+		assert.equal(judged(read(true, times(last, before))).state, "ok");
+	});
+
+	it("counts from the last finished run, not from the day the importer was switched on, once there is one", () => {
+		const last = ago(DAY).toISOString();
+		assert.equal(judged(read(true, times(last, null)), ago(30 * DAY)).state, "ok");
+		const old = ago(20 * DAY).toISOString();
+		assert.equal(judged(read(true, times(old, null)), ago(DAY)).state, "failing");
+	});
+
+	it("raises nothing of an importer that was never switched on: no row, or the switch saved as on", () => {
+		for (const off of [null, false]) {
+			const answer = read(off);
+			assert.equal(egpSwitchedOnAt(answer, undefined, NOW), undefined);
+			assert.deepEqual(judged(answer), {
+				check: "egp-runs",
+				state: "ok",
+				text: "the importer was never switched on",
+			});
+		}
+	});
+
+	it("counts an importer that never finished a run from the first check that read the switch off, paused again or not", () => {
+		assert.equal(egpSwitchedOnAt(read(true), undefined, NOW), NOW.toISOString());
+		const since = ago(5 * DAY).toISOString();
+		for (const answer of [read(true), read(false), read(null), { error: "x" }, undefined])
+			assert.equal(egpSwitchedOnAt(answer, since, NOW), since);
+		for (const answer of [{ error: "x" }, undefined])
+			assert.equal(egpSwitchedOnAt(answer, undefined, NOW), undefined);
+		for (const run of ["null", times(null, null)]) {
+			for (const off of [true, false]) {
+				const fresh = ago(14 * DAY - 1);
+				assert.deepEqual(judged(read(off, run), fresh), {
+					check: "egp-runs",
+					state: "ok",
+					text: `no run has finished yet; the watch first read the importer switched on at ${fresh.toISOString()}`,
+				});
+				const old = ago(14 * DAY);
+				assert.deepEqual(judged(read(off, run), old), {
+					check: "egp-runs",
+					state: "failing",
+					code: "none finished",
+					text: `no run has finished since the watch first read the importer switched on, at ${old.toISOString()}`,
+				});
+			}
+		}
+	});
+
+	it("fails a time that is not one, and a run's row that is no object, without a word of them in the text", () => {
+		const good = ago(DAY).toISOString();
+		for (const run of [
+			`{"finishedAt" : "A-TEXT", "lastFinishedAt" : ${JSON.stringify(good)}}`,
+			'{"finishedAt" : 5, "lastFinishedAt" : null}',
+			'{"finishedAt" : null, "lastFinishedAt" : "A-TEXT"}',
+			'"not an object"',
+		]) {
+			assert.deepEqual(judged(read(true, run), ago(DAY)), {
+				check: "egp-runs",
+				state: "failing",
+				code: "wrong content",
+				text: "the importer's record of its last run is not one the importer writes",
+			});
+		}
+	});
+
+	it("fails an answer it could not read, and one that is not whole, by a code of its own", () => {
+		for (const text of [
+			"",
+			"\n",
+			'{"off" : true',
+			"null",
+			"[]",
+			"{}",
+			'{"off" : true}',
+			'{"run" : null}',
+			'{"off" : "x", "run" : null}',
+		]) {
+			const answer = parseEgp(text);
+			assert.ok("error" in answer, text);
+			assert.deepEqual(judged(answer, ago(20 * DAY)), {
+				check: "egp-runs",
+				state: "failing",
+				code: "unreadable",
+				text: "the importer's rows cannot be read from the database",
+			});
+		}
+	});
+
+	it("is not judged when the database was not asked, and what it said stands", () => {
+		const since = ago(DAY).toISOString();
+		const announced = { "egp-runs": { code: "none finished", since, text: "x" } };
+		const finding = egpRunsFinding({ read: undefined, switchedOnAt: since, now: NOW });
+		assert.deepEqual(finding, {
+			check: "egp-runs",
+			state: "skipped",
+			text: "the database is not running",
+		});
+		const result = changes(announced, [finding], NOW);
+		assert.equal(alertMessage(result, NOW), undefined);
+		assert.deepEqual(result.next, announced);
+	});
+});
+
 describe("the site through the proxy (PO, #462 comment 7221708960, item 4; the note from #460)", () => {
 	const notice = { status: 503, notice: true };
 
@@ -1823,6 +1983,7 @@ describe("the order of the checks", () => {
 				"app-ready",
 				"app-errors",
 				"feedback",
+				"egp-runs",
 				"db-service",
 				"db-restarts",
 				"db-health",
@@ -1958,6 +2119,8 @@ describe("the watch's own state", () => {
 			feedback: { lines: 1, first: "feedback: no mail transport is set", since: NOW.toISOString() },
 		};
 		assert.deepEqual(parseState(JSON.stringify(pending)), pending);
+		const switchedOn = { ...state, egpSwitchedOnAt: NOW.toISOString() };
+		assert.deepEqual(parseState(JSON.stringify(switchedOn)), switchedOn);
 		for (const text of [
 			"",
 			"{}",
@@ -1967,6 +2130,7 @@ describe("the watch's own state", () => {
 			JSON.stringify({ ...newState(NOW), lastCheckAt: "x" }),
 			JSON.stringify({ ...newState(NOW), feedback: { lines: "1", first: "x", since: "x" } }),
 			JSON.stringify({ ...newState(NOW), feedback: null }),
+			JSON.stringify({ ...newState(NOW), egpSwitchedOnAt: "x" }),
 			JSON.stringify({
 				...newState(NOW),
 				week: { ...newState(NOW).week, noticesWhileRunning: "1" },

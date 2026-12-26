@@ -108,6 +108,8 @@ import {
 } from "emdash";
 import {
 	EGP_IMPORTER_PLUGIN,
+	PAUSE_SETTING,
+	RUN_KEY,
 	addressOf,
 	noticeId,
 	readNotice,
@@ -187,12 +189,6 @@ function accessOf({ storage, content, taxonomies }: PluginContext) {
 	} satisfies ImporterAccess;
 }
 
-/** Where the last run is kept in the plugin's key-value store. */
-const RUN_KEY = "state:run";
-
-/** The pause switch among the plugin's settings. */
-const PAUSE_SETTING = "paused" satisfies keyof typeof IMPORTER_SETTINGS;
-
 /**
  * How long EmDash waits for one call of a run: its steps start within 40 seconds, and the last may
  * wait 30 for e-GP and then write (src/lib/egp-run.ts, src/lib/egp-source.ts).
@@ -221,7 +217,8 @@ function runAccessOf(ctx: PluginContext): RunAccess {
 	return {
 		now: () => new Date(),
 		wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-		isPaused: async () => isPausedBy(await ctx.settings.get(PAUSE_SETTING)),
+		isPaused: async () =>
+			isPausedBy(await ctx.settings.get(PAUSE_SETTING satisfies keyof typeof IMPORTER_SETTINGS)),
 		async scheduled(task) {
 			const held = (await cronOf(ctx).list()).find(({ name }) => name === task);
 			return held ? { schedule: held.schedule, next: new Date(held.nextRunAt) } : null;

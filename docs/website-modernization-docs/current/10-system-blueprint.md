@@ -389,7 +389,7 @@ Runtime monitoringขั้นต่ำต้องเห็น:
 
 ไม่ Freeze monitoring stack.
 
-**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors จาก journal ของตนเอง และ HTTP 5xx จาก access log ของตนเอง. Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และส่งการแจ้งเตือนผ่านช่องทางแจ้งเตือนของ host เอง แทน email (Product Owner, 2026-12-04, #468 comment 7403308859). Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
+**Feature 016: the watch is split.** ไม่มี monitoring stack (ไม่มี Prometheus หรือ Grafana). Songhealth เฝ้าดู service ของตนเองที่ล้มเหลวหรือ restart วน, readiness ของ application และ health ของ container, สถานะของ Recovery Set และของสำเนานอกเครื่อง, application errors จาก journal ของตนเอง, HTTP 5xx จาก access log ของตนเอง และรอบดึงของ e-GP importer ที่ไม่เสร็จครบ 14 วัน โดยอ่านจาก PostgreSQL ผ่าน container ของฐานข้อมูล (Feature 020, #686). Host เฝ้าดู CPU, memory, disk และวันหมดอายุของ certificate และส่งการแจ้งเตือนผ่านช่องทางแจ้งเตือนของ host เอง แทน email (Product Owner, 2026-12-04, #468 comment 7403308859). Songhealth แจ้งผ่าน alert command ของ host โดยไม่ใช้ sudo และส่ง weekly health report ผ่านช่องทางเดียวกัน. ทั้งหมดทำงานได้โดยไม่ต้องเปิด workstation (spec #450; `docs/operations/production-host-contract.md` ข้อ 4–5).
 
 ---
 
@@ -526,7 +526,8 @@ Custom hook/helper ใดที่เพิ่มเพื่อปิด gap �
    fails part-way (#721), `tests/node/egp-source.test.ts` for the reading of e-GP and its one
    host, `tests/node/egp-run.test.ts` for a run's requests and its position, the weekly start
    and the pause switch, `tests/node/egp-importer-page.test.ts` for the Admin page's states
-   (#684, #685),
+   (#684, #685), `tests/node/watch-command.test.ts` for the watch's alert when no run has
+   finished for 14 days (§17; #686),
    `tests/browser/cms-egp-announcements.spec.ts` on the development runtime, and the runtime's verify check that the plugin is registered and enabled
 
 ---
