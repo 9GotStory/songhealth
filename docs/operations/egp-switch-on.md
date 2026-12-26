@@ -5,7 +5,7 @@ the site with their Documents, and the e-GP importer starts (spec #680 "The hist
 switch-on"; #687). It is done once on Production, in one sitting, with one step left for a later
 day.
 
-**Status: rehearsed on the rehearsal machine on 2026-12-26** (#687,
+**Status: rehearsed on the rehearsal machine on 2026-12-26**, twice (#687,
 [`docs/evidence/687-switch-on-rehearsal.md`](../evidence/687-switch-on-rehearsal.md)); **not run on
 Production.** It waits for the redesigned Announcements pages to be live there (spec #680) and for
 the Product Owner's word.
@@ -19,7 +19,7 @@ Operator. A step without the mark only reads.
 | Step | What | | Its way back |
 | --- | --- | --- | --- |
 | 1 | a Recovery Set | **change**: the site stops for about a minute | none needed; the oldest of the seven sets goes |
-| 2 | the history import | **change** | restore step 1's set (below) |
+| 2 | the history import | **change** | restore step 1's set, for as long as it is kept (below) |
 | 3 | the 20 old Announcements and their Documents go to the trash | **change** | `put-back` |
 | 4 | the redirects | **change** | `undo-redirects` |
 | 5 | the check | | |
@@ -37,7 +37,7 @@ Operator. A step without the mark only reads.
   installation (§7.14).
 - **When.** Not from 02:30 Asia/Bangkok until the night's Recovery Set is kept (§7.12 "When"). e-GP's
   feed is closed from 08:30 to 17:00, so step 7's fetch waits for 17:05 when it is asked for by day.
-  Steps 2 to 5 took a minute and a half on the rehearsal machine.
+  Steps 2 to 5 took under three minutes on the rehearsal machine, each time.
 - **Nobody writes** in the Admin from step 1 until step 5 has passed: a restore of step 1's set loses
   what was written since.
 - **On the workstation:** a checkout at the Release's commit with `npm ci`, the Node `package.json`
@@ -52,24 +52,32 @@ only the host's `127.0.0.1:4321`, as the go-live's import did (`wordpress-cutove
 checkout:
 
 ```bash
-HISTORY=<the folder of the pulled notices, which holds raw/, pages/ and details.jsonl>
+HISTORY=~/.local/state/songhealth-egp/2026-12-22    # on the Operator's workstation: raw/, pages/ and details.jsonl
 TOKEN=<a file outside the repository, in a folder of mode 0700>
 ORIGIN=http://127.0.0.1:14321
 (umask 077; IFS= read -rs token && printf '%s\n' "$token" > "$TOKEN")
 ```
 
-and in a second terminal, open until step 5 has passed (and again for step 9):
+and in a second terminal, open until step 5 has passed. The first line must print the Production
+host's own name, as its private record gives it, and any other name stops the work:
 
 ```bash
+ssh <the Deployment account>@<the Production host> hostname
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14321:127.0.0.1:4321 <the Deployment account>@<the Production host>
 ```
 
-On the rehearsal machine `scripts/rehearsal/vm.sh tunnel` is that forward. The `ssh` line, the
-`read` line, step 8's `grep` and step 10 are untried as written; the switch-on tries them.
+`scripts/rehearsal/vm.sh tunnel`, the rehearsal machine's forward, takes the same port: while it is
+open, the second line ends with an error, and nothing below may run. Step 9 and an undo on a later
+day need both blocks again, with a new token once step 10 has revoked the first. The two `ssh` lines
+are untried as written, and the switch-on tries them; the token's page, here and in step 10, is
+tried at the next restore rehearsal on Staging (`lifecycle.md` "The restore drill"), if the
+switch-on has not come first.
 
-Every command below reads the site first and does what is left, so one that stopped part-way is run
-again. It exits 0 when all is done, 1 on a refusal or a failure, 2 on a wrong command line. A refusal
-prints `stopped before changing anything:` with its reasons, and goes to the Operator.
+A command that stopped part-way is run again: `import` sends the whole history again, and each other
+one reads the site and does what is left. Each exits 0 when it did all of it, 1 on a refusal, a
+failure or an address that does not answer as it should, 2 on a wrong command line. Whatever ends
+with 1 goes to the Operator, with what it printed; where that begins with `stopped before changing
+anything:`, nothing was changed.
 
 ## The steps
 
@@ -107,7 +115,9 @@ node scripts/egp-switch-on.ts take-out --origin "$ORIGIN" --token-file "$TOKEN" 
 in `scripts/egp-switch-on/plan.ts`): the Legacy address, the Announcement's and the Document's of
 each old notice go to the e-GP Announcement of the same project, or to `/announcements` for the three
 auction sales. The 20 Legacy redirects are changed, so that no address passes through two. A file's
-own address gets none.
+own address gets none. It refuses while an e-GP Announcement of the table is not on the site. A line
+`was sent elsewhere before: …` names a redirect somebody had changed since the migration, which an
+undo does not bring back: write it down.
 
 ```bash
 node scripts/egp-switch-on.ts redirect --origin "$ORIGIN" --token-file "$TOKEN"    # redirects: 40 made, 20 changed, 0 removed, 0 already as wanted
@@ -127,8 +137,8 @@ e-GP Announcements: 151 published, 0 not published
 other published procurement Announcements: 0
 ```
 
-It exits 1, and names what is wrong, for the first three lines. The last two are read by eye: 151
-published, and none of another kind. An Announcement the last line names was posted by staff after
+It exits 1, and names what is wrong, for the first three lines alone. The last two are read by eye,
+since the command does not know how many there should be: 151 published, and none of another kind. An Announcement the last line names was posted by staff after
 the 20 and goes to the Product Owner. The writing may start again.
 
 **6. The pause switch off (Administrator).** §7.14 "Turning it off". The page "ประกาศจาก e-GP" must
@@ -161,7 +171,11 @@ The Operator approves this step on its own, with that set's name as the recovery
 node scripts/egp-switch-on.ts delete-files --origin "$ORIGIN" --token-file "$TOKEN"    # files: 20 deleted, 0 already gone
 ```
 
-It refuses while an old entry is out of the trash or any entry uses one of the files. Afterwards
+It refuses while an old entry is out of the trash, or another entry uses one of the files: as it is
+published, in a change nobody published, or in the trash. It does not read the menus, the sections and
+the site's settings, nor an entry's older revisions. It exits 1 and names each file whose
+address still answers once it is deleted: EmDash keeps what its storage did not give up for a later
+cleanup, so run it again the next day, and until it exits 0 the file is public. Afterwards
 `put-back` refuses (`20 files are deleted: only a Recovery Set brings them back`). The sets kept from before this step,
 on the host and in its backup, hold the files until they are removed in their turn.
 
@@ -170,9 +184,7 @@ file.
 
 ## Undoing it
 
-In the reverse order of the steps, each on the Operator's approval, and only as far back as needed.
-The commands of 2 and 3 need the Setup and the forward of "Before", on a later day too, with a new
-token once step 10 has revoked the first:
+In the reverse order of the steps, each on the Operator's approval, and only as far back as needed:
 
 1. **The importer:** turn the pause switch on (§7.14). This alone is enough when what goes wrong is
    what e-GP sends.
@@ -186,13 +198,26 @@ token once step 10 has revoked the first:
 3. **The old Announcements and Documents,** published again under the date each had:
 
    ```bash
-   node scripts/egp-switch-on.ts put-back --origin "$ORIGIN" --token-file "$TOKEN"    # back on the site: 40 now, 0 already
+   node scripts/egp-switch-on.ts put-back --origin "$ORIGIN" --token-file "$TOKEN"
    ```
+
+   ```text
+   back on the site: 40 now, 0 already
+   old addresses: 60 of 60 answer as before the switch-on
+   ```
+
+   It refuses while the redirects still hide them, and exits 1 when an address does not answer as it
+   did: a page, or for a Legacy address the 301 to its Announcement.
 
 4. **The import,** or a deleted file: restore the Recovery Set of step 1, or for a file one that still
    holds it, as §7.6 says. It takes the whole site back to that moment: what was written since is
    lost, the importer is paused again when the set is step 1's, and a token the set held works again,
-   so revoke it again. It is a restore over live data: a separate approval, and the Operator's
+   so revoke it again. The set is gone from the host seven nights later, and one night sooner for
+   each set taken by hand since; the copy off the host keeps it longer, and §7.12 "When `--restore`
+   is refused because the set has gone" says how it comes back. The restore takes only a set of the
+   image the site runs then, so after a later Release the unit goes back to the set's image first
+   (§7.6). The watch keeps the time of the switch-on, and sends its message about the importer once
+   14 days have passed since then (§7.11). It is a restore over live data: a separate approval, and the Operator's
    decision against leaving the e-GP Announcements and hiding the wrong ones. This restore was not
    part of the rehearsal; §7.6's restore itself has run on the rehearsal machine (#674) and on
    Production (§7.10).

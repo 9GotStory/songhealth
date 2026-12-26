@@ -3,15 +3,17 @@
 **A self-run record of a rehearsal: not an independent review, not the Product Owner's
 acceptance, and nothing ran on the Production host.** On 2026-12-26 Claude Code ran the steps of
 [`egp-switch-on.md`](../operations/egp-switch-on.md) on the rehearsal machine, from scripts kept
-outside the repository. Every time below is UTC on that day, except one read from a page, which is
+outside the repository, and a second time after the review changed the commands ("The second pass").
+Every time below is UTC on that day, except one read from a page, which is
 Asia/Bangkok. No notice, name, address or token is written here.
 
 - **The machine:** the rehearsal machine of #456, with 3,072 MB (its default is 6,144 MB), on Release
   1.2.5 and PostgreSQL 18.7. It ran from 05:39 to 05:50, was stopped to free the workstation's memory
   while e-GP's feed was closed, and ran again from 10:02 to 10:19. Its disk was copied while it was
   stopped, before the first step.
-- **The application:** an image built from commit `ba7f4d3`, which also holds the commands the
-  steps ran. It is no Release.
+- **The application:** an image built from commit `ba7f4d3`, which also holds the commands the first
+  pass ran. It is no Release. The second pass ran the commands of `789775f`, on the same image: the
+  commits between change only the commands, their tests and documents.
 - **The old content:** the 20 procurement Announcements and their 20 Documents, imported from the
   WordPress export with `scripts/migration.ts` under 1.2.5. No production Recovery Set went to the
   machine (Product Owner, #687 comment 8084935689).
@@ -51,6 +53,26 @@ Asia/Bangkok. No notice, name, address or token is written here.
 The dates: before the files were deleted, the 40 old entries, taken out, put back and taken out
 again, each held the publication date the import had given it.
 
+## The second pass (11:05 to 11:13)
+
+The review of the commands found states in which `put-back`, `redirect` and `delete-files` went on or
+reported success where they should not, and they were changed. The copy of the disk was put back
+first, and every command ran again. The parts of the scripts added for this pass were not reviewed.
+
+| Run | What it showed |
+| --- | --- |
+| The Setup's `read` line, as written, its input a file | the token's file: mode 600, equal to the token |
+| The watch's report before the import | "the importer was never switched on"; no message about it |
+| `redirect` before the import | refused, exit 1: 16 e-GP Announcements "not published" |
+| The import, `take-out`, `redirect`, `verify` | the same outputs as in the first pass |
+| `put-back` under the redirects | refused, exit 1: "40 old addresses are redirected: run undo-redirects first" |
+| `undo-redirects`, then `put-back` | `20 changed, 40 removed`; `40 now, 0 already`; "old addresses: 60 of 60 answer as before the switch-on" |
+| `take-out`, `redirect`, `verify` again | the same outputs |
+| The pause switch off, through the Admin's own route | the watch's next check wrote `egpSwitchedOnAt`, which step 8's `grep`, as written, printed |
+| `delete-files` while two made-up pages used a file, each in a change nobody published, one of them in the trash | refused, exit 1, both named; after it `verify` as before |
+| `delete-files` once they did not, twice | `20 deleted, 0 already gone`; `0 deleted, 20 already gone`; `verify` as before |
+| `put-back` after it | refused, exit 1, for the files and for the redirects |
+
 ## The roles
 
 | Account | Import path | Pause switch, read and turned | Page | Fetch |
@@ -77,8 +99,8 @@ entry opened again shows the tick on; with it off the address answers 200.
 
 - **The Production host:** nothing ran there.
 - **The restore of step 1's set,** the import's only way back: not run.
-- **The `ssh` forward and the token's `read` line** as `egp-switch-on.md` writes them: the machine's
-  own `vm.sh tunnel` and an existing token stood in for them. Step 10 was not run.
+- **The two `ssh` lines** of `egp-switch-on.md`: the machine's own `vm.sh tunnel` stood in for them.
+- **The token's page in the Admin,** its making and step 10's revoking: an existing token was used.
 - **The wait of step 9:** the files were deleted on the day of the import, with no copy off the host.
 - **A weekly run:** both fetches were asked for by hand.
 - **A notice new to the site:** the fetches created no Announcement. The second one's was among the
@@ -86,13 +108,17 @@ entry opened again shows the tick on; with it off the address answers 200.
   (`src/lib/egp-source.ts` `readPage`). So it shows both pages answered and the Announcement written,
   not that new text was read.
 - **The watch's messages about the importer:** none was due.
-- **The application's error lines from 10:02:** the watch, which leaves out those of the start,
-  counted 0 at its checks up to 10:18. The unit's journal held 8 lines of error priority at 10:19,
-  and the disk was put back before they were read.
+- **A file its storage does not give up,** which `delete-files` names and exits 1 on: only its node
+  test has shown it.
+- **The application's lines of error priority in the first pass:** 8 stood in the unit's journal at
+  10:19, and the disk was put back before they were read. The watch, which leaves out those of the
+  start, counted 0. In the second pass all of them were the start's own, 8 with text for each of
+  three starts: npm's notices and the startup check's lines.
 
 ## What stays on the rehearsal machine
 
 Nothing of this run: the copy of the disk took the disk's place at 10:24. Started from it, the machine
 served Release 1.2.5 on PostgreSQL 18.7, both units `active`, 0 failed, with the seven sets it had
-before, and was stopped at 10:25. The expired test certificate authority came back with it, so the
+before, and was stopped at 10:25. The copy took the disk's place again after the second pass, compared
+equal, and was not started. The expired test certificate authority came back with it, so the
 next rehearsal that goes through its proxy first runs `scripts/rehearsal/stand-in.sh test-ca`.

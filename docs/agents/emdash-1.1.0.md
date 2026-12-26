@@ -1359,8 +1359,8 @@ Read on 2026-11-06 for Feature 005, the WordPress migration (`09`).
   these routes: `SCOPE_RULES` has no redirects entry, and an unmatched route falls to the
   fail-closed default ("No rule matched — default to admin scope",
   `src/astro/middleware/auth.ts`).
-  `PUT /_emdash/api/redirects/{id}` changes any of `source`, `destination`, `type` and `enabled`
-  and leaves the rest (`src/api/schemas/redirects.ts` `updateRedirectBody`), which keeps an address
+  `PUT /_emdash/api/redirects/{id}` changes any of `source`, `destination`, `type`, `enabled`
+  and `groupName` and leaves the rest (`src/api/schemas/redirects.ts` `updateRedirectBody`), which keeps an address
   that already has a redirect from needing a second one (#687).
   `./tests/browser/cms.helpers.ts` `deleteAutoRedirects` removes the ones a suite's slug changes
   left.
