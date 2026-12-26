@@ -66,6 +66,13 @@ function isDue(expression: string, at: number): boolean {
 	return expression.split(" ").every((field, n) => field === "*" || Number(field) === parts[n]);
 }
 
+/** The first minute after `after` that a schedule's task is called at. */
+function nextDue(expression: string, after: number): number {
+	let next = Math.floor(after / MINUTE) * MINUTE + MINUTE;
+	while (!isDue(expression, next)) next += MINUTE;
+	return next;
+}
+
 /**
  * e-GP, the clock and the site as a case sets them. A request takes a second, `feeds` holds what
  * the feed lists by "<type> <day>", and every other feed answer lists nothing.
@@ -79,8 +86,13 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 	const failures: Array<{ what: string; times: number; error: Error }> = [];
 	const pages = new Map<string, Answer>();
 	let whileAsking: (() => void) | undefined;
-	/** The tasks the importer asked the schedule for, each with the times it is called at. */
-	const tasks = new Map<string, string>();
+	/**
+	 * The schedule, as EmDash keeps one (emdash 1.1.0 src/plugins/cron.ts): each task with the
+	 * times it is called at and the next of them. Asking for a task counts its next time anew, and
+	 * a task is called at the first minute at or after its next time.
+	 */
+	const tasks = new Map<string, { schedule: string; next: number }>();
+	let whileWaiting: (() => void) | undefined;
 	let paused = false;
 	/** The calls left before the application dies, and whether it is dead. */
 	let life = Number.POSITIVE_INFINITY;
@@ -112,16 +124,19 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 			await live();
 			return paused;
 		},
-		async wake(task) {
+		async scheduled(task) {
 			await live();
-			if (!tasks.has(task)) tasks.set(task, SCHEDULE[task]);
-			let next = Math.floor(clock / MINUTE) * MINUTE + MINUTE;
-			while (!isDue(SCHEDULE[task], next)) next += MINUTE;
-			return new Date(next);
+			const held = tasks.get(task);
+			return held ? { schedule: held.schedule, next: new Date(held.next) } : null;
+		},
+		async schedule(task) {
+			await live();
+			tasks.set(task, { schedule: SCHEDULE[task], next: nextDue(SCHEDULE[task], clock) });
 		},
 		async wait(ms) {
 			await live();
 			clock += ms;
+			whileWaiting?.();
 		},
 		async load() {
 			await live();
@@ -181,6 +196,16 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 		whileAsking(happen: () => void) {
 			whileAsking = happen;
 		},
+		/** Have something happen at the end of each wait between two requests. */
+		whileWaiting(happen: () => void) {
+			whileWaiting = happen;
+		},
+		/** Have the schedule hold a task at other times, as an earlier Release asked for it. */
+		scheduleAs(task: string, schedule: string) {
+			tasks.set(task, { schedule, next: nextDue(schedule, clock) });
+		},
+		/** The times the schedule holds a task at. */
+		scheduleOf: (task: string) => tasks.get(task)?.schedule,
 		calls: () => calls,
 		/** Whether a run asked for the schedule. */
 		woken: () => tasks.has("run"),
@@ -199,17 +224,19 @@ function scene(at: string, feeds: Record<string, FeedItem[]> = {}) {
 		},
 		start: (from: string, to: string) => startRun(access, { from, to }),
 		/**
-		 * What the schedule does in `count` minutes: at each, a call for every task the importer
-		 * asked for that is due then, none beside another. A task asked for during a minute's calls
-		 * is called from the next minute on.
+		 * What the schedule does in `count` minutes: at each, a call for every task whose next time
+		 * has come, none beside another, with its next time counted from that minute. A task asked
+		 * for during a minute's calls is called from the next minute on.
 		 */
 		async minutes(count: number) {
 			const end = clock + count * MINUTE;
 			while (clock < end) {
 				const minute = Math.floor(clock / MINUTE) * MINUTE + MINUTE;
 				clock = minute;
-				for (const [task, expression] of [...tasks]) {
-					if (isDue(expression, minute)) await onSchedule(access, task);
+				for (const [task, held] of [...tasks]) {
+					if (held.next > minute) continue;
+					held.next = nextDue(held.schedule, minute);
+					await onSchedule(access, task);
 				}
 			}
 		},
@@ -754,22 +781,26 @@ describe("the weekly run", () => {
 	for (const [words, at, from, to, first] of [
 		[
 			"after midnight in Bangkok, while the day before lasts in UTC",
-			"2031-03-10 00:30:00",
+			"2031-03-10 00:29:30",
 			"2030-09-12",
 			"2031-03-10",
 			"2031-03-10 00:31:00",
 		],
 		[
 			"in the hours the feed is closed",
-			"2031-03-10 09:00:00",
+			"2031-03-10 08:59:30",
 			"2030-09-12",
 			"2031-03-10",
 			"2031-03-10 17:05:00",
 		],
 	] as const) {
-		it(`started late, ${words}, covers the 180 days that end on the day it starts`, async () => {
-			const s = scene(at);
-			await onSchedule(s.access, "weekly");
+		it(`started late, ${words}, when the application is back after a Sunday it was down for, covers the 180 days that end on the day it starts, though the page was opened before the schedule's call`, async () => {
+			const s = scene("2031-03-07 10:00:00");
+			await s.open();
+			s.clockTo(at);
+			const { nextWeekly } = await s.open();
+			assert.equal(timeOf(Date.parse(nextWeekly)), "2031-03-09 19:00:00");
+			await s.minutes(1);
 			assert.deepEqual([s.run().kind, s.run().from, s.run().to], ["weekly", from, to]);
 			await s.until("2031-03-10 17:06:00");
 			assert.equal(timeOf(s.asked[0].at), first);
@@ -784,6 +815,8 @@ describe("the weekly run", () => {
 		const meanwhile = s.run();
 		assert.deepEqual([meanwhile.kind, meanwhile.finishedAt], ["manual", undefined]);
 		await s.finish();
+		// Left out, not kept for later: nothing starts when the run by hand ends.
+		await s.until("2031-03-16 18:59:00");
 		assert.deepEqual([s.run().kind, s.run().to], ["manual", "2031-03-09"]);
 		assert.equal(s.names().length, 31 * 9);
 		await s.until("2031-03-16 19:00:00");
@@ -802,6 +835,19 @@ describe("the weekly run", () => {
 		assert.equal(times[3], "2031-03-10 17:05:00");
 		assert.equal(s.run().kind, "weekly");
 		assert.equal(s.names().length, 180 * 9 + 3);
+	});
+
+	it("is asked of the schedule anew when the schedule holds it at other times, and a run's task alike", async () => {
+		const s = scene("2031-03-05 10:00:00");
+		s.scheduleAs("weekly", "0 12 * * 1");
+		s.scheduleAs("run", "30 * * * *");
+		const { nextWeekly } = await s.open();
+		assert.equal(timeOf(Date.parse(nextWeekly)), "2031-03-09 19:00:00");
+		await s.start("2031-03-04", "2031-03-04");
+		assert.deepEqual(
+			[s.scheduleOf("weekly"), s.scheduleOf("run")],
+			[SCHEDULE.weekly, SCHEDULE.run],
+		);
 	});
 
 	it("leaves a run by hand asked for while it is unfinished refused", async () => {
@@ -887,14 +933,25 @@ describe("the pause switch", () => {
 		assert.deepEqual(s.names(), ["P0 2031-03-04"]);
 	});
 
-	it("turned on while a request is under way ends that request and makes no other: the run is dropped with what it had done, and what it wrote stays on the site", async () => {
-		const s = scene("2031-03-10 18:00:00", { "W0 2031-03-04": [winnerItem("99010000001")] });
+	it("turned on while a request is under way ends that request and makes no other: the run is dropped with what it had done, and what it wrote stays on the site, as does an Announcement from before it", async () => {
+		const s = scene("2031-03-10 18:00:00", {
+			"W0 2031-03-03": [winnerItem("99010000009")],
+			"W0 2031-03-04": [winnerItem("99010000001")],
+		});
+		await s.start("2031-03-03", "2031-03-03");
+		await s.finish();
+		const earlier = s.site.everyEntry();
+		const before = s.names().length;
+		assert.deepEqual(
+			earlier.map(({ slug, status }) => [slug, status]),
+			[["egp-99010000009-result", "published"]],
+		);
 		await s.start("2031-03-04", "2031-03-07");
 		s.whileAsking(() => {
 			if (s.names().at(-1) === "D1 2031-03-04") s.pause(true);
 		});
 		await s.minutes(5);
-		assert.deepEqual(s.names(), [
+		assert.deepEqual(s.names().slice(before), [
 			...feedsOf("2031-03-04").slice(0, 5),
 			"page 99010000001",
 			"D1 2031-03-04",
@@ -909,8 +966,25 @@ describe("the pause switch", () => {
 				finishedAt: undefined,
 			},
 		);
-		assert.ok(timeOf(Date.parse(droppedAt!)) < "2031-03-10 18:02:00", String(droppedAt));
+		assert.ok(timeOf(Date.parse(droppedAt!)) < "2031-03-10 18:05:00", String(droppedAt));
 		assert.ok(s.site.site("egp-99010000001-result"));
+		assert.deepEqual(
+			s.site.everyEntry().filter(({ slug }) => slug === "egp-99010000009-result"),
+			earlier,
+		);
+	});
+
+	it("turned on between two requests, in the wait that keeps them apart, lets no other request be made", async () => {
+		const s = scene("2031-03-10 18:00:00");
+		await s.start("2031-03-04", "2031-03-04");
+		s.whileWaiting(() => {
+			if (s.names().length === 3) s.pause(true);
+		});
+		await s.minutes(2);
+		assert.deepEqual(s.names(), feedsOf("2031-03-04").slice(0, 3));
+		const { next, droppedAt } = s.run();
+		assert.equal(next, 3);
+		assert.ok(timeOf(Date.parse(droppedAt!)) < "2031-03-10 18:01:30", String(droppedAt));
 	});
 
 	it("on, leaves a finished run as it ended", async () => {

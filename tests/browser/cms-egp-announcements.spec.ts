@@ -48,9 +48,12 @@
 //   as on a new installation, the page says the importer is paused and refuses a fetch for that;
 //   with it off the page says so no more, shows the next weekly run, and refuses 32 days for their
 //   number (answer 2: the suite starts no run); only the Administrator reads or turns it; and the
-//   suite puts it back as it found it. Every other case runs with the switch as it finds it, on
-//   unless someone turned it off: the import path and the Hidden tick work while the importer
-//   is paused (answer 1).
+//   suite puts it back as it found it, after a case that was cut short too. Every other case
+//   runs with the switch as it finds it, on unless someone turned it off: the import path and
+//   the Hidden tick work while the importer is paused (answer 1). The page case has the switch
+//   off for the seconds it reads the page so: a weekly start that came due in them, on a Sunday
+//   at 19:00, would begin a run, which the switch put back drops within the minute. With a run
+//   kept on the runtime the case fails before it touches the switch, which would drop it.
 //
 // It opens the Admin in the browser for two cases, which skip without the development session.
 // Every notice is made up (#680 comment 8050119826, row 23): its project number opens with 99, its
@@ -297,6 +300,9 @@ test.afterAll(() => removeSuiteFixtures(admin, { movedSlugs }));
 test.afterEach(async () => {
 	const notices = given.splice(0);
 	const failures: string[] = [];
+	// First of all, since nothing below may keep it from running.
+	const pause = await restorePause();
+	if (pause !== "untouched" && pause !== "saved") failures.push(`the pause switch: ${pause}`);
 	// Each entry at a notice's address, and each the test read: one it moved is at another slug,
 	// and one it left in the trash is not read at any. A step with nothing to do answers 404: the
 	// trash of an entry already there, and the permanent deletion of one that is gone (emdash 1.1.0
@@ -1323,21 +1329,21 @@ const IMPORTER_PAGE = "/_emdash/admin/plugins/songhealth-egp-importer/egp";
  * `{ values: { paused } }` keeps true or false, or nothing again for null
  * (src/api/handlers/plugin-settings.ts).
  */
-const IMPORTER_SETTINGS = "/_emdash/api/admin/plugins/songhealth-egp-importer/settings";
+const PAUSE_SWITCH = "/_emdash/api/admin/plugins/songhealth-egp-importer/settings";
 
 /** What the importer answers a fetch with while it is paused (#685 comment 8079100629). */
 const PAUSED_FETCH = "ผู้ดูแลระบบหยุดการดึงจาก e-GP ไว้ จึงยังสั่งดึงไม่ได้";
 
 /** Whether the pause switch is on, as the Administrator reads it, or the refusal. */
 async function readPause(actor: CmsActor): Promise<unknown> {
-	const read = await cmsRequest(actor, IMPORTER_SETTINGS);
+	const read = await cmsRequest(actor, PAUSE_SWITCH);
 	if (!read.ok) return nativeRefusalOf(read);
 	return (nativeDataOf(read)?.values as { paused?: unknown } | undefined)?.paused;
 }
 
 /** Turn the pause switch on or off, or with null keep nothing for it, and say how it went. */
 async function writePause(actor: CmsActor, paused: boolean | null): Promise<string> {
-	const written = await cmsRequest(actor, IMPORTER_SETTINGS, {
+	const written = await cmsRequest(actor, PAUSE_SWITCH, {
 		method: "PUT",
 		body: { values: { paused } },
 	});
@@ -1345,12 +1351,24 @@ async function writePause(actor: CmsActor, paused: boolean | null): Promise<stri
 }
 
 /**
- * Put the pause switch back as `found` reads: off when it was off, and else with nothing kept
- * for it, which is a new installation's state and reads as on. The settings API does not tell a
- * switch saved on from one never saved.
+ * The pause switch as a case found it, held from before the case's first write of it until the
+ * case has put it back. A case that was cut short, by its time limit or a step that threw, leaves
+ * it here, and `afterEach` puts the switch back: left off, it would have the runtime ask e-GP
+ * the next Sunday.
  */
-const restorePause = (found: unknown): Promise<string> =>
-	writePause(admin, found === false ? false : null);
+let pauseFound: { was: unknown } | undefined;
+
+/**
+ * Put the pause switch back as it was found: off when it was off, and else with nothing kept for
+ * it, which is a new installation's state and reads as on. The settings API does not tell a
+ * switch saved on from one never saved. "untouched" when no case holds it changed.
+ */
+async function restorePause(): Promise<string> {
+	if (pauseFound === undefined) return "untouched";
+	const restored = await writePause(admin, pauseFound.was === false ? false : null);
+	if (restored === "saved") pauseFound = undefined;
+	return restored;
+}
 
 /** The Sunday 19:00 in Bangkok, 12:00 UTC, that comes first after `now`, as the page writes it. */
 function nextWeeklyAfter(now: Date): string {
@@ -1405,6 +1423,15 @@ test("the page ประกาศจาก e-GP says on a fresh state that the i
 	const before = new Date();
 	await openDevAdminSession(context);
 	try {
+		// The pause this case turns on drops a run for good (#685 comment 8079100629, answer 3,
+		// item 4), so with a run kept on this runtime it changes nothing. "รอบล่าสุด" is the first
+		// line of a run's account, which the page shows of any run, whatever the switch.
+		await open();
+		expect(
+			await shows("รอบล่าสุด"),
+			'no run is kept on this runtime: its owner ends it and deletes it first (docs/operations/development-quadlet.md "Residue")',
+		).toBe(0);
+		pauseFound = { was: found };
 		// A fresh state: nothing kept for the switch.
 		seen.fresh = await writePause(admin, null);
 		seen.freshSwitch = await readPause(admin);
@@ -1433,7 +1460,7 @@ test("the page ประกาศจาก e-GP says on a fresh state that the i
 			seen.after = await shows("ยังไม่เคยดึง");
 		}
 	} finally {
-		seen.restored = await restorePause(found);
+		seen.restored = await restorePause();
 		seen.logout = await closeDevAdminSession(context);
 	}
 	seen.switchAfter = await readPause(admin);
@@ -1475,25 +1502,28 @@ test("the pause switch is the Administrator's alone: an Editor, an Author, a Con
 		`set ${ROLE_FIXTURE_CREDENTIAL_ENV} to the role fixture PAT`,
 	);
 	const found = await readPause(admin);
+	// What each tries to save: the other side of the switch, so one that got through would show.
+	const other = found === false;
 	const answers: Record<string, unknown> = {};
+	pauseFound = { was: found };
 	try {
 		for (const role of ["editor", "author", "contributor"] as const) {
 			await withNativeRole(admin, roleFixture!, NATIVE_ROLES[role], async (actor) => {
 				answers[`${role} read`] = await readPause(actor);
-				answers[`${role} write`] = await writePause(actor, false);
+				answers[`${role} write`] = await writePause(actor, other);
 			});
 		}
 		const origin = configuredDevelopmentOrigin();
-		answers["visitor read"] = nativeRefusalOf(await anonymousRequest(origin, IMPORTER_SETTINGS));
+		answers["visitor read"] = nativeRefusalOf(await anonymousRequest(origin, PAUSE_SWITCH));
 		answers["visitor write"] = nativeRefusalOf(
-			await anonymousRequest(origin, IMPORTER_SETTINGS, {
+			await anonymousRequest(origin, PAUSE_SWITCH, {
 				method: "PUT",
-				body: { values: { paused: false } },
+				body: { values: { paused: other } },
 			}),
 		);
 		answers.after = await readPause(admin);
 	} finally {
-		answers.restored = await restorePause(found);
+		answers.restored = await restorePause();
 	}
 
 	expect(answers).toEqual({

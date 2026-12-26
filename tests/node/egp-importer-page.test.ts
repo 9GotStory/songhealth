@@ -7,7 +7,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { importerPage, startedMessage } from "../../src/lib/egp-importer-page.ts";
+import {
+	IMPORTER_SETTINGS,
+	importerPage,
+	startedMessage,
+} from "../../src/lib/egp-importer-page.ts";
 import type { Run } from "../../src/lib/egp-run.ts";
 
 const bangkok = (time: string): string => new Date(`${time.replace(" ", "T")}+07:00`).toISOString();
@@ -181,6 +185,20 @@ describe("the page's account of a run", () => {
 		assert.deepEqual(shown(dropped, "2031-03-10 18:05:00").banners, [
 			{ ...banner, variant: "default" },
 		]);
+	});
+});
+
+describe("the importer's settings", () => {
+	it("are the pause switch alone: a switch with its name and what it does, on until it is first saved", () => {
+		assert.deepEqual(IMPORTER_SETTINGS, {
+			paused: {
+				type: "boolean",
+				label: "หยุดดึงจาก e-GP ชั่วคราว",
+				description:
+					"เมื่อเปิด รอบประจำสัปดาห์และการดึงเองจะไม่ทำงาน ประกาศที่มีอยู่ยังแสดงตามเดิม",
+				default: true,
+			},
+		});
 	});
 });
 

@@ -109,10 +109,15 @@ export interface RunAccess {
 	/** Whether the Administrator's pause switch is on (`isPausedBy`). */
 	isPaused(): Promise<boolean>;
 	/**
-	 * Have `onSchedule` called for `task` at the times `SCHEDULE` gives it, from now on, if it is
-	 * not already, and give the next of those times.
+	 * The task as the schedule holds it: the times it is called at, and the next of them, which
+	 * is past while a call is due and not yet made. Null when the schedule does not hold it.
 	 */
-	wake(task: Task): Promise<Date>;
+	scheduled(task: Task): Promise<{ schedule: string; next: Date } | null>;
+	/**
+	 * Have `onSchedule` called for `task` at the times `SCHEDULE` gives it. A task the schedule
+	 * holds already gets those times and its next one counted anew, from now.
+	 */
+	schedule(task: Task): Promise<void>;
 	/** The run as it was saved last, with the revision a save of it must name, or null. */
 	load(): Promise<{ run: Run; revision: string } | null>;
 	/**
@@ -204,6 +209,22 @@ function feedRequest({ from, next }: Run): { type: EgpNotice["type"]; day: strin
 }
 
 /**
+ * Have the schedule hold `task` at the times `SCHEDULE` gives it, and give the next of them. It
+ * asks only for a task that is not there, or is there with other times, as after a Release that
+ * changed them: asking counts a task's next time anew (emdash 1.1.0 src/plugins/cron.ts
+ * CronAccessImpl `schedule`), which would pass over a weekly start that is due and not yet called,
+ * as one is when the application comes back after a Sunday it was down for.
+ */
+async function keepScheduled(access: RunAccess, task: Task): Promise<Date> {
+	const held = await access.scheduled(task);
+	if (held?.schedule === SCHEDULE[task]) return held.next;
+	await access.schedule(task);
+	const asked = await access.scheduled(task);
+	if (asked === null) throw new Error(`the schedule does not hold the importer's task ${task}`);
+	return asked.next;
+}
+
+/**
  * Save a new run over the days `from` to `to` in the place of the one held, which is over, and
  * say whether it is the one saved: another may have been saved first.
  */
@@ -229,7 +250,7 @@ async function begin(
 		skipped: 0,
 	};
 	// The schedule comes first: a run that is saved without it would never go on.
-	await access.wake("run");
+	await keepScheduled(access, "run");
 	return (await access.save(run, held?.revision ?? null)) !== null;
 }
 
@@ -385,27 +406,38 @@ function addressAt(run: Run): string | undefined {
 	return isEgpPage(link) ? link : undefined;
 }
 
+/** Drop the run held when the importer is paused, and say whether it is. */
+async function droppedByPause(
+	access: RunAccess,
+	{ run, revision }: { run: Run; revision: string },
+): Promise<boolean> {
+	if (!(await access.isPaused())) return false;
+	await access.save({ ...run, droppedAt: access.now().toISOString() }, revision);
+	return true;
+}
+
 /**
  * Take a run's steps from its saved position for most of a minute. It stops with nothing done when
  * no run is on, while the run waits after a refusal or a failure, and in the hours the feed is
  * closed, and at once when another save of the run came before its own. While the importer is
- * paused it takes no step: it drops the run, waiting or not, once the request under way has
- * ended (#685 comment 8079100629, answer 3, items 4 and 5).
+ * paused it takes no step: it drops the run, waiting or not. The switch is read at each step,
+ * and again after the wait that keeps two requests apart, so no request is sent once it is on,
+ * and a request under way ends first (#685 comment 8079100629, answer 3, items 4 and 5).
  */
 export async function advanceRun(access: RunAccess): Promise<void> {
 	const end = access.now().getTime() + TICK_MS;
 	let held = await access.load();
 	while (held !== null && !isOver(held.run)) {
 		const { run, revision } = held;
-		if (await access.isPaused()) {
-			await access.save({ ...run, droppedAt: access.now().toISOString() }, revision);
-			return;
-		}
+		if (await droppedByPause(access, held)) return;
 		if (run.waitUntil !== undefined && access.now() < new Date(run.waitUntil)) return;
 		const url = addressAt(run);
 		if (url !== undefined && run.askedAt !== undefined) {
 			const early = Date.parse(run.askedAt) + SPACING_MS - access.now().getTime();
-			if (early > 0) await access.wait(early);
+			if (early > 0) {
+				await access.wait(early);
+				if (await droppedByPause(access, held)) return;
+			}
 		}
 		const now = access.now();
 		if (now.getTime() >= end || isFeedClosed(now)) return;
@@ -428,7 +460,7 @@ export const onSchedule = (access: RunAccess, task: string): Promise<void> =>
  * the first opening of the page is what sets it (#685 comment 8079100629, answer 3, item 8).
  */
 export async function readImporter(access: RunAccess): Promise<Importer> {
-	const nextWeekly = await access.wake("weekly");
+	const nextWeekly = await keepScheduled(access, "weekly");
 	const paused = await access.isPaused();
 	const held = await access.load();
 	return { run: held?.run ?? null, paused, nextWeekly: nextWeekly.toISOString() };

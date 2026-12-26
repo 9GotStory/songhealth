@@ -82,8 +82,8 @@
 //   EmDash calls nothing of a configured plugin when the application starts or when its settings
 //   are saved (src/emdash-runtime.ts runPluginInstallLifecycle, setPluginStatus;
 //   src/api/handlers/plugin-settings.ts), so the weekly task is asked for when the page is read,
-//   and only when `cron.list()` does not hold it: `schedule` would give a weekly start that is
-//   due, and not yet called, the Sunday after.
+//   and only when `cron.list()` does not hold it at its times: `schedule` would give a weekly
+//   start that is due, and not yet called, the Sunday after (src/lib/egp-run.ts keepScheduled).
 // - `ctx.settings.get` gives what is stored for a setting and never its schema's default, which
 //   the Admin's settings form alone shows (src/plugins/settings.ts createSettingsAccess,
 //   src/api/handlers/plugin-settings.ts buildSettingsResponse). The pause switch therefore reads
@@ -210,25 +210,24 @@ async function agent(): Promise<string> {
 	return userAgent(origin, officeContactFrom(office));
 }
 
+/** The plugin's schedule, which EmDash gives a plugin that has a `cron` hook. */
+function cronOf({ cron }: PluginContext) {
+	if (!cron) throw new Error("the importer has no schedule");
+	return cron;
+}
+
 /** What a run calls: the clock, e-GP, the import, and the plugin's own schedule and store. */
 function runAccessOf(ctx: PluginContext): RunAccess {
 	return {
 		now: () => new Date(),
 		wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 		isPaused: async () => isPausedBy(await ctx.settings.get(PAUSE_SETTING)),
-		async wake(task) {
-			const { cron } = ctx;
-			if (!cron) throw new Error("the importer has no schedule");
-			const next = async () => (await cron.list()).find(({ name }) => name === task)?.nextRunAt;
-			let at = await next();
-			// Only a task that is not there is asked for: asking again gives one its next time anew,
-			// and would pass over a weekly start that is due and not yet called.
-			if (at === undefined) {
-				await cron.schedule(task, { schedule: SCHEDULE[task] });
-				at = await next();
-			}
-			if (at === undefined) throw new Error(`the importer's task ${task} is not in the schedule`);
-			return new Date(at);
+		async scheduled(task) {
+			const held = (await cronOf(ctx).list()).find(({ name }) => name === task);
+			return held ? { schedule: held.schedule, next: new Date(held.nextRunAt) } : null;
+		},
+		async schedule(task) {
+			await cronOf(ctx).schedule(task, { schedule: SCHEDULE[task] });
 		},
 		async load() {
 			const held = await ctx.kv.getVersioned<Run>(RUN_KEY);
