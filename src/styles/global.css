@@ -265,8 +265,8 @@
 	 * footer, and never covers what has focus (SC 2.4.11; Product Owner, 2026-12-26: #693 comment
 	 * 8098093299). It shows again when focus is back in the header.
 	 */
-	html:has(:is(#main, body > footer):focus-within)
-		:is(#site-menu > nav, #site-menu > summary::before) {
+	html:has(:is(#main, body > footer):focus-within) #site-menu > nav,
+	html:has(:is(#main, body > footer):focus-within) #site-menu > summary::before {
 		display: none;
 	}
 
