@@ -109,7 +109,9 @@ describe("planEdits", () => {
 	it("shows a long text to find by its first 60 characters, its line ends written out", () => {
 		const long = `first line\n${"x".repeat(80)}`;
 		assert.deepEqual(planEdits({ "a.md": "one\n" }, { "a.md": [[long, "1"]] }), {
-			refusals: [`a.md: pair 1: found 0 times, not once: ${JSON.stringify(long.slice(0, 60))}…`],
+			refusals: [
+				`a.md: pair 1: found 0 times, not once: ${JSON.stringify(long.slice(0, 60))}…; the file lacks its line 1: "first line"`,
+			],
 		});
 	});
 
@@ -127,6 +129,73 @@ describe("planEdits", () => {
 		assert.deepEqual(planEdits({ "a.md": "one\n" }, { "a.md": [[`${sixty}y`, "1"]] }), {
 			refusals: [`a.md: pair 1: found 0 times, not once: "${sixty}"…`],
 		});
+	});
+
+	it("says of a text of several lines that is not in the file which of its lines the file lacks", () => {
+		assert.deepEqual(
+			planEdits({ "a.md": "one\ntwo\nthree\n" }, { "a.md": [["one\ntwo\nfour\nfive", "1"]] }),
+			{
+				refusals: [
+					'a.md: pair 1: found 0 times, not once: "one\\ntwo\\nfour\\nfive"; the file lacks its line 3: "four"',
+				],
+			},
+		);
+	});
+
+	it("names the file's line that has the lacked line with other spacing", () => {
+		assert.deepEqual(
+			planEdits(
+				{ "a.ts": "class A {\n\t\tasync wake() {\n\t\t\tgo();\n" },
+				{ "a.ts": [["\t\t\tasync wake() {\n\t\t\t\tgo();", "1"]] },
+			),
+			{
+				refusals: [
+					'a.ts: pair 1: found 0 times, not once: "\\t\\t\\tasync wake() {\\n\\t\\t\\t\\tgo();"; the file lacks its line 1: "\\t\\t\\tasync wake() {"; line 2 of the file has it with other spacing or quotes: "\\t\\tasync wake() {"',
+				],
+			},
+		);
+	});
+
+	it("names the file's line that has a text of one line with other quotes, as the formatter leaves them", () => {
+		assert.deepEqual(
+			planEdits(
+				{ "a.ts": "open();\nexpect(1, 'no \"run\" is kept').toBe(0);\n" },
+				{ "a.ts": [['expect(1, "no \\"run\\" is kept")', "1"]] },
+			),
+			{
+				refusals: [
+					'a.ts: pair 1: found 0 times, not once: "expect(1, \\"no \\\\\\"run\\\\\\" is kept\\")"; line 2 of the file has it with other spacing or quotes: "expect(1, \'no \\"run\\" is kept\').toBe(0);"',
+				],
+			},
+		);
+	});
+
+	it("says so when the file has each line of the text, but not one after the other", () => {
+		assert.deepEqual(planEdits({ "a.md": "one\nand\ntwo\n" }, { "a.md": [["one\ntwo", "1"]] }), {
+			refusals: [
+				'a.md: pair 1: found 0 times, not once: "one\\ntwo"; the file has each of its lines, but not one after the other',
+			],
+		});
+	});
+
+	it("says no more of a text found twice, and of a line no line of the file is near", () => {
+		assert.deepEqual(
+			planEdits(
+				{ "a.md": "one\none\n" },
+				{
+					"a.md": [
+						["one", "1"],
+						["o n e !", "1"],
+					],
+				},
+			),
+			{
+				refusals: [
+					'a.md: pair 1: found 2 times, not once: "one"',
+					'a.md: pair 2: found 0 times, not once: "o n e !"',
+				],
+			},
+		);
 	});
 
 	it("refuses a pair that is not two texts: one text, a replacement that is not text, a third part", () => {

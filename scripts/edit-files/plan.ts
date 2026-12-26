@@ -15,6 +15,31 @@ const count = (text: string, part: string) => text.split(part).length - 1;
 const shown = (find: string) =>
 	find.length > 60 ? `${JSON.stringify(find.slice(0, 60))}…` : JSON.stringify(find);
 
+/** A line with its spacing taken out and each of its quotes a double one, escaped or not. */
+const folded = (line: string) => line.replace(/\s+/g, "").replace(/\\?['"`]/g, '"');
+
+/**
+ * What a refusal adds of a text the file does not hold, so that the file need not be read to see
+ * why (#685 retro: an indentation, then the formatter's single quotes, each cost a second call):
+ * the first of its lines the file lacks, named when the text has several, and the file's first
+ * line that has that line with other spacing or quotes. A text whose lines are all there is said
+ * to be there in another order or with lines between.
+ */
+function whyNotFound(text: string, find: string): string {
+	const lines = find.split("\n");
+	const at = lines.findIndex((line) => !text.includes(line));
+	const lacked = lines[at];
+	if (lacked === undefined) return "; the file has each of its lines, but not one after the other";
+	const lack = lines.length > 1 ? `; the file lacks its line ${at + 1}: ${shown(lacked)}` : "";
+	const sought = folded(lacked);
+	if (sought === "") return lack;
+	const held = text.split("\n");
+	const near = held.findIndex((line) => folded(line).includes(sought));
+	const nearLine = held[near];
+	if (nearLine === undefined) return lack;
+	return `${lack}; line ${near + 1} of the file has it with other spacing or quotes: ${shown(nearLine)}`;
+}
+
 /** Whether `value` is a pair: the text to find and its replacement. */
 const isPair = (value: unknown): value is [string, string] =>
 	Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "string");
@@ -64,7 +89,8 @@ export function planEdits(
 			}
 			const found = count(text, find);
 			if (found !== 1) {
-				refusals.push(`${at}: found ${found} times, not once: ${shown(find)}`);
+				const why = found === 0 ? whyNotFound(text, find) : "";
+				refusals.push(`${at}: found ${found} times, not once: ${shown(find)}${why}`);
 				continue;
 			}
 			text = text.replace(find, () => replacement);
