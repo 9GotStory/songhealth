@@ -1,0 +1,17 @@
+---
+// Two people: the office and its staff (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="people" class={Astro.props.class}>
+	<circle class="fill-plain-visual-to stroke-none" cx="86" cy="46" r="12"></circle>
+	<path class="fill-plain-visual-to stroke-none" d="M66 100c0-16 9-26 22-26s22 10 22 26z"></path>
+	<circle cx="84" cy="42" r="10"></circle>
+	<path d="M78 68c15-4 28 8 28 26"></path>
+	<circle class="fill-surface-base" cx="46" cy="40" r="14"></circle>
+	<path class="fill-surface-base" d="M18 100c0-20 12-32 28-32s28 12 28 32z"></path>
+</Drawing>

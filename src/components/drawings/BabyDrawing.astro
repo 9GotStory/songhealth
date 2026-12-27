@@ -1,0 +1,24 @@
+---
+// A baby's face: small children (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="baby" class={Astro.props.class}>
+	<circle class="fill-peach stroke-none" cx="67" cy="71" r="35"></circle>
+	<circle class="fill-surface-base" cx="26" cy="66" r="8"></circle>
+	<circle class="fill-surface-base" cx="94" cy="66" r="8"></circle>
+	<circle class="fill-surface-base" cx="60" cy="64" r="35"></circle>
+	<path class="stroke-2" d="M60 29c-7 4-6 13 1 11"></path>
+	<circle class="fill-brand-dark stroke-none" cx="48" cy="62" r="3"></circle>
+	<circle class="fill-brand-dark stroke-none" cx="72" cy="62" r="3"></circle>
+	<path class="stroke-2" d="M51 76c5 6 13 6 18 0"></path>
+	<circle class="fill-peach stroke-none" cx="40" cy="74" r="5"></circle>
+	<circle class="fill-peach stroke-none" cx="80" cy="74" r="5"></circle>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M104 16v12M98 22h12"></path>
+	</g>
+</Drawing>

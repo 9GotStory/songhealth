@@ -1,0 +1,22 @@
+---
+// A camera: the Activities (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="camera" class={Astro.props.class}>
+	<rect class="fill-peach stroke-none" x="26" y="43" width="82" height="58" rx="10"></rect>
+	<path
+		class="fill-surface-base"
+		d="M18 44a8 8 0 0 1 8-8h14l6-10h28l6 10h14a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H26a8 8 0 0 1-8-8z"
+	></path>
+	<circle class="fill-sky" cx="60" cy="62" r="16"></circle>
+	<circle class="stroke-2" cx="60" cy="62" r="7"></circle>
+	<circle class="fill-brand-dark stroke-none" cx="90" cy="48" r="2.600"></circle>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M105 20l5-5M109 31h8M97 14V6"></path>
+	</g>
+</Drawing>

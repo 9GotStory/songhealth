@@ -1,0 +1,18 @@
+---
+// A clipboard with a checked list: registration and forms (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="clipboard" class={Astro.props.class}>
+	<rect class="fill-sage stroke-none" x="35" y="30" width="62" height="76" rx="8"></rect>
+	<rect class="fill-surface-base" x="27" y="22" width="62" height="76" rx="8"></rect>
+	<rect class="fill-accent-warm" x="45" y="14" width="26" height="15" rx="5"></rect>
+	<path
+		class="stroke-2"
+		d="M38 47l4 4 7-8M57 47h21M38 63l4 4 7-8M57 63h21M38 79l4 4 7-8M57 79h13"
+	></path>
+</Drawing>

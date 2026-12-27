@@ -1,0 +1,27 @@
+---
+// Two speech bubbles, the front one with an exclamation mark: a complaint or a suggestion
+// (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="complaint" class={Astro.props.class}>
+	<path
+		class="fill-peach stroke-none"
+		d="M34 34h58a10 10 0 0 1 10 10v34a10 10 0 0 1-10 10H66L48 104V88H34a10 10 0 0 1-10-10V44a10 10 0 0 1 10-10z"
+	></path>
+	<path
+		class="fill-surface-base"
+		d="M26 24h58a10 10 0 0 1 10 10v34a10 10 0 0 1-10 10H58L40 94V78H26a10 10 0 0 1-10-10V34a10 10 0 0 1 10-10z"
+	></path>
+	<g class="drawing-move origin-center [--drawing-move:drawing-pop]">
+		<path d="M55 36v18"></path>
+		<circle class="fill-brand-dark stroke-none" cx="55" cy="64" r="2.8"></circle>
+	</g>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M103 21l5-5M108 32h8M95 15V7"></path>
+	</g>
+</Drawing>

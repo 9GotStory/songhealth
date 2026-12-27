@@ -1,0 +1,68 @@
+---
+// The drawing a card or a tile shows, by the name src/lib/drawing-choice.ts gives it (Feature 021
+// #695; spec #692 "New rules" 7).
+import type { DrawingName } from "../lib/drawing-choice";
+import BabyDrawing from "./drawings/BabyDrawing.astro";
+import BookDrawing from "./drawings/BookDrawing.astro";
+import BulbDrawing from "./drawings/BulbDrawing.astro";
+import CameraDrawing from "./drawings/CameraDrawing.astro";
+import CareDrawing from "./drawings/CareDrawing.astro";
+import ChartDrawing from "./drawings/ChartDrawing.astro";
+import ClipboardDrawing from "./drawings/ClipboardDrawing.astro";
+import ComplaintDrawing from "./drawings/ComplaintDrawing.astro";
+import DocumentDrawing from "./drawings/DocumentDrawing.astro";
+import FolderDrawing from "./drawings/FolderDrawing.astro";
+import GlobeDrawing from "./drawings/GlobeDrawing.astro";
+import HeartDrawing from "./drawings/HeartDrawing.astro";
+import ItaDrawing from "./drawings/ItaDrawing.astro";
+import LeafDrawing from "./drawings/LeafDrawing.astro";
+import MegaphoneDrawing from "./drawings/MegaphoneDrawing.astro";
+import NewsDrawing from "./drawings/NewsDrawing.astro";
+import PeopleDrawing from "./drawings/PeopleDrawing.astro";
+import PhoneDrawing from "./drawings/PhoneDrawing.astro";
+import PillDrawing from "./drawings/PillDrawing.astro";
+import QuestionDrawing from "./drawings/QuestionDrawing.astro";
+import ScaleDrawing from "./drawings/ScaleDrawing.astro";
+import ShieldDrawing from "./drawings/ShieldDrawing.astro";
+import StationDrawing from "./drawings/StationDrawing.astro";
+import StethoscopeDrawing from "./drawings/StethoscopeDrawing.astro";
+import SyringeDrawing from "./drawings/SyringeDrawing.astro";
+
+interface Props {
+	name: DrawingName;
+	class?: string;
+}
+
+const DRAWINGS = {
+	baby: BabyDrawing,
+	book: BookDrawing,
+	bulb: BulbDrawing,
+	camera: CameraDrawing,
+	care: CareDrawing,
+	chart: ChartDrawing,
+	clipboard: ClipboardDrawing,
+	complaint: ComplaintDrawing,
+	document: DocumentDrawing,
+	folder: FolderDrawing,
+	globe: GlobeDrawing,
+	heart: HeartDrawing,
+	ita: ItaDrawing,
+	leaf: LeafDrawing,
+	megaphone: MegaphoneDrawing,
+	news: NewsDrawing,
+	people: PeopleDrawing,
+	phone: PhoneDrawing,
+	pill: PillDrawing,
+	question: QuestionDrawing,
+	scale: ScaleDrawing,
+	shield: ShieldDrawing,
+	station: StationDrawing,
+	stethoscope: StethoscopeDrawing,
+	syringe: SyringeDrawing,
+} satisfies Record<DrawingName, unknown>;
+
+const { name, class: className } = Astro.props;
+const Chosen = DRAWINGS[name];
+---
+
+<Chosen class={className} />

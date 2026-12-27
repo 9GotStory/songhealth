@@ -1,0 +1,26 @@
+---
+// A stethoscope with a heart: examination (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="stethoscope" class={Astro.props.class}>
+	<circle class="fill-peach stroke-none" cx="95" cy="57" r="13"></circle>
+	<path d="M32 20v24a20 20 0 0 0 40 0V20M52 64v16a19 19 0 0 0 38 0V63"></path>
+	<circle class="fill-brand-dark stroke-none" cx="32" cy="17" r="3.4"></circle>
+	<circle class="fill-brand-dark stroke-none" cx="72" cy="17" r="3.4"></circle>
+	<circle class="fill-sky" cx="90" cy="51" r="12"></circle>
+	<circle class="fill-brand-dark stroke-none" cx="90" cy="51" r="3"></circle>
+	<g class="drawing-move origin-center [--drawing-move:drawing-beat]">
+		<path
+			class="fill-peach"
+			d="M52 47c-10-7-11-15-6-18 3-1 5 1 6 3 1-2 3-4 6-3 5 3 4 11-6 18z"
+		></path>
+	</g>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M104 16v12M98 22h12"></path>
+	</g>
+</Drawing>

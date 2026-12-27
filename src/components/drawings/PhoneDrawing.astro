@@ -1,0 +1,25 @@
+---
+// A telephone handset ringing: contact (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="phone" class={Astro.props.class}>
+	<path
+		class="fill-accent-warm stroke-none"
+		d="M45 29l14 14-8 12c4 12 16 24 28 28l12-8 14 14c-4 12-16 18-30 14-22-6-38-22-44-44-4-14 2-26 14-30z"
+	></path>
+	<g class="drawing-move origin-[30%_40%] [--drawing-move:drawing-ring]">
+		<path
+			class="fill-surface-base"
+			d="M38 22l14 14-8 12c4 12 16 24 28 28l12-8 14 14c-4 12-16 18-30 14-22-6-38-22-44-44-4-14 2-26 14-30z"
+		></path>
+	</g>
+	<g class="drawing-move origin-center [--drawing-move:drawing-wave]">
+		<path d="M70 30c10 2 18 10 20 20"></path>
+		<path class="stroke-2" d="M74 15c16 3 28 15 31 31"></path>
+	</g>
+</Drawing>

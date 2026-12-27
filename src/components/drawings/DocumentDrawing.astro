@@ -1,0 +1,23 @@
+---
+// A page with a download mark: a document, and any page of the site with no drawing of its own
+// (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="document" class={Astro.props.class}>
+	<rect class="fill-plain-visual-to stroke-none" x="38" y="26" width="58" height="76" rx="8"></rect>
+	<path
+		class="fill-surface-base"
+		d="M30 26a8 8 0 0 1 8-8h32l18 18v48a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8z"
+	></path>
+	<path d="M70 18v18h18"></path>
+	<path class="stroke-2" d="M42 50h30M42 62h34M42 74h18"></path>
+	<g class="drawing-move origin-center [--drawing-move:drawing-pop]">
+		<circle class="fill-accent-warm" cx="88" cy="88" r="15"></circle>
+		<path d="M88 80v15M82 90l6 6 6-6"></path>
+	</g>
+</Drawing>
