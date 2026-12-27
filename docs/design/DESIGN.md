@@ -479,6 +479,7 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `text-secondary` on `bg-page` | 4.69:1 |
 | `text-secondary-on-soft` on `surface-soft` (`text-secondary` there would be 4.45:1) | 5.07:1 |
 | `border-input` on `surface-base`, `bg-page`, `surface-soft` | 3.63, 3.42, 3.25:1 |
+| `border-input` edge of the hero's search pill (§8.1; Product Owner, 2026-12-27: #694 comment 8112994066): against the pill's own white; against the band 2 px outside it, under its shadow and the soft lights, measured at `d7c1c77` at the five widths | 3.63:1; 2.72:1 or more |
 | `accent-warm` focus ring on `brand-dark`, `brand-primary` | 7.75, 4.10:1 |
 | `accent-warm` text on `brand-dark`; on `brand-primary` and the deep field, where small text is `surface-base` instead (§7.8) | 7.75:1; 4.10:1 or less |
 | `accent-warm` ("MOIT n" opening a MOIT's H1, large text at H3 size and more) on the deep field: measured, 3:1 or more at the five widths (§9.11; spec #392 decision 8) | 5.46:1 or more (#395, at 320 px) |
@@ -4367,5 +4368,5 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   the hero's entrance. §2, §3, §3.1, §3.2, §4, §6, §7.1, §7.3, §7.8, §9.1, §9.2, §9.7 to §9.10, §10
   and §11 follow; the search pill's description moves to §7.8 with the two pages that keep it. No
   token changes its value. Authority: spec #692 "The hero (every page)", "The Homepage", "Section
-  heading", "Illustrations" and "Motion", and #694 comment 8110346911 (a Featured item without a
-  picture, the Announcements' heading and the Contact's).
+  heading", "Illustrations" and "Motion", and #694 comments 8110346911 (a Featured item without a
+  picture, the Announcements' heading and the Contact's) and 8112994066 (the hero search's edge).
