@@ -226,14 +226,14 @@ const space = "py-9 md:py-16 wide:py-20";
 					link={{ href: "/news", text: "ข่าวทั้งหมด" }}
 					class="scroll-reveal"
 				/>
-				<div class="grid gap-[24px] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-[48px]">
+				<div class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-12">
 					<div class="scroll-reveal min-w-0">
 						<HomeNewsLead item={leadNews} />
 					</div>
 					{newsRows.length > 0 && (
 						<ul>
 							{newsRows.map(({ id, data }) => (
-								<li class="scroll-reveal border-t border-border-default py-[14px] first:border-t-0 first:pt-0">
+								<li class="scroll-reveal border-t border-border-default py-3.5 first:border-t-0 first:pt-0">
 									<SmallCard
 										row
 										href={newsPath(id)}

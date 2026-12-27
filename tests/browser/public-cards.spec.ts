@@ -1,10 +1,10 @@
 // Shared single-destination cards (#193; spec #190, PO comment 6707205912), and the Homepage's own
-// Service card, News cards and Announcement rows, which open from their whole surface as they do
-// (Feature 008 #242, #244, #245). The News, Health News and Health Content lists' cards are the
-// Homepage's small News card (Feature 009 #283; spec #280 "The cards"), and so is the Activities
-// list's since Feature 010 #313 (spec #311 "The Activities list"): they rise under the pointer
+// Service card, News, Activities and Announcement rows, which open from their whole surface as they
+// do (Feature 008 #242, #245; Feature 021 #696). The News, Health News and Health Content lists
+// share one card (Feature 009 #283; spec #280 "The cards"), and so does the Activities
+// list since Feature 010 #313 (spec #311 "The Activities list"): they rise under the pointer
 // with no ring, and their focus ring has a white band on both sides. A first page leads with the
-// newest item as the Homepage's large card (#284), whose picture grows under the pointer while the
+// newest item as a large card (#284), whose picture grows under the pointer while the
 // card stays.
 // The public HTTP/browser seam checks native activation across each card's surface, independent
 // of its markup/classes. Fixtures belong to this suite; Homepage menus restore in finally.

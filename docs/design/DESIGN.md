@@ -249,7 +249,7 @@ health-service network.
   until Feature 021's (§7.4). Feature 009 brings it to the News, Health News and Health Content lists and
   the Post page of a News, Activity or Health Content item (spec #280): a list has its heading on
   the deep field (§7.8), and over the field's edge, after the filter form on Health News and
-  Health Content (§7.7), the Homepage's News cards, the newest large on a first page that no
+  Health Content (§7.7), News cards, the newest large on a first page that no
   Health Topic narrows (§7.3); a Post page has its header on the field, its picture in a white
   frame and its text on the page's colour (§9). Feature 010 brings the list's heading to the
   Activities, Announcements and Documents lists (spec #311; §7.8), and over the field's edge
