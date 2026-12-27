@@ -33,11 +33,14 @@ export default defineConfig({
   testDir: "./tests/browser",
   // The second reporter names the tests that passed close to their timeout (#247 retro), and the
   // third the failed tests that left assertions unrun, which a red run reorders (#298 retro). The
-  // last names the commit the runtime serves and the source files it has otherwise (#552 retro).
+  // fourth prints what the runtime's error overlay said on a failed test's page (#693 retro), and
+  // the last names the commit the runtime serves and the source files it has otherwise (#552
+  // retro).
   reporter: [
     ["list"],
     ["./tests/browser/near-timeout-reporter.ts"],
     ["./tests/browser/stopped-short-reporter.ts"],
+    ["./tests/browser/error-overlay-reporter.ts"],
     ["./tests/browser/served-commit-reporter.ts"],
   ],
   outputDir: "./.tmp/playwright-results",
