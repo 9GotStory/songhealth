@@ -1,9 +1,9 @@
 # Homepage — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 04-homepage
-> **Status:** CLEAN REBASELINE v2.8 — CURRENT
-> **Version:** 2.8
-> **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, the header's one menu button and where it links to `/contact`
+> **Status:** CLEAN REBASELINE v2.9 — CURRENT
+> **Version:** 2.9
+> **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, the Homepage's order without a Health Service Discovery section
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`
 > **Purpose:** กำหนด homepage information priority, sections, curation, responsive/accessibility behavior โดยไม่กำหนด component implementation หรือสร้าง homepage CMS subsystem
 
@@ -33,9 +33,13 @@
 > spec #239 "Header (every page)", #239 comment 6786536858; #240, #250).
 
 > **Feature 021 decision (Product Owner, 2026-12-26 and 2026-12-27; #692 comments
-> 8097192458 and 8097715583, #693 comment 8099520843):** the
+> 8097192458 and 8097715583, #693 comment 8099520843, #694 comment 8110346911):** the
 > header holds the logo, the office's name, the search link and one button, "เมนู", whose panel
 > shows the main navigation and "ติดต่อเรา", which leaves the footer (§4, §12; `03` §2; #693).
+> The Homepage opens on the office's headline, the search and the Featured
+> item, then Leadership, which Feature 008 had after the Services (§3). It has no Health Service
+> Discovery section: the directory is reached from the menu (§9; #694). A Featured item without a
+> picture shows its text alone (§17).
 
 ---
 
@@ -73,12 +77,12 @@ Baseline order:
 
 ```text
 Header / Navigation / Search
-Featured / Priority
-Frequently Used Services
+Headline / Search / Featured
 Leadership
-Latest News + Current Announcements
+Frequently Used Services
+Latest News
+Current Announcements
 Health Information
-Health Service Discovery
 Activities
 Quick Access
 Contact Summary
@@ -180,23 +184,16 @@ Baseline:
 
 # 9. Health Service Discovery
 
-Homepage ช่วยเริ่ม journey ไป `/health-services`; ไม่ duplicate directory.
+Homepage ไม่มี section ของ Health Service และไม่ duplicate directory (Feature 021, spec #692). ผู้ใช้เข้า
+`/health-services` จากแผงเมนู (`03` §2) ซึ่งมี search/filter ของตัวเอง.
 
-แสดงได้ เช่น:
-
-- clear CTA
-- simple search/filter entry point
-- small curated facility set only when useful
-
-ไม่ทำ:
+Homepage ไม่ทำ:
 
 - full interactive map
 - geolocation / near-me
 - nearest-provider calculation
 - live open-now engine
 - full facility result applicationบน homepage
-
-Query/filter stateที่เริ่มจาก homepageสามารถส่งต่อไป directoryผ่าน URL.
 
 ---
 
@@ -264,7 +261,6 @@ Leadership              Personnel (Leadership order)
 Latest News             News
 Announcements           Announcement
 Health Information      Health Content
-Health Service CTA      Health Service Directory
 Activities              Activity
 Quick Access            curated shortcuts → existing destinations
 Contact                 office/contact owner

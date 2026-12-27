@@ -1,0 +1,34 @@
+---
+// The frame of a drawing (Feature 021 #694; spec #692 "Illustrations"): the one style all of them
+// share. A drawing is brand-dark lines, 2.6 px wide at any size with round ends, over shapes in
+// the tokens' tints set a little to one side, on a square of 120 units; a small detail takes a
+// 2 px line. Each drawing is a component of its own beside this one that gives it the shapes.
+//
+// These components are the one place the site draws an <svg> by hand (docs/design/DESIGN.md §5;
+// tests/node/public-icons.test.ts). A drawing says nothing the text beside it does not, so it is
+// hidden from assistive technology and takes no pointer events. It is part of the page's content
+// on paper, so it prints.
+//
+// A part with `drawing-move` plays one round as the page opens, where motion is allowed
+// (src/styles/global.css).
+interface Props {
+	/** The drawing's name, by which the suites read it. */
+	name: string;
+	/** The drawing's size and place. */
+	class?: string;
+}
+
+const { name: drawing, class: className } = Astro.props;
+---
+
+<svg
+	data-testid={`drawing-${drawing}`}
+	aria-hidden="true"
+	viewBox="0 0 120 120"
+	class:list={[
+		"pointer-events-none overflow-visible fill-none stroke-brand-dark stroke-[2.6px] [stroke-linecap:round] [stroke-linejoin:round] **:[vector-effect:non-scaling-stroke]",
+		className,
+	]}
+>
+	<slot />
+</svg>

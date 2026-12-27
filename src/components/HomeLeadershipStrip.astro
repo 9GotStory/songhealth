@@ -12,15 +12,15 @@
 //
 // From `lg` the strip is one row: the heading at the left, then the people, who divide the rest of
 // the row equally. From `sm` the heading lies above, the first person takes a row and the others
-// share the next. Below `sm` everyone stacks. The label above the H2 shows from `lg` only.
+// share the next. Below `sm` everyone stacks.
 //
-// The heading is compact, in place of the Homepage section heading of spec #239 "Section
-// headings": no icon tile, and a text link at every width. The first person is marked by the ring
-// alone, and the current assignment looks the same for everyone, where the prototype coloured the
-// first one (Product Owner, 2026-11-12: #243 comment 6809325869).
+// The heading is compact, in place of the section heading (SectionTitle.astro): the H2 alone, with
+// no label between slashes (Feature 021 #694), and a text link at every width. The first person is
+// marked by the ring alone, and the current assignment looks the same for everyone, where the
+// prototype coloured the first one (Product Owner, 2026-11-12: #243 comment 6809325869).
 //
 // The link is named with the section for assistive technology, "ดูผู้บริหารทั้งหมด", and ends in
-// arrow-right, as a Homepage section heading's link does (SectionHeading.astro).
+// arrow-right, as a section heading's link does. Under forced colours the strip keeps an outline.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 import { LEADERSHIP_PAGE } from "../lib/about";
 import type { PersonnelEntry } from "../lib/personnel";
@@ -39,16 +39,11 @@ const { id, people } = Astro.props;
 const { path, title } = LEADERSHIP_PAGE;
 ---
 
-<div class="scroll-reveal flex flex-col gap-4.5 rounded-24 bg-surface-base p-5 shadow-card sm:gap-5 sm:p-6 lg:flex-row lg:items-center lg:gap-7 lg:px-8">
+<div class="scroll-reveal flex flex-col gap-4.5 rounded-24 bg-surface-base p-5 shadow-card sm:gap-5 sm:p-6 lg:flex-row lg:items-center lg:gap-7 lg:px-8 forced-colors:border">
 	<div class="flex shrink-0 items-center justify-between gap-4 border-border-default max-lg:border-b max-lg:pb-3 lg:flex-col lg:items-start lg:justify-center lg:gap-0 lg:border-r lg:pr-7">
-		<div>
-			<p class="text-label font-semibold tracking-[0.02em] text-brand-primary before:mr-2.5 before:opacity-55 before:content-['/'] after:ml-2.5 after:opacity-55 after:content-['/'] max-lg:hidden">
-				บุคลากร
-			</p>
-			<h2 id={id} class="text-h3 font-bold text-text-primary">
-				<ThaiTitle text={title} />
-			</h2>
-		</div>
+		<h2 id={id} class="text-h3 font-bold text-text-primary">
+			<ThaiTitle text={title} />
+		</h2>
 		<a
 			href={path}
 			class="inline-flex min-h-11 shrink-0 items-center gap-2 text-label font-semibold text-brand-primary underline-offset-4 hover:underline"

@@ -1,0 +1,22 @@
+---
+// A leaf in the wind: healthy living, and the Homepage's hero (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="leaf" class={Astro.props.class}>
+	<circle class="fill-accent-warm stroke-none" cx="26" cy="24" r="9"></circle>
+	<path class="fill-sage stroke-none" d="M35 101C35 61 63 39 103 37c0 38-26 64-68 64z"></path>
+	<g class="drawing-move origin-bottom-left [--drawing-move:drawing-sway]">
+		<path class="fill-surface-base" d="M28 94C28 54 56 32 96 30c0 38-26 64-68 64z"></path>
+		<path d="M28 94 80 44"></path>
+		<path class="stroke-2" d="M46 76h20M58 64V46M68 54h16"></path>
+	</g>
+	<path
+		class="drawing-move origin-center stroke-2 [--drawing-move:drawing-drift]"
+		d="M10 50c7-5 13 5 20 0s13 5 20 0"
+	></path>
+</Drawing>

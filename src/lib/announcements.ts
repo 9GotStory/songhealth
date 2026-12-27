@@ -12,7 +12,7 @@
 // same order (#64).
 //
 // An Announcement has no summary, so where a summary would show, the start of its details does: its
-// page's description, and the Featured hero's lead (#65).
+// page's description.
 
 import {
 	extractPlainText,

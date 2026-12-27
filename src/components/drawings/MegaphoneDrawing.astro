@@ -1,0 +1,19 @@
+---
+// A megaphone: news and announcements, and the Homepage's hero (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="megaphone" class={Astro.props.class}>
+	<path class="fill-accent-warm stroke-none" d="M43 58l44-20v56L43 74z"></path>
+	<path class="fill-surface-base" d="M36 50l44-20v56L36 66z"></path>
+	<rect class="fill-surface-base" x="20" y="50" width="16" height="16" rx="4"></rect>
+	<path d="M40 68l6 22h10l-5-19"></path>
+	<g class="drawing-move origin-center [--drawing-move:drawing-wave]">
+		<path d="M90 46c5 6 5 18 0 24"></path>
+		<path class="stroke-2" d="M99 38c10 11 10 29 0 40"></path>
+	</g>
+</Drawing>

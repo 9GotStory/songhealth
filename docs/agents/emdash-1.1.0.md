@@ -289,8 +289,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   a slash, so the browser drops the declaration: on the development runtime at `8d04198`, Chromium
   computed `background-image: none` for the Homepage's Featured picture, whose `style` held that
   text. A dominant colour alone, written as `background-color`, is valid. So
-  `./src/components/HomeHero.astro` draws its own blurred copy of the Featured picture with a
-  second `Image`, both with `placeholder={false}`.
+  `./src/components/HomeHero.astro` shows the Featured picture with `placeholder={false}`.
 - The Admin's media library sets a picture's focal point ("Focal point. Use arrow keys to move
   it."). The Admin's image field copies the media item's focal point into the field's value as
   `focalX` and `focalY` when staff pick the picture, or edit it from the field
@@ -314,7 +313,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `./src/components/HomeHealthCard.astro`, `./src/components/PersonPicture.astro` (a person's
   picture in its ring, which the Homepage's Leadership strip, the Leadership page's cards and the
   Personnel page's rows share; Feature 012 #367, #370; #298 comment 6892189972, decision 1), as
-  the blurred copy in `./src/components/HomeHero.astro` does (above), and
+  the Featured picture in `./src/components/HomeHero.astro` does (above), and
   `./tests/node/public-media.test.ts` fails on one that keeps the placeholder. The portrait also
   carries `object-top`, a class, which the inline `object-position` of a focal point overrides.
   EmDash 1.5.0 closes the placeholder's declaration: its `src/components/EmDashImage.astro`

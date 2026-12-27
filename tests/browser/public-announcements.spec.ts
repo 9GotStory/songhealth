@@ -1043,7 +1043,7 @@ test.describe("an Announcement's page on the field", () => {
 		}
 	});
 
-	test("under the card the details follow 32 px below 1,024 px and 40 px from 1,024 px, then เอกสารที่เกี่ยวข้อง 32 px under them with the Homepage's section heading (the folder-open tile, the label เอกสารเผยแพร่ and the H2), its rows 24 px under the heading below 640 px and 28 px from 640 px and 14 px apart, each titled with an H3", async ({
+	test("under the card the details follow 32 px below 1,024 px and 40 px from 1,024 px, then เอกสารที่เกี่ยวข้อง 32 px under them with the section heading of Feature 008 (the folder-open tile, the label เอกสารเผยแพร่ and the H2), its rows 24 px under the heading below 640 px and 28 px from 640 px and 14 px apart, each titled with an H3", async ({
 		page,
 	}) => {
 		await page.goto(pathOf(full));

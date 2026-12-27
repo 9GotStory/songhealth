@@ -21,7 +21,7 @@
 //
 // Since Feature 015 #433 (spec #432 decisions 2, 4, 8 and 9) /search opens on a list's deep field:
 // its breadcrumb, the label "ค้นหา", the H1 "ค้นหาข้อมูล" with the search icon's tile, the lead in
-// the start state alone, and the Homepage hero's white search pill, which holds the query. Nothing
+// the start state alone, and the white search pill, which holds the query. Nothing
 // lies over the field's edge in the start state; in every other state the empty state's card, or
 // the groups' white card and then the results and the pager, lie over it. The cases on the field
 // search 21 News of their own; the first result's place at 375 px is read on the demo dataset's
@@ -720,7 +720,7 @@ test.describe("on the deep field", () => {
 		);
 	});
 
-	test("the search pill is the Homepage hero's: a white pill with the deep shadow, 60 px high and 68 px from 640 px, as wide as the column up to 540 px and from 1,024 px up to 640 px; the 20 px search icon in text-secondary; the field at body size, body-large from 640 px, in text-primary with its placeholder in text-secondary; the round accent-warm button, 44 px and 52 px from 640 px, with the 20 px arrow-right in brand-dark, which grows under the pointer only with motion allowed; and under focus the whole pill's accent-warm ring for its field, the button's own brand-primary ring for the button", async ({
+	test("the search is a white pill with the deep shadow, 60 px high and 68 px from 640 px, as wide as the column up to 540 px and from 1,024 px up to 640 px; the 20 px search icon in text-secondary; the field at body size, body-large from 640 px, in text-primary with its placeholder in text-secondary; the round accent-warm button, 44 px and 52 px from 640 px, with the 20 px arrow-right in brand-dark, which grows under the pointer only with motion allowed; and under focus the whole pill's accent-warm ring for its field, the button's own brand-primary ring for the button", async ({
 		page,
 	}) => {
 		await search(page, {});

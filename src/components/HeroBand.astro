@@ -1,0 +1,29 @@
+---
+// The band a page opens on (Feature 021 #694; spec #692 "The hero (every page)"): surface-soft
+// with soft sky, peach and green lights (`hero-band`, src/styles/global.css), ending in a wave in
+// the colour of the section under it (drawings/HeroWave.astro). It holds the hero's words, its card
+// and its drawings through the slot, which lie over the wave.
+//
+// `next` is the ground of the section under the band. Under forced colours the lights and the wave
+// go, so the words stand on the visitor's own ground.
+import HeroWave from "./drawings/HeroWave.astro";
+
+interface Props {
+	/** The ground of the section under the band, which the wave takes. */
+	next: "surface-base" | "bg-page";
+}
+
+const waveColor = { "surface-base": "text-surface-base", "bg-page": "text-bg-page" }[
+	Astro.props.next
+];
+---
+
+<div class="hero-band relative isolate overflow-x-clip pt-[clamp(2.25rem,5vw,4.5rem)] pb-[clamp(4.75rem,9.5vw,8.75rem)]">
+	<HeroWave
+		class:list={[
+			"absolute inset-x-0 -bottom-px -z-1 h-[clamp(3rem,8vw,7.5rem)] w-full forced-colors:hidden",
+			waveColor,
+		]}
+	/>
+	<slot />
+</div>

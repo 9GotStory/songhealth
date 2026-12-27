@@ -1,0 +1,65 @@
+---
+// The site search in the Homepage's hero (Feature 021 #694; spec #692 "The Homepage"): a white pill
+// with a 20 px search icon, the field, and a brand-dark button that says "ค้นหา", up to 520 px wide.
+// Its border-input edge shows the field on the light band (Product Owner, 2026-12-27: #694 comment
+// 8112994066).
+// /search and the 404 page keep the pill of the deep field (SearchPill.astro) until their tickets.
+//
+// It is a plain GET form to /search that carries the query alone, so it works without JavaScript.
+// The form and its field are named "ค้นหาในเว็บไซต์", the placeholder's words. While the field has
+// focus it shows no ring of its own and the whole pill takes it, only where the browser has
+// `:has()`, which draws the pill's (#436 comment 7135305142); the button has its own.
+//
+// The form shows its submit state (Feature 008 #246; spec #239 "Motion and loading"): the
+// Homepage's one inline script (src/pages/index.astro) marks a submitted form with
+// `data-submitting`, ignores a further submit while the mark is there, and takes it off when the
+// page is shown again from history, or after ten seconds. While the mark is there a spinner stands
+// over the button's word, which is only out of sight, so the button keeps its size and its name.
+// The spinner is a 20 px ring in the word's colour with one quarter open, and turns only where
+// motion is allowed.
+import Search from "@lucide/astro/icons/search";
+import { MAX_QUERY_LENGTH, QUERY_PARAM } from "../lib/search-matcher";
+
+interface Props {
+	/** The form's own classes, such as its place in the hero's column. */
+	class?: string;
+}
+
+const SEARCH_NAME = "ค้นหาในเว็บไซต์";
+---
+
+<form
+	role="search"
+	method="get"
+	action="/search"
+	aria-label={SEARCH_NAME}
+	data-submit-state
+	class:list={[
+		"group/submit flex w-full max-w-130 items-center gap-2 rounded-pill border border-border-input bg-surface-base py-1.5 pr-1.5 pl-4.5 text-brand-dark shadow-soft has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-primary",
+		Astro.props.class,
+	]}
+>
+	<label class="shrink-0 cursor-text" for="home-search">
+		<Search class="shrink-0" size={20} />
+		<span class="sr-only">{SEARCH_NAME}</span>
+	</label>
+	<input
+		id="home-search"
+		name={QUERY_PARAM}
+		type="search"
+		maxlength={MAX_QUERY_LENGTH}
+		placeholder={SEARCH_NAME}
+		class="min-h-11 w-full min-w-0 flex-1 rounded-pill bg-transparent text-copy text-text-primary placeholder:text-text-secondary supports-[selector(:has(a))]:focus-visible:outline-none"
+	/>
+	<button
+		type="submit"
+		class="grid min-h-11 shrink-0 cursor-pointer place-items-center rounded-pill border border-transparent bg-brand-dark px-5 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors"
+	>
+		<span class="col-start-1 row-start-1 group-data-submitting/submit:opacity-0">ค้นหา</span>
+		<span
+			data-testid="submit-spinner"
+			aria-hidden="true"
+			class="col-start-1 row-start-1 hidden size-5 rounded-pill border-[2.5px] border-current border-r-transparent group-data-submitting/submit:block motion-safe:animate-spin"
+		></span>
+	</button>
+</form>

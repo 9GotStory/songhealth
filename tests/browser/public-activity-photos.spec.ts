@@ -409,7 +409,7 @@ test("an Activity with twenty photos shows the first eight with ดูรูป�
 	}
 });
 
-test("an Activity's photos open under the Homepage's section heading, its icon tile, the label กิจกรรม and the H2 ภาพกิจกรรม, 48 px under the columns below 640 px and 64 px from 640 px, 24 and 28 px above the photos, shown at once with no effect and nothing past the window; an Activity without photos shows no heading", async ({
+test("an Activity's photos open under the section heading of Feature 008, its icon tile, the label กิจกรรม and the H2 ภาพกิจกรรม, 48 px under the columns below 640 px and 64 px from 640 px, 24 and 28 px above the photos, shown at once with no effect and nothing past the window; an Activity without photos shows no heading", async ({
 	page,
 }) => {
 	await page.goto(none.path);

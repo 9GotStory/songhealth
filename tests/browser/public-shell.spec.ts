@@ -57,6 +57,7 @@ import {
 	searchPill,
 	searchPillRings,
 	shownAddress,
+	keepsEdge,
 	shownBox,
 	siteIdentityLink,
 	test,
@@ -733,8 +734,8 @@ test("an unknown address answers 404 with the site-designed page inside the shel
 /** The 404 page's label above its H1 (spec #432 decision 11). */
 const NOT_FOUND_LABEL = "ขออภัย";
 
-/** The Homepage hero's placeholder, which the 404 page's search pill shows (spec #432). */
-const HERO_PLACEHOLDER = "คุณกำลังมองหาอะไร?";
+/** The placeholder of the 404 page's search pill (spec #432). */
+const SEARCH_PLACEHOLDER = "คุณกำลังมองหาอะไร?";
 
 /** The parts of the 404 page on its deep field (spec #432 "The 404 page"). */
 function notFoundParts(page: Page) {
@@ -933,7 +934,7 @@ test.describe("the 404 page", () => {
 						shown: await pill.field.evaluate((element) => element.matches(":placeholder-shown")),
 					}
 				: "missing";
-		expected.field = { value: "", placeholder: HERO_PLACEHOLDER, shown: true };
+		expected.field = { value: "", placeholder: SEARCH_PLACEHOLDER, shown: true };
 		// The field's name and the button's word take no room in sight.
 		seen.inSight =
 			(await pill.form.count()) === 1
@@ -1222,26 +1223,13 @@ test("under forced colours the search link, the menu's button and its ติด�
 	await page.goto(INNER_PAGE);
 	const { search, menu, panel, card } = shellParts(page);
 	await openMenu(page);
-	const edge = async (part: Locator) =>
-		(await part.count()) === 1
-			? part.evaluate((element) => {
-					const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(element);
-					const ground = getComputedStyle(document.body).backgroundColor;
-					return (
-						Number.parseFloat(borderTopWidth) >= 1 &&
-						borderTopStyle === "solid" &&
-						!/^rgba.*, 0\)$/.test(borderTopColor) &&
-						borderTopColor !== ground
-					);
-				})
-			: "missing";
 	expect(
 		{
-			search: await edge(search),
-			menu: await edge(menu),
-			contact: await edge(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
-			panel: await edge(panel.locator(":scope > div")),
-			footer: await edge(card),
+			search: await keepsEdge(search),
+			menu: await keepsEdge(menu),
+			contact: await keepsEdge(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
+			panel: await keepsEdge(panel.locator(":scope > div")),
+			footer: await keepsEdge(card),
 		},
 		"which parts of the shell keep an edge",
 	).toEqual({ search: true, menu: true, contact: true, panel: true, footer: true });

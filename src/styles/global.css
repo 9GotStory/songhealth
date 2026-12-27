@@ -19,18 +19,18 @@
 	--color-brand-primary: #0b6b57;
 	--color-brand-dark: #123c33;
 	/*
-	 * A status that needs attention (StatusLabel), the skip link, the focus ring on dark surfaces,
-	 * and the eyebrow on the brand-dark Health Service Discovery section (Figma frame §8). "MOIT n"
-	 * opening a MOIT's H1 on the deep field (Feature 013 #395; spec #392 decision 8). On
-	 * the Homepage's deep field (spec #239): the words the hero's headline marks, the search's submit
-	 * button, the sheet behind the Featured card, a section heading's icon tile, a Service card's
-	 * tile under the pointer, and the ring of the first person in the Leadership strip. On the field
-	 * under a list's heading (spec #280): the heading's icon tile, and its link under the pointer. On
+	 * A status that needs attention (StatusLabel), the skip link and the focus ring on dark surfaces.
+	 * "MOIT n" opening a MOIT's H1 on the deep field (Feature 013 #395; spec #392 decision 8). On the
+	 * Homepage's cards that wait for their ticket (spec #239): a Service card's tile under the
+	 * pointer, and the ring of the first person in the Leadership strip. On the field under a list's
+	 * heading (spec #280): the heading's icon tile, its link under the pointer and the search pill's
+	 * submit button. On
 	 * the gradient tile of a fiscal year's card on the ITA landing (its calendar-check; Feature 013
 	 * #393); the rows' light tile (Feature 014 #418, #419), an Announcement's date tile among them,
 	 * holds none. The ring of the featured first leader on /about/leadership (Feature 012
 	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
-	 * (#693), and the ground of a card with a drawing, as `sun`.
+	 * (#693), the Featured card's label and the drawings' `sun` (#694), and the ground of a card with
+	 * a drawing, as `sun`.
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;
@@ -44,8 +44,8 @@
 	--color-topic-blue: #f0f5fc; /* The procurement Announcement badge's fill */
 	--color-divider: #dbe8e3; /* Separators inside a white box */
 	/*
-	 * The hero's chip (spec #239 "Hero and Featured"), and the fill and border of a secondary link
-	 * on a dark surface (Figma frame §3)
+	 * The label over the feedback form's heading (spec #512), and the fill and border of a secondary
+	 * link on a dark surface (Figma frame §3)
 	 */
 	--color-hero-chip: rgb(255 255 255 / 0.12);
 	--color-hero-secondary-fill: rgb(255 255 255 / 0.06);
@@ -183,8 +183,8 @@
 	--shadow-*: initial;
 	--shadow-card: 0 10px 15px rgb(13 46 36 / 0.08);
 	/*
-	 * A card on the deep green field, such as the hero's search and Featured card (spec #239
-	 * "Tokens")
+	 * A card on the deep green field, such as the search pill, a card under the pointer, and at rest
+	 * the Homepage's Service cards and contact card (spec #239 "Tokens")
 	 */
 	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
 	/* A section heading's icon tile on a light surface (spec #239 "Section headings") */
@@ -223,14 +223,11 @@
 	 * (spec #692 "Foundations"), in px, so a larger browser text size takes no room from the text.
 	 * The room the header takes at the top of the window: its 68 px bar, in rem, since the bar grows
 	 * with a larger browser text size at the narrow widths, and none in a window under
-	 * 480 px high, where it leaves with the page (src/layouts/SiteLayout.astro). How far the
-	 * Homepage's Frequently Used Services extend below the deep field from `sm`, which is also the
-	 * room the field leaves under it: 110 px (spec #239 "Frequently Used Services").
+	 * 480 px high, where it leaves with the page (src/layouts/SiteLayout.astro).
 	 */
 	:root {
 		--page-gutter: 16px;
 		--header-offset: 4.25rem;
-		--field-overhang: 6.875rem;
 	}
 
 	@media (width >= 48rem) {
@@ -315,15 +312,23 @@
 }
 
 /*
- * The Homepage's deep green field (spec #239 "Solution"): brand-dark to brand-primary and back,
- * with the deep-highlight glow from its upper right, 62 % of the field wide, and below `sm` a
- * smaller one in the corner, so on a phone it stays clear of the text at the left. White text on
- * its lightest part, deep-highlight, is 4.30:1, so the field carries large text, and smaller text
- * at its darker left. brand-dark lies under the gradients, so the field's white text stays readable
- * where a browser draws neither. The field under a list's heading or a Post page's header sets
- * --deep-field-glow from `sm` to a small glow in its corner, clear of its text
- * (src/components/DeepField.astro; spec #280 "The field under a heading").
+ * The hero band (src/components/HeroBand.astro; spec #692 "The hero (every page)"): surface-soft
+ * with a sky light from its upper left, a peach one from its upper right and a green one from
+ * below. The readings of the band's text over them are in docs/design/DESIGN.md §3.2.
  */
+@utility hero-band {
+	background-color: var(--color-surface-soft);
+	background-image:
+		radial-gradient(42% 60% at 6% 10%, var(--color-sky) 0, transparent 70%),
+		radial-gradient(40% 64% at 94% 0%, var(--color-peach) 0, transparent 70%),
+		radial-gradient(60% 70% at 60% 100%, var(--color-plain-visual-to) 0, transparent 72%);
+
+	/* The lights would lie under text in the visitor's own colour. */
+	@media (forced-colors: active) {
+		background-image: none;
+	}
+}
+
 @utility scroll-cue {
 	/*
 	 * A white box that scrolls, shaded at the edge its content runs past (Product Owner, 2026-12-27:
@@ -344,6 +349,15 @@
 	}
 }
 
+/*
+ * The deep green field (src/components/DeepField.astro; spec #239 "Solution"): brand-dark to
+ * brand-primary and back, with the deep-highlight glow from its upper right, and below `sm` a
+ * smaller one in the corner, so on a phone it stays clear of the text at the left. White text on
+ * its lightest part, deep-highlight, is below 4.5:1, so the field carries large text, and smaller
+ * text at its darker left. brand-dark lies under the gradients, so the field's white text stays
+ * readable where a browser draws neither. The field sets --deep-field-glow from `sm` to a small
+ * glow in its corner, clear of its text (spec #280 "The field under a heading").
+ */
 @utility deep-field {
 	background-color: var(--color-brand-dark);
 	background-image:
@@ -388,63 +402,11 @@
 }
 
 /*
- * The Homepage's Health Service Discovery band (spec #239 "Health Service Discovery"):
- * brand-primary to brand-dark, with the deep-highlight glow from its lower left corner, away from
- * the heading's small label. brand-dark lies under the gradients, so the band's white text stays
- * readable where a browser draws neither.
- */
-@utility deep-band {
-	background-color: var(--color-brand-dark);
-	background-image:
-		radial-gradient(37.5rem 25rem at 0% 100%, var(--color-deep-highlight), transparent 65%),
-		linear-gradient(120deg, var(--color-brand-primary), var(--color-brand-dark));
-}
-
-/*
- * The hero's headline (spec #239 "Hero and Featured", "Tokens"), sizes beyond the type scale: 29 /
- * 42 below `sm`, 34 / 48 from `sm`, and from `lg` 34 to 44 px with the window, so its three lines
- * fit beside the Featured card at 1,024 px without a third breakpoint. With nothing Featured it is
- * larger: 38 / 54 from `sm` and 52 / 74 from `lg`.
- */
-@utility hero-headline {
-	font-size: 1.8125rem;
-	line-height: 2.625rem;
-	font-weight: 700;
-	letter-spacing: -0.01em;
-
-	@media (width >= 40rem) {
-		font-size: 2.125rem;
-		line-height: 3rem;
-	}
-
-	@media (width >= 64rem) {
-		font-size: clamp(2.125rem, 3.3vw, 2.75rem);
-		line-height: 1.42;
-	}
-}
-
-@utility hero-headline-alone {
-	font-size: 1.8125rem;
-	line-height: 2.625rem;
-	font-weight: 700;
-	letter-spacing: -0.01em;
-
-	@media (width >= 40rem) {
-		font-size: 2.375rem;
-		line-height: 3.375rem;
-	}
-
-	@media (width >= 64rem) {
-		font-size: 3.25rem;
-		line-height: 4.625rem;
-	}
-}
-
-/*
- * A Homepage section's H2 (spec #239 "Tokens"), sizes beyond the type scale: 26 / 38 below `sm`,
- * 36 / 48 from `sm` and 42 / 54 from `lg`. A list page's H1 on the deep field has them too (spec
- * #280 "List heading"), and so does the H2 over an Activity's photos (spec #280 "Post page: the
- * text").
+ * The H2 of a page's section in Feature 008's look (SectionHeading; spec #239 "Tokens"), sizes
+ * beyond the type scale: 26 / 38 below `sm`, 36 / 48 from `sm` and 42 / 54 from `lg`. A list
+ * page's H1 on the deep field has them too (spec #280 "List heading"), and so does the H2 over an
+ * Activity's photos (spec #280 "Post page: the text"). A section in Feature 021's look takes
+ * `text-section-heading` (SectionTitle).
  */
 @utility section-title {
 	font-size: 1.625rem;
@@ -464,14 +426,14 @@
 }
 
 /*
- * The Homepage's motion (Feature 008 #249; spec #239 "Motion and loading"), all of it only on a
- * screen under `prefers-reduced-motion: no-preference`, so with reduced motion preferred, and on
- * paper, the page stands still and whole. An entrance or a reveal only holds a part back before it
- * runs (`backwards`): once over, it leaves the part to its own styles, such as a card's hover. No
- * effect moves layout: a part changes its opacity, `translate`, `rotate` and `scale`, and a
- * loading picture's box its background. Nothing moves by itself for longer than five seconds
- * (WCAG 2.2 SC 2.2.2): the decorations stand still (Product Owner, 2026-11-13: #249 comment
- * 6838503280).
+ * The pages' motion (Feature 008 #249; spec #239 "Motion and loading"; spec #692 "Motion"), all of
+ * it only on a screen under `prefers-reduced-motion: no-preference`, so with reduced motion
+ * preferred, and on paper, the page stands still and whole. An entrance or a reveal only holds a
+ * part back before it runs (`backwards`): once over, it leaves the part to its own styles, such as
+ * a card's hover. No effect moves layout: a part changes its opacity, `translate`, `rotate` and
+ * `scale`, and a loading picture's box its background. Nothing moves by itself for longer than five
+ * seconds (WCAG 2.2 SC 2.2.2): the decorations stand still (Product Owner, 2026-11-13: #249
+ * comment 6838503280), but for the one round of the hero's drawings.
  */
 @keyframes rise-in {
 	from {
@@ -480,20 +442,72 @@
 	}
 }
 
-@keyframes featured-card-in {
+/* The hero's drawings: the check of the shield, */
+@keyframes drawing-pop {
 	from {
-		opacity: 0;
-		translate: 0 2.5rem;
-		rotate: -10deg;
-		scale: 0.92;
+		scale: 0.55;
+	}
+
+	60% {
+		scale: 1.12;
 	}
 }
 
-@keyframes featured-sheet-in {
-	from {
-		opacity: 0;
-		translate: 0 0;
-		rotate: 0deg;
+/* the heart, */
+@keyframes drawing-beat {
+	25% {
+		scale: 1.1;
+	}
+
+	50% {
+		scale: 1;
+	}
+
+	75% {
+		scale: 1.07;
+	}
+}
+
+/* the leaf, */
+@keyframes drawing-sway {
+	30% {
+		rotate: -7deg;
+	}
+
+	70% {
+		rotate: 5deg;
+	}
+}
+
+/* the heart's sun, */
+@keyframes drawing-float {
+	50% {
+		translate: 0 -8px;
+	}
+}
+
+/* the wind under the leaf, */
+@keyframes drawing-drift {
+	50% {
+		translate: 8px 0;
+	}
+}
+
+/* the shield's spark, */
+@keyframes drawing-twinkle {
+	40% {
+		scale: 0.4;
+	}
+
+	70% {
+		scale: 1.2;
+	}
+}
+
+/* and the megaphone's sound. */
+@keyframes drawing-wave {
+	40% {
+		scale: 0.8;
 	}
 }
 
@@ -504,15 +518,13 @@
 }
 
 /*
- * The entrance of a part of the hero as the page opens: it rises 28 px into its place while it
- * fades in, after --hero-enter-delay. The Featured card and the sheet behind it turn into their
- * tilt instead, the card after the hero's text and the sheet after the card. A list's heading and
- * its lead enter the same way (src/components/ListHeading.astro; spec #280 "Motion"), the search
- * pill of /search and of the 404 page after them as the hero's search does (SearchPill.astro; spec
- * #432 "Motion"), and so
+ * The entrance of a part of a page's heading as the page opens: it rises 28 px into its place while
+ * it fades in, after --hero-enter-delay. A list's heading and its lead enter this way
+ * (src/components/ListHeading.astro; spec #280 "Motion"), the search pill of /search and of the 404
+ * page after them (SearchPill.astro; spec #432 "Motion"), and so
  * do a Post page's header and then its frame (src/components/PostHeader.astro, PostColumns.astro),
  * and an Announcement's or a Document's header and then its card (CardOverField.astro; spec #311
- * "Motion").
+ * "Motion"). The Homepage's hero has none: its drawings alone move.
  */
 @utility hero-enter {
 	@media screen and (prefers-reduced-motion: no-preference) {
@@ -520,15 +532,16 @@
 	}
 }
 
-@utility featured-card-enter {
-	@media screen and (prefers-reduced-motion: no-preference) {
-		animation: featured-card-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s backwards;
-	}
-}
+/*
+ * A part of a drawing that plays one round as the page opens (src/components/drawings; spec #692
+ * "Motion"): a quarter of a second after it, for 1.5 s, the keyframes --drawing-move names. The
+ * part says from where it turns or grows, measured on its own box.
+ */
+@utility drawing-move {
+	transform-box: fill-box;
 
-@utility featured-sheet-enter {
 	@media screen and (prefers-reduced-motion: no-preference) {
-		animation: featured-sheet-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.45s backwards;
+		animation: var(--drawing-move) 1.5s cubic-bezier(0.3, 0.7, 0.3, 1) 0.25s backwards;
 	}
 }
 

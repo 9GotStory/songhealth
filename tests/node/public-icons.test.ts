@@ -5,7 +5,10 @@
 // under src/ and fails on a text arrow (→ ↗ ← ‹ ›) or a lone "+" shown as a mark, written as the
 // character, an HTML entity or an escape, and on an <svg> drawn by hand or imported from a file.
 // The placeholder logo mark keeps its own <svg> in SiteLogo until the office's logo arrives
-// (DESIGN.md §5: a logo is not an icon). Comments may name a mark, so they are left out. Each icon
+// (DESIGN.md §5: a logo is not an icon). The drawing components are the rule's one named exception
+// (Feature 021 #694; spec #692 "Illustrations"): a file of src/components/drawings/ draws its own
+// <svg>, in the tokens' colours and hidden from assistive technology.
+// Comments may name a mark, so they are left out. Each icon
 // comes from its own module and has a size of 16, 20 or 24 px and shrink-0 (CODING_STANDARDS
 // "Public pages"; #105 retro: four components missed shrink-0 until review). A component that
 // picks one of its icons when it renders, as ServiceIcon does (#248), names the pick `Icon`, and
@@ -31,6 +34,13 @@ const PLUS_MARK = /(?<=>\s*)(?:\+|&plus;|&#43;|&#x2b;)(?=\s*<)/gi;
 /** An <svg> drawn by hand, or an .svg file imported as a component. */
 const HAND_DRAWN_SVG = /<svg\b|\bfrom\s*["'][^"']*\.svg(?:\?[^"']*)?["']/gi;
 
+/** A drawing component, the one place an <svg> is drawn by hand. */
+const DRAWING_FILE = /^components\/drawings\/\w+\.astro$/;
+
+/** A colour written out, or a paint by reference, in place of a token's class. */
+const OWN_COLOUR =
+	/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|color)a?\(|\burl\(|\b(?:fill|stroke)=/gi;
+
 /** An import of one Lucide icon from its own module; the group is the icon's component name. */
 const ICON_IMPORT = /import\s+(\w+)\s+from\s*["']@lucide\/astro\/icons\/[\w-]+["']/g;
 
@@ -49,22 +59,32 @@ const PLACEHOLDER_MARK = {
 	pattern: /data-testid="placeholder-mark"[^>]*>\s*<svg\b[\s\S]*?<\/svg>/,
 };
 
-/**
- * Each match of `pattern` in the public pages' source, as `file:line match`, once `exempt`'s
- * pattern is blanked out of its file.
- */
-async function matchesInSources(
-	pattern: RegExp,
-	exempt?: { file: string; pattern: RegExp },
-): Promise<string[]> {
+/** Each match of `pattern` in the public pages' source, as `file:line match`. */
+async function matchesInSources(pattern: RegExp): Promise<string[]> {
 	const matches: string[] = [];
 	for (const { file, source } of await publicSources()) {
-		const scanned = exempt?.file === file ? blank(source, exempt.pattern) : source;
-		for (const match of scanned.matchAll(pattern)) {
-			matches.push(`${file}:${lineAt(scanned, match.index)} ${match[0]}`);
+		for (const match of source.matchAll(pattern)) {
+			matches.push(`${file}:${lineAt(source, match.index)} ${match[0]}`);
 		}
 	}
 	return matches.sort();
+}
+
+/**
+ * Each <svg> drawn by hand or imported from a file in `sources`, as `file:line match`, apart from
+ * the placeholder logo mark's and the drawing components' own.
+ */
+function handDrawnSvgs(sources: Array<{ file: string; source: string }>): string[] {
+	return sources
+		.filter(({ file }) => !DRAWING_FILE.test(file))
+		.flatMap(({ file, source }) => {
+			const scanned =
+				file === PLACEHOLDER_MARK.file ? blank(source, PLACEHOLDER_MARK.pattern) : source;
+			return [...scanned.matchAll(HAND_DRAWN_SVG)].map(
+				(match) => `${file}:${lineAt(scanned, match.index)} ${match[0]}`,
+			);
+		})
+		.sort();
 }
 
 /**
@@ -125,8 +145,44 @@ describe("public pages", () => {
 		assert.deepEqual(await matchesInSources(PLUS_MARK), []);
 	});
 
-	it("draw no <svg> by hand, apart from the placeholder logo mark", async () => {
-		assert.deepEqual(await matchesInSources(HAND_DRAWN_SVG, PLACEHOLDER_MARK), []);
+	it("draw no <svg> by hand, apart from the placeholder logo mark and the drawing components", async () => {
+		assert.deepEqual(handDrawnSvgs(await publicSources()), []);
+	});
+
+	it("fail an <svg> drawn by hand or imported anywhere but in a drawing component", () => {
+		const svg = '<svg aria-hidden="true"></svg>';
+		assert.deepEqual(
+			handDrawnSvgs([
+				{ file: "components/drawings/HeartDrawing.astro", source: svg },
+				{ file: "components/HeartDrawing.astro", source: svg },
+				{ file: "components/drawings/paths.ts", source: svg },
+				{ file: "components/SiteLogo.astro", source: svg },
+				{ file: "pages/index.astro", source: 'import Leaf from "../assets/leaf.svg";' },
+				{ file: "pages/components/drawings/Leaf.astro", source: svg },
+			]),
+			[
+				"components/HeartDrawing.astro:1 <svg",
+				"components/SiteLogo.astro:1 <svg",
+				"components/drawings/paths.ts:1 <svg",
+				'pages/index.astro:1 from "../assets/leaf.svg"',
+				"pages/components/drawings/Leaf.astro:1 <svg",
+			].sort(),
+		);
+	});
+
+	it("draw each drawing in the tokens' colours, its <svg> hidden from assistive technology", async () => {
+		const drawings = (await publicSources()).filter(({ file }) => DRAWING_FILE.test(file));
+		const names = drawings.map(({ file }) => file.slice("components/drawings/".length));
+		for (const name of ["Heart", "Leaf", "Shield", "Megaphone"]) {
+			assert.ok(names.includes(`${name}Drawing.astro`), `${name} in ${names.join(", ")}`);
+		}
+		const off = drawings.flatMap(({ file, source }) => [
+			...[...source.matchAll(OWN_COLOUR)].map((match) => `${file} ${match[0]}`),
+			...[...source.matchAll(/<svg\b[^>]*>/g)]
+				.filter(([tag]) => !/\saria-hidden="true"/.test(tag))
+				.map(([tag]) => `${file} ${tag}`),
+		]);
+		assert.deepEqual(off, []);
 	});
 
 	it("import each Lucide icon from its own module", async () => {

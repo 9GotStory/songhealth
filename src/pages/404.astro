@@ -9,8 +9,8 @@
 //
 // It opens on a list's deep field without a breadcrumb (ListHeading; Feature 015 #435, spec #432
 // "The 404 page", decisions 5, 6 and 11): the label "ขออภัย" over the H1 with the search-x icon's
-// tile, the sentence, then the site's search pill (SearchPill), empty with the Homepage hero's
-// placeholder and up to 640 px from `lg`, and the links to the Homepage and to /contact as
+// tile, the sentence, then the site's search pill (SearchPill), empty with its placeholder
+// and up to 640 px from `lg`, and the links to the Homepage and to /contact as
 // /services' links under its lead (FieldLinks). Nothing lies over the field's edge, and the page's
 // own 64 px, 80 px from `lg`, follow before the footer. The pill has no submit state, so the page
 // has no script.
@@ -32,7 +32,7 @@ const heading = "ไม่พบหน้าที่คุณต้องกา
 		overEdge={false}
 	>
 		<SearchX slot="icon" class="shrink-0" size={24} />
-		<SearchPill id="not-found-query" placeholder="คุณกำลังมองหาอะไร?" wide />
+		<SearchPill id="not-found-query" placeholder="คุณกำลังมองหาอะไร?" />
 		<FieldLinks
 			links={[
 				{ href: "/", label: "กลับไปหน้าแรก" },

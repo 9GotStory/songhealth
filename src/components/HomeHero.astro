@@ -1,53 +1,49 @@
 ---
-// The Homepage's hero (Feature 008 #241; spec #239 "Hero and Featured"), on the deep green field
-// (DeepField), which gives it its surface-base text and its focus ring: a chip, the office
-// summary sentence as the headline with "ด้านสุขภาพ" in accent-warm, the site search, and the
-// Featured item as a tilted white card. With nothing Featured the hero is one column and its
-// headline is larger from `sm`, at the prototype's sizes (#241 comment 6791096480, item 3). It
-// shows no telephone number and no hours.
+// The Homepage's hero (Feature 021 #694; spec #692 "The hero (every page)", "The Homepage"), on the
+// light band (HeroBand.astro): the headline on three lines, the subline and the site search
+// (HeroSearch.astro), and the Featured item as a white card with two drawings at its corners. From
+// `lg` the words stand at the left and the card at their right; below it the card is under them.
+// With nothing Featured the words are one centred column, with four drawings around it from `lg`,
+// where the window has room for them. It has no breadcrumb, telephone number or hours.
 //
-// The page's H1 is the site title, out of sight, because the headline shows in its place. The
-// hero is named by the sentence whole, as a label: from `lg` each line of the headline is a block,
-// and a name read from blocks gains a space between them, which the sentence does not have after
-// "ด้านสุขภาพ". From `lg` the headline breaks into three fixed lines; below `lg` it wraps as
-// the window allows. The card sits beside the headline from `sm` and under the search below it
-// (Product Owner, 2026-11-11: #241 comment 6791096480, item 2, in place of spec #239's "under it
-// below `lg`").
+// The page's H1 is the site title, out of sight, because the headline shows in its place. The hero
+// is named by the headline. The headline and the subline are the prototype's samples, until the
+// Product Owner's own words (#692; F021-27 reads that none is left).
 //
-// The search is the site's search pill (SearchPill.astro), which /search shows too (Feature 015
-// #433); here alone it takes the submit state.
+// Beside a card the headline takes an inner page's H1 size between `lg` and `xl`, 45 to 52 px: at
+// its own size its longest line is wider than the words' column there.
 //
 // The Featured card is one link to the item's canonical address. Its name is all it shows, so it
 // holds the text in sight (WCAG 2.2 SC 2.5.3), and the card's region is named by the item's title,
 // the card's H2. It states "เรื่องเด่น" and the date the item's own list shows it by; a Service has
 // none (src/lib/homepage-menus.ts featuredDate). V1 shows the one item and no carousel (`04` §5).
-// The card is tilted 2° with an accent-warm sheet behind it and straightens on hover and on focus.
-// Its focus ring is the field's, accent-warm around the link.
+// The card rises 4 px under the pointer and on focus, where motion is allowed. Under the pointer
+// its surface moves inside the link, which keeps its place, so a pointer at the lower edge stays
+// over it. On focus the link itself moves, and its focus ring with it: a surface that rose inside
+// the ring would cover the ring's upper side.
 //
-// The picture is decorative, because the title names the item. It shows whole, never cropped
-// (Feature 006 #146; spec #144 "Homepage (`04`)"): the office's landscape pictures are text
-// banners, and its portrait ones are One Pages. Its box is the card's frame, and behind it the
-// frame shows a blurred copy of the picture that covers the frame, a second Image. EmDash's Image
-// cannot stand in for that copy: the blurhash placeholder it writes as the image's inline
-// background is a declaration browsers drop (docs/agents/emdash-1.1.0.md "Media"). Both load at
-// once with a high fetch priority (`priority`, emdash 1.1.0 src/components/EmDashImage.astro),
-// since the hero is in view when the page opens, and from one address. An item without a picture,
-// or whose picture's media item was deleted in Admin (src/lib/media.ts), shows the plain visual
-// instead, decoration too.
+// The picture is decorative, because the title names the item. It shows whole, never cropped (spec
+// #144 "Homepage (`04`)"), 440 px high at most, and loads at once with a high fetch priority
+// (`priority`, emdash 1.1.0 src/components/EmDashImage.astro), since the hero is in view when the
+// page opens. It is given the size it may take, so its box has its shape before the file loads and
+// nothing moves when it does. An item without a picture, or whose picture's media item was deleted
+// in Admin (src/lib/media.ts), is its words alone across the card, with room under them for the
+// drawing at the card's lower corner (Product Owner, 2026-12-27: #694 comment 8110346911), and over
+// them for the one at its upper corner where a larger text size leaves the window under 12 rem.
 //
-// The card's tilt and the submit button's growth on hover move only under
-// `prefers-reduced-motion: no-preference` (spec #239 "Motion and loading"). So does the entrance
-// as the page opens (Feature 008 #249; src/styles/global.css): the chip, the headline and the
-// search rise into place one after another, then the card turns into its tilt and the sheet
-// behind it into its own.
+// A word the title keeps whole (ThaiTitle) may break where the words' column is under 10 rem, which
+// only a visitor's larger text size makes it.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
-import Star from "@lucide/astro/icons/star";
 import { Image } from "emdash/ui";
 import type { FeaturedView } from "../lib/homepage-curation";
 import { availableMedia } from "../lib/media";
-import { OFFICE_SUMMARY, OFFICE_SUMMARY_LINES } from "../lib/office-summary";
 import DateText from "./DateText.astro";
-import SearchPill from "./SearchPill.astro";
+import HeartDrawing from "./drawings/HeartDrawing.astro";
+import LeafDrawing from "./drawings/LeafDrawing.astro";
+import MegaphoneDrawing from "./drawings/MegaphoneDrawing.astro";
+import ShieldDrawing from "./drawings/ShieldDrawing.astro";
+import HeroBand from "./HeroBand.astro";
+import HeroSearch from "./HeroSearch.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
@@ -56,131 +52,127 @@ interface Props {
 	featured?: FeaturedView;
 }
 
+/** The headline, a line each. */
+const HEADLINE = ["ดูแลสุขภาพ", "เคียงข้างชุมชน", "เพื่อคนอำเภอสอง"];
+const SUBLINE = "ศูนย์กลางข้อมูล บริการ และการประสานงานด้านสุขภาพของประชาชนในอำเภอสอง";
+
+/** The picture's greatest height in the card, in px. */
+const PICTURE_HEIGHT = 440;
 /**
- * The picture's width: the card's, 400 px at most from `sm` and 340 px below, less its 10 px
- * padding either side. Beside the headline the card can be narrower, so the browser may pick a
- * larger rendition than it shows. Only the development runtime makes renditions: production serves
- * the original file (ADR 0003).
+ * The picture's width: its column of the card, or below `sm` the card's own. Only the development
+ * runtime makes renditions: production serves the original file (ADR 0003).
  */
-const PICTURE_SIZES = "(min-width: 40rem) 23.75rem, 20rem";
+const PICTURE_SIZES =
+	"(min-width: 80rem) 340px, (min-width: 64rem) 22vw, (min-width: 40rem) 45vw, 100vw";
 
 const { siteTitle, featured } = Astro.props;
 const image = featured && (await availableMedia(featured.image, Astro.locals.emdash));
+/** How much of its own size the picture takes to stay within PICTURE_HEIGHT. */
+const scale = image?.height ? Math.min(1, PICTURE_HEIGHT / image.height) : 1;
+const scaled = (side?: number) => side && Math.round(side * scale);
 ---
 
-<section aria-label={OFFICE_SUMMARY}>
-	<div
-		class:list={[
-			"page-container relative grid items-center gap-9 pt-8 pb-10 sm:gap-10 sm:py-12",
-			featured
-				? "sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] sm:gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)] lg:gap-12 lg:pt-18 lg:pb-16"
-				: "max-sm:pt-9 lg:pt-22 lg:pb-18",
-		]}
-	>
-		<div class="min-w-0">
-			<p class="hero-enter inline-flex items-center gap-2.5 rounded-pill border border-surface-base/22 bg-hero-chip px-4 py-1.5 text-label">
-				<span
-					aria-hidden="true"
-					class="size-2 shrink-0 rounded-pill bg-accent-warm ring-4 ring-accent-warm/30"
-				></span>
-				เว็บไซต์ทางการ · กระทรวงสาธารณสุข
-			</p>
-			<h1 class="sr-only">
-				<ThaiTitle text={siteTitle} />
-			</h1>
-			<p
-				class:list={[
-					"hero-enter mt-4 mb-6 font-heading [--hero-enter-delay:0.1s] sm:mt-5.5 sm:mb-8.5",
-					featured ? "hero-headline" : "hero-headline-alone",
-				]}
-			>
-				{OFFICE_SUMMARY_LINES.map(({ text, marked }) => (
-					<span class="lg:block lg:whitespace-nowrap">
-						{text}
-						{marked && (
-							<span class="relative whitespace-nowrap text-accent-warm">
-								{marked}
-								<span
-									aria-hidden="true"
-									class="absolute inset-x-0 bottom-0.5 h-2.5 rounded-pill bg-accent-warm/28"
-								></span>
-							</span>
-						)}
-					</span>
-				))}
-			</p>
-			<SearchPill id="home-search" placeholder="คุณกำลังมองหาอะไร?" wide={!featured} submitState />
-		</div>
-		{featured && (
-			<section
-				aria-labelledby="home-featured"
-				class="relative w-full max-w-85 justify-self-center sm:max-w-100 sm:justify-self-end"
-			>
-				<a href={featured.href} class="group block rounded-24">
-					<div
-						aria-hidden="true"
-						class="featured-sheet-enter absolute inset-0 translate-x-3.5 translate-y-1.5 rotate-6 rounded-24 bg-accent-warm motion-safe:transition-transform motion-safe:duration-400 ease-out group-hover:translate-x-5.5 group-hover:translate-y-2 group-hover:rotate-9"
-					/>
-					<div class="featured-card-enter relative -rotate-2 rounded-24 bg-surface-base p-2.5 text-text-primary shadow-deep motion-safe:transition-transform motion-safe:duration-400 ease-out group-hover:rotate-0 group-focus-visible:rotate-0">
-						<div class="relative h-65 overflow-hidden rounded-18 bg-surface-soft sm:h-90">
-							{image ? (
-								<>
-									<div aria-hidden="true" class="absolute -inset-7.5 opacity-75 blur-xl">
-										<Image
-											image={image}
-											alt=""
-											sizes={PICTURE_SIZES}
-											priority
-											placeholder={false}
-											class="size-full object-cover"
-										/>
-									</div>
+<section aria-label={HEADLINE.join(" ")}>
+	<HeroBand next="surface-base">
+		{!featured && (
+			<>
+				<HeartDrawing class="absolute top-[16%] left-[7%] size-23 -rotate-8 max-lg:hidden" />
+				<LeafDrawing class="absolute bottom-[32%] left-[15%] size-23 max-lg:hidden" />
+				<ShieldDrawing class="absolute top-[14%] right-[8%] size-23 rotate-8 max-lg:hidden" />
+				<MegaphoneDrawing class="absolute right-[15%] bottom-[30%] size-23 max-lg:hidden" />
+			</>
+		)}
+		<div
+			class:list={[
+				"page-container relative",
+				featured
+					? "grid gap-9 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:items-center lg:gap-14"
+					: "text-center",
+			]}
+		>
+			<div class="min-w-0">
+				<h1 class="sr-only">
+					<ThaiTitle text={siteTitle} />
+				</h1>
+				<p
+					class:list={[
+						"mt-2 font-heading text-headline wrap-anywhere text-brand-dark",
+						featured && "lg:text-page-title xl:text-headline",
+					]}
+				>
+					{HEADLINE.map((line, index) => (
+						<span class="block">
+							<ThaiTitle text={line} />
+							{index < HEADLINE.length - 1 && " "}
+						</span>
+					))}
+				</p>
+				<p class:list={["mt-4 max-w-[42ch] text-copy text-text-primary", !featured && "mx-auto"]}>
+					{SUBLINE}
+				</p>
+				<HeroSearch class:list={["mt-6.5", !featured && "mx-auto"]} />
+			</div>
+			{featured && (
+				<section aria-labelledby="home-featured" class="relative min-w-0">
+					<MegaphoneDrawing class="absolute top-[clamp(-2.75rem,-3.4vw,-1.625rem)] right-1 z-1 size-[clamp(3.5rem,7vw,5.75rem)] rotate-8" />
+					<HeartDrawing class="absolute bottom-[clamp(-2.5rem,-3vw,-1.5rem)] left-[clamp(-2.125rem,-2.4vw,-0.5rem)] z-1 size-[clamp(3.5rem,7vw,5.75rem)] -rotate-8" />
+					<a
+						href={featured.href}
+						class="group block rounded-28 motion-safe:transition-transform motion-safe:duration-250 motion-safe:focus-visible:-translate-y-1"
+					>
+						<div
+							data-testid="featured-surface"
+							class:list={[
+								"grid gap-4.5 rounded-28 border border-transparent bg-surface-base p-4 shadow-lift motion-safe:transition-transform motion-safe:duration-250 motion-safe:group-hover:group-not-focus-visible:-translate-y-1 sm:p-5",
+								image
+									? "sm:grid-cols-[fit-content(45%)_minmax(0,1fr)] sm:items-center sm:gap-7 sm:pr-7 xl:grid-cols-[fit-content(340px)_minmax(0,1fr)]"
+									: "pb-12 max-[12rem]:pt-8 sm:px-7 sm:pt-7 sm:pb-14",
+							]}
+						>
+							{image && (
+								<div class="grid place-items-center overflow-hidden rounded-16 bg-surface-soft">
 									<Image
 										image={image}
 										alt=""
+										width={scaled(image.width)}
+										height={scaled(image.height)}
 										sizes={PICTURE_SIZES}
 										priority
 										placeholder={false}
-										class="relative size-full object-contain"
+										class="h-auto max-h-110 max-w-full object-contain"
 									/>
-								</>
-							) : (
-								<div
-									aria-hidden="true"
-									data-testid="featured-visual"
-									class="plain-visual flex size-full items-center justify-center"
-								>
-									<span class="flex size-18 items-center justify-center rounded-22 bg-linear-140 from-brand-primary to-brand-dark text-accent-warm shadow-tile">
-										<Star class="shrink-0" size={24} />
-									</span>
 								</div>
 							)}
-						</div>
-						<div class="flex items-center gap-3.5 px-2.5 pt-3.5 pb-1.5">
-							<div class="min-w-0 flex-1">
-								<p class="text-small font-semibold text-brand-primary">
+							<div class="@container flex min-w-0 flex-col items-start gap-2 max-sm:px-2 max-sm:pb-5">
+								<p class="rounded-pill bg-accent-warm px-3 py-0.5 text-13 font-semibold text-brand-dark">
 									เรื่องเด่น
-									{featured.date && (
-										<>
-											{" "}
-											· <DateText value={featured.date} />
-										</>
-									)}
 								</p>
-								<h2 id="home-featured" class="text-body-large font-semibold wrap-anywhere">
+								{featured.date && (
+									<p class="text-14 text-text-secondary">
+										<DateText value={featured.date} />
+									</p>
+								)}
+								<h2
+									id="home-featured"
+									class:list={[
+										"wrap-anywhere text-brand-dark @max-[10rem]:[&_span]:whitespace-normal",
+										image ? "text-card-title xl:text-card-title-large" : "text-card-title-large",
+									]}
+								>
 									<ThaiTitle text={featured.title} />
 								</h2>
+								<p class="mt-1.5 inline-flex items-center gap-2 text-copy font-semibold text-brand-dark">
+									อ่านรายละเอียด
+									<ArrowRight
+										class="shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1"
+										size={20}
+									/>
+								</p>
 							</div>
-							<span
-								aria-hidden="true"
-								class="flex size-10 shrink-0 items-center justify-center rounded-pill bg-surface-soft text-brand-primary motion-safe:transition-colors group-hover:bg-accent-warm group-hover:text-brand-dark"
-							>
-								<ArrowRight class="shrink-0" size={20} />
-							</span>
 						</div>
-					</div>
-				</a>
-			</section>
-		)}
-	</div>
+					</a>
+				</section>
+			)}
+		</div>
+	</HeroBand>
 </section>

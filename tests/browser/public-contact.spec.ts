@@ -12,8 +12,8 @@
 //
 // The page opens on the list's deep field with the list heading, and the details lie in a white
 // card over the field's lower edge, a row per detail with its icon; the channels follow as pills
-// under the Homepage's section heading, then the two routes as cards (Feature 012 #369; spec #365
-// decisions 4, 8, 9 and 13, "`/contact`", "Motion"; Product Owner, 2026-11-20: #369 comment
+// under the section heading of Feature 008, then the two routes as cards (Feature 012 #369; spec
+// #365 decisions 4, 8, 9 and 13, "`/contact`", "Motion"; Product Owner, 2026-11-20: #369 comment
 // 7034812318).
 //
 // The suite drives the single development runtime over public HTTP through the public-page
@@ -565,7 +565,7 @@ test("/contact links the official channels that are set, each in a new tab, and 
 	});
 });
 
-test("ช่องทางทางการ follows 48 px under the card with the Homepage's section heading (the gradient tile with the 24 px share-2 and the label ติดต่อ), then 24 px under it, 28 px from 640 px, the channels as pills: white with a 1.5 px border-default edge, the network's name alone at body size, semibold, in brand-primary, and the 16 px arrow-up-right, 44 px high and 10 px apart, wrapping inside the column; brand-primary with white words under the pointer", async ({
+test("ช่องทางทางการ follows 48 px under the card with the section heading of Feature 008 (the gradient tile with the 24 px share-2 and the label ติดต่อ), then 24 px under it, 28 px from 640 px, the channels as pills: white with a 1.5 px border-default edge, the network's name alone at body size, semibold, in brand-primary, and the 16 px arrow-up-right, 44 px high and 10 px apart, wrapping inside the column; brand-primary with white words under the pointer", async ({
 	page,
 }) => {
 	const { values, social } = syntheticContact();

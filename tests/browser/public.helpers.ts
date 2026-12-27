@@ -214,14 +214,19 @@ export async function expectNoTextCutOff(page: Page, label: string, part = "body
 			const box = element.getBoundingClientRect();
 			if (box.width <= 1 || box.height <= 1 || style.visibility === "hidden") continue;
 			if (style.textOverflow === "ellipsis") continue;
-			let inScroller = false;
+			let meantSo = false;
 			for (let up: Element | null = element; up; up = up.parentElement) {
+				// Text out of sight, in a box of 1 px that clips it, as a heading only a screen reader has.
+				if (up.getBoundingClientRect().width <= 1 && getComputedStyle(up).overflowX !== "visible") {
+					meantSo = true;
+					break;
+				}
 				if (up !== document.body && up !== document.documentElement && scrolls(up)) {
-					inScroller = true;
+					meantSo = true;
 					break;
 				}
 			}
-			if (inScroller) continue;
+			if (meantSo) continue;
 			const ownCut = style.display !== "inline" && element.scrollWidth > element.clientWidth + 1;
 			const past = box.right > window.innerWidth + 1 || box.left < -1;
 			if (ownCut || past) found.push(`<${element.localName}> ${ownText.slice(0, 40)}`);
@@ -501,6 +506,25 @@ export async function searchPillRings(page: Page) {
 	await page.keyboard.press("Tab");
 	const button = { button: await ring(pill.button), pill: await ring(pill.form) };
 	return { field, button };
+}
+
+/**
+ * Whether `part` keeps an edge under forced colours, where its ground and its shadow are gone: a
+ * solid border of 1 px or more in a colour that shows on the page (#383), "missing" for a part the
+ * page does not show once.
+ */
+export async function keepsEdge(part: Locator): Promise<boolean | "missing"> {
+	if ((await part.count()) !== 1) return "missing";
+	return part.evaluate((element) => {
+		const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(element);
+		const ground = getComputedStyle(document.body).backgroundColor;
+		return (
+			Number.parseFloat(borderTopWidth) >= 1 &&
+			borderTopStyle === "solid" &&
+			!/^rgba.*, 0\)$/.test(borderTopColor) &&
+			borderTopColor !== ground
+		);
+	});
 }
 
 /** `part`'s box, or undefined where the page does not show it once. */
@@ -1628,8 +1652,7 @@ export function shownLines(title: Locator): Promise<{ lines: number; clamped: bo
 }
 
 /**
- * The deep field a page shows: the one the Homepage's hero and Frequently Used Services stand on,
- * or the one under a list's heading. A decoration with no role of its own.
+ * The deep field a page shows under its heading or header. A decoration with no role of its own.
  */
 export function deepField(page: Page) {
 	return page.getByTestId("deep-field");
@@ -3575,27 +3598,29 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 	});
 }
 
-/**
- * The Homepage hero's headline, the office summary sentence, which names the hero (spec #239 "Hero
- * and Featured"). It is also the page's description and the Contact Summary's lead.
- */
-export const HOMEPAGE_HEADLINE =
+/** The Homepage's description, the office summary sentence (src/lib/office-summary.ts). */
+export const OFFICE_SUMMARY =
 	"ศูนย์กลางข้อมูล บริการ และการประสานงานด้านสุขภาพของประชาชนในอำเภอสอง จังหวัดแพร่";
 
 /**
- * The Homepage sections' headings, the design's interface text. The Services, Leadership, Health
- * Information and Activities sections are named as the prototype of spec #239 names them, so the
- * link to each one's list reads "ดู…ทั้งหมด" with that name; the others keep the text of
- * docs/design/homepage-concept-v1.md until their own tickets.
+ * The Homepage hero's headline, which names the hero, and the subline under it (Feature 021 #694;
+ * spec #692 "The hero (every page)"): the prototype's samples, until the Product Owner's own words.
+ */
+export const HOMEPAGE_HEADLINE = "ดูแลสุขภาพ เคียงข้างชุมชน เพื่อคนอำเภอสอง";
+export const HOMEPAGE_SUBLINE =
+	"ศูนย์กลางข้อมูล บริการ และการประสานงานด้านสุขภาพของประชาชนในอำเภอสอง";
+
+/**
+ * The Homepage sections' headings, the design's interface text (Feature 021 #694; spec #692 "The
+ * Homepage"). Leadership and Quick Access keep Feature 008's.
  */
 export const HOMEPAGE_HEADINGS = {
-	services: "บริการประชาชน",
 	leadership: "ผู้บริหาร",
+	services: "บริการประชาชน",
 	news: "ข่าวประชาสัมพันธ์",
 	announcements: "ประกาศ",
 	health: "ความรู้สุขภาพ",
-	discovery: "หน่วยบริการสุขภาพในอำเภอสอง",
-	activities: "กิจกรรม",
+	activities: "ภาพกิจกรรม",
 	quickAccess: "ข้อมูลและเอกสารสำคัญ",
 	contact: "ติดต่อสำนักงาน",
 } as const;

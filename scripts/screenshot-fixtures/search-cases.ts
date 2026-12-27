@@ -1,6 +1,5 @@
 // Screenshot content for Feature 015's pages (spec #432; #433's before screenshots): /search in
-// each of its states, the 404 page, and the Homepage, whose hero's search pill /search and the 404
-// page share, each at the five widths. CASE names one:
+// each of its states, the 404 page, and the Homepage, each at the five widths. CASE names one:
 //
 // - demo: the demo dataset's content alone, nothing made. /search's start page (search-start), a
 //   query too short (search-too-short, "ก"), one that finds nothing (search-nothing), "สุขภาพ" on

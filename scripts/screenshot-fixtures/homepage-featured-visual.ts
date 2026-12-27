@@ -1,7 +1,6 @@
-// Screenshot content for the Featured card without a picture (#65; Feature 008 #241, spec #239
-// "Hero and Featured"): a current Announcement as the Featured item, which shows the plain visual
-// in the card's frame and "เรื่องเด่น" with its announcement date. Captures / as
-// home-featured-visual.
+// Screenshot content for the Featured card without a picture (#65; Feature 021 #694): a current
+// Announcement as the Featured item, whose words take the card's whole width, "เรื่องเด่น" with its
+// announcement date among them. Captures / as home-featured-visual.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 

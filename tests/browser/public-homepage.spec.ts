@@ -1,31 +1,34 @@
 // Diagnostic phases for the all-sections case distinguish fixture, rendering and accessibility
 // time (#192 retro; Product Owner comment 6719407526). The normal timeout and cleanup remain.
 //
-// The Homepage's automatic sections (#64; spec #51 "Homepage (`04`, Figma order)", `04` §3, §7–§11
-// and §17; docs/design/homepage-concept-v1.md).
+// The Homepage's hero, its order and its automatic sections (#64; spec #51 "Homepage (`04`, Figma
+// order)", `04` §3, §7, §8, §10, §11 and §17; Feature 021 #694, spec #692 "The hero (every page)"
+// and "The Homepage").
 //
-// A citizen opening / sees, in the Figma order: the hero, with the office summary as its headline
-// and the site search, the site title being the page's H1 out of sight (Feature 008 #241; spec
-// #239 "Hero and Featured"; its own tests are in public-homepage-curation.spec.ts); the Leadership
-// strip, the first three Leadership in Leadership order, after the Frequently Used Services
-// (Feature 008 #243; spec #239 "Leadership strip"); the five newest published News, the first as a
-// large card (Feature 008 #244; spec #239 "Latest News"); four current Announcements as dated rows
-// in a band of their own, three below 640 px (Feature 008 #245; spec #239 "Current
-// Announcements"); a chip for each Health Topic the Health Content list's filter offers and the
-// latest 4 Health Content items as cards with their first Health Topic as a badge, and the Health
-// Service Discovery band with the directory's counts and a form that submits an Area and a name to
-// /health-services (Feature 008 #246; spec #239 "Health Information", "Health Service Discovery");
-// the hero's search and that form showing a spinner after submit (spec #239 "Motion and
-// loading"); the latest Activities by Activity date,
-// 3 on a desktop and 4 on a phone, each with its picture or a visual fallback and "กิจกรรม • date";
-// and the Contact Summary from Office Contact. On a phone the sections keep that order, and
-// Activities and Quick Access show their cards two to a row (Feature 006 #146; spec
-// #144 "Homepage (`04`)"); the Frequently Used Services go one to a row there (Feature 008 #242;
-// public-homepage-curation). An optional section with nothing to show disappears. The hero and the
-// Contact Summary always render, and the page answers with no content at all. Closed Announcements,
-// drafts, unpublished and trashed entries never show. The curated sections between them have their
-// own suite (public-homepage-curation.spec.ts); the tests here that look at the whole page set the
-// Homepage menus they need and put back what the menus held.
+// A citizen opening / sees, in this order: the hero, a light band with the headline, the subline
+// and the site search, the site title being the page's H1 out of sight, and the Featured item as a
+// card with two drawings at its corners, at the words' right from 1,024 px and under them below;
+// with nothing Featured, one centred column with four drawings around it from 1,024 px (what the
+// card holds is in public-homepage-curation.spec.ts); the Leadership strip, the first three
+// Leadership in Leadership order (Feature 008 #243; spec #239 "Leadership strip"); the Frequently
+// Used Services; the five newest published News, the first as a large card (Feature 008 #244; spec
+// #239 "Latest News"); four current Announcements as dated rows, three below 640 px (Feature 008
+// #245; spec #239 "Current Announcements"); a chip for each Health Topic the Health Content list's
+// filter offers and the latest 4 Health Content items as cards with their first Health Topic as a
+// badge (Feature 008 #246; spec #239 "Health Information"); the latest five Activities by Activity
+// date (Feature 008 #247); Quick Access; and the Contact Summary from Office Contact. No Health
+// Service Discovery section shows: the directory stands at /health-services.
+//
+// Each section opens with its H2, with no icon tile and no label between slashes, and a section
+// with a list of its own has a link to it at the heading's right. The sections stand on white and
+// on the page's colour in turn, whichever of them show, and the hero's wave takes the first one's
+// colour. The hero's search shows a spinner after submit (spec #239 "Motion and loading"), and the
+// hero's drawings play one round as the page opens, where motion is allowed. An optional section
+// with nothing to show disappears. The hero and the Contact Summary always render, and the page
+// answers with no content at all. Closed Announcements, drafts, unpublished and trashed entries
+// never show. The curated sections have their own suite (public-homepage-curation.spec.ts); the
+// tests here that look at the whole page set the Homepage menus they need and put back what the
+// menus held.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -38,7 +41,8 @@
 // from 2032 on. A suite's fixtures stay until it ends, so a later test dates its own after the
 // earlier tests'.
 
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, PlaywrightTestOptions, PlaywrightWorkerArgs } from "@playwright/test";
+import { SYNTHETIC_REFERRER } from "../../playwright.config";
 
 import {
 	cmsRequest,
@@ -48,6 +52,7 @@ import {
 	createSyntheticHealthService,
 	createSyntheticService,
 	devAdminActor,
+	gradientPng,
 	listPublishedEntries,
 	nativeDataOf,
 	nativeRefusalOf,
@@ -72,10 +77,13 @@ import {
 	DESKTOP_VIEWPORT,
 	HOMEPAGE_HEADINGS,
 	HOMEPAGE_HEADLINE,
+	HOMEPAGE_SUBLINE,
 	MOBILE_VIEWPORT,
+	OFFICE_SUMMARY,
 	OFF_CENTRE_CROP,
 	OFF_CENTRE_FOCAL_POINT,
 	PHONE_VIEWPORT,
+	PUBLISHED_TITLE_LENGTH,
 	pressInside,
 	VIEWPORTS,
 	announcementDateTile,
@@ -91,19 +99,23 @@ import {
 	expectImageLoaded,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
+	expectNoTextCutOff,
 	expectRisesUnderPointer,
 	expectVisibleFocusOnEveryStop,
 	expectVisuallyHidden,
 	heldBack,
 	homepageSection,
 	itemsPerRow,
-	listedItem,
+	keepsEdge,
 	listedTitles,
 	ownTitles,
 	ringedCircle,
 	readFocusBelowWindow,
 	rowTileStates,
+	searchPill,
+	searchPillRings,
 	selfRunningEnds,
+	shownBox,
 	shownLines,
 	SHOWN_BY_FOCUS_ALONE,
 	shownOpacity,
@@ -116,9 +128,6 @@ import {
 
 /** The Homepage menus with nothing in them, so no curated section shows. */
 const EMPTY_MENUS = { featured: [], services: [], quickAccess: [] };
-
-/** The office summary: the Homepage's description and the hero's headline. */
-const OFFICE_SUMMARY = HOMEPAGE_HEADLINE;
 
 /** The Contact Summary's button to /contact. */
 const CONTACT_PAGE_LINK = "ข้อมูลติดต่อทั้งหมด";
@@ -233,19 +242,6 @@ function leadershipStrip(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.leadership);
 }
 
-/**
- * The space the Leadership strip's section keeps below the strip's white surface, the box that
- * holds its list, as the page is laid out now.
- */
-async function spaceBelowStrip(page: Page): Promise<number> {
-	const section = await boxOf(leadershipStrip(page), "the Leadership section");
-	const surface = await boxOf(
-		leadershipStrip(page).getByRole("list").locator("xpath=.."),
-		"the strip's surface",
-	);
-	return section.y + section.height - (surface.y + surface.height);
-}
-
 /** The Contact Summary. */
 function contactSection(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.contact);
@@ -281,13 +277,208 @@ function healthSection(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.health);
 }
 
-/** The Health Service Discovery band's section. */
-function discoverySection(page: Page) {
-	return homepageSection(page, HOMEPAGE_HEADINGS.discovery);
+/** The drawings the hero shows in its two forms, in their order on the page. */
+const HERO_DRAWINGS = {
+	card: ["megaphone", "heart"],
+	centred: ["heart", "leaf", "shield", "megaphone"],
+} as const;
+
+/** The hero, the region its headline names. */
+function heroOf(page: Page) {
+	return homepageSection(page, HOMEPAGE_HEADLINE);
 }
 
-/** The Health Service Discovery band's lead, under its heading. */
-const DISCOVERY_LEAD = "เลือกตำบลหรือพิมพ์ชื่อ เพื่อดูข้อมูลติดต่อ เวลาเปิดบริการ และแผนที่";
+/** The hero's headline and subline, by their words, and its search. */
+function heroWords(page: Page) {
+	const hero = heroOf(page);
+	return {
+		headline: hero.getByText(HOMEPAGE_HEADLINE, { exact: true }),
+		subline: hero.getByText(HOMEPAGE_SUBLINE, { exact: true }),
+		search: hero.getByRole("search"),
+	};
+}
+
+/**
+ * The drawings `scope` shows (src/components/drawings), in order, by name, and whether assistive
+ * technology is kept from each.
+ */
+function drawingsShown(scope: Locator): Promise<{ names: string[]; hidden: boolean }> {
+	return scope.evaluate((root) => {
+		const shown = [...root.querySelectorAll('[data-testid^="drawing-"]')].filter((drawing) =>
+			drawing.checkVisibility(),
+		);
+		return {
+			names: shown.map((drawing) => drawing.getAttribute("data-testid")!.slice("drawing-".length)),
+			hidden: shown.every((drawing) => drawing.closest('[aria-hidden="true"]') !== null),
+		};
+	});
+}
+
+/** The hero's words, and its search pill, that a drawing's box reaches as the page is laid out. */
+function wordsUnderDrawings(page: Page): Promise<string[]> {
+	return heroOf(page).evaluate((hero) => {
+		const drawings = [...hero.querySelectorAll('[data-testid^="drawing-"]')]
+			.filter((drawing) => drawing.checkVisibility())
+			.map((drawing) => drawing.getBoundingClientRect());
+		const reached = (box: DOMRect) =>
+			drawings.some(
+				(drawing) =>
+					box.left < drawing.right &&
+					box.right > drawing.left &&
+					box.top < drawing.bottom &&
+					box.bottom > drawing.top,
+			);
+		const found: string[] = [];
+		const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			const text = walker.currentNode;
+			const words = text.textContent?.trim();
+			if (!words || text.parentElement?.closest(".sr-only")) continue;
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			if ([...range.getClientRects()].some(reached)) found.push(words);
+		}
+		const search = hero.querySelector("form");
+		if (search && reached(search.getBoundingClientRect())) found.push("the search");
+		return found;
+	});
+}
+
+/**
+ * How the hero lies as the page is laid out now: its words one under another, the headline's
+ * lines, where the Featured item's `card` stands, and its drawings. The card is "beside" the words
+ * when it starts right of all three, "under" when it starts below the search, else "none".
+ */
+async function heroForm(page: Page, card?: Locator) {
+	const { headline, subline, search } = heroWords(page);
+	const [first, second, third, shown] = [
+		await shownBox(headline),
+		await shownBox(subline),
+		await shownBox(search),
+		card && (await shownBox(card)),
+	];
+	const words = [first, second, third].filter((box) => box !== undefined);
+	const bottom = (box: { y: number; height: number }) => box.y + box.height - 0.5;
+	const drawings = await drawingsShown(heroOf(page));
+	return {
+		stacked:
+			!!first && !!second && !!third && second.y >= bottom(first) && third.y >= bottom(second),
+		lines: first ? (await shownLines(headline)).lines : 0,
+		card: !shown
+			? "none"
+			: words.length === 3 && words.every((box) => shown.x >= box.x + box.width)
+				? "beside"
+				: third && shown.y >= bottom(third)
+					? "under"
+					: "over",
+		drawings: drawings.names,
+		covered: await wordsUnderDrawings(page),
+	};
+}
+
+/**
+ * How each drawing of the hero moves, read from the stylesheet as it applies now: how many rounds,
+ * whether its last part ends within five seconds of the page's opening, and the properties its
+ * keyframes change. A drawing that stands still is left out.
+ */
+function drawingRounds(page: Page) {
+	return heroOf(page).evaluate((hero) => {
+		const properties = new Map<string, string[]>();
+		const collect = (rules: CSSRuleList) => {
+			for (const rule of rules) {
+				if (rule instanceof CSSKeyframesRule) {
+					properties.set(
+						rule.name,
+						[...rule.cssRules].flatMap((frame) => [...(frame as CSSKeyframeRule).style]),
+					);
+				} else if ("cssRules" in rule) collect(rule.cssRules as CSSRuleList);
+			}
+		};
+		for (const sheet of document.styleSheets) collect(sheet.cssRules);
+		const rounds: Record<
+			string,
+			{ rounds: string[]; waits: string[]; ended: boolean; moves: string[] }
+		> = {};
+		for (const drawing of hero.querySelectorAll('[data-testid^="drawing-"]')) {
+			if (!drawing.checkVisibility()) continue;
+			const moving = [...drawing.querySelectorAll("*")]
+				.map((part) => getComputedStyle(part))
+				.filter((style) => style.animationName !== "none");
+			if (moving.length === 0) continue;
+			rounds[drawing.getAttribute("data-testid")!.slice("drawing-".length)] = {
+				rounds: [...new Set(moving.map((style) => style.animationIterationCount))],
+				// Before its round starts a part stands as the round's first frame, so it does not jump
+				// there.
+				waits: [...new Set(moving.map((style) => style.animationFillMode))],
+				ended: moving.every(
+					(style) => parseFloat(style.animationDelay) + parseFloat(style.animationDuration) <= 5,
+				),
+				moves: [
+					...new Set(moving.flatMap((style) => properties.get(style.animationName) ?? ["unknown"])),
+				].sort(),
+			};
+		}
+		return rounds;
+	});
+}
+
+/** How each drawing moves where motion is allowed: one round of transforms alone. */
+const DRAWING_MOVES: Record<string, string[]> = {
+	heart: ["scale", "translate"],
+	leaf: ["rotate", "translate"],
+	shield: ["scale"],
+	megaphone: ["scale"],
+};
+
+/** The one round of each drawing named. */
+const roundsOf = (names: readonly string[]) =>
+	Object.fromEntries(
+		names.map((name) => [
+			name,
+			{ rounds: ["1"], waits: ["backwards"], ended: true, moves: DRAWING_MOVES[name] },
+		]),
+	);
+
+/**
+ * The colour the hero's wave ends in, whether the wave reaches the hero's lower edge and both
+ * sides of the window, and the colour of the section under the hero.
+ */
+function waveAndNext(page: Page) {
+	return heroOf(page).evaluate((hero) => {
+		const wave = hero.querySelector('[data-testid="hero-wave"]');
+		const last = wave?.querySelector("path:last-of-type");
+		const box = wave?.getBoundingClientRect();
+		return {
+			wave: last ? getComputedStyle(last).fill : "no wave",
+			whole:
+				!!box &&
+				box.bottom >= hero.getBoundingClientRect().bottom &&
+				box.left <= 0 &&
+				box.right >= document.documentElement.clientWidth,
+			next: getComputedStyle(hero.nextElementSibling!).backgroundColor,
+		};
+	});
+}
+
+/**
+ * Each section under the hero, in order: its heading, the colour it stands on, and its own space
+ * above and below.
+ */
+function sectionGrounds(page: Page) {
+	return page
+		.getByRole("main")
+		.locator(":scope > section:not(:first-of-type)")
+		.evaluateAll((sections) =>
+			sections.map((section) => {
+				const style = getComputedStyle(section);
+				return {
+					heading: section.querySelector("h2")?.textContent?.trim(),
+					ground: style.backgroundColor,
+					space: [style.paddingTop, style.paddingBottom],
+				};
+			}),
+		);
+}
 
 /**
  * Whether `part` shows all of its text inside `within`: nothing of it is cut off, and its box lies
@@ -308,9 +499,6 @@ async function clipsNothing(part: Locator, within: Locator): Promise<boolean> {
 		inner.y + inner.height <= outer.y + outer.height
 	);
 }
-
-/** The Announcements section's lead, beside its heading. */
-const ANNOUNCEMENTS_LEAD = "ข้อมูลที่อาจมีวันสิ้นสุดหรือการดำเนินการ";
 
 /** The seed's Announcement categories with a colour of their own (seed/seed.json), by slug. */
 const ANNOUNCEMENT_CATEGORIES = {
@@ -377,10 +565,8 @@ test("with no published content at all, the Homepage still answers with the hero
 			await expect(page.getByRole("heading", { level: 1 })).toHaveText(siteTitle);
 			await expect(page.getByRole("main").getByRole("article")).toHaveCount(0);
 			await expect(page.getByRole("main").getByRole("search")).toBeVisible();
-			await expect(sectionHeadings(page)).toHaveText([HOMEPAGE_HEADINGS.contact]);
-			await expect(
-				homepageSection(page, HOMEPAGE_HEADLINE).getByText(HOMEPAGE_HEADLINE, { exact: true }),
-			).toBeVisible();
+			await expect(heroWords(page).headline).toBeVisible();
+			await expect(heroWords(page).subline).toBeVisible();
 
 			const contact = contactSection(page);
 			await expect(contact.getByText(OFFICE_SUMMARY)).toHaveCount(0);
@@ -396,7 +582,7 @@ test("with no published content at all, the Homepage still answers with the hero
 	});
 });
 
-test("closed Announcements alone leave the Announcements section out, and a current one brings it back without Latest News as a surface-soft band with its own space, below the Leadership strip's", async ({
+test("closed Announcements alone leave the Announcements section out, and a current one brings it back without Latest News", async ({
 	page,
 }) => {
 	await borrowAllContent();
@@ -419,26 +605,6 @@ test("closed Announcements alone leave the Announcements section out, and a curr
 	await expect(announcementLinks(page)).toHaveCount(1);
 	await expect(announcementLinks(page)).toHaveAttribute("href", `/announcements/${current.slug}`);
 	await expect(announcementLinks(page)).toHaveAccessibleName(current.title);
-	// The section is a band in its own colour, so it has its space above and below inside it, and
-	// the Leadership strip before it keeps its own space below.
-	const announcements = announcementsSection(page);
-	await expect(announcements).toHaveCSS("background-color", await tokenColor(page, "surface-soft"));
-	for (const [width, space] of [
-		[1440, 80],
-		[768, 64],
-		[375, 32],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		await expect(announcements, `the space above at ${width} px`).toHaveCSS(
-			"padding-top",
-			`${space}px`,
-		);
-		await expect(announcements, `the space below at ${width} px`).toHaveCSS(
-			"padding-bottom",
-			`${space}px`,
-		);
-		expect(await spaceBelowStrip(page), `the strip's space below at ${width} px`).toBe(space);
-	}
 });
 
 test("with fewer than five News the large card and the others fill every row: one alone, two side by side, three with the large card across the row, four two by two, and one below another under 640 px, with no Announcements section", async ({
@@ -483,19 +649,6 @@ test("with fewer than five News the large card and the others fill every row: on
 	await expect(cards.first().getByTestId("news-visual")).toBeVisible();
 	await expect(cards.first().getByRole("heading", { level: 3 })).toBeVisible();
 	await expect(announcementsSection(page)).toHaveCount(0);
-	// With no Announcements section, Latest News keeps its space before Health Information.
-	for (const [width, space] of [
-		[1440, "80px"],
-		[768, "64px"],
-		[375, "32px"],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		await expect(
-			homepageSection(page, HOMEPAGE_HEADINGS.news),
-			`the News section's space below at ${width} px`,
-		).toHaveCSS("padding-bottom", space);
-	}
-	await page.setViewportSize(DESKTOP_VIEWPORT);
 	// The visual's tile lies in front of the gradient and is decoration: a press on it opens the
 	// News.
 	await cards.first().scrollIntoViewIfNeeded();
@@ -526,6 +679,246 @@ test("the page's H1 is the site title from the site settings, and the hero shows
 			await expect(homepageSection(page, HOMEPAGE_HEADLINE)).not.toContainText(tagline);
 		});
 	});
+});
+
+/** The widths the ticket's screenshots take, and the edges the hero changes its form at. */
+const HERO_WIDTHS = [1440, 1280, 1279, 1024, 1023, 768, 640, 639, 375, 320];
+
+/** A landscape banner of the size staff upload. */
+const LANDSCAPE = gradientPng("#0b6b57", "#f2d17a");
+
+test("with a Featured item the hero is a light band with the headline on three lines, the subline and the search one under another, the card at their right from 1,024 px and under them below, wider from 1,280 px, with two drawings at its corners that reach no word, and it ends in a wave of the next section's colour", async ({
+	page,
+}) => {
+	const featured = await create("news", "hero-card", {
+		data: {
+			featured_image: {
+				id: await uploadSyntheticPicture(
+					admin,
+					`${SYNTHETIC_FIXTURE_MARK} ภาพเรื่องเด่น`,
+					LANDSCAPE,
+				),
+			},
+		},
+	});
+	await publish("news", featured);
+	await withHomepageMenus(admin, { featured: [pickedMenuItem("news", featured)] }, async () => {
+		await page.goto("/");
+		const hero = heroOf(page);
+		const card = homepageSection(page, featured.title).getByRole("link");
+		await expect(card).toBeVisible();
+		await expect(page.getByRole("main").getByRole("navigation"), "no breadcrumb").toHaveCount(0);
+		const forms: Record<number, unknown> = {};
+		for (const width of HERO_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			await expectNoHorizontalScroll(page, `/ with a Featured item at ${width} px`);
+			forms[width] = { ...(await heroForm(page, card)), wave: await waveAndNext(page) };
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await expectAccessibleAtEachWidth(page, "/ with a Featured item");
+		const white = await tokenColor(page, "surface-base");
+		const picture = async (width: number) => {
+			await page.setViewportSize({ width, height: 900 });
+			return Math.round((await boxOf(card.locator("img"), `the picture at ${width} px`)).width);
+		};
+		const [below, from] = [await picture(1279), await picture(1280)];
+		expect(from, "the card's picture is wider from 1,280 px").toBeGreaterThan(below + 40);
+		// The band's own colour, with the three lights drawn over it: a gradient the browser rejects
+		// draws none (#241 retro).
+		const lights = await hero.evaluate((section) => {
+			const band = [section, ...section.querySelectorAll("*")].find(
+				(part) => getComputedStyle(part).backgroundImage !== "none",
+			);
+			const style = band && getComputedStyle(band);
+			return { ground: style?.backgroundColor, image: style?.backgroundImage ?? "none" };
+		});
+		expect(lights.ground, "the band's ground").toBe(await tokenColor(page, "surface-soft"));
+		for (const light of ["sky", "peach", "plain-visual-to"]) {
+			expect(lights.image, `the ${light} light`).toContain(await tokenColor(page, light));
+		}
+		expect((await drawingsShown(hero)).hidden, "each drawing is hidden").toBe(true);
+		expect(forms, "the hero at each width").toEqual(
+			Object.fromEntries(
+				HERO_WIDTHS.map((width) => [
+					width,
+					{
+						stacked: true,
+						lines: 3,
+						card: width >= 1024 ? "beside" : "under",
+						drawings: [...HERO_DRAWINGS.card],
+						covered: [],
+						wave: { wave: white, whole: true, next: white },
+					},
+				]),
+			),
+		);
+	});
+});
+
+test("with nothing Featured the hero is one centred column, with four drawings around it from 1,024 px and none below, which reach no word and play one round only where motion is allowed", async ({
+	page,
+}) => {
+	await withHomepageMenus(admin, { featured: [] }, async () => {
+		await page.goto("/");
+		const hero = heroOf(page);
+		await expect(hero).toBeVisible();
+		const forms: Record<number, unknown> = {};
+		for (const width of HERO_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			await expectNoHorizontalScroll(page, `/ with nothing Featured at ${width} px`);
+			const middles = [];
+			for (const part of Object.values(heroWords(page))) {
+				const box = await shownBox(part);
+				middles.push(box && Math.abs(box.x + box.width / 2 - width / 2) <= 1);
+			}
+			forms[width] = {
+				...(await heroForm(page)),
+				centred: middles,
+				aligned: await hero
+					.getByText(HOMEPAGE_SUBLINE, { exact: true })
+					.evaluateAll((parts) => parts.map((part) => getComputedStyle(part).textAlign)),
+			};
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await expectAccessibleAtEachWidth(page, "/ with nothing Featured");
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		const rounds = { reduced: await drawingRounds(page), allowed: {} };
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		rounds.allowed = await drawingRounds(page);
+		expect({ forms, rounds, hidden: (await drawingsShown(hero)).hidden }).toEqual({
+			forms: Object.fromEntries(
+				HERO_WIDTHS.map((width) => [
+					width,
+					{
+						stacked: true,
+						lines: 3,
+						card: "none",
+						drawings: width >= 1024 ? [...HERO_DRAWINGS.centred] : [],
+						covered: [],
+						centred: [true, true, true],
+						aligned: ["center"],
+					},
+				]),
+			),
+			rounds: { reduced: {}, allowed: roundsOf(HERO_DRAWINGS.centred) },
+			hidden: true,
+		});
+	});
+});
+
+test("the hero's search has its name, its placeholder, a border-input edge and a 44 px field and button at each width, opens the site search with its query, and under focus shows a brand-primary ring around the whole pill for its field and the button's own for the button", async ({
+	page,
+}) => {
+	await page.goto("/");
+	const { form, field, button } = searchPill(page);
+	await expect(field).toHaveAccessibleName("ค้นหาในเว็บไซต์");
+	for (const width of [1440, 640, 639, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		const [target, box] = [
+			await boxOf(button, `the button at ${width} px`),
+			await boxOf(field, `the field at ${width} px`),
+		];
+		expect(
+			Math.min(target.width, target.height, box.height),
+			`the smallest side of the search's targets at ${width} px`,
+		).toBeGreaterThanOrEqual(44);
+	}
+	// The pill is one field to the eye, so a press on its icon starts typing too.
+	await form.locator("svg").first().click();
+	await expect.soft(field, "the field after a press on the icon").toBeFocused();
+	await field.fill("วัคซีน");
+	await button.click();
+	await expect(page).toHaveURL(`/search?q=${encodeURIComponent("วัคซีน")}`);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("ค้นหาข้อมูล");
+
+	await page.goto("/");
+	const brand = await tokenColor(page, "brand-primary");
+	const ring = { colour: brand, width: "3px", offset: "2px" };
+	expect({
+		edge: await form.evaluate((pill) => {
+			const { borderTopWidth, borderTopColor } = getComputedStyle(pill);
+			return `${borderTopWidth} ${borderTopColor}`;
+		}),
+		rings: await searchPillRings(page),
+		placeholder: await field.getAttribute("placeholder"),
+		word: await button
+			.getByText("ค้นหา", { exact: true })
+			.evaluateAll((words) => words.map((word) => word.getBoundingClientRect().width > 20)),
+		inHero: await heroOf(page).getByRole("search").count(),
+		forms: await form.count(),
+	}).toEqual({
+		edge: `1px ${await tokenColor(page, "border-input")}`,
+		rings: { field: { field: "none", pill: ring }, button: { button: ring, pill: "none" } },
+		placeholder: "ค้นหาในเว็บไซต์",
+		word: [true],
+		inHero: 1,
+		forms: 1,
+	});
+});
+
+test("the skip link shows over the hero when it takes focus", async ({ page }) => {
+	await page.goto("/");
+	await page.keyboard.press("Tab");
+	const skipLink = page.getByRole("link", { name: "ข้ามไปยังเนื้อหาหลัก" });
+	await expect(skipLink).toBeFocused();
+	await expect(skipLink).toBeInViewport();
+	await expect(skipLink).toHaveCSS("background-color", await tokenColor(page, "accent-warm"));
+	const shown = await boxOf(skipLink, "the skip link");
+	const hero = await boxOf(heroOf(page), "the hero");
+	expect(shown.y, "the skip link lies on the hero").toBeGreaterThanOrEqual(hero.y);
+	expect(shown.y + shown.height, "the skip link ends inside the hero").toBeLessThanOrEqual(
+		hero.y + hero.height,
+	);
+});
+
+test("whichever sections show, they stand on white and on the page's colour in turn from white under the hero, whose wave is white, each with the same space above and below: 36 px, 64 from 768 px and 80 from 1,100 px, the Leadership strip's 20 and 32 px", async ({
+	page,
+}) => {
+	// Returning the runtime's content to draft outlasted a test's 30 seconds in two full runs of
+	// #249.
+	test.setTimeout(90_000);
+	await borrowAllContent();
+	const { leadership, news, activities, contact } = HOMEPAGE_HEADINGS;
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	await withHomepageMenus(admin, EMPTY_MENUS, async () => {
+		await page.goto("/");
+		const white = await tokenColor(page, "surface-base");
+		const tint = await tokenColor(page, "bg-page");
+		/** Read the page's sections at both sides of each width the space changes at. */
+		const read = async (state: string, headings: string[]) => {
+			await page.goto("/");
+			for (const [width, space, strip] of [
+				[1100, 80, 32],
+				[1099, 64, 32],
+				[768, 64, 32],
+				[767, 36, 20],
+				[320, 36, 20],
+			] as const) {
+				await page.setViewportSize({ width, height: 900 });
+				const key = `${state} at ${width} px`;
+				seen[key] = { sections: await sectionGrounds(page), wave: await waveAndNext(page) };
+				expected[key] = {
+					sections: headings.map((heading, index) => {
+						const own = `${heading === leadership ? strip : space}px`;
+						return { heading, ground: index % 2 === 0 ? white : tint, space: [own, own] };
+					}),
+					wave: { wave: white, whole: true, next: white },
+				};
+			}
+		};
+		await read("nothing published", [contact]);
+		await publish("activities", await create("activities", "grounds"));
+		await read("Activities", [activities, contact]);
+		await publish("news", await create("news", "grounds"));
+		await read("News and Activities", [news, activities, contact]);
+		await publish(
+			"personnel",
+			await createSyntheticPerson(admin, "วันดี", { leadership_order: 1 }),
+		);
+		await read("Leadership, News and Activities", [leadership, news, activities, contact]);
+	});
+	expect(seen).toEqual(expected);
 });
 
 test("the Leadership strip shows the first three Leadership in Leadership order with ties by name, each by shown name and current assignment, a picture cropped around its top or around its focal point, the first ringed in accent-warm, and links to the Leadership page alone", async ({
@@ -563,8 +956,6 @@ test("the Leadership strip shows the first three Leadership in Leadership order 
 	});
 	// Published in an order the Leadership order must overturn.
 	await publish("personnel", fourth, khwan, staff, hidden, chief, ked);
-	// A published News, so the News section follows the strip whatever the runtime holds.
-	await publish("news", await create("news", "after-leadership"));
 
 	await page.goto("/");
 	const strip = leadershipStrip(page);
@@ -599,11 +990,10 @@ test("the Leadership strip shows the first three Leadership in Leadership order 
 	await expect(links).toHaveAttribute("href", "/about/leadership");
 	await expect(links.getByText("ทั้งหมด", { exact: true })).toBeVisible();
 
-	// One row with the heading at the left from 1,024 px, under its label; the heading above, the
-	// first person across the row and the others sharing the next from 640 px, with the larger
-	// picture; everyone stacked below.
+	// One row with the heading at the left from 1,024 px; the heading above, the first person across
+	// the row and the others sharing the next from 640 px, with the larger picture; everyone stacked
+	// below.
 	const heading = strip.getByRole("heading", { level: 2 });
-	const label = strip.getByText("บุคลากร", { exact: true });
 	// The ringed circle the Leadership page shares (Feature 012 #367; spec #365 "Scope of the
 	// change") keeps the strip's measures: 60 px and 76 px from 640 px, a 4 px gap, the first
 	// person's 3 px accent-warm ring and the others' 2 px border-default ring.
@@ -636,7 +1026,6 @@ test("the Leadership strip shows the first three Leadership in Leadership order 
 				ring: { width: ring, colour },
 			};
 		}
-		await expect(label, `the heading's label at ${width} px`).toBeVisible({ visible: beside });
 		if (beside) {
 			expect(title.x + title.width, `the heading at the left at ${width} px`).toBeLessThanOrEqual(
 				person.x,
@@ -650,10 +1039,6 @@ test("the Leadership strip shows the first three Leadership in Leadership order 
 				person.y,
 			);
 		}
-		expect(
-			await spaceBelowStrip(page),
-			`the News section's space follows the strip at ${width} px`,
-		).toBe(0);
 	}
 	expect(rings, "the strip's ringed circles").toEqual(ringsAsBefore);
 	await expectAccessibleAtEachWidth(page, "/ with three Leadership");
@@ -662,10 +1047,10 @@ test("the Leadership strip shows the first three Leadership in Leadership order 
 	await expectCrop(people.nth(2).locator("img"), OFF_CENTRE_CROP, "a portrait with a focal point");
 });
 
-test("two Leadership divide the strip's row between them and one takes it whole, the strip keeps its own space below while the News section is left out, and with no Leadership the strip is left out", async ({
+test("two Leadership divide the strip's row between them and one takes it whole, and with no Leadership the strip is left out", async ({
 	page,
 }) => {
-	await borrowAllContent();
+	await borrowPersonnel();
 	const chief = await createSyntheticPerson(admin, "สมหญิง", { leadership_order: 1 });
 	const deputy = await createSyntheticPerson(admin, "สมชาย", { leadership_order: 5 });
 	await publish("personnel", deputy, chief, await createSyntheticPerson(admin, "อรุณ"));
@@ -690,15 +1075,6 @@ test("two Leadership divide the strip's row between them and one takes it whole,
 			Math.abs(first.width - second.width),
 			`the two take equal widths at ${width} px`,
 		).toBeLessThanOrEqual(1);
-	}
-	// No News and no current Announcement is published, so the strip takes the News section's space.
-	for (const [width, space] of [
-		[1440, 80],
-		[768, 64],
-		[375, 32],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		expect(await spaceBelowStrip(page), `the strip's space below at ${width} px`).toBe(space);
 	}
 
 	const leave = async (person: DraftFixture) => {
@@ -862,10 +1238,7 @@ test("Latest News shows the five newest published News, newest first, each with 
 			await expect(card.getByTestId("news-visual"), item.title).toBeVisible();
 		}
 	}
-	await expect(news.getByRole("link", { name: "ดูข่าวประชาสัมพันธ์ทั้งหมด" })).toHaveAttribute(
-		"href",
-		"/news",
-	);
+	await expect(news.getByRole("link", { name: "ข่าวทั้งหมด" })).toHaveAttribute("href", "/news");
 	for (const hidden of [sixth, draft, unpublished, trashed]) {
 		await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
 	}
@@ -1014,14 +1387,11 @@ test("four current Announcements show as rows from 640 px and three below, newes
 	const announcements = announcementsSection(page);
 	// The heading's link to the list comes first, then each Announcement's own.
 	const sectionLinks = announcements.getByRole("link");
-	await expect(sectionLinks.first()).toHaveAccessibleName("ดูประกาศทั้งหมด");
+	await expect(sectionLinks.first()).toHaveAccessibleName("ประกาศทั้งหมด");
 	await expect(sectionLinks.first()).toHaveAttribute("href", "/announcements");
-	// After Latest News the band keeps its own space above, inside its colour.
-	await expect(announcements).toHaveCSS("padding-top", "80px");
 	for (const hidden of [fifth, closed, draft]) {
 		await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
 	}
-	await expect(announcements.getByText(ANNOUNCEMENTS_LEAD, { exact: true })).toBeVisible();
 	const rows = announcementRows(page);
 	await expect(rows.getByRole("heading", { level: 3 })).toHaveText(shown.map(({ title }) => title));
 	await expect(sectionLinks).toHaveCount(1 + shown.length);
@@ -1112,7 +1482,7 @@ test("an Announcement's row shows its category as a badge: procurement in blue o
 	page,
 }) => {
 	const long =
-		"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของแถวประกาศในทุกความกว้างของหน้าจอ เพื่อดูว่าชื่อเรื่องถูกตัดให้เหลือสองบรรทัดและยังอ่านได้ครบถ้วนในหน้าประกาศเอง";
+		"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของแถวประกาศในทุกความกว้างของหน้าจอ เพื่อดูว่าชื่อเรื่องถูกตัดให้เหลือสองบรรทัดและยังอ่านได้ครบถ้วนในหน้าประกาศเอง ไม่ว่าแถวประกาศจะกว้างเต็มหน้าเพียงใด และไม่มีส่วนใดของชื่อเรื่องล้นออกนอกแถว";
 	// A category added later, and one that follows it in label order.
 	const other = await createTerm("announcement_type", "ก รับฟังความคิดเห็น");
 	const later = await createTerm("announcement_type", "ข แจ้งเตือน");
@@ -1172,7 +1542,7 @@ test("an Announcement's row shows its category as a badge: procurement in blue o
 	}
 });
 
-test("from 1,024 px the Announcements' heading, lead and link to the list stay in view below the header while the rows scroll, and below 1,024 px they scroll with the page", async ({
+test("the Announcements' heading and its link stand above the rows at every width, with no lead beside or under them, and the rows take the section's whole width", async ({
 	page,
 }) => {
 	for (const day of [1, 2, 3, 4]) {
@@ -1186,72 +1556,35 @@ test("from 1,024 px the Announcements' heading, lead and link to the list stay i
 			}),
 		);
 	}
+	await page.goto("/");
 	const announcements = announcementsSection(page);
-	const parts = [
-		announcements.getByRole("heading", { level: 2 }),
-		announcements.getByText(ANNOUNCEMENTS_LEAD, { exact: true }),
-		announcements.getByRole("link", { name: "ดูประกาศทั้งหมด" }),
-	];
-	/** Scroll until the rows' list starts 100 px above the window, with rows still to come. */
-	const scrollIntoRows = async (width: number) => {
-		await page.setViewportSize({ width, height: 600 });
-		await page.goto("/");
-		await expect(announcementRows(page)).toHaveCount(4);
-		const list = await boxOf(announcements.getByRole("list"), "the rows' list");
-		await page.evaluate((top) => window.scrollBy({ top, behavior: "instant" }), list.y + 100);
-		const scrolled = await boxOf(announcements.getByRole("list"), "the rows' list");
-		expect(scrolled.y, `the list starts above the window at ${width} px`).toBeCloseTo(-100, 0);
-		return (await boxOf(page.getByRole("banner"), "the header")).height;
-	};
-	await scrollIntoRows(1023);
-	for (const part of parts) await expect(part, "at 1,023 px").not.toBeInViewport();
-
-	// The link is a solid brand-primary pill: under the lead from 1,024 px, at the heading's right
-	// from 640 px, and a round 44 px button below 640 px (#245 comment 6812117246, item 2).
-	const [heading, lead, link] = parts as [Locator, Locator, Locator];
-	await expect(link).toHaveCSS("background-color", await tokenColor(page, "brand-primary"));
-	await expect(link).toHaveCSS("color", await tokenColor(page, "surface-base"));
-	for (const width of [1023, 640, 639, 375]) {
+	await expect(announcementRows(page)).toHaveCount(4);
+	const seen: Record<number, unknown> = {};
+	const widths = [1440, 1024, 1023, 640, 639, 375, 320];
+	for (const width of widths) {
 		await page.setViewportSize({ width, height: 900 });
-		const [title, text, pill] = [
-			await boxOf(heading, "the heading"),
-			await boxOf(lead, "the lead"),
-			await boxOf(link, "the link"),
-		];
-		const at = `at ${width} px`;
-		expect(pill.x, `the link is at the heading's right ${at}`).toBeGreaterThan(
-			title.x + title.width,
-		);
-		expect(pill.y + pill.height, `the lead is under the link ${at}`).toBeLessThanOrEqual(text.y);
-		if (width < 640) {
-			expect([pill.width, pill.height], `a round button ${at}`).toEqual([44, 44]);
-			await expect(link.getByText("ทั้งหมด", { exact: true }), `no words ${at}`).toBeHidden();
-		} else {
-			await expect(link.getByText("ทั้งหมด", { exact: true }), `its words ${at}`).toBeVisible();
-		}
+		seen[width] = await announcements.evaluate((section) => {
+			const box = (selector: string) => section.querySelector(selector)!.getBoundingClientRect();
+			const column = section.firstElementChild!;
+			const { paddingLeft, paddingRight } = getComputedStyle(column);
+			const [heading, link, list] = [box("h2"), box("a"), box("ul")];
+			return {
+				headingAbove: heading.bottom <= list.top && link.bottom <= list.top,
+				room: Math.round(
+					column.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - list.width,
+				),
+				words: section.querySelectorAll("p").length - section.querySelectorAll("li p").length,
+				stays: [...section.querySelectorAll("*")].some(
+					(part) => getComputedStyle(part).position === "sticky",
+				),
+			};
+		});
 	}
-	for (const width of [1024, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		const text = await boxOf(lead, "the lead");
-		const pill = await boxOf(link, "the link");
-		expect(pill.y, `the link is under the lead at ${width} px`).toBeGreaterThanOrEqual(
-			text.y + text.height,
-		);
-		expect(pill.x, `the link starts with the lead at ${width} px`).toBeCloseTo(text.x, 0);
-	}
-	// With motion allowed too: the heading's reveal is over once it is in the window (#249).
-	for (const reducedMotion of ["reduce", "no-preference"] as const) {
-		await page.emulateMedia({ reducedMotion });
-		for (const width of [1024, 1440]) {
-			const headerHeight = await scrollIntoRows(width);
-			const at = `at ${width} px, motion ${reducedMotion}`;
-			for (const part of parts) {
-				await expect(part, `in view ${at}`).toBeInViewport({ ratio: 1 });
-				const box = await boxOf(part, "a part of the heading");
-				expect(box.y, `below the header ${at}`).toBeGreaterThanOrEqual(headerHeight);
-			}
-		}
-	}
+	expect(seen).toEqual(
+		Object.fromEntries(
+			widths.map((width) => [width, { headingAbove: true, room: 0, words: 0, stays: false }]),
+		),
+	);
 });
 
 test("under the pointer an Announcement's row moves 10 px to the right, and a press on the strip it left still opens the Announcement", async ({
@@ -1352,7 +1685,7 @@ test("Health Information shows the latest 4 published Health Content, each with 
 	await expect(card(newest).getByTestId("health-visual")).toHaveCount(0);
 	await expect(card(untopical).locator("img")).toHaveCount(0);
 	await expect(card(untopical).getByTestId("health-visual")).toBeVisible();
-	await expect(health.getByRole("link", { name: "ดูความรู้สุขภาพทั้งหมด" })).toHaveAttribute(
+	await expect(health.getByRole("link", { name: "ความรู้สุขภาพทั้งหมด" })).toHaveAttribute(
 		"href",
 		"/health/content",
 	);
@@ -1462,271 +1795,118 @@ test("under the pointer a Health Content card rises 6 px, and a press just above
 	await expect(page).toHaveURL(`/health/content/${item.slug}`);
 });
 
-test("the Health Service Discovery band shows its heading and lead, the number of published Health Services and of the Areas the directory's filter offers, and its form opens the directory with the chosen Area and the typed name", async ({
-	page,
-}) => {
-	const area = await createTerm("area", "ตำบลบ้านกลาง");
-	const facility = await createSyntheticHealthService(admin, "discovery", {
-		taxonomies: { area: [area.slug] },
-	});
-	await publish("health_services", facility);
-	const name = facility.slug.slice(-6);
-	const published = (await listPublishedEntries(admin, "health_services")).length;
-	await page.goto("/health-services");
-	const offeredAreas = await page
-		.getByRole("form", { name: "ค้นหาหน่วยบริการ" })
-		.getByLabel("พื้นที่รับผิดชอบ")
-		.locator("option:not([value=''])")
-		.count();
-
-	await page.goto("/");
-	const discovery = discoverySection(page);
-	// The heading's small label, before the count that ends in the same word.
-	await expect(discovery.getByText("หน่วยบริการ", { exact: true }).first()).toBeVisible();
-	await expect(discovery.getByText(DISCOVERY_LEAD, { exact: true })).toBeVisible();
-	await expect(discovery.getByRole("listitem")).toHaveText([
-		`${published} หน่วยบริการ`,
-		`${offeredAreas} พื้นที่`,
-	]);
-	const areaField = discovery.getByLabel("พื้นที่รับผิดชอบ");
-	await expect(areaField.getByRole("option", { name: area.label })).toHaveCount(1);
-	await expect(areaField.locator("option")).toHaveCount(offeredAreas + 1);
-	// Each control of the form is 44 px high or more (spec #239 "Accessibility").
-	for (const control of [
-		areaField,
-		discovery.getByLabel("ชื่อหน่วยบริการ"),
-		discovery.getByRole("button", { name: "ค้นหา", exact: true }),
-	]) {
-		expect((await boxOf(control, "a control of the form")).height).toBeGreaterThanOrEqual(44);
-	}
-	await areaField.selectOption({ label: area.label });
-	await discovery.getByLabel("ชื่อหน่วยบริการ").fill(name);
-	await discovery.getByRole("button", { name: "ค้นหา", exact: true }).click();
-
-	await expect(page).toHaveURL(`/health-services?area=${area.slug}&name=${name}`);
-	await expect(listedItem(page, facility.title)).toBeVisible();
-});
-
-test("with one Health Service that has no Area the band counts it and shows no number of Areas; Health Information follows Latest News without space of its own and the Announcements band with it, and the band keeps Health Information's space above it and the same below", async ({
-	page,
-}) => {
-	// Returning the runtime's content to draft outlasted a test's 30 seconds in two full runs of
-	// #249, and took 6 to 12 seconds in the others.
-	test.setTimeout(60_000);
-	await borrowAllContent();
-	await publish("health_services", await createSyntheticHealthService(admin, "no-area"));
-	await publish("news", await create("news", "before-health"));
-	await publish("health_content", await create("health_content", "spacing"));
-	const spaces = [
-		[1440, 80],
-		[768, 64],
-		[375, 32],
-	] as const;
-	/** The room between the lower edge of `above`'s box and the upper edge of `below`'s. */
-	const roomBetween = async (above: Locator, below: Locator) => {
-		const upper = await boxOf(above, "the part above");
-		return (await boxOf(below, "the part below")).y - (upper.y + upper.height);
+/** The hero's site search as its submit state shows (spec #239 "Motion and loading"). */
+function submitParts(page: Page) {
+	const found = page.getByRole("main").getByRole("search");
+	const button = found.getByRole("button", { name: "ค้นหา", exact: true });
+	return {
+		field: found.getByRole("searchbox"),
+		button,
+		spinner: button.getByTestId("submit-spinner"),
+		word: button.getByText("ค้นหา", { exact: true }),
 	};
-	const health = healthSection(page);
-	const discovery = discoverySection(page);
-	const band = discovery.getByTestId("discovery-band");
-	await withHomepageMenus(admin, EMPTY_MENUS, async () => {
-		await page.goto("/");
-		await expect(discovery.getByRole("listitem")).toHaveText(["1 หน่วยบริการ"]);
-		await expect(discovery.getByLabel("พื้นที่รับผิดชอบ").locator("option")).toHaveText([
-			"ทุกพื้นที่",
-		]);
-		for (const [width, space] of spaces) {
-			await page.setViewportSize({ width, height: 900 });
-			await expect(health, `Health Information's space above at ${width} px`).toHaveCSS(
-				"padding-top",
-				"0px",
-			);
-			expect(
-				await roomBetween(health.getByRole("list").last(), band),
-				`from the Health Content cards to the band at ${width} px`,
-			).toBeCloseTo(space, 0);
-			// With no Activities the Contact Summary follows the band.
-			expect(
-				await roomBetween(band, contactSection(page)),
-				`from the band to the Contact Summary at ${width} px`,
-			).toBeCloseTo(space, 0);
-		}
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-
-		await publish(
-			"announcements",
-			await create("announcements", "before-health", { data: { closes_at: CLOSES_LATER } }),
-		);
-		await page.goto("/");
-		for (const [width, space] of spaces) {
-			await page.setViewportSize({ width, height: 900 });
-			await expect(health, `Health Information's space above at ${width} px`).toHaveCSS(
-				"padding-top",
-				`${space}px`,
-			);
-		}
-	});
-});
-
-test("the page gives each section the space its place asks for: the Activities directly below the deep field have it above them, the band before them takes it and leaves its own below, and Health Information before the band takes it in turn", async ({
-	page,
-}) => {
-	// tests/node/public-homepage-spacing.test.ts holds the rule for every combination; this reads
-	// that the page applies it. Returning the runtime's content to draft and three page loads at
-	// three widths took 21 of a test's 30 seconds (near-timeout-reporter, #247 retro).
-	test.setTimeout(60_000);
-	await borrowAllContent();
-	await publish("activities", await create("activities", "spacing-chain"));
-	const spaces = [
-		[1440, 80],
-		[768, 64],
-		[375, 32],
-	] as const;
-	const health = healthSection(page);
-	const discovery = discoverySection(page);
-	const activities = activitiesSection(page);
-	/** Read one side of `section`'s own space at each width. */
-	const expectSpace = async (
-		section: Locator,
-		name: string,
-		side: "top" | "bottom",
-		own: boolean,
-	) => {
-		for (const [width, space] of spaces) {
-			await page.setViewportSize({ width, height: 900 });
-			await expect(section, `${name}'s space at its ${side} at ${width} px`).toHaveCSS(
-				`padding-${side}`,
-				own ? `${space}px` : "0px",
-			);
-		}
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-	};
-	await withHomepageMenus(admin, EMPTY_MENUS, async () => {
-		await page.goto("/");
-		await expect(discovery).toHaveCount(0);
-		await expectSpace(activities, "the Activities", "top", true);
-		await expectSpace(activities, "the Activities", "bottom", true);
-		await expectSpace(contactSection(page), "the Contact Summary", "top", false);
-		await expectSpace(contactSection(page), "the Contact Summary", "bottom", true);
-
-		await publish("health_services", await createSyntheticHealthService(admin, "spacing-chain"));
-		await page.goto("/");
-		await expect(health).toHaveCount(0);
-		await expectSpace(discovery, "the band", "top", true);
-		await expectSpace(discovery, "the band", "bottom", true);
-		await expectSpace(activities, "the Activities", "top", false);
-
-		await publish("health_content", await create("health_content", "spacing-chain"));
-		await page.goto("/");
-		await expectSpace(health, "Health Information", "top", true);
-		await expectSpace(discovery, "the band", "top", false);
-	});
-});
-
-/** The Homepage's forms, which show their submit state (spec #239 "Motion and loading"). */
-const SUBMIT_FORMS = [
-	{
-		name: "the hero's site search",
-		find: (page: Page) => page.getByRole("main").getByRole("search"),
-		fill: (found: Locator) => found.getByRole("searchbox").fill("วัคซีน"),
-		destination: "/search",
-	},
-	{
-		name: "the Health Service Discovery form",
-		find: (page: Page) => discoverySection(page).getByRole("form"),
-		fill: (found: Locator) => found.getByLabel("ชื่อหน่วยบริการ").fill("อนามัย"),
-		destination: "/health-services",
-	},
-];
-
-for (const form of SUBMIT_FORMS) {
-	test(`after submit, the button of ${form.name} shows a spinner in place of its icon and a second press sends nothing more, and it shows its icon again when the page is shown from history, after ten seconds, and back from the result`, async ({
-		page,
-	}) => {
-		await publish("health_services", await createSyntheticHealthService(admin, "submit-state"));
-		// The page's timers run on a clock the test can move.
-		await page.clock.install();
-		await page.goto("/");
-		const found = form.find(page);
-		const button = found.getByRole("button", { name: "ค้นหา", exact: true });
-		const spinner = button.getByTestId("submit-spinner");
-		const icon = button.getByTestId("submit-icon");
-		await expect(spinner).toBeHidden();
-		await expect(icon).toBeVisible();
-
-		// The result answers 204 No Content, so the browser keeps the page in sight after submit.
-		const result = (url: URL) => url.pathname === form.destination;
-		const sent: string[] = [];
-		await page.route(result, async (route) => {
-			sent.push(route.request().url());
-			await route.fulfill({ status: 204 });
-		});
-		await form.fill(found);
-		await button.click();
-		await expect(spinner).toBeVisible();
-		await expect(icon).toBeHidden();
-		await button.click({ force: true });
-		await found.locator("input").first().press("Enter");
-		await expect(spinner).toBeVisible();
-		// A second request would have reached the route by now.
-		await page.waitForTimeout(500);
-		expect(sent, "one request for the result").toHaveLength(1);
-		// The spinner stands still when reduced motion is preferred, and turns otherwise.
-		await expect(spinner).toHaveCSS("animation-name", "none");
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await expect(spinner).toBeVisible();
-		await expect(spinner).not.toHaveCSS("animation-name", "none");
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		// A page the browser kept and shows again from history gets `pageshow`. Playwright's Chromium
-		// keeps no page that way, so the event is sent here.
-		await page.evaluate(() =>
-			window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
-		);
-		await expect(spinner).toBeHidden();
-		await expect(icon).toBeVisible();
-
-		// A result that never opens here leaves the form shut for ten seconds, no longer: counted
-		// from this submit, six seconds after the first one, whose own ten seconds no longer count.
-		await page.clock.fastForward(6_000);
-		await button.click();
-		await expect(spinner).toBeVisible();
-		expect(sent, "a second request once the state has cleared").toHaveLength(2);
-		await page.clock.fastForward(5_000);
-		await expect(spinner, "five seconds after the second submit").toBeVisible();
-		await page.clock.fastForward(6_000);
-		await expect(spinner).toBeHidden();
-		await expect(icon).toBeVisible();
-
-		// The real way there and back: the result opens, and the browser's back button returns.
-		await page.unroute(result);
-		await button.click();
-		await expect(page).toHaveURL(result);
-		await page.goBack();
-		await expect(page).toHaveURL("/");
-		await expect(form.find(page).getByTestId("submit-spinner")).toBeHidden();
-		await expect(form.find(page).getByTestId("submit-icon")).toBeVisible();
-	});
 }
+
+/** The request the hero's search sends. */
+const searchResult = (url: URL) => url.pathname === "/search";
+
+test("after submit, the button of the hero's site search shows a spinner in place of its word and a second press sends nothing more, and it shows its word again when the page is shown from history, after ten seconds, and back from the result", async ({
+	page,
+}) => {
+	// The page's timers run on a clock the test can move.
+	await page.clock.install();
+	await page.goto("/");
+	const { field, button, spinner, word } = submitParts(page);
+	/**
+	 * The word keeps its place and its button's name, and is out of sight while the spinner shows.
+	 */
+	const expectState = async (state: "at rest" | "submitting", when: string) => {
+		await expect(spinner, `the spinner ${when}`).toBeVisible({ visible: state === "submitting" });
+		await expect(word, `the word ${when}`).toHaveCSS("opacity", state === "submitting" ? "0" : "1");
+	};
+	await expectState("at rest", "as the page opens");
+	const atRest = await boxOf(button, "the button at rest");
+
+	// The result answers 204 No Content, so the browser keeps the page in sight after submit.
+	const sent: string[] = [];
+	await page.route(searchResult, async (route) => {
+		sent.push(route.request().url());
+		await route.fulfill({ status: 204 });
+	});
+	await field.fill("วัคซีน");
+	await button.click();
+	await expectState("submitting", "after submit");
+	expect(await boxOf(button, "the button after submit"), "the button keeps its size").toEqual(
+		atRest,
+	);
+	await button.click({ force: true });
+	await field.press("Enter");
+	await expectState("submitting", "after a second press");
+	// A second request would have reached the route by now.
+	await page.waitForTimeout(500);
+	expect(sent, "one request for the result").toHaveLength(1);
+	// The spinner stands still when reduced motion is preferred, and turns otherwise.
+	await expect(spinner).toHaveCSS("animation-name", "none");
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await expect(spinner).toBeVisible();
+	await expect(spinner).not.toHaveCSS("animation-name", "none");
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	// A page the browser kept and shows again from history gets `pageshow`. Playwright's Chromium
+	// keeps no page that way, so the event is sent here.
+	await page.evaluate(() =>
+		window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+	);
+	await expectState("at rest", "from history");
+
+	// A result that never opens here leaves the form shut for ten seconds, no longer: counted
+	// from this submit, six seconds after the first one, whose own ten seconds no longer count.
+	await page.clock.fastForward(6_000);
+	await button.click();
+	await expectState("submitting", "after another submit");
+	expect(sent, "a second request once the state has cleared").toHaveLength(2);
+	await page.clock.fastForward(5_000);
+	await expectState("submitting", "five seconds after the second submit");
+	await page.clock.fastForward(6_000);
+	await expectState("at rest", "eleven seconds after the second submit");
+
+	// The real way there and back: the result opens, and the browser's back button returns.
+	await page.unroute(searchResult);
+	await button.click();
+	await expect(page).toHaveURL(searchResult);
+	await page.goBack();
+	await expect(page).toHaveURL("/");
+	await expectState("at rest", "back from the result");
+});
 
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	for (const form of SUBMIT_FORMS) {
-		test(`${form.name} opens its result as a plain form, its button showing its icon`, async ({
-			page,
-		}) => {
-			await publish("health_services", await createSyntheticHealthService(admin, "plain-form"));
+	test("the hero's site search opens its result as a plain form, its button showing its word", async ({
+		page,
+	}) => {
+		await page.goto("/");
+		const { field, button, spinner, word } = submitParts(page);
+		await expect(word).toHaveCSS("opacity", "1");
+		await expect(spinner).toBeHidden();
+		await field.fill("วัคซีน");
+		await button.click();
+		await expect(page).toHaveURL(searchResult);
+	});
+
+	test("the page shows every section, the Featured card and the hero's drawings", async ({
+		page,
+	}) => {
+		await withEverySection("plain-page", async ({ featured, order }) => {
 			await page.goto("/");
-			const found = form.find(page);
-			const button = found.getByRole("button", { name: "ค้นหา", exact: true });
-			await expect(button.getByTestId("submit-icon")).toBeVisible();
-			await expect(button.getByTestId("submit-spinner")).toBeHidden();
-			await form.fill(found);
-			await button.click();
-			await expect(page).toHaveURL((url) => url.pathname === form.destination);
+			await expect(sectionHeadings(page)).toHaveText(order);
+			for (const heading of order) await expect(homepageSection(page, heading)).toBeVisible();
+			await expect(homepageSection(page, featured.title).getByRole("link")).toBeVisible();
+			await expect(heroWords(page).search).toBeVisible();
+			for (const name of HERO_DRAWINGS.card) {
+				await expect(heroOf(page).getByTestId(`drawing-${name}`)).toBeVisible();
+			}
 		});
-	}
+	});
 });
 
 test("the Activities show the latest five by Activity date at every width, each as its picture, cropped around its middle or around its focal point, or the visual with its date and its title over it, one link named by the title, the newest large at the right of the others two by two from 1,024 px and across the row above them below, where a small tile shows no date under 640 px", async ({
@@ -1800,7 +1980,7 @@ test("the Activities show the latest five by Activity date at every width, each 
 	await expect(activities, "the Homepage's tiles leave the summary out").not.toContainText(
 		activitySummary,
 	);
-	await expect(activities.getByRole("link", { name: "ดูกิจกรรมทั้งหมด" })).toHaveAttribute(
+	await expect(activities.getByRole("link", { name: "กิจกรรมทั้งหมด" })).toHaveAttribute(
 		"href",
 		"/activities",
 	);
@@ -1921,7 +2101,7 @@ test("with fewer than five Activities the tiles are equal and fill one row from 
 	]);
 });
 
-test("the Contact Summary is one card under the heading ติดต่อสำนักงาน: Office Contact's telephone as a link, its address with the map link and its opening hours, each only when set, and a button to /contact; no map or stand-in shows, and below 1,024 px the card is one column", async ({
+test("the Contact Summary is one card under the heading ติดต่อสำนักงาน, which stands above it: Office Contact's telephone as a link, its address with the map link and its opening hours, each only when set, and a button to /contact; no map or stand-in shows, and below 1,024 px the card is one column", async ({
 	page,
 }) => {
 	const marker = crypto.randomUUID().slice(0, 8);
@@ -1936,7 +2116,12 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 		await page.goto("/");
 		const contact = contactSection(page);
 		await expect(contact.getByRole("heading", { level: 2 })).toHaveText(HOMEPAGE_HEADINGS.contact);
-		await expect(contact.getByText("ติดต่อ", { exact: true })).toBeVisible();
+		const card = contact.getByTestId("contact-card");
+		const heading = await boxOf(contact.getByRole("heading", { level: 2 }), "the heading");
+		expect(heading.y + heading.height, "the heading above the card").toBeLessThanOrEqual(
+			(await boxOf(card, "the card")).y,
+		);
+		await expect(contact.getByRole("heading"), "the section's one heading").toHaveCount(1);
 		const location = detailOf(page, "ที่ตั้ง");
 		await expect(location).toContainText(values.address.split("\n")[0]);
 		await expect(location).toContainText("อำเภอสอง จังหวัดแพร่ 54120");
@@ -2019,9 +2204,23 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 			await expectNoHorizontalScroll(page, "/ with a long telephone text at 320 px");
 		},
 	);
+
+	// Without a telephone number the address and the button have the card to themselves.
+	await withOfficeContact(admin, { address: values.address }, {}, async () => {
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.goto("/");
+		const card = contactSection(page).getByTestId("contact-card");
+		await expect(contactSection(page).getByRole("term")).toHaveText(["ที่ตั้ง"]);
+		expect(
+			await card.evaluate(
+				(element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
+			),
+			"the card's columns at 1440 px without a telephone number",
+		).toBe(1);
+	});
 });
 
-test("with one shortcut Quick Access shows it on the Homepage's card surface, after the Activities and before the Contact Summary, and with an empty menu the section is left out", async ({
+test("with one shortcut Quick Access shows it on the Homepage's card surface, before the Contact Summary, and with an empty menu the section is left out", async ({
 	page,
 }) => {
 	await publish("activities", await create("activities", "before-quick-access"));
@@ -2044,22 +2243,6 @@ test("with one shortcut Quick Access shows it on the Homepage's card surface, af
 			"box-shadow",
 			/0px 0px 0px 7px/,
 		);
-		// After the Activities it has the sections' space below it alone, and the Contact Summary
-		// after it none above.
-		for (const [width, space] of [
-			[1440, "80px"],
-			[768, "64px"],
-			[375, "32px"],
-		] as const) {
-			await page.setViewportSize({ width, height: 900 });
-			await expect(quickAccess, `Quick Access at ${width} px`).toHaveCSS("padding-top", "0px");
-			await expect(quickAccess, `Quick Access at ${width} px`).toHaveCSS("padding-bottom", space);
-			await expect(contactSection(page), `the Contact Summary at ${width} px`).toHaveCSS(
-				"padding-top",
-				"0px",
-			);
-		}
-		await page.setViewportSize(DESKTOP_VIEWPORT);
 		expect(
 			(await sectionHeadings(page).allTextContents()).map((text) => text.trim()).slice(-3),
 			"the last three sections",
@@ -2134,12 +2317,11 @@ async function withEverySection(
 	};
 	const order = [
 		featured.title,
-		HOMEPAGE_HEADINGS.services,
 		HOMEPAGE_HEADINGS.leadership,
+		HOMEPAGE_HEADINGS.services,
 		HOMEPAGE_HEADINGS.news,
 		HOMEPAGE_HEADINGS.announcements,
 		HOMEPAGE_HEADINGS.health,
-		HOMEPAGE_HEADINGS.discovery,
 		HOMEPAGE_HEADINGS.activities,
 		HOMEPAGE_HEADINGS.quickAccess,
 		HOMEPAGE_HEADINGS.contact,
@@ -2161,7 +2343,7 @@ async function withEverySection(
 	});
 }
 
-test("with every section showing, the sections follow the Figma order on a desktop and a phone, the Contact Summary last, a phone shows Quick Access two to a row, and the page is accessible and reflows at 320 px", async ({
+test("with every section showing, the sections follow the Homepage's order on a desktop and a phone, the Contact Summary last, none of them the Health Service Discovery section or on the deep field, a phone shows Quick Access two to a row, and the page is accessible and reflows at 320 px", async ({
 	page,
 }) => {
 	await withEverySection("every-section", async ({ order }) => {
@@ -2169,6 +2351,11 @@ test("with every section showing, the sections follow the Figma order on a deskt
 			await page.goto("/");
 			await expect(page.getByRole("heading", { level: 1 })).toHaveText(siteTitle);
 			await expect(sectionHeadings(page)).toHaveText(order);
+			const main = page.getByRole("main");
+			// The directory stands at /health-services: no form of it, and no link to it, is left.
+			await expect(main.getByRole("form")).toHaveCount(0);
+			await expect(main.locator('a[href^="/health-services"]')).toHaveCount(0);
+			await expect(page.getByTestId("deep-field")).toHaveCount(0);
 		});
 		// Keep the shared viewport order while naming axe and focus time separately.
 		for (const [width, viewport] of Object.entries(VIEWPORTS)) {
@@ -2197,6 +2384,294 @@ test("with every section showing, the sections follow the Figma order on a deskt
 			await expectNoHorizontalScroll(page, "/ with every section");
 		});
 	});
+});
+
+/** Each section's link to its list, in its heading: its words and its address. */
+const HEADING_LINKS: Record<string, [name: string, href: string] | undefined> = {
+	// The Leadership strip keeps its own link until its ticket (#695).
+	[HOMEPAGE_HEADINGS.leadership]: ["ดูผู้บริหารทั้งหมด", "/about/leadership"],
+	[HOMEPAGE_HEADINGS.services]: ["บริการทั้งหมด", "/services"],
+	[HOMEPAGE_HEADINGS.news]: ["ข่าวทั้งหมด", "/news"],
+	[HOMEPAGE_HEADINGS.announcements]: ["ประกาศทั้งหมด", "/announcements"],
+	[HOMEPAGE_HEADINGS.health]: ["ความรู้สุขภาพทั้งหมด", "/health/content"],
+	[HOMEPAGE_HEADINGS.activities]: ["กิจกรรมทั้งหมด", "/activities"],
+};
+
+test("each section opens with its H2, with no icon tile, label or typed slash, and with a link to its list at the heading's right that ends in arrow-right, 44 px high at every width", async ({
+	page,
+}) => {
+	await withEverySection("headings", async ({ order }) => {
+		await page.goto("/");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+		await expect(sectionHeadings(page)).toHaveText(order);
+		const headings = order.slice(1);
+		const seen: Record<string, unknown> = {};
+		const expected: Record<string, unknown> = {};
+		for (const heading of headings) {
+			const section = homepageSection(page, heading);
+			const wanted = HEADING_LINKS[heading];
+			// The heading's own link: the one that is no card's, tile's or row's.
+			const link = section.locator("a:not(li a, [data-testid='contact-card'] a)");
+			const shown = (await link.count()) === 1;
+			const places: Record<number, unknown> = {};
+			for (const width of [1440, 640, 375, 320]) {
+				await page.setViewportSize({ width, height: 900 });
+				if (!shown) continue;
+				const title = await boxOf(section.getByRole("heading", { level: 2 }), heading);
+				const box = await boxOf(link, `${heading}'s link at ${width} px`);
+				places[width] = {
+					high: box.height >= 44,
+					// At the right on the heading's line, or under it where both do not fit one line.
+					clear: box.x >= title.x + title.width || box.y >= title.y + title.height,
+					inside: box.x + box.width <= width,
+				};
+				if (width === 1440 && heading !== HOMEPAGE_HEADINGS.leadership) {
+					places[width] = { ...(places[width] as object), right: box.x > width / 2 };
+				}
+			}
+			seen[heading] = {
+				link: shown
+					? {
+							name: (await link.ariaSnapshot()).match(/link "([^"]+)"/)?.[1],
+							href: await link.getAttribute("href"),
+							arrow: await link
+								.locator("svg.lucide-arrow-right")
+								.evaluateAll((icons) => icons.map((icon) => icon.getBoundingClientRect().width)),
+							places,
+						}
+					: "none",
+				...(await section.evaluate((root) => {
+					const title = root.querySelector("h2")!;
+					const all = [...root.querySelectorAll("*")];
+					return {
+						// What the section shows before its heading: an icon tile and a label did.
+						before: all
+							.filter((part) => !part.contains(title))
+							.filter(
+								(part) => part.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+							)
+							.map((part) => part.localName),
+						slashes: all.flatMap((part) =>
+							["::before", "::after"]
+								.map((side) => getComputedStyle(part, side).content)
+								.filter((content) => content.includes("/")),
+						),
+						typed: title.parentElement!.textContent.includes("/"),
+					};
+				})),
+			};
+			const place = { high: true, clear: true, inside: true };
+			expected[heading] = {
+				link: wanted
+					? {
+							name: wanted[0],
+							href: wanted[1],
+							arrow: [16],
+							places: {
+								1440: heading === HOMEPAGE_HEADINGS.leadership ? place : { ...place, right: true },
+								640: place,
+								375: place,
+								320: place,
+							},
+						}
+					: "none",
+				before: [],
+				slashes: [],
+				typed: false,
+			};
+		}
+		expect(seen, "each section's heading").toEqual(expected);
+	});
+});
+
+test("under forced colours each card, row, tile and button of the page keeps an edge, and the hero draws no light behind its words", async ({
+	page,
+}) => {
+	await withEverySection("forced-colours", async ({ featured }) => {
+		await page.emulateMedia({ forcedColors: "active" });
+		await page.goto("/");
+		const { form, button } = searchPill(page);
+		const contact = contactSection(page);
+		const parts: Record<string, Locator> = {
+			"the Featured card": homepageSection(page, featured.title)
+				.getByTestId("featured-surface")
+				.first(),
+			"the search": form,
+			"the search's button": button,
+			"the Leadership strip": leadershipStrip(page).getByRole("list").locator("xpath=.."),
+			"a Service card": page.getByTestId("service-surface").first(),
+			"the large News card": newsCards(page).first().locator(":scope > div"),
+			"a small News card": newsCards(page).nth(1).locator(":scope > div"),
+			"an Announcement's row": announcementRows(page).first().getByTestId("announcement-surface"),
+			"a Health Content card": healthSection(page).getByTestId("health-surface").first(),
+			"an Activity's tile": activityTiles(page).first().locator(":scope > div"),
+			"a shortcut": homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("link").first(),
+			"the contact card": contact.getByTestId("contact-card"),
+			"the contact card's button": contact.getByRole("link", {
+				name: CONTACT_PAGE_LINK,
+				exact: true,
+			}),
+		};
+		const seen: Record<string, unknown> = {};
+		for (const [name, part] of Object.entries(parts)) seen[name] = await keepsEdge(part);
+		seen["the hero's lights"] = await heroOf(page).evaluate((hero) =>
+			[hero, ...hero.querySelectorAll("*")]
+				.map((part) => getComputedStyle(part).backgroundImage)
+				.filter((image) => image.includes("gradient")),
+		);
+		expect(seen).toEqual({
+			...Object.fromEntries(Object.keys(parts).map((name) => [name, true])),
+			"the hero's lights": [],
+		});
+	});
+});
+
+/** A title as long as the longest the office has published, in words a title can hold. */
+const LONGEST_TITLE =
+	"การประชุมเชิงปฏิบัติการพัฒนาศักยภาพอาสาสมัครสาธารณสุขประจำหมู่บ้านเพื่อการคัดกรองความดันโลหิตสูงและเบาหวานในชุมชน "
+		.repeat(3)
+		.slice(0, PUBLISHED_TITLE_LENGTH)
+		.trim();
+
+/** The text spacing of WCAG 2.2 SC 1.4.12, as a style on the page. */
+const TEXT_SPACING =
+	"* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }";
+
+/**
+ * Run `use` with a page of a second browser whose text size is 32 px, 200% of the usual one: the
+ * visitor's own text size, which the breakpoints follow too, as the header's case reads it
+ * (public-shell.spec.ts). A style on the page would leave them at 16 px.
+ */
+async function withLargeText(
+	{
+		playwright,
+		baseURL,
+	}: Pick<PlaywrightWorkerArgs & PlaywrightTestOptions, "playwright" | "baseURL">,
+	use: (large: Page) => Promise<void>,
+): Promise<void> {
+	const enlarged = await playwright.chromium.launch({
+		args: ["--blink-settings=defaultFontSize=32"],
+	});
+	try {
+		const large = await enlarged.newPage({
+			baseURL,
+			reducedMotion: "reduce",
+			extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
+		});
+		await large.goto("/");
+		expect(
+			await large.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+			"the second browser's text size",
+		).toBe("32px");
+		await use(large);
+	} finally {
+		await enlarged.close();
+	}
+}
+
+/**
+ * Fail when a text of `parts` is cut off or past the window at a width from 320 to 1440 px, or a
+ * drawing reaches one of the hero's words. `view` shows the Homepage in the state `state` names.
+ */
+async function expectPartsWhole(view: Page, state: string, parts: readonly string[]) {
+	const covered: Record<string, string[]> = {};
+	for (const width of HERO_WIDTHS) {
+		await view.setViewportSize({ width, height: 900 });
+		const where = `the page ${state} at ${width} px`;
+		for (const part of parts) await expectNoTextCutOff(view, `${where}, ${part}`, part);
+		covered[where] = await wordsUnderDrawings(view);
+	}
+	expect(covered, "the words a drawing reaches").toEqual(
+		Object.fromEntries(Object.keys(covered).map((where) => [where, []])),
+	);
+}
+
+/** The hero, the first section of the page. */
+const HERO = "main > section:first-child";
+
+test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero and each section's heading are whole", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(180_000);
+	// At that text size and with SC 1.4.12's spacing the case reads the hero and the section
+	// headings, which Feature 021 #694 builds: under them Feature 008's cards wait for their tickets
+	// (#695 to #697, #703). A Health Content card's title already passed the window at 375 px at that
+	// text size before this ticket, and with the spacing a card's longest title is cut at its own
+	// edge.
+	const own = [HERO, '[data-testid="section-title"]'];
+	const longest = async (collection: string, data: Record<string, unknown> = {}) => {
+		const fixture = await createSyntheticDraft(admin, collection, LONGEST_TITLE, "longest", {
+			data,
+		});
+		await publishEntryAt(admin, collection, fixture.id);
+		return fixture;
+	};
+	const featured = await longest("news", {
+		featured_image: {
+			id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพเรื่องเด่น`, LANDSCAPE),
+		},
+	});
+	await longest("news");
+	await longest("announcements", { announcement_at: "2033-01-01T03:00:00.000Z" });
+	await longest("health_content");
+	await longest("activities", { activity_at: "2033-06-01T03:00:00.000Z" });
+	const service = await longest("services");
+	await withHomepageMenus(
+		admin,
+		{
+			featured: [pickedMenuItem("news", featured)],
+			services: [pickedMenuItem("services", service)],
+			quickAccess: [{ label: LONGEST_TITLE, url: "/documents" }],
+		},
+		async () => {
+			await page.goto("/");
+			await expect(homepageSection(page, featured.title)).toBeVisible();
+			const noScroll = async (state: string) => {
+				for (const width of HERO_WIDTHS) {
+					await page.setViewportSize({ width, height: 900 });
+					await expectNoHorizontalScroll(page, `the page ${state} at ${width} px`);
+				}
+			};
+			await noScroll("as it is");
+			await expectPartsWhole(page, "as it is", ["main"]);
+			await page.addStyleTag({ content: TEXT_SPACING });
+			await noScroll("with SC 1.4.12's spacing");
+			await expectPartsWhole(page, "with SC 1.4.12's spacing", own);
+			await withLargeText({ playwright, baseURL }, async (large) => {
+				await expect(homepageSection(large, featured.title)).toBeVisible();
+				await expectPartsWhole(large, "at a text size of 32 px", own);
+			});
+		},
+	);
+});
+
+test("the hero's words are whole at a browser text size of 200% and with the text spacing of SC 1.4.12 also with nothing Featured, and with a Featured item without a picture under the longest title", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(180_000);
+	const plain = await createSyntheticDraft(admin, "news", LONGEST_TITLE, "longest-plain", {});
+	await publishEntryAt(admin, "news", plain.id);
+	for (const [hero, items, cards] of [
+		["with nothing Featured", [], 0],
+		["with a card of words alone", [pickedMenuItem("news", plain)], 1],
+	] as const) {
+		await withHomepageMenus(admin, { featured: [...items] }, async () => {
+			await page.goto("/");
+			await expect(page.getByTestId("featured-surface"), hero).toHaveCount(cards);
+			await expect(page.getByTestId("featured-surface").locator("img"), hero).toHaveCount(0);
+			await expectPartsWhole(page, hero, [HERO]);
+			await page.addStyleTag({ content: TEXT_SPACING });
+			await expectPartsWhole(page, `${hero}, with SC 1.4.12's spacing`, [HERO]);
+			await withLargeText({ playwright, baseURL }, async (large) => {
+				await expect(large.getByTestId("featured-surface"), hero).toHaveCount(cards);
+				await expectPartsWhole(large, `${hero}, at a text size of 32 px`, [HERO]);
+			});
+		});
+	}
 });
 
 /**
@@ -2232,13 +2707,13 @@ async function expectEverySectionWhole(page: Page, order: string[], label: strin
 	}
 }
 
-test("the page moves only when motion is allowed: the hero's parts enter one after another, each section shows as it comes into the window and nothing moves by itself for more than five seconds, while with reduced motion preferred, on paper, and where the browser has no scroll-driven animation, every section shows whole at once; the page's height and each section's place are the same either way", async ({
+test("the page moves only when motion is allowed: the hero's drawings play one round while its words stand still, each section shows as it comes into the window and nothing moves by itself for more than five seconds, while with reduced motion preferred, on paper, and where the browser has no scroll-driven animation, every section shows whole at once; the page's height and each section's place are the same either way", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
 	await withEverySection("motion", async ({ featured, order }) => {
 		const main = page.getByRole("main");
-		const hero = page.getByRole("region", { name: OFFICE_SUMMARY, exact: true });
+		const hero = heroOf(page);
 		const running = () => page.evaluate(() => document.getAnimations().length);
 
 		const still = await test.step("Reduced motion", async () => {
@@ -2259,24 +2734,21 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 			expect(await pageLayouts(page), "the page with motion").toEqual(still);
 		});
 
-		await test.step("The hero's entrance", async () => {
-			const starts: number[] = [];
-			for (const part of [
-				hero.getByText("เว็บไซต์ทางการ · กระทรวงสาธารณสุข"),
-				hero.getByText("ด้านสุขภาพ", { exact: true }),
-				hero.getByRole("search"),
-				hero.getByRole("heading", { name: featured.title }),
-			]) {
-				starts.push(await entersAfter(part));
-			}
-			expect(starts[0], "the chip enters as the page opens").toBe(0);
-			expect(
-				starts.every((start, index) => index === 0 || start > starts[index - 1]),
-				`the chip, the headline, the search and the Featured card enter in turn: ${starts.join(",")}`,
-			).toBe(true);
+		await test.step("The hero's drawings", async () => {
 			await expect
-				.poll(() => heldBack(hero), { message: "the hero shows whole after its entrance" })
+				.poll(() => heldBack(hero), { message: "the hero shows whole as the page opens" })
 				.toEqual([]);
+			expect(
+				{
+					entrances: [
+						await entersAfter(heroWords(page).headline),
+						await entersAfter(heroWords(page).search),
+						await entersAfter(hero.getByRole("heading", { name: featured.title })),
+					],
+					rounds: await drawingRounds(page),
+				},
+				"the words stand still and each drawing plays one round",
+			).toEqual({ entrances: [-1, -1, -1], rounds: roundsOf(HERO_DRAWINGS.card) });
 		});
 
 		await test.step("Each section's reveal", async () => {
@@ -2316,8 +2788,8 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 		});
 
 		await test.step("Nothing moves by itself for long", async () => {
-			// Read as the page opens, while the hero's entrance and a loading picture's shimmer run:
-			// each is over within five seconds (WCAG 2.2 SC 2.2.2), and the decorations stand still.
+			// Read as the page opens, while the hero's drawings and a loading picture's shimmer run: each
+			// is over within five seconds (WCAG 2.2 SC 2.2.2), and the other decorations stand still.
 			await page.goto("/", { waitUntil: "commit" });
 			await expect(sectionHeadings(page)).toHaveText(order);
 			const news = homepageSection(page, HOMEPAGE_HEADINGS.news);
@@ -2364,6 +2836,9 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 			await expect(sectionHeadings(page)).toHaveText(order);
 			expect(await running(), "nothing is mid-animation").toBe(0);
 			expect(await heldBack(main), "nothing waits for an effect").toEqual([]);
+			expect((await drawingsShown(hero)).names, "the drawings print").toEqual([
+				...HERO_DRAWINGS.card,
+			]);
 			await page.emulateMedia({ media: "screen" });
 		});
 
@@ -2390,7 +2865,7 @@ test("the page moves only when motion is allowed: the hero's parts enter one aft
 			expect(queries, "the page asks whether the browser has the timeline").toBeGreaterThan(0);
 			await expect
 				.poll(() => heldBack(main), {
-					message: "after the hero's entrance nothing waits, the sections below the window too",
+					message: "nothing waits as the page opens, the sections below the window too",
 				})
 				.toEqual([]);
 			await expectEverySectionWhole(page, order, "without scroll-driven animation");

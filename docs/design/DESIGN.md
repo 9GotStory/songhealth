@@ -26,7 +26,7 @@
 > tickets; v1.13 is its version, and §13 names the blueprint without one (#681 and its retro).
 > Feature 021's illustration-led redesign of every public page follows spec #692, built from #693:
 > v2.0 is its version, rewritten section by section with its tickets.
-> **Updated:** 2026-12-27 (Feature 021 #693); first drafted 2026-10-30
+> **Updated:** 2026-12-27 (Feature 021 #694); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -150,7 +150,7 @@
 > Product Owner picked from a prototype; with them every public page has the new design. `/search`
 > is headed on the deep field as the lists are (§7.8), under the label "ค้นหา" over the H1
 > "ค้นหาข้อมูล", and carries the Homepage hero's white search pill on the field, now the site's one
-> pill (`SearchPill`, §8.1), which takes the `accent-warm` focus ring around it while its field has
+> pill (`SearchPill`, §7.8), which takes the `accent-warm` focus ring around it while its field has
 > focus; with results the groups and the count lie on a white card over the
 > field's edge, then each result is a white row that is one link, the Health Report row's, with the
 > light row tile holding its kind's list heading icon (§5, §7.3), and with nothing to show the
@@ -233,7 +233,8 @@ from a prototype, on the branch `prototype/illustration-redesign`. Friendly draw
 grounds, white cards with soft shadows, rounded Thai headings in Mitr over text in Anuphan (§4),
 and quiet surfaces between them: sections on white and on the page's tint, `brand-dark` for text
 and the footer. The shell and the typefaces have it on every page since #693 (§7.4); a page's
-content has it from its own ticket, and until then keeps the direction below.
+content has it from its own ticket, and until then keeps the direction below. The Homepage has its
+hero, its section headings and its order since #694 (§8, §8.1), over Feature 008's cards.
 
 **Bold modern, on the site's own colours,** the direction of Features 008 to 015, which each page's
 content keeps until its ticket of Feature 021: citizen-first, useful, credible and accessible, in a
@@ -284,14 +285,14 @@ health-service network.
   organizational unit over the field's edge, its people inside as compact rows with the same
   ringed circle (§7.3, §8.5; #370). A Basic Page, on `/pages/{slug}` and `/about/organization`,
   opens on the field with the Post page's header, its title and summary, then its body in the text
-  column and its related Documents with their downloads under the Homepage's section heading (§9.9;
+  column and its related Documents with their downloads under Feature 008's section heading (§9.9;
   #368). `/about` opens on a list's field with the same header, its six sub-pages over the field's
   edge,
   the Service catalog's cards since Feature 014 (#420), then its body and related Documents (§7.3,
   §8.4, §9.9; #371). `/contact` is headed as a list under the label "ติดต่อ", with Office Contact's
   details in a
   white card over the field's edge, a row per detail with its icon, then the official channels as
-  pills under the Homepage's section heading and the two routes onward as white cards (§7.8, §9.10;
+  pills under Feature 008's section heading and the two routes onward as white cards (§7.8, §9.10;
   #369). Feature 013 brings the list's heading to the ITA landing (spec #392; §7.8; #393), under
   the label "ITA", with each fiscal year that has a published MOIT as a large white card over the
   field's edge, its year as an H2 beside a gradient calendar tile (§8.3), and to a fiscal year's
@@ -301,11 +302,11 @@ health-service network.
   than H2 size (§8.3, §9.11; #395), and its table of contents' panel and Requirement cards lie
   over the field's edge (§8.3, §9.11; #396). Feature 015 brings the list's heading to Search
   (spec #432; §7.8; #433), under the label "ค้นหา" over the H1 "ค้นหาข้อมูล", with the Homepage
-  hero's search pill on the field (§8.1), nothing over the field's edge before a search, and after
+  hero's search pill of Feature 008 on the field (§7.8), nothing over the field's edge before a search, and after
   one the groups and the count on a white card over the edge, then the results and the pager, or
   the state's empty state over the edge. The site's 404 page opens on the same field without a
   breadcrumb (§7.8; #435), under the label "ขออภัย" over its H1 "ไม่พบหน้าที่คุณต้องการ" with
-  `search-x`, its sentence, the same search pill, empty with the hero's placeholder, and its links
+  `search-x`, its sentence, the same search pill, empty, and its links
   to the Homepage and to `/contact` as `/services`' links under its lead, with nothing over the
   field's edge. With it every public page has the new design (spec #432).
 - **Its sources:** variant H, "bold modern", of the Homepage prototype, which the Product Owner
@@ -318,15 +319,14 @@ health-service network.
   ของเราดีอยู่แล้ว"); Feature 021 changes the typeface alone of what stayed (§4). A colour or a type
   size the look needs beyond them is a named token or utility with its source (§3 rule 6, §3.1).
 - **Brand-colour fields and layered cards.** Green is a surface as well as an accent: the deep
-  green field under the hero and the Services and under a list's heading or a post's header, the
-  green bands and the footer. White cards with soft shadows lie on them and over a section's edge,
-  and a section opens with an icon tile and a large heading (§7.8, §8). Buttons, badges and chips
+  green field under a list's heading or a post's header, the contact card and the footer. White cards with soft shadows lie on them and over a section's edge,
+  and a section opens with an icon tile and a large heading (§7.8). Buttons, badges and chips
   are pills.
 - **The page moves, and never to say something:** an entrance, a reveal, a hover and a loading
   state, all off under the visitor's reduced-motion setting, and nothing that moves without end
   (§8.12).
 - **Prioritize tasks and content**, not decorative dashboard statistics or giant portal menus. A
-  number on a page is read from content, as the Health Service directory's counts are (§8.9).
+  number on a page is read from content.
 - **Clear reading hierarchy:** the office's summary and a useful search first, prominent Featured
   content, visible service choices, who leads the office, recent News and Announcements, health
   knowledge and contact details.
@@ -347,11 +347,11 @@ health-service network.
    tokens, the base styles (the page gutter, the focus ring, the headings' typeface, and the rule that
    hides the open menu's panel while a part of the page or the footer has focus, §7.4), the utilities (`page-container`;
    `focus-ring-on-dark`, `focus-ring-on-light` and `focus-ring-banded`; the header's `header-title` and `scroll-cue`, the menu's panel's (§7.4);
-   the Homepage's `deep-field`, `deep-band`, `deep-visual`, `plain-visual`, `hero-headline`,
-   `hero-headline-alone` and `section-title`; the Homepage's motion, §8.12: `hero-enter`,
-   `featured-card-enter`, `featured-sheet-enter`, `scroll-reveal` and `picture-shimmer`, with the keyframes they run) and the `.rich-text` typography of Portable Text
+   the hero band's `hero-band` (§8.1); the drawings' motion, `drawing-move` (§5.1, §8.12); Feature
+   008's `deep-field`, `deep-visual`, `plain-visual` and `section-title`, and its motion, §8.12:
+   `hero-enter`, `scroll-reveal` and `picture-shimmer`; with the keyframes they run) and the `.rich-text` typography of Portable Text
    bodies, which EmDash renders as plain HTML that takes no utility classes. A list's heading
-   uses `deep-field`, `section-title` and `hero-enter` too (§7.8), a Post page's header and frame
+   uses `deep-field`, `section-title` and `hero-enter` (§7.8), a Post page's header and frame
    `deep-field` and `hero-enter` (§9.1), the heading of an Activity's
    photos `section-title` (§9.2), and a list's cards
    `plain-visual`, `deep-visual` (the large card's, on a first page), `scroll-reveal` and
@@ -379,16 +379,16 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | --- | --- | --- |
 | `brand-primary` | `#0b6b57` | links, primary buttons, the focus ring on light surfaces; the icon, a MOIT's number or an Announcement's day on a row's light tile (§7.3, §8.7) |
 | `brand-dark` | `#123c33` | headings, the deep green field, dark bands; the file's type, "MOIT", a report's fiscal year or an Announcement's month and year on a row's light tile (§7.3, §8.7) |
-| `accent-warm` | `#f3c95f` | the line under the menu's current entry (§7.4) and, in Feature 021, the `sun` ground of a card with a drawing; a status that needs attention, the skip link, the focus ring and eyebrows on dark surfaces; on the Homepage, the words the hero's headline marks, the search's submit button, the sheet behind the Featured card, a section heading's icon tile, a Service card's tile under the pointer, the ring of the first person in the Leadership strip and, on `/about/leadership`, of the featured first leader (§7.3), the large News card's date pill and the tile of its visual, and on an Announcement row (the Current Announcements and the Announcements list) the recruitment badge, a status that is not open yet and the arrow's circle under the pointer; on the field under a list's heading, the heading's icon tile and its link under the pointer (§7.8); on `/services`, `/health` and `/about`, as on the Homepage, a Service card's tile under the pointer (§8.4; Feature 011 #340, Feature 014 #420); on a list's large card, as on the Homepage's, its date pill and the tile of its visual (§7.3); on a Post page's and an Announcement's header, the pill of "เผยแพร่" and the date (§9.1, §9.4), on a Document's header the pill of a superseded or expired status (§9.5), and on a Health Report's header the pill of "วันที่รายงาน" and the report date (§9.6); on a fiscal year's card on the ITA landing, the `calendar-check` on its gradient tile (§8.3); the rows' light tile, an Announcement's date tile among them, holds none (Feature 014 #418, #419); on a MOIT's header, "MOIT n" opening its H1 on the deep field (§9.11) |
+| `accent-warm` | `#f3c95f` | the line under the menu's current entry (§7.4) and, in Feature 021, the `sun` ground of a card with a drawing; a status that needs attention, the skip link, the focus ring and eyebrows on dark surfaces; on the Homepage, the Featured card's label (§8.1) and the drawings' `sun` (§5.1), a Service card's tile under the pointer, the ring of the first person in the Leadership strip and, on `/about/leadership`, of the featured first leader (§7.3), the large News card's date pill and the tile of its visual, and on an Announcement row (the Current Announcements and the Announcements list) the recruitment badge, a status that is not open yet and the arrow's circle under the pointer; on the field under a list's heading, the heading's icon tile, its link under the pointer and the search pill's submit button (§7.8); on `/services`, `/health` and `/about`, as on the Homepage, a Service card's tile under the pointer (§8.4; Feature 011 #340, Feature 014 #420); on a list's large card, as on the Homepage's, its date pill and the tile of its visual (§7.3); on a Post page's and an Announcement's header, the pill of "เผยแพร่" and the date (§9.1, §9.4), on a Document's header the pill of a superseded or expired status (§9.5), and on a Health Report's header the pill of "วันที่รายงาน" and the report date (§9.6); on a fiscal year's card on the ITA landing, the `calendar-check` on its gradient tile (§8.3); the rows' light tile, an Announcement's date tile among them, holds none (Feature 014 #418, #419); on a MOIT's header, "MOIT n" opening its H1 on the deep field (§9.11) |
 | `text-primary` | `#16211d` | body text |
 | `text-secondary` | `#65736d` | leads, meta lines; the day and the month and year on a closed Announcement's date tile (§8.7; Feature 014 #419) |
 | `bg-page` | `#f6f9f7` | the page |
 | `surface-base` | `#ffffff` | cards, white bands |
-| `surface-soft` | `#eaf5f0` | soft bands, the Current Announcements' band and its general category badge; the ground of a row's light tile (`RowTile`): the file tile of a Document row and of the card on a Document's and a Health Report's page, and a MOIT's, a Health Report's, a Health Service's, a search result's and a current Announcement's row's tile (§7.3, §8.3, §8.7; Feature 014 #418, #419; Feature 015 #434) |
+| `surface-soft` | `#eaf5f0` | soft bands, the hero's band (§8.1), an Announcement's general category badge; the ground of a row's light tile (`RowTile`): the file tile of a Document row and of the card on a Document's and a Health Report's page, and a MOIT's, a Health Report's, a Health Service's, a search result's and a current Announcement's row's tile (§7.3, §8.3, §8.7; Feature 014 #418, #419; Feature 015 #434) |
 | `border-default` | `#dce7e2` | borders; the 1 px edge of a closed Announcement's date tile (§8.7; Feature 014 #419) |
 | `topic-blue` | `#f0f5fc` | the procurement Announcement badge's fill (§8.7); `topic-green`, the old Health Information cards' other fill, left the tokens with them (#246), `contact-visual-from` and `-to`, the map stand-in's fill, with it (#247), and `activity-visual-from` and `-to`, the old Activity card's fill without a picture, with that card (#313) |
 | `divider` | `#dbe8e3` | separators inside a white box: the line above a post's topics; the rule in the card on a Document's and a Health Report's page is `border-default` (§9.5, §9.6) |
-| `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the hero's chip, and the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
+| `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
 | `text-secondary-on-soft` | `#5d6a64` | secondary text on `surface-soft` (contrast fix, #51) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
 | `procurement-text`, `procurement-border` | `#1d4f91`, `#c9dbf3` | the procurement Announcement badge's text and border, on `topic-blue` (Feature 008, #239); in Feature 021 `procurement-border` is also the `blue` ground of a card with a drawing |
@@ -396,20 +396,20 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `status-error` | `#b42318` | a refused field's message and the required mark `*`; the failed send's alert: its 1.5 px edge, its `circle-alert` and "ส่งเรื่องไม่สำเร็จ" (§9.12; spec #512, P2; Feature 018 #513) |
 | `status-error-soft` | `#fef3f2` | the failed send's alert's fill (§9.12; spec #512, P2; Feature 018 #513) |
 | `deep-highlight` | `#0f8a70` | the highlight in the deep green field's gradient and in the deep visual's (Feature 008, #239) |
-| `plain-visual-to` | `#d6ece2` | the plain visual's second stop, after `surface-soft` (Feature 008, #239); in Feature 021 the `mint` ground of a card with a drawing |
-| `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. No template uses them before the hero's and the cards' tickets |
+| `plain-visual-to` | `#d6ece2` | the plain visual's second stop, after `surface-soft` (Feature 008, #239); in Feature 021 the `mint` ground of a card with a drawing, and the green light of the hero's band (§8.1; #694) |
+| `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (§8.1; #694), and all three tint the drawings' shapes (§5.1) (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. The cards' tickets bring the grounds |
 
-The Homepage's hero uses `deep-highlight`, in the `deep-field` utility's gradient, and
-`plain-visual-to`, in the `plain-visual` utility that stands in for a missing picture (§8.1).
+The search pill's page and the lists use `deep-highlight`, in the `deep-field` utility's gradient, and
+the hero band `plain-visual-to`, beside `sky` and `peach` (`hero-band`, §8.1).
 Latest News uses both again (§8.6): `plain-visual` on a small card without a picture, and
 `deep-highlight` in the `deep-visual` utility on the large one; so do the cards of the News,
 Health News and Health Content lists (§7.3). The
 Current Announcements use `procurement-text` and `procurement-border` on the procurement badge
 (§8.7). `status-closed` is the fill of a closed Announcement's dotted status label, which the
 Announcements list shows (§8.7; Feature 010 #314), and of the label in the details card
-on its page (§9.4; #316): the Homepage lists current Announcements only. Some fills are a token at an opacity, not a token of their own: the hero's decorations and
-chip (`accent-warm` at 28 %, 30 %, 38 % and 50 %, `surface-soft` at 16 %, `surface-base` at 18 %
-and 22 %), the footer's quiet text, `surface-base` at 80 % (§7.4), the label pill on a list's large card, its outline
+on its page (§9.4; #316): the Homepage lists current Announcements only. Some fills are a token at an opacity, not a token of their own: the ring on a list's field,
+`surface-base` at 18 % (§7.8), the contact card's ring, `accent-warm` at 45 % (§8.11), the hero's two paler waves, the
+next section's colour at 32 % and 58 % (§8.1), the footer's quiet text, `surface-base` at 80 % (§7.4), the label pill on a list's large card, its outline
 `surface-base` at 40 % and its fill `brand-dark` at 40 % (§7.3), the category pill on a Post
 page's header, its outline `surface-base` at 40 % (§9.1), and the breadcrumb's separators on the
 deep field, `surface-base` at 75 % (§7.5).
@@ -444,12 +444,8 @@ weight of 700 shows the 600 face:
 
 One header style is a utility, not a step of the scale (§7.4): `header-title`, the office's name,
 14 px at 320 px growing with the window to 16 px at 411 px, at 500 on a line of 1.3.
-
-Three Homepage styles are utilities beyond the scale too (spec #239 "Tokens"), each at 700 with
--0.01 em letter spacing:
-`hero-headline`, 29 / 42 below 640 px, 34 / 48 from 640 px, and from 1,024 px 34 to 44 px with the
-window on a line of 1.42; `hero-headline-alone`, the headline with nothing Featured, 29 / 42, then
-38 / 54 from 640 px and 52 / 74 from 1,024 px; and `section-title`, a Homepage section's H2, 26 /
+One Feature 008 style is a utility beyond the scale too (spec #239 "Tokens"), at 700 with -0.01 em
+letter spacing: `section-title`, the H2 of a page's section under its label (`SectionHeading`), 26 /
 38, then 36 / 48 from 640 px and 42 / 54 from 1,024 px. A list page's H1 on the deep field is
 `section-title` too (§7.8), and so is the H2 over an Activity's photos (§9.2).
 
@@ -483,8 +479,9 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `text-secondary` on `bg-page` | 4.69:1 |
 | `text-secondary-on-soft` on `surface-soft` (`text-secondary` there would be 4.45:1) | 5.07:1 |
 | `border-input` on `surface-base`, `bg-page`, `surface-soft` | 3.63, 3.42, 3.25:1 |
+| `border-input` edge of the hero's search pill (§8.1; Product Owner, 2026-12-27: #694 comment 8112994066): against the pill's own white; against the band 2 px outside it, under its shadow and the soft lights, measured at `d7c1c77` at the five widths | 3.63:1; 2.72:1 or more |
 | `accent-warm` focus ring on `brand-dark`, `brand-primary` | 7.75, 4.10:1 |
-| `accent-warm` text on `brand-dark`; on `brand-primary` and the deep field, where small text is `surface-base` instead (§8.4) | 7.75:1; 4.10:1 or less |
+| `accent-warm` text on `brand-dark`; on `brand-primary` and the deep field, where small text is `surface-base` instead (§7.8) | 7.75:1; 4.10:1 or less |
 | `accent-warm` ("MOIT n" opening a MOIT's H1, large text at H3 size and more) on the deep field: measured, 3:1 or more at the five widths (§9.11; spec #392 decision 8) | 5.46:1 or more (#395, at 320 px) |
 | `text-secondary` (the tagline) on the header's `surface-base` | 4.97:1 |
 | `brand-dark` (the office's name, the menu's entries and pages, the telephone number) on `surface-base`, and `surface-base` (the menu's button and "ติดต่อเรา") on `brand-dark` (§7.4) | 12.21:1 |
@@ -495,15 +492,14 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `procurement-text` on `topic-blue` (the procurement badge, §8.7) | 7.43:1 |
 | `brand-dark` on `accent-warm` (the recruitment badge, a status that is not open yet) | 7.75:1 |
 | `text-primary` on `status-closed` (a closed Announcement's dotted label, §8.7, and the label on its page, §9.4) | 13.85:1 |
-| `text-secondary-on-soft` on `surface-base`, the lightest the Current Announcements' glow makes the band under its lead | 5.66:1 |
-| `surface-base` (the label, the lead and the counts' words) on the Health Service Discovery band's gradient: measured (§8.9) | 5.20:1 or more |
 | `surface-base` (the breadcrumb, the label, the H1 and the lead) on the field under a list's heading (`/news`, Health News, Health Content at `fb11b3e`, #287; `/activities`, `/announcements`, `/documents` at `8643ef1`, #312; `/health`, `/health/reports`, `/services` with its links under the lead, `/health-services` at `06b4b58`, #339): measured with `scripts/measure-text-contrast.ts` at the five widths (§7.8) | 6.27:1 or more; the breadcrumb's current page 5.07:1 on `/health-services` at 375 px (#339) |
 | `surface-base` (the breadcrumb, the H1, the summary, a category's words in its outlined pill and Health Content's review date) on the field under a Post page's header, and `brand-dark` on the `accent-warm` pill of "เผยแพร่" and the date: measured at `fb11b3e` with `scripts/measure-text-contrast.ts` on seven demo posts and one synthetic post at the five widths (§9.1, #287) | 5.34:1 or more (the breadcrumb's current page); the date pill 7.75:1 |
 | `brand-primary` focus ring of a list's card against what lies beside it, its `surface-base` band, over the field's lower edge or the page (`focus-ring-banded`, §7.3): measured at `fb11b3e` with `scripts/measure-focus-contrast.ts` on `/news` at the five widths (#283, #287) | 5.09:1 or more; a few blended pixels at the cards' fractional edges at 1,024 and 768 px down to 2.77:1, under 0.5 % of the ring's neighbours |
 | `surface-base` text on a list's large card over a white picture, the least gradient behind it: the title, the summary and the label's words on its `brand-dark` 40 % fill, measured at `fb11b3e` with `scripts/measure-text-contrast.ts` and `scripts/screenshot-fixtures/news-list-light-picture.ts` on `/news` at the five widths (§7.3, #284, #287) | the title 6.74:1, the summary 8.98:1, the label 6.35:1 or more; on a large card without a picture, over its `deep-visual`, 11.12:1 or more |
 | `brand-primary` focus ring of a list's large card on `/news`, over the field's edge, against what lies beside it with its band: measured at `fb11b3e` with `scripts/measure-focus-contrast.ts` at the five widths (#284, #287) | 4.06:1 or more (1,024 px; 5.47:1 or more at the others), none of the ring's neighbours under 3:1; the field's edge under the ring alone reads down to 1.00:1, which the band is for |
-| `accent-warm` focus ring of the search pill around its field, on the deep field (§8.1; the Homepage, `/search` and the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more, but on the Homepage at 1,440 and 1,024 px, where the pill lies at a fractional height, a few blended pixels of its white edge down to 2.13:1, 1 % or less of the ring's neighbours; its button's `brand-primary` ring 6.45:1 under it |
-| `accent-warm` (the counts' numbers, large text) on the band's gradient, over its glow: measured (§8.9) | 3.22:1 or more |
+| `accent-warm` focus ring of the search pill around its field, on the deep field (§7.8; `/search` and the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more; its button's `brand-primary` ring 6.45:1 under it |
+| `brand-dark` (the headline) and `text-primary` (the subline) on the Homepage's hero band, over its soft lights, with a Featured item and without: measured at `1982cc2` with `scripts/measure-text-contrast.ts --all-text` at the five widths (§8.1, #694) | 9.68:1 or more (768 px); 13.54:1 or more (320 px) |
+| `brand-primary` focus ring in the hero: around the search pill, on the band; around the pill's button, on the pill; around the Featured card, on the band: measured at `1982cc2`, the card's at `4581c07`, with `scripts/measure-focus-contrast.ts` at the five widths (§8.1, #694) | under the ring 4.86:1 or more; 6.45:1; 1 to 2 % of the card's ring under 3:1, where a drawing lies over the card's corner |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -523,20 +519,19 @@ is stated in text with colour in support.
   `astro.config.mjs`, `src/assets/fonts/README.md`), and no font request leaves the site. An `h1` to
   `h6` takes Mitr by itself; a title that is no heading, such as the site title or a Quick Access
   card's label, takes `font-heading`. Until Mitr's files arrive its text shows in Anuphan.
-- **Feature 021's scale** is §3.1's first table. A page takes it with its own ticket; the sizes
-  below are of the pages that wait for theirs.
+- **Feature 021's scale** is §3.1's first table. A page takes it with its own ticket, and the
+  Homepage has it in its hero and its section headings (§8, §8.1; #694); the sizes below are of
+  what waits for its ticket.
 - **Headings:** a page's H1 is H3 size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1
   of a list page on the deep field (the News, Health News, Health Content, Activities,
-  Announcements and Documents lists) is
-  `section-title` instead, under its label (§7.8). A Homepage section's H2 is `section-title` (§3.1), under a label at label size between slashes, and so is
-  the H2 over an Activity's photos (§9.2). The
+  Announcements and Documents lists) is `section-title` instead, under its label (§7.8), and so is
+  the H2 over an Activity's photos (§9.2). A Homepage section's H2 is `section-heading` (§8). The
   Homepage's H1, the site title, is out of sight: the hero's headline shows in its place (§8.1).
   The Leadership strip's H2 is H3 size in bold, its compact heading (§8.5). Keep the `h1` → `h2`
   → `h3` order whatever the visual size.
-- **Sizes beyond the scale** are the Homepage's (§3.1), and one of them a list heading's:
-  `hero-headline` and
-  `hero-headline-alone` for the hero's headline, up to 44 px beside a Featured card and 52 px
-  without one; `section-title`, up to 42 / 54, also a list page's H1 on the deep field (§7.8) and the H2 over an Activity's photos (§9.2); and `telephone`, 40 / 52, on the contact card from 640 px. The
+- **Sizes beyond the scale** are `section-title`, up to 42 / 54, a list page's H1 on the deep field
+  (§7.8) and the H2 over an Activity's photos (§9.2); and `telephone`, 40 / 52, on the Homepage's
+  contact card from 640 px (§3.1). The
   header's title scales with the window below 411 px (§7.4).
 - **Copy:** concise, natural Thai. Dates and categories sit below the title in emphasis, wherever
   they come: on the News cards and a Post page's header the publication date and the category
@@ -588,11 +583,11 @@ own module.
   round buttons hold 20 px icons, `x`, `zoom-in` or `zoom-out`, and `chevron-left` and
   `chevron-right`, which go from photo to photo, not to a page (§9.13).
 - **Direction:** an onward link on this site ends in `chevron-right`, and a link that leaves it in
-  `arrow-up-right` (Product Owner, #51 comments 6536026977, 6536052180). On the Homepage, a round
-  button, a section heading's link and a card take `arrow-right` instead (Product Owner,
+  `arrow-up-right` (Product Owner, #51 comments 6536026977, 6536052180). On the Homepage a section
+  heading's link and a card take `arrow-right` instead (Product Owner,
   2026-11-11: #241 comment 6791096480, item 1), and so does the link of a list's heading on the
   deep field, at 16 px (§7.8; spec #280 "List heading"): 16 px in the heading's link and in the links on the field (`FieldLinks`) under `/services`' lead and under the 404 page's search pill, 20 px in the search
-  pill's submit button (§8.1, on the Homepage, `/search` and the 404 page), on the Featured card, on a Homepage Service card and in the circle at the end of a Current Announcement's row (§8.7), and 16 px after a Health Content card's "อ่านต่อ" (§8.8). The Health Service Discovery form's button opens with a 20 px `search` icon (§8.9). On the contact card a detail opens with a 20 px icon that stands for its name (`map-pin`, `clock`), the telephone number with a 24 px `phone`, and its button ends in a 20 px `arrow-right`; a Quick Access card keeps a 24 px arrow, `arrow-right` (§8.11). The search pill's field opens with a 20 px `search`
+  pill's submit button (§7.8, on `/search` and the 404 page), after the Featured card's "อ่านรายละเอียด" (§8.1), on a Homepage Service card and in the circle at the end of a Current Announcement's row (§8.7), and 16 px after a Health Content card's "อ่านต่อ" (§8.8). On the contact card a detail opens with a 20 px icon that stands for its name (`map-pin`, `clock`), the telephone number with a 24 px `phone`, and its button ends in a 20 px `arrow-right`; a Quick Access card keeps a 24 px arrow, `arrow-right` (§8.11). The search pill's field, and the hero's search (§8.1), open with a 20 px `search`
   icon, and a section heading's tile and a visual's tile hold a 24 px icon: the plain visual's, and the deep visual's on the large News card (`heart` on both in Latest News, `heart-pulse` on a Health Content card's; on a list's cards, small and large, `message-square` on `/news` and `heart-pulse` on Health News and Health Content, §7.3; in a
   list heading's tile `heart` on `/activities`, `file-text` on `/announcements`, `folder-open` on
   `/documents`, `search` on `/search` and `search-x` on the 404 page, §7.8), and so does a row's light tile, its icon in `brand-primary` (§7.3; Feature
@@ -637,12 +632,31 @@ own module.
 - **Accessibility:** an icon is decorative. Lucide hides it from assistive technology, the text
   names the link or button, and an icon-only action has an accessible name. Every icon takes
   `shrink-0`, and its colour is a token through `currentColor`.
-- `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>`, and
-  each icon from its own module at 16, 20 or 24 px with `shrink-0`.
+- `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>` but
+  the drawing components' (§5.1), and each icon from its own module at 16, 20 or 24 px with
+  `shrink-0`.
 
 **A logo is not an icon.** The header's logo is the site setting's file (Admin → Settings), and
 production sets the office's approved file: the MOPH emblem, as the legacy site shows it (grill of
 2026-11-04, Q5). Until one is set, the header shows a decorative placeholder mark.
+
+### 5.1 Drawings
+
+A drawing is a friendly picture beside the words (Feature 021 #694; spec #692 "Illustrations"),
+where an icon is a sign on a control or a fact.
+
+- **The drawing components are the one place the site draws an `<svg>` by hand:**
+  `src/components/drawings/`, one component for each drawing over the frame they share,
+  `Drawing`. Only what a page shows is there: the hero's `heart`, `leaf`, `shield` and
+  `megaphone`, and the wave its band ends in (`HeroWave`; §8.1).
+- **One style:** a square of 120 units; `brand-dark` lines, 2.6 px wide at any size with round
+  ends, over shapes in `surface-base` and in the tokens' tints (`accent-warm`, `sky`, `peach`,
+  `sage`) set a little to one side. A drawing holds no colour of its own.
+- **Decoration:** a drawing says nothing the text beside it does not, so it is hidden from
+  assistive technology, takes no pointer events and reaches no word. It prints.
+- **Motion:** a part of a drawing may play one round as the page opens (§8.12).
+- `tests/node/public-icons.test.ts` fails an `<svg>` drawn by hand or imported anywhere else, and
+  a drawing with a colour outside the tokens or in sight of assistive technology.
 
 ## 6. Layout, breakpoints and spacing
 
@@ -651,9 +665,9 @@ production sets the office's approved file: the MOPH emblem, as the legacy site 
 - **Breakpoints:** Tailwind's own, and one of the site's own, `wide`, at 1,100 px (spec #692,
   confirmation 1; #693).
   - below `sm` (640 px): phones;
-  - `sm`, from 640 px: wider phones and tablets. On the Homepage the Featured card sits beside
-    the hero's headline (§8.1), the Services, the small News cards and the Health Content cards
-    go two to a row, and the Services' grid overlaps the deep field's edge (§8.4). A list's
+  - `sm`, from 640 px: wider phones and tablets. On the Homepage the Featured card holds its
+    picture beside its words (§8.1), and the Services, the small News cards and the Health Content
+    cards go two to a row. A list's
     heading has its link at its right, and the field under it or under a post's header the small
     glow in its corner (§7.8, §9.1); a list's small cards go two to a row, each with its picture
     above its text and its summary, and its large card spans the row (§7.3); a row's light tile
@@ -666,16 +680,18 @@ production sets the office's approved file: the MOPH emblem, as the legacy site 
   - `lg`, from 1,024 px: desktop, with the two-column
     layouts (the post pages, the MOIT page's table of contents) and, on the Homepage, up to
     three Services and four Health Content cards to a row, the Leadership strip in one row, the large
-    News card and the large Activity tile beside their small ones, and the Current Announcements'
-    heading beside their rows (§8.4 to §8.11). The field under a list's heading has its ring
+    News card and the large Activity tile beside their small ones, and the hero's words beside the
+    Featured card, or with nothing Featured the drawings around them (§8.1 to §8.11). The field under a list's heading has its ring
     (§7.8), a list's small cards go three to a row and its large card takes two columns or the
     whole row by the number of items (§7.3), a Document row's download and a Health Service
     row's "เปิดแผนที่" sit beside its text at the row's right, where from `sm` to `lg` each is
     under the text at its start and below `sm` across the row (§7.3), and a
     Post page's frame starts on the field beside the text and stays in view while the text is the
     longer (§9.1, §10).
-  - `wide`, from 1,100 px: 40 px gutters and the menu's panel in six columns (§7.4).
-  - `xl` is not used.
+  - `wide`, from 1,100 px: 40 px gutters, the menu's panel in six columns (§7.4) and a Homepage
+    section's widest space (§8).
+  - `xl`, from 1,280 px: the Featured card's picture takes up to 340 px and the headline beside it
+    its full size (§8.1).
   - One control has a threshold of its own: from 360 px the menu's button shows its word (§7.4).
 - **Widths checked:** 1,440 px (desktop), 375 px (a common phone) and 320 px (reflow, WCAG 2.2
   SC 1.4.10). A rule from a breakpoint is checked on both sides of it, as at 1,023 and 1,024 px
@@ -686,9 +702,9 @@ production sets the office's approved file: the MOPH emblem, as the legacy site 
 - **Container:** the 1,200 px content column, centred (`page-container`), with a gutter of 16 px,
   24 px from `md` and 40 px from `wide` (Feature 021 #693), so a 1,440 px window has 120 px either
   side. The gutter is in px: a larger browser text size leaves the text its room.
-- **Spacing:** the 4/8/12/16/24/32/48/64/80 px rhythm. Between two Homepage sections after the deep
-  field there is one space of 32 px below `sm`, 64 px from `sm` and 80 px from `lg`; the Leadership
-  strip has its own smaller space above it (§8, §8.5).
+- **Spacing:** the 4/8/12/16/24/32/48/64/80 px rhythm. A Homepage section under the hero has 36 px
+  above and below it, 64 px from `md` and 80 px from `wide`; the Leadership strip has 20 px, and
+  32 px from `md` (§8, §8.5).
 - No horizontal carousel for primary content and no fixed-height text container: Thai text, 200 %
   zoom and changed text spacing reflow.
 
@@ -702,10 +718,12 @@ this document names:
 | Area | Components |
 | --- | --- |
 | Shell | `src/layouts/SiteLayout.astro`: the header with the identity (`SiteLogo`), the search link and the menu's button with its panel; the footer; `OfficeCall`, Office Contact's telephone number and opening hours in the panel's foot (§7.4) |
-| Headings | `SectionHeading`, `ListHeading` on its `DeepField` with `ListBody` after it (and a MOIT's header, §9.11), or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435); on the Feedback page with the handling pill in its `under-lead` slot (§9.12, Feature 018 #513), `ThaiTitle` |
+| Headings | `SectionTitle`, a section's heading in Feature 021's look (§8); `SectionHeading`, Feature 008's, on the pages that wait for their ticket (§7.8); `ListHeading` on its `DeepField` with `ListBody` after it (and a MOIT's header, §9.11), or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435); on the Feedback page with the handling pill in its `under-lead` slot (§9.12, Feature 018 #513), `ThaiTitle` |
 | Cards | `ContentCard` (the Homepage's Latest News; the News, Health News, Health Content and Activities lists, in `ListCardGrid` through `ContentCardGrid` and `ActivityCardGrid`, §7.3), `HomeServiceCard` (the Homepage's Frequently Used Services; `kind="list"`, the Service catalog, and with a destination in place of a Service, `/health`'s and `/about`'s cards with `DestinationIcon`, Feature 014 #420; and `kind="section"`, a Health Service's "บริการที่ให้", §7.3, §8.4, §9.8), `HomeQuickLink` (the Homepage's Quick Access, §8.11), `ItaYearCard` (a fiscal year's card on the ITA landing, §8.3), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the 40 px `surface-soft` tile that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10, and with `other` the same rows without the card under the Feedback page's "ติดต่อทางอื่น", §9.12); a person's picture in its ring, `PersonPicture`, which `LeaderCard`, `UnitPanel` and the Homepage's Leadership strip share (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
-| Homepage | `HomeHero`; `SearchPill`, the site's white search pill, the hero's, `/search`'s and the 404 page's, each with its own placeholder, the Homepage's alone with its submit state (§7.8, §8.1, §8.9; Feature 015 #433, #435) |
-| Fields | `DeepField`: the deep green field under the Homepage's hero and Services (§8.1, §8.4), a list's heading (§7.8), a Post page's header (§9.1), an Announcement's (§9.4), a Document's (§9.5), a Health Report's (§9.6), a Service's (§9.7), a Health Service's (§9.8), a Basic Page's (§9.9), and `/about`'s, a list's field under a Basic Page's header (§9.9), and a MOIT's page, its body over the field's edge in `ListBody` (§9.11) |
+| Homepage | `HomeHero` on its `HeroBand`, with `HeroSearch` and the drawings (§8.1; Feature 021 #694); `SectionTitle`, a section's heading in Feature 021's look (§8) |
+| Drawings | `src/components/drawings/`: `HeartDrawing`, `LeafDrawing`, `ShieldDrawing` and `MegaphoneDrawing` over `Drawing`, and `HeroWave` (§5.1, §8.1) |
+| Search | `SearchPill`, the white search pill on the deep field, `/search`'s and the 404 page's, each with its own placeholder (§7.8; Feature 015 #433, #435) |
+| Fields | `DeepField`: the deep green field under a list's heading (§7.8), a Post page's header (§9.1), an Announcement's (§9.4), a Document's (§9.5), a Health Report's (§9.6), a Service's (§9.7), a Health Service's (§9.8), a Basic Page's (§9.9), and `/about`'s, a list's field under a Basic Page's header (§9.9), and a MOIT's page, its body over the field's edge in `ListBody` (§9.11) |
 | Posts | `PostHeader`, `PostColumns`, `PostBody` with `TopicPills`, `ActivityPhotos`, `RichText`; `Lightbox`, the script and the icons with which the photos and the post's picture open over the page (§9.13; Feature 019 #552); `CardOverField`, an Announcement's, a Document's, a Health Report's, a Service's and a Health Service's page under a Post page's header (§9.4 to §9.8), with `FileBlock`, the file first in the card of a Document's and a Health Report's page (§9.5, §9.6); `BasicPageContent`, a Basic Page on `/pages/{slug}` and `/about/organization`, its header in `PostColumns` without a picture, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9), and a MOIT's page, on its own `DeepField` with `ListBody` after it, with "MOIT n" opening its H1 and the H1 no larger than H2 size (§9.11) |
 | Forms | `FeedbackForm`, the Feedback page's form in its card over the field's edge, with the type picker's radio tiles, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515) |
 | Chips | `TopicChip`: a Health Topic chip, on the Homepage's Health Information (§8.8) and a post's Health Topics (§9.1) |
@@ -742,7 +760,7 @@ this document names:
   `kind="list"`: its name an H2, at rest the `card` shadow and under the pointer `deep`, as the
   lists' cards. `/services` lays the cards in a plain grid, three to a row from `lg`, two from `sm`
   and one below at any count from one to twelve, 20 px apart from `sm` and 12 px below, without
-  the Homepage's rule for four or its overhang below the field; each card reveals as it comes into
+  the Homepage's rule for four; each card reveals as it comes into
   the window (§8.12). The cards follow the filter form over the field's edge (§7.8), and their
   focus ring lies on the card's white, inside its edge, so it needs no band. A Health Service's
   "บริการที่ให้" shows the same card, `kind="section"`: its name an H3 under the section's H2, the
@@ -1183,19 +1201,20 @@ fiscal year's page (`/ita/{fiscal-year}`), and since Feature 015 #433 (spec #432
 and 9) Search (`/search`), and since #435 (spec #432 decisions 5, 6 and 11) the site's 404 page,
 without a breadcrumb.
 
-- **The field** is the Homepage's deep green field (`DeepField` with `kind="list"`, the
-  `deep-field` utility; §8.1): lower corners of radius 32 (24 below `sm`), `surface-base` text and
-  the `accent-warm` focus ring. What lies on it differs, each from a measure on the prototype (spec
-  #280 "Measured in the prototype": with the Homepage's glows and rings a list's lead read 3.42:1
+- **The field** is the deep green field (`DeepField` with `kind="list"`, the
+  `deep-field` utility): lower corners of radius 32 (24 below `sm`), `surface-base` text and
+  the `accent-warm` focus ring. What lies on it is little, from a measure on the prototype (spec
+  #280 "Measured in the prototype": with more glows and rings a list's lead read 3.42:1
   and an outlined link's words 2.47:1):
   - from `sm` its glow is small, 28 % of the field's width by 12 rem at the upper right corner;
     below `sm` it is the utility's phone glow;
   - it has the large ring alone, from `lg`;
   - it has no `accent-warm` glow and no small ring, and no `surface-soft` glow either, as the
     prototype's field (Product Owner, 2026-11-13: #281 comment 6847783611, item 2).
-- **On it, in this order:** the breadcrumb (§7.5), 24 px under the header; the Homepage's section
-  heading block (§8) with the page's H1 in `section-title` (§4), an `accent-warm` icon tile with a
-  `brand-dark` 24 px icon and the slashed label; and the lead at body-large, 16 px under the
+- **On it, in this order:** the breadcrumb (§7.5), 24 px under the header; the heading block of
+  Feature 008's look (`SectionHeading`) with the page's H1 in `section-title` (§4), an
+  `accent-warm` icon tile, 72 px and 52 px below `sm`, with a
+  `brand-dark` 24 px icon and the label between slashes; and the lead at body-large, 16 px under the
   heading. The breadcrumb and the heading are 24 px apart below `sm` and 32 px from `sm`. Every
   text is solid `surface-base`: `scripts/measure-text-contrast.ts` cannot read text at 90 % white,
   which Tailwind writes as `color-mix`.
@@ -1213,16 +1232,16 @@ without a breadcrumb.
   over its H1 "ความรู้สุขภาพ". Each has the `heart-pulse` icon and no link, and keeps its lead, its
   title in the head and its breadcrumb (spec #280 "Decisions", 3).
 - **`/activities`** is labelled "ภาพกิจกรรม" over its H1 "กิจกรรม", with the `heart` icon, and
-  **`/announcements`** "แจ้งให้ทราบ" over "ประกาศ", with `file-text`, as their Homepage sections
-  (§8.7, §8.10); both breadcrumbs go through ข่าวสาร. **`/documents`** is labelled "เข้าถึงข้อมูล",
-  the Homepage's Quick Access label (§8.11), over "เอกสารเผยแพร่", with `folder-open`, its
+  **`/announcements`** "แจ้งให้ทราบ" over "ประกาศ", with `file-text`;
+  both breadcrumbs go through ข่าวสาร. **`/documents`** is labelled "เข้าถึงข้อมูล",
+  over "เอกสารเผยแพร่", with `folder-open`, its
   breadcrumb under หน้าแรก. None has a link, and each keeps its lead, its title in the head and its
   breadcrumb (spec #311 "Decisions", 3).
 - **`/health`** and **`/health/reports`** are labelled "สุขภาพ", as Health Content, over their H1s
   "ข้อมูลสุขภาพ" and "รายงานสุขภาพ", with `heart-pulse` and `file-chart-column`; **`/services`**
-  "บริการ" over "บริการประชาชน", with `users`, as the Homepage's Frequently Used Services (§8.4); and
-  **`/health-services`** "หน่วยบริการ" over "หน่วยบริการสุขภาพที่เกี่ยวข้อง", with `hospital`, as the
-  Homepage's Health Service band (§8.9), whose H2 it does not take (spec #338 "Decisions", 14).
+  "บริการ" over "บริการประชาชน", with `users`; and
+  **`/health-services`** "หน่วยบริการ" over "หน่วยบริการสุขภาพที่เกี่ยวข้อง", with
+  `hospital` (spec #338 "Decisions", 14).
   None has a pill link, and each keeps its lead, its title in the head and its breadcrumb (spec
   #338 "Decisions", 5).
 - **The About Document pages** are labelled "เกี่ยวกับเรา", the About section's title, over their
@@ -1236,7 +1255,7 @@ without a breadcrumb.
 - **`/about/personnel`** is labelled "เกี่ยวกับเรา" over its H1 "บุคลากร", with `users-round`, its
   breadcrumb through เกี่ยวกับเรา. It has no link, and keeps its lead, its title in the head and its
   breadcrumb (spec #365 decision 4; Feature 012 #370).
-- **`/contact`** is labelled "ติดต่อ", the Homepage Contact Summary's label (§8.11), over its H1
+- **`/contact`** is labelled "ติดต่อ" over its H1
   "ติดต่อเรา", with `headset`, its breadcrumb under หน้าแรก, as it belongs to no section. It has no
   link, and keeps its lead, its title in the head and its breadcrumb (spec #365 decision 4; Feature
   012 #369). Its details card lies over the field's edge; with no Office Contact detail set nothing
@@ -1257,7 +1276,7 @@ without a breadcrumb.
   2; Feature 015 #433). It has no pill link or links under the lead, and shows its lead in the
   start state alone, an address without `q`, so a phone's first result starts higher (decision 4:
   at 375 px no lower than 706 px). Under the heading block, or the lead, 24 px below
-  `sm` and 32 px from `sm`, lies the site's search pill (§8.1), holding the address's query, with
+  `sm` and 32 px from `sm`, lies the search pill (`SearchPill`, below), holding the address's query, with
   the placeholder "ค้นหาบริการ ข่าวสาร หน่วยบริการ หรือเอกสาร…" and no submit state (decision 9;
   spec #432 "The search pill"). Before a search nothing lies over the field's edge: the field ends
   40 px under the pill below `sm` and 48 px from `sm`, and the page's own 64 px, 80 px from `lg`,
@@ -1272,14 +1291,24 @@ without a breadcrumb.
   apart; a group at 0 or a page past
   the last shows its empty state under the card in their place (spec #432 "`/search`: each state
   over the field's edge"). With motion allowed the heading block, then the lead, then the pill
-  rise in, the pill as the hero's search does; each result's row reveals as it comes into the
+  rise in; each result's row reveals as it comes into the
   window (#434); the breadcrumb, the groups' card, an empty state and the pager show at once.
+- **The search pill** (`SearchPill`; `/search` and the 404 page) is white, 68 px high (60 px below
+  `sm`), at most 540 px wide and 640 px from `lg`, with a round `accent-warm` submit button of
+  52 px (44 px below `sm`). Its field and its form are labelled "ค้นหาในเว็บไซต์", and it submits
+  to `/search`. While its field has focus, from a click as from Tab, the field shows no ring of its
+  own and the whole pill takes the `accent-warm` ring of the parts on the field, 3 px wide and 2 px
+  outside it; its button keeps the page's `brand-primary` ring on the pill's white
+  (`focus-ring-on-light`). A browser without `:has()` draws no ring around the pill, and there the
+  field keeps its own `brand-primary` ring inside the pill (Product Owner, 2026-11-24: #436 comment
+  7135305142, option A). The button's growth on hover moves only without a reduced-motion
+  preference.
 - **The 404 page** is labelled "ขออภัย" over its H1 "ไม่พบหน้าที่คุณต้องการ", with `search-x`, and
   has no breadcrumb (spec #432 decisions 6 and 11; Feature 015 #435; `ListHeading` with
   `crumbs={null}`). Its heading block starts 40 px under the header below `sm`, 56 px from `sm` and 72 px
   from `lg`. Under the heading block, 16 px, its sentence "ที่อยู่นี้อาจพิมพ์ไม่ถูกต้อง
-  หรือหน้านี้อาจถูกย้ายหรือนำออกแล้ว" at body-large; then the site's search pill (§8.1), empty, with the
-  hero's placeholder "คุณกำลังมองหาอะไร?", up to 640 px from `lg` and with no submit state (decision
+  หรือหน้านี้อาจถูกย้ายหรือนำออกแล้ว" at body-large; then the search pill (above), empty, with the
+  placeholder "คุณกำลังมองหาอะไร?", up to 640 px from `lg` and with no submit state (decision
   5); then "กลับไปหน้าแรก" to `/` and "ติดต่อเรา" to `/contact` as `/services`' links under its
   lead (`FieldLinks`, below), with no button but the pill's and no "404" numeral. The heading block with its sentence, the pill and the links are 24 px apart
   below `sm` and 32 px from `sm`. Nothing lies over the field's edge: the field ends 48 px under
@@ -1477,96 +1506,116 @@ without a breadcrumb.
 
 ## 8. Homepage
 
-Source: `current/04-homepage.md` v2.8 and `current/03-sitemap.md` v2.8. The sections, in `04` §3's
-order:
+Source: `current/04-homepage.md` v2.9 and `current/03-sitemap.md` v2.8. The sections, in `04` §3's
+order (Feature 021 #694; spec #692 "The Homepage"):
 
 1. Header / navigation / reachable search.
-2. Featured (optional; one item, not an autoplay carousel).
-3. Frequently Used Services (curated, up to 6).
-4. Leadership (the first three by Leadership order, in one strip; §8.5).
-5. Latest News (the five newest, the first as a large card; §8.6), then the Current Announcements
-   (the four newest, as dated rows; §8.7).
-6. Health Information (Health Topic chips, then the latest 4 Health Content items; §8.8).
-7. Health Service Discovery (a band with the directory's counts and a form into
-   `/health-services`, no directory on the Homepage; §8.9).
+2. The hero: the headline, the site search and Featured (optional; one item, not an autoplay
+   carousel; §8.1).
+3. Leadership (the first three by Leadership order, in one strip; §8.5).
+4. Frequently Used Services (curated, up to 6; §8.4).
+5. Latest News (the five newest, the first as a large card; §8.6).
+6. Current Announcements (the four newest, as dated rows; §8.7).
+7. Health Information (Health Topic chips, then the latest 4 Health Content items; §8.8).
 8. Activities (the latest five, by when they were held, as picture tiles; §8.10).
 9. Quick Access (optional, up to 4 shortcuts to canonical destinations; §8.11).
 10. Contact Summary (one card with the office's telephone, address and hours; §8.11).
 11. Footer.
 
-Each section after the hero, except the Leadership strip with its own
-compact heading (§8.5), opens with `SectionHeading` (spec #239
-"Section headings"): an icon tile (72 px, 52 px below `sm`; a `brand-primary` to `brand-dark`
-gradient with an `accent-warm` icon, or `accent-warm` with a `brand-dark` icon on a dark surface),
-a label between slashes, and the H2. The label is `brand-primary`, `accent-warm` on `brand-dark`,
-and `surface-base` on the deep field (§8.4). Frequently Used Services, the Current Announcements,
-Health Information and Activities are named as their lists are ("บริการประชาชน", "ประกาศ",
-"ความรู้สุขภาพ", "กิจกรรม"), and Latest News is "ข่าวประชาสัมพันธ์" (spec #239 "Section headings").
-Each of these headings holds a pill link to the section's list that reads "ทั้งหมด", named
-"ดู…ทั้งหมด" with the section's name; below `sm` it is a round 44 px arrow button with the same
-name (`SectionListLink`). A heading has no lead; the Current Announcements show their lead and
-their link beside it (§8.7), and the Health Service Discovery band its lead under it (§8.9). Quick
-Access is "ข้อมูลและเอกสารสำคัญ" under the label "เข้าถึงข้อมูล", and the Contact Summary
-"ติดต่อสำนักงาน" under "ติดต่อ" (§8.11).
+A section with nothing to show is left out. What a section shows under its heading keeps Feature
+008's cards until its own ticket of Feature 021: Leadership, Services and Quick Access #695, News
+and Activities #696, Health Content and Contact #697, and the Announcements #703.
 
-**The space between sections.** Between two neighbours after the deep field there is exactly one
-space: 80 px from `lg`, 64 px from `sm` and 32 px below. `src/lib/homepage-spacing.ts` decides
-which of the two has it, from the sections the page shows, and
-`tests/node/public-homepage-spacing.test.ts` reads every combination (Product Owner, 2026-11-12:
-#247 comment 6820010972). A section on the page's colour has the space below it, and above it only
-where what precedes it leaves none: the deep field, or the Current Announcements, a band with its
-space inside it. The Leadership strip has its own smaller space above and hands its space below
-to Latest News (§8.5).
+**The section heading** (`SectionTitle`; spec #692 "Section heading") opens each section after the
+hero, except the Leadership strip with its own compact heading (§8.5): the H2 in `section-heading`,
+`brand-dark`; under it, where a section gives one, a lead in `copy`, `text-secondary`; and at its
+right a link to the section's own list, `copy` at 600 in `brand-dark` over a 2 px underline at
+30 %, with a 16 px `arrow-right`, 44 px high. Under the pointer the underline fills and the arrow
+moves 4 px, the arrow only where motion is allowed. The link stands under the heading where both
+do not fit one line. No icon tile and no label between slashes: a screen reader hears the section's
+name alone. The heading is 20 to 36 px above what follows it, with the window's width. A word the
+title keeps whole (§4.1) may break where the heading's row is under 12 rem, which only a visitor's
+larger text size makes it. The words:
+
+| Section | H2 | Link |
+| --- | --- | --- |
+| Frequently Used Services | "บริการประชาชน" | "บริการทั้งหมด" |
+| Latest News | "ข่าวประชาสัมพันธ์" | "ข่าวทั้งหมด" |
+| Current Announcements | "ประกาศ" | "ประกาศทั้งหมด", until #703 (Product Owner, 2026-12-27: #694 comment 8110346911) |
+| Health Information | "ความรู้สุขภาพ" | "ความรู้สุขภาพทั้งหมด" |
+| Activities | "ภาพกิจกรรม" | "กิจกรรมทั้งหมด" |
+| Quick Access | "ข้อมูลและเอกสารสำคัญ" | none |
+| Contact Summary | "ติดต่อสำนักงาน" | none |
+
+**The grounds and the space.** Under the hero the sections the page shows stand on `surface-base`
+and on `bg-page` in turn, the first of them on white, which the hero's wave takes (§8.1). A
+section's space is its own, the same above and below: 36 px, 64 px from `md` and 80 px from `wide`,
+and for the Leadership strip 20 px and 32 px from `md`.
 
 ### 8.1 Hero and Featured
 
-The hero (`HomeHero`; spec #239 "Hero and Featured") opens the page on the deep green field
-(`DeepField`), which it shares with the Frequently Used Services (§8.4) and whose lower
-corners are radius 32 (24 below `sm`):
+The hero (`HomeHero`; Feature 021 #694; spec #692 "The hero (every page)", "The Homepage") opens
+the page without a breadcrumb, on the light band.
 
-- **The chip** reads "เว็บไซต์ทางการ · กระทรวงสาธารณสุข".
-- **The headline** is the office summary sentence, with "ด้านสุขภาพ" in `accent-warm`, in
-  `hero-headline` (§3.1). From `lg` it breaks into three fixed lines; below `lg` it wraps with the
-  window. It is a paragraph that names the hero; the page's H1 is the site title, out of sight.
-- **The search** is a white pill, 68 px high (60 px below `sm`) and at most 540 px wide, with a
-  round `accent-warm` submit button of 52 px (44 px below `sm`). Its field and its form are
-  labelled "ค้นหาในเว็บไซต์", and it submits to `/search`. It is the site's search pill
-  (`SearchPill`), which `/search` shows too under its heading on the field, holding the query, with
-  its own placeholder, up to 640 px from `lg` and without the submit state (§7.8; Feature 015
-  #433), and the 404 page under its sentence, empty, with the hero's placeholder, up to 640 px from
-  `lg` and without the submit state (§7.8; #435); here the placeholder is "คุณกำลังมองหาอะไร?".
-  While its field has focus, from a click as from Tab, the field shows no ring of its own and the
-  whole pill takes the `accent-warm` ring of the parts on the field, 3 px wide and 2 px outside it;
-  its button keeps the page's `brand-primary` ring on the pill's white (`focus-ring-on-light`). A
-  browser without `:has()` draws no ring around the pill, and there the field keeps its own
-  `brand-primary` ring inside the pill. This holds on every page that shows the pill (Product
-  Owner, 2026-11-24: #436 comment 7135305142, option A).
-- **The Featured card** is one link to the item, at most 400 px wide (340 px below `sm`): a white
-  card tilted 2° over an `accent-warm` sheet, which straightens on hover and on focus. It holds
-  the picture's frame, 360 px high (260 px below `sm`), then "เรื่องเด่น" with the date the item's
-  own list shows it by (a Service has none), the title as the card's H2, and an arrow. From `sm` it
-  sits beside the headline, and below `sm` under the search, centred (Product Owner, 2026-11-11:
-  #241 comment 6791096480, item 2).
-- **The picture** shows whole in the frame, never cropped: the office's landscape pictures are
-  text banners, and its portrait ones are One Pages. Behind it the frame shows a blurred copy of
-  the picture that covers the frame, a second image. An item without a picture shows the plain
-  visual with an icon tile.
-- **With nothing Featured** the hero is one column: no card, the headline in
-  `hero-headline-alone`, which is larger from `sm` (#241 comment 6791096480, item 3), and from
-  `lg` the search up to 640 px wide.
+- **The band** (`HeroBand`, the `hero-band` utility) is `surface-soft` with three soft lights:
+  `sky` from the upper left, `peach` from the upper right and `plain-visual-to`, a light green, from
+  below. It ends in a wave (`HeroWave`), three waves one over another in the colour of the section
+  under it, the last one whole. Its text is dark and its focus ring `brand-primary`. Under forced
+  colours the lights and the wave go.
+- **The words:** the headline "ดูแลสุขภาพ เคียงข้างชุมชน เพื่อคนอำเภอสอง", in `headline`,
+  `brand-dark`, on three lines at every width; the subline "ศูนย์กลางข้อมูล บริการ และการประสานงาน
+  ด้านสุขภาพของประชาชนในอำเภอสอง" in `copy`, `text-primary`; then the search. Both sentences are the
+  prototype's samples until the Product Owner's own (spec #692). The headline is a paragraph that
+  names the hero; the page's H1 is the site title, out of sight.
+- **The search** (`HeroSearch`) is a white pill with the `soft` shadow and a 1 px `border-input`
+  edge (Product Owner, 2026-12-27: #694 comment 8112994066), up to 520 px wide: a 20 px
+  `search` icon, the field with the placeholder "ค้นหาในเว็บไซต์", which also names the field and
+  the form, and a `brand-dark` pill button that says "ค้นหา", `brand-primary` under the pointer.
+  The field and the button are 44 px high or more. It submits to `/search`. While its field has
+  focus the whole pill takes the `brand-primary` ring, 3 px wide and 2 px outside it, and the field
+  shows none of its own, where the browser has `:has()` (§7.8); the button has its own ring. Its
+  submit state is below.
+- **The Featured card** is one link to the item: a white card, radius 28, with the `lift` shadow. It
+  holds the picture, then "เรื่องเด่น" in an `accent-warm` pill, the date the item's own list shows
+  it by (a Service has none), the title as the card's H2, and "อ่านรายละเอียด" with a 20 px
+  `arrow-right`. Under the pointer it rises 4 px inside its place, and on focus with its focus ring,
+  only where motion is allowed. `megaphone` stands at its upper right corner and `heart` at its
+  lower left one, 56 to 92 px with the window; each covers the ring where it lies over the card's
+  edge. A word the title keeps whole (§4.1) may break where the words' column is under 10 rem,
+  which only a visitor's larger text size makes it, so the title stays inside the card at a text
+  size of 200 %.
+- **The picture** shows whole, never cropped, 440 px high at most: the office's landscape pictures
+  are text banners, and its portrait ones are One Pages. Below `sm` it is above the words; from `sm`
+  it is at their left, up to 45 % of the card, and from `xl` up to 340 px. **An item without a
+  picture** shows its words alone across the card, with no visual in the picture's place (Product
+  Owner, 2026-12-27: #694 comment 8110346911), and with room for the two drawings: 48 px under the
+  words, 56 px from `sm`, and 2 rem over them where a larger text size leaves the window under
+  12 rem.
+- **From `lg`** the words stand at the left and the card at their right, 45 to 55 with 56 px
+  between; **below it** the card is under the words. Between `lg` and `xl` the headline beside a
+  card is `page-title`: at its own size its longest line is wider than the words' column there.
+- **With nothing Featured** the words are one centred column, and from `lg` four drawings of 92 px
+  stand around them: `heart` and `leaf` at the left, `shield` and `megaphone` at the right. Below
+  `lg` none shows.
 - The hero shows no summary of the Featured item, no telephone number and no hours.
-- White text on the field's lightest part, `deep-highlight`, is 4.30:1, so the field carries the
-  headline, which is large text, and smaller text at its darker left. Focus rings on the field are
-  `accent-warm`, the Featured card's link and the search pill around its field among them, and
-  `brand-primary` on the pill's button inside its white.
-- The card's tilt and the submit button's growth on hover move only without a reduced-motion
-  preference.
+
+**The submit state** (spec #239 "Motion and loading"; `HeroSearch`): after submit, the button of
+the hero's site search shows a spinner over its word, a 20 px ring in the word's colour with one
+quarter open, and keeps its size; a further submit is ignored until the page changes (#246 comment
+6816725778, item 3). The mark is taken off when the page is shown again from history, as after the
+browser's back button, and after ten seconds, so a result that never opens in the window (a stopped
+load, one opened in another tab) does not leave the form shut. The spinner turns only under
+`prefers-reduced-motion: no-preference`. This is the Homepage's one script, inline at its end, and
+one of the site's three (the others are the Feedback page's copy button, §9.12, and the lightbox,
+§9.13); without JavaScript the form submits as a plain form. The search pill on `/search` and on the
+404 page has no submit state, and neither page has a script (spec #432 "The search pill"; Feature
+015 #433, #435).
 
 ### 8.2 Phones
 
 Below 640 px every section keeps its order (Product Owner: "โอเค เฉพาะหน้าแรก"; `04` §15).
 
-- The space between two sections is 32 px (§8).
+- A section has 36 px above and below it, and the Leadership strip 20 px (§8).
 - Quick Access goes two to a row, 12 px apart, in compact cards (§7.3). The Frequently Used
   Services go one to a row (§8.4).
 - The Activities show the large tile across the row and the others two by two, a small tile
@@ -1575,22 +1624,7 @@ Below 640 px every section keeps its order (Product Owner: "โอเค เฉ�
 - Latest News shows the large card and three compact rows (§8.6).
 - The Current Announcements show three rows (§8.7).
 
-The Homepage's height with the demo dataset, measured on 2026-11-13 on the development runtime at
-`94b8621`, the head of `008-homepage-redesign`, with `scripts/capture-screenshots.mjs`: 5,541 px at
-1,440 px, 5,704 px at 1,024 px, 7,557 px at 768 px, 6,344 px at 375 px and 6,866 px at 320 px, with
-the dataset's two Leadership in the strip (§8.5), five News (§8.6), four Current Announcements
-(§8.7), five Health Topic chips and four Health Content items without pictures (§8.8), four
-Health Services in three Areas (§8.9), five Activities and no Quick Access shortcut (§8.10,
-§8.11).
-
-The Product Owner accepted a longer phone and tablet Homepage with the prototype: 6,319 px at
-390 px and 7,390 px at 768 px (spec #239 "Measured in the prototype"). The built page is 6,344 px
-at 375 px and 7,557 px at 768 px, 167 px above the tablet figure, which the Product Owner accepted
-on 2026-11-13 (#250 comment 6841312242, item 3). The height moves with the titles
-and the number of items: without a current Announcement it is 4,747 px at 1,440 px and 5,694 px at
-375 px, and with three Quick Access shortcuts 5,819 and 6,646 px, measured at the same commit with
-`scripts/capture-with-fixtures.ts` and `scripts/screenshot-fixtures/homepage-no-announcements.ts`
-and `homepage-quick-access.ts`.
+The Homepage's height moves with the titles and the number of items.
 
 ### 8.3 ITA in V1; Dashboard deferred
 
@@ -1692,16 +1726,13 @@ static marketing content.
 ### 8.4 Frequently Used Services
 
 The Frequently Used Services (`HomeServiceCard`; spec #239 "Frequently Used Services") follow the
-hero on the same deep field, under the section heading with its "ทั้งหมด" link in the dark form:
+Leadership strip under the section heading (§8):
 
 - **The grid** holds up to 6 cards: three to a row from `lg`, two from `sm` and one below `sm`,
   20 px apart (12 px below `sm`). Four Services go two to a row from `lg` too, so no cell is empty.
-- **From `sm` the grid's lower 110 px lie below the field** (`--field-overhang`), on the page, and
-  the field leaves that room under it, so the next section starts below the cards. A card is
-  144 px high or more there, so the last row starts on the field, with one row as with two. Below
-  `sm` the cards end inside the field, 40 px above its edge. With no Service the section is left
-  out and the field ends under the hero, with no room left under it.
-- **A card** is white, radius 22, with the `deep` shadow and 24 px of padding (16 px below `sm`).
+  With no Service the section is left out.
+- **A card** is white, radius 22, with the `deep` shadow, 144 px high or more from `sm`, with 24 px
+  of padding (16 px below `sm`).
   It holds the Service's icon (§5), 24 px, in a `surface-soft` tile of 56 px (48 px below `sm`),
   the name as an H3 at 18 / 30 semibold, the summary at 14 / 22 in `text-secondary-on-soft`,
   clamped to three lines and hidden below `sm`, and a 20 px `arrow-right`. A `surface-soft` circle
@@ -1712,29 +1743,23 @@ hero on the same deep field, under the section heading with its "ทั้งห
   320 px).
 - **The Service catalog shares the card** (`kind="list"`, §7.3; Feature 011 #340): its name an
   H2, and at rest the `card` shadow, taking `deep` under the pointer (spec #338 decision 21), where
-  the Homepage's cards keep `deep` at rest on the field. A Health Service's page shares it under
+  the Homepage's cards keep `deep` at rest. A Health Service's page shares it under
   its "บริการที่ให้" (`kind="section"`, §9.8; Feature 011 #345), its name an H3 with the catalog's
-  shadows. The link, the pointer and the focus ring's colours below hold for all three; the
-  catalog's and a Health Service's cards lie on the page, so there the ring lies on the card's
-  white alone (§7.3). `/health` and `/about` share the catalog's card for their destinations
+  shadows. The link, the pointer and the focus ring's colours below hold for all three. `/health` and `/about` share the catalog's card for their destinations
   (`kind="list"` with a destination, §7.3; Feature 014 #420), over the field's edge, where the ring
   inside the card's edge lies on its white too.
 - **One link** named by the Service's name covers the card, as on the shared cards (§7.3).
 - **Under the pointer** the card and its circle turn `brand-primary`, its name, summary and arrow
   `surface-base`, and its tile `accent-warm` with a `brand-dark` icon. Without a reduced-motion
   preference the card also rises 8 px inside its place, the tile turns, and the circle grows.
-- **The focus ring** lies inside the card's edge, because from `sm` the Homepage's card lies
-  partly on the field and partly on the page: `brand-primary` on the white card, and `accent-warm` while the
-  card is `brand-primary` under the pointer.
-- **The heading's label is `surface-base`**: under it the field is about as light as
-  `brand-primary`, where `accent-warm` would be 4.10:1 (§3.2), below the 4.5:1 its small text
-  needs. `scripts/measure-text-contrast.ts` read the label at 6.19:1 at its lowest on the runtime
-  at `75e1765`, at 1,440, 1,024, 768, 375 and 320 px, with a Featured card and without one.
+- **The focus ring** lies inside the card's edge, on the card's own white: `brand-primary` on the
+  white card, and `accent-warm` while the card is `brand-primary` under the pointer.
+- **Under forced colours** the card keeps a 1 px edge.
 
 ### 8.5 Leadership strip
 
-The Leadership strip (`HomeLeadershipStrip`; spec #239 "Leadership strip") follows the deep field,
-in the page colour:
+The Leadership strip (`HomeLeadershipStrip`; spec #239 "Leadership strip") is the first section
+under the hero (§8):
 
 - **The people** are the first three Leadership in Leadership order, with the Leadership page's
   tie rule (`src/lib/personnel-directory.ts` `homepageLeadership`), and fewer when fewer exist.
@@ -1742,9 +1767,9 @@ in the page colour:
 - **The strip** is one white surface, radius 24, with the `card` shadow and 20 px of padding
   (24 px from `sm`, 24 by 32 px from `lg`).
 - **Its heading** is compact, without an icon tile (Product Owner, 2026-11-12: #243 comment
-  6809325869, item 1): the H2, "ผู้บริหาร", at H3 size in bold, and a
+  6809325869, item 1) or a label over it (#694): the H2, "ผู้บริหาร", at H3 size in bold, and a
   text link that reads "ทั้งหมด" with a 16 px `arrow-right`, named "ดูผู้บริหารทั้งหมด", to
-  `/about/leadership`, 44 px high. From `lg` the label "บุคลากร" between slashes shows above the H2.
+  `/about/leadership`, 44 px high.
 - **A person** shows the picture in a circle of 76 px (60 px below `sm`), cropped from its top or
   around its focal point (§7.3), the shown name as an H3
   at 16 / 26 semibold and the current assignment at 14 / 22 in `text-secondary`. Unit and public
@@ -1760,15 +1785,13 @@ in the page colour:
   then the people, who divide the rest of the row equally, three, two or one. **Below `lg`** the
   heading lies above, with the link at its right over a `border-default` line. **From `sm`** the
   first person takes a row and the others share the next. **Below `sm`** everyone stacks.
-- **Space:** 32 px above the strip below `sm` and 40 px from `sm`, after the room the field leaves
-  under it (§8.4). The space above Latest News, which follows it on the page colour, comes next.
-  While Latest News is left out, the strip takes the same space below itself (32, 64 and 80 px),
-  also before the Current Announcements' band (§8.7).
+- **Space:** 20 px above and below the strip, 32 px from `md`, on the section's ground (§8). Under
+  forced colours the strip keeps a 1 px edge.
 
 ### 8.6 Latest News
 
-Latest News (`ContentCard` with `kind="home"`; spec #239 "Latest News") follows the Leadership strip, under the
-section heading "ข่าวประชาสัมพันธ์" with its "ทั้งหมด" link to `/news`:
+Latest News (`ContentCard` with `kind="home"`; spec #239 "Latest News") follows the Frequently Used
+Services under the section heading (§8):
 
 - **The News** are the five newest published News in the lists' order, after the Featured item is
   removed (`04` §7). With none the section is left out.
@@ -1805,28 +1828,20 @@ section heading "ข่าวประชาสัมพันธ์" with its "
   above two, four two by two with the large card as the first. Below `sm` they stack.
 - **Under the pointer** a picture grows by 6 % inside its box and a small card lifts 6 px with the
   `deep` shadow, only under `prefers-reduced-motion: no-preference`. Keyboard focus is the global
-  3 px outline around the card. A News card shows no arrow.
+  3 px outline around the card, and under forced colours a card keeps a 1 px edge. A News card
+  shows no arrow.
 
 ### 8.7 Current Announcements
 
 The Current Announcements (`AnnouncementRow`; spec #239 "Current Announcements") follow Latest
-News as a section of their own. Their row is also the Announcements list's (below):
+News as a section of their own, until #703 under the section heading with its link to
+`/announcements` (§8; Product Owner, 2026-12-27: #694 comment 8110346911). Their row is also the
+Announcements list's (below):
 
 - **The Announcements** are the four newest current ones by announcement date, in the
   Announcements list's order, after the Featured item is removed (`04` §7). Below `sm` the fourth
-  is not shown. With none the section is left out, and Latest News keeps its space before Health
-  Information.
-- **The band** is `surface-soft` with a `surface-base` glow fading from its upper left corner, a
-  decoration that takes no pointer events, and has the sections' space above and below inside it
-  (80, 64 and 32 px). The Leadership strip keeps its own space below when the band follows it
-  without Latest News (Product Owner, 2026-11-12: #245 comment 6812117246, item 1).
-- **The heading** is the section heading ("แจ้งให้ทราบ", "ประกาศ") with the lead
-  "ข้อมูลที่อาจมีวันสิ้นสุดหรือการดำเนินการ" in `text-secondary-on-soft` (18 / 30, 16 / 26 below
-  `sm`) and the link to `/announcements`, a solid `brand-primary` pill with `surface-base` text and
-  the `tile` shadow, `brand-dark` under the pointer (item 2). From `lg` they are the left column,
-  0.8 to the rows' 1.6 with 56 px between, the link under the lead, and stay in view while the rows
-  scroll, 24 px below the sticky header (`--header-offset`, §7.4). Below `lg` the link is at the
-  heading's right, a round 44 px arrow button below `sm`, and the lead is under both.
+  is not shown. With none the section is left out.
+- **The rows** take the section's whole width, under the heading at every width.
 - **A row** is white, radius 22, with the `card` shadow, 14 px from the next:
   - the date tile, the rows' light tile (`RowTile`, §7.3; Feature 014 #419, spec #417 decisions
     1 and 12), 92 px with radius 18 (68 px and 14 below `sm`), flat `surface-soft`: the day in
@@ -1837,8 +1852,7 @@ News as a section of their own. Their row is also the Announcements list's (belo
     the pointer and under focus (decision 3). The widest month and year, "เม.ย." with a year, is
     57 px in the 68 px tile. `scripts/measure-text-contrast.ts --all-text --fold` read the day at
     5.78:1 and the month and year at 10.94:1 at the five widths, on the demo dataset and with
-    `scripts/screenshot-fixtures/homepage-announcements.ts`, at `404bffc` (#419); the lead over the
-    glow read 4.74:1 or more at the application code of `e298e78`;
+    `scripts/screenshot-fixtures/homepage-announcements.ts`, at `404bffc` (#419);
   - the category, the first `announcement_type` term, as a pill badge at 13 / 20 semibold:
     procurement in `procurement-text` on `topic-blue` with a 1 px `procurement-border` edge,
     recruitment in `brand-dark` on `accent-warm`, any other, and one added later, in
@@ -1855,7 +1869,8 @@ News as a section of their own. Their row is also the Announcements list's (belo
   and the status stay outside the link's name.
 - **Under the pointer** the circle turns `accent-warm` with a `brand-dark` arrow, and the row moves
   10 px to the right with the `deep` shadow, only under `prefers-reduced-motion: no-preference`.
-  Keyboard focus is the global 3 px outline around the row.
+  Keyboard focus is the global 3 px outline around the row, and under forced colours the row keeps
+  a 1 px edge.
 - **On the Announcements list** (`/announcements`; Feature 010 #314, spec #311 "The Announcements
   list") the row is the same, over the field's lower edge (§7.8), with three differences:
   - the title is an H2 under the page's H1;
@@ -1869,7 +1884,7 @@ News as a section of their own. Their row is also the Announcements list's (belo
     differ by colour on a closed row (Product Owner, 2026-11-16: #314 comment 6906496480);
   - the link's focus ring has the lists' `surface-base` band on both sides (`focus-ring-banded`,
     §7.3), since the first row's ring lies over the field (#283 comment 6854670042); the
-    Homepage's ring, on its band, has none.
+    Homepage's ring has none.
 
   The rows are 14 px apart, as here, in the list's order and page size (20), and each reveals as
   it comes into the window and shows whole while it holds the keyboard's focus (§8.12).
@@ -1893,11 +1908,8 @@ News as a section of their own. Their row is also the Announcements list's (belo
 ### 8.8 Health Information
 
 Health Information (`HomeHealthCard`; spec #239 "Health Information") follows the Current
-Announcements on the page's colour:
+Announcements under the section heading (§8):
 
-- **The space:** the sections' space below (80, 64 and 32 px), and the same above only after a
-  band: the Current Announcements, or the deep field when neither the Leadership strip nor Latest
-  News stands between. After Latest News or the Leadership strip it takes theirs.
 - **The chips:** one for each Health Topic the Health Content list's filter offers
   (`src/lib/terms.ts` `offeredTerms`), in the filter's order, as a list named "ประเด็นสุขภาพ".
   Each is a pill link to `/health/content?topic=<slug>`, the list narrowed to that topic:
@@ -1926,56 +1938,18 @@ Announcements on the page's colour:
   assistive technology.
 - **Under the pointer** the card rises 6 px with the `deep` shadow and the arrow moves 4 px to the
   right, only under `prefers-reduced-motion: no-preference`. Keyboard focus is the global 3 px
-  outline around the card.
+  outline around the card, and under forced colours a card keeps a 1 px edge.
 
-### 8.9 Health Service Discovery
+### 8.9 The Health Service directory
 
-Health Service Discovery (spec #239 "Health Service Discovery") is a band inside the page's
-container, on the page's colour. With no published Health Service it is left out.
-
-- **The space** above and below it is the sections' (§8).
-- **The band** is the `deep-band` utility: `brand-primary` to `brand-dark` at 120°, with the
-  `deep-highlight` glow from its lower left corner, radius 32 (24 below `sm`) and the `deep`
-  shadow; 56 px of padding from `lg`, 40 px from `sm`, 28 px above and below and 20 px at the
-  sides under it. From `lg` a 340 px ring in `accent-warm` at 45 % lies at its upper right corner,
-  behind the form; below `lg` it is left out, where it would cross the heading and the lead. It
-  takes no pointer events.
-- **The heading** is the section heading with its icon tile (Product Owner, 2026-11-12: #246
-  comment 6816725778, item 1): the label "หน่วยบริการ" in `surface-base`, as on the deep field
-  (§8.4; the prototype's `accent-warm` read 4.26:1 at 1,440 px and 2.28:1 at 320 px there), and
-  the H2 "หน่วยบริการสุขภาพในอำเภอสอง". Under it the lead "เลือกตำบลหรือพิมพ์ชื่อ
-  เพื่อดูข้อมูลติดต่อ เวลาเปิดบริการ และแผนที่" at 18 / 30 (16 / 26 below `sm`).
-- **The counts**, read from the directory: the number of published Health Services with
-  "หน่วยบริการ", and the number of Areas the directory's filter offers with "พื้นที่", the
-  directory's word (item 2). The second is left out when no Health Service has an Area. A number
-  is `accent-warm` at the h1 size bold from `sm` and the h2 size below; its word is `surface-base`
-  at 16 / 26.
-- **The form** is the directory's (§7.7): the Area select ("พื้นที่รับผิดชอบ", "ทุกพื้นที่" first)
-  and the name field ("ชื่อหน่วยบริการ"), a GET form to `/health-services` with the directory's
-  parameters `area` and `name`. It lies in a white card, radius 24, with the `deep` shadow, at
-  the band's right from `lg` and under the counts below. A field is 52 px high, radius 14, with a
-  1.5 px `border-input` edge; the button is an `accent-warm` pill, 52 px high, that reads "ค้นหา"
-  in `brand-dark` after a 20 px `search` icon. The focus ring in the card is `brand-primary`.
-- **Measured** with `scripts/measure-text-contrast.ts` on the demo dataset at the application
-  code of `ebce012`, at 1,440, 1,024, 768, 375 and 320 px: the label 7.00:1 or more, the
-  H2 6.99:1, the lead 5.79:1, the counts' words 5.20:1, and the numbers, which are
-  large text over the glow, 3.22:1 (§3.2). A change to the band's gradient or to the counts'
-  place needs a new measure.
-
-**The submit state** (spec #239 "Motion and loading"; `SubmitStateIcon`): after submit, the
-button of the hero's site search and of this form shows a spinner in place of its icon, a 20 px
-ring in the button's text colour with one quarter open, and a further submit is ignored until the
-page changes (item 3). The mark is taken off when the page is shown again from history, as after
-the browser's back button, and after ten seconds, so a result that never opens in the window (a
-stopped load, one opened in another tab) does not leave the form shut. The spinner turns only under `prefers-reduced-motion: no-preference`.
-This is the Homepage's one script, inline at its end, and one of the site's three (the others are the
-Feedback page's copy button, §9.12, and the lightbox, §9.13); without JavaScript both forms submit as plain forms. The search pill on `/search` and on the 404 page, the hero's pill, has no
-submit state, and neither page has a script (spec #432 "The search pill"; Feature 015 #433, #435).
+The Homepage has no section for the Health Services (Feature 021 #694; spec #692 "The Homepage"):
+the directory is `/health-services` (§7.3, §7.7), which the menu opens (`04` §9).
 
 ### 8.10 Activities
 
-The Activities (`HomeActivityTile`; spec #239 "Activities") show the latest five by when they were
-held, at every width, fewer when fewer exist; with none the section is left out.
+The Activities (`HomeActivityTile`; spec #239 "Activities") show, under the section heading (§8),
+the latest five by when they were held, at every width, fewer when fewer exist; with none the
+section is left out.
 
 - **A tile** is its picture, radius 22 with the `card` shadow, covering its box from its middle,
   or around its focal point (§7.3), and decorative. Over its lower part lies a `brand-dark`
@@ -2003,7 +1977,8 @@ held, at every width, fewer when fewer exist; with none the section is left out.
   2026-11-12: #247 comment 6820174924).
 - **The link:** the title is an H3 that names one link over the whole tile; the date stays outside
   the link's name. Keyboard focus is the global 3 px outline around the tile: a layer inside the
-  tile clips the picture, and the link lies beside it, so the ring is whole.
+  tile clips the picture, and the link lies beside it, so the ring is whole. Under forced colours
+  the tile keeps a 1 px edge.
 - **Under the pointer** the picture grows by 6 %, only under
   `prefers-reduced-motion: no-preference`.
 - **Measured** with `scripts/measure-text-contrast.ts` and
@@ -2021,22 +1996,24 @@ menu before the Contact Summary, and is left out while the menu is empty, as the
 leaves it (`scripts/demo-dataset/content.ts`; spec #239). Under the section heading its cards go
 four to a row from `lg` and two below, 24 px apart (12 px below `sm`). A card is the Homepage's
 card surface, white with the `card` shadow and no border, radius 22 (18 below `sm`): the label at
-the h3 size, a plain label under the section's H2, and a 24 px `arrow-right`, the whole card one
+the h3 size (body-large at 600 between `lg` and `xl`, where a card is narrowest beside three others;
+#694), a plain label under the section's H2, and a 24 px `arrow-right`, the whole card one
 link named by the label. Under the
 pointer the label turns `brand-primary` and the shadow `deep`. Below `sm` it is compact (§7.3).
+Under forced colours a card keeps a 1 px edge.
 
-**The Contact Summary** (`HomeContactCard`; spec #239 "Contact Summary") is one card inside the
-page's container, always shown:
+**The Contact Summary** (`HomeContactCard`; spec #239 "Contact Summary") is one card, always shown,
+under the section heading "ติดต่อสำนักงาน" (§8; until #697, Product Owner, 2026-12-27: #694 comment
+8110346911):
 
 - **The card** is `brand-dark` to `brand-primary` at 140°, radius 24, with the `deep` shadow and
   56 px of padding at its sides from `lg` (40 px from `sm`, 24 px below). From `lg` it has two
   columns and a 260 px ring in `accent-warm` at 45 % at its lower right corner, which takes no
   pointer events; below `lg` it is one column without the ring, which would cross the opening
   hours there (4.16:1 at 320 px in the prototype).
-- **At the left**, the section heading with its icon tile, the label "ติดต่อ" in `accent-warm` and
-  the H2 "ติดต่อสำนักงาน" (Product Owner, 2026-11-12: #247 comment 6820125241, item 1), then the
-  telephone number after a 24 px `phone` icon, in `accent-warm` at the `telephone` size (the h2
-  size, bold, below `sm`). It is a link while it is one number, and plain text otherwise.
+- **At the left**, the telephone number after a 24 px `phone` icon, in `accent-warm` at the
+  `telephone` size (the h2 size, bold, below `sm`). It is a link while it is one number, and plain
+  text otherwise. Without a number the card is one column.
 - **At the right**, the address after a 20 px `map-pin` with the "เปิดแผนที่" link under it, the
   opening hours after a 20 px `clock`, both icons in `accent-warm`, and the button
   "ข้อมูลติดต่อทั้งหมด" to `/contact`: an `accent-warm` pill, 52 px high, with a 20 px
@@ -2045,25 +2022,28 @@ page's container, always shown:
 - **The details** are Office Contact's, each only when set; the email stays on `/contact`. Each is
   a pair of a `<dl>` whose name ("โทรศัพท์", "ที่ตั้ง", "เวลาทำการ") only assistive technology
   reads. No map is embedded, and no stand-in for one is shown; the office summary is the page's
-  description and is not repeated here.
+  description and is not repeated here. Under forced colours the card and its button keep a 1 px
+  edge.
 - **Measured** on the demo dataset at the application code of `1faa861`, lowest of the five
-  widths: the label 6.60:1, the H2 9.32:1, the telephone 5.68:1, the address 8.12:1 and the
-  hours 7.58:1.
+  widths: the telephone 5.68:1, the address 8.12:1 and the hours 7.58:1.
 
 ### 8.12 Motion and loading
 
-Source: spec #239 "Motion and loading"; the Product Owner took the prototype's motion as it was
-(#239 comment 6786631899). It is CSS alone, in `src/styles/global.css`: the page's one script
-stays the submit state (§8.9).
+Sources: spec #239 "Motion and loading", whose prototype's motion the Product Owner took as it was
+(#239 comment 6786631899), and spec #692 "Motion". It is CSS alone, in `src/styles/global.css`: the
+page's one script stays the submit state (§8.1).
 
-- **The hero's entrance.** As the page opens, the chip, the headline and the search rise 28 px
-  into place while they fade in, over 0.8 s, starting at 0, 0.1 and 0.22 s. The Featured card
-  turns into its tilt from 0.25 s and the sheet behind it from 0.45 s, over 0.9 s each.
+- **The hero's drawings play one round** as the page opens (`drawing-move`; #694): from 0.25 s and
+  for 1.5 s the heart beats and its sun rises and settles, the leaf sways and the wind under it
+  drifts, each by 8 units of the drawing's 120, the shield's check grows into place and its spark
+  twinkles, and the megaphone's sound draws in and spreads again. Until its round starts a part
+  stands as the round's first frame.
+  A part changes its `scale`, `rotate` or `translate` alone, and then stands still. The hero's
+  words, its search and its card have no entrance.
 - **A section's reveal.** A section's heading and each of its cards, rows or tiles rise 28 px and
   fade in as they come into the window, over the first 60 % of their way in (90 % for a Service
-  card, which is partly in the window when the page opens). The Leadership strip, the Health Topic
-  chips, the Health Service Discovery band and the contact card each reveal as one piece, and the
-  Current Announcements' heading with its lead and link as one. The reveal runs only where the
+  card, which can be partly in the window when the page opens). The Leadership strip, the Health Topic
+  chips and the contact card each reveal as one piece. The reveal runs only where the
   browser has scroll-driven animation (`@supports (animation-timeline: view())`); elsewhere every
   section shows whole from the start. A part that holds the keyboard's focus shows whole at once:
   focus scrolls a link only just into the window, where a tall piece such as the Leadership strip
@@ -2079,22 +2059,22 @@ stays the submit state (§8.9).
   the computed `animation-timeline` is `view()`). The browser suites cannot see this: the
   development runtime serves the stylesheet unminified. `npm run build:check` reads the built
   stylesheets for it (`scripts/check-built-styles.ts`).
-- **The decorations stand still.** The deep field's glows and the three rings do not move, in
-  place of the prototype's drifting glows and turning rings: nothing on the page moves by itself
-  for longer than five seconds, so the page needs no control that stops it (WCAG 2.2 SC 2.2.2;
-  Product Owner, 2026-11-13: #249 comment 6838503280, item 1).
+- **The decorations stand still** after the drawings' round: the lights of the hero's band, its
+  wave, the deep field's glow and the rings do not move. Nothing on a page moves by itself for
+  longer than five seconds, so it needs no control that stops it (WCAG 2.2 SC 2.2.2; Product Owner,
+  2026-11-13: #249 comment 6838503280, item 1).
 - **A loading picture.** The box of a News, Health Content or Activity picture is `surface-soft`
   with a lighter band of `bg-page` that crosses it three times, every 1.6 s, as the page opens;
   before and after, the box is plain `surface-soft`. The loaded picture covers it. CSS cannot tell that a picture has loaded, so the
   shimmer runs on the page's clock: a picture that loads later, below the window, has the resting
-  box behind it. A missing picture's visual has no shimmer, nor has the Featured picture, which
-  has its blurred copy behind it (§8.1), or a Leadership portrait in its ring (§8.5) (Product
+  box behind it. A missing picture's visual has no shimmer, nor has the Featured picture (§8.1) or
+  a Leadership portrait in its ring (§8.5) (Product
   Owner: the same comment, item 2).
 - **A list's motion.** On `/news`, Health News, Health Content, `/activities`, `/announcements`,
   `/documents`, since Feature 011 #339 `/health`, `/health/reports`, `/services` and
   `/health-services`, since Feature 012 #366 the About Document pages, since #367
   `/about/leadership`, since #370 `/about/personnel`, since #369 `/contact`, since Feature 013 #393
-  `/ita` and since #394 a fiscal year's page, the heading block rises in as the hero's parts do, starting at 0 s, and the lead at 0.1 s (§7.8). Each card
+  `/ita` and since #394 a fiscal year's page, the heading block rises 28 px and fades in over 0.8 s as the page opens (`hero-enter`), starting at 0 s, and the lead at 0.1 s (§7.8). Each card
   reveals as a section's card does and shows whole while it holds the keyboard's focus, and its
   picture's box shimmers as the page opens; a missing picture's visual does not (§7.3; Feature
   009 #283). The breadcrumb, the link, the filter form, the empty state and the pager show at once
@@ -2121,7 +2101,7 @@ stays the submit state (§8.9).
   channels and two routes show at once (§9.10; #369; `public-contact.spec.ts` "/contact moves only
   when motion is allowed: …").
 - **A Post page's motion.** On a News, Activity or Health Content post the header's text rises in
-  as the hero's parts do, starting at 0 s, and the frame at 0.25 s, as the Featured card does
+  as a list's heading does, starting at 0 s, and the frame at 0.25 s
   (§9.1; Feature 009 #285). The breadcrumb, the text, an Activity's details card and its photos
   show at once (`public-posts.spec.ts` "a post moves only when motion is allowed: …"). A Basic
   Page's header rises in the same way, and its breadcrumb, body and related Documents show at once
@@ -2151,7 +2131,7 @@ stays the submit state (§8.9).
 - **No effect moves layout.** A part changes its opacity, `translate`, `rotate` and `scale`, and a
   loading picture's box its background; none of these moves layout. An effect
   holds a part back only before it runs: once over, the part has its own styles again, so a
-  card's hover and the Announcements' heading that stays in view behave as without motion. The
+  card's hover behaves as without motion. The
   page's height and each section's place are the same with and without motion
   (`public-homepage.spec.ts` "the page moves only when motion is allowed: …").
 - **The suites and the screenshots** read the page with reduced motion preferred
@@ -2166,8 +2146,8 @@ stays the submit state (§8.9).
 Feature 009 #285 (spec #280 "Post page: the header", "Post page: the picture", "Post page: the
 text"; Product Owner, #285 comment 6877659654).
 
-- **The field** is the Homepage's deep green field (`DeepField` with `kind="post"`, the
-  `deep-field` utility; §8.1) across the window, with lower corners of radius 32 (24 below `sm`),
+- **The field** is the deep green field (`DeepField` with `kind="post"`, the
+  `deep-field` utility; §7.8) across the window, with lower corners of radius 32 (24 below `sm`),
   `surface-base` text and the `accent-warm` focus ring. As under a list's heading (§7.8) its glow
   is small, 28 % of its width by 12 rem at the upper right corner from `sm`, and the utility's
   phone glow below; it has no ring and no other decoration, since the ring crossed the summary of
@@ -2221,8 +2201,8 @@ text"; Product Owner, #285 comment 6877659654).
   lower; one without a picture ends with its field. No empty row or gap follows (#190 comment
   6707205912, Empty Post page row B). A difference in height between the frame and the text, and
   the shell's minimum page height, still leave their own space.
-- **Motion** (§8.12): with motion allowed the header's text rises in as the page opens, as the
-  hero's does, and the frame 0.25 s after it, as the Featured card follows the hero's text. The
+- **Motion** (§8.12): with motion allowed the header's text rises in as the page opens, as a
+  list's heading does, and the frame 0.25 s after it. The
   breadcrumb, the text, the details card and the photos show at once.
 - `tests/browser/public-posts.spec.ts` reads the header's parts, their order, colours and the
   title's sizes on both sides of 640 and 1,024 px; the field's glow, corners and room under the
@@ -2255,7 +2235,7 @@ text"; Product Owner, #285 comment 6877659654).
 
 `src/components/ActivityPhotos.astro` (Product Owner's decisions: #148 comment 6649367649):
 
-- **The heading** is the Homepage's section heading (`SectionHeading`, §8): the gradient tile with
+- **The heading** is Feature 008's section heading (`SectionHeading`, §7.8): the gradient tile with
   a 24 px `images` icon, the label "กิจกรรม" and the H2 "ภาพกิจกรรม" in `section-title`, 24 px
   above the photos and 28 px from `sm`, as Latest News is above its cards. The section starts
   48 px under the columns and 64 px from `sm`, and shows at once, with no effect. An Activity
@@ -2471,7 +2451,7 @@ field, header and card (`PostHeader`, `CardOverField`), though a Service is not 
   notes), each section only when it holds something, under its H2 in `text-h3` `brand-dark`,
   without an icon (`DetailSection`); then "เอกสารที่เกี่ยวข้อง" as §9.4's, with each Document's
   download, in the order staff attached them; then "หน่วยบริการสุขภาพที่ให้บริการนี้" under the
-  Homepage's section heading on the page's colour (the gradient tile with the 24 px `hospital`,
+  section heading of Feature 008 (§7.8) on the page's colour (the gradient tile with the 24 px `hospital`,
   the label "หน่วยบริการ" in `brand-primary` and the H2 in `section-title`), its rows 24 px under
   it below `sm` and 28 px from `sm`, 14 px apart: the directory's Health Service row (§7.3), its
   name an H3, with "เปิดแผนที่" at the row's right from `lg` in the text column, under the text from
@@ -2531,7 +2511,7 @@ Feature 011 #345 (spec #338 "The three pages: the header", "The card over the fi
   has no card, and its field reaches 40 px under the header below `sm` and 48 px from `sm`, as
   §9.4's. The official name leaves the card for the header.
 - **"บริการที่ให้"** follows on the page's colour in the text column, 32 px under the card, or under
-  the field, below `lg` and 40 px from `lg`: the Homepage's section heading (the gradient tile with
+  the field, below `lg` and 40 px from `lg`: Feature 008's section heading (§7.8; the gradient tile with
   the 24 px `users`, the label "บริการ" in `brand-primary`, the H2 in `section-title`), then 24 px
   under it below `sm` and 28 px from `sm` the catalog's Service cards (§7.3, §8.4;
   `HomeServiceCard kind="section"`), names H3, in the order staff linked them: two to a row from
@@ -2581,7 +2561,7 @@ a list's field before its tiles, with the same body and related Documents after 
 - **The body** follows on the page's colour in the 48 rem text column, 32 px under the field
   below `lg` and 40 px from `lg`, in the body's typography (`RichText`).
 - **"เอกสารที่เกี่ยวข้อง"** follows 48 px under the body, or where the body would start, in the
-  same column: Feature 010's section (§9.4), the Homepage's section heading with the gradient
+  same column: Feature 010's section (§9.4), Feature 008's section heading (§7.8) with the gradient
   `folder-open` tile, the label "เอกสารเผยแพร่" and the H2, then the Document rows with their
   downloads (§7.3), titles H3, 14 px apart.
 - **The page's end:** the page's own 64 px, 80 px from `lg`, before the footer. A page with neither
@@ -2664,7 +2644,7 @@ Feature 012 #369 (spec #365 "`/contact`", decisions 4, 8, 9 and 13, "Motion"; P4
 takes a list's field and heading (§7.8), though it lists nothing.
 
 - **The heading** on the field, as §7.8's: the breadcrumb in white under หน้าแรก, the label
-  "ติดต่อ" (the Homepage's Contact Summary's, §8.11), the H1 "ติดต่อเรา" with the `headset` tile,
+  "ติดต่อ", the H1 "ติดต่อเรา" with the `headset` tile,
   and the lead.
 - **The details card** (`OfficeContactDetails`) over the field's edge, starting 64 px above it
   below `sm` and 88 px from `sm`, as a list's block (`ListBody`), at the column's start and 64 rem
@@ -2683,7 +2663,7 @@ takes a list's field and heading (§7.8), though it lists nothing.
   card as a whole). **With no detail set** there is no card, nothing lies over the field's edge,
   and the field ends under the lead (§7.8).
 - **"ช่องทางทางการ"** follows 48 px under the card, or 32 px under the field below `lg` and 40 px
-  from `lg` when there is no card: the Homepage's section heading (the gradient tile with the
+  from `lg` when there is no card: Feature 008's section heading (§7.8; the gradient tile with the
   24 px `share-2`, the label "ติดต่อ" in `brand-primary`, the H2 in `section-title`), then 24 px
   under it, 28 px from `sm`, the channels as pills: white, a 1.5 px `border-default` edge, the
   network's name at body size, semibold, in `brand-primary`, and the 16 px `arrow-up-right`;
@@ -3480,8 +3460,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   its sentence, as it was before Feature 010 (read on #317's page: the note from #317, #318 comment
   6919234068; the same comment), and so is it on a Health Report's page, which shows the same
   notice since Feature 011 #343 (52 × 22 px at the five widths, measured at `9f31dc0` with `scripts/capture-with-fixtures.ts`'s close-up on the report pages of `scripts/screenshot-fixtures/lists-by-count.ts`, `docs/evidence/346-health-reports-services-health-services-evidence-round.md`; #346 comment 6997998925, item 3).
-- **A Service card's focus ring on the Homepage:** beside the ring 2 to 3 % of its neighbours read
-  under 3:1 at its rounded corners over the field; on the card it lies on it reads 5.51:1 or more,
+- **A Service card's focus ring** lies on the card's own white at 5.51:1 or more,
   as Feature 008 accepted it (#242 comment 6797113372, item 2; #340 comment 6947302659, item 3).
   The same card over the field's edge on `/health` and `/about` reads the same way since Feature
   014: 1 to 2 % of the first row's neighbours under 3:1 at the corners, 5.78:1 or more under the
@@ -3502,8 +3481,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   72 px from 1,024 px on a Basic Page, and 80 px under the tiles on `/about`, in place of 32 / 40
   and 48 px, from the heading's own top margin, as on a News or Health Content post; #380 takes it
   up outside Feature 012 (#368 comment 7028435491, item 1; the note from #371).
-- **Under forced colours** (Windows High Contrast) the Homepage's Quick Access tile, and
-  `/contact`'s route cards and its filled "แจ้งเรื่องออนไลน์" pill, lose their outlines, while their
+- **Under forced colours** (Windows High Contrast)
+  `/contact`'s route cards and its filled "แจ้งเรื่องออนไลน์" pill lose their outlines, while their
   labels and arrows stay links; #383 takes them up outside Feature 012 (#371 comment 7031308188;
   #369 comment 7037025716, C1). `/health`'s and `/about`'s cards behave as `/services`' since
   Feature 014 (#420; spec #417 "Accessibility").
@@ -3517,8 +3496,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   MOIT's page and on `/health/reports`: the browser scrolls until the element's box meets the edge,
   and the site sets no bottom scroll padding; #411 takes it up for the whole site outside Feature
   013 (#396 comment 7081797338, item 2).
-- **The label over a heading** draws its slashes in CSS (`SectionHeading`, and the Homepage's
-  Leadership strip), and assistive technology reads them with the label, as "/ค้นหา/" on `/search`
+- **The label over a heading** draws its slashes in CSS (`SectionHeading`),
+  and assistive technology reads them with the label, as "/ค้นหา/" on `/search`
   and "/ขออภัย/" on the 404 page; an issue opened after Feature 015's release takes it up across the
   site (#433 comment 7123324643).
 - **A gallery in a News body** does not fold, and EmDash's Edit mode shows it as a placeholder
@@ -3534,8 +3513,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   surfaces. No keyboard trap.
 - Pages work without client JavaScript. The menu, the MOIT page's Requirements and an
   Activity's folded photos are native disclosures that name their state. The site's three scripts
-  add to what works without them: the Homepage's submit state to forms that submit without it
-  (§8.9), the Feedback page's copy button to a Reference number that stays selectable text
+  add to what works without them: the Homepage's submit state to a search that submits without it
+  (§8.1), the Feedback page's copy button to a Reference number that stays selectable text
   (§9.12), and the lightbox to pictures whose links open their files (§9.13).
 - Touch targets of about 44×44 CSS px, with room between them. On the Homepage every link and control
   in view is 24 px high or more (spec #239 "Accessibility"; read on the runtime at `94b8621` at 1,440,
@@ -3576,7 +3555,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 ## 13. References and change history
 
-- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.8, 2026-12-27);
+- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.9, 2026-12-27);
   `03-sitemap.md` (v2.8, 2026-12-27); staff guidance in `05` §5.1.
 - Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md`; `README.md`;
   `CLAUDE.md`.
@@ -4378,3 +4357,16 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   Authority: spec #692 "Foundations" and "The shell", its comments 8097192458 and 8097715583, and
   #693 comments 8098093299 (how the panel closes, and the button under 360 px), 8099520843 (the
   footer's two links), 8099701394 (a heading's numbers in Mitr) and 8107872916 (the panel's shade).
+- **v2.0 the Homepage's hero, headings and order (2026-12-27, Feature 021 #694):** the Homepage opens
+  on a light band with a wave under it, the headline, the search and the Featured item in a white
+  card with two drawings, or one centred column with four (§8.1). A section opens with
+  `SectionTitle`, its H2 and a link to its list, and the sections stand on white and on the page's
+  colour in turn with a space of their own (§8, §8.2, §8.4 to §8.11). The Leadership strip comes
+  first, the Health Service Discovery section leaves (§8.9), the Announcements' rows take the whole
+  width (§8.7) and the Contact Summary's heading stands above its card (§8.11). §5.1 is the drawings'
+  rule and §5 names it as the icon rule's one exception. §8.12 has the drawings' round in place of
+  the hero's entrance. §2, §3, §3.1, §3.2, §4, §6, §7.1, §7.3, §7.8, §9.1, §9.2, §9.7 to §9.10, §10
+  and §11 follow; the search pill's description moves to §7.8 with the two pages that keep it. No
+  token changes its value. Authority: spec #692 "The hero (every page)", "The Homepage", "Section
+  heading", "Illustrations" and "Motion", and #694 comments 8110346911 (a Featured item without a
+  picture, the Announcements' heading and the Contact's) and 8112994066 (the hero search's edge).
