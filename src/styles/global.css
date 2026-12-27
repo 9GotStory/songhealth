@@ -239,6 +239,7 @@
 		}
 	}
 
+	/* The breakpoint `wide`, which a media query cannot read from its token. */
 	@media (width >= 68.75rem) {
 		:root {
 			--page-gutter: 40px;
@@ -252,8 +253,8 @@
 	}
 
 	/*
-	 * What focus or a link to an anchor scrolls to stops below the sticky header, never under it
-	 * (WCAG 2.2 SC 2.4.11).
+	 * What focus or a link to an anchor scrolls to stops below the sticky header (WCAG 2.2 SC
+	 * 2.4.11), but for a title so long that the bar grows past its 68 px (DESIGN.md §10).
 	 */
 	html {
 		scroll-padding-top: calc(var(--header-offset) + 1rem);
@@ -323,6 +324,26 @@
  * --deep-field-glow from `sm` to a small glow in its corner, clear of its text
  * (src/components/DeepField.astro; spec #280 "The field under a heading").
  */
+@utility scroll-cue {
+	/*
+	 * A white box that scrolls, shaded at the edge its content runs past (Product Owner, 2026-12-27:
+	 * #693 comment 8107872916). The two shades stay at the box's edges; the two white covers over
+	 * them move with the content, and each hides its shade at the content's own end.
+	 */
+	--cue-shade: color-mix(in srgb, var(--color-brand-dark) 16%, transparent);
+	background:
+		linear-gradient(var(--color-surface-base) 30%, transparent) top / 100% 48px no-repeat local,
+		linear-gradient(transparent, var(--color-surface-base) 70%) bottom / 100% 64px no-repeat local,
+		linear-gradient(var(--cue-shade), transparent) top / 100% 16px no-repeat,
+		linear-gradient(transparent, var(--cue-shade)) bottom / 100% 28px no-repeat,
+		var(--color-surface-base);
+
+	/* The white covers would lie under text in the visitor's own colour. */
+	@media (forced-colors: active) {
+		background-image: none;
+	}
+}
+
 @utility deep-field {
 	background-color: var(--color-brand-dark);
 	background-image:

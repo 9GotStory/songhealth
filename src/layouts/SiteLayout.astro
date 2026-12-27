@@ -11,11 +11,13 @@
 // width, which stays at the window's top except in a window under 480 px high (30rem). No entry of
 // the menu stands in it: the button opens a panel of MAIN_NAVIGATION's six entries, each over its
 // pages, in a native <details> disclosure that works without JavaScript. The panel lies over the
-// page, under the bar, and scrolls inside the window when it is taller. The button closes it, and
+// page, under the bar, and scrolls inside the window when it is taller: its 5.75rem are the bar's
+// 68 px, the 8 px above the panel and 16 px of the page under it. The button closes it, and
 // so does a press outside it: while the menu is open, a box of the button's own (its `before`)
 // covers the window, under the bar's other links and the panel and over the page. The bar's row
 // lets a press on its blank part through to that box. Escape does not
-// close it: that takes a script. When focus moves on into the page the panel hides
+// close it: a <details> has no such behaviour (HTML Living Standard, "The details element"), so it
+// would take a script. When focus moves on into the page the panel hides
 // (src/styles/global.css), so it never covers what has focus (WCAG 2.2 SC 2.4.11), and so does the
 // box.
 //
@@ -121,9 +123,9 @@ const pageContext = createPublicPageContext({
 	siteName: identity.title,
 	siteUrl: identity.origin,
 });
-const navigation = MAIN_NAVIGATION.map((entry) => ({
-	...entry,
-	current: currentMark(entry, section, pathname),
+const navigation = MAIN_NAVIGATION.map((item) => ({
+	...item,
+	current: currentMark(item, section, pathname),
 }));
 ---
 
@@ -180,26 +182,26 @@ const navigation = MAIN_NAVIGATION.map((entry) => ({
 						aria-label="เมนูหลัก"
 						class="pointer-events-none absolute inset-x-0 top-full page-container pt-2"
 					>
-						<div class="pointer-events-auto max-h-[calc(100dvh-5.75rem)] scroll-p-2 overflow-y-auto overscroll-contain rounded-28 border border-transparent bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift">
+						<div class="pointer-events-auto max-h-[calc(100dvh-5.75rem)] scroll-p-2 overflow-y-auto overscroll-contain rounded-28 border border-transparent scroll-cue p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift">
 							<div class="grid gap-x-7 gap-y-1 md:grid-cols-3 wide:grid-cols-6">
-								{navigation.map((entry) => (
+								{navigation.map((item) => (
 									<section class="border-border-default py-2.5 max-md:not-first:border-t">
 										<h2>
 											<a
-												href={entry.href}
-												aria-current={entry.current}
+												href={item.href}
+												aria-current={item.current}
 												class:list={[
 													"inline-block min-w-11 pt-2.5 text-body-large wrap-anywhere text-brand-dark underline-offset-4 hover:underline",
-													entry.current
+													item.current
 														? "border-b-3 border-accent-warm pb-1.75 font-semibold"
 														: "pb-2.5 font-medium",
 												]}
 											>
-												<ThaiTitle text={entry.label} />
+												<ThaiTitle text={item.label} />
 											</a>
 										</h2>
 										<ul>
-											{entry.pages.map((page) => (
+											{item.pages.map((page) => (
 												<li>
 													<a
 														href={page.href}

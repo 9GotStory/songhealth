@@ -203,10 +203,11 @@ test("every page carries the shell: the emblem and the name leading to the Homep
 		const response = await page.goto(path);
 		expect(response?.status(), `GET ${path} must succeed`).toBe(200);
 		await expect(page.locator("html")).toHaveAttribute("lang", "th");
-		const { banner, menu, panel, footer } = shellParts(page);
+		const { banner, panel, footer } = shellParts(page);
 		await expect(footer).toBeVisible();
 		const bar = await linkList(banner.getByRole("link"));
-		if (await menu.isVisible()) await menu.click();
+		const accent = await tokenColor(page, "accent-warm");
+		await openMenu(page);
 		const sections = await panel.locator("section").evaluateAll((all) =>
 			all.map((section) => {
 				const link = (anchor: Element | null) => [
@@ -227,6 +228,17 @@ test("every page carries the shell: the emblem and the name leading to the Homep
 				.evaluateAll((all) =>
 					all.map((link) => [link.textContent?.trim(), link.getAttribute("aria-current")]),
 				),
+			lined: await panel.locator("h2 > a").evaluateAll((all) =>
+				all
+					.map((link) => ({ link, style: getComputedStyle(link) }))
+					.filter(({ style }) => style.borderBottomWidth !== "0px")
+					.map(({ link, style }) => [
+						link.textContent?.trim(),
+						style.borderBottomWidth,
+						style.borderBottomColor,
+						style.fontWeight,
+					]),
+			),
 			contact: await linkList(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
 		};
 		expected[path] = {
@@ -238,6 +250,7 @@ test("every page carries the shell: the emblem and the name leading to the Homep
 			],
 			sections: MENU.map(({ name, href, pages }) => ({ entry: [name, href], pages })),
 			marks: marked === undefined ? [] : [[...marked]],
+			lined: marked === undefined ? [] : [[marked[0], "3px", accent, "600"]],
 			contact: [["ติดต่อเรา", "/contact"]],
 		};
 	}
@@ -246,8 +259,8 @@ test("every page carries the shell: the emblem and the name leading to the Homep
 
 test("every address the menu and the footer lead to answers 200", async ({ page }) => {
 	await page.goto(INNER_PAGE);
-	const { panel, footer, menu } = shellParts(page);
-	if (await menu.isVisible()) await menu.click();
+	const { panel, footer } = shellParts(page);
+	await openMenu(page);
 	const addresses = new Set(
 		[...(await linkList(panel.locator("a"))), ...(await linkList(footer.locator("a")))].flatMap(
 			([, href]) => (href?.startsWith("/") ? [href] : []),
@@ -316,10 +329,10 @@ test("the open panel lies under the bar over the page, in one column at 320 and 
 	] as const) {
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto(INNER_PAGE);
-		const { banner, panel, menu } = shellParts(page);
+		const { banner, panel } = shellParts(page);
 		const main = page.getByRole("main");
 		const before = await boxOf(main, "the page's content");
-		if (await menu.isVisible()) await menu.click();
+		await openMenu(page);
 		await expectNoHorizontalScroll(page, `the open panel at ${width} px`);
 		const bar = await boxOf(banner, "the header");
 		const box = await shownBox(panel);
@@ -344,8 +357,8 @@ test("the open panel lies under the bar over the page, in one column at 320 and 
 	// A window lower than the panel: it scrolls inside the window to its foot.
 	await page.setViewportSize({ width: 375, height: 500 });
 	await page.goto(INNER_PAGE);
-	const { panel, menu } = shellParts(page);
-	if (await menu.isVisible()) await menu.click();
+	const { panel } = shellParts(page);
+	await openMenu(page);
 	const contact = panel.getByRole("link", { name: "ติดต่อเรา", exact: true });
 	const low = await shownBox(panel);
 	if (await contact.isVisible()) await contact.scrollIntoViewIfNeeded();
@@ -510,7 +523,7 @@ test("with a browser text size of 32 px the header is one bar at 320, 375, 768 a
 					});
 				}, width);
 			const closed = await cut(banner);
-			if (await menu.isVisible()) await menu.click();
+			await openMenu(page);
 			seen[width] = {
 				oneBar: boxes.map((box) => box && box.y < middle && box.y + box.height > middle),
 				apart: boxes.every(
@@ -607,11 +620,11 @@ test("the footer is a dark card with the emblem, the name, the affiliation and t
 			for (const path of ["/", INNER_PAGE, "/contact", unknownPath()]) {
 				const place = path.includes("unknown") ? "the 404 page" : path;
 				await page.goto(path);
-				const { footer, pageLinks, menu, panel } = shellParts(page);
+				const { footer, pageLinks, panel } = shellParts(page);
 				await expect(footer).toContainText(DEFAULT_SITE_TITLE);
 				await expect(footer.getByText(FOOTER_AFFILIATION, { exact: true })).toBeVisible();
 				await expect(footer.getByText(OFFICE_NAME, { exact: true })).toHaveCount(0);
-				if (await menu.isVisible()) await menu.click();
+				await openMenu(page);
 				const contactOf = async (part: Locator) => {
 					const text = (await part.count()) === 1 ? await part.innerText() : "";
 					return {
@@ -698,8 +711,8 @@ test("an unknown address answers 404 with the site-designed page inside the shel
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_HEADING);
 	await expect(main.getByText(NOT_FOUND_SENTENCE, { exact: true })).toBeVisible();
 
-	const { menu, panel } = shellParts(page);
-	if (await menu.isVisible()) await menu.click();
+	const { panel } = shellParts(page);
+	await openMenu(page);
 	await expect(panel.locator("section")).toHaveCount(MENU.length);
 	await expect(panel.locator("[aria-current]"), "the 404 page marks no section").toHaveCount(0);
 	await expect(
@@ -1151,13 +1164,64 @@ test("the shell's words stay whole with the text spacing of WCAG 2.2 SC 1.4.12 a
 	}
 });
 
+/** Whether the panel's upper and its lower edge are shaded, read at a place no text of it takes. */
+async function shadedEdges(page: Page): Promise<{ top: boolean; bottom: boolean }> {
+	const box = await boxOf(shellParts(page).panel.locator(":scope > div"), "the panel");
+	const [top, bottom] = await Promise.all(
+		[box.y + 3, box.y + box.height - 4].map(async (y) => {
+			const picture = await page.screenshot({
+				clip: { x: Math.round(box.x + box.width - 40), y: Math.round(y), width: 1, height: 1 },
+			});
+			return page.evaluate(async (data) => {
+				const image = new Image();
+				image.src = `data:image/png;base64,${data}`;
+				await image.decode();
+				const canvas = document.createElement("canvas").getContext("2d")!;
+				canvas.drawImage(image, 0, 0);
+				return canvas.getImageData(0, 0, 1, 1).data[0] < 250;
+			}, picture.toString("base64"));
+		}),
+	);
+	return { top, bottom };
+}
+
+test("a panel taller than the window is shaded at the edge its entries run past: the lower one as it opens, the upper one at its end; one that fits has no shade, and forced colours draw none", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	for (const [name, viewport] of [
+		["a phone", { width: 375, height: 667 }],
+		["a desktop", { width: 1440, height: 900 }],
+	] as const) {
+		await page.setViewportSize(viewport);
+		await page.goto(INNER_PAGE);
+		await openMenu(page);
+		const box = shellParts(page).panel.locator(":scope > div");
+		const opened = await shadedEdges(page);
+		await box.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+		seen[name] = { opened, atItsEnd: await shadedEdges(page) };
+		await page.emulateMedia({ forcedColors: "active" });
+		seen[`${name}, forced colours`] = await box.evaluate(
+			(element) => getComputedStyle(element).backgroundImage,
+		);
+		await page.emulateMedia({ forcedColors: "none" });
+	}
+	const none = { top: false, bottom: false };
+	expect(seen, "the panel's shaded edges").toEqual({
+		"a phone": { opened: { top: false, bottom: true }, atItsEnd: { top: true, bottom: false } },
+		"a phone, forced colours": "none",
+		"a desktop": { opened: none, atItsEnd: none },
+		"a desktop, forced colours": "none",
+	});
+});
+
 test("under forced colours the search link, the menu's button and its ติดต่อเรา, the open panel and the footer's card each keep an edge", async ({
 	page,
 }) => {
 	await page.emulateMedia({ forcedColors: "active" });
 	await page.goto(INNER_PAGE);
 	const { search, menu, panel, card } = shellParts(page);
-	if (await menu.isVisible()) await menu.click();
+	await openMenu(page);
 	const edge = async (part: Locator) =>
 		(await part.count()) === 1
 			? part.evaluate((element) => {
@@ -1380,6 +1444,8 @@ test("headings and titles are set in Mitr, their numbers too, and every other te
 	]) {
 		const place = path.includes("unknown") ? "the 404 page" : path;
 		await page.goto(path);
+		// The panel's entries, pages and number are read with the page's texts.
+		await openMenu(page);
 		await page.evaluate(
 			async ([titles, name]) => {
 				await document.fonts.ready;

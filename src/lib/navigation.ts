@@ -14,7 +14,13 @@
 // - The breadcrumb leads with หน้าแรก and the page's section, so no page writes them (`03` §14).
 //   EmDash 1.1.0 builds and renders none; its page context only carries a trail for SEO plugins
 //   (docs/agents/emdash-1.1.0.md "Head, settings, sitemap").
-import { ABOUT_PATH, ABOUT_TITLE, ORGANIZATION_PATH } from "./about.ts";
+import {
+	ABOUT_PATH,
+	ABOUT_TITLE,
+	LEADERSHIP_PAGE,
+	ORGANIZATION_PATH,
+	PERSONNEL_PAGE,
+} from "./about.ts";
 import {
 	HEALTH_CONTENT_PATH,
 	HEALTH_CONTENT_TITLE,
@@ -33,8 +39,8 @@ export const MAIN_NAVIGATION = [
 		href: ABOUT_PATH,
 		pages: [
 			{ label: "โครงสร้างองค์กร", href: ORGANIZATION_PATH },
-			{ label: "ผู้บริหาร", href: "/about/leadership" },
-			{ label: "บุคลากร", href: "/about/personnel" },
+			{ label: LEADERSHIP_PAGE.title, href: LEADERSHIP_PAGE.path },
+			{ label: PERSONNEL_PAGE.title, href: PERSONNEL_PAGE.path },
 			{ label: "นโยบาย แผน และผลการดำเนินงาน", href: ABOUT_PATH },
 		],
 	},

@@ -232,9 +232,9 @@ export default defineConfig({
   // the committed files (src/assets/fonts/, with their OFL licences and provenance) from the site's
   // own origin, so no page sends a font request elsewhere. Mitr has no fallback of its own: its
   // text takes Anuphan, the next family of the heading's stack (src/styles/global.css
-  // --font-heading), until its files arrive. With Astro 7.4.14's default the list would end in a
-  // metric copy of a local sans-serif, which would come before Anuphan
-  // (dist/assets/fonts/core/collect-component-data.js).
+  // --font-heading), until its files arrive. With Astro 7.4.14's default, sans-serif
+  // (dist/assets/fonts/constants.js), metric copies of local fonts would stand before Anuphan
+  // (dist/assets/fonts/core/optimize-fallbacks.js).
   fonts: [
     {
       provider: fontProviders.local(),

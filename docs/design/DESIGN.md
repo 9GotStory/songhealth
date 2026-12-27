@@ -345,8 +345,8 @@ health-service network.
    colours, type scale, radii and shadows, so a template can use only these tokens (§3.1).
 3. Templates style with utility classes in Astro components. The global stylesheet holds only the
    tokens, the base styles (the page gutter, the focus ring, the headings' typeface, and the rule that
-   hides the open menu's panel while focus is in the page or the footer, §7.4), the utilities (`page-container`;
-   `focus-ring-on-dark`, `focus-ring-on-light` and `focus-ring-banded`; the header's `header-title`;
+   hides the open menu's panel while a part of the page or the footer has focus, §7.4), the utilities (`page-container`;
+   `focus-ring-on-dark`, `focus-ring-on-light` and `focus-ring-banded`; the header's `header-title` and `scroll-cue`, the menu's panel's (§7.4);
    the Homepage's `deep-field`, `deep-band`, `deep-visual`, `plain-visual`, `hero-headline`,
    `hero-headline-alone` and `section-title`; the Homepage's motion, §8.12: `hero-enter`,
    `featured-card-enter`, `featured-sheet-enter`, `scroll-reveal` and `picture-shimmer`, with the keyframes they run) and the `.rich-text` typography of Portable Text
@@ -431,7 +431,7 @@ visitor's text size:
 | `status-number` | 72 to 136 / 1 / 600 | a status page's number |
 
 The scale of the pages that wait for their ticket, as size / line height / weight in px. The
-shell takes `body`, `body-large` and `small` from it. The typefaces' heaviest weight is 600, so a
+shell takes `body`, `body-large`, `label` and `small` from it. The typefaces' heaviest weight is 600, so a
 weight of 700 shows the 600 face:
 
 | Token | Style | Token | Style |
@@ -989,7 +989,7 @@ this document names:
   the grid even.
 - **The Homepage's Quick Access card** (`HomeQuickLink`; §8.11) is compact below 640 px:
   - its side padding is 12 px, a measured fit: a card keeps 112 px for a label at 320 px, and
-    "ความดันโลหิตสูง" is 112 px at body size, semibold, in Mitr (#693);
+    "ความดันโลหิตสูง" is 112 px at body size, semibold, in Mitr (`scripts/thai-title-widths.ts` at `8fb9472`, #693);
   - its label lies across the card's content width, and its 24 px arrow on a row of its own at
     the lower right, at least 8 px below the label. The card grows with its label, with no one
     fixed height, and the cards of a row share one height. One line of label makes it 82 px tall
@@ -1067,10 +1067,15 @@ native menu it keeps:
   six from 1,100 px. The entry of the page's section is semibold over a 3 px `accent-warm` line and
   says so with `aria-current`; the Homepage marks none. Under a rule, "ติดต่อเรา" as a `brand-dark`
   pill and, on every page but the Homepage, Office Contact's telephone number and opening hours,
-  each when set (`OfficeCall`). A panel taller than the window scrolls inside it.
+  each when set (`OfficeCall`). A panel taller than the window scrolls inside it, with a soft
+  `brand-dark` shade at its lower edge while there is more below and at its upper edge while there
+  is more above (`scroll-cue`; Product Owner, 2026-12-27: #693 comment 8107872916); one that fits
+  has none.
 - **It is a native `<details>`,** with no client JavaScript. The button closes it, and so does a
   press outside it. When focus moves on to a part of the page or the footer the panel hides, so it
-  never covers what has focus (WCAG 2.2 SC 2.4.11). Escape does not close it.
+  never covers what has focus (WCAG 2.2 SC 2.4.11). After the skip link, which gives focus to the
+  page as a whole, it stays until the next stop, so a screen reader's press of the button there
+  still shows the menu. Escape does not close it.
 - **Nothing is left under the header.** `scroll-padding-top` keeps what focus or an anchor link
   scrolls to below `--header-offset`. A sticky box elsewhere (a post's picture, the MOIT page's table
   of contents) sits `--header-offset` plus 24 px from the top.
@@ -2005,7 +2010,7 @@ held, at every width, fewer when fewer exist; with none the section is left out.
   `scripts/screenshot-fixtures/homepage-activities.ts`, whose pictures are white all over, at the
   application code of `1faa861`, at the five widths: the large tile's title 8.55:1 or more, a
   small tile's 8.15:1, and one on the visual 11.28:1. A small tile keeps 114 px for its title at
-  320 px, above the 100 px of "ความดันโลหิตสูง" at 14 px, semibold (measured on the runtime). A long title's end is out of sight
+  320 px, above the 100 px of "ความดันโลหิตสูง" at 14 px, semibold (measured on the runtime at `8fb9472`). A long title's end is out of sight
   after two lines, as on a Latest News card (§8.6).
 
 ### 8.11 Quick Access and the Contact Summary
@@ -2924,7 +2929,7 @@ form with several fields; its pattern below is the one a later form follows.
   letters move where that is: with the narrowest letters (eight L's) and the widest (eight W's),
   the button is under both at 320 and 375 px, beside both at 639 px, and at 414 px beside the L's
   and under the W's (`public-feedback.spec.ts` "a sent Feedback answers with its Reference
-  number…", `letters`, in Anuphan since #693). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px
+  number…", `letters`, at `8fb9472`, in Anuphan since #693). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px
   `border-input` edge, `brand-primary` words at label size, semibold, 44 px high at least,
   `surface-soft` under the pointer, and the page's focus ring. A press, by pointer, Enter or
   Space, puts exactly the Reference number on the clipboard; the label becomes "คัดลอกแล้ว" with
@@ -4372,4 +4377,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   §3.2, §7.1, §7.3, §9.10, §9.12, §10 and §11 follow.
   Authority: spec #692 "Foundations" and "The shell", its comments 8097192458 and 8097715583, and
   #693 comments 8098093299 (how the panel closes, and the button under 360 px), 8099520843 (the
-  footer's two links) and 8099701394 (a heading's numbers in Mitr).
+  footer's two links), 8099701394 (a heading's numbers in Mitr) and 8107872916 (the panel's shade).

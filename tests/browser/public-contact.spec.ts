@@ -1,4 +1,4 @@
-// The Contact page and the footer's official channels (#62; spec #51 "Public reads" (Contact),
+// The Contact page and its official channels (#62; spec #51 "Public reads" (Contact),
 // "Maps" and "Office Contact plugin", `01` §10, `03` §12).
 //
 // A citizen reaches the office from /contact: the Office Contact staff saved in the Office Contact
@@ -6,7 +6,7 @@
 // email, opening hours), the official channels (the native `social` settings and LINE), a
 // complaint and feedback call to action that leads to the Feedback page (Feature 018 #513; #512
 // comment 7557355131, item 1), and a pointer to the Health Service Directory for facility contacts.
-// Every page's footer shows the official channels that are set. An empty value leaves its line out,
+// No footer shows an official channel (#693). An empty value leaves its line out,
 // and /contact still answers with nothing set. No map is embedded: the map link opens a new tab
 // with rel="noopener".
 //
