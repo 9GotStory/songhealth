@@ -27,6 +27,10 @@
 // nothing moves when it does. An item without a picture, or whose picture's media item was deleted
 // in Admin (src/lib/media.ts), is its words alone across the card, with room under them for the
 // drawing at the card's lower corner (Product Owner, 2026-12-27: #694 comment 8110346911).
+//
+// A word the title keeps whole (ThaiTitle) may break where the words' column is under 10 rem, which
+// only a visitor's larger text size makes it: ความดันโลหิตสูง is 9.6 rem at the title's larger
+// size, and at a text size of 32 px a 320 px window leaves the column 6 rem.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 import { Image } from "emdash/ui";
 import type { FeaturedView } from "../lib/homepage-curation";
@@ -133,7 +137,7 @@ const scaled = (side?: number) => side && Math.round(side * scale);
 									/>
 								</div>
 							)}
-							<div class="flex min-w-0 flex-col items-start gap-2 max-sm:px-2 max-sm:pb-5">
+							<div class="@container flex min-w-0 flex-col items-start gap-2 max-sm:px-2 max-sm:pb-5">
 								<p class="rounded-pill bg-accent-warm px-3 py-0.5 text-13 font-semibold text-brand-dark">
 									เรื่องเด่น
 								</p>
@@ -145,7 +149,7 @@ const scaled = (side?: number) => side && Math.round(side * scale);
 								<h2
 									id="home-featured"
 									class:list={[
-										"wrap-anywhere text-brand-dark",
+										"wrap-anywhere text-brand-dark @max-[10rem]:[&_span]:whitespace-normal",
 										image ? "text-card-title xl:text-card-title-large" : "text-card-title-large",
 									]}
 								>
