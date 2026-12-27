@@ -1,0 +1,10 @@
+home-four-services-1024.png	/@1024
+home-four-services-1440.png	/@1440
+home-four-services-320.png	/@320
+home-four-services-375.png	/@375
+home-four-services-768.png	/@768
+home-quick-access-1024.png	/@1024
+home-quick-access-1440.png	/@1440
+home-quick-access-320.png	/@320
+home-quick-access-375.png	/@375
+home-quick-access-768.png	/@768
