@@ -20,7 +20,8 @@
 # (#177 retro). It checks this before it waits for the Admin, so that --wait never waits only to be
 # refused, and again after the wait, since another promotion can land during it. It refuses while a
 # window holds the runtime (scripts/dev-runtime-window.sh, #178 retro), at the same two points: a
-# window's restore admits only a backup of the commit the runtime serves.
+# window's restore admits only a backup of the commit the runtime serves. Last before the stop it
+# asks for the memory the installer needs, so a refusal leaves the site up (#694 retro).
 # Rolling back after new EmDash migrations ran means restoring the Recovery Set taken here, after
 # pointing the checkout back at the set's commit (docs/operations/development-quadlet.md). A failed
 # backup starts the app again and changes nothing.
@@ -93,6 +94,7 @@ wait until nobody is editing (--wait does it), or pass --force when these loads 
   require_contains_served
 fi
 
+require_memory
 note "stopping $APP"
 systemctl --user stop "$APP"
 if [[ $BACKUP == yes ]]; then

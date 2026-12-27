@@ -94,6 +94,12 @@ setup_needed() { # prints true or false from EmDash's native setup status endpoi
   curl -fsS --max-time 60 "$ORIGIN/_emdash/api/setup/status" \
     | python3 -I -c 'import json, sys; print(str(json.load(sys.stdin)["data"]["needsSetup"]).lower())'
 }
+require_memory() { # stops with under 4 GiB available: npm ci and the dev server need it
+  local mem
+  mem=$(awk '$1 == "MemAvailable:" { print int($2 / 1048576) }' /proc/meminfo)
+  (( mem >= 4 )) || die "only ${mem} GiB memory available: free memory first (4 GiB minimum, 6 GiB recommended)"
+  (( mem >= 6 )) || warn "only ${mem} GiB memory available (6 GiB recommended for npm ci and the dev server)"
+}
 require_sha() { [[ ${1:-} =~ ^[0-9a-f]{40}$ ]] || die "--sha must name a full 40-hex commit"; }
 backup_runtime() { # a Recovery Set of the runtime, whose app the caller stopped (scripts/recovery-set.ts,
   # #221), into a new $STATE_DIR/backups/<UTC> directory named in BACKUP_DIR; when it fails, it

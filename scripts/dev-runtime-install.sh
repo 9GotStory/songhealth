@@ -27,7 +27,7 @@ require_sha "$SHA"
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 
 preflight() {
-  local c st mem
+  local c st
   [[ $(id -u) == 1000 ]] || die "the development runtime belongs to UID 1000"
   for c in podman systemctl git curl openssl basenc python3 install ss; do
     command -v "$c" >/dev/null || die "required command not found: $c"
@@ -40,9 +40,7 @@ preflight() {
     running|degraded) ;;
     *) die "the systemd user manager is not ready (state: ${st:-unknown}); log in to a session first" ;;
   esac
-  mem=$(awk '$1 == "MemAvailable:" { print int($2 / 1048576) }' /proc/meminfo)
-  (( mem >= 4 )) || die "only ${mem} GiB memory available: free memory first (4 GiB minimum, 6 GiB recommended)"
-  (( mem >= 6 )) || warn "only ${mem} GiB memory available (6 GiB recommended for npm ci and the dev server)"
+  require_memory
   if ! systemctl --user is-active --quiet "$APP" && [[ -n $(ss -Htln "sport = :$PORT") ]]; then
     die "port $PORT is already in use by another process"
   fi

@@ -89,10 +89,9 @@ if git diff --cached --name-only --diff-filter=ACMR | grep -q -e '\.sh$' -e '^\.
   start npm run --silent lint:shell
 fi
 # The node tests that read the repository's own files; a fixed list, so a test that reads the tree
-# joins it (#371 retro: suites-for-change.test.ts went stale with a suite's edit, unseen until the
-# full test:node of the evidence round; #394 retro: a DESIGN.md change-history entry failed
-# design-history.test.ts one commit after it was committed; #617 retro: lost-output.test.ts failed
-# on three new commands, unseen until test:node).
+# joins it (#371, #394, #617 and #694 retros: each time one was missing, and its failure came
+# commits later). hook-tree-tests.test.ts fails while one that reads the source or the documents
+# is missing.
 start node --test tests/node/invisible-characters.test.ts \
   tests/node/cited-source-paths.test.ts tests/node/package-facts.test.ts \
   tests/node/document-versions.test.ts tests/node/public-titles.test.ts \
@@ -100,7 +99,9 @@ start node --test tests/node/invisible-characters.test.ts \
   tests/node/public-homepage-menus.test.ts tests/node/design-history.test.ts \
   tests/node/design-utilities.test.ts tests/node/public-media.test.ts \
   tests/node/public-width-variants.test.ts tests/node/own-site-origin.test.ts \
-  tests/node/lost-output.test.ts
+  tests/node/lost-output.test.ts tests/node/public-icons.test.ts \
+  tests/node/public-hover.test.ts tests/node/public-service-icon.test.ts \
+  tests/node/hook-tree-tests.test.ts
 # The export stays outside the repository (ADR 0008), so CI has none, and the script leaves with
 # WordPress. The newest export's dated name sorts last. The whole tree is read, not only what the
 # commit adds: a file written before the newest export arrived may hold one of its texts (#289).
