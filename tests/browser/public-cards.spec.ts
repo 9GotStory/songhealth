@@ -1,10 +1,10 @@
 // Shared single-destination cards (#193; spec #190, PO comment 6707205912), and the Homepage's own
-// Service card, News cards and Announcement rows, which open from their whole surface as they do
-// (Feature 008 #242, #244, #245). The News, Health News and Health Content lists' cards are the
-// Homepage's small News card (Feature 009 #283; spec #280 "The cards"), and so is the Activities
-// list's since Feature 010 #313 (spec #311 "The Activities list"): they rise under the pointer
+// Service card, News, Activities and Announcement rows, which open from their whole surface as they
+// do (Feature 008 #242, #245; Feature 021 #696). The News, Health News and Health Content lists
+// share one card (Feature 009 #283; spec #280 "The cards"), and so does the Activities
+// list since Feature 010 #313 (spec #311 "The Activities list"): they rise under the pointer
 // with no ring, and their focus ring has a white band on both sides. A first page leads with the
-// newest item as the Homepage's large card (#284), whose picture grows under the pointer while the
+// newest item as a large card (#284), whose picture grows under the pointer while the
 // card stays.
 // The public HTTP/browser seam checks native activation across each card's surface, independent
 // of its markup/classes. Fixtures belong to this suite; Homepage menus restore in finally.
@@ -333,14 +333,14 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 				// The Service card (Feature 021 #695): its hover and focus ring are in
 				// public-homepage-curation.spec.ts.
 				await expectWholeCardLink(page, serviceCard, service.title, 3);
-				// Latest News' own cards (Feature 008 #244): the newest News, without a picture, is
-				// the large card, and the pictured one after it a small card.
+				// News' own parts (Feature 021 #696): the newest News, without a picture, is the
+				// lead, and the pictured one after it a row.
 				const latestNews = homepageSection(page, HOMEPAGE_HEADINGS.news).getByRole("article");
-				const largeNewsCard = latestNews.filter({ hasText: news.title });
-				const smallNewsCard = latestNews.filter({ hasText: pictureEntries.news!.title });
+				const leadNews = latestNews.filter({ hasText: news.title });
+				const newsRow = latestNews.filter({ hasText: pictureEntries.news!.title });
 				await expect(latestNews.getByRole("heading", { level: 3 }).first()).toHaveText(news.title);
-				await expectWholeCardLink(page, largeNewsCard, news.title, 3);
-				await expectWholeCardLink(page, smallNewsCard, pictureEntries.news!.title, 3);
+				await expectWholeCardLink(page, leadNews, news.title, 3);
+				await expectWholeCardLink(page, newsRow, pictureEntries.news!.title, 3);
 				// The Current Announcements' own rows (Feature 008 #245).
 				const announcementRow = homepageSection(page, HOMEPAGE_HEADINGS.announcements)
 					.getByRole("article")
@@ -355,8 +355,8 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 				});
 				await expectWholeCardLink(page, healthCard, health.title, 3);
 				await expectWholeCardLink(page, pictureHealthCard, pictureEntries.health_content!.title, 3);
-				// The Activities' own tiles (Feature 008 #247): five at every width, this suite's four
-				// leading them.
+				// The Activities' large tile and small cards (Feature 021 #696): five at every width,
+				// this suite's four leading them.
 				await expectWholeCardLink(page, activityCard, activity.title, 3);
 				await expect(activities.getByRole("article").getByRole("link")).toHaveCount(5);
 				for (const [index, item] of [activity, ...extraActivities].entries()) {
@@ -380,14 +380,9 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 				// Each card with the part of it a citizen points at: a drawing, a visual's tile, a picture.
 				for (const [fixture, card, part, path] of [
 					[service, serviceCard, serviceCard.locator('[data-testid^="drawing-"]'), "/services/"],
-					[
-						activity,
-						activityCard,
-						activityCard.getByTestId("activity-visual").locator("span"),
-						"/activities/",
-					],
-					[news, largeNewsCard, largeNewsCard.getByTestId("news-visual").locator("span"), "/news/"],
-					[pictureEntries.news!, smallNewsCard, smallNewsCard.locator("img"), "/news/"],
+					[activity, activityCard, activityCard.locator("svg.lucide-camera"), "/activities/"],
+					[news, leadNews, leadNews.locator("svg.lucide-newspaper"), "/news/"],
+					[pictureEntries.news!, newsRow, newsRow.locator("img"), "/news/"],
 					[announcement, announcementRow, announcementRow.locator("time"), "/announcements/"],
 					[
 						health,

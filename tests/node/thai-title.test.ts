@@ -63,6 +63,15 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps สุขภาพ whole, alone and inside a longer name (#696 comment 8122510523, item 1)", () => {
+		assert.deepEqual(titleRuns("โรงพยาบาลส่งเสริมสุขภาพตำบล"), [
+			plain("โรงพยาบาลส่งเสริม"),
+			kept("สุขภาพ"),
+			plain("ตำบล"),
+		]);
+		assert.deepEqual(titleRuns("สุขภาพ"), [kept("สุขภาพ")]);
+	});
+
 	it("keeps เสนอแนะ, the Feedback page's title's last word, whole (#513 comment 7568283528, item 2)", () => {
 		assert.deepEqual(titleRuns("ร้องเรียน ชมเชย และเสนอแนะ"), [
 			kept("ร้องเรียน"),

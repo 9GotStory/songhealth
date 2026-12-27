@@ -64,6 +64,7 @@ import {
 	OFF_CENTRE_FOCAL_POINT,
 	PHONE_VIEWPORT,
 	boxOf,
+	canvasJpeg,
 	deepField,
 	entersAfter,
 	expect,
@@ -76,6 +77,7 @@ import {
 	test,
 	testAccessibilityAndReflow,
 	tokenColor,
+	unsizedPhoto,
 } from "./public.helpers";
 
 /** The control's labels: while the photos are folded, and while they all show. */
@@ -168,14 +170,6 @@ function turnedPhoto(jpeg: Buffer): Buffer {
 	const marker = Buffer.from([0xff, 0xe1, 0, body.length + 2]);
 	return Buffer.concat([jpeg.subarray(0, 2), marker, body, jpeg.subarray(2)]);
 }
-
-/**
- * `jpeg` with fill bytes before its first marker, which the format allows (ITU-T T.81 B.1.1.2) and
- * browsers read, but EmDash's reader does not, so the upload records no size (emdash 1.1.0
- * src/media/placeholder.ts `readDimensions`, which gives none where image-size throws).
- */
-const unsizedPhoto = (jpeg: Buffer) =>
-	Buffer.concat([jpeg.subarray(0, 2), Buffer.alloc(3, 0xff), jpeg.subarray(2)]);
 
 /** The Activity's photos, the region its heading names. */
 const photosOf = (page: Page) => page.getByRole("main").getByRole("region", { name: "ภาพกิจกรรม" });
@@ -371,18 +365,9 @@ test.beforeAll(async ({ browser }) => {
 	none = await publishActivity("no-photos", []);
 	single = await publishActivity("one-photo", items.slice(0, 1));
 
-	// Chromium writes the JPEG the two odd files are made from.
+	// The two odd files are made from one JPEG.
 	const page = await browser.newPage();
-	const jpeg = Buffer.from(
-		await page.evaluate(() => {
-			const canvas = document.createElement("canvas");
-			canvas.width = 600;
-			canvas.height = 400;
-			canvas.getContext("2d")!.fillRect(0, 0, 600, 200);
-			return canvas.toDataURL("image/jpeg").split(",")[1];
-		}),
-		"base64",
-	);
+	const jpeg = await canvasJpeg(page, { width: 600, height: 400 });
 	await page.close();
 	const turned = await uploadJpeg(MIXED.turned, turnedPhoto(jpeg));
 	expect(turned.recorded, "the turned photo's recorded size is swapped").toEqual([600, 400]);

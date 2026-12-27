@@ -1,0 +1,44 @@
+---
+// The Homepage's newest News, the lead story (Feature 021 #696; spec #692 "The Homepage"): its
+// picture, whole whatever its shape, in a frame on surface-soft as high as the window's width asks,
+// 260 to 440 px, then its date and its whole title. The other News stand beside it as rows
+// (SmallCard).
+//
+// Its link, its pointer state, its outline under forced colours and its missing picture are the
+// small card's (SmallCard, CardPicture). A word the title keeps whole (ThaiTitle) may break where
+// the words' column is under 10 rem, which only a visitor's larger text size makes it.
+import { newsPath, type NewsEntry } from "../lib/news";
+import CardPicture from "./CardPicture.astro";
+import DateText from "./DateText.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	item: NewsEntry;
+}
+
+const { id, data } = Astro.props.item;
+---
+
+<article class="group relative forced-colors:border forced-colors:p-2">
+	<CardPicture
+		image={data.featured_image}
+		icon="newspaper"
+		sizes="(min-width: 64rem) 43rem, 100vw"
+		framed
+		class="relative h-[clamp(260px,36vw,440px)] rounded-24"
+	/>
+	<div class="@container mt-3.5">
+		{data.publishedAt && (
+			<p class="text-14 text-text-secondary">
+				<DateText value={data.publishedAt} />
+			</p>
+		)}
+		<h3
+			id="home-news-lead"
+			class="mt-0.5 text-lead-title wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline @max-[10rem]:[&_span]:whitespace-normal"
+		>
+			<ThaiTitle text={data.title} />
+		</h3>
+	</div>
+	<a href={newsPath(id)} aria-labelledby="home-news-lead" class="absolute inset-0 rounded-14"></a>
+</article>

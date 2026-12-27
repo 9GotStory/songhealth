@@ -11,13 +11,14 @@
 // with nothing Featured, one centred column with four drawings around it from 1,024 px (what the
 // card holds is in public-homepage-curation.spec.ts); the Leadership strip, the first three
 // Leadership in Leadership order (Feature 021 #695); the Frequently Used Services; the five newest
-// published News, the first as a large card (Feature 008 #244; spec #239 "Latest News"); four
-// current Announcements as dated rows, three below 640 px (Feature 008 #245; spec #239 "Current
-// Announcements"); a chip for each Health Topic the Health Content list's filter offers and the
-// latest 4 Health Content items as cards with their first Health Topic as a badge (Feature 008
-// #246; spec #239 "Health Information"); the latest five Activities by Activity date (Feature 008
-// #247); Quick Access; and the Contact Summary from Office Contact. No Health Service Discovery
-// section shows: the directory stands at /health-services.
+// published News, the newest as the lead with its picture whole and four rows (Feature 021 #696);
+// four current Announcements as dated rows, three below 640 px (Feature 008 #245; spec #239
+// "Current Announcements"); a chip for each Health Topic the Health Content list's filter offers
+// and the latest 4 Health Content items as cards with their first Health Topic as a badge (Feature
+// 008 #246; spec #239 "Health Information"); the latest five Activities by Activity date, one
+// large tile and four small cards (Feature 021 #696); Quick Access; and the Contact Summary from
+// Office Contact. No Health Service Discovery section shows: the directory stands at
+// /health-services.
 //
 // Each section opens with its H2, with no icon tile and no label between slashes, and a section
 // with a list of its own has a link to it at the heading's right. The sections stand on white and
@@ -51,11 +52,13 @@ import {
 	createSyntheticDraft,
 	createSyntheticHealthService,
 	createSyntheticService,
+	deleteMedia,
 	devAdminActor,
 	gradientPng,
 	listPublishedEntries,
 	nativeDataOf,
 	nativeRefusalOf,
+	ONE_PAGE_SIZE,
 	pickedMenuItem,
 	publishEntryAt,
 	removeSuiteFixtures,
@@ -63,6 +66,7 @@ import {
 	SYNTHETIC_FIXTURE_MARK,
 	trashEntry,
 	unpublishEntry,
+	uploadSyntheticMedia,
 	uploadSyntheticPicture,
 	visiblePublishedPersonnel,
 	withHomepageMenus,
@@ -90,6 +94,7 @@ import {
 	announcementDateTileOf,
 	announcementDateTilesAcross,
 	boxOf,
+	canvasJpeg,
 	detailOf,
 	entersAfter,
 	expect,
@@ -100,6 +105,7 @@ import {
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	expectNoTextCutOff,
+	expectPictureWhole,
 	expectRisesUnderPointer,
 	expectVisibleFocusOnEveryStop,
 	expectVisuallyHidden,
@@ -120,11 +126,13 @@ import {
 	shownOpacity,
 	siteTitleParts,
 	test,
+	textStyle,
 	whatHolds,
 	TEXT_SPACING,
 	thaiDate,
 	tokenColor,
 	unchangedTileStates,
+	unsizedPhoto,
 } from "./public.helpers";
 
 /** The Homepage menus with nothing in them, so no curated section shows. */
@@ -253,7 +261,7 @@ function activitiesSection(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.activities);
 }
 
-/** The Activities' tiles, in order: the newest first. */
+/** The Activities, in order, the newest first: with five, the large tile, then the small cards. */
 function activityTiles(page: Page) {
 	return activitiesSection(page).getByRole("article");
 }
@@ -503,37 +511,49 @@ async function clipsNothing(part: Locator, within: Locator): Promise<boolean> {
 	);
 }
 
+/**
+ * Whether `title` is held to no number of lines and cuts nothing off. Its scroll height says
+ * nothing here: Mitr's letters reach past a line of 1.3 to 1.45, so a whole title's is 1 or 2 px
+ * over its box.
+ */
+function holdsNoLines(title: Locator): Promise<boolean> {
+	return title.evaluate((element) => {
+		const { overflowY, webkitLineClamp } = getComputedStyle(element);
+		return overflowY === "visible" && webkitLineClamp === "none";
+	});
+}
+
 /** The seed's Announcement categories with a colour of their own (seed/seed.json), by slug. */
 const ANNOUNCEMENT_CATEGORIES = {
 	procurement: "จัดซื้อจัดจ้าง",
 	recruitment: "รับสมัครงาน",
 } as const;
 
-/** The Latest News' cards, in order: the large card, then the small ones. */
+/** The News, in order: the lead, then its rows. */
 function newsCards(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.news).getByRole("article");
 }
 
+/** The frame that holds a News' or an Activity's picture, or what stands in for a missing one. */
+const pictureFrame = (item: Locator) => item.getByTestId("card-picture");
+
+/** The size of a picture of each shape, a portrait one last. */
+const PICTURE_SHAPES = {
+	landscape: { width: 1200, height: 750 },
+	square: { width: 800, height: 800 },
+	portrait: ONE_PAGE_SIZE,
+};
+
 /**
- * Whether the `cards` in each row reach both sides of `list` as the page is laid out now, so no
- * cell of the grid is empty. Cards whose tops lie within 1 px of each other share a row.
+ * A new picture of `size` as an image field's value. A landscape one and a portrait one have a
+ * focal point off their middle, which moves the crop of a picture that fills its frame alone.
  */
-async function rowsFill(cards: Locator, list: Locator): Promise<boolean> {
-	const { x, width } = await boxOf(list, "the list of cards");
-	const rows = await cards.evaluateAll((elements) => {
-		const rows: Array<{ top: number; left: number; right: number }> = [];
-		for (const element of elements) {
-			const { top, left, right } = element.getBoundingClientRect();
-			const row = rows.find((candidate) => Math.abs(candidate.top - top) < 1);
-			if (!row) rows.push({ top, left, right });
-			else
-				Object.assign(row, { left: Math.min(row.left, left), right: Math.max(row.right, right) });
-		}
-		return rows;
-	});
-	return rows.every(
-		({ left, right }) => Math.abs(left - x) <= 1 && Math.abs(right - (x + width)) <= 1,
-	);
+async function shapedPicture(shape: string, size: { width: number; height: number }) {
+	const png = gradientPng("#0b6b57", "#f2d17a", size);
+	return {
+		id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพ ${shape}`, png),
+		...(shape !== "square" && OFF_CENTRE_FOCAL_POINT),
+	};
 }
 
 test.use({ viewport: DESKTOP_VIEWPORT });
@@ -610,19 +630,18 @@ test("closed Announcements alone leave the Announcements section out, and a curr
 	await expect(announcementLinks(page)).toHaveAccessibleName(current.title);
 });
 
-test("with fewer than five News the large card and the others fill every row: one alone, two side by side, three with the large card across the row, four two by two, and one below another under 640 px, with no Announcements section", async ({
+test("with fewer than five News the lead keeps its place and has as many rows as there are, at its right from 1,024 px and under it below: none with one News alone, then one, two and three; and with no News the section is left out", async ({
 	page,
 }) => {
+	test.setTimeout(60_000);
 	await borrowAllContent();
+	await page.goto("/");
+	await expect(homepageSection(page, HOMEPAGE_HEADINGS.news)).toHaveCount(0);
+
 	const published: DraftFixture[] = [];
 	const cards = newsCards(page);
-	const list = homepageSection(page, HOMEPAGE_HEADINGS.news).getByRole("list");
-	for (const [count, rows] of [
-		[1, [1]],
-		[2, [2]],
-		[3, [1, 2]],
-		[4, [2, 2]],
-	] as const) {
+	const section = homepageSection(page, HOMEPAGE_HEADINGS.news);
+	for (const count of [1, 2, 3, 4]) {
 		const next = await create("news", `fewer-than-five-${count}`);
 		await publish("news", next);
 		published.unshift(next);
@@ -630,37 +649,34 @@ test("with fewer than five News the large card and the others fill every row: on
 		await expect(cards.getByRole("heading", { level: 3 }), `${count} News`).toHaveText(
 			published.map(({ title }) => title),
 		);
-		/** The large card's height, which is its least height while it has the row to itself. */
-		const largeHeight = async () => (await boxOf(cards.first(), "the large card")).height;
-		for (const width of [1440, 768, 640]) {
+		await expect(section.getByRole("listitem"), `${count} News: the rows`).toHaveCount(count - 1);
+		// The free places stay empty (Product Owner, 2026-12-27: #696 comment 8120680399, item 3).
+		await expect(section.getByRole("list"), `${count} News: the list`).toHaveCount(
+			count === 1 ? 0 : 1,
+		);
+		const layouts: Record<number, unknown> = {};
+		for (const width of [1440, 1024, 1023, 640, 639, 375]) {
 			await page.setViewportSize({ width, height: 900 });
-			expect(await itemsPerRow(cards), `${count} News in rows at ${width} px`).toEqual(rows);
-			expect(await rowsFill(cards, list), `${count} News fill each row at ${width} px`).toBe(true);
-			if (count === 1) expect(await largeHeight(), `one News at ${width} px`).toBe(380);
+			const heading = await boxOf(page.getByTestId("section-title").first(), "a section's heading");
+			const lead = await boxOf(cards.first(), "the lead");
+			layouts[width] = {
+				rows: await itemsPerRow(cards),
+				share: Math.round((100 * lead.width) / (heading.width - (width >= 1024 ? 48 : 0))),
+			};
 		}
-		for (const width of [639, 375]) {
-			await page.setViewportSize({ width, height: 900 });
-			expect(await itemsPerRow(cards), `${count} News at ${width} px`).toEqual(
-				published.map(() => 1),
-			);
-			expect(await rowsFill(cards, list), `${count} News fill each row at ${width} px`).toBe(true);
-			if (count === 1) expect(await largeHeight(), `one News at ${width} px`).toBe(300);
-		}
+		const under = { rows: published.map(() => 1), share: 100 };
+		const beside = { rows: [Math.min(count, 2), ...published.slice(2).map(() => 1)], share: 60 };
+		expect(layouts, `${count} News: the items in each row, and the lead's share of it`).toEqual({
+			1440: beside,
+			1024: beside,
+			1023: under,
+			640: under,
+			639: under,
+			375: under,
+		});
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 	}
-	// The large card without a picture shows its visual, and the title stays in sight on it.
-	await expect(cards.first().getByTestId("news-visual")).toBeVisible();
-	await expect(cards.first().getByRole("heading", { level: 3 })).toBeVisible();
 	await expect(announcementsSection(page)).toHaveCount(0);
-	// The visual's tile lies in front of the gradient and is decoration: a press on it opens the
-	// News.
-	await cards.first().scrollIntoViewIfNeeded();
-	const tile = await boxOf(
-		cards.first().getByTestId("news-visual").locator("span"),
-		"the visual's tile",
-	);
-	await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
-	await expect(page).toHaveURL(`/news/${published[0].slug}`);
 });
 
 test("the page's H1 is the site title from the site settings, and the hero shows neither it nor the tagline", async ({
@@ -1201,7 +1217,7 @@ test("the Leadership strip shows whole while its link holds the keyboard's focus
 	expect(await readFocusBelowWindow(leadershipStrip(page))).toEqual(SHOWN_BY_FOCUS_ALONE);
 });
 
-test("Latest News shows the five newest published News, newest first, each with its date and one link named by its title, a picture showing its middle or the visual in its place, and never a sixth, a draft, an unpublished or a trashed one", async ({
+test("News shows the five newest published News, newest first, each with its date and one link named by its title, a newspaper on surface-soft in the place of a missing or deleted picture, and never a sixth, a draft, an unpublished or a trashed one", async ({
 	page,
 }) => {
 	const pictured = async () => ({
@@ -1211,18 +1227,20 @@ test("Latest News shows the five newest published News, newest first, each with 
 			},
 		},
 	});
+	const deleted = await pictured();
 	const sixth = await create("news", "sixth");
 	const fifth = await create("news", "fifth");
-	const fourth = await create("news", "fourth");
+	const fourth = await create("news", "fourth", deleted);
 	const third = await create("news", "third", await pictured());
-	const second = await create("news", "second");
-	const newest = await create("news", "newest", await pictured());
+	const second = await create("news", "second", await pictured());
+	const newest = await create("news", "newest");
 	const draft = await create("news", "draft");
 	const unpublished = await create("news", "unpublished");
 	const trashed = await create("news", "trashed");
 	await publish("news", sixth, fifth, fourth, third, second, newest, unpublished, trashed);
 	expect((await unpublishEntry(admin, "news", unpublished.id)).ok, "unpublish").toBe(true);
 	expect((await trashEntry(admin, "news", trashed.id)).ok, "trash").toBe(true);
+	expect((await deleteMedia(admin, deleted.data.featured_image.id)).ok, "delete").toBe(true);
 	const today = thaiDate(new Date().toISOString());
 
 	await page.goto("/");
@@ -1232,6 +1250,7 @@ test("Latest News shows the five newest published News, newest first, each with 
 	await expect(cards.getByRole("heading", { level: 3 })).toHaveText(
 		shown.map(({ title }) => title),
 	);
+	const soft = await tokenColor(page, "surface-soft");
 	for (const [index, item] of shown.entries()) {
 		const card = cards.nth(index);
 		await expect(card.locator("time"), item.title).toHaveText(today);
@@ -1240,150 +1259,275 @@ test("Latest News shows the five newest published News, newest first, each with 
 			"href",
 			`/news/${item.slug}`,
 		);
-		const picture = card.locator("img");
-		if (item === newest || item === third) {
-			await picture.scrollIntoViewIfNeeded();
-			await expectImageLoaded(picture, `the picture of ${item.title}`);
-			// The picture covers its box from its middle, whatever its shape.
-			expect(
-				await picture.evaluate((element) => {
-					const style = getComputedStyle(element);
-					return [style.objectFit, style.objectPosition];
-				}),
-				`the crop of ${item.title}`,
-			).toEqual(["cover", "50% 50%"]);
-			if (item === third) {
-				const box = await boxOf(picture, "a small card's picture");
-				expect(box.width / box.height, "a small card's picture is 16:9").toBeCloseTo(16 / 9, 1);
-			}
-			await expect(card.getByTestId("news-visual"), item.title).toHaveCount(0);
+		if (item === second || item === third) {
+			await expectImageLoaded(card.locator("img"), `the picture of ${item.title}`);
 		} else {
-			await expect(picture, item.title).toHaveCount(0);
-			await expect(card.getByTestId("news-visual"), item.title).toBeVisible();
+			await expect(card.locator("img"), item.title).toHaveCount(0);
 		}
+		await expectFocusRingWhole(card.getByRole("link"), `the News in place ${index + 1}`);
 	}
 	await expect(news.getByRole("link", { name: "ข่าวทั้งหมด" })).toHaveAttribute("href", "/news");
 	for (const hidden of [sixth, draft, unpublished, trashed]) {
 		await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
 	}
+	const standIns = await Promise.all(
+		shown.map(async (_, index) => ({
+			icons: await cards.nth(index).locator("svg.lucide-newspaper").count(),
+			ground: await pictureFrame(cards.nth(index)).evaluateAll((frames) =>
+				frames.map((frame) => getComputedStyle(frame).backgroundColor),
+			),
+		})),
+	);
+	expect(
+		[1, 2].map((index) => standIns[index].icons),
+		"no stand-in beside a picture",
+	).toEqual([0, 0]);
+	const none = { icons: 1, ground: [soft] };
+	expect(
+		[0, 3, 4].map((index) => standIns[index]),
+		"what stands in for a missing or deleted picture",
+	).toEqual([none, none, none]);
 });
 
-test("from 1,024 px the large News card stands at the left beside the other four two by two, from 640 px it spans the row above them two to a row, below 640 px three compact rows follow it, and a small card keeps a long title to two lines", async ({
+test("the lead News shows a landscape, a square and a portrait picture whole in its frame on surface-soft; in a row a landscape and a square one fill the 96 px frame, around a focal point where staff set one, and a portrait one shows whole in its middle", async ({
 	page,
 }) => {
-	const long =
-		"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของการ์ดใบเล็กในทุกความกว้างของหน้าจอ เพื่อดูว่าชื่อเรื่องถูกตัดให้เหลือสองบรรทัด";
-	const items: DraftFixture[] = [];
-	for (const label of ["layout-5", "layout-4", "layout-3", "layout-2", "layout-1"]) {
-		const item = await createSyntheticDraft(admin, "news", `ข่าว ${long}`, label);
+	test.setTimeout(60_000);
+	const lead = newsCards(page).first();
+	for (const [shape, size] of Object.entries(PICTURE_SHAPES)) {
+		const item = await create("news", `shape-${shape}`, {
+			data: { featured_image: await shapedPicture(shape, size) },
+		});
 		await publish("news", item);
-		items.unshift(item);
+		await page.goto("/");
+		await expect(lead.getByRole("heading", { level: 3 })).toHaveText(item.title);
+		for (const [width, height] of [
+			[1440, 440],
+			[1024, 369],
+			[1023, 368],
+			[768, 276],
+			[639, 260],
+			[320, 260],
+		]) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `a ${shape} picture in the lead at ${width} px`;
+			const picture = await expectPictureWhole(lead.locator("img"), where);
+			const frame = await boxOf(pictureFrame(lead), where);
+			expect(Math.round(frame.height), `${where}: the frame's height`).toBe(height);
+			expect(picture.width, `${where}: 14 px from the frame's sides`).toBeLessThanOrEqual(
+				frame.width - 28,
+			);
+			expect(picture.height, `${where}: and from its top and foot`).toBeLessThanOrEqual(
+				frame.height - 28,
+			);
+		}
+		await expect(pictureFrame(lead)).toHaveCSS(
+			"background-color",
+			await tokenColor(page, "surface-soft"),
+		);
+	}
+	// Then in the rows, under a newer News.
+	await publish("news", await create("news", "shape-none"));
+	await page.goto("/");
+	const row = (index: number) => newsCards(page).nth(index).locator("img");
+	for (const width of [1440, 1024, 1023, 639, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const [index, shape] of [
+			[1, "portrait"],
+			[2, "square"],
+			[3, "landscape"],
+		] as const) {
+			const where = `a ${shape} picture in a row at ${width} px`;
+			await expectImageLoaded(row(index), where);
+			const { width: across, height } = await boxOf(row(index), where);
+			expect([across, height], where).toEqual([96, 96]);
+		}
+	}
+	await expectPictureWhole(row(1), "a portrait picture in a row");
+	await expect(row(1), "a whole picture stands in the middle").toHaveCSS(
+		"object-position",
+		"50% 50%",
+	);
+	await expectCrop(row(2), "50% 50%", "a square picture without a focal point");
+	await expectCrop(row(3), OFF_CENTRE_CROP, "a landscape picture with a focal point");
+});
+
+test("a picture whose size EmDash could not record keeps to its frame: whole in the lead News, and filling a News row, a small Activity card and the large tile", async ({
+	page,
+}) => {
+	const { mediaId } = await uploadSyntheticMedia(admin, {
+		filename: "homepage-unsized.jpg",
+		file: {
+			bytes: new Uint8Array(unsizedPhoto(await canvasJpeg(page, { width: 400, height: 600 }))),
+			type: "image/jpeg",
+		},
+	});
+	const featured_image = { id: mediaId };
+	for (const label of ["unsized-row", "unsized-lead"]) {
+		await publish("news", await create("news", label, { data: { featured_image } }));
+	}
+	for (const day of [1, 2]) {
+		await publish(
+			"activities",
+			await create("activities", `unsized-${day}`, {
+				data: { featured_image, activity_at: `2032-01-0${day}T03:00:00.000Z` },
+			}),
+		);
+	}
+	await page.goto("/");
+	await expect(activityTiles(page), "five Activities, so the newest is the large tile").toHaveCount(
+		5,
+	);
+	for (const width of [1440, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const [name, item, inset] of [
+			["the lead News", newsCards(page).first(), 14],
+			["a News row", newsCards(page).nth(1), 0],
+			["the large Activity tile", activityTiles(page).first(), 0],
+			["a small Activity card", activityTiles(page).nth(1), 0],
+		] as const) {
+			const where = `${name} at ${width} px`;
+			const picture = item.locator("img");
+			await expectImageLoaded(picture, where);
+			await expect(picture, `${where}: no size recorded`).not.toHaveAttribute("width");
+			const frame = await boxOf(pictureFrame(item), where);
+			const box = await boxOf(picture, where);
+			expect([box.width, box.height].map(Math.round), where).toEqual(
+				[frame.width - 2 * inset, frame.height - 2 * inset].map(Math.round),
+			);
+			await expect(picture, where).toHaveCSS("object-fit", inset > 0 ? "contain" : "cover");
+		}
+	}
+});
+
+test("from 1,024 px the lead News stands at the left of its four rows and below above them, every one of the five shows at every width, a row is a 96 px picture beside its date and title under a line, and a title of the published length is whole", async ({
+	page,
+}) => {
+	for (const label of ["layout-5", "layout-4", "layout-3", "layout-2", "layout-1"]) {
+		const item = await createSyntheticDraft(admin, "news", LONGEST_TITLE, label);
+		await publish("news", item);
 	}
 	await page.goto("/");
 	const cards = newsCards(page);
-	const list = homepageSection(page, HOMEPAGE_HEADINGS.news).getByRole("list");
-	await expect(cards.getByRole("heading", { level: 3 })).toHaveText(
-		items.map(({ title }) => title),
-	);
-	const boxes = () =>
-		cards.evaluateAll((elements) =>
-			elements.map((element) => {
-				const { left, top, right, bottom, width } = element.getBoundingClientRect();
-				return { left, top, right, bottom, width, shown: width > 0 };
-			}),
-		);
-	/** How many lines a card's title shows, and whether more of it lies below them. */
-	const titleOf = (index: number) =>
-		shownLines(cards.nth(index).getByRole("heading", { level: 3 }));
-
-	for (const width of [1440, 1024]) {
+	const rows = homepageSection(page, HOMEPAGE_HEADINGS.news).getByRole("listitem");
+	await expect(cards).toHaveCount(5);
+	await expect(rows).toHaveCount(4);
+	for (const width of [1440, 1024, 1023, 768, 640, 639, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
-		const [large, ...small] = await boxes();
 		const at = `at ${width} px`;
-		expect(await itemsPerRow(cards), `the rows ${at}`).toEqual([3, 2]);
-		expect(large.right, `the large card is at the left ${at}`).toBeLessThan(small[0].left);
-		expect(large.top, `the large card starts with the first row ${at}`).toBeCloseTo(
-			small[0].top,
-			0,
+		const boxes = await Promise.all(
+			[0, 1, 2, 3, 4].map((index) => boxOf(cards.nth(index), `the News in place ${index + 1}`)),
 		);
-		expect(large.bottom, `the large card ends with the second row ${at}`).toBeCloseTo(
-			small[2].bottom,
-			0,
-		);
-		expect(small[2].left, `the second row starts under the first ${at}`).toBeCloseTo(
-			small[0].left,
-			0,
-		);
-		expect(small[3].right, `the second row ends under the first ${at}`).toBeCloseTo(
-			small[1].right,
-			0,
-		);
-		expect(await titleOf(1), `a small card's title ${at}`).toEqual({ lines: 2, clamped: true });
-		expect(await titleOf(0), `the large card's title ${at}`).toEqual({ lines: 3, clamped: true });
-		expect(large.bottom - large.top, `the large card's height ${at}`).toBeGreaterThanOrEqual(520);
-	}
-	for (const width of [1023, 768, 640]) {
-		await page.setViewportSize({ width, height: 900 });
-		expect(await itemsPerRow(cards), `the rows at ${width} px`).toEqual([1, 2, 2]);
-		expect(await rowsFill(cards, list), `each row is full at ${width} px`).toBe(true);
-		expect(await titleOf(1), `a small card's title at ${width} px`).toEqual({
-			lines: 2,
-			clamped: true,
-		});
-		// From 640 px a small card's picture, or the visual in its place, is 16:9.
-		const visual = await boxOf(cards.nth(1).getByTestId("news-visual"), "a small card's visual");
-		expect(visual.width / visual.height, `the visual's shape at ${width} px`).toBeCloseTo(
-			16 / 9,
-			1,
-		);
-	}
-	for (const width of [639, 375, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		const shown = (await boxes()).filter((box) => box.shown);
-		expect(shown.length, `the large card and three rows at ${width} px`).toBe(4);
-		await expect(cards.nth(4), `the fifth News at ${width} px`).toBeHidden();
-		expect(await rowsFill(cards.locator("visible=true"), list), `rows at ${width} px`).toBe(true);
-		// At 639 px the large card is wide enough for the whole title in three lines.
-		if (width < 639) {
-			expect(await titleOf(0), `the large card's title at ${width} px`).toEqual({
-				lines: 3,
-				clamped: true,
-			});
+		const [lead, ...others] = boxes;
+		if (width >= 1024) {
+			expect(others[0].x - (lead.x + lead.width), `48 px beside the lead ${at}`).toBeCloseTo(48, 0);
+			expect(others[0].y, `the rows start with the lead ${at}`).toBeCloseTo(lead.y, 0);
+		} else {
+			expect(others[0].y - (lead.y + lead.height), `24 px under the lead ${at}`).toBeCloseTo(24, 0);
 		}
-		for (const index of [1, 2, 3]) {
-			// A compact row: a 120 px picture at 4:3 with the date and the title beside it.
-			const visual = await boxOf(cards.nth(index).getByTestId("news-visual"), "a row's visual");
-			const title = await boxOf(cards.nth(index).getByRole("heading", { level: 3 }), "its title");
-			expect([visual.width, visual.height], `row ${index}'s visual at ${width} px`).toEqual([
-				120, 90,
-			]);
-			expect(visual.x + visual.width, `row ${index}'s title beside it`).toBeLessThanOrEqual(
-				title.x,
+		for (const [index, other] of others.entries()) {
+			const card = cards.nth(index + 1);
+			expect(other.x, `the rows share an edge ${at}`).toBeCloseTo(others[0].x, 0);
+			const frame = await boxOf(pictureFrame(card), "a row's picture");
+			const title = await boxOf(card.getByRole("heading", { level: 3 }), "a row's title");
+			const date = await boxOf(card.locator("time"), "a row's date");
+			expect([frame.width, frame.height], `row ${index + 1}'s picture ${at}`).toEqual([96, 96]);
+			expect(title.x - (frame.x + frame.width), `row ${index + 1}'s words beside it ${at}`).toBe(
+				16,
 			);
-			// "ความดันโลหิตสูง" is 112 px at body size, semibold (docs/design/DESIGN.md §7.3).
-			expect(title.width, `row ${index}'s room for a title at ${width} px`).toBeGreaterThanOrEqual(
-				112,
-			);
-			expect(await titleOf(index), `row ${index}'s title at ${width} px`).toEqual({
-				lines: 2,
-				clamped: true,
-			});
+			expect(date.y, `row ${index + 1}'s date over its title ${at}`).toBeLessThan(title.y);
 		}
-		await expectNoHorizontalScroll(page, `/ with five News at ${width} px`);
+		for (const [index, heading] of (
+			await cards.getByRole("heading", { level: 3 }).all()
+		).entries()) {
+			await expect(heading, `the title in place ${index + 1} ${at}`).toContainText(LONGEST_TITLE);
+			expect(await holdsNoLines(heading), `the title in place ${index + 1} ${at}`).toBe(true);
+		}
+		await expectNoTextCutOff(page, `News ${at}`, 'section[aria-labelledby="home-news"]');
 	}
+	expect(
+		await rows.evaluateAll((items) =>
+			items.map((item) => {
+				const { borderTopWidth, paddingTop, paddingBottom } = getComputedStyle(item);
+				return [borderTopWidth, paddingTop, paddingBottom];
+			}),
+		),
+		"a line over each row but the first, and 14 px on either side of it",
+	).toEqual([
+		["0px", "0px", "14px"],
+		["1px", "14px", "14px"],
+		["1px", "14px", "14px"],
+		["1px", "14px", "14px"],
+	]);
 });
 
-test("under the pointer a small News card rises 6 px, and a press just above its resting lower edge still opens the News", async ({
+test("under the pointer a News' and an Activity's picture grows by 4 % and its title is underlined where the item stands, with reduced motion preferred the picture stays, and a press on it opens the item", async ({
 	page,
 }) => {
-	const small = await create("news", "hover-small");
-	await publish("news", small, await create("news", "hover-large"));
-	await page.goto("/");
-	const card = newsCards(page).nth(1);
-	await expect(card.getByRole("heading", { level: 3 })).toHaveText(small.title);
-	// The card's white surface, a box with no role of its own.
-	await expectRisesUnderPointer(page, card, card.getByTestId("news-surface"));
-	await expect(page).toHaveURL(`/news/${small.slug}`);
+	const pictured = async (data: Record<string, unknown> = {}) => ({
+		data: {
+			...data,
+			featured_image: {
+				id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพ`, LANDSCAPE),
+			},
+		},
+	});
+	const row = await create("news", "hover-row", await pictured());
+	const lead = await create("news", "hover-lead", await pictured());
+	await publish("news", row, lead);
+	const small = await create(
+		"activities",
+		"hover-small",
+		await pictured({ activity_at: "2032-02-01T03:00:00.000Z" }),
+	);
+	const large = await create(
+		"activities",
+		"hover-large",
+		await pictured({ activity_at: "2032-02-02T03:00:00.000Z" }),
+	);
+	await publish("activities", small, large);
+	const parts: Array<[string, Locator, string]> = [
+		["the lead News", newsCards(page).first(), `/news/${lead.slug}`],
+		["a News row", newsCards(page).nth(1), `/news/${row.slug}`],
+		["the large Activity tile", activityTiles(page).first(), `/activities/${large.slug}`],
+		["a small Activity card", activityTiles(page).nth(1), `/activities/${small.slug}`],
+	];
+	for (const motion of ["reduce", "no-preference"] as const) {
+		await page.emulateMedia({ reducedMotion: motion });
+		await page.goto("/");
+		for (const [name, item] of parts) {
+			// Off the page's items before the scroll, which would bring this one under the pointer.
+			await page.mouse.move(0, 0);
+			await item.scrollIntoViewIfNeeded();
+			await expect.poll(() => shownOpacity(item), { message: `${name} has come in` }).toBe(1);
+			const picture = item.locator("img");
+			await expectImageLoaded(picture, name);
+			const place = await boxOf(item, name);
+			const width = async () => (await boxOf(picture, name)).width;
+			const rest = await width();
+			const title = item.getByRole("heading", { level: 3 });
+			expect((await textStyle(title)).underline, `${name}'s title at rest`).toBe(false);
+			await item.hover();
+			await expect
+				.poll(async () => (await textStyle(title)).underline, {
+					message: `${name}'s title under the pointer`,
+				})
+				.toBe(true);
+			await expect
+				.poll(async () => (await width()) / rest, {
+					message: `${name}'s picture under the pointer, motion: ${motion}`,
+				})
+				.toBeCloseTo(motion === "reduce" ? 1 : 1.04, 3);
+			expect(await boxOf(item, name), `${name} keeps its place`).toEqual(place);
+		}
+	}
+	for (const [name, item, address] of parts) {
+		await page.goto("/");
+		await item.scrollIntoViewIfNeeded();
+		const { x, y, width, height } = await boxOf(pictureFrame(item), name);
+		await pressInside(page, item, { x: x + width / 2, y: y + height / 2 }, name);
+		await expect(page, name).toHaveURL(address);
+	}
 });
 
 test("four current Announcements show as rows from 640 px and three below, newest first by announcement date, each with its date on the light tile, the day large in brand-primary over the month and year in brand-dark whatever its status, its title as the row's one link and the status the list states after a dot, and never a fifth, a closed one or a draft", async ({
@@ -1941,75 +2085,52 @@ test.describe("without JavaScript", () => {
 	});
 });
 
-test("the Activities show the latest five by Activity date at every width, each as its picture, cropped around its middle or around its focal point, or the visual with its date and its title over it, one link named by the title, the newest large at the right of the others two by two from 1,024 px and across the row above them below, where a small tile shows no date under 640 px", async ({
+test("the Activities show the latest five by Activity date at every width, each with its date and one link named by its title: the newest as one large tile, its words over the lower part of its picture, at the right of the others two by two from 1,024 px and across the row above them below; the others as small cards, their words under a 4:3 picture and beside a 96 px one under 640 px", async ({
 	page,
 }) => {
 	const heldAt = (day: number) => `2032-03-${String(day).padStart(2, "0")}T03:00:00.000Z`;
 	const activitySummary = `${SYNTHETIC_FIXTURE_MARK} สรุปกิจกรรมที่หน้าแรกไม่แสดง`;
-	const latest = await create("activities", "latest", {
-		data: {
-			activity_at: heldAt(6),
-			summary: activitySummary,
-			featured_image: {
-				id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพกิจกรรม`),
-			},
-		},
-	});
-	// The fifth tile's picture has a focal point off its middle.
-	const focused = {
-		id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพที่มีจุดโฟกัส`),
-		...OFF_CENTRE_FOCAL_POINT,
+	const { landscape, square, portrait } = PICTURE_SHAPES;
+	const pictures: Record<number, unknown> = {
+		6: { id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพ`, LANDSCAPE) },
+		5: await shapedPicture("portrait", portrait),
+		4: await shapedPicture("square", square),
+		2: await shapedPicture("landscape", landscape),
 	};
-	const others: DraftFixture[] = [];
-	for (const day of [5, 4, 3, 2, 1]) {
-		others.push(
+	const held: DraftFixture[] = [];
+	for (const day of [6, 5, 4, 3, 2, 1]) {
+		held.push(
 			await create("activities", `day-${day}`, {
-				data: { activity_at: heldAt(day), ...(day === 2 && { featured_image: focused }) },
+				data: {
+					activity_at: heldAt(day),
+					...(day === 6 && { summary: activitySummary }),
+					...(pictures[day] !== undefined && { featured_image: pictures[day] }),
+				},
 			}),
 		);
 	}
-	const sixth = others[4];
+	const shown = held.slice(0, 5);
+	const sixth = held[5];
 	// Published last, without an Activity date: placed by its publication, today, behind 2032.
 	const undated = await create("activities", "undated");
 	const draft = await create("activities", "draft", { data: { activity_at: heldAt(7) } });
-	await publish("activities", ...others, latest, undated);
+	await publish("activities", ...held.toReversed(), undated);
 
 	await page.goto("/");
 	const activities = activitiesSection(page);
 	const tiles = activityTiles(page);
-	const shown = [latest, ...others.slice(0, 4)];
 	await expect(tiles.getByRole("heading", { level: 3 })).toHaveText(
 		shown.map(({ title }) => title),
 	);
 	for (const [index, activity] of shown.entries()) {
 		const tile = tiles.nth(index);
 		await expect(tile.locator("time")).toHaveText(thaiDate(heldAt(6 - index)));
+		await expect(tile.getByRole("link")).toHaveCount(1);
 		await expect(tile.getByRole("link")).toHaveAccessibleName(activity.title);
 		await expect(tile.getByRole("link")).toHaveAttribute("href", `/activities/${activity.slug}`);
-		expect((await shownLines(tile.getByRole("heading"))).lines, activity.title).toBeLessThanOrEqual(
-			2,
-		);
+		await expectFocusRingWhole(tile.getByRole("link"), `the Activity in place ${index + 1}`);
 	}
-	const large = tiles.first();
-	await large.scrollIntoViewIfNeeded();
-	await expectImageLoaded(large.locator("img"), "the latest Activity's picture");
-	// The picture is asked for at the large tile's width: half the container, the row below.
-	await expect(large.locator("img")).toHaveAttribute("sizes", "(min-width: 64rem) 37.5rem, 100vw");
-	for (const index of [0, 1]) {
-		await expectFocusRingWhole(
-			tiles.nth(index).getByRole("link"),
-			`the tile in place ${index + 1}`,
-		);
-	}
-	await expectCrop(large.locator("img"), "50% 50%", "a picture without a focal point");
-	for (const index of [0, 4]) {
-		await expect(tiles.nth(index).getByTestId("activity-visual")).toHaveCount(0);
-	}
-	for (const index of [1, 2, 3]) {
-		await expect(tiles.nth(index).locator("img")).toHaveCount(0);
-		await expect(tiles.nth(index).getByTestId("activity-visual")).toBeVisible();
-	}
-	await expect(activities, "the Homepage's tiles leave the summary out").not.toContainText(
+	await expect(activities, "the Homepage leaves the summary out").not.toContainText(
 		activitySummary,
 	);
 	await expect(activities.getByRole("link", { name: "กิจกรรมทั้งหมด" })).toHaveAttribute(
@@ -2020,63 +2141,121 @@ test("the Activities show the latest five by Activity date at every width, each 
 		await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
 	}
 
-	const list = activities.getByRole("list");
-	for (const width of [1440, 1024]) {
-		await page.setViewportSize({ width, height: 900 });
-		const largeBox = await boxOf(large, "the large tile");
-		const smallBoxes = await Promise.all(
-			[1, 2, 3, 4].map((index) => boxOf(tiles.nth(index), "a small tile")),
-		);
-		// Two small tiles and the large one share the first row; two more lie under the first two.
-		expect(await itemsPerRow(tiles), `the tiles in rows at ${width} px`).toEqual([3, 2]);
-		for (const small of smallBoxes) {
-			expect(
-				small.x + small.width,
-				`a small tile left of the large one at ${width} px`,
-			).toBeLessThan(largeBox.x);
-		}
-		expect(largeBox.height, `the large tile is two rows high at ${width} px`).toBeGreaterThan(
-			2 * smallBoxes[0].height,
-		);
-		// The grid reaches both sides of the list, and the large tile is as high as it.
-		const listBox = await boxOf(list, "the list of tiles");
-		expect(smallBoxes[0].x, `the first small tile at the left at ${width} px`).toBeCloseTo(
-			listBox.x,
-			0,
-		);
-		expect(largeBox.x + largeBox.width, `the large tile at the right at ${width} px`).toBeCloseTo(
-			listBox.x + listBox.width,
-			0,
-		);
-		expect(largeBox.height, `the large tile as high as the list at ${width} px`).toBeCloseTo(
-			listBox.height,
-			0,
-		);
-		await expect(tiles.nth(1).locator("time"), `a small tile's date at ${width} px`).toBeVisible();
+	// A portrait picture shows whole on surface-soft, a square and a landscape one fill the frame,
+	// and a camera stands in for a missing one (#696 comment 8120680399, item 2).
+	const picture = (index: number) => tiles.nth(index).locator("img");
+	await expectImageLoaded(picture(0), "the large tile's picture");
+	await expectCrop(picture(0), "50% 50%", "the large tile's picture");
+	await expectPictureWhole(picture(1), "a small card's portrait picture");
+	await expect(picture(1)).toHaveCSS("object-position", "50% 50%");
+	await expectCrop(picture(2), "50% 50%", "a small card's square picture");
+	await expect(picture(3)).toHaveCount(0);
+	await expect(tiles.nth(3).locator("svg.lucide-camera")).toBeVisible();
+	await expectCrop(picture(4), OFF_CENTRE_CROP, "a small card's picture with a focal point");
+	const soft = await tokenColor(page, "surface-soft");
+	for (const index of [1, 3]) {
+		await expect(pictureFrame(tiles.nth(index))).toHaveCSS("background-color", soft);
 	}
-	for (const width of [1023, 640, 639, 375, 320]) {
+
+	const list = activities.getByRole("list");
+	const large = tiles.first();
+	for (const width of [1440, 1024, 1023, 640, 639, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
-		expect(await itemsPerRow(tiles), `the tiles in rows at ${width} px`).toEqual([1, 2, 2]);
-		expect(await rowsFill(tiles, list), `the tiles fill each row at ${width} px`).toBe(true);
-		expect(
-			(await boxOf(large, "the large tile")).height,
-			`the large tile is two rows high at ${width} px`,
-		).toBeGreaterThan(2 * (await boxOf(tiles.nth(1), "a small tile")).height);
-		await expect(large.locator("time"), `the large tile's date at ${width} px`).toBeVisible();
-		const smallDate = tiles.nth(1).locator("time");
-		if (width >= 640) await expect(smallDate, `a small tile's date at ${width} px`).toBeVisible();
-		else await expect(smallDate, `a small tile's date at ${width} px`).toBeHidden();
-		await expect(tiles.nth(4).getByRole("heading"), `the fifth title at ${width} px`).toBeVisible();
+		const at = `at ${width} px`;
+		const listBox = await boxOf(list, "the list");
+		const tile = await boxOf(large, "the large tile");
+		const words = await boxOf(large.getByRole("heading"), "the large tile's title");
+		const date = await boxOf(large.locator("time"), "the large tile's date");
+		expect(date.y, `the large tile's words lie in its lower half ${at}`).toBeGreaterThan(
+			tile.y + tile.height / 2,
+		);
+		expect(words.y + words.height, `and over its picture ${at}`).toBeLessThan(tile.y + tile.height);
+		expect(tile.height, `the large tile ${at}`).toBeGreaterThanOrEqual(260);
+		if (width >= 1024) {
+			expect(await itemsPerRow(tiles), `the items in rows ${at}`).toEqual([3, 2]);
+			expect(tile.x + tile.width, `the large tile at the right ${at}`).toBeCloseTo(
+				listBox.x + listBox.width,
+				0,
+			);
+			expect(tile.height, `the large tile as high as the list ${at}`).toBeCloseTo(
+				listBox.height,
+				0,
+			);
+		} else {
+			expect(await itemsPerRow(tiles), `the items in rows ${at}`).toEqual(
+				width >= 640 ? [1, 2, 2] : [1, 1, 1, 1, 1],
+			);
+			expect(tile.width, `the large tile across the row ${at}`).toBeCloseTo(listBox.width, 0);
+		}
+		for (const index of [1, 2, 3, 4]) {
+			const card = tiles.nth(index);
+			const where = `the small card in place ${index + 1} ${at}`;
+			const frame = await boxOf(pictureFrame(card), where);
+			const title = await boxOf(card.getByRole("heading"), where);
+			await expect(card.locator("time"), where).toBeVisible();
+			if (width >= 640) {
+				expect(frame.width / frame.height, `${where}: its picture`).toBeCloseTo(4 / 3, 2);
+				expect(title.y, `${where}: its words under it`).toBeGreaterThan(frame.y + frame.height);
+			} else {
+				expect([frame.width, frame.height], `${where}: its picture`).toEqual([96, 96]);
+				expect(title.x - (frame.x + frame.width), `${where}: its words beside it`).toBe(16);
+			}
+		}
+		for (const index of [0, 1, 2, 4]) {
+			await expectImageLoaded(picture(index), `the picture in place ${index + 1} ${at}`);
+		}
 	}
 	await expectNoHorizontalScroll(page, "/ with five Activities at 320 px");
-	await expectCrop(tiles.nth(4).locator("img"), OFF_CENTRE_CROP, "a picture with a focal point");
 });
 
-test("with fewer than five Activities the tiles are equal and fill one row from 1,024 px; below, they go two to a row with the first across the row when the others are an even number: one alone, two side by side, three with the first across, four two by two; and with none the section is left out", async ({
+test("the large Activity tile shows a portrait picture whole on surface-soft without growing past the cards beside it, and has a brand-dark ground with a camera where its picture is missing", async ({
 	page,
 }) => {
-	// Four counts, each at four widths, after returning the runtime's content to draft: 24 of a
-	// test's 30 seconds (near-timeout-reporter, #247 retro).
+	const tiles = activityTiles(page);
+	const large = tiles.first();
+	const list = activitiesSection(page).getByRole("list");
+	const add = async (day: number, data: Record<string, unknown> = {}) => {
+		const item = await create("activities", `large-${day}`, {
+			data: { activity_at: `2032-04-0${day}T03:00:00.000Z`, ...data },
+		});
+		await publish("activities", item);
+		await page.goto("/");
+		await expect(large.getByRole("heading")).toHaveText(item.title);
+	};
+	await add(1, { featured_image: await shapedPicture("portrait", PICTURE_SHAPES.portrait) });
+	for (const width of [1440, 1024, 1023, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		await expectPictureWhole(large.locator("img"), `the large tile's portrait at ${width} px`);
+		if (width >= 1024) {
+			// The tile is as high as the two rows of cards, which their own words end.
+			const { y, height } = await boxOf(list, "the list");
+			const feet = await tiles.evaluateAll((cards) =>
+				cards.slice(1).map((card) => card.getBoundingClientRect().bottom),
+			);
+			expect(Math.max(...feet), `the last card's foot at ${width} px`).toBeCloseTo(y + height, 0);
+		} else {
+			expect((await boxOf(large, "the large tile")).height, `at ${width} px`).toBeLessThan(400);
+		}
+	}
+	await expect(pictureFrame(large)).toHaveCSS(
+		"background-color",
+		await tokenColor(page, "surface-soft"),
+	);
+	await page.setViewportSize(DESKTOP_VIEWPORT);
+	await add(2);
+	await expect(large.locator("img")).toHaveCount(0);
+	await expect(large.locator("svg.lucide-camera")).toBeVisible();
+	await expect(pictureFrame(large)).toHaveCSS(
+		"background-color",
+		await tokenColor(page, "brand-dark"),
+	);
+});
+
+test("with fewer than five Activities all are small cards of one size with no large tile, four places to a row from 1,024 px, two from 640 px and rows below, the free places empty at the right; and with none the section is left out", async ({
+	page,
+}) => {
+	// Four counts, each at six widths and the last at ten, after returning the runtime's content to
+	// draft: 24 of a test's 30 seconds with four widths (near-timeout-reporter, #247 retro).
 	test.setTimeout(60_000);
 	await borrowAllContent();
 	await page.goto("/");
@@ -2085,13 +2264,7 @@ test("with fewer than five Activities the tiles are equal and fill one row from 
 	const tiles = activityTiles(page);
 	const list = activitiesSection(page).getByRole("list");
 	const published: DraftFixture[] = [];
-	const datesBelow: Array<[number, boolean, boolean]> = [];
-	for (const [count, rowsBelow] of [
-		[1, [1]],
-		[2, [2]],
-		[3, [1, 2]],
-		[4, [2, 2]],
-	] as const) {
+	for (const count of [1, 2, 3, 4]) {
 		const next = await create("activities", `fewer-than-five-${count}`, {
 			data: { activity_at: `2033-05-0${count}T03:00:00.000Z` },
 		});
@@ -2101,36 +2274,56 @@ test("with fewer than five Activities the tiles are equal and fill one row from 
 		await expect(tiles.getByRole("heading", { level: 3 }), `${count} Activities`).toHaveText(
 			published.map(({ title }) => title),
 		);
-		for (const width of [1440, 1024]) {
+		const layouts: Record<number, unknown> = {};
+		// Four places also on both sides of the widths where the gap alone changes.
+		const gapWidths = count === 4 ? [1100, 1099, 768, 767] : [];
+		for (const width of [1440, ...gapWidths, 1024, 1023, 640, 639, 375]) {
 			await page.setViewportSize({ width, height: 900 });
-			expect(await itemsPerRow(tiles), `${count} Activities in one row at ${width} px`).toEqual([
-				count,
-			]);
-			expect(await rowsFill(tiles, list), `${count} fill the row at ${width} px`).toBe(true);
-			const widths = await tiles.evaluateAll((elements) =>
-				elements.map((element) => Math.round(element.getBoundingClientRect().width)),
+			const { x, width: across } = await boxOf(list, "the list");
+			const columns = width >= 1024 ? 4 : width >= 640 ? 2 : 1;
+			const gap = width >= 1100 ? 24 : width >= 768 ? 16 : 12;
+			const place = (across - gap * (columns - 1)) / columns;
+			const boxes = await tiles.evaluateAll((cards) =>
+				cards.map((card) => {
+					const { left, width } = card.getBoundingClientRect();
+					return { left, width };
+				}),
 			);
-			expect(new Set(widths).size, `${count} equal tiles at ${width} px`).toBe(1);
-			await expect(tiles.last().locator("time"), `a date at ${width} px`).toBeVisible();
+			layouts[width] = {
+				rows: await itemsPerRow(tiles),
+				inPlace: boxes.every(
+					(box, index) =>
+						Math.abs(box.width - place) < 1 &&
+						Math.abs(box.left - x - (index % columns) * (place + gap)) < 1,
+				),
+				dates: await tiles.locator("time").locator("visible=true").count(),
+			};
+			// No card's words lie over its picture.
+			for (const card of await tiles.all()) {
+				const frame = await boxOf(pictureFrame(card), "a card's picture");
+				const title = await boxOf(card.getByRole("heading"), "a card's title");
+				expect(
+					title.y > frame.y + frame.height || title.x > frame.x + frame.width,
+					`${count} Activities at ${width} px: the words lie clear of the picture`,
+				).toBe(true);
+			}
 		}
-		for (const width of [1023, 375]) {
-			await page.setViewportSize({ width, height: 900 });
-			expect(await itemsPerRow(tiles), `${count} Activities at ${width} px`).toEqual(rowsBelow);
-			expect(await rowsFill(tiles, list), `${count} fill each row at ${width} px`).toBe(true);
-		}
-		// Still at 375 px: whether the first tile and the last one show their dates, read for every
-		// count before any is judged, so a red run shows each count.
-		const date = (tile: Locator) => tile.locator("time").isVisible();
-		datesBelow.push([count, await date(tiles.first()), count > 1 && (await date(tiles.last()))]);
+		const rowsOf = (columns: number) =>
+			Array.from({ length: Math.ceil(count / columns) }, (_, row) =>
+				Math.min(columns, count - row * columns),
+			);
+		const seen = (columns: number) => ({ rows: rowsOf(columns), inPlace: true, dates: count });
+		expect(layouts, `${count} Activities`).toEqual({
+			1440: seen(4),
+			...(count === 4 && { 1100: seen(4), 1099: seen(4), 768: seen(2), 767: seen(2) }),
+			1024: seen(4),
+			1023: seen(2),
+			640: seen(2),
+			639: seen(1),
+			375: seen(1),
+		});
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 	}
-	// Below 640 px a tile across the row keeps its date, and one half the row wide shows none.
-	expect(datesBelow, "each count, its first tile's date and its last tile's, at 375 px").toEqual([
-		[1, true, false],
-		[2, false, false],
-		[3, true, false],
-		[4, false, false],
-	]);
 });
 
 test("the Contact Summary is one card under the heading ติดต่อสำนักงาน, which stands above it: Office Contact's telephone as a link, its address with the map link and its opening hours, each only when set, and a button to /contact; no map or stand-in shows, and below 1,024 px the card is one column", async ({
@@ -2295,7 +2488,7 @@ test("with one shortcut Quick Access shows it as a tile on the ground its sectio
  * Run `body` on a runtime whose Homepage shows every section: published entries of each kind,
  * labelled with `label`, so every section shows whichever tests ran before, and three of each
  * card, so a row of two shows as two and not as more. The Featured News is published first, so
- * Latest News leads with the other one. The Homepage menus and Office Contact are put back
+ * News leads with another one. The Homepage menus and Office Contact are put back
  * afterwards. `body` gets the Featured item and the headings of the page's sections in order.
  */
 async function withEverySection(
@@ -2311,15 +2504,16 @@ async function withEverySection(
 				},
 			},
 		});
-		// The other News has a picture too, whose box shimmers as the page opens.
-		const pictured = await create("news", label, {
+		// A second News has a picture too, whose box in its row shimmers as the page opens; the lead,
+		// published after it, has none.
+		const pictured = await create("news", `${label}-row`, {
 			data: {
 				featured_image: {
 					id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพข่าว`),
 				},
 			},
 		});
-		await publish("news", featured, pictured);
+		await publish("news", featured, pictured, await create("news", label));
 		await publish("announcements", await create("announcements", label));
 		await publish("health_services", await createSyntheticHealthService(admin, label));
 		await publish(
@@ -2441,8 +2635,8 @@ test("each section opens with its H2, with no icon tile, label or typed slash, a
 		for (const heading of headings) {
 			const section = homepageSection(page, heading);
 			const wanted = HEADING_LINKS[heading];
-			// The heading's own link: the one that is no card's, tile's or row's.
-			const link = section.locator("a:not(li a, [data-testid='contact-card'] a)");
+			// The heading's own link: the one that is no card's, tile's or row's, nor the lead News'.
+			const link = section.locator("a:not(li a, article a, [data-testid='contact-card'] a)");
 			const shown = (await link.count()) === 1;
 			const places: Record<number, unknown> = {};
 			for (const width of [1440, 640, 375, 320]) {
@@ -2530,11 +2724,12 @@ test("under forced colours each card, row, tile and button of the page keeps an 
 			"the search": form,
 			"the search's button": button,
 			"a Service card": page.getByTestId("service-surface").first(),
-			"the large News card": newsCards(page).first().locator(":scope > div"),
-			"a small News card": newsCards(page).nth(1).locator(":scope > div"),
+			"the lead News": newsCards(page).first(),
+			"a News row": newsCards(page).nth(1),
 			"an Announcement's row": announcementRows(page).first().getByTestId("announcement-surface"),
 			"a Health Content card": healthSection(page).getByTestId("health-surface").first(),
-			"an Activity's tile": activityTiles(page).first().locator(":scope > div"),
+			"the large Activity tile": activityTiles(page).first().locator(":scope > div"),
+			"a small Activity card": activityTiles(page).nth(1),
 			"a shortcut": homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("link").first(),
 			"the contact card": contact.getByTestId("contact-card"),
 			"the contact card's button": contact.getByRole("link", {
@@ -2612,18 +2807,58 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 	);
 }
 
+/**
+ * Fail when the title of a News or an Activity on `view`, the Homepage in the state `state` names,
+ * is held to a number of lines or ends under its item's foot at a width from 320 to 1440 px, or
+ * when the large tile's gradient leaves less than 80 px of its picture clear above it.
+ */
+async function expectOwnTitlesWhole(view: Page, state: string) {
+	const faults: string[] = [];
+	await expect(activityTiles(view), "five Activities, so the newest is the large tile").toHaveCount(
+		5,
+	);
+	for (const width of HERO_WIDTHS) {
+		await view.setViewportSize({ width, height: 900 });
+		for (const [name, items] of [
+			["News", newsCards(view)],
+			["Activity", activityTiles(view)],
+		] as const) {
+			for (const [index, item] of (await items.all()).entries()) {
+				const where = `the ${name} in place ${index + 1} ${state} at ${width} px`;
+				const title = item.getByRole("heading");
+				const box = await boxOf(item, where);
+				const words = await boxOf(title, where);
+				if (!(await holdsNoLines(title))) faults.push(`${where}: held to its lines`);
+				if (words.y + words.height > box.y + box.height) faults.push(`${where}: under its foot`);
+				if (name === "Activity" && index === 0) {
+					const clear = await item.locator("time").evaluate((time, top) => {
+						let ground: Element | null = time;
+						while (ground && getComputedStyle(ground).backgroundImage === "none") {
+							ground = ground.parentElement;
+						}
+						return ground ? ground.getBoundingClientRect().top - top : 0;
+					}, box.y);
+					if (clear < 79.5) faults.push(`${where}: ${clear} px of its picture clear`);
+				}
+			}
+		}
+	}
+	expect(faults, "the titles of News and the Activities").toEqual([]);
+}
+
 /** The hero, the first section of the page. */
 const HERO = "main > section:first-child";
 
-test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero, each section's heading, the Leadership strip, the Service cards and Quick Access are whole", async ({
+test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero, each section's heading, the Leadership strip, the Service cards, News, the Activities and Quick Access are whole", async ({
 	page,
 	playwright,
 	baseURL,
 }) => {
 	test.setTimeout(180_000);
 	// At that text size and with SC 1.4.12's spacing the case reads the hero and the section
-	// headings (#694), the Leadership strip, the Service cards and Quick Access (#695): Feature 008's
-	// cards in the other sections wait for their tickets (#696, #697, #703). A Health Content card's
+	// headings (#694), the Leadership strip, the Service cards and Quick Access (#695), News and the
+	// Activities (#696): Feature 008's cards in the other sections wait for their tickets (#697,
+	// #703). A Health Content card's
 	// title already passed the window at 375 px at that text size before #694, and with the spacing a
 	// card's longest title is cut at its own edge.
 	const own = [
@@ -2631,6 +2866,8 @@ test("with the longest title in every section nothing is past the window or cut 
 		'[data-testid="section-title"]',
 		'section[aria-labelledby="home-leadership"]',
 		'section[aria-labelledby="home-services"]',
+		'section[aria-labelledby="home-news"]',
+		'section[aria-labelledby="home-activities"]',
 		'section[aria-labelledby="home-quick-access"]',
 	];
 	const longest = async (collection: string, data: Record<string, unknown> = {}) => {
@@ -2645,10 +2882,13 @@ test("with the longest title in every section nothing is past the window or cut 
 			id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพเรื่องเด่น`, LANDSCAPE),
 		},
 	});
+	// Two of each, so the lead, a row, the large tile and a small card all hold it.
+	await longest("news");
 	await longest("news");
 	await longest("announcements", { announcement_at: "2033-01-01T03:00:00.000Z" });
 	await longest("health_content");
 	await longest("activities", { activity_at: "2033-06-01T03:00:00.000Z" });
+	await longest("activities", { activity_at: "2033-06-02T03:00:00.000Z" });
 	const service = await longest("services", { summary: LONGEST_TITLE });
 	await publish(
 		"personnel",
@@ -2679,12 +2919,15 @@ test("with the longest title in every section nothing is past the window or cut 
 			};
 			await noScroll("as it is");
 			await expectPartsWhole(page, "as it is", ["main"]);
+			await expectOwnTitlesWhole(page, "as it is");
 			await page.addStyleTag({ content: TEXT_SPACING });
 			await noScroll("with SC 1.4.12's spacing");
 			await expectPartsWhole(page, "with SC 1.4.12's spacing", own);
+			await expectOwnTitlesWhole(page, "with SC 1.4.12's spacing");
 			await withLargeText({ playwright, baseURL }, async (large) => {
 				await expect(homepageSection(large, featured.title)).toBeVisible();
 				await expectPartsWhole(large, "at a text size of 32 px", own);
+				await expectOwnTitlesWhole(large, "at a text size of 32 px");
 				// A Service card under 14 rem, 448 px here, has its drawing under its words.
 				const card = homepageSection(large, HOMEPAGE_HEADINGS.services).getByRole("article");
 				const places: Record<number, string> = {};
@@ -2853,28 +3096,33 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 			const titles = order
 				.slice(1)
 				.map((heading) => page.getByRole("heading", { level: 2, name: heading, exact: true }));
+			// An item shows in a list, but for the lead News, which stands beside its own.
+			const itemsOf = (heading: string) =>
+				heading === HOMEPAGE_HEADINGS.news
+					? newsCards(page)
+					: homepageSection(page, heading).getByRole("listitem");
 			// The page is at its top: every section below the window waits there, the last one too.
 			const waiting: string[] = [];
 			for (const [index, title] of titles.entries()) {
 				const heading = order[index + 1];
 				if ((await boxOf(title, heading)).y <= DESKTOP_VIEWPORT.height + 40) continue;
 				expect(await shownOpacity(title), `${heading}, below the window, waits`).toBe(0);
-				for (const item of await homepageSection(page, heading).getByRole("listitem").all()) {
+				for (const item of await itemsOf(heading).all()) {
 					expect(await shownOpacity(item), `an item of ${heading} waits`).toBe(0);
 				}
 				waiting.push(heading);
 			}
 			expect(waiting, "the Contact Summary lies below the window").toContain(order.at(-1));
 			for (const [index, title] of titles.entries()) {
-				await title.scrollIntoViewIfNeeded();
+				// To the window's middle: a heading already in the window would not scroll, and a section
+				// that ends under it, such as the strip with a long name, has not come in whole.
+				await title.evaluate((heading) => heading.scrollIntoView({ block: "center" }));
 				await expect
 					.poll(() => whatHolds(title), {
 						message: `${order[index + 1]}, in the window, shows`,
 					})
 					.toBe("nothing");
-				for (const item of await homepageSection(page, order[index + 1])
-					.getByRole("listitem")
-					.all()) {
+				for (const item of await itemsOf(order[index + 1]).all()) {
 					await item.scrollIntoViewIfNeeded();
 					await expect
 						.poll(() => whatHolds(item), {

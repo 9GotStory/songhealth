@@ -67,7 +67,9 @@ const bodyRenderers = () => renderersOf(IMPORTS_PORTABLE_TEXT, "availableBody");
 describe("CMS images on public pages", () => {
 	it("finds the files that render EmDash's Image", async () => {
 		const files = (await imageRenderers()).map(({ file }) => file);
-		assert.ok(files.includes("components/ContentCard.astro"), files.join(", "));
+		for (const file of ["components/ContentCard.astro", "components/CardPicture.astro"]) {
+			assert.ok(files.includes(file), files.join(", "));
+		}
 	});
 
 	it("checks the media of every image it renders with availableMedia() first", async () => {

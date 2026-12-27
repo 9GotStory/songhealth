@@ -29,7 +29,8 @@
 	 * holds none. The ring of the featured first leader on /about/leadership (Feature 012
 	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
 	 * (#693), the Featured card's label and the drawings' `sun` (#694), and the ground of a card with
-	 * a drawing, as `sun` (#695).
+	 * a drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a picture
+	 * (#696).
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;
@@ -118,8 +119,9 @@
 	 * Feature 021's type scale (spec #692 "Foundations"), fluid at the large sizes between two rem
 	 * bounds. The Homepage's headline; an inner page's H1, and its three smaller steps for a long
 	 * title; a section's heading; a card's title, in two sizes; the name on a card with a drawing and
-	 * the label of a Quick Access tile (#695 comment 8115974934, item 4); text; the telephone number
-	 * of the Homepage's Contact section; the number of a status page.
+	 * the label of a Quick Access tile (#695 comment 8115974934, item 4); the title of the Homepage's
+	 * lead News, of its large Activity tile, of a row and of a small card (#696); text; the telephone
+	 * number of the Homepage's Contact section; the number of a status page.
 	 */
 	--text-headline: clamp(2rem, 5.6vw, 4.25rem); /* 32 to 68 / 1.25 / 500 */
 	--text-headline--line-height: 1.25;
@@ -151,6 +153,18 @@
 	--text-tile-label: 1.0625rem; /* 17 / 1.4 / 500 */
 	--text-tile-label--line-height: 1.4;
 	--text-tile-label--font-weight: 500;
+	--text-lead-title: clamp(1.375rem, 2.4vw, 1.875rem); /* 22 to 30 / 1.3 / 500 */
+	--text-lead-title--line-height: 1.3;
+	--text-lead-title--font-weight: 500;
+	--text-large-tile-title: clamp(1.125rem, 2vw, 1.5rem); /* 18 to 24 / 1.35 / 500 */
+	--text-large-tile-title--line-height: 1.35;
+	--text-large-tile-title--font-weight: 500;
+	--text-row-title: 1.0625rem; /* 17 / 1.45 / 500 */
+	--text-row-title--line-height: 1.45;
+	--text-row-title--font-weight: 500;
+	--text-small-card-title: 1rem; /* 16 / 1.45 / 500 */
+	--text-small-card-title--line-height: 1.45;
+	--text-small-card-title--font-weight: 500;
 	--text-copy: 1rem; /* 16 / 1.7 / 400 */
 	--text-copy--line-height: 1.7;
 	/* Small text, named by its size in px, on the same 1.7 line */
@@ -395,10 +409,11 @@
 }
 
 /*
- * The deep green visual that stands in for a missing picture under surface-base text, as the large
- * Latest News card's (spec #239 "Latest News"; Product Owner, 2026-11-12: #244 comment 6809892992,
- * item 2): brand-primary to brand-dark, with the deep-highlight glow from its upper right.
- * brand-dark lies under the gradients, so the text stays readable where a browser draws neither.
+ * The deep green visual that stands in for a missing picture under surface-base text, as a list's
+ * large card's (ContentCard; spec #239 "Latest News"; Product Owner, 2026-11-12: #244 comment
+ * 6809892992, item 2): brand-primary to brand-dark, with the deep-highlight glow from its upper
+ * right. brand-dark lies under the gradients, so the text stays readable where a browser draws
+ * neither.
  */
 @utility deep-visual {
 	background-color: var(--color-brand-dark);

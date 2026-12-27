@@ -151,7 +151,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   - The size read from the file is the header's, before an Exif turn: a photo taken with the phone
     held upright is recorded with its width and height swapped, where browsers show it turned
     (`enrichImageMetadata`'s own comment; read on an orientation 6 JPEG, 600 × 400 recorded and
-    400 × 600 shown, #552).
+    400 × 600 shown, #552). The Admin's own upload sends the size the browser shows, which wins
+    (`@emdash-cms/admin/dist/index.js` `getImageDimensions` and `uploadMedia`, #696).
   - A file whose header it cannot read is stored without a size (`src/media/placeholder.ts`
     `readDimensions`), such as a JPEG with fill bytes before its first marker, which browsers show
     (#552).
@@ -309,7 +310,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   of the placeholder's `background` followed by `object-position: 25% 75%;` and computed
   `object-position: 50% 50%` (#284 comment 6870867641). So every `Image` a public page crops with
   `object-cover` takes `placeholder={false}` and crops around a focal point:
-  `./src/components/ContentCard.astro`, `./src/components/ActivityPhotos.astro`, `./src/components/HomeActivityTile.astro`,
+  `./src/components/ContentCard.astro`, `./src/components/ActivityPhotos.astro`, `./src/components/CardPicture.astro`,
   `./src/components/HomeHealthCard.astro`, `./src/components/PersonPicture.astro` (a person's
   picture in its ring, which the Homepage's Leadership strip, the Leadership page's cards and the
   Personnel page's rows share; Feature 012 #367, #370; #298 comment 6892189972, decision 1), as

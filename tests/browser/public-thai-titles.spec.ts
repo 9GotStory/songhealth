@@ -13,15 +13,16 @@
 // happen. A title still shows its characters as written.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
-// harness. Its fixtures are a synthetic Health Content item and Service made through the native
-// API and removed afterwards, and each leads its Homepage section: the Health Content item is
-// published last, and the Service is the one item of the Frequently Used Services menu while its
-// test runs. Below 640 px a Health Content card is a compact row with 142 px for its title at
-// 320 px, and on a desktop Health Information's go four to a row: no card heading of theirs has
-// less room (Feature 008 #246). A Latest News card and an Activity tile show their titles in two
-// or three lines at most, so a long title's end is out of sight there by design, and they are
-// not among these cards (Feature 008 #244, #247). A Service card holds its name beside its
-// drawing, with the least room at 320 px and where two go to a row, at 640 px (DESIGN.md §8.4).
+// harness. Its fixtures are a synthetic Health Content item, a Service, two News and two
+// Activities made through the native API and removed afterwards, and each leads its Homepage
+// section: the Health Content item and the News are published last, the Activities are held last,
+// and the Service is the one item of the Frequently Used Services menu while its test runs. Below
+// 640 px a Health Content card is a compact row, narrowest at 320 px, and on a
+// desktop Health Information's go four to a row: no card heading of theirs has less room (Feature
+// 008 #246). A News and an Activity show their whole title in each of their two forms, the lead and
+// a row, the large tile and a small card (Feature 021 #696): beside a 96 px picture the words have
+// the least room at 320 px (DESIGN.md §7.3). A Service card holds its name beside its drawing, with
+// the least room at 320 px and where two go to a row, at 640 px (DESIGN.md §8.4).
 // public-homepage-curation.spec.ts checks the widest listed words in a Quick Access label. The card
 // tests sweep the viewport from 320 to 1440 px rather than trying one width, so they meet the
 // widths at which a line would end inside a word, whatever the card's padding and type size.
@@ -66,36 +67,62 @@ const CHECKED_WORDS = [
 	{ word: "ร้องเรียน", times: RONGRIAN_TIMES },
 ];
 
-/**
- * The Homepage cards the fixtures lead, by collection: what each is called, and its section.
- */
+/** The Homepage cards the fixtures lead: what each is called, its collection and its section. */
 const CARDS = {
 	health_content: {
 		name: "a Health Content card",
+		collection: "health_content",
 		kind: "ความรู้สุขภาพ",
 		section: HOMEPAGE_HEADINGS.health,
 	},
-	services: { name: "a Service card", kind: "บริการ", section: HOMEPAGE_HEADINGS.services },
+	services: {
+		name: "a Service card",
+		collection: "services",
+		kind: "บริการ",
+		section: HOMEPAGE_HEADINGS.services,
+	},
+	lead: {
+		name: "the lead News",
+		collection: "news",
+		kind: "ข่าวนำ",
+		section: HOMEPAGE_HEADINGS.news,
+	},
+	row: {
+		name: "a News row",
+		collection: "news",
+		kind: "ข่าวแถว",
+		section: HOMEPAGE_HEADINGS.news,
+	},
+	tile: {
+		name: "the large Activity tile",
+		collection: "activities",
+		kind: "กิจกรรมใหญ่",
+		section: HOMEPAGE_HEADINGS.activities,
+	},
+	small: {
+		name: "a small Activity card",
+		collection: "activities",
+		kind: "กิจกรรมเล็ก",
+		section: HOMEPAGE_HEADINGS.activities,
+	},
 } as const;
 
-type CardCollection = keyof typeof CARDS;
+type Card = keyof typeof CARDS;
 
 let admin: CmsActor;
 /**
  * Each fixture's id and title, which holds the checked words. The Health Content item's title also
  * holds characters that the page must escape.
  */
-const fixtures = {} as Record<CardCollection, { id: string; title: string }>;
+const fixtures = {} as Record<Card, { id: string; title: string }>;
 
 /** The title of the fixture's card in its Homepage section. */
-const fixtureCardTitle = (page: Page, collection: CardCollection) =>
-	homepageSection(page, CARDS[collection].section).getByRole("heading", {
-		name: fixtures[collection].title,
-	});
+const fixtureCardTitle = (page: Page, card: Card) =>
+	homepageSection(page, CARDS[card].section).getByRole("heading", { name: fixtures[card].title });
 
 /** Run `body` while the fixture's card shows on the Homepage. */
-async function withCardShown(collection: CardCollection, body: () => Promise<void>) {
-	if (collection !== "services") return body();
+async function withCardShown(card: Card, body: () => Promise<void>) {
+	if (card !== "services") return body();
 	return withHomepageMenus(
 		admin,
 		{ services: [pickedMenuItem("services", fixtures.services)] },
@@ -105,13 +132,10 @@ async function withCardShown(collection: CardCollection, body: () => Promise<voi
 
 test.beforeAll(async () => {
 	admin = await devAdminActor();
-	const create = async (
-		collection: CardCollection,
-		data: Record<string, unknown> = {},
-		ending = "",
-	) => {
+	const create = async (card: Card, data: Record<string, unknown> = {}, ending = "") => {
+		const { collection, kind } = CARDS[card];
 		const slug = syntheticSlug("thai-title");
-		const title = `${SYNTHETIC_FIXTURE_MARK} ${CARDS[collection].kind} ตรวจคัดกรองเบาหวานและความดันโลหิตสูงให้ผู้สูงอายุทุกหลังคาเรือนในอำเภอสอง ${"ร้องเรียน".repeat(RONGRIAN_TIMES)}${ending} ${slug.slice(-6)}`;
+		const title = `${SYNTHETIC_FIXTURE_MARK} ${kind} ตรวจคัดกรองเบาหวานและความดันโลหิตสูงให้ผู้สูงอายุทุกหลังคาเรือนในอำเภอสอง ${"ร้องเรียน".repeat(RONGRIAN_TIMES)}${ending} ${slug.slice(-6)}`;
 		const created = await createSyntheticEntry(admin, collection, {
 			slug,
 			data: { title, ...data },
@@ -121,24 +145,25 @@ test.beforeAll(async () => {
 			`the ${collection} fixture: ${nativeRefusalOf(created.result)}`,
 		).toBeDefined();
 		await publishEntryAt(admin, collection, created.entryId!);
-		fixtures[collection] = { id: created.entryId!, title };
+		fixtures[card] = { id: created.entryId!, title };
 	};
 	await create("services");
+	await create("row");
+	await create("lead");
+	await create("small", { activity_at: "2036-01-01T03:00:00.000Z" });
+	await create("tile", { activity_at: "2036-01-02T03:00:00.000Z" });
 	await create("health_content", {}, ` "ตรวจฟรี" & <b>ทุกวันพุธ</b>`);
 });
 
 test.afterAll(() => removeSuiteFixtures(admin));
 
-for (const [collection, card] of Object.entries(CARDS) as [
-	CardCollection,
-	(typeof CARDS)[CardCollection],
-][]) {
-	test(`${card.name} keeps เบาหวาน, อำเภอสอง, ความดันโลหิตสูง and ร้องเรียน of its title whole and inside it, at any width from 320 to 1440 px`, async ({
+for (const card of Object.keys(CARDS) as Card[]) {
+	test(`${CARDS[card].name} keeps เบาหวาน, อำเภอสอง, ความดันโลหิตสูง and ร้องเรียน of its title whole and inside it, at any width from 320 to 1440 px`, async ({
 		page,
 	}) => {
-		await withCardShown(collection, async () => {
+		await withCardShown(card, async () => {
 			await page.goto("/");
-			const title = fixtureCardTitle(page, collection);
+			const title = fixtureCardTitle(page, card);
 			await expect(title).toBeVisible();
 			for (const { word, times } of CHECKED_WORDS) {
 				expect((await occurrencesOf(title, word)).found, `${word} in the card's title`).toBe(times);

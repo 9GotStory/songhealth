@@ -1,125 +1,61 @@
 ---
-// An Activity in the Homepage's Activities (Feature 008 #247; spec #239 "Activities"): its picture
-// with the date in an accent-warm pill and the title, in two lines at most, over a brand-dark
-// gradient. The Homepage has its own tile (spec #239 "Scope of the change"), and the Activities
-// list shows the list card (ActivityCardGrid; Feature 010 #313).
+// The newest of five Activities on the Homepage, as one large tile (Feature 021 #696; spec #692
+// "The Homepage"): its picture with the date and the whole title over its lower part, on a
+// brand-dark gradient. The other four stand beside it as small cards (SmallCard); with fewer than
+// five there is no large tile.
 //
-// The date is when the Activity was held, else its publication (src/lib/activities.ts
-// activityDate). A small tile, half the row wide, shows none below `sm`, where it is 170 px high
-// and the date would cover the picture's lower half with the title (Product Owner, 2026-11-12:
-// #247 comment 6820125241, item 2); a tile across the row, the large one among them, shows it at
-// every width. The title is surface-base on the
-// gradient, which is brand-dark at 70 % or more under it, so it reads over any picture
-// (measured, docs/design/DESIGN.md §8.10).
+// The words set the tile's height with its neighbours, never the picture: 260 px at least, and
+// more where a long title needs it, with 80 px of the picture clear above the gradient. The
+// gradient reaches 75 % at 52 px, above the first line, so the white words read over any picture
+// (measured over a white one with scripts/measure-text-contrast.ts; docs/design/DESIGN.md §3.2).
 //
-// Without a picture the tile shows the deep green visual with an accent-warm tile near its top,
-// in front of the gradient, which holds a 24 px icon, as the large Latest News card does (Product
-// Owner, 2026-11-12: #244 comment 6810203896). The visual takes no pointer events, so a press on
-// it reaches the tile's link.
-//
-// The title is an H3 under the section's H2, and a native link named by it covers the whole tile;
-// the date stays readable outside the link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment
-// 6707205912). The picture is decorative, because the title names the link, and covers its box
-// from its middle, or around its focal point (docs/design/DESIGN.md §7.3). It goes through EmDash's
-// Image with the `sizes` of the tile's box in the grid and no placeholder
-// (src/lib/homepage-activities.ts activityPictureSizes; src/components/ContentCard.astro says why
-// for both). A picture whose media item was deleted in Admin is
-// left out for the visual (src/lib/media.ts).
-//
-// The picture's zoom under the pointer moves only under `prefers-reduced-motion: no-preference`
-// (spec #239 "Motion and loading"). The article does not clip: a layer inside it clips the
-// picture to the tile's corners, and the link beside that layer keeps its focus ring whole, as
-// ContentCard's does. As the page opens a picture's box shimmers, and stands plain with
-// reduced motion preferred (`picture-shimmer`, src/styles/global.css; Feature 008 #249).
-import Heart from "@lucide/astro/icons/heart";
-import { Image } from "emdash/ui";
+// The picture is CardPicture's: a portrait one shows whole, and a brand-dark ground with a camera
+// stands in for a missing one. The article does not clip: a layer inside it clips the picture to
+// the corners, and the link beside that layer keeps its focus ring whole. Its link and its pointer
+// state are the small card's. The space around the words is in px, so a visitor's larger text size
+// takes no room from them, and a word the title keeps whole (ThaiTitle) may break where their
+// column is under 8 rem, which only that size makes it.
 import { activityDate, activityPath, type ActivityEntry } from "../lib/activities";
-import { availableMedia } from "../lib/media";
+import CardPicture from "./CardPicture.astro";
 import DateText from "./DateText.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
 	activity: ActivityEntry;
-	/** The picture's `sizes`, for the tile's box in the grid. */
-	sizes: string;
-	/** The large tile, for the newest of five Activities. */
-	large?: boolean;
-	/** The tile spans the row below `lg`, where the others go two to a row. */
-	spansRow?: boolean;
 }
 
-const { activity, sizes, large = false, spansRow = false } = Astro.props;
-const image = await availableMedia(activity.data.featured_image, Astro.locals.emdash);
-const date = activityDate(activity.data);
-const titleId = `home-activity-${crypto.randomUUID()}`;
+const { id, data } = Astro.props.activity;
+const date = activityDate(data);
 ---
 
 <article class="group relative h-full">
-	<div
-		class:list={[
-			"absolute inset-0 overflow-hidden rounded-22 shadow-card forced-colors:border",
-			image ? "picture-shimmer" : "bg-surface-soft",
-		]}
-	>
-		{image ? (
-			<Image
-				image={image}
-				alt=""
-				sizes={sizes}
-				placeholder={false}
-				class="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-600 motion-safe:group-hover:scale-106"
-			/>
-		) : (
-			<div
-				aria-hidden="true"
-				data-testid="activity-visual"
-				class:list={[
-					"deep-visual pointer-events-none absolute inset-0 flex justify-center",
-					large ? "pt-10" : "pt-5",
-				]}
-			>
-				<span
-					class:list={[
-						"relative z-10 flex items-center justify-center bg-accent-warm text-brand-dark",
-						large ? "size-18 rounded-22" : "size-12 rounded-14",
-					]}
+	<div class="relative flex h-full min-h-[260px] flex-col justify-end overflow-hidden rounded-24 forced-colors:border">
+		<CardPicture
+			image={data.featured_image}
+			icon="camera"
+			sizes="(min-width: 64rem) 37.5rem, 100vw"
+			dark
+			class="absolute inset-0"
+		/>
+		<div class="relative mt-[80px] bg-linear-to-b from-transparent via-brand-dark/75 via-[52px] to-brand-dark/92 px-[20px] pt-[56px] pb-[18px] text-surface-base">
+			<div class="@container">
+				{date && (
+					<p class="text-14">
+						<DateText value={date} />
+					</p>
+				)}
+				<h3
+					id="home-activity-large"
+					class="mt-0.5 text-large-tile-title wrap-anywhere decoration-2 underline-offset-4 group-hover:underline @max-[8rem]:[&_span]:whitespace-normal"
 				>
-					<Heart class="shrink-0" size={24} />
-				</span>
+					<ThaiTitle text={data.title} />
+				</h3>
 			</div>
-		)}
-		<div
-			class:list={[
-				"absolute inset-x-0 bottom-0 bg-linear-to-t from-brand-dark/96 via-brand-dark/85 via-65% to-transparent text-surface-base",
-				large
-					? "px-5 pt-20 pb-5 sm:px-6.5 sm:pb-6"
-					: "px-3 pt-10 pb-2.5 sm:px-5 sm:pt-18 sm:pb-4.5",
-			]}
-		>
-			{date && (
-				<p
-					class:list={[
-						"mb-2 inline-block rounded-pill bg-accent-warm px-3 py-0.5 text-small font-semibold text-brand-dark",
-						!spansRow && "max-sm:hidden",
-					]}
-				>
-					<DateText value={date} />
-				</p>
-			)}
-			<h3
-				id={titleId}
-				class:list={[
-					"line-clamp-2 font-semibold wrap-anywhere",
-					large ? "text-body-large lg:text-h3" : "text-label sm:text-body",
-				]}
-			>
-				<ThaiTitle text={activity.data.title} />
-			</h3>
 		</div>
 	</div>
 	<a
-		href={activityPath(activity.id)}
-		aria-labelledby={titleId}
-		class="absolute inset-0 rounded-22"
+		href={activityPath(id)}
+		aria-labelledby="home-activity-large"
+		class="absolute inset-0 rounded-24"
 	></a>
 </article>
