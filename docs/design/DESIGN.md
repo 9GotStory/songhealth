@@ -497,6 +497,8 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `surface-base` text on a list's large card over a white picture, the least gradient behind it: the title, the summary and the label's words on its `brand-dark` 40 % fill, measured at `fb11b3e` with `scripts/measure-text-contrast.ts` and `scripts/screenshot-fixtures/news-list-light-picture.ts` on `/news` at the five widths (§7.3, #284, #287) | the title 6.74:1, the summary 8.98:1, the label 6.35:1 or more; on a large card without a picture, over its `deep-visual`, 11.12:1 or more |
 | `brand-primary` focus ring of a list's large card on `/news`, over the field's edge, against what lies beside it with its band: measured at `fb11b3e` with `scripts/measure-focus-contrast.ts` at the five widths (#284, #287) | 4.06:1 or more (1,024 px; 5.47:1 or more at the others), none of the ring's neighbours under 3:1; the field's edge under the ring alone reads down to 1.00:1, which the band is for |
 | `accent-warm` focus ring of the search pill around its field, on the deep field (§7.8; `/search` and the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more; its button's `brand-primary` ring 6.45:1 under it |
+| `brand-dark` (the headline) and `text-primary` (the subline) on the Homepage's hero band, over its soft lights, with a Featured item and without: measured at `1982cc2` with `scripts/measure-text-contrast.ts --all-text` at the five widths (§8.1, #694) | 9.68:1 or more (768 px); 13.54:1 or more (320 px) |
+| `brand-primary` focus ring in the hero: around the search pill, on the band; around the pill's button, on the pill; around the Featured card, on the band: measured at `1982cc2`, the card's at `4581c07`, with `scripts/measure-focus-contrast.ts` at the five widths (§8.1, #694) | under the ring 4.86:1 or more; 6.45:1; 1 to 2 % of the card's ring under 3:1, where a drawing lies over the card's corner |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -1575,10 +1577,11 @@ the page without a breadcrumb, on the light band.
   holds the picture, then "เรื่องเด่น" in an `accent-warm` pill, the date the item's own list shows
   it by (a Service has none), the title as the card's H2, and "อ่านรายละเอียด" with a 20 px
   `arrow-right`. Under the pointer it rises 4 px inside its place, and on focus with its focus ring,
-  only where motion is allowed. `megaphone` stands at its upper right corner and `heart` at its lower left one, 56 to
-  92 px with the window. A word the title keeps whole (§4.1) may break where the words' column is
-  under 10 rem, which only a visitor's larger text size makes it, so the title stays inside the
-  card at a text size of 200 %.
+  only where motion is allowed. `megaphone` stands at its upper right corner and `heart` at its
+  lower left one, 56 to 92 px with the window; each covers the ring where it lies over the card's
+  edge. A word the title keeps whole (§4.1) may break where the words' column is under 10 rem,
+  which only a visitor's larger text size makes it, so the title stays inside the card at a text
+  size of 200 %.
 - **The picture** shows whole, never cropped, 440 px high at most: the office's landscape pictures
   are text banners, and its portrait ones are One Pages. Below `sm` it is above the words; from `sm`
   it is at their left, up to 45 % of the card, and from `xl` up to 340 px. **An item without a
