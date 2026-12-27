@@ -13,11 +13,13 @@ import type { Locator, Page } from "@playwright/test";
 import {
 	createOwnedTerm,
 	createSyntheticDraft,
+	createSyntheticPerson,
 	createSyntheticService,
 	devAdminActor,
 	publishEntryAt,
 	removeSuiteFixtures,
 	pickedMenuItem,
+	uploadSyntheticMedia,
 	uploadSyntheticPicture,
 	withHomepageMenus,
 	type CmsActor,
@@ -25,6 +27,7 @@ import {
 	type SyntheticTerm,
 } from "./cms.helpers";
 import {
+	canvasJpeg,
 	expect,
 	expectImageLoaded,
 	expectNoAxeViolations,
@@ -42,6 +45,7 @@ import {
 	shownOpacity,
 	test,
 	tokenColor,
+	unsizedPhoto,
 } from "./public.helpers";
 
 let admin: CmsActor;
@@ -603,9 +607,9 @@ for (const width of [375, 1440]) {
 	}
 }
 
-// Last in the suite: these items are newer than every other fixture, so from here on they lead the
-// News lists, Health Content and the Activities as the large card (Feature 009 #284; spec #280 "The
-// cards"; Feature 010 #313).
+// These items are newer than every fixture above, so from here on they lead the News lists, Health
+// Content and the Activities as the large card (Feature 009 #284; spec #280 "The cards"; Feature
+// 010 #313).
 test.describe("the large card", () => {
 	const largeEntries: Partial<Record<CardCollection, DraftFixture>> = {};
 
@@ -711,6 +715,59 @@ test.describe("the large card", () => {
 					"the picture grows inside its box",
 				).toEqual([cardAtRest.width, cardAtRest.height].map(Math.round));
 			});
+		}
+	}
+});
+
+// Last in the suite: newer than the large card's items, so these two lead /news.
+test("a picture whose size EmDash could not record keeps to its frame in a list's large and small cards and the Homepage's Health Content card, and to its circle for a person (#696 retro)", async ({
+	page,
+}) => {
+	const { mediaId } = await uploadSyntheticMedia(admin, {
+		filename: "cards-unsized.jpg",
+		file: {
+			bytes: new Uint8Array(unsizedPhoto(await canvasJpeg(page, { width: 400, height: 600 }))),
+			type: "image/jpeg",
+		},
+	});
+	const data = { featured_image: { id: mediaId } };
+	const [large, small] = [
+		await createSyntheticDraft(admin, "news", "ภาพไม่มีขนาด", "unsized-large", { data }),
+		await createSyntheticDraft(admin, "news", "ภาพไม่มีขนาด", "unsized-small", { data }),
+	];
+	await publishEntryAt(admin, "news", large.id, "2037-01-02T03:00:00.000Z");
+	await publishEntryAt(admin, "news", small.id, "2037-01-01T03:00:00.000Z");
+	const healthItem = await createSyntheticDraft(
+		admin,
+		"health_content",
+		"ภาพไม่มีขนาด",
+		"unsized",
+		{ data },
+	);
+	await publishEntryAt(admin, "health_content", healthItem.id, "2037-01-01T03:00:00.000Z");
+	const person = await createSyntheticPerson(admin, "ภาพไม่มีขนาด", {
+		profile_image: { id: mediaId },
+	});
+	await publishEntryAt(admin, "personnel", person.id);
+
+	for (const width of [1440, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const [name, path, title] of [
+			["the large card", "/news", large.title],
+			["a small card", "/news", small.title],
+			["the Health Content card", "/", healthItem.title],
+			["a person's circle", "/about/personnel", person.title],
+		] as const) {
+			await page.goto(path);
+			const where = `${name} at ${width} px`;
+			const picture = listedItem(page, title).locator("img");
+			await expectImageLoaded(picture, where);
+			await expect(picture, `${where}: no size recorded`).not.toHaveAttribute("width");
+			const box = await boxOf(picture, where);
+			const frame = await boxOf(picture.locator(".."), `the frame of ${where}`);
+			// A person's ring box takes its height from the picture, so its circle is read by itself.
+			const wanted = title === person.title ? [box.width, box.width] : [frame.width, frame.height];
+			expect.soft([box.width, box.height].map(Math.round), where).toEqual(wanted.map(Math.round));
 		}
 	}
 });
