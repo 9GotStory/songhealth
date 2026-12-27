@@ -69,6 +69,7 @@ import {
 	expectAccessibleAtEachWidth,
 	expectFocusRingWhole,
 	expectImageLoaded,
+	expectLiftsAlike,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	boxOf,
@@ -82,7 +83,6 @@ import {
 	occurrencesOf,
 	pressInside,
 	searchPill,
-	shownOpacity,
 	siteTitleParts,
 	test,
 	TEXT_SPACING,
@@ -1102,7 +1102,7 @@ test("a Quick Access label that wraps makes its whole row of tiles taller, with 
 	});
 });
 
-test("under the pointer a Quick Access tile's border turns brand green and the tile keeps its place; each tile is one keyboard stop with its ring whole", async ({
+test("under the pointer and on the keyboard's focus a Quick Access tile rises 4 px with the lifted shadow and a green edge, its whole ring with it, and stays in its place with reduced motion preferred; each tile is one keyboard stop", async ({
 	page,
 }) => {
 	await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
@@ -1119,21 +1119,20 @@ test("under the pointer a Quick Access tile's border turns brand green and the t
 		await page.keyboard.press("Tab");
 		await expect(tiles.nth(1), "a tile is one keyboard stop").toBeFocused();
 		await expectFocusRingWhole(tiles.nth(1), "a tile");
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.mouse.move(0, 0);
+		const card = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem").first();
 		const tile = tiles.first();
-		await tile.scrollIntoViewIfNeeded();
-		await expect.poll(() => shownOpacity(tile)).toBe(1);
-		const place = await boxOf(tile, "the tile at rest");
-		const read = () =>
-			tile.evaluate((element) => {
-				const { borderTopColor, borderTopWidth } = getComputedStyle(element);
-				return `${borderTopWidth} ${borderTopColor}`;
-			});
-		await expect.poll(read).toBe(`1px ${await tokenColor(page, "border-default")}`);
-		await tile.hover();
-		await expect.poll(read).toBe(`1px ${await tokenColor(page, "brand-primary")}`);
-		expect(await boxOf(tile, "the tile under the pointer")).toEqual(place);
+		await expect(tile).toHaveCSS("border-top-width", "1px");
+		await expect(tile).toHaveCSS("border-top-color", await tokenColor(page, "border-default"));
+		await expectLiftsAlike(page, { card, surface: tile, link: tile }, "a Quick Access tile");
+	});
+});
+
+test("a risen Quick Access tile opens its page from the strip it left", async ({ page }) => {
+	await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
+		await page.goto("/");
+		const card = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem").first();
+		await expectRisesUnderPointer(page, card, quickAccessTiles(page).first(), 4);
+		await expect(page).toHaveURL(SHORTCUTS[0].url);
 	});
 });
 

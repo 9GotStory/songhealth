@@ -1,112 +1,152 @@
 ---
-// The Homepage's Contact Summary (Feature 008 #247; spec #239 "Contact Summary"): one green card
-// across the container with the office's telephone number, large and in accent-warm, at the left,
-// and the address with the "เปิดแผนที่" link, the opening hours and the button "ข้อมูลติดต่อทั้งหมด"
-// to /contact at the right; one column below `lg`, and without a telephone number. The section's
-// heading stands above it on the page (Product Owner, 2026-12-27: #694 comment 8110346911). It
-// reads Office Contact, each detail only when it is set; the email stays on /contact. No map is
-// shown or embedded, and no stand-in for one.
+// The Homepage's Contact Summary (Feature 021 #697; Product Owner, 2026-12-28: #697 comment
+// 8132826995, item 1): one panel in two halves, side by side from `lg` and one over the other
+// below.
 //
-// The telephone number is a link while it is one number (src/lib/contact-links.ts), and plain text
-// otherwise. "เปิดแผนที่" is surface-base and underlined: the card's other end is brand-primary,
-// where accent-warm small text is below 4.5:1 (#242 comment 6797113372, item 1).
+// The first half, on a light green ground, has the section's heading, Office Contact's telephone
+// number, large, the opening hours under it, and the buttons to the feedback page and to /contact.
+// The second, on white, has a row for the address with its map link, one for the email and one for
+// the official channels, a line between two rows. Each shows only when it is set, and with no row
+// the first half has the panel to itself. No map is shown or embedded.
 //
-// Each detail is a pair of a <dl> whose name only assistive technology reads; its icon, 20 px in
-// accent-warm, stands for the name in sight and is decorative. The ring at the card's lower right
-// shows from `lg` only, where it is clear of the text, and takes no pointer events. Where motion
-// is allowed the card reveals as it comes into the window (Feature 008 #249; spec #239 "Motion and
-// loading"; src/styles/global.css). Under forced colours the card and its button keep an outline.
+// The telephone number and the email are links while each is one number or one address
+// (src/lib/contact-links.ts), and plain text otherwise. "โทรศัพท์" and "เวลาทำการ" stand before
+// theirs for assistive technology alone, and a row's name is a <dt> only it reads. The channels
+// share one `globe`: none has a brand mark (#692 comment 8062590272), and each says that it leaves
+// the site (ContentLink). The icons are decorative.
+//
+// Where motion is allowed the panel reveals as one piece as it comes into the window
+// (src/styles/global.css). Under forced colours it keeps its edge, and the buttons theirs.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
-import Clock from "@lucide/astro/icons/clock";
+import Globe from "@lucide/astro/icons/globe";
+import Mail from "@lucide/astro/icons/mail";
 import MapPin from "@lucide/astro/icons/map-pin";
-import Phone from "@lucide/astro/icons/phone";
-import { telephoneHref } from "../lib/contact-links";
+import { emailHref, telephoneHref, type OfficialChannel } from "../lib/contact-links";
+import { FEEDBACK_PATH } from "../lib/feedback";
 import { mapHref } from "../lib/map-link";
 import type { OfficeContact } from "../lib/office-contact-settings";
+import ContentLink from "./ContentLink.astro";
 import MapLink from "./MapLink.astro";
+import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
+	/** The heading's id, which the section names itself by. */
+	id: string;
 	contact: OfficeContact;
+	channels: OfficialChannel[];
 }
 
-const { contact } = Astro.props;
-const hasMap = mapHref(contact.latitude, contact.longitude) !== undefined;
-const hasPlace = !!contact.address || hasMap;
-const telephoneLink = contact.telephone && telephoneHref(contact.telephone);
-const telephoneClass =
-	"inline-flex min-h-11 items-center gap-3 text-h2 font-bold wrap-anywhere text-accent-warm sm:text-telephone";
+const { id, contact, channels } = Astro.props;
+const { address, telephone, email, openingHours, latitude, longitude } = contact;
+const dial = telephone && telephoneHref(telephone);
+const Telephone = dial ? "a" : "p";
+const mailto = email && emailHref(email);
+const hasPlace = !!address || mapHref(latitude, longitude) !== undefined;
+const hasRows = hasPlace || !!email || channels.length > 0;
+
+const button =
+	"inline-flex min-h-12 items-center gap-2.5 rounded-pill border-2 border-brand-dark px-6 py-2 text-body font-semibold motion-safe:transition-colors";
+const row = "border-t border-border-default py-4.5 first:border-t-0";
+const value = "flex gap-3.5";
+const link =
+	"inline-flex min-h-11 items-center gap-1.5 font-medium wrap-anywhere text-brand-dark underline underline-offset-4 hover:decoration-2";
 ---
 
 <div
 	data-testid="contact-card"
 	class:list={[
-		"scroll-reveal focus-ring-on-dark relative grid items-center gap-6 overflow-clip rounded-24 bg-linear-140 from-brand-dark to-brand-primary p-6 text-surface-base shadow-deep sm:p-10 lg:gap-x-14 lg:px-14 lg:py-12 forced-colors:border",
-		contact.telephone && "lg:grid-cols-2",
+		"scroll-reveal grid overflow-clip rounded-28 border border-border-default bg-surface-base text-copy shadow-soft",
+		hasRows && "lg:grid-cols-2",
 	]}
 >
-	<span
-		aria-hidden="true"
-		class="pointer-events-none absolute -right-20 -bottom-27.5 size-65 rounded-pill border-[1.5px] border-accent-warm/45 max-lg:hidden"
-	></span>
-	{contact.telephone && (
-		<dl class="relative">
-			<div>
-				<dt class="sr-only">โทรศัพท์</dt>
-				<dd>
-					{telephoneLink ? (
-						<a class={telephoneClass} href={telephoneLink}>
-							<Phone class="shrink-0" size={24} />
-							{contact.telephone}
-						</a>
-					) : (
-						<p class={telephoneClass}>
-							<Phone class="shrink-0" size={24} />
-							{contact.telephone}
-						</p>
-					)}
-				</dd>
-			</div>
-		</dl>
-	)}
-	<div class="relative">
-		{(hasPlace || contact.openingHours) && (
-			<dl class="flex flex-col gap-2">
+	<div class="@container flex min-w-0 flex-col items-start justify-center bg-linear-135/srgb from-surface-soft to-plain-visual-to p-[clamp(24px,4vw,56px)] forced-colors:bg-none">
+		<h2
+			id={id}
+			class="text-section-heading wrap-anywhere text-brand-dark @max-[12rem]:[&_span]:whitespace-normal"
+		>
+			<ThaiTitle text="ติดต่อสำนักงาน" />
+		</h2>
+		{telephone && (
+			<Telephone
+				class:list={[
+					"mt-2.5 text-telephone-large wrap-anywhere text-brand-dark",
+					dial &&
+						"inline-flex min-h-11 items-center decoration-3 underline-offset-6 hover:underline",
+				]}
+				href={dial}
+			>
+				<span class="sr-only">{"โทรศัพท์ "}</span>
+				{telephone}
+			</Telephone>
+		)}
+		{openingHours && (
+			<p class="mt-1.5 wrap-anywhere text-text-secondary-on-soft">
+				<span class="sr-only">{"เวลาทำการ "}</span>
+				<span class="whitespace-pre-line">{openingHours}</span>
+			</p>
+		)}
+		<div class="mt-6.5 flex flex-wrap gap-3">
+			<a
+				href={FEEDBACK_PATH}
+				class={`${button} bg-brand-dark text-surface-base hover:border-brand-primary hover:bg-brand-primary`}
+			>
+				ร้องเรียนและเสนอแนะ
+				<ArrowRight class="shrink-0" size={20} />
+			</a>
+			<a href="/contact" class={`${button} text-brand-dark hover:bg-surface-base/70`}>
+				ข้อมูลติดต่อทั้งหมด
+				<ArrowRight class="shrink-0" size={20} />
+			</a>
+		</div>
+	</div>
+	{hasRows && (
+		<div class="flex min-w-0 flex-col justify-center px-[clamp(20px,3.4vw,48px)] py-[clamp(8px,2vw,28px)]">
+			<dl>
 				{hasPlace && (
-					<div>
+					<div class={row}>
 						<dt class="sr-only">ที่ตั้ง</dt>
-						<dd class="flex gap-2.5">
-							<MapPin class="mt-1 shrink-0 text-accent-warm" size={20} />
+						<dd class={value}>
+							<MapPin class="mt-1 shrink-0 text-brand-primary" size={20} />
 							<div class="flex min-w-0 flex-col items-start wrap-anywhere">
-								{contact.address && <p class="whitespace-pre-line">{contact.address}</p>}
-								<MapLink
-									latitude={contact.latitude}
-									longitude={contact.longitude}
-									variant="onDark"
-								/>
+								{address && <p class="whitespace-pre-line">{address}</p>}
+								<MapLink latitude={latitude} longitude={longitude} variant="text" />
 							</div>
 						</dd>
 					</div>
 				)}
-				{contact.openingHours && (
-					<div>
-						<dt class="sr-only">เวลาทำการ</dt>
-						<dd class="flex gap-2.5">
-							<Clock class="mt-1 shrink-0 text-accent-warm" size={20} />
-							<p class="min-w-0 whitespace-pre-line wrap-anywhere">{contact.openingHours}</p>
+				{email && (
+					<div class={row}>
+						<dt class="sr-only">อีเมล</dt>
+						<dd class={value}>
+							<Mail class="mt-1 shrink-0 text-brand-primary" size={20} />
+							<div class="min-w-0 wrap-anywhere">
+								{mailto ? (
+									<a href={mailto} class={`${link} -my-2`}>
+										{email}
+									</a>
+								) : (
+									email
+								)}
+							</div>
+						</dd>
+					</div>
+				)}
+				{channels.length > 0 && (
+					<div class={row}>
+						<dt class="sr-only">ช่องทางทางการ</dt>
+						<dd class={value}>
+							<Globe class="mt-1 shrink-0 text-brand-primary" size={20} />
+							<div class="-my-2 flex min-w-0 flex-wrap gap-x-6">
+								{channels.map(({ href, label }) => (
+									<ContentLink href={href} class={link} compact>
+										{label}
+									</ContentLink>
+								))}
+							</div>
 						</dd>
 					</div>
 				)}
 			</dl>
-		)}
-		<a
-			href="/contact"
-			class:list={[
-				(hasPlace || contact.openingHours) && "mt-4.5",
-				"inline-flex h-13 items-center gap-2 rounded-pill bg-accent-warm px-7 text-body font-semibold text-brand-dark hover:shadow-card motion-safe:transition-shadow forced-colors:border",
-			]}
-		>
-			ข้อมูลติดต่อทั้งหมด
-			<ArrowRight class="shrink-0" size={20} />
-		</a>
-	</div>
+		</div>
+	)}
 </div>

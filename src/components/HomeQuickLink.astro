@@ -2,9 +2,13 @@
 // A Quick Access tile on the Homepage (Feature 021 #695; spec #692 "The Homepage", confirmation 4):
 // one link with a drawing of where it leads and the menu entry's label alone, which is plain text
 // under its section's H2 (Product Owner, 2026-11-17: #339 comment 6941979791). It is quieter than a
-// Service card: a border in place of a tint, brand-primary under the pointer, and no rise. Its
-// drawing plays one round under the pointer and on the keyboard's focus, where motion is allowed
-// (`drawing-on-point`, src/styles/global.css).
+// Service card: a border in place of a tint.
+//
+// Under the pointer and on the keyboard's focus its border turns brand-primary and it rises 4 px
+// with the lifted shadow (Product Owner, 2026-12-28: #697 comment 8132826995, item 3), and its
+// drawing plays one round (`drawing-on-point`, src/styles/global.css), the movement only where it
+// is allowed. The link rises inside its place, which takes the hover, and reaches down over the
+// strip it left (ServiceCard says why).
 //
 // A tile to another website ends in arrow-up-right, the site's icon for a link that leaves it, and
 // says so to assistive technology. It opens in the same tab (#695 comment 8115974934). The icon is
@@ -33,11 +37,11 @@ const { href, label, class: className } = Astro.props;
 const siteOrigin = ownSiteOrigin(Astro.url);
 ---
 
-<div class="@container h-full">
+<div class="group @container h-full">
 	<a
 		href={href}
 		class:list={[
-			"drawing-on-point flex h-full items-center gap-4 rounded-20 border border-border-default p-[16px] font-heading text-tile-label text-brand-dark hover:border-brand-primary motion-safe:transition-colors @max-[16rem]:flex-col @max-[16rem]:items-start @max-[16rem]:gap-2.5 sm:px-[20px] sm:py-[18px]",
+			"drawing-on-point relative flex h-full items-center gap-4 rounded-20 border border-border-default p-[16px] font-heading text-tile-label text-brand-dark group-hover:border-brand-primary group-hover:shadow-lift after:absolute after:inset-x-0 after:top-full after:hidden after:h-1.5 focus-visible:border-brand-primary focus-visible:shadow-lift motion-safe:transition motion-safe:duration-250 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:after:block motion-safe:focus-visible:-translate-y-1 @max-[16rem]:flex-col @max-[16rem]:items-start @max-[16rem]:gap-2.5 sm:px-[20px] sm:py-[18px]",
 			className,
 		]}
 	>

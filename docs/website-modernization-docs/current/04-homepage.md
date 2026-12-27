@@ -34,7 +34,7 @@
 
 > **Feature 021 decision (Product Owner, 2026-12-26 and 2026-12-27; #692 comments
 > 8097192458 and 8097715583, #693 comment 8099520843, #694 comment 8110346911, #695 comment
-> 8115974934):** the
+> 8115974934, #697 comment 8132826995):** the
 > header holds the logo, the office's name, the search link and one button, "เมนู", whose panel
 > shows the main navigation and "ติดต่อเรา", which leaves the footer (§4, §12; `03` §2; #693).
 > The Homepage opens on the office's headline, the search and the Featured
@@ -43,7 +43,9 @@
 > picture shows its text alone (§17). A Quick Access shortcut may lead to another website, such as
 > the Songhealth Data Center, in place of the Product Owner's answer of 2026-10-31 (#65 comment
 > 6538358352, item 4), and says that it does (§10.1); its tiles go one to a row on a phone, in place
-> of Feature 007's two; and a Service's summary shows at every width (§15; #695).
+> of Feature 007's two; and a Service's summary shows at every width (§15; #695). Health Content shows
+> as cards of words alone, without a picture (§15), and the Contact Summary also shows the email, the
+> official channels and a link to the Feedback page (§11; #697).
 
 ---
 
@@ -230,8 +232,9 @@ Homepage แสดงเฉพาะข้อมูลที่สร้าง c
 - office address summary
 - main phone/contact
 - office hoursเมื่อมี
+- email และ official channels เมื่อมี
 - link ที่เปิดตำแหน่งสำนักงานใน map app เมื่อมีพิกัด; ไม่แสดง map หรือภาพแทน map บน homepage
-- link to `/contact`
+- link to `/contact` และ link to `/contact/feedback`
 
 ใช้ sourceเดียวกับ Contact/office data; ห้าม duplicate fieldsเฉพาะ homepage.
 
@@ -250,7 +253,7 @@ Footer ช่วย orientation/trust/utility ไม่เป็น second sitem
 - accessibility statement: link ไปหน้าการเข้าถึงเว็บไซต์
 
 แต่ละ link แสดงเมื่อหน้านั้นเผยแพร่แล้ว. Navigation และ contact อยู่ในแผงเมนู (§4); official channels
-ที่ดูแลจริงอยู่ที่ `/contact`.
+ที่ดูแลจริงอยู่ที่ `/contact` และใน Contact Summary ของ Homepage (§11).
 
 Cookie consent/bannerเกิดเมื่อ actual technology/privacy requirementต้องการ ไม่ใช่เพราะมี Cookie Policy document.
 
@@ -294,7 +297,7 @@ Homepage edit/publish accessใช้ ordinary CMS roles/permissions; ไม่�
 
 # 15. Responsive Behavior
 
-- same sections, in the same order, from the same sources at every width; phones show them more compactly (spec #144): below 640 px the Health Content cards' summaries are left out. A Service's summary shows whole at every width (Feature 021). The latest five Activities show at every width (§10)
+- same sections, in the same order, from the same sources at every width; phones show them more compactly (spec #144): below 768 px the Health Content cards show the Health Topic and the title alone, without the date and the summary (Feature 021). A Service's summary shows whole at every width (Feature 021). The latest five Activities show at every width (§10)
 - ที่ความกว้างต่ำกว่า 640 px Quick Access แสดงทางลัดแถวละหนึ่งรายการ; ช่องสูงขึ้นตาม label ได้โดยไม่กำหนดความสูงตายตัว (`docs/design/DESIGN.md` §8.11)
 - mobile order preserves information priority
 - no separate mobile CMS configuration

@@ -350,8 +350,8 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 					.getByRole("article")
 					.filter({ hasText: announcement.title });
 				await expectWholeCardLink(page, announcementRow, announcement.title, 3);
-				// Health Information's own cards (Feature 008 #246): the newest Health Content,
-				// without a picture, and the pictured one after it.
+				// Health Information's text cards (Feature 021 #697): the newest Health Content, and
+				// the one after it, whose picture the card leaves out.
 				const healthCards = homepageSection(page, HOMEPAGE_HEADINGS.health).getByRole("article");
 				const healthCard = healthCards.filter({ hasText: health.title });
 				const pictureHealthCard = healthCards.filter({
@@ -388,16 +388,11 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 					[news, leadNews, leadNews.locator("svg.lucide-newspaper"), "/news/"],
 					[pictureEntries.news!, newsRow, newsRow.locator("img"), "/news/"],
 					[announcement, announcementRow, announcementRow.locator("time"), "/announcements/"],
-					[
-						health,
-						healthCard,
-						healthCard.getByTestId("health-visual").locator("span"),
-						"/health/content/",
-					],
+					[health, healthCard, healthCard.getByRole("heading", { level: 3 }), "/health/content/"],
 					[
 						pictureEntries.health_content!,
 						pictureHealthCard,
-						pictureHealthCard.locator("img"),
+						pictureHealthCard.getByRole("heading", { level: 3 }),
 						"/health/content/",
 					],
 				] as const) {
