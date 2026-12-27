@@ -345,7 +345,7 @@ test("a Featured Service shows เรื่องเด่น without a date", a
 	});
 });
 
-test("the Featured card rises 4 px under the pointer and while it has focus, and a press on the strip it left opens the item", async ({
+test("the Featured card rises 4 px under the pointer and while it has focus, its focus ring with it, and a press on the strip it left opens the item", async ({
 	page,
 }) => {
 	const featured = await create("news", "hover-featured");
@@ -355,16 +355,25 @@ test("the Featured card rises 4 px under the pointer and while it has focus, and
 		await page.goto("/");
 		const card = featuredCard(page, featured).getByRole("link");
 		const surface = card.getByTestId("featured-surface");
+		const place = await boxOf(card, "the card's place");
 		// The card comes just after the search in the keyboard's order.
 		await searchPill(page).button.focus();
 		await page.keyboard.press("Tab");
 		await expect(card).toBeFocused();
-		const place = await boxOf(card, "the card's place");
 		await expect
 			.poll(async () => (await boxOf(surface, "the card's surface")).y, {
 				message: "the focused card has risen 4 px",
 			})
 			.toBeCloseTo(place.y - 4, 0);
+		// The ring is the link's: a surface that rose inside it would cover the ring's upper side. The
+		// pointer over the focused card moves neither.
+		const lift = async () =>
+			(await boxOf(card, "the ring's box")).y - (await boxOf(surface, "the card's surface")).y;
+		expect.soft(await lift(), "the ring's box against the risen card").toBeCloseTo(0, 0);
+		await card.hover();
+		await page.waitForTimeout(400);
+		expect.soft(await lift(), "the same with the pointer over it").toBeCloseTo(0, 0);
+		await page.mouse.move(0, 0);
 		await card.evaluate((link) => (link as HTMLElement).blur());
 		await expect
 			.poll(async () => (await boxOf(surface, "the card's surface")).y)

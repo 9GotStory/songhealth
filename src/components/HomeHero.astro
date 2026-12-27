@@ -17,8 +17,10 @@
 // holds the text in sight (WCAG 2.2 SC 2.5.3), and the card's region is named by the item's title,
 // the card's H2. It states "เรื่องเด่น" and the date the item's own list shows it by; a Service has
 // none (src/lib/homepage-menus.ts featuredDate). V1 shows the one item and no carousel (`04` §5).
-// The card rises 4 px under the pointer and on focus, where motion is allowed: its surface moves
-// inside the link, which keeps its place, so a pointer at the lower edge stays over it.
+// The card rises 4 px under the pointer and on focus, where motion is allowed. Under the pointer
+// its surface moves inside the link, which keeps its place, so a pointer at the lower edge stays
+// over it. On focus the link itself moves, and its focus ring with it: a surface that rose inside
+// the ring would cover the ring's upper side.
 //
 // The picture is decorative, because the title names the item. It shows whole, never cropped (spec
 // #144 "Homepage (`04`)"), 440 px high at most, and loads at once with a high fetch priority
@@ -113,11 +115,14 @@ const scaled = (side?: number) => side && Math.round(side * scale);
 				<section aria-labelledby="home-featured" class="relative min-w-0">
 					<MegaphoneDrawing class="absolute top-[clamp(-2.75rem,-3.4vw,-1.625rem)] right-1 z-1 size-[clamp(3.5rem,7vw,5.75rem)] rotate-8" />
 					<HeartDrawing class="absolute bottom-[clamp(-2.5rem,-3vw,-1.5rem)] left-[clamp(-2.125rem,-2.4vw,-0.5rem)] z-1 size-[clamp(3.5rem,7vw,5.75rem)] -rotate-8" />
-					<a href={featured.href} class="group block rounded-28">
+					<a
+						href={featured.href}
+						class="group block rounded-28 motion-safe:transition-transform motion-safe:duration-250 motion-safe:focus-visible:-translate-y-1"
+					>
 						<div
 							data-testid="featured-surface"
 							class:list={[
-								"grid gap-4.5 rounded-28 border border-transparent bg-surface-base p-4 shadow-lift motion-safe:transition-transform motion-safe:duration-250 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 sm:p-5",
+								"grid gap-4.5 rounded-28 border border-transparent bg-surface-base p-4 shadow-lift motion-safe:transition-transform motion-safe:duration-250 motion-safe:group-hover:group-not-focus-visible:-translate-y-1 sm:p-5",
 								image
 									? "sm:grid-cols-[fit-content(45%)_minmax(0,1fr)] sm:items-center sm:gap-7 sm:pr-7 xl:grid-cols-[fit-content(340px)_minmax(0,1fr)]"
 									: "pb-12 sm:px-7 sm:pt-7 sm:pb-14",

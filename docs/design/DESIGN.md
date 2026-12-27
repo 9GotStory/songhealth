@@ -1574,8 +1574,8 @@ the page without a breadcrumb, on the light band.
 - **The Featured card** is one link to the item: a white card, radius 28, with the `lift` shadow. It
   holds the picture, then "เรื่องเด่น" in an `accent-warm` pill, the date the item's own list shows
   it by (a Service has none), the title as the card's H2, and "อ่านรายละเอียด" with a 20 px
-  `arrow-right`. Under the pointer and on focus it rises 4 px inside its place, only where motion is
-  allowed. `megaphone` stands at its upper right corner and `heart` at its lower left one, 56 to
+  `arrow-right`. Under the pointer it rises 4 px inside its place, and on focus with its focus ring,
+  only where motion is allowed. `megaphone` stands at its upper right corner and `heart` at its lower left one, 56 to
   92 px with the window. A word the title keeps whole (§4.1) may break where the words' column is
   under 10 rem, which only a visitor's larger text size makes it, so the title stays inside the
   card at a text size of 200 %.
