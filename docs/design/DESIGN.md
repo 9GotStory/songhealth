@@ -1563,10 +1563,10 @@ the page without a breadcrumb, on the light band.
   under it, the last one whole. Its text is dark and its focus ring `brand-primary`. Under forced
   colours the lights and the wave go.
 - **The words:** the headline "ดูแลสุขภาพ เคียงข้างชุมชน เพื่อคนอำเภอสอง", in `headline`,
-  `brand-dark`, on three lines at every width; the subline "ศูนย์กลางข้อมูล บริการ และการประสานงาน
-  ด้านสุขภาพของประชาชนในอำเภอสอง" in `copy`, `text-primary`; then the search. Both sentences are the
-  prototype's samples until the Product Owner's own (spec #692). The headline is a paragraph that
-  names the hero; the page's H1 is the site title, out of sight.
+  `brand-dark`, on three lines at every width; the subline
+  "ค้นหาบริการ ข่าวสาร ประกาศ และความรู้สุขภาพ" in `copy`, `text-primary`; then the search. Both are
+  the Product Owner's words (2026-12-27: #692 comment 8115423830). The headline is a paragraph that names the hero; the page's H1 is the site
+  title, out of sight.
 - **The search** (`HeroSearch`) is a white pill with the `soft` shadow and a 1 px `border-input`
   edge (Product Owner, 2026-12-27: #694 comment 8112994066), up to 520 px wide: a 20 px
   `search` icon, the field with the placeholder "ค้นหาในเว็บไซต์", which also names the field and
@@ -4369,4 +4369,5 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   and §11 follow; the search pill's description moves to §7.8 with the two pages that keep it. No
   token changes its value. Authority: spec #692 "The hero (every page)", "The Homepage", "Section
   heading", "Illustrations" and "Motion", and #694 comments 8110346911 (a Featured item without a
-  picture, the Announcements' heading and the Contact's) and 8112994066 (the hero search's edge).
+  picture, the Announcements' heading and the Contact's) and 8112994066 (the hero search's edge),
+  and #692 comment 8115423830 (the headline's and the subline's words).

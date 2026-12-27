@@ -3604,11 +3604,10 @@ export const OFFICE_SUMMARY =
 
 /**
  * The Homepage hero's headline, which names the hero, and the subline under it (Feature 021 #694;
- * spec #692 "The hero (every page)"): the prototype's samples, until the Product Owner's own words.
+ * the Product Owner's words, 2026-12-27: #692 comment 8115423830).
  */
 export const HOMEPAGE_HEADLINE = "ดูแลสุขภาพ เคียงข้างชุมชน เพื่อคนอำเภอสอง";
-export const HOMEPAGE_SUBLINE =
-	"ศูนย์กลางข้อมูล บริการ และการประสานงานด้านสุขภาพของประชาชนในอำเภอสอง";
+export const HOMEPAGE_SUBLINE = "ค้นหาบริการ ข่าวสาร ประกาศ และความรู้สุขภาพ";
 
 /**
  * The Homepage sections' headings, the design's interface text (Feature 021 #694; spec #692 "The
