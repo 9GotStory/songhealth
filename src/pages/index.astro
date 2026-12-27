@@ -1,22 +1,16 @@
 ---
-// The Songhealth Homepage, / (Feature 003 #64, #65; spec #51 "Homepage (`04`, Figma order)", `04`;
-// docs/design/homepage-concept-v1.md). A view of published content, in the Figma order:
+// The Songhealth Homepage, / (Feature 021 #694; spec #692 "The Homepage"; `04`). A view of
+// published content, in this order:
 //
-// - the hero (Feature 008 #241; spec #239 "Hero and Featured"; HomeHero): the office summary as
-//   the headline, the site search, a GET form to /search, and the Featured item as a card, the
-//   first item of the Featured menu that resolves to published content
-//   (src/lib/homepage-curation.ts). With none, the headline and the search alone;
-// - the Frequently Used Services (Feature 008 #242; spec #239 "Frequently Used Services";
-//   HomeServiceCard): up to 6 Services from their menu, in menu order, as white cards on the
-//   hero's deep field (DeepField), three to a row from `lg`, two from `sm` and one below. Four
-//   Services go two to a row, so no cell is empty. From `sm` the grid's lower 110 px
-//   (--field-overhang) lie below the field, which leaves that room under it. With no Service the
-//   field ends under the hero;
+// - the hero (HomeHero): the headline, the site search, a GET form to /search, and the Featured
+//   item as a card, the first item of the Featured menu that resolves to published content
+//   (src/lib/homepage-curation.ts). With none, the words alone in one centred column;
 // - the Leadership strip (Feature 008 #243; spec #239 "Leadership strip"; HomeLeadershipStrip): the
 //   first three Leadership by Leadership order (src/lib/personnel-directory.ts), fewer when fewer
-//   exist, in one white strip in the page colour, with a link to /about/leadership. It starts
-//   below the Services' cards, after the room the field leaves, and takes its space below from
-//   Latest News, or its own when Latest News is left out;
+//   exist, in one white strip, with a link to /about/leadership;
+// - the Frequently Used Services (Feature 008 #242; spec #239 "Frequently Used Services";
+//   HomeServiceCard): up to 6 Services from their menu, in menu order, as white cards, three to a
+//   row from `lg`, two from `sm` and one below. Four Services go two to a row, so no cell is empty;
 // - Latest News (Feature 008 #244; spec #239 "Latest News"; ContentCard): the five newest
 //   published News, the Featured one left out (`04` §7), the newest as a large card. With five,
 //   the large card stands beside the other four two by two from `lg` and spans the row above them
@@ -25,21 +19,12 @@
 // - the Current Announcements (Feature 008 #245; spec #239 "Current Announcements";
 //   AnnouncementRow): the four newest current Announcements by announcement date, the Featured
 //   one left out (`04` §7), three below `sm`, as rows with a date tile, the category, the title and
-//   the status and dates the Announcements list shows (src/lib/announcements.ts). The section is a
-//   surface-soft band with a white glow at its upper left corner, and from `lg` its heading, lead
-//   and solid link to the list stay in view at the left, below the sticky header, while the rows
-//   scroll (Product Owner, 2026-11-12: #245 comment 6812117246);
+//   the status and dates the Announcements list shows (src/lib/announcements.ts), across the page;
 // - Health Information (Feature 008 #246; spec #239 "Health Information"; HomeHealthCard): a row
 //   of chips, one for each Health Topic the Health Content list's filter offers
 //   (src/lib/terms.ts offeredTerms), each a link to that list narrowed to the topic; then the
 //   latest 4 Health Content items, each with its first Health Topic, the `topic` term EmDash
 //   hydrates first, as a badge, four to a row from `lg`, two from `sm` and compact rows below;
-// - Health Service Discovery (Feature 008 #246; spec #239 "Health Service Discovery"): a rounded
-//   green band on the page's colour with the section heading, a lead, the number of published
-//   Health Services and of the Areas the directory's filter offers, the second only when there is
-//   one, and in a white card an Area select and a name field, a GET form to the Health Service
-//   Directory with the directory's own parameters and labels
-//   (src/lib/health-service-directory.ts; Product Owner, 2026-11-12: #246 comment 6816725778);
 // - the Activities (Feature 008 #247; spec #239 "Activities"; HomeActivityTile): the latest five
 //   by when they were held (ADR 0004), at every width, each its picture with the date and the
 //   title over a gradient. Five are one large tile, two rows high, beside the other four two by
@@ -48,82 +33,62 @@
 //   an even number, so no cell is empty (src/lib/homepage-activities.ts);
 // - Quick Access (spec #239 "Quick Access"; HomeQuickLink): up to 4 shortcuts from their menu, in
 //   menu order, each a label and an arrow on the Homepage's card surface;
-// - the Contact Summary (spec #239 "Contact Summary"; HomeContactCard): one green card with the
-//   heading "ติดต่อสำนักงาน", Office Contact's main telephone, its address with the "เปิดแผนที่"
-//   link and its opening hours, each only when set, and a button to /contact. No map is embedded
-//   or stood in for.
+// - the Contact Summary (spec #239 "Contact Summary"; HomeContactCard): under its heading one green
+//   card with Office Contact's main telephone, its address with the "เปิดแผนที่" link and its
+//   opening hours, each only when set, and a button to /contact. No map is embedded or stood in
+//   for.
 //
-// Each section after the hero, the Leadership strip aside, opens with the Homepage section
-// heading (spec #239 "Section headings"; SectionHeading): an icon tile, a label and the H2, so the
-// page has one heading style (Product Owner, 2026-11-11: #241 comment 6791096480, item 4). The
-// Frequently Used Services, the Announcements, Health Information and Activities are named as
-// their lists are, Latest News is "ข่าวประชาสัมพันธ์", and each of these headings links to the
-// section's list. A heading has no lead. The Current Announcements
-// show their lead and their link beside the heading, and the Health Service Discovery band its
-// lead under it.
+// What a section shows under its heading keeps Feature 008's cards until its own ticket of Feature
+// 021: Leadership, Services and Quick Access #695, News and Activities #696, Health Content and
+// Contact #697, the Announcements #703.
 //
-// Between two neighbours after the deep field there is exactly one space, and
-// src/lib/homepage-spacing.ts decides which of them has it: a section on the page's colour has
-// it below, and above only after the deep field or the Current Announcements' band (Product
-// Owner, 2026-11-12: #247 comment 6820010972).
+// Each section after the hero, the Leadership strip aside, opens with the section heading
+// (SectionTitle), whose link goes to the section's list; Quick Access and Contact have no list. The
+// sections stand on white and on the page's colour in turn, whichever of them show, the first of
+// them on white, which the hero's wave takes. The spaces above and below a section are its own.
 //
-// The hero's site search and the discovery form show their submit state (spec #239 "Motion and
-// loading"; SubmitStateIcon): the page's one inline script, at its end, marks a submitted form,
-// which then shows a spinner on its button and ignores a further submit, and takes the mark off
-// when the page is shown again from history, as after the browser's back button, or after ten
-// seconds, so a result that never opens here (a stopped load, one opened in another tab) does
-// not leave the form shut.
+// The hero's site search shows its submit state (Feature 008 #246; spec #239 "Motion and loading";
+// HeroSearch): the page's one inline script, at its end, marks a submitted form, which then shows a
+// spinner on its button and ignores a further submit, and takes the mark off when the page is shown
+// again from history, as after the browser's back button, or after ten seconds, so a result that
+// never opens here (a stopped load, one opened in another tab) does not leave the form shut.
 //
-// Where motion is allowed (Feature 008 #249; spec #239 "Motion and loading";
-// docs/design/DESIGN.md §8.12), a section's heading and each of its cards, rows or tiles reveal as
-// they come into the window (`scroll-reveal`, src/styles/global.css), where the browser has
-// scroll-driven animation: on the `li`, never on the article that takes a card's hover. The
-// Leadership strip, the Health Topic chips, the discovery band and the contact card reveal as one
-// piece each. The decorations stand still. Motion adds no script.
+// Where motion is allowed (docs/design/DESIGN.md §8.12), the hero's drawings play one round as the
+// page opens, and a section's heading and each of its cards, rows or tiles reveal as they come
+// into the window (`scroll-reveal`, src/styles/global.css), where the browser has scroll-driven
+// animation: on the `li`, never on the article that takes a card's hover. The Leadership strip,
+// the Health Topic chips and the contact card reveal as one piece each. Motion adds no script.
 //
-// Below 640 px every section keeps its order (Feature 006 #146; spec #144 "Homepage (`04`)"):
-// Quick Access goes two to a row in its compact cards, and the space between two sections is
-// 32 px.
+// Below 640 px every section keeps its order (Feature 006 #146; spec #144 "Homepage (`04`)"), and
+// Quick Access goes two to a row in its compact cards.
 //
-// A section with nothing to show is left out (`04` §17): the Frequently Used Services, Latest News,
-// the Announcements, the Leadership strip, Health Information, Health Service Discovery while
-// no Health Service is published, Activities and Quick Access. The hero and the Contact Summary
-// always render, so the page answers with no content at all. The site title is the page's H1,
-// hidden from sight in the hero, whose headline shows in its place (spec #239 "Hero and Featured").
+// A section with nothing to show is left out (`04` §17). The hero and the Contact Summary always
+// render, so the page answers with no content at all. The site title is the page's H1, hidden from
+// sight in the hero, whose headline shows in its place.
 //
 // Beyond the Figma frame, on the Product Owner's decision (2026-10-30: #64 comment 6526131459):
-// the links to the News, Announcements and Health Content lists, since the Announcements list is in
-// no navigation (each in its section's heading); each Announcement's status; and the office
-// summary as the page's description, since a tagline is a slogan and EmDash's site settings hold
-// no description (emdash 1.1.0 src/api/schemas/settings.ts).
+// the links to the News, Announcements and Health Content lists (each in its section's heading);
+// each Announcement's status; and the office summary as the page's description, since a tagline
+// is a slogan and EmDash's site settings hold no description (emdash 1.1.0
+// src/api/schemas/settings.ts).
 //
 // The meta element named "songhealth-foundation" with content "public-runtime" is the Feature 001
 // public-runtime marker (T011): tests/browser/foundation.spec.ts, the development runtime's verify
 // script and container health check, and the T016/T022 production verification all read it from
 // the server-rendered HTML of `/`. Keep it exactly as written.
-import FileText from "@lucide/astro/icons/file-text";
-import Heart from "@lucide/astro/icons/heart";
-import HeartPulse from "@lucide/astro/icons/heart-pulse";
-import Hospital from "@lucide/astro/icons/hospital";
-import MessageSquare from "@lucide/astro/icons/message-square";
-import Search from "@lucide/astro/icons/search";
-import Users from "@lucide/astro/icons/users";
-import ContentCard from "../components/ContentCard.astro";
-import DeepField from "../components/DeepField.astro";
-import HomeActivityTile from "../components/HomeActivityTile.astro";
 import AnnouncementRow from "../components/AnnouncementRow.astro";
+import ContentCard from "../components/ContentCard.astro";
+import HomeActivityTile from "../components/HomeActivityTile.astro";
 import HomeContactCard from "../components/HomeContactCard.astro";
 import HomeHealthCard from "../components/HomeHealthCard.astro";
 import HomeHero from "../components/HomeHero.astro";
 import HomeLeadershipStrip from "../components/HomeLeadershipStrip.astro";
 import HomeQuickLink from "../components/HomeQuickLink.astro";
 import HomeServiceCard from "../components/HomeServiceCard.astro";
-import SectionHeading from "../components/SectionHeading.astro";
-import SectionListLink from "../components/SectionListLink.astro";
-import SubmitStateIcon from "../components/SubmitStateIcon.astro";
+import SectionTitle from "../components/SectionTitle.astro";
 import TopicChip from "../components/TopicChip.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
-import { ACTIVITIES_PATH, ACTIVITIES_TITLE, latestActivities } from "../lib/activities";
+import { ACTIVITIES_PATH, latestActivities } from "../lib/activities";
 import {
 	ANNOUNCEMENTS_PATH,
 	ANNOUNCEMENTS_TITLE,
@@ -131,11 +96,8 @@ import {
 } from "../lib/announcements";
 import { HEALTH_CONTENT_PATH, HEALTH_CONTENT_TITLE } from "../lib/health";
 import { healthContentListPath, latestHealthContent } from "../lib/health-content";
-import { FILTER_LABELS, FILTER_PARAMS, directoryPath } from "../lib/health-service-directory";
-import { directoryOverview } from "../lib/health-services";
 import { activitiesLayout, activityPictureSizes } from "../lib/homepage-activities";
 import { readHomepageCuration } from "../lib/homepage-curation";
-import { homepageSpacing, type HomepageSection } from "../lib/homepage-spacing";
 import { NEWS_HEADING, latestNews, newsPath } from "../lib/news";
 import { readOfficeContact } from "../lib/office-contact";
 import { OFFICE_SUMMARY } from "../lib/office-summary";
@@ -154,7 +116,6 @@ const [
 	newestAnnouncements,
 	healthContent,
 	healthTopics,
-	directory,
 	activities,
 	{ contact },
 ] = await Promise.all([
@@ -165,7 +126,6 @@ const [
 	currentAnnouncements(5, now),
 	latestHealthContent(4),
 	offeredTerms("health_content", "topic"),
-	directoryOverview(),
 	latestActivities(5),
 	readOfficeContact(),
 ]);
@@ -180,11 +140,6 @@ const notFeatured =
 const news = newestNews.filter(notFeatured("news")).slice(0, 5);
 /** The Current Announcements: the four newest current ones that are not Featured. */
 const announcements = newestAnnouncements.filter(notFeatured("announcements")).slice(0, 4);
-/**
- * Whether Latest News follows the Leadership strip on the page's own colour and gives the strip
- * its space below.
- */
-const showsNews = news.length > 0;
 /**
  * Whether the large News card spans the row from `sm`: when the small cards are an even number, so
  * the two columns leave no empty cell.
@@ -203,27 +158,25 @@ const largeCardHeight = [
 ]
 	.filter(Boolean)
 	.join(" ");
-/** The space below a section after the deep field, and the same above it. */
-const spaceBelow = "pb-8 sm:pb-16 lg:pb-20";
-const spaceAbove = "pt-8 sm:pt-16 lg:pt-20";
 
-/** Which section has that space, by the sections the page shows (src/lib/homepage-spacing.ts). */
-const shown: Array<HomepageSection | false> = [
-	leaders.length > 0 && "leadership",
-	showsNews && "news",
-	announcements.length > 0 && "announcements",
-	healthContent.length > 0 && "health",
-	directory.count > 0 && "discovery",
-	activities.length > 0 && "activities",
-	quickAccess.length > 0 && "quickAccess",
-	"contact",
-];
-const spacing = homepageSpacing(shown.filter((section) => section !== false));
-/** The classes of `section`'s space above and below. */
-const spaceOf = (section: HomepageSection) => [
-	spacing[section].above && spaceAbove,
-	spacing[section].below && spaceBelow,
-];
+/** The sections under the hero, in their order; one without a true value has nothing to show. */
+const sections = {
+	leadership: leaders.length > 0,
+	services: services.length > 0,
+	news: news.length > 0,
+	announcements: announcements.length > 0,
+	health: healthContent.length > 0,
+	activities: activities.length > 0,
+	quickAccess: quickAccess.length > 0,
+	contact: true,
+};
+type Section = keyof typeof sections;
+const shown = (Object.keys(sections) as Section[]).filter((section) => sections[section]);
+/** The ground of `section`: white for the first the page shows, then the page's colour, in turn. */
+const groundOf = (section: Section) =>
+	shown.indexOf(section) % 2 === 0 ? "bg-surface-base" : "bg-bg-page";
+/** A section's space above and below; the Leadership strip has its own. */
+const space = "py-9 md:py-16 wide:py-20";
 
 /** The Activities' grid: its columns from `lg` and its rows' heights. */
 const activityLayout = activitiesLayout(activities.length);
@@ -234,54 +187,17 @@ const activityColumns = [
 	"lg:grid-cols-3",
 	"lg:grid-cols-4",
 ][activityLayout.columns];
-
-/**
- * A Health Service Discovery field's box: 52 px high, with the 3:1 boundary colour FilterForm's
- * fields have.
- */
-const discoveryField =
-	"mb-2 h-13 w-full min-w-0 rounded-14 border-[1.5px] border-border-input bg-surface-base px-4 text-body";
 ---
 
 <SiteLayout description={OFFICE_SUMMARY} canonical="/">
 	<meta slot="head" name="songhealth-foundation" content="public-runtime" />
 
-	<DeepField extended={services.length > 0}>
-		<HomeHero siteTitle={identity.title} featured={featured} />
-		{services.length > 0 && (
-			<section aria-labelledby="home-services" class="relative pt-2 max-sm:pb-10">
-				<div class="page-container flex flex-col gap-6 sm:gap-7">
-					<SectionHeading
-						surface="field"
-						id="home-services"
-						label="บริการ"
-						title={SERVICES_TITLE}
-						href={SERVICES_PATH}
-						class="scroll-reveal"
-					>
-						<Users slot="icon" class="shrink-0" size={24} />
-					</SectionHeading>
-					<ul
-						class:list={[
-							"grid gap-3 sm:-mb-(--field-overhang) sm:grid-cols-2 sm:gap-5",
-							services.length !== 4 && "lg:grid-cols-3",
-						]}
-					>
-						{services.map((service) => (
-							<li class="scroll-reveal [--reveal-end:90%]">
-								<HomeServiceCard service={service} />
-							</li>
-						))}
-					</ul>
-				</div>
-			</section>
-		)}
-	</DeepField>
+	<HomeHero siteTitle={identity.title} featured={featured} />
 
 	{leaders.length > 0 && (
 		<section
 			aria-labelledby="home-leadership"
-			class:list={["pt-8 sm:pt-10", spaceOf("leadership")]}
+			class:list={["py-5 md:py-8", groundOf("leadership")]}
 		>
 			<div class="page-container">
 				<HomeLeadershipStrip id="home-leadership" people={leaders} />
@@ -289,18 +205,40 @@ const discoveryField =
 		</section>
 	)}
 
-	{showsNews && (
-		<section aria-labelledby="home-news" class:list={spaceOf("news")}>
-			<div class="page-container flex flex-col gap-7">
-				<SectionHeading
-					id="home-news"
-					label={NEWS_HEADING.label}
-					title={NEWS_HEADING.title}
-					href="/news"
+	{services.length > 0 && (
+		<section aria-labelledby="home-services" class:list={[space, groundOf("services")]}>
+			<div class="page-container">
+				<SectionTitle
+					id="home-services"
+					title={SERVICES_TITLE}
+					link={{ href: SERVICES_PATH, text: "บริการทั้งหมด" }}
 					class="scroll-reveal"
+				/>
+				<ul
+					class:list={[
+						"grid gap-3 sm:grid-cols-2 sm:gap-5",
+						services.length !== 4 && "lg:grid-cols-3",
+					]}
 				>
-					<MessageSquare slot="icon" class="shrink-0" size={24} />
-				</SectionHeading>
+					{services.map((service) => (
+						<li class="scroll-reveal [--reveal-end:90%]">
+							<HomeServiceCard service={service} />
+						</li>
+					))}
+				</ul>
+			</div>
+		</section>
+	)}
+
+	{news.length > 0 && (
+		<section aria-labelledby="home-news" class:list={[space, groundOf("news")]}>
+			<div class="page-container">
+				<SectionTitle
+					id="home-news"
+					title={NEWS_HEADING.title}
+					link={{ href: "/news", text: "ข่าวทั้งหมด" }}
+					class="scroll-reveal"
+				/>
 				<ul
 					class:list={[
 						"grid gap-3.5 sm:grid-cols-2 sm:gap-6",
@@ -345,29 +283,14 @@ const discoveryField =
 	)}
 
 	{announcements.length > 0 && (
-		<section
-			aria-labelledby="home-announcements"
-			class:list={["relative overflow-clip bg-surface-soft", spaceAbove, spaceBelow]}
-		>
-			<span
-				aria-hidden="true"
-				class="pointer-events-none absolute -top-15 -left-40 h-120 w-130 rounded-pill bg-linear-140 from-surface-base to-transparent to-70%"
-			/>
-			<div class="page-container relative grid gap-6 sm:gap-7 lg:grid-cols-[0.8fr_1.6fr] lg:items-start lg:gap-14">
-				<div class="scroll-reveal grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 lg:sticky lg:top-[calc(var(--header-offset)+1.5rem)] lg:block">
-					<SectionHeading id="home-announcements" label="แจ้งให้ทราบ" title={ANNOUNCEMENTS_TITLE}>
-						<FileText slot="icon" class="shrink-0" size={24} />
-					</SectionHeading>
-					<p class="col-span-2 row-start-2 mt-3 text-body text-text-secondary-on-soft sm:text-body-large lg:mt-5">
-						ข้อมูลที่อาจมีวันสิ้นสุดหรือการดำเนินการ
-					</p>
-					<SectionListLink
-						href={ANNOUNCEMENTS_PATH}
-						title={ANNOUNCEMENTS_TITLE}
-						tone="solid"
-						class="col-start-2 row-start-1 lg:mt-7"
-					/>
-				</div>
+		<section aria-labelledby="home-announcements" class:list={[space, groundOf("announcements")]}>
+			<div class="page-container">
+				<SectionTitle
+					id="home-announcements"
+					title={ANNOUNCEMENTS_TITLE}
+					link={{ href: ANNOUNCEMENTS_PATH, text: "ประกาศทั้งหมด" }}
+					class="scroll-reveal"
+				/>
 				<ul class="flex flex-col gap-3.5">
 					{announcements.map((announcement, index) => (
 						<li class:list={["scroll-reveal", index === 3 && "max-sm:hidden"]}>
@@ -380,21 +303,18 @@ const discoveryField =
 	)}
 
 	{healthContent.length > 0 && (
-		<section aria-labelledby="home-health" class:list={spaceOf("health")}>
-			<div class="page-container flex flex-col gap-4.5 sm:gap-7">
-				<SectionHeading
+		<section aria-labelledby="home-health" class:list={[space, groundOf("health")]}>
+			<div class="page-container">
+				<SectionTitle
 					id="home-health"
-					label="สุขภาพ"
 					title={HEALTH_CONTENT_TITLE}
-					href={HEALTH_CONTENT_PATH}
+					link={{ href: HEALTH_CONTENT_PATH, text: "ความรู้สุขภาพทั้งหมด" }}
 					class="scroll-reveal"
-				>
-					<HeartPulse slot="icon" class="shrink-0" size={24} />
-				</SectionHeading>
+				/>
 				{healthTopics.length > 0 && (
 					<ul
 						aria-label="ประเด็นสุขภาพ"
-						class="scroll-reveal flex flex-wrap gap-2 sm:-mt-3 sm:gap-2.5"
+						class="scroll-reveal mb-4.5 flex flex-wrap gap-2 sm:mb-7 sm:gap-2.5"
 					>
 						{healthTopics.map((topic) => (
 							<li class="flex min-w-0">
@@ -414,96 +334,15 @@ const discoveryField =
 		</section>
 	)}
 
-	{directory.count > 0 && (
-		<section aria-labelledby="home-discovery" class:list={spaceOf("discovery")}>
-			<div class="page-container">
-				<div
-					data-testid="discovery-band"
-					class="scroll-reveal deep-band focus-ring-on-dark relative grid items-center gap-6 overflow-clip rounded-24 px-5 py-7 text-surface-base shadow-deep sm:gap-8 sm:rounded-32 sm:p-10 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:p-14"
-				>
-					<span
-						aria-hidden="true"
-						class="pointer-events-none absolute -top-37.5 -right-22.5 size-85 rounded-pill border-[1.5px] border-accent-warm/45 max-lg:hidden"
-					/>
-					<div class="relative">
-						<SectionHeading
-							surface="field"
-							id="home-discovery"
-							label="หน่วยบริการ"
-							title="หน่วยบริการสุขภาพในอำเภอสอง"
-						>
-							<Hospital slot="icon" class="shrink-0" size={24} />
-						</SectionHeading>
-						<p class="mt-3 text-body sm:text-body-large lg:mt-5">
-							เลือกตำบลหรือพิมพ์ชื่อ เพื่อดูข้อมูลติดต่อ เวลาเปิดบริการ และแผนที่
-						</p>
-						<ul class="mt-4 flex flex-wrap gap-x-9 gap-y-2 sm:mt-6">
-							<li class="flex items-baseline gap-2.5">
-								<span class="text-h2 font-bold text-accent-warm sm:text-h1">{directory.count}</span>{" "}
-								<span>หน่วยบริการ</span>
-							</li>
-							{directory.areas.length > 0 && (
-								<li class="flex items-baseline gap-2.5">
-									<span class="text-h2 font-bold text-accent-warm sm:text-h1">
-										{directory.areas.length}
-									</span>{" "}
-									<span>พื้นที่</span>
-								</li>
-							)}
-						</ul>
-					</div>
-					<form
-						method="get"
-						action={directoryPath()}
-						aria-label="ค้นหาหน่วยบริการ"
-						data-submit-state
-						class="group/submit focus-ring-on-light relative flex flex-col gap-2 rounded-24 bg-surface-base p-5 text-text-primary shadow-deep sm:p-7"
-					>
-						<label class="text-label font-semibold" for="discovery-area">
-							{FILTER_LABELS.area}
-						</label>
-						<select id="discovery-area" name={FILTER_PARAMS.area} class={discoveryField}>
-							<option value="">{FILTER_LABELS.anyArea}</option>
-							{directory.areas.map((area) => (
-								<option value={area.slug}>{area.label}</option>
-							))}
-						</select>
-						<label class="text-label font-semibold" for="discovery-name">
-							{FILTER_LABELS.name}
-						</label>
-						<input
-							id="discovery-name"
-							name={FILTER_PARAMS.name}
-							type="search"
-							class={discoveryField}
-						/>
-						<button
-							type="submit"
-							class="mt-1.5 inline-flex h-13 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-pill bg-accent-warm px-7 text-body font-semibold text-brand-dark hover:shadow-card motion-safe:transition-shadow"
-						>
-							<SubmitStateIcon>
-								<Search class="shrink-0" size={20} />
-							</SubmitStateIcon>
-							ค้นหา
-						</button>
-					</form>
-				</div>
-			</div>
-		</section>
-	)}
-
 	{activities.length > 0 && (
-		<section aria-labelledby="home-activities" class:list={spaceOf("activities")}>
-			<div class="page-container flex flex-col gap-7">
-				<SectionHeading
+		<section aria-labelledby="home-activities" class:list={[space, groundOf("activities")]}>
+			<div class="page-container">
+				<SectionTitle
 					id="home-activities"
-					label="ภาพกิจกรรม"
-					title={ACTIVITIES_TITLE}
-					href={ACTIVITIES_PATH}
+					title="ภาพกิจกรรม"
+					link={{ href: ACTIVITIES_PATH, text: "กิจกรรมทั้งหมด" }}
 					class="scroll-reveal"
-				>
-					<Heart slot="icon" class="shrink-0" size={24} />
-				</SectionHeading>
+				/>
 				<ul
 					class:list={[
 						"grid auto-rows-[10.625rem] grid-cols-2 gap-3 sm:auto-rows-[12.5rem] sm:gap-5",
@@ -535,16 +374,9 @@ const discoveryField =
 	)}
 
 	{quickAccess.length > 0 && (
-		<section aria-labelledby="home-quick-access" class:list={spaceOf("quickAccess")}>
-			<div class="page-container flex flex-col gap-7">
-				<SectionHeading
-					id="home-quick-access"
-					label="เข้าถึงข้อมูล"
-					title="ข้อมูลและเอกสารสำคัญ"
-					class="scroll-reveal"
-				>
-					<FileText slot="icon" class="shrink-0" size={24} />
-				</SectionHeading>
+		<section aria-labelledby="home-quick-access" class:list={[space, groundOf("quickAccess")]}>
+			<div class="page-container">
+				<SectionTitle id="home-quick-access" title="ข้อมูลและเอกสารสำคัญ" class="scroll-reveal" />
 				<ul class="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
 					{quickAccess.map((link) => (
 						<li class="scroll-reveal">
@@ -556,9 +388,10 @@ const discoveryField =
 		</section>
 	)}
 
-	<section aria-labelledby="home-contact" class:list={spaceOf("contact")}>
+	<section aria-labelledby="home-contact" class:list={[space, groundOf("contact")]}>
 		<div class="page-container">
-			<HomeContactCard id="home-contact" contact={contact} />
+			<SectionTitle id="home-contact" title="ติดต่อสำนักงาน" class="scroll-reveal" />
+			<HomeContactCard contact={contact} />
 		</div>
 	</section>
 

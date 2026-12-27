@@ -1,0 +1,24 @@
+---
+// A shield with a check: protection, and the Homepage's hero (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="shield" class={Astro.props.class}>
+	<path
+		class="fill-sky stroke-none"
+		d="M67 24l34 12v28c0 22-16 38-34 46-18-8-34-24-34-46V36z"
+	></path>
+	<path class="fill-surface-base" d="M60 16l34 12v28c0 22-16 38-34 46-18-8-34-24-34-46V28z"></path>
+	<path
+		class="drawing-move origin-center [--drawing-move:drawing-pop]"
+		d="M45 60l11 11 20-23"
+	></path>
+	<path
+		class="drawing-move origin-center stroke-2 [--drawing-move:drawing-twinkle]"
+		d="M104 12v12M98 18h12"
+	></path>
+</Drawing>

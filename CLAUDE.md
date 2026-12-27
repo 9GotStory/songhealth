@@ -107,7 +107,8 @@ For a ticket that changes the public UI. The design contract is `docs/design/DES
 code (ADR 0007): Feature 021's illustration-led direction, page by page, with Feature 008's Bold
 Modern on each page until its ticket; the existing tokens, Mitr for headings and Anuphan for every
 other text, spacing, radii, type and component patterns; Tailwind CSS v4 utilities, plain CSS only where
-`DESIGN.md` §3 lists it; Lucide icons. `CODING_STANDARDS.md` holds the engineering and public-UI
+`DESIGN.md` §3 lists it; Lucide icons, and the drawing components (`DESIGN.md` §5.1), the one place an
+`<svg>` is drawn by hand. `CODING_STANDARDS.md` holds the engineering and public-UI
 rules. Product Owner decisions and the current documents rank above both (Authority).
 
 - **The contract wins.** A skill's suggestion is input, and the build stays inside the existing

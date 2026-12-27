@@ -57,6 +57,7 @@ import {
 	searchPill,
 	searchPillRings,
 	shownAddress,
+	keepsEdge,
 	shownBox,
 	siteIdentityLink,
 	test,
@@ -1222,26 +1223,13 @@ test("under forced colours the search link, the menu's button and its ติด�
 	await page.goto(INNER_PAGE);
 	const { search, menu, panel, card } = shellParts(page);
 	await openMenu(page);
-	const edge = async (part: Locator) =>
-		(await part.count()) === 1
-			? part.evaluate((element) => {
-					const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(element);
-					const ground = getComputedStyle(document.body).backgroundColor;
-					return (
-						Number.parseFloat(borderTopWidth) >= 1 &&
-						borderTopStyle === "solid" &&
-						!/^rgba.*, 0\)$/.test(borderTopColor) &&
-						borderTopColor !== ground
-					);
-				})
-			: "missing";
 	expect(
 		{
-			search: await edge(search),
-			menu: await edge(menu),
-			contact: await edge(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
-			panel: await edge(panel.locator(":scope > div")),
-			footer: await edge(card),
+			search: await keepsEdge(search),
+			menu: await keepsEdge(menu),
+			contact: await keepsEdge(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
+			panel: await keepsEdge(panel.locator(":scope > div")),
+			footer: await keepsEdge(card),
 		},
 		"which parts of the shell keep an edge",
 	).toEqual({ search: true, menu: true, contact: true, panel: true, footer: true });

@@ -13,8 +13,8 @@
 // rest of the row stays readable outside the link's name (WCAG 2.2 SC 2.5.3). A list's row, which
 // may lie over the deep field's lower edge, has a white band on both sides of its focus ring
 // (`focus-ring-banded`; Product Owner, 2026-11-13: #283 comment 6854670042), and a search result's
-// row has the lists' ring (spec #432 "A result's row"); the Homepage's Announcement rows, on their
-// band, have the global ring alone.
+// row has the lists' ring (spec #432 "A result's row"); the Homepage's Announcement rows have the
+// global ring alone.
 //
 // Under the pointer the arrow's circle turns accent-warm with a brand-dark arrow, and the row moves
 // 10 px to the right with the `deep` shadow, the movement and the shadow only under
@@ -41,7 +41,7 @@ const { href, titleId, surfaceTestId, banded = true } = Astro.props;
 <article class="group">
 	<div
 		data-testid={surfaceTestId}
-		class="relative flex items-center gap-3.5 rounded-22 bg-surface-base p-3 shadow-card motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:translate-x-2.5 motion-safe:group-hover:shadow-deep sm:gap-5.5 sm:py-4.5 sm:pr-5.5 sm:pl-4.5"
+		class="relative flex items-center gap-3.5 rounded-22 bg-surface-base p-3 shadow-card motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:translate-x-2.5 motion-safe:group-hover:shadow-deep sm:gap-5.5 sm:py-4.5 sm:pr-5.5 sm:pl-4.5 forced-colors:border"
 	>
 		<slot />
 		<span

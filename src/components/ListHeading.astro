@@ -1,6 +1,6 @@
 ---
 // A list page's heading on the deep field (Feature 009 #281; spec #280 "List heading", "The field
-// under a heading"): the page's breadcrumb in white, the Homepage's section heading block with the
+// under a heading"): the page's breadcrumb in white, the section heading block with the
 // page's H1 (SectionHeading: an accent-warm icon tile, the slashed label and the title in the
 // section title's type), the lead, and, where the page has one, a pill link to a related list.
 // The page passes no `crumbs` to the shell, which then shows no breadcrumb above the page
@@ -14,7 +14,7 @@
 // from `sm`, as a header's field without a card does (CardOverField).
 //
 // The link is a white pill with brand-primary words (DESIGN.md §3.2) and a 16 px arrow-right, the
-// Homepage's arrow for a heading's link (CODING_STANDARDS "Public pages"); an outlined pill's words
+// arrow for a heading's link (CODING_STANDARDS "Public pages"); an outlined pill's words
 // read below 4.5:1 on this field (DESIGN.md §7.8). From `sm` it sits at the
 // heading's right, level with the heading's top, as the prototype the look was picked from has it
 // (Product Owner, 2026-11-13: #281 comment 6846855734); below `sm` it follows the lead.
@@ -37,11 +37,11 @@
 // ends 48 px, 64 px and 80 px under its last part, the links it lays under the search pill in the
 // default slot (FieldLinks).
 //
-// With motion allowed the heading block and then the lead rise in as the page opens, as the
-// hero's text does (`hero-enter`, src/styles/global.css; spec #280 "Motion"). The breadcrumb, the
+// With motion allowed the heading block and then the lead rise in as the page opens
+// (`hero-enter`, src/styles/global.css; spec #280 "Motion"). The breadcrumb, the
 // link and the links under the lead show at once, so the keyboard's first stops are never held
-// back. /search's pill and the 404 page's rise in after the lead, held back for their 0.22 s as the
-// hero's search is (SearchPill.astro; spec #432 "Motion"); the 404 page's links show at once.
+// back. /search's pill and the 404 page's rise in after the lead, held back for 0.22 s
+// (SearchPill.astro; spec #432 "Motion"); the 404 page's links show at once.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 import { breadcrumbTrail, type Crumb, type NavigationSection } from "../lib/navigation";
 import Breadcrumb from "./Breadcrumb.astro";

@@ -79,13 +79,10 @@ export const DIRECTORY_TITLE = "หน่วยบริการสุขภา
 /** The directory's address. */
 const DIRECTORY_PATH = "/health-services";
 
-/**
- * The query parameter of each filter. The Homepage's Health Service Discovery form submits the
- * same parameters to the directory (#64).
- */
+/** The query parameter of each filter. */
 export const FILTER_PARAMS = { area: "area", name: "name" } as const;
 
-/** Each filter's label, and the Area filter's "any" choice, which the Homepage's form shares. */
+/** Each filter's label, and the Area filter's "any" choice. */
 export const FILTER_LABELS = {
 	area: "พื้นที่รับผิดชอบ",
 	anyArea: "ทุกพื้นที่",

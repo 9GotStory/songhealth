@@ -3,24 +3,22 @@
 //
 // Staff curate three native menus, and a citizen opening / sees:
 //
-// - the Featured card in the hero (Feature 008 #241; spec #239 "Hero and Featured"): the first
-//   item of the Featured menu that is published content of a kind that can be Featured, as a card
-//   with its whole picture or the plain visual, "เรื่องเด่น" with the date its list shows it by,
-//   and its title, the whole card a link to it. A closed Announcement is not Featured. With no
-//   such item the hero shows no card, and its headline is larger. The Featured item is not
-//   repeated in Latest News or among the current Announcements. The picture shows whole, a
-//   landscape banner and a portrait One Page alike (Feature 006 #146; spec #144 "Homepage
-//   (`04`)"), and a title that keeps a long word whole stays inside the card. From 640 px the
-//   card sits beside the headline without touching it, and below that under the search (Product
-//   Owner, 2026-11-11: #241 comment 6791096480, item 2);
+// - the Featured card in the hero (Feature 021 #694; spec #692 "The Homepage"): the first item of
+//   the Featured menu that is published content of a kind that can be Featured, as a white card
+//   with "เรื่องเด่น", the date its list shows it by, its title, "อ่านรายละเอียด" and its whole
+//   picture, the whole card a link to it. One without a picture is its words alone, across the
+//   card's whole width (Product Owner, 2026-12-27: #694 comment 8110346911). A closed Announcement
+//   is not Featured. With no such item the hero shows no card. The Featured item is not repeated in
+//   Latest News or among the current Announcements. The picture shows whole, a landscape banner
+//   and a portrait One Page alike (Feature 006 #146; spec #144 "Homepage (`04`)"), and a title
+//   that keeps a long word whole stays inside the card. The hero's layout is in
+//   public-homepage.spec.ts;
 // - the Frequently Used Services (Feature 008 #242; spec #239 "Frequently Used Services"): the
-//   published Services of their menu, in menu order, at most 6, each a white card on the hero's
-//   deep field with its name, summary and its icon, the one staff chose or the standard one
-//   (Feature 008 #248), and ทั้งหมด to /services. They go
+//   published Services of their menu, in menu order, at most 6, each a white card with its name,
+//   summary and its icon, the one staff chose or the standard one (Feature 008 #248), and
+//   บริการทั้งหมด to /services. They go
 //   three to a row from 1,024 px, two from 640 px and one below, where the summary is hidden; four
-//   go two to a row. From 640 px their lower part lies below the field, clear of the next
-//   section's content. A card under the pointer turns brand green. With no Service the field ends
-//   under the hero;
+//   go two to a row. A card under the pointer turns brand green;
 // - Quick Access: up to 4 items of its menu, in menu order, each to a page of the site or a
 //   published entry, each a label and an arrow. Below 640 px, two to a row, the label lies across
 //   the top of its card and the arrow on a row of its own at the lower right, and the card grows
@@ -47,7 +45,6 @@ import {
 	createSyntheticDraft,
 	createSyntheticHealthReport,
 	createSyntheticHealthService,
-	createSyntheticPerson,
 	createSyntheticService,
 	devAdminActor,
 	gradientPng,
@@ -71,7 +68,6 @@ import {
 	HOMEPAGE_HEADLINE,
 	MOBILE_VIEWPORT,
 	PHONE_VIEWPORT,
-	deepField,
 	expect,
 	expectAccessibleAtEachWidth,
 	expectArrowBesideLabel,
@@ -82,7 +78,7 @@ import {
 	boxOf,
 	expectPictureWhole,
 	expectServiceIcon,
-	expectStacked,
+	expectRisesUnderPointer,
 	expectVisibleFocusOnEveryStop,
 	expectVisuallyHidden,
 	homepageSection,
@@ -90,7 +86,7 @@ import {
 	linkFacts,
 	occurrencesOf,
 	pressInside,
-	searchPillRings,
+	searchPill,
 	siteTitleParts,
 	test,
 	thaiDate,
@@ -98,7 +94,7 @@ import {
 	tokenShadow,
 } from "./public.helpers";
 
-/** The Featured card's label, which its date follows (spec #239 "Hero and Featured"). */
+/** The Featured card's label, over its date and its title (spec #692 "The hero (every page)"). */
 const FEATURED_LABEL = "เรื่องเด่น";
 /** A close date long past, on any calendar. */
 const CLOSED_AT = "2026-01-31T10:00:00.000Z";
@@ -130,12 +126,15 @@ function featuredCard(page: Page, fixture: DraftFixture) {
 	return homepageSection(page, fixture.title);
 }
 
-/** The Featured picture in `card`: its image that is no decoration, as the blurred copy is. */
+/** The words that end the Featured card, by which it says where it leads. */
+const FEATURED_GO = "อ่านรายละเอียด";
+
+/** The Featured picture in `card`. */
 function featuredPicture(card: Locator) {
-	return card.locator('img:not([aria-hidden="true"] img)');
+	return card.locator("img");
 }
 
-/** The hero's headline, the office summary sentence. */
+/** The hero's headline. */
 function headline(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADLINE).getByText(HOMEPAGE_HEADLINE, { exact: true });
 }
@@ -186,17 +185,16 @@ test("Featured shows the first menu item that is published content of a Featured
 			const shown = featuredCard(page, featured);
 			await expect(shown.getByRole("heading", { level: 2 })).toHaveText(featured.title);
 			await expectImageLoaded(featuredPicture(shown), "the Featured picture");
-			await expect(shown.getByTestId("featured-visual")).toHaveCount(0);
 			for (const hidden of [draft, trashed, document]) {
 				await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
 			}
 			await expectVisuallyHidden(page.getByRole("heading", { level: 1 }), "the site title");
 			await expect(headline(page)).toBeVisible();
-			await expect(
-				shown.getByText(`${FEATURED_LABEL} · ${thaiDate(publishedAt)}`, { exact: true }),
-			).toBeVisible();
+			await expect(shown.getByText(FEATURED_LABEL, { exact: true })).toBeVisible();
+			await expect(shown.getByText(thaiDate(publishedAt), { exact: true })).toBeVisible();
+			await expect(shown.getByText(FEATURED_GO, { exact: true })).toBeVisible();
 			await expect(shown.getByRole("link")).toHaveAccessibleName(
-				`${FEATURED_LABEL} · ${thaiDate(publishedAt)} ${featured.title}`,
+				`${FEATURED_LABEL} ${thaiDate(publishedAt)} ${featured.title} ${FEATURED_GO}`,
 			);
 			await expect(shown.getByRole("link")).toHaveAttribute("href", `/news/${featured.slug}`);
 			await expect(shown, "the card leaves the summary to the item's page").not.toContainText(
@@ -241,16 +239,16 @@ test("the Featured picture shows whole inside the card, a landscape banner and a
 });
 
 /**
- * Where the card beside the headline is narrowest: from 640 px, where it first sits beside it, and
- * from 1,024 px, where its column narrows again (#241 comment 6791096480, item 2).
+ * Where the card is narrowest: on the smallest phone, from 640 px, where its picture first stands
+ * beside its words, and from 1,024 px, where the card itself first stands beside the headline.
  */
-const NARROW_CARD_WIDTHS = [640, 648, 656, 664, 672, 1024, 1032, 1040, 1048, 1056];
+const NARROW_CARD_WIDTHS = [320, 328, 639, 640, 648, 656, 664, 672, 1024, 1032, 1040, 1048, 1056];
 
-test("where the card is narrowest beside the headline, from 640 and from 1,024 px, a Featured title keeps ความดันโลหิตสูง whole, inside its card", async ({
+test("where the card is narrowest, on the smallest phone and from 640 and 1,024 px, a Featured title keeps ความดันโลหิตสูง whole, inside its card", async ({
 	page,
 }) => {
 	// The longest listed word, which a line keeps whole (src/lib/thai-title.ts), in the card at its
-	// narrowest beside the headline (#146 comment 6625101174).
+	// narrowest (#146 comment 6625101174).
 	const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพเรื่องเด่น`;
 	const featured = await create("news", "ความดันโลหิตสูง", {
 		data: {
@@ -276,7 +274,7 @@ test("where the card is narrowest beside the headline, from 640 and from 1,024 p
 	});
 });
 
-test("an Announcement without a picture is Featured with the plain visual and its announcement date, is not repeated among the current Announcements, and its Thai address opens it", async ({
+test("an Announcement without a picture is Featured as its words alone across the card, with its announcement date, is not repeated among the current Announcements, and its Thai address opens it", async ({
 	page,
 }) => {
 	const ending = "ท้ายรายละเอียด";
@@ -296,8 +294,9 @@ test("an Announcement without a picture is Featured with the plain visual and it
 			await page.goto("/");
 			const shown = featuredCard(page, announcement);
 			await expect(shown.getByRole("heading", { level: 2 })).toHaveText(announcement.title);
+			await expect(shown.getByText(FEATURED_LABEL, { exact: true })).toBeVisible();
+			await expect(shown.getByText(FEATURED_GO, { exact: true })).toBeVisible();
 			await expect(shown.locator("img")).toHaveCount(0);
-			await expect(shown.getByTestId("featured-visual")).toHaveCount(1);
 			// The newest current Announcement, so the Announcements section would lead with it.
 			await expect(
 				homepageSection(page, HOMEPAGE_HEADINGS.announcements).getByRole("link", {
@@ -305,13 +304,19 @@ test("an Announcement without a picture is Featured with the plain visual and it
 				}),
 			).toHaveCount(0);
 			await expect(
-				shown.getByText(`${FEATURED_LABEL} · ${thaiDate(announcedAt)}`, { exact: true }),
+				shown.getByText(thaiDate(announcedAt), { exact: true }),
 				"the date the Announcements list shows it by, not its publication",
 			).toBeVisible();
 			await expect(shown, "the card leaves the details out").not.toContainText(ending);
-			await expectAccessibleAtEachWidth(page, "/ with the Featured visual");
+			// The words take the card's whole width, its padding aside.
+			const wordsShare = await shown.getByRole("heading", { level: 2 }).evaluate((title) => {
+				const words = title.parentElement!.getBoundingClientRect().width;
+				return words / title.closest("a")!.getBoundingClientRect().width;
+			});
+			expect(wordsShare, "the words' share of the card's width").toBeGreaterThan(0.8);
+			await expectAccessibleAtEachWidth(page, "/ with a Featured item without a picture");
 			await page.setViewportSize(MOBILE_VIEWPORT);
-			await expectNoHorizontalScroll(page, "/ with the Featured visual");
+			await expectNoHorizontalScroll(page, "/ with a Featured item without a picture");
 			await page.setViewportSize(DESKTOP_VIEWPORT);
 			const link = shown.getByRole("link", { name: announcement.title });
 			await expect(link).toHaveAttribute(
@@ -336,29 +341,41 @@ test("a Featured Service shows เรื่องเด่น without a date", a
 	});
 });
 
-test("with nothing in the Featured menu to show, the hero shows its headline alone, larger, with no card", async ({
+test("the Featured card rises 4 px under the pointer and while it has focus, and a press on the strip it left opens the item", async ({
+	page,
+}) => {
+	const featured = await create("news", "hover-featured");
+	await publish("news", featured);
+	await withHomepageMenus(admin, { featured: [pickedMenuItem("news", featured)] }, async () => {
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await page.goto("/");
+		const card = featuredCard(page, featured).getByRole("link");
+		const surface = card.getByTestId("featured-surface");
+		// The card comes just after the search in the keyboard's order.
+		await searchPill(page).button.focus();
+		await page.keyboard.press("Tab");
+		await expect(card).toBeFocused();
+		const place = await boxOf(card, "the card's place");
+		await expect
+			.poll(async () => (await boxOf(surface, "the card's surface")).y, {
+				message: "the focused card has risen 4 px",
+			})
+			.toBeCloseTo(place.y - 4, 0);
+		await card.evaluate((link) => (link as HTMLElement).blur());
+		await expect
+			.poll(async () => (await boxOf(surface, "the card's surface")).y)
+			.toBeCloseTo(place.y, 0);
+		await expectRisesUnderPointer(page, card, surface, 4);
+		await expect(page).toHaveURL(`/news/${featured.slug}`);
+	});
+});
+
+test("with nothing in the Featured menu to show, the hero shows its headline alone, with no card", async ({
 	page,
 }) => {
 	const draft = await create("news", "band-draft");
 	const facility = await createSyntheticHealthService(admin, "band-wrong-kind");
 	await publish("health_services", facility);
-	const featured = await create("news", "headline-with-card");
-	await publish("news", featured);
-
-	/** Widths from `sm`, where the headline alone is larger, on both sides of `lg`. */
-	const LARGER_ALONE = [1440, 1024, 1023, 640];
-	/** The headline's font size in px at `width`, as the page is now. */
-	const headlineSize = async (width: number) => {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/");
-		return headline(page).evaluate((element) =>
-			Number.parseFloat(getComputedStyle(element).fontSize),
-		);
-	};
-	const beside: Record<number, number> = {};
-	await withHomepageMenus(admin, { featured: [pickedMenuItem("news", featured)] }, async () => {
-		for (const width of LARGER_ALONE) beside[width] = await headlineSize(width);
-	});
 
 	await withHomepageMenus(
 		admin,
@@ -372,19 +389,12 @@ test("with nothing in the Featured menu to show, the hero shows its headline alo
 		async () => {
 			await page.goto("/");
 			await expect(page.getByRole("heading", { level: 1 })).toHaveText(siteTitle);
-			await expect(page.getByRole("main").getByTestId("featured-visual")).toHaveCount(0);
 			const shown = homepageSection(page, HOMEPAGE_HEADLINE);
 			await expectVisuallyHidden(page.getByRole("heading", { level: 1 }), "the site title");
 			await expect(headline(page)).toBeVisible();
 			await expect(shown.getByText(FEATURED_LABEL)).toHaveCount(0);
 			await expect(shown.getByRole("link")).toHaveCount(0);
 			await expect(shown.getByRole("heading", { level: 2 })).toHaveCount(0);
-			for (const width of LARGER_ALONE) {
-				expect(
-					await headlineSize(width),
-					`the headline alone at ${width} px against ${beside[width]} px beside a card`,
-				).toBeGreaterThan(beside[width]);
-			}
 		},
 	);
 });
@@ -464,140 +474,6 @@ test("the Featured News is not repeated in Latest News, which still shows five: 
 	});
 });
 
-/** The widths on both sides of `lg` and of `sm`, and the two phone widths (#241). */
-const FIT_WIDTHS = [1024, 1023, 640, 639, 375, 320];
-
-test("the headline reads the office summary with ด้านสุขภาพ in accent-warm, on three lines from 1,024 px, clear of the Featured card beside it from 640 px and above the card below 640 px, and the hero fits each width", async ({
-	page,
-}) => {
-	const featured = await create("news", "ความดันโลหิตสูง-beside-headline", {
-		data: {
-			featured_image: {
-				id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพเรื่องเด่น`),
-			},
-		},
-	});
-	await publish("news", featured);
-	/** How many lines the headline takes: its height over its line height. */
-	const lines = () =>
-		headline(page).evaluate((element) =>
-			Math.round(
-				element.getBoundingClientRect().height /
-					Number.parseFloat(getComputedStyle(element).lineHeight),
-			),
-		);
-	await withHomepageMenus(admin, { featured: [pickedMenuItem("news", featured)] }, async () => {
-		await page.goto("/");
-		const card = featuredCard(page, featured);
-		await expect(headline(page)).toBeVisible();
-		// A gradient the browser rejects draws nothing, and the headline is white (#241 retro).
-		await expect(deepField(page), "the deep field is drawn behind the hero's text").not.toHaveCSS(
-			"background-image",
-			"none",
-		);
-		await expect(headline(page).getByText("ด้านสุขภาพ", { exact: true })).toHaveCSS(
-			"color",
-			await tokenColor(page, "accent-warm"),
-		);
-		for (const width of [1440, 1024]) {
-			await page.setViewportSize({ width, height: 900 });
-			expect(await lines(), `the headline's lines at ${width} px`).toBe(3);
-		}
-		for (const width of [1440, 1024, 1023, 640]) {
-			await page.setViewportSize({ width, height: 900 });
-			const text = await boxOf(headline(page), `the headline at ${width} px`);
-			expect(
-				await headline(page).evaluate((element) => element.scrollWidth - element.clientWidth),
-				`no line of the headline runs past its column at ${width} px`,
-			).toBeLessThanOrEqual(0);
-			const beside = await boxOf(card, `the Featured card at ${width} px`);
-			expect(
-				text.x + text.width,
-				`the headline ends before the Featured card at ${width} px`,
-			).toBeLessThanOrEqual(beside.x);
-		}
-		await page.setViewportSize({ width: 639, height: 900 });
-		await expectStacked("at 639 px", [
-			["the headline", headline(page)],
-			["the search", page.getByRole("main").getByRole("search")],
-			["the Featured card", card],
-		]);
-		for (const width of FIT_WIDTHS) {
-			await page.setViewportSize({ width, height: 900 });
-			await expectNoHorizontalScroll(page, `/ with a Featured card at ${width} px`);
-			for (const [name, part] of [
-				["the headline", headline(page)],
-				["the search", page.getByRole("main").getByRole("search")],
-				["the Featured card", card.getByRole("link")],
-			] as const) {
-				const box = await boxOf(part, `${name} at ${width} px`);
-				expect(box.x, `${name} starts inside the window at ${width} px`).toBeGreaterThanOrEqual(0);
-				expect(
-					box.x + box.width,
-					`${name} ends inside the window at ${width} px`,
-				).toBeLessThanOrEqual(width);
-			}
-		}
-	});
-	await withHomepageMenus(admin, { featured: [] }, async () => {
-		await page.goto("/");
-		for (const width of FIT_WIDTHS) {
-			await page.setViewportSize({ width, height: 900 });
-			await expectNoHorizontalScroll(page, `/ with nothing Featured at ${width} px`);
-		}
-		await page.setViewportSize({ width: 1024, height: 900 });
-		expect(await lines(), "the headline's lines alone at 1024 px").toBe(3);
-	});
-});
-
-test("the skip link shows over the hero's deep field when it takes focus", async ({ page }) => {
-	await page.goto("/");
-	await page.keyboard.press("Tab");
-	const skipLink = page.getByRole("link", { name: "ข้ามไปยังเนื้อหาหลัก" });
-	await expect(skipLink).toBeFocused();
-	await expect(skipLink).toBeInViewport();
-	const shown = await boxOf(skipLink, "the skip link");
-	const field = await boxOf(homepageSection(page, HOMEPAGE_HEADLINE), "the hero");
-	expect(shown.y, "the skip link lies on the hero's field").toBeGreaterThanOrEqual(field.y);
-	expect(shown.y + shown.height, "the skip link ends inside the hero").toBeLessThanOrEqual(
-		field.y + field.height,
-	);
-	await expect(skipLink).toHaveCSS("background-color", await tokenColor(page, "accent-warm"));
-});
-
-test("the hero's search has an accessible name and a 44 px submit button at each width, submits its query to the site search, and under focus shows the whole pill's accent-warm ring for its field and the button's own ring for the button", async ({
-	page,
-}) => {
-	await page.goto("/");
-	const search = homepageSection(page, HOMEPAGE_HEADLINE).getByRole("search");
-	const field = search.getByRole("searchbox", { name: "ค้นหาในเว็บไซต์" });
-	const submit = search.getByRole("button", { name: "ค้นหา" });
-	for (const width of [1440, 640, 639, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		const box = await boxOf(submit, `the submit button at ${width} px`);
-		expect(
-			Math.min(box.width, box.height),
-			`the submit button's smaller side at ${width} px`,
-		).toBeGreaterThanOrEqual(44);
-	}
-	await field.fill("วัคซีน");
-	await submit.click();
-	await expect(page).toHaveURL(`/search?q=${encodeURIComponent("วัคซีน")}`);
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("ค้นหาข้อมูล");
-
-	// With focus on the field, the whole pill takes the accent-warm ring and the field none; the
-	// button keeps its own brand-primary ring (Product Owner, 2026-11-24: #436 comment 7135305142).
-	await page.goto("/");
-	const [warm, brand] = await Promise.all([
-		tokenColor(page, "accent-warm"),
-		tokenColor(page, "brand-primary"),
-	]);
-	expect(await searchPillRings(page), "the hero's pill under focus").toEqual({
-		field: { field: "none", pill: { colour: warm, width: "3px", offset: "2px" } },
-		button: { button: { colour: brand, width: "3px", offset: "2px" }, pill: "none" },
-	});
-});
-
 test("the hero shows no telephone number and no hours, with or without a Featured card", async ({
 	page,
 }) => {
@@ -616,48 +492,6 @@ test("the hero shows no telephone number and no hours, with or without a Feature
 				await expect(shown).not.toContainText(telephone);
 				await expect(shown).not.toContainText(hours);
 			});
-		}
-	});
-});
-
-test("a section heading's link reads ทั้งหมด, is named with its section and opens the section's list, and below 640 px is a round arrow button with the same name", async ({
-	page,
-}) => {
-	const service = await createSyntheticService(admin, "heading-link");
-	const health = await create("health_content", "heading-link");
-	await publish("services", service);
-	await publish("health_content", health);
-	const lists = [
-		[HOMEPAGE_HEADINGS.services, "/services"],
-		[HOMEPAGE_HEADINGS.health, "/health/content"],
-	] as const;
-	await withHomepageMenus(admin, { services: [pickedMenuItem("services", service)] }, async () => {
-		await page.goto("/");
-		for (const [heading, href] of lists) {
-			const section = homepageSection(page, heading);
-			const link = section.getByRole("link", { name: `ดู${heading}ทั้งหมด`, exact: true });
-			await expect(section.getByRole("heading", { level: 2 })).toHaveText(heading);
-			await page.setViewportSize({ width: 640, height: 900 });
-			await expect(link).toHaveAttribute("href", href);
-			await expect(link.getByText("ทั้งหมด", { exact: true })).toBeVisible();
-			const pill = await boxOf(link, `the ${heading} link at 640 px`);
-			expect(pill.width, `the ${heading} link shows its text at 640 px`).toBeGreaterThan(
-				pill.height,
-			);
-			await page.setViewportSize({ width: 639, height: 900 });
-			await expect(link, `the ${heading} link at 639 px`).toHaveAccessibleName(
-				`ดู${heading}ทั้งหมด`,
-			);
-			const round = await boxOf(link, `the ${heading} link at 639 px`);
-			expect(round.width, `the ${heading} link is as wide as it is high at 639 px`).toBeCloseTo(
-				round.height,
-				0,
-			);
-			expect(round.width, `the ${heading} link's target at 639 px`).toBeGreaterThanOrEqual(44);
-			await expect(
-				link.getByText("ทั้งหมด", { exact: true }),
-				`the ${heading} link's text at 639 px`,
-			).toBeHidden();
 		}
 	});
 });
@@ -722,7 +556,7 @@ test("the Frequently Used Services are the menu's published Services, in menu or
 				frequent.getByRole("article").filter({ hasText: first.title }).getByText(summary),
 			).toBeVisible();
 			await expect(
-				frequent.getByRole("link", { name: `ดู${HOMEPAGE_HEADINGS.services}ทั้งหมด` }),
+				frequent.getByRole("link", { name: "บริการทั้งหมด", exact: true }),
 			).toHaveAttribute("href", "/services");
 			for (const hidden of [seventh, draft, trashed, news]) {
 				await expect(frequent, hidden.title).not.toContainText(hidden.title);
@@ -780,17 +614,6 @@ test("the Frequently Used Services go three to a row from 1,024 px, two from 640
 					frequent.getByText(summary).first(),
 					`a Service's summary at ${width} px`,
 				).toBeVisible();
-				// The last row straddles the field's lower edge, with one row as with two.
-				const field = await boxOf(deepField(page), `the deep field at ${width} px`);
-				const last = await boxOf(cards.last(), `the last of ${count} Services at ${width} px`);
-				expect(
-					last.y,
-					`the last row of ${count} Services starts on the field at ${width} px`,
-				).toBeLessThan(field.y + field.height);
-				expect(
-					last.y + last.height,
-					`the last row of ${count} Services ends below the field at ${width} px`,
-				).toBeGreaterThan(field.y + field.height);
 			}
 			for (const width of [639, 320]) {
 				await page.setViewportSize({ width, height: 900 });
@@ -804,94 +627,6 @@ test("the Frequently Used Services go three to a row from 1,024 px, two from 640
 			}
 		});
 	}
-});
-
-test("from 640 px the Services' lower part lies below the deep field and clear of the next section's content, below 640 px they end inside the field, and with no Service the field ends under the hero", async ({
-	page,
-}) => {
-	const services: DraftFixture[] = [];
-	for (let index = 1; index <= 6; index++) {
-		services.push(await createSyntheticService(admin, `overlap-${index}`));
-	}
-	await publish("services", ...services);
-	// A published Leadership, so the Leadership strip follows the Services whatever the runtime
-	// holds (Feature 008 #243).
-	await publish(
-		"personnel",
-		await createSyntheticPerson(admin, "ถัดจากบริการ", { leadership_order: 1 }),
-	);
-	const frequent = homepageSection(page, HOMEPAGE_HEADINGS.services);
-	const cards = frequent.getByRole("article");
-	const nextSection = homepageSection(page, HOMEPAGE_HEADINGS.leadership);
-	const nextHeading = nextSection.getByRole("heading", { level: 2 });
-	/**
-	 * Where the field ends, where the next section starts, and where that section's heading starts,
-	 * at `width`.
-	 */
-	const edges = async (width: number) => {
-		await page.setViewportSize({ width, height: 900 });
-		const field = await boxOf(deepField(page), `the deep field at ${width} px`);
-		const section = await boxOf(nextSection, `the next section at ${width} px`);
-		const next = await boxOf(nextHeading, `the next section's heading at ${width} px`);
-		return { fieldEnd: field.y + field.height, sectionStart: section.y, nextStart: next.y };
-	};
-	await withHomepageMenus(
-		admin,
-		{ services: services.map((service) => pickedMenuItem("services", service)) },
-		async () => {
-			await page.goto("/");
-			await expect(cards).toHaveCount(6);
-			for (const width of [1440, 1024, 640]) {
-				const { fieldEnd, sectionStart, nextStart } = await edges(width);
-				const first = await boxOf(cards.first(), `the first Service at ${width} px`);
-				const last = await boxOf(cards.last(), `the last Service at ${width} px`);
-				expect(first.y, `the Services start on the field at ${width} px`).toBeLessThan(fieldEnd);
-				// These Services have no summary, so their cards are as short as a card gets.
-				expect(last.y, `the last row starts on the field at ${width} px`).toBeLessThan(fieldEnd);
-				expect(
-					last.y + last.height,
-					`the Services end below the field at ${width} px`,
-				).toBeGreaterThan(fieldEnd);
-				expect(
-					nextStart,
-					`the next section's heading starts below the Services at ${width} px`,
-				).toBeGreaterThanOrEqual(last.y + last.height);
-				expect(
-					sectionStart,
-					`the next section starts where the Services end at ${width} px`,
-				).toBeGreaterThanOrEqual(last.y + last.height - 0.5);
-			}
-			for (const width of [639, 320]) {
-				const { fieldEnd, sectionStart } = await edges(width);
-				const last = await boxOf(cards.last(), `the last Service at ${width} px`);
-				expect(
-					last.y + last.height,
-					`the Services end inside the field at ${width} px`,
-				).toBeLessThanOrEqual(fieldEnd);
-				expect(
-					sectionStart,
-					`the next section starts where the field ends at ${width} px`,
-				).toBeCloseTo(fieldEnd, 0);
-			}
-		},
-	);
-	await withHomepageMenus(admin, { services: [] }, async () => {
-		await page.goto("/");
-		await expect(frequent).toHaveCount(0);
-		for (const width of [1440, 640, 639]) {
-			const { fieldEnd, sectionStart } = await edges(width);
-			const hero = await boxOf(homepageSection(page, HOMEPAGE_HEADLINE), `the hero at ${width} px`);
-			expect(fieldEnd, `the field ends under the hero at ${width} px`).toBeCloseTo(
-				hero.y + hero.height,
-				0,
-			);
-			// No room is left under the field for Services that do not show.
-			expect(
-				sectionStart,
-				`the next section starts where the field ends at ${width} px`,
-			).toBeCloseTo(fieldEnd, 0);
-		}
-	});
 });
 
 test("a Frequently Used Service shows the icon staff chose, or the standard icon without a choice, and its name still names the card", async ({
@@ -933,9 +668,7 @@ test("on hover a Service card turns brand green with white text, and its icon ti
 		await expect(card.getByRole("heading", { level: 3 })).toHaveText(service.title);
 		await expect(surface, "the card at rest").toHaveCSS("background-color", white);
 		// The heading's link comes just before the card in the keyboard's order.
-		await page
-			.getByRole("link", { name: `ดู${HOMEPAGE_HEADINGS.services}ทั้งหมด`, exact: true })
-			.focus();
+		await page.getByRole("link", { name: "บริการทั้งหมด", exact: true }).focus();
 		await page.keyboard.press("Tab");
 		await expect(link).toBeFocused();
 		await expect(link, "the focus ring at rest").toHaveCSS("outline-color", green);

@@ -1,0 +1,21 @@
+---
+// The wave the hero band ends in (HeroBand.astro; Feature 021 #694, spec #692 "The hero (every
+// page)"): three waves one over another in the colour of the section under the band, the last one
+// whole, so the section seems to rise into the band. The caller gives that colour as the wave's
+// text colour. It stretches to its box, whatever the window's width.
+interface Props {
+	class?: string;
+}
+---
+
+<svg
+	data-testid="hero-wave"
+	aria-hidden="true"
+	viewBox="0 0 1440 140"
+	preserveAspectRatio="none"
+	class:list={["pointer-events-none fill-current", Astro.props.class]}
+>
+	<path class="opacity-32" d="M0 60c180-50 360 40 600 10s420-70 840-10v80H0z"></path>
+	<path class="opacity-58" d="M0 86c240-40 420 30 720 6s480-40 720 4v44H0z"></path>
+	<path d="M0 112c300-30 540 24 840 4s420-20 600 0v24H0z"></path>
+</svg>

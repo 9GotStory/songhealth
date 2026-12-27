@@ -104,20 +104,6 @@ export async function listHealthServices(
 	};
 }
 
-/** What the Homepage's Health Service Discovery band needs from the directory (#64, #246). */
-export interface DirectoryOverview {
-	/** How many Health Services are published; the Homepage leaves the band out until one is. */
-	count: number;
-	/** The Area terms the published Health Services use, which the directory's filter offers. */
-	areas: DirectoryTerm[];
-}
-
-/** How many Health Services the directory lists, and the Areas its filter offers. */
-export async function directoryOverview(): Promise<DirectoryOverview> {
-	const entries = await publishedHealthServices();
-	return { count: entries.length, areas: areasInUse(entries) };
-}
-
 /**
  * The published Health Services with these database ids, by name. A Service page reads the Health
  * Services that offer it through this, because EmDash loads reference targets without their

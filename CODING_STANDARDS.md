@@ -70,7 +70,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - Status is stated in text; colour supports it.
 - Icons are Lucide's (Product Owner, 2026-10-31: #51 comments 6536026977, 6536052180). An onward
   link on this site ends in `chevron-right` and a link that leaves it in `arrow-up-right`; on the
-  Homepage a round button, a section heading's link and a card take `arrow-right` (Product Owner,
+  Homepage a section heading's link and a card take `arrow-right` (Product Owner,
   2026-11-11: #241 comment 6791096480), and so does the link of a list's heading on the deep field
   (spec #280 "List heading"). An icon
   is decorative: Lucide hides it from assistive technology, and the text names the link or button
@@ -81,7 +81,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   beside a card's "อ่านต่อ" and 24 px on a Quick Access card, and the contact card's details open
   with 20 px icons and its telephone number with a 24 px one, as `docs/design/DESIGN.md` §5
   lists. Its colour is a token, through `currentColor`.
-  `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>`, and
+  `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>` but
+  the drawing components' in `src/components/drawings/` (`docs/design/DESIGN.md` §5.1; spec #692
+  "Illustrations"; #694), and
   each icon from its own module, sized 16, 20 or 24 px, with `shrink-0`, and every icon inside a
   `<button>` at 20 px (#515 retro). A spec or ticket that names an icon size from a prototype is
   read against these roles before the build, and a size that departs from them is a pending
@@ -135,10 +137,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - A part whose ring a larger piece draws around it gives up its own ring only where that ring is
   drawn: the search pill takes its field's ring through `:has()`, so the field's reset is
   `supports-[selector(:has(a))]:focus-visible:outline-none`, and a browser without `:has()` keeps
-  the field's own ring (`src/components/SearchPill.astro`; Product Owner, 2026-11-24: #436 comment 7135305142;
+  the field's own ring (`src/components/SearchPill.astro`, `HeroSearch.astro`; Product Owner, 2026-11-24: #436 comment 7135305142;
   #436's frontend gate found the reset applied everywhere).
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
-  the Homepage's and the one under a list's heading, `/search`'s and the 404 page's among them,
+  the one under a list's heading, `/search`'s and the 404 page's among them,
   or a Post page's, an Announcement's, a
   Document's, a Health Report's, a Service's, a Health Service's or a MOIT's header (spec #280
   "The field under a heading"; spec #311 "An Announcement's page and a Document's page: the
@@ -157,7 +159,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what
   works without it, the first two inline. The Homepage's is its submit state, which a form does not
-  need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.9): the same search pill on
+  need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.1): the search pill on
   `/search` and the 404 page has no submit state, and those pages no script (spec #432 "The search
   pill"). The Feedback page's is the copy button, on its sent state alone, shown only where the
   browser has the Clipboard API; without it the Reference number stays selectable text, and the
@@ -169,8 +171,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - A list or detail page reuses the shared pieces in `src/components/` and follows the shape of
   `src/pages/news/`. That shape covers reads through EmDash's query functions, `?page=` and GET
   filters, `Astro.rewrite("/404")` for anything not visible, and the SiteLayout head props. A
-  piece that two pages need moves into `src/components/` or `src/lib/`, as the search pill the
-  Homepage, `/search` and the 404 page share (`SearchPill`; spec #432 "Scope of the change"). So
+  piece that two pages need moves into `src/components/` or `src/lib/`, as the search pill
+  `/search` and the 404 page share (`SearchPill`; spec #432 "Scope of the change"). So
   does a page's title
   that another page shows as a crumb or link: one constant in its section's module, as
   `HEALTH_CONTENT_TITLE` is.

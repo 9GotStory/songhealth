@@ -37,6 +37,7 @@ describe("headings on public pages", () => {
 		for (const file of [
 			"components/ContentCard.astro",
 			"components/SectionHeading.astro",
+			"components/SectionTitle.astro",
 			"components/HomeActivityTile.astro",
 			// A Basic Page's and a MOIT's H1 and a Basic Page's related Documents' H3s (Feature 012
 			// #368; Feature 013 #395), and a MOIT's Requirements' H2s and H3s (#396).
