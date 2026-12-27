@@ -1,9 +1,9 @@
-// Screenshot content for the Homepage's five Activities (Feature 008 #247; spec #239
-// "Activities"): the demo dataset's Homepage with five Activities held in 2035, so they lead the
-// section. The large tile and the first small one have a picture that is white all over and a
-// title that takes both lines, the least the gradient can have behind a title, which
-// scripts/measure-text-contrast.ts reads with --fixtures; the second small tile has no picture and
-// shows the visual. Captures / at the five widths the feature's tickets name.
+// Screenshot content for the words on the Homepage's large Activity tile (Feature 021 #696; spec
+// #692 "The Homepage"): the demo dataset's Homepage with five Activities held in 2035, so they lead
+// the section. The large tile and the first small card have a picture that is white all over, the
+// lightest the tile's gradient can lie on, which scripts/measure-text-contrast.ts reads with
+// --fixtures; the other cards have no picture. Captures / at the five widths the feature's tickets
+// name.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 import { HOMEPAGE_WIDTHS } from "./homepage-widths.ts";

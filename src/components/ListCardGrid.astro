@@ -1,8 +1,8 @@
 ---
 // A page of a list as a grid of list cards (Feature 009 #283, #284; spec #280 "The cards"): the
 // News, Health News and Health Content lists' (ContentCardGrid) and, since Feature 010 #313, the
-// Activities list's (ActivityCardGrid; spec #311 "The Activities list"). Each card is ContentCard
-// with `kind="list"`, shows `icon` in place of a missing picture and, with `clampLabel`, holds its
+// Activities list's (ActivityCardGrid; spec #311 "The Activities list"). Each card is ContentCard,
+// shows `icon` in place of a missing picture and, with `clampLabel`, holds its
 // label to its lines, as an Activity's place. The cards go three to a row from `lg`, two from `sm`
 // and in rows below, 24 px apart from `sm` and 14 px below; a last row may hold fewer, and no cell
 // is filled. A first page that no Health Topic narrows leads with its newest item as the large
@@ -63,7 +63,6 @@ const largeCell = large && {
 			<li class:list={["scroll-reveal min-w-0", cell?.cell]}>
 				<ContentCard
 					{...card}
-					kind="list"
 					large={cell !== undefined}
 					icon={icon}
 					clampLabel={clampLabel}

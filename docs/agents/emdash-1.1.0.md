@@ -309,7 +309,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   of the placeholder's `background` followed by `object-position: 25% 75%;` and computed
   `object-position: 50% 50%` (#284 comment 6870867641). So every `Image` a public page crops with
   `object-cover` takes `placeholder={false}` and crops around a focal point:
-  `./src/components/ContentCard.astro`, `./src/components/ActivityPhotos.astro`, `./src/components/HomeActivityTile.astro`,
+  `./src/components/ContentCard.astro`, `./src/components/ActivityPhotos.astro`, `./src/components/CardPicture.astro`,
   `./src/components/HomeHealthCard.astro`, `./src/components/PersonPicture.astro` (a person's
   picture in its ring, which the Homepage's Leadership strip, the Leadership page's cards and the
   Personnel page's rows share; Feature 012 #367, #370; #298 comment 6892189972, decision 1), as

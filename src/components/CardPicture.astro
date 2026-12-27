@@ -1,0 +1,88 @@
+---
+// The picture of a News or an Activity in its frame (Feature 021 #696; spec #692 "Shared pieces"),
+// for the Homepage's lead News, the small cards and the large Activity tile. A landscape and a
+// square picture fill the frame, from their middle or around the focal point staff set; a portrait
+// one, which is often a poster with words to read, shows whole in the frame's middle on
+// surface-soft (src/lib/picture-shape.ts). With `framed`, the lead's, a picture of every shape
+// shows whole, 14 px inside the frame. A focal point moves a crop alone: EmDash writes it as an
+// inline `object-position`, which a whole picture overrides.
+//
+// Without a picture, or when its media item was deleted in Admin (src/lib/media.ts), the frame
+// stays, with the 24 px icon of what it is about on a white tile, so rows and cards keep their
+// lines (Product Owner, 2026-12-27: #696 comment 8120680399, item 2). With `dark`, the large
+// tile's, that ground is brand-dark, since white words lie over it.
+//
+// The picture is decorative, because the title names the item's link. Its `sizes` match its box,
+// and it takes no placeholder, so its crop follows the focal point and nothing is painted beside a
+// whole one (src/components/ContentCard.astro says why). Under the pointer on the item, a `group`,
+// it grows by 4 % inside the frame, where motion is allowed. A frame its picture will fill shimmers
+// as the page opens (`picture-shimmer`, src/styles/global.css); one with a whole picture does not,
+// since the shimmer would show beside it.
+import Camera from "@lucide/astro/icons/camera";
+import Newspaper from "@lucide/astro/icons/newspaper";
+import { Image } from "emdash/ui";
+import { availableMedia } from "../lib/media";
+import type { ImageFieldValue } from "../lib/news";
+import { isPortrait } from "../lib/picture-shape";
+
+const ICONS = { newspaper: Newspaper, camera: Camera };
+
+interface Props {
+	image?: ImageFieldValue | null;
+	/** The picture's `sizes`, for the frame's width. */
+	sizes: string;
+	/** The icon that stands in for a missing picture. */
+	icon: keyof typeof ICONS;
+	/** Show a picture of every shape whole, 14 px inside the frame. */
+	framed?: boolean;
+	/** Without a picture, a brand-dark ground, for white words over it. */
+	dark?: boolean;
+	/** The frame's place, size and corners. */
+	class: string;
+}
+
+const { sizes, framed = false, dark = false, class: className } = Astro.props;
+const image = await availableMedia(Astro.props.image, Astro.locals.emdash);
+const whole = framed || (image !== undefined && isPortrait(image));
+const Icon = ICONS[Astro.props.icon];
+---
+
+<div
+	data-testid="card-picture"
+	class:list={[
+		"overflow-hidden",
+		image && !whole && "picture-shimmer",
+		(!image || whole) && (dark && !image ? "bg-brand-dark" : "bg-surface-soft"),
+		className,
+	]}
+>
+	{image ? (
+		<Image
+			image={image}
+			alt=""
+			sizes={sizes}
+			placeholder={false}
+			class:list={[
+				"absolute motion-safe:transition-transform motion-safe:duration-400 motion-safe:group-hover:scale-104",
+				framed ? "inset-[14px] size-[calc(100%-28px)]" : "inset-0 size-full",
+				whole ? "object-contain object-center!" : "object-cover",
+			]}
+		/>
+	) : (
+		<div
+			class:list={[
+				"flex size-full justify-center",
+				dark ? "items-start pt-[16px] sm:pt-[48px]" : "items-center",
+			]}
+		>
+			<span
+				class:list={[
+					"flex size-[48px] items-center justify-center rounded-14",
+					dark ? "bg-accent-warm text-brand-dark" : "bg-surface-base text-brand-primary",
+				]}
+			>
+				<Icon class="shrink-0" size={24} />
+			</span>
+		</div>
+	)}
+</div>

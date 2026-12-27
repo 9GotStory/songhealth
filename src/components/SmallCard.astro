@@ -1,0 +1,64 @@
+---
+// The small card of a News or an Activity (Feature 021 #696; spec #692 "Shared pieces"): a picture,
+// a date and the whole title. As a card its words stand under a 4:3 picture, and below `sm` it is a
+// row, the words beside a 96 px picture; the Homepage's Activities take it, and the News and
+// Activity pages' foot sections with their own tickets. With `row`, the Homepage's News under the
+// lead, it is that row at every width, its title a size larger. It has no surface of its own, so it
+// stands on white and on the page's colour alike.
+//
+// A native link named by the title, an H3 under the section's H2, covers the whole card; the date
+// stays readable outside the link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). Under
+// the pointer the picture grows a little (CardPicture) and the title is underlined. Under forced
+// colours the card keeps an outline.
+//
+// The title is never cut to a number of lines. The picture's side and the space beside it are in
+// px, so a visitor's larger text size takes no room from the words, and a word the title keeps
+// whole (ThaiTitle) may break where the words' column is under 8 rem, which only that size makes
+// it.
+import type { ComponentProps } from "astro/types";
+import CardPicture from "./CardPicture.astro";
+import DateText from "./DateText.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props extends Pick<ComponentProps<typeof CardPicture>, "image" | "icon"> {
+	href: string;
+	title: string;
+	date?: Date | string | null;
+	/** A row at every width, not only below `sm`. */
+	row?: boolean;
+}
+
+const { href, title, date, image, icon, row = false } = Astro.props;
+const titleId = `small-card-${crypto.randomUUID()}`;
+---
+
+<article
+	class:list={[
+		"group relative grid grid-cols-[96px_minmax(0,1fr)] items-center gap-[16px] forced-colors:border forced-colors:p-2",
+		!row && "sm:grid-cols-1 sm:gap-2.5",
+	]}
+>
+	<CardPicture
+		image={image}
+		icon={icon}
+		sizes={row ? "96px" : "(min-width: 64rem) 18rem, (min-width: 40rem) 50vw, 96px"}
+		class={`relative aspect-square rounded-14 ${row ? "" : "sm:aspect-4/3 sm:rounded-18"}`}
+	/>
+	<div class="@container min-w-0">
+		{date && (
+			<p class="text-14 text-text-secondary">
+				<DateText value={date} />
+			</p>
+		)}
+		<h3
+			id={titleId}
+			class:list={[
+				"mt-0.5 wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline @max-[8rem]:[&_span]:whitespace-normal",
+				row ? "text-row-title" : "text-small-card-title",
+			]}
+		>
+			<ThaiTitle text={title} />
+		</h3>
+	</div>
+	<a href={href} aria-labelledby={titleId} class="absolute inset-0 rounded-14"></a>
+</article>

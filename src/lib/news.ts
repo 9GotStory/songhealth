@@ -15,7 +15,7 @@ import { TOPIC_PARAM } from "./terms";
 
 /**
  * How the News list is headed on /news: the label above the heading, as the menu names the section,
- * and the heading (spec #280 "Decisions", 3), which heads the Homepage's Latest News too. Health
+ * and the heading (spec #280 "Decisions", 3), which heads the Homepage's News too. Health
  * News takes the same label over its own title.
  */
 export const NEWS_HEADING = { label: "ข่าวสาร", title: "ข่าวประชาสัมพันธ์" };
@@ -83,8 +83,8 @@ export async function listNews(page: number, topics?: string[]): Promise<NewsPag
 }
 
 /**
- * The newest `count` published News, newest first. The Homepage's Latest News shows the first five
- * that are not the Featured item (#64, #65; Feature 008 #244).
+ * The newest `count` published News, newest first. The Homepage's News shows the first five
+ * that are not the Featured item (#64, #65; Feature 021 #696).
  */
 export async function latestNews(count: number): Promise<NewsEntry[]> {
 	const { entries, error } = await getEmDashCollection<"news", NewsData>("news", {

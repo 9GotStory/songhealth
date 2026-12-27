@@ -12,11 +12,9 @@
 //   in menu order, as cards in six tints in turn, each with the drawing of the icon name staff
 //   chose (src/lib/drawing-choice.ts), three to a row from `lg`, two from `sm` and one below. Four
 //   Services go two to a row, so no cell is empty;
-// - Latest News (Feature 008 #244; spec #239 "Latest News"; ContentCard): the five newest
-//   published News, the Featured one left out (`04` §7), the newest as a large card. With five,
-//   the large card stands beside the other four two by two from `lg` and spans the row above them
-//   from `sm`; below `sm` three compact rows follow it. With fewer, the grid has two columns from
-//   `sm` and the large card spans the row when the others are an even number, so no cell is empty;
+// - News (Feature 021 #696; HomeNewsLead, SmallCard): the five newest published News, the
+//   Featured one left out (`04` §7): the newest as the lead, then the others as rows, beside it
+//   from `lg` and under it below. With fewer, the lead has as many rows as there are;
 // - the Current Announcements (Feature 008 #245; spec #239 "Current Announcements";
 //   AnnouncementRow): the four newest current Announcements by announcement date, the Featured
 //   one left out (`04` §7), three below `sm`, as rows with a date tile, the category, the title and
@@ -26,12 +24,11 @@
 //   (src/lib/terms.ts offeredTerms), each a link to that list narrowed to the topic; then the
 //   latest 4 Health Content items, each with its first Health Topic, the `topic` term EmDash
 //   hydrates first, as a badge, four to a row from `lg`, two from `sm` and compact rows below;
-// - the Activities (Feature 008 #247; spec #239 "Activities"; HomeActivityTile): the latest five
-//   by when they were held (ADR 0004), at every width, each its picture with the date and the
-//   title over a gradient. Five are one large tile, two rows high, beside the other four two by
-//   two: at the right from `lg`, across the row above them below. Fewer are equal tiles in one
-//   row from `lg`; below `lg` they go two to a row, the first across the row when the others are
-//   an even number, so no cell is empty (src/lib/homepage-activities.ts);
+// - the Activities (Feature 021 #696; HomeActivityTile, SmallCard): the latest five by when they
+//   were held (ADR 0004): the newest as one large tile, at the right of the other four from `lg`
+//   and across the row above them below, and those as small cards, two by two and in rows below
+//   `sm`. With fewer than five all are small cards, four places to a row from `lg` and two from
+//   `sm`, the free places empty (Product Owner, 2026-12-27: #696 comment 8120680399, item 3);
 // - Quick Access (Feature 021 #695; HomeQuickLink): up to 4 shortcuts from their menu, in menu
 //   order, each a tile with the drawing of where it leads and its label, one to a row below `sm`
 //   and three from it. Two go two to a row, and four two to a row from `sm` and four from `lg`;
@@ -41,7 +38,7 @@
 //   for.
 //
 // What a section shows under its heading keeps Feature 008's cards until its own ticket of Feature
-// 021: News and Activities #696, Health Content and Contact #697, the Announcements #703.
+// 021: Health Content and Contact #697, the Announcements #703.
 //
 // Each section after the hero, the Leadership strip aside, opens with the section heading
 // (SectionTitle), whose link goes to the section's list; Quick Access and Contact have no list. The
@@ -77,18 +74,25 @@
 // script and container health check, and the T016/T022 production verification all read it from
 // the server-rendered HTML of `/`. Keep it exactly as written.
 import AnnouncementRow from "../components/AnnouncementRow.astro";
-import ContentCard from "../components/ContentCard.astro";
 import HomeActivityTile from "../components/HomeActivityTile.astro";
 import HomeContactCard from "../components/HomeContactCard.astro";
 import HomeHealthCard from "../components/HomeHealthCard.astro";
 import HomeHero from "../components/HomeHero.astro";
 import HomeLeadershipStrip from "../components/HomeLeadershipStrip.astro";
+import HomeNewsLead from "../components/HomeNewsLead.astro";
 import HomeQuickLink from "../components/HomeQuickLink.astro";
 import SectionTitle from "../components/SectionTitle.astro";
 import ServiceCard from "../components/ServiceCard.astro";
+import SmallCard from "../components/SmallCard.astro";
 import TopicChip from "../components/TopicChip.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
-import { ACTIVITIES_PATH, latestActivities } from "../lib/activities";
+import {
+	ACTIVITIES_PATH,
+	activityDate,
+	activityPath,
+	latestActivities,
+	type ActivityEntry,
+} from "../lib/activities";
 import {
 	ANNOUNCEMENTS_PATH,
 	ANNOUNCEMENTS_TITLE,
@@ -97,7 +101,6 @@ import {
 import { HEALTH_CONTENT_PATH, HEALTH_CONTENT_TITLE } from "../lib/health";
 import { healthContentListPath, latestHealthContent } from "../lib/health-content";
 import { drawingForIcon } from "../lib/drawing-choice";
-import { activitiesLayout, activityPictureSizes } from "../lib/homepage-activities";
 import { readHomepageCuration } from "../lib/homepage-curation";
 import { NEWS_HEADING, latestNews, newsPath } from "../lib/news";
 import { readOfficeContact } from "../lib/office-contact";
@@ -137,28 +140,15 @@ const notFeatured =
 	(collection: string) =>
 	({ data }: { data: { id: string } }) =>
 		!(featured?.collection === collection && featured.id === data.id);
-/** The Latest News: the five newest News that are not Featured. */
+/** The five newest News that are not Featured: the lead and its rows. */
 const news = newestNews.filter(notFeatured("news")).slice(0, 5);
+const [leadNews, ...newsRows] = news;
 /** The Current Announcements: the four newest current ones that are not Featured. */
 const announcements = newestAnnouncements.filter(notFeatured("announcements")).slice(0, 4);
-/**
- * Whether the large News card spans the row from `sm`: when the small cards are an even number, so
- * the two columns leave no empty cell.
- */
-const largeSpansRow = news.length % 2 === 1;
-/** Whether the large News card stands beside the four small cards from `lg`. */
-const largeBesideFour = news.length === 5;
-/**
- * The large News card's least height: 300 px, 380 px from `sm` where it spans the row, and 520 px
- * from `lg` beside the four small cards.
- */
-const largeCardHeight = [
-	"min-h-75",
-	largeSpansRow && "sm:min-h-95",
-	largeBesideFour && "lg:min-h-130",
-]
-	.filter(Boolean)
-	.join(" ");
+/** The newest of five Activities, the large tile; fewer are all small cards. */
+const largeActivity: ActivityEntry | undefined =
+	activities.length === 5 ? activities[0] : undefined;
+const smallActivities = largeActivity ? activities.slice(1) : activities;
 
 /** The sections under the hero, in their order; one without a true value has nothing to show. */
 const sections = {
@@ -178,16 +168,6 @@ const groundOf = (section: Section) =>
 	shown.indexOf(section) % 2 === 0 ? "bg-surface-base" : "bg-bg-page";
 /** A section's space above and below; the Leadership strip has its own. */
 const space = "py-9 md:py-16 wide:py-20";
-
-/** The Activities' grid: its columns from `lg` and its rows' heights. */
-const activityLayout = activitiesLayout(activities.length);
-const activityColumns = [
-	"",
-	"lg:grid-cols-1",
-	"lg:grid-cols-2",
-	"lg:grid-cols-3",
-	"lg:grid-cols-4",
-][activityLayout.columns];
 ---
 
 <SiteLayout description={OFFICE_SUMMARY} canonical="/">
@@ -246,45 +226,27 @@ const activityColumns = [
 					link={{ href: "/news", text: "ข่าวทั้งหมด" }}
 					class="scroll-reveal"
 				/>
-				<ul
-					class:list={[
-						"grid gap-3.5 sm:grid-cols-2 sm:gap-6",
-						largeBesideFour && "lg:grid-cols-[1.25fr_1fr_1fr]",
-					]}
-				>
-					{news.map((item, index) => (
-						<li
-							class:list={[
-								"scroll-reveal min-w-0",
-								index === 0 && largeSpansRow && "sm:col-span-2",
-								index === 0 && largeBesideFour && "lg:col-span-1 lg:row-span-2",
-								index === 4 && "max-sm:hidden",
-							]}
-						>
-							{index === 0 ? (
-								<ContentCard
-									kind="home"
-									large
-									href={newsPath(item.id)}
-									title={item.data.title}
-									date={item.data.publishedAt}
-									image={item.data.featured_image}
-									icon="heart"
-									class={largeCardHeight}
-								/>
-							) : (
-								<ContentCard
-									kind="home"
-									href={newsPath(item.id)}
-									title={item.data.title}
-									date={item.data.publishedAt}
-									image={item.data.featured_image}
-									icon="heart"
-								/>
-							)}
-						</li>
-					))}
-				</ul>
+				<div class="grid gap-[24px] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-[48px]">
+					<div class="scroll-reveal min-w-0">
+						<HomeNewsLead item={leadNews} />
+					</div>
+					{newsRows.length > 0 && (
+						<ul>
+							{newsRows.map(({ id, data }) => (
+								<li class="scroll-reveal border-t border-border-default py-[14px] first:border-t-0 first:pt-0">
+									<SmallCard
+										row
+										href={newsPath(id)}
+										title={data.title}
+										date={data.publishedAt}
+										image={data.featured_image}
+										icon="newspaper"
+									/>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
 			</div>
 		</section>
 	)}
@@ -350,28 +312,20 @@ const activityColumns = [
 					link={{ href: ACTIVITIES_PATH, text: "กิจกรรมทั้งหมด" }}
 					class="scroll-reveal"
 				/>
-				<ul
-					class:list={[
-						"grid auto-rows-[10.625rem] grid-cols-2 gap-3 sm:auto-rows-[12.5rem] sm:gap-5",
-						activityColumns,
-						activityLayout.large ? "lg:auto-rows-[14.375rem]" : "lg:auto-rows-[18.75rem]",
-					]}
-				>
-					{activities.map((activity, index) => (
-						<li
-							class:list={[
-								"scroll-reveal min-w-0",
-								index === 0 && activityLayout.firstSpansRow && "max-lg:col-span-2",
-								index === 0 &&
-									activityLayout.large &&
-									"row-span-2 lg:col-span-2 lg:col-start-3 lg:row-start-1",
-							]}
-						>
-							<HomeActivityTile
-								activity={activity}
-								sizes={activityPictureSizes(activities.length, index)}
-								large={index === 0 && activityLayout.large}
-								spansRow={index === 0 && activityLayout.firstSpansRow}
+				<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4 wide:gap-6">
+					{largeActivity && (
+						<li class="scroll-reveal min-w-0 sm:col-span-2 lg:col-start-3 lg:row-span-2 lg:row-start-1">
+							<HomeActivityTile activity={largeActivity} />
+						</li>
+					)}
+					{smallActivities.map(({ id, data }) => (
+						<li class="scroll-reveal min-w-0">
+							<SmallCard
+								href={activityPath(id)}
+								title={data.title}
+								date={activityDate(data)}
+								image={data.featured_image}
+								icon="camera"
 							/>
 						</li>
 					))}
