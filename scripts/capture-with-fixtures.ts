@@ -28,10 +28,9 @@
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { onlyNamed } from "./capture-plan.ts";
-import { hasFixtures, withFixtureKit, type FixtureKit } from "./fixture-kit.ts";
+import { loadFixtures, withFixtureKit, type FixtureKit } from "./fixture-kit.ts";
 import { newestExport } from "./migration/newest-export.ts";
 
 export type { FixtureKit };
@@ -77,9 +76,7 @@ function closeUp(path: string): string {
 }
 
 await withFixtureKit(async (kit) => {
-	const module: unknown = await import(pathToFileURL(resolve(fixturesPath)).href);
-	if (!hasFixtures(module)) throw new Error(`${fixturesPath} has no default export function`);
-	const fixtures = module.default;
+	const fixtures = await loadFixtures(fixturesPath);
 	const targets = onlyNamed(await fixtures(kit), prefix).map((page) =>
 		typeof page === "string" ? closeUp(page) : `${page.name}=${closeUp(page.path)}`,
 	);

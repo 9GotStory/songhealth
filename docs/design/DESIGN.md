@@ -1537,7 +1537,7 @@ without a breadcrumb.
 
 ## 8. Homepage
 
-Source: `current/04-homepage.md` v2.9 and `current/03-sitemap.md` v2.8. The sections, in `04` §3's
+Source: `current/04-homepage.md` v2.8 and `current/03-sitemap.md` v2.8. The sections, in `04` §3's
 order (Feature 021 #694; spec #692 "The Homepage"):
 
 1. Header / navigation / reachable search.
@@ -3581,7 +3581,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 ## 13. References and change history
 
-- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.9, 2026-12-27);
+- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.8, 2026-12-27);
   `03-sitemap.md` (v2.8, 2026-12-27); staff guidance in `05` §5.1.
 - Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md`; `README.md`;
   `CLAUDE.md`.

@@ -315,11 +315,12 @@ Read "Every test", then the heading that fits the ticket's tests.
   `isVisible` counts a part held back at `opacity: 0` as shown (#344 retro).
 - A card whose whole surface is one link joins the Homepage or list table of
   `tests/browser/public-cards.spec.ts`: one link named by its title, a press on the part a citizen
-  points at (its picture, or the tile of the visual in its place), a press on its lower corner, and
-  Enter (#244 retro: a tile lay in front of the large News card's link, and no test pressed it). A
-  card on a page with no entry behind it, such as `/health`'s and `/about`'s destinations, takes
-  the same three in its page's suite instead, each press through `pressInside`
-  (`expectDestinationCardsUnderPointer`; #420 retro: the cards reached review without them).
+  points at (its picture, or the tile of the visual in its place), a press on its lower corner
+  (`pressLowerCorner`, which reads the corner's radius), and Enter (#244 retro: a tile lay in
+  front of the large News card's link, and no test pressed it). A card on a page with no entry
+  behind it, such as `/health`'s and `/about`'s destinations, takes the same three in its page's
+  suite instead, each press through `pressInside` (`expectDestinationCardsUnderPointer`; #420
+  retro: the cards reached review without them).
 - Every page of a suite prefers reduced motion (`playwright.config.ts`), so a test reads a page
   that stands still. A test of something that moves only where motion is allowed, such as a card
   that rises under the pointer, allows it for its page with
@@ -625,7 +626,8 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   after the earlier ones: "Feature N decision (Product Owner, date)", as Feature 003 (`c2ac189`)
   and Feature 004 (#127) did, or "<subject> decision (Product Owner, date; #<ticket> comment
   <id>)", as #169 did. It bumps the version once: a later change in the same feature, before the
-  feature reaches `main`, keeps that version and that one banner (#128). A Release's merge of the
+  feature reaches `main`, keeps that version and that one banner (#128), which
+  `tests/node/document-versions.test.ts` holds against `main`. A Release's merge of the
   integration branch into `main` before the feature's acceptance (#465) does not end the feature:
   its one version and banner stand until the merge that follows the Product Owner's acceptance
   (#468 comment 7604774579, item 4). The banner states the

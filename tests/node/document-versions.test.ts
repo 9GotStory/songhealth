@@ -303,6 +303,43 @@ describe("Feature banner on a feature's ticket branch", () => {
 	});
 });
 
+/** Whether `now` is `before`, or one step from it: 2.7 to 2.8, or 1.13 to 2.0. */
+function bumpedAtMostOnce(before: string, now: string): boolean {
+	const [major, minor] = before.split(".").map(Number);
+	return [before, `${major}.${minor + 1}`, `${major + 1}.0`].includes(now);
+}
+
+describe("a document's version against main's", () => {
+	it("is at most one step from the version main had where the branch left it", async () => {
+		// A feature bumps a document once, however many of its tickets amend it, until it reaches
+		// `main` (CODING_STANDARDS "Documents", Amendments; #695 retro: 04-homepage.md went from 2.7
+		// to 2.10 over three tickets of Feature 021, and the review saw the last bump alone).
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+		const base = git("merge-base", "origin/main", "HEAD").trim();
+		const version = /^> \*\*(?:Version|Status):\*\* .*?(\d+\.\d+)/m;
+		const held = git("ls-tree", "-r", "--name-only", base, "--", "docs").trim().split("\n");
+		const documents = held.filter(
+			(file) =>
+				file === "docs/design/DESIGN.md" ||
+				/^docs\/website-modernization-docs\/current\/\d{2}-[a-z-]+\.md$/.test(file),
+		);
+		assert.ok(documents.length > 1, "main's documents are found");
+		const wrong: string[] = [];
+		for (const file of documents) {
+			const before = version.exec(git("show", `${base}:${file}`))?.[1];
+			const now = version.exec(await readFile(new URL(file, ROOT), "utf8"))?.[1];
+			assert.ok(before && now, `${file} states its version`);
+			if (!bumpedAtMostOnce(before, now)) wrong.push(`${file}: ${before} on main, ${now} here`);
+		}
+		assert.deepEqual(wrong, [], "one bump a feature; after a fetch of main, if it is behind");
+	});
+
+	it("takes the same version and the next, and no second bump or step back", () => {
+		for (const now of ["2.9", "2.10", "3.0"]) assert.ok(bumpedAtMostOnce("2.9", now), now);
+		for (const now of ["2.11", "2.8", "3.1", "4.0"]) assert.ok(!bumpedAtMostOnce("2.9", now), now);
+	});
+});
+
 describe("a feature's decision banner", () => {
 	it("stands once in each current document and in DESIGN.md", async () => {
 		// A feature amends a document under one banner and one version bump; a later ticket of the

@@ -23,7 +23,10 @@
 // which is 0 or a few at a fractional edge unless something covers the ring. The element's
 // surroundings are captured without focus and with it, after scrolling the element to the
 // window's middle and waiting for the pictures that then load. Animations and transitions are
-// stopped first, and the pointer rests at the window's corner. Each reading opens with the
+// stopped first, and the pointer rests at the window's corner. What focus moves, such as a card
+// that rises, is held where it lies without focus, and the reading says how many parts were (#695
+// retro: a risen card's ring was looked for where the card had been, and read 1.00:1); the page
+// under the ring is then the one at the resting place. Each reading opens with the
 // element's name or first words, and how many the selector matches when it is more than one. The
 // script prints and judges nothing.
 //
@@ -122,6 +125,34 @@ async function ringContrast(page: Page, selector: string): Promise<string> {
 	}
 }
 
+/**
+ * Give `element` the focus, and hold each part of the page that focus moves, turns or resizes
+ * where it lies without it: how many parts were held. Transitions are stopped already.
+ */
+function focusInPlace(element: Locator): Promise<number> {
+	return element.evaluate((node) => {
+		const moves = ["translate", "scale", "rotate", "transform"] as const;
+		const parts = [...document.querySelectorAll<HTMLElement>("body *")];
+		const placeOf = (part: Element) => {
+			const style = getComputedStyle(part);
+			return moves.map((move) => style.getPropertyValue(move));
+		};
+		const resting = parts.map(placeOf);
+		(node as HTMLElement).focus();
+		const moved = parts.filter((part, index) => {
+			const now = placeOf(part);
+			return now.some((value, move) => value !== resting[index][move]);
+		});
+		for (const part of moved) {
+			const values = resting[parts.indexOf(part)];
+			for (const [move, name] of moves.entries()) {
+				part.style.setProperty(name, values[move], "important");
+			}
+		}
+		return moved.length;
+	});
+}
+
 /** The readings of `ring`, which `ringed` draws while `element` has the keyboard's focus. */
 async function readRing(
 	page: Page,
@@ -145,7 +176,7 @@ async function readRing(
 		height: Math.min(viewport.height, Math.ceil(box.y + box.height) + margin) - y,
 	};
 	const unfocused = await page.screenshot({ clip });
-	await element.focus();
+	const held = await focusInPlace(element);
 	const focused = await page.screenshot({ clip });
 	const [before, after] = await decode(page, [unfocused, focused]);
 
@@ -181,7 +212,8 @@ async function readRing(
 		}
 	}
 	if (under.pixels === 0) return `${measured}: no ring pixel found`;
-	return `${measured}: ${ring.color}; under the ring: ${under.toString()}; beside it, with focus: ${beside.toString()}; ${covered} px of the ring not in its colour`;
+	const still = held === 0 ? "" : ` (${held} moving part${held === 1 ? "" : "s"} held still)`;
+	return `${measured}${still}: ${ring.color}; under the ring: ${under.toString()}; beside it, with focus: ${beside.toString()}; ${covered} px of the ring not in its colour`;
 }
 
 await measureAtEachWidth({ path, selectors, ...options }, ringContrast);
