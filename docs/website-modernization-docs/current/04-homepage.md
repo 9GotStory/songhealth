@@ -1,9 +1,9 @@
 # Homepage — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 04-homepage
-> **Status:** CLEAN REBASELINE v2.9 — CURRENT
-> **Version:** 2.9
-> **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, the Homepage's order without a Health Service Discovery section
+> **Status:** CLEAN REBASELINE v2.10 — CURRENT
+> **Version:** 2.10
+> **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, a Quick Access shortcut to another website, and a Service's summary at every width
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`
 > **Purpose:** กำหนด homepage information priority, sections, curation, responsive/accessibility behavior โดยไม่กำหนด component implementation หรือสร้าง homepage CMS subsystem
 
@@ -33,13 +33,17 @@
 > spec #239 "Header (every page)", #239 comment 6786536858; #240, #250).
 
 > **Feature 021 decision (Product Owner, 2026-12-26 and 2026-12-27; #692 comments
-> 8097192458 and 8097715583, #693 comment 8099520843, #694 comment 8110346911):** the
+> 8097192458 and 8097715583, #693 comment 8099520843, #694 comment 8110346911, #695 comment
+> 8115974934):** the
 > header holds the logo, the office's name, the search link and one button, "เมนู", whose panel
 > shows the main navigation and "ติดต่อเรา", which leaves the footer (§4, §12; `03` §2; #693).
 > The Homepage opens on the office's headline, the search and the Featured
 > item, then Leadership, which Feature 008 had after the Services (§3). It has no Health Service
 > Discovery section: the directory is reached from the menu (§9; #694). A Featured item without a
-> picture shows its text alone (§17).
+> picture shows its text alone (§17). A Quick Access shortcut may lead to another website, such as
+> the Songhealth Data Center, in place of the Product Owner's answer of 2026-10-31 (#65 comment
+> 6538358352, item 4), and says that it does (§10.1); its tiles go one to a row on a phone, in place
+> of Feature 007's two; and a Service's summary shows at every width (§15; #695).
 
 ---
 
@@ -209,11 +213,12 @@ Link ไป canonical Activity route.
 
 ## 10.1 Quick Access
 
-แสดงทางลัดจำนวนเล็กน้อยไปยัง canonical destinations ที่มีอยู่แล้ว เช่น เอกสารเผยแพร่ หรือข้อมูลสุขภาพ.
+แสดงทางลัดจำนวนเล็กน้อยไปยัง canonical destinations ที่มีอยู่แล้ว เช่น เอกสารเผยแพร่ หรือข้อมูลสุขภาพ หรือไปยังเว็บไซต์อื่น เช่น Songhealth Data Center.
 
 - staff ดูแลรายการและลำดับเองผ่าน native CMS primitive; composition เป็น evidence-driven value (`01` §17)
 - ซ้ำกับ navigation ได้โดยตั้งใจ; ไม่สร้าง content หรือ sitemap ชุดที่สอง
-- ชี้ไป ITA landing (`/ita`) ได้ แต่ ITA ไม่มี Homepage section ของตนเอง; ไม่ใช้เป็นทางเข้า scope ที่ deferred เช่น Dashboard
+- ชี้ไป ITA landing (`/ita`) ได้ แต่ ITA ไม่มี Homepage section ของตนเอง; ไม่ใช้เป็นทางเข้า scope ที่ deferred
+- แต่ละทางลัดแสดงภาพตามปลายทางและ label จาก menu เท่านั้น; ทางลัดไปเว็บไซต์อื่นต้องบอกว่าออกจากเว็บไซต์นี้ ทั้งด้วย icon และข้อความสำหรับ assistive technology และเปิดใน tab เดิม
 - section ซ่อนเมื่อไม่มีรายการ (§17)
 
 ---
@@ -289,8 +294,8 @@ Homepage edit/publish accessใช้ ordinary CMS roles/permissions; ไม่�
 
 # 15. Responsive Behavior
 
-- same sections, in the same order, from the same sources at every width; phones show them more compactly (spec #144): below 640 px the Service and Health Content cards' summaries are left out. The latest five Activities show at every width (§10)
-- ที่ความกว้างต่ำกว่า 640 px Quick Access คงการ์ดสองใบต่อแถว: label อยู่ด้านบนเต็มความกว้าง และลูกศรอยู่แถวของตัวเองที่มุมขวาล่าง การ์ดสูงขึ้นตาม label ได้โดยไม่กำหนดความสูงตายตัว; ตั้งแต่ 640 px คงรูปแบบเดิม (`docs/design/DESIGN.md` §7.3)
+- same sections, in the same order, from the same sources at every width; phones show them more compactly (spec #144): below 640 px the Health Content cards' summaries are left out. A Service's summary shows whole at every width (Feature 021). The latest five Activities show at every width (§10)
+- ที่ความกว้างต่ำกว่า 640 px Quick Access แสดงทางลัดแถวละหนึ่งรายการ; ช่องสูงขึ้นตาม label ได้โดยไม่กำหนดความสูงตายตัว (`docs/design/DESIGN.md` §8.11)
 - mobile order preserves information priority
 - no separate mobile CMS configuration
 - cards/grid collapseตาม available space

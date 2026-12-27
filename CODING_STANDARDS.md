@@ -81,8 +81,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   (`docs/agents/lucide-astro-1.59.0.md`). Its size follows its role (Product Owner, 2026-10-31:
   #105 comment 6536890963): 16 px for a direction icon beside label or small text, 20 px for an
   icon that shows the action itself at the start of its button, such as the menu's or the
-  download's, and 24 px on a shared card's corner; a Homepage card's `arrow-right` is 20 px, 16 px
-  beside a card's "อ่านต่อ" and 24 px on a Quick Access card, and the contact card's details open
+  download's, and 24 px on a shared card's corner; a Homepage card's `arrow-right` is 20 px and 16 px
+  beside a card's "อ่านต่อ", and the contact card's details open
   with 20 px icons and its telephone number with a 24 px one, as `docs/design/DESIGN.md` §5
   lists. Its colour is a token, through `currentColor`.
   `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>` but
@@ -122,7 +122,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   its place as a `group`, and a child moves on `group-hover:`, so the hover does not end at the
   element's edge (`tests/node/public-hover.test.ts`). A card that rises still opens from every part
   of its resting place: its link reaches over the strip its surface left, as
-  `src/components/HomeServiceCard.astro` does (#242 retro).
+  `src/components/ServiceCard.astro` does (#242 retro).
 - A piece that takes the keyboard's focus and lies over two surfaces, such as a card over the deep
   field's edge, has its focus ring's contrast read against each (3:1, WCAG 2.2 SC 1.4.11), and
   its pull request states the readings of `scripts/measure-focus-contrast.ts`: the ring against

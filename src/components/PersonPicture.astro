@@ -1,13 +1,15 @@
 ---
-// A person's picture in a circle inside a ring (Feature 008 #243, the Homepage's Leadership strip;
-// Feature 012 #367, the Leadership page; spec #365 "Scope of the change"): the circle, a gap, then
-// the ring. Each place picks its circle's size, which sets the gap, and its ring:
-// - 60 px, 76 px from `sm`, with a 4 px gap: the strip's people and a leader's card;
+// A person's picture in a circle, inside a ring where the place gives one (Feature 012 #367, the
+// Leadership page; spec #365 "Scope of the change"): the circle, a gap, then the ring. Each place
+// picks its circle's size, which sets the gap, and its ring:
+// - 64 px at every width and text size, with no ring: the Homepage's Leadership strip (Feature 021
+//   #695);
+// - 60 px, 76 px from `sm`, with a 4 px gap: a leader's card;
 // - 96 px, 128 px from `sm`, with a 6 px gap: the featured first leader on the Leadership page;
 // - 52 px, 60 px from `sm`, with a 2 px gap: a person's row in a unit's panel on the Personnel page
 //   (Feature 012 #370; UnitPanel.astro);
-// - the `warm` ring is 3 px of `accent-warm`, the strip's first person and the featured leader's;
-//   the `plain` ring 2 px of `border-default`, everyone else's.
+// - the `warm` ring is 3 px of `accent-warm`, the featured leader's; the `plain` ring 2 px of
+//   `border-default`, everyone else's.
 //
 // The picture is decorative, because the name beside it says who it is. One whose media item was
 // deleted in Admin is left out for a plain `surface-soft` circle (src/lib/media.ts), as a card
@@ -27,8 +29,9 @@ interface Props {
 	/** The person's profile image, as their entry holds it. */
 	picture: PersonnelEntry["data"]["profile_image"];
 	/** The circle's width below `sm`, in px. */
-	size: 52 | 60 | 96;
-	ring: "warm" | "plain";
+	size: 52 | 60 | 64 | 96;
+	/** The ring around the circle; none where it is not given. */
+	ring?: "warm" | "plain";
 	/** Classes for the ring's box, such as its place in a layout. */
 	class?: string;
 }
@@ -49,6 +52,11 @@ const SIZES = {
 		/** The picture's width: 3.75rem, and 4.75rem from `sm`. */
 		sizes: "(min-width: 40rem) 4.75rem, 3.75rem",
 	},
+	64: {
+		circle: "size-[64px]",
+		gap: "",
+		sizes: "64px",
+	},
 	96: {
 		circle: "size-24 sm:size-32",
 		gap: "p-1.5",
@@ -64,7 +72,8 @@ const { circle, gap, sizes } = SIZES[size];
 	class:list={[
 		"block shrink-0 rounded-full",
 		gap,
-		ring === "warm" ? "ring-3 ring-accent-warm" : "ring-2 ring-border-default",
+		ring === "warm" && "ring-3 ring-accent-warm",
+		ring === "plain" && "ring-2 ring-border-default",
 		className,
 	]}
 >

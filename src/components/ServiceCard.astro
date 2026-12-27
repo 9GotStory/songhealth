@@ -1,0 +1,83 @@
+---
+// A card with a drawing (Feature 021 #695; spec #692 "Service card"), first for the Homepage's
+// Frequently Used Services: one link over a tint, with a wave behind its words, the name, the whole
+// summary where there is one, arrow-right in a white circle and a drawing at the right. The
+// Service catalog, the hubs and /about take it with their own tickets in place of HomeServiceCard.
+//
+// The card's tint goes by its place among the page's cards, in turn through six (docs/design/
+// DESIGN.md §3.1): mint, sky, peach, blue, sun and sage. Its ground runs from the tint to a mix of
+// 42 % of it with white, the white under the gradient.
+//
+// A native link named by the name covers the whole card; the summary stays readable outside the
+// link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). The drawing and the arrow are
+// decorative.
+//
+// Under the pointer and on the keyboard's focus the card rises 4 px with the lifted shadow and its
+// drawing plays one round (`drawing-on-point`, src/styles/global.css), where motion is allowed. The
+// article keeps its place and its surface rises inside it, the link and its focus ring with it, so
+// a pointer at the card's lower edge stays over the article. While the surface is risen the link
+// reaches down over the 4 px it left, so a press there still opens the card. Under forced colours
+// the card keeps an outline and no tint.
+//
+// The card's own space is in px and its breaks in rem, so a visitor's larger text size takes no
+// room from the words: where that size leaves the card under 14 rem, the drawing goes under them.
+import ArrowRight from "@lucide/astro/icons/arrow-right";
+import type { DrawingName } from "../lib/drawing-choice";
+import ChosenDrawing from "./ChosenDrawing.astro";
+import CardWave from "./drawings/CardWave.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	href: string;
+	title: string;
+	summary?: string | null;
+	drawing: DrawingName;
+	/** The card's place among the page's cards, from 0, which gives its tint. */
+	place: number;
+}
+
+/** The six tints in turn, each from itself to its lighter mix with the white under it. */
+const TINTS = [
+	"from-plain-visual-to to-plain-visual-to/42",
+	"from-sky to-sky/42",
+	"from-peach to-peach/42",
+	"from-procurement-border to-procurement-border/42",
+	"from-accent-warm to-accent-warm/42",
+	"from-sage to-sage/42",
+];
+
+const { href, title, summary, drawing, place } = Astro.props;
+const titleId = `service-card-${crypto.randomUUID()}`;
+---
+
+<article class="group drawing-on-point @container h-full">
+	<div
+		data-testid="service-surface"
+		class:list={[
+			"relative isolate grid h-full min-h-[clamp(8rem,17vw,13.5rem)] grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-center gap-2 rounded-28 bg-surface-base bg-linear-135/srgb p-[clamp(16px,2.2vw,28px)] group-hover:shadow-lift group-has-focus-visible:shadow-lift motion-safe:transition motion-safe:duration-250 motion-safe:group-hover:-translate-y-1 motion-safe:group-has-focus-visible:-translate-y-1 @max-[14rem]:grid-cols-1 forced-colors:border forced-colors:bg-none",
+			TINTS[place % TINTS.length],
+		]}
+	>
+		<span aria-hidden="true" class="absolute inset-0 -z-1 overflow-hidden rounded-28">
+			<CardWave class="absolute inset-x-0 bottom-0 h-[62%] w-full" />
+		</span>
+		<div class="min-w-0">
+			<h3 id={titleId} class="text-service-name wrap-anywhere text-brand-dark">
+				<ThaiTitle text={title} />
+			</h3>
+			{summary && <p class="mt-1 text-15 wrap-anywhere text-text-primary">{summary}</p>}
+			<span
+				aria-hidden="true"
+				class="mt-3 grid size-10 place-items-center rounded-pill bg-surface-base text-brand-dark motion-safe:transition-transform motion-safe:duration-250 motion-safe:group-hover:translate-x-1"
+			>
+				<ArrowRight class="shrink-0" size={20} />
+			</span>
+		</div>
+		<ChosenDrawing name={drawing} class="w-full max-w-[clamp(80px,11vw,136px)] justify-self-end" />
+		<a
+			href={href}
+			aria-labelledby={titleId}
+			class="absolute inset-0 rounded-28 after:absolute after:inset-x-0 after:top-full after:hidden after:h-1 motion-safe:group-hover:after:block"
+		></a>
+	</div>
+</article>

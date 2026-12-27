@@ -1,0 +1,29 @@
+---
+// The link to a section's own list, "ข่าวทั้งหมด" (Feature 021 #694, #695; spec #692 "Section
+// heading"): beside the section's heading (SectionTitle) and in the Leadership strip.
+//
+// It says what it opens in full, so its words in sight are its name (WCAG 2.2 SC 2.4.4, 2.5.3), and
+// ends in arrow-right. It is 44 px high. Its underline fills and its arrow moves 4 px under the
+// pointer, the arrow only where motion is allowed.
+import ArrowRight from "@lucide/astro/icons/arrow-right";
+
+interface Props {
+	href: string;
+	text: string;
+}
+
+const { href, text } = Astro.props;
+---
+
+<a
+	href={href}
+	class="group inline-flex min-h-11 items-center gap-2 text-copy font-semibold text-brand-dark"
+>
+	<span class="border-b-2 border-brand-dark/30 group-hover:border-brand-dark motion-safe:transition-colors">
+		{text}
+	</span>
+	<ArrowRight
+		class="shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1"
+		size={16}
+	/>
+</a>

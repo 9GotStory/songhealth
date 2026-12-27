@@ -1,20 +1,18 @@
 ---
-// A Frequently Used Service on the Homepage (Feature 008 #242; spec #239 "Frequently Used
-// Services"): a white card with the Service's icon in a tile, the Service's name,
-// its summary from `sm` and an arrow. The icon is the one staff chose for the Service,
-// or the standard icon (ServiceIcon; Feature 008 #248), and the arrow is arrow-right, the
-// Homepage's arrow for a card (Product Owner, 2026-11-11: #241 comment 6791096480, item 1). Both
-// are decorative (docs/agents/lucide-astro-1.59.0.md).
+// The Service catalog's card (Feature 008 #242, then Feature 011 #340; spec #338 "The Service
+// catalog", decisions 13, 15 and 21): a white card with the Service's icon in a tile, the Service's
+// name, its summary from `sm` and an arrow. The icon is the one staff chose for the Service, or the
+// standard icon (ServiceIcon; Feature 008 #248), and the arrow is arrow-right (Product Owner,
+// 2026-11-11: #241 comment 6791096480, item 1). Both are decorative
+// (docs/agents/lucide-astro-1.59.0.md). The Homepage showed it first; since Feature 021 #695 it
+// shows ServiceCard, which takes this card's place on each page with that page's ticket.
 //
-// The Service catalog shows it too (Feature 011 #340; spec #338 "The Service catalog", decisions
-// 13, 15 and 21), `kind="list"`: there the name is an H2, the cards being a list's under no other
-// heading, and the card rests with the `card` shadow and takes `deep` under the pointer, as the
-// lists' cards do. On the Homepage the name is an H3 under the section's H2, and the card keeps
-// `deep` at rest until its ticket of Feature 021 (#695). A Health Service's page shows them under
-// its "บริการที่ให้" (#345; spec #338 decisions 11, 18 and 21), `kind="section"`: an H3 under the
-// section's H2, with the list's shadows. The summary is text-secondary-on-soft on all three, since
+// With `kind="list"` the name is an H2, the cards being a list's under no other heading. A Health
+// Service's page shows them under its "บริการที่ให้" (#345; spec #338 decisions 11, 18 and 21),
+// `kind="section"`: an H3 under the section's H2. The card rests with the `card` shadow and takes
+// `deep` under the pointer, as the lists' cards do. The summary is text-secondary-on-soft, since
 // it can lie over the surface-soft circle, where text-secondary falls below SC 1.4.3 (decision 20;
-// docs/design/DESIGN.md §8.4).
+// docs/design/DESIGN.md §7.3).
 //
 // /health and /about show their destinations as the catalog's cards (Feature 014 #420; spec #417
 // "The cards", decisions 4 to 8 and 14), `kind="list"` with a `destination` in place of a Service:
@@ -50,15 +48,15 @@ import ThaiTitle from "./ThaiTitle.astro";
 
 type Props = {
 	/**
-	 * Where the card shows: the Homepage's Frequently Used Services, the Service catalog or a
-	 * section page's destinations, or a page's section, such as a Health Service's "บริการที่ให้".
+	 * Where the card shows: the Service catalog or a section page's destinations, or a page's
+	 * section, such as a Health Service's "บริการที่ให้".
 	 */
-	kind?: "home" | "list" | "section";
+	kind: "list" | "section";
 } & (
 	{ service: ServiceEntry; destination?: never } | { destination: Destination; service?: never }
 );
 
-const { service, destination, kind = "home" } = Astro.props;
+const { service, destination, kind } = Astro.props;
 const { href, title, summary } = service
 	? { href: servicePath(service.id), title: service.data.title, summary: service.data.summary }
 	: destination;
@@ -69,10 +67,7 @@ const titleId = `service-card-${crypto.randomUUID()}`;
 <article class="group focus-ring-on-light h-full">
 	<div
 		data-testid="service-surface"
-		class:list={[
-			"relative flex h-full items-center gap-4 rounded-22 bg-surface-base p-4 text-text-primary group-hover:bg-brand-primary group-hover:text-surface-base motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-2 sm:min-h-36 sm:items-start sm:p-6 forced-colors:border",
-			kind === "home" ? "shadow-deep" : "shadow-card group-hover:shadow-deep",
-		]}
+		class="relative flex h-full items-center gap-4 rounded-22 bg-surface-base p-4 text-text-primary shadow-card group-hover:bg-brand-primary group-hover:text-surface-base group-hover:shadow-deep motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-2 sm:min-h-36 sm:items-start sm:p-6 forced-colors:border"
 	>
 		<span aria-hidden="true" class="absolute inset-0 overflow-hidden rounded-22">
 			<span class="absolute -right-10 -bottom-10 size-30 rounded-pill bg-surface-soft group-hover:bg-brand-primary motion-safe:transition-transform motion-safe:duration-400 motion-safe:group-hover:scale-600"></span>

@@ -13,23 +13,20 @@
 //   and a portrait One Page alike (Feature 006 #146; spec #144 "Homepage (`04`)"), and a title
 //   that keeps a long word whole stays inside the card. The hero's layout is in
 //   public-homepage.spec.ts;
-// - the Frequently Used Services (Feature 008 #242; spec #239 "Frequently Used Services"): the
-//   published Services of their menu, in menu order, at most 6, each a white card with its name,
-//   summary and its icon, the one staff chose or the standard one (Feature 008 #248), and
-//   บริการทั้งหมด to /services. They go
-//   three to a row from 1,024 px, two from 640 px and one below, where the summary is hidden; four
-//   go two to a row. A card under the pointer turns brand green;
-// - Quick Access: up to 4 items of its menu, in menu order, each to a page of the site or a
-//   published entry, each a label and an arrow. Below 640 px, two to a row, the label lies across
-//   the top of its card and the arrow on a row of its own at the lower right, and the card grows
-//   with its label (Feature 007 #194; #190 "Compact Homepage Quick Access"). From 640 px the arrow
-//   stays beside the label, as it does below 640 px on the ITA landing's full cards
-//   (public-ita-years.spec.ts); /health's and /about's tiles are the Homepage's, compact below
-//   640 px (public-health.spec.ts, public-about.spec.ts).
+// - the Frequently Used Services (Feature 021 #695; spec #692 "Service card"): the published
+//   Services of their menu, in menu order, at most 6, each a card in one of six tints in turn, with
+//   a wave, the drawing of the icon name staff chose or the standard one, the name, the whole
+//   summary and arrow-right, one link named by the name, and บริการทั้งหมด to /services. They go
+//   three to a row from 1,024 px, two from 640 px and one below; four go two to a row;
+// - Quick Access (Feature 021 #695): up to 4 items of its menu, in menu order, each to a page of
+//   the site, a published entry or another website, each a tile with the drawing of where it leads
+//   and its label alone. One to a row below 640 px and three from it; two go two to a row, and four
+//   two to a row and four from 1,024 px. One that leaves the site shows arrow-up-right and says so
+//   to assistive technology.
 //
 // An item whose entry is a draft, unpublished or trashed is skipped, so unpublishing an entry takes
 // it off the Homepage without a menu edit. So is an item of another kind, and a Quick Access item
-// that leads nowhere on the site.
+// that leads nowhere.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set). Each test sets the menus
@@ -70,14 +67,12 @@ import {
 	PHONE_VIEWPORT,
 	expect,
 	expectAccessibleAtEachWidth,
-	expectArrowBesideLabel,
+	expectFocusRingWhole,
 	expectImageLoaded,
-	expectLabelAboveArrow,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	boxOf,
 	expectPictureWhole,
-	expectServiceIcon,
 	expectRisesUnderPointer,
 	expectVisibleFocusOnEveryStop,
 	expectVisuallyHidden,
@@ -87,8 +82,10 @@ import {
 	occurrencesOf,
 	pressInside,
 	searchPill,
+	shownOpacity,
 	siteTitleParts,
 	test,
+	TEXT_SPACING,
 	thaiDate,
 	tokenColor,
 	tokenShadow,
@@ -509,7 +506,7 @@ test("the hero shows no telephone number and no hours, with or without a Feature
 	});
 });
 
-test("the Frequently Used Services are the menu's published Services, in menu order, at most 6, each with its name, summary and icon", async ({
+test("the Frequently Used Services are the menu's published Services, in menu order, at most 6, each a card with its name and summary, one link named by the name alone", async ({
 	page,
 }) => {
 	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปบริการที่ใช้บ่อย`;
@@ -527,15 +524,8 @@ test("the Frequently Used Services are the menu's published Services, in menu or
 	await publish("services", ...services, trashed);
 	await publish("news", news);
 	expect((await trashEntry(admin, "services", trashed.id)).ok, "trash").toBe(true);
-	const [first, second, third, fourth, fifth, sixth, seventh] = services as [
-		DraftFixture,
-		DraftFixture,
-		DraftFixture,
-		DraftFixture,
-		DraftFixture,
-		DraftFixture,
-		DraftFixture,
-	];
+	const [first, second, ...others] = services;
+	const seventh = others.pop()!;
 
 	await withHomepageMenus(
 		admin,
@@ -546,28 +536,25 @@ test("the Frequently Used Services are the menu's published Services, in menu or
 				pickedMenuItem("services", draft),
 				pickedMenuItem("services", second),
 				pickedMenuItem("services", trashed),
-				...[third, fourth, fifth, sixth, seventh].map((service) =>
-					pickedMenuItem("services", service),
-				),
+				...[...others, seventh].map((service) => pickedMenuItem("services", service)),
 			],
 		},
 		async () => {
 			await page.goto("/");
 			const frequent = homepageSection(page, HOMEPAGE_HEADINGS.services);
-			const shown = [first, second, third, fourth, fifth, sixth];
+			const shown = [first, second, ...others];
 			await expect(frequent.getByRole("heading", { level: 3 })).toHaveText(
 				shown.map(({ title }) => title),
 			);
 			for (const service of shown) {
-				await expect(frequent.getByRole("link", { name: service.title })).toHaveAttribute(
-					"href",
-					`/services/${service.slug}`,
-				);
+				await expect(
+					frequent.getByRole("link", { name: service.title, exact: true }),
+				).toHaveAttribute("href", `/services/${service.slug}`);
 			}
-			await expect(frequent.getByTestId("service-icon")).toHaveCount(6);
-			await expect(
-				frequent.getByRole("article").filter({ hasText: first.title }).getByText(summary),
-			).toBeVisible();
+			const cards = frequent.getByRole("article");
+			await expect(cards.getByRole("link"), "one link a card").toHaveCount(6);
+			await expect(cards.first().getByText(summary)).toBeVisible();
+			await expect(cards.nth(1).locator("p"), "a card without a summary").toHaveCount(0);
 			await expect(
 				frequent.getByRole("link", { name: "บริการทั้งหมด", exact: true }),
 			).toHaveAttribute("href", "/services");
@@ -580,8 +567,8 @@ test("the Frequently Used Services are the menu's published Services, in menu or
 
 /**
  * How many Service cards sit in each row from 1,024 px and from 640 px, by how many Services show
- * (spec #239 "Frequently Used Services"). Four comes last: it is the count that goes two to a row
- * where the others go three.
+ * (spec #692 "The Homepage"). Four comes last: it is the count that goes two to a row where the
+ * others go three.
  */
 const SERVICE_ROWS = [
 	[6, [3, 3], [2, 2, 2]],
@@ -590,15 +577,17 @@ const SERVICE_ROWS = [
 	[4, [2, 2], [2, 2]],
 ] as const;
 
-test("the Frequently Used Services go three to a row from 1,024 px, two from 640 px and one below, where the summary is hidden, and four go two to a row from 640 px with no empty cell", async ({
+test("the Service cards go three to a row from 1,024 px, two from 640 px and one below, and four go two to a row from 640 px with no empty cell, each with its whole summary at every width", async ({
 	page,
 }) => {
-	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปบริการในแถว`;
+	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปบริการในแถวที่ยาวกว่าสามบรรทัดของการ์ด เพื่อให้ผู้อ่านเห็นครบทุกคำที่เจ้าหน้าที่เขียนไว้ ไม่ว่าหน้าจอจะกว้างหรือแคบเพียงใดก็ตาม`;
 	const services: DraftFixture[] = [];
 	for (let index = 1; index <= 6; index++) {
 		services.push(await createSyntheticService(admin, `rows-${index}`, { data: { summary } }));
 	}
 	await publish("services", ...services);
+	/** Whether each card's summary shows, and shows every line it takes. */
+	const summaries: Record<string, unknown> = {};
 	for (const [count, fromDesktop, fromTablet] of SERVICE_ROWS) {
 		const menu = services.slice(0, count).map((service) => pickedMenuItem("services", service));
 		await withHomepageMenus(admin, { services: menu }, async () => {
@@ -611,6 +600,8 @@ test("the Frequently Used Services go three to a row from 1,024 px, two from 640
 				[1024, fromDesktop],
 				[1023, fromTablet],
 				[640, fromTablet],
+				[639, services.slice(0, count).map(() => 1)],
+				[320, services.slice(0, count).map(() => 1)],
 			] as const) {
 				await page.setViewportSize({ width, height: 900 });
 				expect(await itemsPerRow(cards), `${count} Services at ${width} px`).toEqual([...rows]);
@@ -623,114 +614,163 @@ test("the Frequently Used Services go three to a row from 1,024 px, two from 640
 					ending.x + ending.width,
 					`the first row of ${count} Services fills the grid at ${width} px`,
 				).toBeCloseTo(list.x + list.width, 0);
-				await expect(
-					frequent.getByText(summary).first(),
-					`a Service's summary at ${width} px`,
-				).toBeVisible();
-			}
-			for (const width of [639, 320]) {
-				await page.setViewportSize({ width, height: 900 });
-				expect(await itemsPerRow(cards), `${count} Services at ${width} px`).toEqual(
-					services.slice(0, count).map(() => 1),
+				summaries[`${count} at ${width}`] = await cards.evaluateAll((items) =>
+					items.every((item) => {
+						const text = item.querySelector("p");
+						return (
+							text !== null && text.checkVisibility() && text.scrollHeight <= text.clientHeight + 1
+						);
+					}),
 				);
-				await expect(
-					frequent.getByText(summary).first(),
-					`a Service's summary at ${width} px`,
-				).toBeHidden();
 			}
 		});
 	}
+	expect(summaries, "the cards' summaries").toEqual(
+		Object.fromEntries(Object.keys(summaries).map((where) => [where, true])),
+	);
 });
 
-test("a Frequently Used Service shows the icon staff chose, or the standard icon without a choice, and its name still names the card", async ({
+test("a Service card shows the drawing of the icon name staff chose, or the standard one without a choice, out of assistive technology's reach, and arrow-right", async ({
 	page,
 }) => {
-	// Staff choose an icon by the Thai name of its picture (#248 comment 6826430670).
-	const unchosen = await createSyntheticService(admin, "icon-unchosen");
-	const chosen = await createSyntheticService(admin, "icon-chosen", { data: { icon: "หลอดไฟ" } });
-	await publish("services", unchosen, chosen);
-	const menu = [unchosen, chosen].map((service) => pickedMenuItem("services", service));
+	// Staff choose an icon by the Thai name of its picture (#248 comment 6826430670). Every name's
+	// drawing is in tests/node/public-drawing-choice.test.ts.
+	const chosen = [
+		[undefined, "care"],
+		["หลอดไฟ", "bulb"],
+		["เข็มฉีดยา", "syringe"],
+	] as const;
+	const services: DraftFixture[] = [];
+	for (const [icon, drawing] of chosen) {
+		services.push(
+			await createSyntheticService(admin, `drawing-${drawing}`, { data: icon ? { icon } : {} }),
+		);
+	}
+	await publish("services", ...services);
+	const menu = services.map((service) => pickedMenuItem("services", service));
 	await withHomepageMenus(admin, { services: menu }, async () => {
 		await page.goto("/");
 		const cards = homepageSection(page, HOMEPAGE_HEADINGS.services).getByRole("article");
-		await expectServiceIcon(
-			cards.filter({ hasText: unchosen.title }),
-			"hand-heart",
-			unchosen.title,
+		await expect(cards).toHaveCount(chosen.length);
+		const seen = await cards.evaluateAll((articles) =>
+			articles.map((article) => ({
+				drawings: [...article.querySelectorAll('[data-testid^="drawing-"]')].map((drawing) =>
+					drawing.getAttribute("data-testid"),
+				),
+				arrows: [...article.querySelectorAll('svg[class*="lucide-"]')].map((icon) =>
+					[...icon.classList].find((name) => name.startsWith("lucide-")),
+				),
+				hidden: [...article.querySelectorAll("svg")].every(
+					(svg) => svg.closest('[aria-hidden="true"]') !== null,
+				),
+			})),
 		);
-		await expectServiceIcon(cards.filter({ hasText: chosen.title }), "lightbulb", chosen.title);
+		expect(seen).toEqual(
+			chosen.map(([, drawing]) => ({
+				drawings: [`drawing-${drawing}`],
+				arrows: ["lucide-arrow-right"],
+				hidden: true,
+			})),
+		);
 	});
 });
 
-test("on hover a Service card turns brand green with white text, and its icon tile accent-warm, its focus ring is brand green at rest and accent-warm under the pointer, and it opens from its lower edge while it is raised", async ({
+/** The tokens of the Service cards' six tints, by a card's place (spec #692 "Colours"). */
+const TINTS = [
+	"plain-visual-to",
+	"sky",
+	"peach",
+	"procurement-border",
+	"accent-warm",
+	"sage",
+] as const;
+
+test("the Service cards take the six tints in turn by their place, each ground running from its tint to a lighter mix of it with white, under a wave", async ({
 	page,
 }) => {
-	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปบริการที่ชี้อยู่`;
-	const service = await createSyntheticService(admin, "hover", { data: { summary } });
+	const services: DraftFixture[] = [];
+	for (let index = 1; index <= TINTS.length; index++) {
+		services.push(await createSyntheticService(admin, `tint-${index}`));
+	}
+	await publish("services", ...services);
+	const menu = services.map((service) => pickedMenuItem("services", service));
+	await withHomepageMenus(admin, { services: menu }, async () => {
+		await page.goto("/");
+		const surfaces = homepageSection(page, HOMEPAGE_HEADINGS.services).getByTestId(
+			"service-surface",
+		);
+		await expect(surfaces).toHaveCount(TINTS.length);
+		const white = await tokenColor(page, "surface-base");
+		const seen = [];
+		const expected = [];
+		for (const [index, name] of TINTS.entries()) {
+			const surface = surfaces.nth(index);
+			const { image, under, wave } = await surface.evaluate((element) => ({
+				image: getComputedStyle(element).backgroundImage,
+				under: getComputedStyle(element).backgroundColor,
+				wave: element.querySelector('[data-testid="card-wave"]') !== null,
+			}));
+			const tint = await tokenColor(page, name);
+			seen.push({
+				name,
+				// The tint alone, then the tint at 42 % over the white under it.
+				from: image.startsWith("linear-gradient(135deg") && image.includes(`${tint} 0%`),
+				to: /\/ 0\.42\d*\) 100%\)$/.test(image),
+				under,
+				wave,
+			});
+			expected.push({ name, from: true, to: true, under: white, wave: true });
+		}
+		expect(seen).toEqual(expected);
+	});
+});
+
+test("under the pointer and on the keyboard's focus a Service card rises 4 px with the lifted shadow, its whole focus ring with it, and it opens from the strip it left", async ({
+	page,
+}) => {
+	const service = await createSyntheticService(admin, "hover");
 	await publish("services", service);
 	await withHomepageMenus(admin, { services: [pickedMenuItem("services", service)] }, async () => {
-		// The card rises only where motion is allowed.
-		await page.emulateMedia({ reducedMotion: "no-preference" });
 		await page.goto("/");
 		const card = homepageSection(page, HOMEPAGE_HEADINGS.services).getByRole("article");
-		// The card's white surface, a box with no role of its own.
 		const surface = card.getByTestId("service-surface");
-		const link = card.getByRole("link", { name: service.title });
-		const white = await tokenColor(page, "surface-base");
-		const green = await tokenColor(page, "brand-primary");
-		await expect(card.getByRole("heading", { level: 3 })).toHaveText(service.title);
-		await expect(surface, "the card at rest").toHaveCSS("background-color", white);
-		// The heading's link comes just before the card in the keyboard's order.
+		const link = card.getByRole("link", { name: service.title, exact: true });
+		const shadow = () => surface.evaluate((element) => getComputedStyle(element).boxShadow);
+		await page.mouse.move(0, 0);
+		const rest = await shadow();
+		// The surface moves inside the article, which keeps its place, so the hover never ends itself.
+		await expectRisesUnderPointer(page, card, surface, 4);
+		await expect(page).toHaveURL(`/services/${service.slug}`);
+		await page.goto("/");
+		await link.hover();
+		await expect.poll(shadow).toBe(await tokenShadow(page, "lift"));
+		await page.mouse.move(0, 0);
+		await expect.poll(shadow, "without the pointer").toBe(rest);
+		// The section heading's link comes just before the card in the keyboard's order.
 		await page.getByRole("link", { name: "บริการทั้งหมด", exact: true }).focus();
 		await page.keyboard.press("Tab");
 		await expect(link).toBeFocused();
-		await expect(link, "the focus ring at rest").toHaveCSS("outline-color", green);
-		await link.hover();
-		await expect(surface, "the card under the pointer").toHaveCSS("background-color", green);
-		await expect(link, "the focus ring under the pointer").toHaveCSS(
+		await expect(link, "the focus ring").toHaveCSS(
 			"outline-color",
-			await tokenColor(page, "accent-warm"),
+			await tokenColor(page, "brand-primary"),
 		);
-		await expect(card.getByRole("heading", { level: 3 })).toHaveCSS("color", white);
-		await expect(card.getByText(summary)).toHaveCSS("color", white);
-		const tile = card.getByTestId("service-icon");
-		await expect(tile).toHaveCSS("background-color", await tokenColor(page, "accent-warm"));
-		await expect(tile).toHaveCSS("color", await tokenColor(page, "brand-dark"));
-		// The card rises 8 px under the pointer, and a press on the part it left, just above the
-		// card's resting lower edge, still opens the Service.
+		await expectFocusRingWhole(link, "the Service card");
 		const place = await boxOf(card, "the card's place");
-		const edge = { x: place.x + place.width / 2, y: place.y + place.height - 3 };
-		await page.mouse.move(edge.x, edge.y);
-		await expect
-			.poll(async () => (await boxOf(surface, "the card's surface")).y, {
-				message: "the card under the pointer has risen 8 px",
-			})
-			.toBeCloseTo(place.y - 8, 0);
-		await pressInside(page, card, edge, "the part the card left");
-		await expect(page).toHaveURL(`/services/${service.slug}`);
-		// At rest the Homepage's card keeps its own look where the catalog shares it (Feature 011
-		// #340; spec #338 decision 21): the name an H3 and the `deep` shadow; its summary takes
-		// text-secondary-on-soft for SC 1.4.3 over the corner circle (decision 20; DESIGN.md
-		// §8.4). Read last, the summary's colour being new in #340.
-		await page.goto("/");
-		await page.mouse.move(0, 0);
-		const atRest = {
-			name: "H3",
-			shadow: await tokenShadow(page, "deep"),
-			summary: await tokenColor(page, "text-secondary-on-soft"),
-		};
-		expect({
-			name: await card.getByRole("heading", { name: service.title }).evaluate((h) => h.tagName),
-			shadow: await surface.evaluate((element) => getComputedStyle(element).boxShadow),
-			summary: await card.getByText(summary).evaluate((p) => getComputedStyle(p).color),
-		}).toEqual(atRest);
+		for (const [name, part] of [
+			["the surface", surface],
+			["the link and its ring", link],
+		] as const) {
+			await expect
+				.poll(async () => (await boxOf(part, name)).y, { message: `${name}, focused, has risen` })
+				.toBeCloseTo(place.y - 4, 0);
+		}
 	});
 });
 
 /** The demo dataset's longest Service name (scripts/demo-dataset/content.ts), without its mark. */
 const LONGEST_SERVICE_NAME = "ร้องเรียนการปฏิบัติงานหรือการให้บริการ";
 
-test("at 1,024, 640 and 320 px the demo dataset's longest Service name and ความดันโลหิตสูง stay inside their cards, after the icon tile, with the word whole", async ({
+test("the demo dataset's longest Service name and ความดันโลหิตสูง stay inside their cards and clear of their drawings, with the word whole, also with the text spacing of WCAG 2.2 SC 1.4.12", async ({
 	page,
 }) => {
 	const services = [
@@ -745,41 +785,46 @@ test("at 1,024, 640 and 320 px the demo dataset's longest Service name and ค�
 		async () => {
 			await page.goto("/");
 			const frequent = homepageSection(page, HOMEPAGE_HEADINGS.services);
-			for (const width of [1024, 640, 320]) {
-				await page.setViewportSize({ width, height: 900 });
-				await expectNoHorizontalScroll(page, `/ with long Service names at ${width} px`);
-				for (const { title } of services) {
-					const card = frequent.getByRole("article").filter({ hasText: title });
-					const name = card.getByRole("heading", { level: 3 });
-					const surface = await boxOf(card, `the card of ${title} at ${width} px`);
-					const text = await boxOf(name, `the name ${title} at ${width} px`);
-					const tile = await boxOf(card.getByTestId("service-icon"), `its icon at ${width} px`);
+			for (const spacing of ["as it is", "spaced"]) {
+				if (spacing === "spaced") await page.addStyleTag({ content: TEXT_SPACING });
+				for (const width of [1440, 1100, 1024, 768, 640, 375, 320]) {
+					const where = `at ${width} px, ${spacing}`;
+					await page.setViewportSize({ width, height: 900 });
+					await expectNoHorizontalScroll(page, `/ with long Service names ${where}`);
+					for (const { title } of services) {
+						const card = frequent.getByRole("article").filter({ hasText: title });
+						const name = card.getByRole("heading", { level: 3 });
+						const text = await boxOf(name, `the name ${title} ${where}`);
+						const drawing = await boxOf(
+							card.locator('[data-testid^="drawing-"]'),
+							`its drawing ${where}`,
+						);
+						expect(
+							await name.evaluate((element) => element.scrollWidth - element.clientWidth),
+							`${title} stays inside its column ${where}`,
+						).toBeLessThanOrEqual(0);
+						expect(
+							text.x + text.width,
+							`${title} ends before its drawing ${where}`,
+						).toBeLessThanOrEqual(drawing.x);
+					}
 					expect(
-						await name.evaluate((element) => element.scrollWidth - element.clientWidth),
-						`${title} stays inside its column at ${width} px`,
-					).toBeLessThanOrEqual(0);
-					expect(
-						text.x + text.width,
-						`${title} ends inside its card at ${width} px`,
-					).toBeLessThanOrEqual(surface.x + surface.width);
-					expect(
-						text.x,
-						`${title} starts after the icon tile at ${width} px`,
-					).toBeGreaterThanOrEqual(tile.x + tile.width);
+						await occurrencesOf(
+							frequent.getByRole("heading", { level: 3 }).nth(1),
+							"ความดันโลหิตสูง",
+						),
+						`ความดันโลหิตสูง in a Service name ${where}`,
+					).toEqual({ found: 1, split: 0, outside: 0 });
 				}
-				expect(
-					await occurrencesOf(
-						frequent.getByRole("heading", { level: 3 }).nth(1),
-						"ความดันโลหิตสูง",
-					),
-					`ความดันโลหิตสูง in a Service name at ${width} px`,
-				).toEqual({ found: 1, split: 0, outside: 0 });
 			}
 		},
 	);
 });
 
-test("Quick Access shows up to 4 items in menu order, each to a page of the site or a published entry, as a label and an arrow", async ({
+/** What assistive technology alone hears after the label of a tile that leaves the site. */
+const OTHER_WEBSITE = "(เว็บไซต์อื่น)";
+
+test("Quick Access shows up to 4 items in menu order, each to a page of the site, a published entry or another website, as one link with a drawing of where it leads and its label alone; one that leaves the site shows arrow-up-right and says so to assistive technology", async ({
 	page,
 }) => {
 	const document = await createSyntheticDocument(admin, "quick-access");
@@ -792,12 +837,11 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 		admin,
 		{
 			quickAccess: [
-				{ label: "เอกสารเผยแพร่", url: "/documents" },
+				{ label: "ข่าวสุขภาพ", url: "/news/health" },
 				pickedMenuItem("health_content", withdrawn),
 				pickedMenuItem("documents", document),
-				{ label: "ระบบภายนอก", url: "https://example.org/eservice" },
 				{ label: "หน้าที่ไม่มีอยู่", url: "/songhealth-unknown-quick-access" },
-				{ label: "ข่าวสุขภาพ", url: "/news/health" },
+				{ label: "ระบบภายนอก", url: "https://example.org/eservice" },
 				{ label: "ข้อมูลสุขภาพ", url: "/health" },
 				{ label: "ติดต่อเรา", url: "/contact" },
 			],
@@ -805,21 +849,41 @@ test("Quick Access shows up to 4 items in menu order, each to a page of the site
 		async () => {
 			await page.goto("/");
 			const quickAccess = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess);
-			const links = quickAccess.getByRole("link");
-			const expected = [
-				["เอกสารเผยแพร่", "/documents"],
-				[document.title, `/documents/${document.slug}`],
-				["ข่าวสุขภาพ", "/news/health"],
-				["ข้อมูลสุขภาพ", "/health"],
-			];
-			await expect(links).toHaveCount(expected.length);
-			for (const [index, [name, href]] of expected.entries()) {
-				await expect(links.nth(index)).toHaveAccessibleName(name);
-				await expect(links.nth(index)).toHaveAttribute("href", href);
-			}
-			for (const hidden of [withdrawn.title, "ระบบภายนอก", "หน้าที่ไม่มีอยู่", "ติดต่อเรา"]) {
+			for (const hidden of [withdrawn.title, "หน้าที่ไม่มีอยู่"]) {
 				await expect(quickAccess, hidden).not.toContainText(hidden);
 			}
+			const expected = [
+				["ข่าวสุขภาพ", "/news/health", "news"],
+				[document.title, `/documents/${document.slug}`, "folder"],
+				["ระบบภายนอก", "https://example.org/eservice", "globe"],
+				["ข้อมูลสุขภาพ", "/health", "heart"],
+			] as const;
+			const links = quickAccess.getByRole("link");
+			const seen = await links.evaluateAll((tiles) =>
+				tiles.map((tile) => ({
+					href: tile.getAttribute("href"),
+					target: tile.getAttribute("target"),
+					text: tile.textContent?.replace(/\s+/g, " ").trim(),
+					drawings: [...tile.querySelectorAll('[data-testid^="drawing-"]')].map((drawing) =>
+						drawing.getAttribute("data-testid"),
+					),
+					icons: [...tile.querySelectorAll('svg[class*="lucide-"]')].map((icon) =>
+						[...icon.classList].find((name) => name.startsWith("lucide-")),
+					),
+				})),
+			);
+			expect(seen).toEqual(
+				expected.map(([label, href, drawing]) => ({
+					href,
+					target: null,
+					text: drawing === "globe" ? `${label} ${OTHER_WEBSITE}` : label,
+					drawings: [`drawing-${drawing}`],
+					icons: drawing === "globe" ? ["lucide-arrow-up-right"] : [],
+				})),
+			);
+			await expect(links.nth(0)).toHaveAccessibleName("ข่าวสุขภาพ");
+			await expect(links.nth(2)).toHaveAccessibleName(`ระบบภายนอก ${OTHER_WEBSITE}`);
+			await expectVisuallyHidden(links.nth(2).getByText(OTHER_WEBSITE), "the note");
 		},
 	);
 });
@@ -856,51 +920,91 @@ const SHORTCUTS = [
 	{ label: "ติดต่อเรา", url: "/contact" },
 ];
 
-/** The Homepage's Quick Access cards, in the order they show. */
-function quickAccessCards(page: Page) {
+/** The Homepage's Quick Access tiles, in the order they show. */
+function quickAccessTiles(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("link");
 }
 
 /**
- * Fail on an axe violation, a focus stop that does not show, or sideways scrolling, as laid out
- * now.
+ * How a Quick Access tile lies as the page is laid out now: its drawing's size, where its label
+ * stands to the drawing, whether both are inside the tile's content box, and whether the tile is a
+ * target of 44 px or more.
  */
-async function expectQuickAccessAccessible(page: Page, label: string): Promise<void> {
-	await expectNoAxeViolations(page, label);
-	await expectVisibleFocusOnEveryStop(page, label);
-	await expectNoHorizontalScroll(page, label);
-}
-
-for (const width of [320, 375, 639]) {
-	test(`at ${width} px Quick Access stays two cards to a row, each with its label across the top and its arrow on a row of its own at the lower right`, async ({
-		page,
-	}) => {
-		await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
-			await page.setViewportSize({ width, height: 900 });
-			await page.goto("/");
-			const cards = quickAccessCards(page);
-			await expect(cards).toHaveCount(SHORTCUTS.length);
-			const items = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem");
-			expect(await itemsPerRow(items), "two cards to a row").toEqual([2, 2]);
-			for (const [index, { label, url }] of SHORTCUTS.entries()) {
-				const card = cards.nth(index);
-				await expect(card).toHaveAccessibleName(label);
-				await expect(card).toHaveAttribute("href", url);
-				await expect(card).toHaveCSS("font-size", "16px");
-				// The Homepage's card surface: the shadow, without a border (Feature 008 #247).
-				await expect(card).toHaveCSS("border-top-width", "0px");
-				await expect(card).toHaveCSS("border-top-left-radius", "18px");
-				await expect(card).not.toHaveCSS("box-shadow", "none");
-				await expectLabelAboveArrow(card, `${label} at ${width} px`);
-			}
-			await cards.first().focus();
-			await page.keyboard.press("Tab");
-			await expect(cards.nth(1), "a card is one keyboard stop").toBeFocused();
-			await expect(cards.nth(1)).toHaveCSS("outline-width", "3px");
-			await expectQuickAccessAccessible(page, `Quick Access at ${width} px`);
-		});
+function tileForm(tile: Locator) {
+	return tile.evaluate((element) => {
+		const outer = element.getBoundingClientRect();
+		const style = getComputedStyle(element);
+		const drawing = element.querySelector('[data-testid^="drawing-"]')?.getBoundingClientRect();
+		const label = element.querySelector(":scope > span")?.getBoundingClientRect();
+		if (!drawing || !label) return "no drawing with a label";
+		const inside = (box: DOMRect) =>
+			box.left >= outer.left + parseFloat(style.paddingLeft) - 0.5 &&
+			box.right <= outer.right - parseFloat(style.paddingRight) + 0.5 &&
+			box.top >= outer.top + parseFloat(style.paddingTop) - 0.5 &&
+			box.bottom <= outer.bottom - parseFloat(style.paddingBottom) + 0.5;
+		return {
+			drawing: [Math.round(drawing.width), Math.round(drawing.height)],
+			label:
+				label.left >= drawing.right ? "beside" : label.top >= drawing.bottom ? "under" : "over",
+			inside: inside(drawing) && inside(label),
+			target: outer.height >= 44 && outer.width >= 44,
+		};
 	});
 }
+
+/**
+ * How many tiles sit in each row and where a tile's label stands, by how many shortcuts show and
+ * the window's width (spec #692 "With fewer items"; #695 comment 8115974934, item 3). A tile under
+ * 256 px wide has its label under its drawing.
+ */
+const TILE_ROWS = [
+	[1, 1440, [1], "beside"],
+	[1, 640, [1], "under"],
+	[1, 320, [1], "beside"],
+	[2, 1440, [2], "beside"],
+	[2, 640, [2], "beside"],
+	[2, 639, [1, 1], "beside"],
+	[3, 1440, [3], "beside"],
+	[3, 1024, [3], "beside"],
+	[3, 768, [3], "under"],
+	[3, 640, [3], "under"],
+	[3, 639, [1, 1, 1], "beside"],
+	[3, 320, [1, 1, 1], "beside"],
+	[4, 1440, [4], "beside"],
+	[4, 1024, [4], "under"],
+	[4, 1023, [2, 2], "beside"],
+	[4, 640, [2, 2], "beside"],
+	[4, 639, [1, 1, 1, 1], "beside"],
+	[4, 320, [1, 1, 1, 1], "beside"],
+] as const;
+
+test("Quick Access goes one to a row below 640 px; from it three go three to a row, two two to a row, and four two to a row and four from 1,024 px; a narrow tile has its label under its drawing", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (const count of [1, 2, 3, 4]) {
+		await withHomepageMenus(admin, { quickAccess: SHORTCUTS.slice(0, count) }, async () => {
+			await page.goto("/");
+			const tiles = quickAccessTiles(page);
+			await expect(tiles).toHaveCount(count);
+			const items = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem");
+			for (const [shown, width, rows, label] of TILE_ROWS) {
+				if (shown !== count) continue;
+				await page.setViewportSize({ width, height: 900 });
+				const where = `${count} at ${width}`;
+				const forms = [];
+				for (const tile of await tiles.all()) forms.push(await tileForm(tile));
+				seen[where] = { rows: await itemsPerRow(items), forms };
+				expected[where] = {
+					rows: [...rows],
+					forms: forms.map(() => ({ drawing: [56, 56], label, inside: true, target: true })),
+				};
+			}
+		});
+	}
+	expect(seen).toEqual(expected);
+});
 
 /**
  * The six words titles keep whole that are widest at body size, semibold
@@ -917,89 +1021,120 @@ const LONG_WORD_MENUS = [
 	[
 		{ label: "ความดันโลหิต", url: "/health" },
 		{ label: "ประจำหมู่บ้าน", url: "/services" },
+		{ label: "ความดันโลหิตสูง", url: "/news" },
 	],
 ];
 
-for (const width of [320, 375, 639, 640]) {
-	test(`at ${width} px a Quick Access label keeps the widest listed words whole, inside its card and clear of its arrow`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width, height: 900 });
-		const expectLayout = width < 640 ? expectLabelAboveArrow : expectArrowBesideLabel;
-		for (const quickAccess of LONG_WORD_MENUS) {
-			await withHomepageMenus(admin, { quickAccess }, async () => {
-				await page.goto("/");
-				const cards = quickAccessCards(page);
-				await expect(cards).toHaveCount(quickAccess.length);
-				for (const [index, { label, url }] of quickAccess.entries()) {
-					const card = cards.nth(index);
-					await expect(card).toHaveAccessibleName(label);
-					await expect(card).toHaveAttribute("href", url);
-					// Its holder is the card, so "outside" is measured against the card's content box.
-					expect(
-						await occurrencesOf(card.locator(":scope > span"), label),
-						`${label} at ${width} px`,
-					).toEqual({ found: 1, split: 0, outside: 0 });
-					await expectLayout(card, `${label} at ${width} px`);
+test("a Quick Access label keeps the widest listed words whole, inside its tile and clear of its drawing, also with the text spacing of WCAG 2.2 SC 1.4.12", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	for (const [menu, quickAccess] of LONG_WORD_MENUS.entries()) {
+		await withHomepageMenus(admin, { quickAccess }, async () => {
+			await page.goto("/");
+			const tiles = quickAccessTiles(page);
+			await expect(tiles).toHaveCount(quickAccess.length);
+			for (const spacing of ["as it is", "spaced"]) {
+				if (spacing === "spaced") await page.addStyleTag({ content: TEXT_SPACING });
+				// 1,180 px is where four tiles first have their labels beside their drawings.
+				for (const width of [320, 375, 639, 640, 768, 1024, 1180, 1440]) {
+					await page.setViewportSize({ width, height: 900 });
+					await expectNoHorizontalScroll(page, `long labels at ${width} px, ${spacing}`);
+					for (const [index, { label }] of quickAccess.entries()) {
+						const tile = tiles.nth(index);
+						const form = await tileForm(tile);
+						seen[`${label} of menu ${menu + 1} at ${width} px, ${spacing}`] = {
+							// Its holder is the tile, so "outside" is measured against the tile's content box.
+							word: await occurrencesOf(tile.locator(":scope > span"), label),
+							clear: typeof form !== "string" && form.label !== "over" && form.inside,
+						};
+					}
 				}
-				await expectNoHorizontalScroll(page, `long Quick Access labels at ${width} px`);
-			});
-		}
-	});
-}
+			}
+		});
+	}
+	expect(seen).toEqual(
+		Object.fromEntries(
+			Object.keys(seen).map((where) => [
+				where,
+				{ word: { found: 1, split: 0, outside: 0 }, clear: true },
+			]),
+		),
+	);
+});
 
-test("at 320 px a Quick Access label that wraps makes its row of cards taller, with no one fixed height, and every arrow stays at its card's lower right", async ({
+test("a Quick Access label that wraps makes its whole row of tiles taller, with no one fixed height", async ({
 	page,
 }) => {
 	const quickAccess = [
 		SHORTCUTS[0],
 		SHORTCUTS[1],
-		{ label: "คลินิกความดันโลหิตสูงประจำหมู่บ้านและการตรวจคัดกรองเบาหวาน", url: "/services" },
+		{
+			label: "คลินิกความดันโลหิตสูงประจำหมู่บ้านและการตรวจคัดกรองเบาหวานสำหรับผู้สูงอายุในชุมชน",
+			url: "/services",
+		},
 		SHORTCUTS[3],
 	];
 	await withHomepageMenus(admin, { quickAccess }, async () => {
-		await page.setViewportSize(MOBILE_VIEWPORT);
+		await page.setViewportSize({ width: 640, height: 900 });
 		await page.goto("/");
-		const cards = quickAccessCards(page);
-		await expect(cards).toHaveCount(quickAccess.length);
-		const heights = await cards.evaluateAll((links) =>
+		const tiles = quickAccessTiles(page);
+		await expect(tiles).toHaveCount(quickAccess.length);
+		const heights = await tiles.evaluateAll((links) =>
 			links.map((link) => link.getBoundingClientRect().height),
 		);
-		expect(heights[1], "the cards of a row are one height").toBeCloseTo(heights[0], 0);
-		expect(heights[3], "the cards of a row are one height").toBeCloseTo(heights[2], 0);
+		expect(heights[1], "the tiles of a row are one height").toBeCloseTo(heights[0], 0);
+		expect(heights[3], "the tiles of a row are one height").toBeCloseTo(heights[2], 0);
 		expect(heights[2] - heights[0], "the wrapped label's row is taller").toBeGreaterThan(20);
-		for (const [index, { label }] of quickAccess.entries()) {
-			await expectLabelAboveArrow(cards.nth(index), label);
-		}
 	});
 });
 
-for (const width of [640, 1440]) {
-	test(`at ${width} px a Quick Access card keeps its arrow beside its label at the H3 size`, async ({
-		page,
-	}) => {
-		await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
+test("under the pointer a Quick Access tile's border turns brand green and the tile keeps its place; each tile is one keyboard stop with its ring whole", async ({
+	page,
+}) => {
+	await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
+		for (const width of [320, 375, 640, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto("/");
-			const cards = quickAccessCards(page);
-			await expect(cards).toHaveCount(SHORTCUTS.length);
-			for (const [index, { label }] of SHORTCUTS.entries()) {
-				await expect(cards.nth(index)).toHaveCSS("font-size", "24px");
-				await expect(cards.nth(index)).toHaveCSS("min-height", "88px");
-				await expectArrowBesideLabel(cards.nth(index), `${label} at ${width} px`);
-			}
-			await expectQuickAccessAccessible(page, `Quick Access at ${width} px`);
-		});
+			const label = `Quick Access at ${width} px`;
+			await expectNoAxeViolations(page, label);
+			await expectVisibleFocusOnEveryStop(page, label);
+			await expectNoHorizontalScroll(page, label);
+		}
+		const tiles = quickAccessTiles(page);
+		await tiles.first().focus();
+		await page.keyboard.press("Tab");
+		await expect(tiles.nth(1), "a tile is one keyboard stop").toBeFocused();
+		await expectFocusRingWhole(tiles.nth(1), "a tile");
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await page.mouse.move(0, 0);
+		const tile = tiles.first();
+		await tile.scrollIntoViewIfNeeded();
+		await expect.poll(() => shownOpacity(tile)).toBe(1);
+		const place = await boxOf(tile, "the tile at rest");
+		const read = () =>
+			tile.evaluate((element) => {
+				const { borderTopColor, borderTopWidth } = getComputedStyle(element);
+				return `${borderTopWidth} ${borderTopColor}`;
+			});
+		await expect.poll(read).toBe(`1px ${await tokenColor(page, "border-default")}`);
+		await tile.hover();
+		await expect.poll(read).toBe(`1px ${await tokenColor(page, "brand-primary")}`);
+		expect(await boxOf(tile, "the tile under the pointer")).toEqual(place);
 	});
-}
+});
 
-/** Fail unless every shortcut opens its page natively, from its arrow and by Enter. */
+/** Fail unless every shortcut opens its page natively, from its drawing and by Enter. */
 async function expectShortcutsOpen(page: Page): Promise<void> {
 	await page.setViewportSize(MOBILE_VIEWPORT);
 	for (const { label, url } of SHORTCUTS) {
 		for (const open of [
-			(card: Locator) => card.locator("svg").click(),
-			(card: Locator) => card.press("Enter"),
+			async (tile: Locator) => {
+				await tile.scrollIntoViewIfNeeded();
+				const { x, y, width, height } = await boxOf(tile.locator("svg").first(), "the drawing");
+				await pressInside(page, tile, { x: x + width / 2, y: y + height / 2 }, label);
+			},
+			(tile: Locator) => tile.press("Enter"),
 		]) {
 			await page.goto("/");
 			await open(
@@ -1014,7 +1149,7 @@ async function expectShortcutsOpen(page: Page): Promise<void> {
 	}
 }
 
-test("at 320 px each Quick Access card opens its page from its arrow and by Enter", async ({
+test("at 320 px each Quick Access tile opens its page from its drawing and by Enter", async ({
 	page,
 }) => {
 	await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, () => expectShortcutsOpen(page));
@@ -1023,7 +1158,7 @@ test("at 320 px each Quick Access card opens its page from its arrow and by Ente
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("at 320 px each Quick Access card opens its page from its arrow and by Enter", async ({
+	test("at 320 px each Quick Access tile opens its page from its drawing and by Enter", async ({
 		page,
 	}) => {
 		await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, () => expectShortcutsOpen(page));
