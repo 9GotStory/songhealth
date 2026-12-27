@@ -6,7 +6,7 @@
 // surface-soft (src/lib/picture-shape.ts). With `framed`, the lead's, a picture of every shape
 // shows whole, 14 px inside the frame. A focal point moves a crop alone: EmDash writes it as an
 // inline `object-position` (emdash 1.1.0 src/components/EmDashImage.astro `objectPosition`), which
-// a whole picture overrides. A picture whose size EmDash could not record fills the frame too, and
+// a whole picture overrides. A picture whose size EmDash could not record counts as landscape, and
 // there EmDash's own unlayered `height: auto` (`.emdash-image-media`, the same file) would beat the
 // utility, so the height is important.
 //

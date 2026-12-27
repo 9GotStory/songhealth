@@ -1375,6 +1375,9 @@ test("a picture whose size EmDash could not record keeps to its frame: whole in 
 		);
 	}
 	await page.goto("/");
+	await expect(activityTiles(page), "five Activities, so the newest is the large tile").toHaveCount(
+		5,
+	);
 	for (const width of [1440, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		for (const [name, item, inset] of [
@@ -2251,8 +2254,8 @@ test("the large Activity tile shows a portrait picture whole on surface-soft wit
 test("with fewer than five Activities all are small cards of one size with no large tile, four places to a row from 1,024 px, two from 640 px and rows below, the free places empty at the right; and with none the section is left out", async ({
 	page,
 }) => {
-	// Four counts, each at six widths, after returning the runtime's content to draft: 24 of a
-	// test's 30 seconds with four widths (near-timeout-reporter, #247 retro).
+	// Four counts, each at six widths and the last at ten, after returning the runtime's content to
+	// draft: 24 of a test's 30 seconds with four widths (near-timeout-reporter, #247 retro).
 	test.setTimeout(60_000);
 	await borrowAllContent();
 	await page.goto("/");
@@ -2807,11 +2810,13 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 /**
  * Fail when the title of a News or an Activity on `view`, the Homepage in the state `state` names,
  * is held to a number of lines or ends under its item's foot at a width from 320 to 1440 px, or
- * when the large tile's gradient, which starts 56 px above its words, leaves less than 80 px of
- * its picture clear.
+ * when the large tile's gradient leaves less than 80 px of its picture clear above it.
  */
 async function expectOwnTitlesWhole(view: Page, state: string) {
 	const faults: string[] = [];
+	await expect(activityTiles(view), "five Activities, so the newest is the large tile").toHaveCount(
+		5,
+	);
 	for (const width of HERO_WIDTHS) {
 		await view.setViewportSize({ width, height: 900 });
 		for (const [name, items] of [
@@ -2826,9 +2831,14 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 				if (!(await holdsNoLines(title))) faults.push(`${where}: held to its lines`);
 				if (words.y + words.height > box.y + box.height) faults.push(`${where}: under its foot`);
 				if (name === "Activity" && index === 0) {
-					const date = await boxOf(item.getByRole("paragraph"), where);
-					if (date.y - box.y < 80 + 56 - 0.5)
-						faults.push(`${where}: ${date.y - box.y} px above it`);
+					const clear = await item.locator("time").evaluate((time, top) => {
+						let ground: Element | null = time;
+						while (ground && getComputedStyle(ground).backgroundImage === "none") {
+							ground = ground.parentElement;
+						}
+						return ground ? ground.getBoundingClientRect().top - top : 0;
+					}, box.y);
+					if (clear < 79.5) faults.push(`${where}: ${clear} px of its picture clear`);
 				}
 			}
 		}

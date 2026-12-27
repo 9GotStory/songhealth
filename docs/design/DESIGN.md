@@ -561,8 +561,9 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 28 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
-  "Thai-title word") and "เสนอแนะ" (#513 comment 7568283528, item 2).
+- **The list:** 29 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+  "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2) and "สุขภาพ" (#696 comment
+  8122510523, item 1).
 - **Matching:**
   - the longest listed word wins at each place ("ความดันโลหิตสูง" over "ความดันโลหิต");
   - every occurrence is kept;
@@ -3504,8 +3505,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   also animates its colour and shadow, and `DetailItem`'s term sits about 3 px above its value
   from 640 px, both shared and as before.
 - **A unit's name on `/about/personnel`** below 640 px sits beside its 40 px tile in 196 px at
-  320 px, so a long name takes three lines and Thai breaks it inside a compound ("สุข|ภาพ",
-  "ผู้|บริโภค"); nothing overflows (§7.3; #370 comment 7010716854). A leader's or a person's name
+  320 px, so a long name takes three lines and Thai breaks it inside a compound
+  ("ผู้|บริโภค"); nothing overflows (§7.3; #370 comment 7010716854). A leader's or a person's name
   and position wrap at a word boundary in their text column (#367 comment 7006867147, item 1).
 - **A rich-text body that opens with a heading** starts 64 px under the field below 1,024 px and
   72 px from 1,024 px on a Basic Page, and 80 px under the tiles on `/about`, in place of 32 / 40
@@ -4419,5 +4420,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   a portrait picture shows whole on it (`SmallCard`, `CardPicture`, §7.3). `ContentCard` is the lists'
   alone, so the News card's measures the Homepage and a list shared stand in §7.3. §3.1 gains
   `lead-title`, `large-tile-title`, `row-title` and `small-card-title`. §2, §3, §3.2, §4, §5, §6, §7.1,
-  §8, §8.2 and §8.12 follow. No token changes its value. Authority: spec #692 "The Homepage", "Shared
-  pieces" and "Titles", and #696 comment 8120680399.
+  §8, §8.2 and §8.12 follow. No token changes its value. "สุขภาพ" joins §4.1's list, and §10's note on a
+  unit's name follows. Authority: spec #692 "The Homepage", "Shared pieces" and "Titles", and #696
+  comments 8120680399 and 8122510523.
