@@ -1,0 +1,10 @@
+home-news-activities-five-1024.png	/@1024
+home-news-activities-five-1440.png	/@1440
+home-news-activities-five-320.png	/@320
+home-news-activities-five-375.png	/@375
+home-news-activities-five-768.png	/@768
+home-news-activities-three-1024.png	/@1024
+home-news-activities-three-1440.png	/@1440
+home-news-activities-three-320.png	/@320
+home-news-activities-three-375.png	/@375
+home-news-activities-three-768.png	/@768
