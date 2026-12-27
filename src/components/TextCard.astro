@@ -44,6 +44,7 @@ const titleId = `text-card-${crypto.randomUUID()}`;
 		{(topic || date) && (
 			<p class:list={["text-14 wrap-anywhere text-text-secondary", !topic && "max-md:hidden"]}>
 				{topic}
+				{topic && " "}
 				{date && (
 					<span class="whitespace-nowrap max-md:hidden">
 						{topic && <span aria-hidden="true">{"· "}</span>}

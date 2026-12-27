@@ -1463,6 +1463,8 @@ test("from 1,024 px the lead News stands at the left of its four rows and below 
 test("under the pointer and on the keyboard's focus a News' and an Activity's picture grows by 4 % and its title is underlined where the item stands, with reduced motion preferred the picture stays, and a press on it opens the item", async ({
 	page,
 }) => {
+	// Four items in three states, with motion and without, take a test's 30 seconds.
+	test.setTimeout(60_000);
 	const pictured = async (data: Record<string, unknown> = {}) => ({
 		data: {
 			...data,
@@ -2466,7 +2468,7 @@ test("the Contact Summary is one panel: on light green the heading ติดต�
 		await expectVisuallyHidden(telephone.getByText("โทรศัพท์"), "the number's name");
 		await expect(telephone).toHaveCSS("color", await tokenColor(page, "brand-dark"));
 		await expect(telephone).toHaveCSS("font-family", /^"?Anuphan/);
-		const hours = call.getByText(values.opening_hours);
+		const hours = call.getByRole("paragraph").filter({ hasText: values.opening_hours });
 		await expectVisuallyHidden(hours.getByText("เวลาทำการ"), "the hours' name");
 		const feedback = call.getByRole("link", { name: FEEDBACK_LINK, exact: true });
 		await expect(feedback).toHaveAttribute("href", "/contact/feedback");
@@ -2687,7 +2689,7 @@ test("each part of the Contact panel shows only when Office Contact or the site'
 				alone: across.first > across.panel - 3,
 				terms: await contact.getByRole("term").allTextContents(),
 				links: (await contact.getByRole("link").allTextContents()).map((link) =>
-					link.replace(/\s+/g, " ").trim(),
+					link.replace(/\s+/g, " ").replace(/\s*\(/g, " (").trim(),
 				),
 				words: words.filter((word) => text.includes(word)),
 			};

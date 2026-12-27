@@ -1105,6 +1105,8 @@ test("a Quick Access label that wraps makes its whole row of tiles taller, with 
 test("under the pointer and on the keyboard's focus a Quick Access tile rises 4 px with the lifted shadow and a green edge, its whole ring with it, and stays in its place with reduced motion preferred; each tile is one keyboard stop", async ({
 	page,
 }) => {
+	// Four widths with axe, then each state with motion and without, take a test's 30 seconds.
+	test.setTimeout(60_000);
 	await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
 		for (const width of [320, 375, 640, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
