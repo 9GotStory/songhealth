@@ -1505,14 +1505,20 @@ test("under the pointer and on the keyboard's focus a News' and an Activity's pi
 			await expect.poll(() => shownOpacity(item), { message: `${name} has come in` }).toBe(1);
 			const picture = item.locator("img");
 			await expectImageLoaded(picture, name);
-			const place = await boxOf(item, name);
+			// Its place in its section: the key before the focus can scroll the page.
+			const section = item.locator("xpath=ancestor::section[1]");
+			const placeOf = async () => {
+				const { x, y, width: across, height } = await boxOf(item, name);
+				return { x, y: Math.round(y - (await boxOf(section, name)).y), across, height };
+			};
+			const place = await placeOf();
 			const width = async () => (await boxOf(picture, name)).width;
 			const rest = await width();
 			const title = item.getByRole("heading", { level: 3 });
 			const answer = async () => ({
 				underlined: (await textStyle(title)).underline,
 				grown: Math.round(((await width()) / rest) * 1000) / 1000,
-				place: await boxOf(item, name),
+				place: await placeOf(),
 			});
 			const still = { underlined: false, grown: 1, place };
 			const answered = { underlined: true, grown: motion === "reduce" ? 1 : 1.04, place };
