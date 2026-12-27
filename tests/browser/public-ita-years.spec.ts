@@ -66,6 +66,7 @@ import {
 	listedItem,
 	listedTitles,
 	pressInside,
+	pressLowerCorner,
 	readListField,
 	ringsOverFieldUnbanded,
 	rowTileStates,
@@ -605,16 +606,14 @@ test("each fiscal year's card on the ITA landing is one link over the field's lo
 		const card = yearCard(page, NEWER);
 		const tile = yearCardParts(card).tile;
 		if (how === "Enter") await card.press("Enter");
-		else if (how === "the tile" && (await tile.count()) === 0) {
+		else if (how === "the lower corner") await pressLowerCorner(page, card, "the card");
+		else if ((await tile.count()) === 0) {
 			opened.push(`${how}: no tile`);
 			continue;
 		} else {
-			const box = await boxOf(how === "the tile" ? tile : card, how);
-			const point =
-				how === "the tile"
-					? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-					: { x: box.x + box.width - 12, y: box.y + box.height - 12 };
-			await pressInside(page, card, point, how);
+			const box = await boxOf(tile, how);
+			const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			await pressInside(page, card, middle, how);
 		}
 		await page.waitForURL(`**/ita/${NEWER}`, { timeout: 5_000 }).catch(() => undefined);
 		opened.push(`${how}: ${new URL(page.url()).pathname}`);

@@ -75,5 +75,20 @@ export default defineConfig(
 			"@typescript-eslint/no-unused-vars": "off",
 		},
 	},
+	{
+		// A press at a fixed distance from a card's corner misses a rounder card (#695 retro).
+		files: ["tests/browser/**/*.ts"],
+		rules: {
+			"no-restricted-syntax": [
+				"error",
+				{
+					selector:
+						"CallExpression[callee.property.name='click'] > ObjectExpression > Property[key.name='position']",
+					message:
+						"Press a card's lower corner with pressLowerCorner, another point with pressInside (tests/browser/public.helpers.ts).",
+				},
+			],
+		},
+	},
 	prettier,
 );

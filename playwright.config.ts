@@ -43,12 +43,16 @@ export default defineConfig({
     ["./tests/browser/error-overlay-reporter.ts"],
     ["./tests/browser/served-commit-reporter.ts"],
   ],
-  outputDir: "./.tmp/playwright-results",
+  // Playwright empties this folder as a run starts, so scripts/evidence-round.sh names one of its
+  // own for each step (#695 retro: a second run took the first one's failed page).
+  outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "./.tmp/playwright-results",
   workers: 1,
   use: {
     baseURL,
     extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
     contextOptions: { reducedMotion: "reduce" },
+    // A failed case leaves its page as a picture beside error-context.md (#695 retro).
+    screenshot: "only-on-failure",
   },
   projects: [
     {

@@ -37,6 +37,7 @@ import {
 	HOMEPAGE_HEADINGS,
 	boxOf,
 	listedItem,
+	pressLowerCorner,
 	shownLines,
 	shownOpacity,
 	test,
@@ -289,8 +290,7 @@ for (const width of [320, 375, 1440]) {
 					await clickCardSurface(page, card.getByText(SUMMARY, { exact: true }));
 				else if (target === "metadata") await clickCardSurface(page, card.locator("time"));
 				else {
-					const box = await card.boundingBox();
-					await card.click({ position: { x: box!.width - 8, y: box!.height - 8 } });
+					await pressLowerCorner(page, card, "the card");
 				}
 				await expectCardDestination(page, path, fixture);
 			}
@@ -412,9 +412,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 					await link.press("Enter");
 					await expectCardDestination(page, destination, fixture);
 					await page.goto("/");
-					// The lower corner, inside the widest card's radius, 28 px.
-					const box = await card.boundingBox();
-					await card.click({ position: { x: box!.width - 12, y: box!.height - 12 } });
+					await pressLowerCorner(page, card, "the card");
 					await expectCardDestination(page, destination, fixture);
 				}
 				await page.goto("/");
@@ -559,9 +557,7 @@ test.describe("native navigation without JavaScript", () => {
 					const card = homepageSection(page, heading)
 						.getByRole("article")
 						.filter({ hasText: fixture.title });
-					const box = await card.boundingBox();
-					// 12 px in: 8 px lies outside the Service card's corner, a radius of 28 px.
-					await card.click({ position: { x: box!.width - 12, y: box!.height - 12 } });
+					await pressLowerCorner(page, card, "the card");
 					await expectCardDestination(page, path, fixture);
 				}
 			},
@@ -581,9 +577,7 @@ async function expectLowerCornerAndEnter(
 	path: string,
 ) {
 	await page.goto(list);
-	await card.scrollIntoViewIfNeeded();
-	const box = await boxOf(card, "the card");
-	await card.click({ position: { x: box.width - 8, y: box.height - 8 } });
+	await pressLowerCorner(page, card, "the card");
 	await expectCardDestination(page, path, fixture);
 	await page.goto(list);
 	await card.getByRole("link", { name: fixture.title, exact: true }).press("Enter");

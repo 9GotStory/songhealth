@@ -29,7 +29,10 @@ class RoundBox extends Sandbox {
 				join(ROOT, "scripts/evidence-round.sh"),
 				this.path("repo/scripts/evidence-round.sh"),
 			);
-			this.script("repo/scripts/dev-runtime-env.sh", 'echo "called: $*"');
+			this.script(
+				"repo/scripts/dev-runtime-env.sh",
+				'echo "called: $*"; echo "failed pages: $PLAYWRIGHT_OUTPUT_DIR"',
+			);
 			this.script("repo/scripts/dev-runtime-verify.sh", 'echo "VERIFY: PASS"');
 			this.script("repo/scripts/dev-runtime-residue.sh", 'echo "RESIDUE: NONE"');
 			for (const suite of SUITES) this.write(`repo/tests/browser/${suite}.spec.ts`, "");
@@ -68,9 +71,17 @@ async function round(
 		const command = [box.path("repo/scripts/evidence-round.sh"), box.path("693/runs/round-1")];
 		const ran = await runProgram(box, tool("bash"), [...command, ...args], { env });
 		const browser = box.read("693/runs/round-1/browser.txt") ?? "";
+		const reads = box.read("693/runs/round-1/public-reads.txt") ?? "";
 		const wrong = calls
 			.filter((call) => !browser.split("\n").includes(call))
 			.map((call) => `the browser step lacks "${call}": ${browser}`);
+		// Each step's failed pages stay in the round, apart from the other step's (#695 retro).
+		for (const [step, output] of Object.entries({ browser, "public-reads": reads })) {
+			const folder = box.path(`693/runs/round-1/${step}-failed`);
+			if (wanted.want === 0 && !output.includes(`failed pages: ${folder}\n`)) {
+				wrong.push(`the ${step} step keeps no failed page in ${folder}: ${output}`);
+			}
+		}
 		if (wanted.want !== 0 && browser) wrong.push(`a refused round ran the suites: ${browser}`);
 		expectAsWanted(ran, misses(ran, wanted, wrong));
 	} finally {

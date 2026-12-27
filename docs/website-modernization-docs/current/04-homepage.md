@@ -1,8 +1,8 @@
 # Homepage — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 04-homepage
-> **Status:** CLEAN REBASELINE v2.9 — CURRENT
-> **Version:** 2.9
+> **Status:** CLEAN REBASELINE v2.8 — CURRENT
+> **Version:** 2.8
 > **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, a Quick Access shortcut to another website, and a Service's summary at every width
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`
 > **Purpose:** กำหนด homepage information priority, sections, curation, responsive/accessibility behavior โดยไม่กำหนด component implementation หรือสร้าง homepage CMS subsystem

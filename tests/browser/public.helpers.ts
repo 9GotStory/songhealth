@@ -870,6 +870,32 @@ export async function pressInside(
 	await page.mouse.click(point.x, point.y);
 }
 
+/**
+ * Press `card`'s lower right corner, 4 px inside its rounding, which is read from the card or the
+ * part of it that fills the corner: a fixed distance that suits one card's radius lies outside a
+ * rounder one's (#695 retro: 8 px in, under a radius of 28 px, pressed nothing).
+ */
+export async function pressLowerCorner(page: Page, card: Locator, label: string) {
+	await expect(card, label).toBeVisible();
+	const point = await card.evaluate((element) => {
+		// The corner in the window's middle: a card can be taller than the window.
+		const below = element.getBoundingClientRect().bottom - innerHeight / 2;
+		window.scrollBy({ top: below, behavior: "instant" });
+		const { right, bottom, width, height } = element.getBoundingClientRect();
+		let radius = 0;
+		for (const part of [element, ...element.querySelectorAll("*")]) {
+			const box = part.getBoundingClientRect();
+			if (Math.abs(box.right - right) > 1 || Math.abs(box.bottom - bottom) > 1) continue;
+			const drawn = Number.parseFloat(getComputedStyle(part).borderBottomRightRadius);
+			radius = Math.max(radius, Math.min(drawn, box.width / 2, box.height / 2));
+		}
+		// Where the corner's arc crosses its diagonal, then 4 px further in.
+		const inset = radius * (1 - Math.SQRT1_2) + 4;
+		return { x: right - Math.min(inset, width / 2), y: bottom - Math.min(inset, height / 2) };
+	});
+	await pressInside(page, card, point, `${label}, its lower corner`);
+}
+
 /** The text styles of `part` as the page is laid out now. */
 export function textStyle(part: Locator) {
 	return part.evaluate((element) => {
@@ -1365,6 +1391,26 @@ export function shownOpacity(part: Locator): Promise<number> {
 			opacity *= Number(getComputedStyle(node).opacity);
 		}
 		return opacity;
+	});
+}
+
+/**
+ * "nothing" once `part` shows at full strength; until then what holds it back, how opaque and
+ * where in the window, so a failed wait says where the page stood (#695 retro: a reveal read 0.9937
+ * for five seconds once, and nothing kept what held it).
+ */
+export function whatHolds(part: Locator): Promise<string> {
+	return part.evaluate((element) => {
+		const held: string[] = [];
+		for (let node: Element | null = element; node; node = node.parentElement) {
+			const { opacity } = getComputedStyle(node);
+			if (opacity === "1") continue;
+			const { top, bottom } = node.getBoundingClientRect();
+			held.push(`${node.localName} at ${opacity}, from ${top} to ${bottom} px`);
+		}
+		if (held.length === 0) return "nothing";
+		const { scrollHeight } = document.documentElement;
+		return `${held.join("; ")}, in a window of ${innerHeight} px scrolled to ${scrollY} of ${scrollHeight}`;
 	});
 }
 
@@ -3917,12 +3963,12 @@ export async function expectDestinationCardsUnderPointer(
 			await page.goto(path);
 			await card.scrollIntoViewIfNeeded();
 			const tile = await boxOf(card.getByTestId("service-icon"), `${title}: the tile`);
-			const whole = await boxOf(card, `${title}: the card`);
-			const point =
-				where === "its tile"
-					? { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 }
-					: { x: whole.x + whole.width - 8, y: whole.y + whole.height - 8 };
-			await pressInside(page, card.getByRole("link"), point, `${title}, ${where}`);
+			const middle = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
+			if (where === "its tile") {
+				await pressInside(page, card.getByRole("link"), middle, `${title}, ${where}`);
+			} else {
+				await pressLowerCorner(page, card.getByRole("link"), title);
+			}
 			await expect(page, `${title} from ${where}`).toHaveURL(href);
 		}
 		await page.goto(path);

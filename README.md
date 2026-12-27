@@ -419,7 +419,8 @@ node scripts/red-run-unchanged.ts <run output>
 # T021 public reads, only through the coordinator, from a checkout at the promoted commit
 scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 # the evidence round of a promoted ticket, once, after /code-review's fixes: the browser suites,
-# T021, verify and residue, each in a file of its own, with its temp folder on disk (#653 retro); it
+# T021, verify and residue, each in a file of its own, with its temp folder on disk (#653 retro),
+# and each failed case's page, its picture and text, in <out-dir>/<step>-failed (#695 retro); it
 # refuses a workstation short of memory, and --wait reads the memory until there is room (#682
 # retro). It refuses a ticket with no review report unless given --before-review, and --suites runs
 # the suites it names with those of the shared parts, in place of the full suite (#693 retro)
@@ -527,7 +528,9 @@ below is installed, it fills every page, so the script alone captures a page wit
 the dataset does not hold, such as a Document whose file was deleted, takes its content from
 `scripts/dev-runtime-env.sh node scripts/capture-with-fixtures.ts <fixtures-module> <out-dir>`. The
 runner makes the module's synthetic content, captures the paths the module returns, and removes
-everything it made. A selector as a third argument, such as
+everything it made. `scripts/hold-fixtures.ts <fixtures-module> [<minutes>]`, run the same way,
+keeps the module's content up for a look in a browser instead, until it is stopped. A selector as a
+third argument of the runner, such as
 `'section[aria-labelledby=home-leadership]'`, captures that element alone on each page, to look at
 one part of a long page. `--only <name-prefix>` keeps the pages whose capture's name starts with it,
 for a selector the module's other pages lack. A module whose capture's name another module already
@@ -543,7 +546,7 @@ text's own pixels at five widths, then each text's lowest reading; its header sa
 every text on it is read, which is what a spec's or a hand-off's "every text" asks for; `--fold`
 gives one closing line to the texts that differ only in their numbers. A page a fixtures module makes is
 named `fixture:<capture's name>`. A focus ring over two surfaces, such as a card over
-the deep field's edge, is read the same way with
+the deep field's edge, or on a card that rises with focus, is read the same way with
 `node scripts/measure-focus-contrast.ts [--fixtures <module>] [--style <css>] <path> <selector>...`
 (CODING_STANDARDS "Public pages"); each reading names what it measured.
 

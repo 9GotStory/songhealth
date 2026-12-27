@@ -120,6 +120,7 @@ import {
 	shownOpacity,
 	siteTitleParts,
 	test,
+	whatHolds,
 	TEXT_SPACING,
 	thaiDate,
 	tokenColor,
@@ -2867,19 +2868,19 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 			for (const [index, title] of titles.entries()) {
 				await title.scrollIntoViewIfNeeded();
 				await expect
-					.poll(() => shownOpacity(title), {
+					.poll(() => whatHolds(title), {
 						message: `${order[index + 1]}, in the window, shows`,
 					})
-					.toBe(1);
+					.toBe("nothing");
 				for (const item of await homepageSection(page, order[index + 1])
 					.getByRole("listitem")
 					.all()) {
 					await item.scrollIntoViewIfNeeded();
 					await expect
-						.poll(() => shownOpacity(item), {
+						.poll(() => whatHolds(item), {
 							message: `an item of ${order[index + 1]}, in the window, shows`,
 						})
-						.toBe(1);
+						.toBe("nothing");
 				}
 			}
 		});
@@ -2917,11 +2918,11 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 						(element) => element.textContent?.trim() || element.getAttribute("aria-labelledby"),
 					);
 					await expect
-						.poll(() => shownOpacity(focused), {
+						.poll(() => whatHolds(focused), {
 							message: `${name}, focused at ${viewport.width} px, shows whole`,
 							timeout: 3_000,
 						})
-						.toBe(1);
+						.toBe("nothing");
 				}
 			}
 			await page.setViewportSize(DESKTOP_VIEWPORT);

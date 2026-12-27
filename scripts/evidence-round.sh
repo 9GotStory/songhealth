@@ -127,8 +127,11 @@ printf 'evidence-round: %s, %s\n' "$head" "$(LC_ALL=C date -u +%FT%TZ)"
 uptime
 free -m | sed -n 2,3p
 ps -eo pcpu,comm --sort=-pcpu | head -6
-run browser scripts/dev-runtime-env.sh npm run test:browser ${suites[@]:+-- "${suites[@]}"}
-run public-reads scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
+# Each step keeps what Playwright left of a failed case, its page's picture and text, in the round.
+PLAYWRIGHT_OUTPUT_DIR=$out/browser-failed \
+  run browser scripts/dev-runtime-env.sh npm run test:browser ${suites[@]:+-- "${suites[@]}"}
+PLAYWRIGHT_OUTPUT_DIR=$out/public-reads-failed \
+  run public-reads scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 run verify scripts/dev-runtime-verify.sh
 run residue scripts/dev-runtime-residue.sh
 grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|did not run)|^host load' \

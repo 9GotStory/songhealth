@@ -1,11 +1,14 @@
 // Synthetic content for the runners that need some on the development runtime
-// (scripts/capture-with-fixtures.ts, scripts/measure-latency.ts): a FixtureKit that makes entries,
-// terms and pictures through the native API with the development PAT (SONGHEALTH_DEV_ACCESS), and
-// removes everything it made when the run ends, even when a step fails. Office Contact, the
-// `social` handles and the Homepage menus it sets are restored then too, and the entries it
-// borrowed are published again. Every slug carries the
+// (scripts/capture-with-fixtures.ts, scripts/hold-fixtures.ts, scripts/measure-latency.ts): a
+// FixtureKit that makes entries, terms and pictures through the native API with the development PAT
+// (SONGHEALTH_DEV_ACCESS), and removes everything it made when the run ends, even when a step
+// fails. Office Contact, the `social` handles and the Homepage menus it sets are restored then too,
+// and the entries it borrowed are published again. Every slug carries the
 // synthetic mark, so scripts/dev-runtime-residue.sh finds anything a failed cleanup leaves. The
 // origin is PLAYWRIGHT_BASE_URL, else http://127.0.0.1:4324.
+
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import * as helpers from "../tests/browser/cms.helpers.ts";
 import type { Fixtures } from "./capture-with-fixtures.ts";
@@ -58,13 +61,19 @@ export interface FixtureKit {
 }
 
 /**
- * Whether a module loaded by path (capture-with-fixtures.ts, contrast-kit.ts) has the default
- * export a fixtures module must have: a function.
+ * Whether a module loaded by path has the default export a fixtures module must have: a function.
  */
-export function hasFixtures(module: unknown): module is { default: Fixtures } {
+function hasFixtures(module: unknown): module is { default: Fixtures } {
 	return typeof module === "object" && module !== null && "default" in module
 		? typeof module.default === "function"
 		: false;
+}
+
+/** The function the fixtures module at `path` exports, which makes its content. */
+export async function loadFixtures(path: string): Promise<Fixtures> {
+	const module: unknown = await import(pathToFileURL(resolve(path)).href);
+	if (!hasFixtures(module)) throw new Error(`${path} has no default export function`);
+	return module.default;
 }
 
 /** The development runtime's origin. */

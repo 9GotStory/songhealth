@@ -2,8 +2,6 @@
 // the origin they read, a page opened at each width with its animations stopped, the run with a
 // fixtures module, PNG screenshots decoded to pixels, and WCAG 2.2's contrast ratio.
 
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { chromium, type Page } from "@playwright/test";
 
 import { SYNTHETIC_REFERRER } from "../playwright.config.ts";
@@ -143,11 +141,9 @@ export async function measureAtEachWidth(
 		await measure(path);
 		return;
 	}
-	const { hasFixtures, withFixtureKit } = await import("./fixture-kit.ts");
+	const { loadFixtures, withFixtureKit } = await import("./fixture-kit.ts");
 	await withFixtureKit(async (kit) => {
-		const module: unknown = await import(pathToFileURL(resolve(fixtures)).href);
-		if (!hasFixtures(module)) throw new Error(`${fixtures} has no default export function`);
-		const captures = await module.default(kit);
+		const captures = await (await loadFixtures(fixtures))(kit);
 		await measure(
 			path.startsWith(FIXTURE) ? fixturePath(captures, path.slice(FIXTURE.length)) : path,
 		);
