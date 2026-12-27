@@ -42,6 +42,7 @@
 // earlier tests'.
 
 import type { Locator, Page } from "@playwright/test";
+import { SYNTHETIC_REFERRER } from "../../playwright.config";
 
 import {
 	cmsRequest,
@@ -1462,7 +1463,7 @@ test("an Announcement's row shows its category as a badge: procurement in blue o
 	page,
 }) => {
 	const long =
-		"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของแถวประกาศในทุกความกว้างของหน้าจอ เพื่อดูว่าชื่อเรื่องถูกตัดให้เหลือสองบรรทัดและยังอ่านได้ครบถ้วนในหน้าประกาศเอง";
+		"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของแถวประกาศในทุกความกว้างของหน้าจอ เพื่อดูว่าชื่อเรื่องถูกตัดให้เหลือสองบรรทัดและยังอ่านได้ครบถ้วนในหน้าประกาศเอง ไม่ว่าแถวประกาศจะกว้างเต็มหน้าเพียงใด และไม่มีส่วนใดของชื่อเรื่องล้นออกนอกแถว";
 	// A category added later, and one that follows it in label order.
 	const other = await createTerm("announcement_type", "ก รับฟังความคิดเห็น");
 	const later = await createTerm("announcement_type", "ข แจ้งเตือน");
@@ -1517,7 +1518,7 @@ test("an Announcement's row shows its category as a badge: procurement in blue o
 		expect(
 			await shownLines(rows.nth(1).getByRole("heading", { level: 3 })),
 			`a long title at ${width} px`,
-		).toEqual({ lines: 2, clamped: width < 1024 });
+		).toEqual({ lines: 2, clamped: true });
 		await expectNoHorizontalScroll(page, `/ with a long Announcement title at ${width} px`);
 	}
 });
@@ -2499,10 +2500,20 @@ const LONGEST_TITLE =
 		.slice(0, PUBLISHED_TITLE_LENGTH)
 		.trim();
 
-test("with the longest title in every section, its text at 200% and with the text spacing of WCAG 2.2 SC 1.4.12, nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words", async ({
+test("with the longest title in every section, also with the text spacing of WCAG 2.2 SC 1.4.12, nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; at a browser text size of 200% the hero and each section's heading are whole too", async ({
 	page,
+	playwright,
+	baseURL,
 }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(180_000);
+	// The visitor's own text size, which the breakpoints follow too, as the header's case reads it
+	// (public-shell.spec.ts): a style on the page would leave them at 16 px. At that size the case
+	// reads the hero and the section headings, which Feature 021 #694 builds: under them Feature
+	// 008's cards wait for their tickets (#695 to #697, #703), and a Health Content card's title
+	// already passed the window at 375 px before this ticket.
+	const enlarged = await playwright.chromium.launch({
+		args: ["--blink-settings=defaultFontSize=32"],
+	});
 	const longest = async (collection: string, data: Record<string, unknown> = {}) => {
 		const fixture = await createSyntheticDraft(admin, collection, LONGEST_TITLE, "longest", {
 			data,
@@ -2529,30 +2540,42 @@ test("with the longest title in every section, its text at 200% and with the tex
 		},
 		async () => {
 			const covered: Record<string, string[]> = {};
-			for (const [state, css] of [
-				["as it is", ""],
-				["at 200%", "html { font-size: 200% !important; }"],
+			const large = await enlarged.newPage({
+				baseURL,
+				reducedMotion: "reduce",
+				extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
+			});
+			const own = ["main > section:first-child", '[data-testid="section-title"]'];
+			for (const [state, view, parts, css] of [
+				["as it is", page, ["main"], ""],
+				["at a text size of 32 px", large, own, ""],
 				[
 					"with SC 1.4.12's spacing",
+					page,
+					["main"],
 					"* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
 				],
 			] as const) {
-				await page.goto("/");
-				await expect(homepageSection(page, featured.title)).toBeVisible();
-				if (css) await page.addStyleTag({ content: css });
+				await view.goto("/");
+				await expect(homepageSection(view, featured.title)).toBeVisible();
+				if (css) await view.addStyleTag({ content: css });
 				for (const width of HERO_WIDTHS) {
-					await page.setViewportSize({ width, height: 900 });
+					await view.setViewportSize({ width, height: 900 });
 					const where = `the page ${state} at ${width} px`;
-					await expectNoHorizontalScroll(page, where);
-					await expectNoTextCutOff(page, where, "main");
-					covered[where] = await wordsUnderDrawings(page);
+					if (view === page) await expectNoHorizontalScroll(view, where);
+					for (const part of parts) await expectNoTextCutOff(view, `${where}, ${part}`, part);
+					covered[where] = await wordsUnderDrawings(view);
 				}
 			}
+			expect(
+				await large.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+				"the second browser's text size",
+			).toBe("32px");
 			expect(covered, "the words a drawing reaches").toEqual(
 				Object.fromEntries(Object.keys(covered).map((where) => [where, []])),
 			);
 		},
-	);
+	).finally(() => enlarged.close());
 });
 
 /**

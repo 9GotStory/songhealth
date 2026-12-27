@@ -216,6 +216,11 @@ export async function expectNoTextCutOff(page: Page, label: string, part = "body
 			if (style.textOverflow === "ellipsis") continue;
 			let inScroller = false;
 			for (let up: Element | null = element; up; up = up.parentElement) {
+				// Text out of sight, in a box of 1 px that clips it, as a heading only a screen reader has.
+				if (up.getBoundingClientRect().width <= 1 && getComputedStyle(up).overflowX !== "visible") {
+					inScroller = true;
+					break;
+				}
 				if (up !== document.body && up !== document.documentElement && scrolls(up)) {
 					inScroller = true;
 					break;
