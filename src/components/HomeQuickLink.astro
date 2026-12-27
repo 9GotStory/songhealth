@@ -46,6 +46,7 @@ const siteOrigin = ownSiteOrigin(Astro.url);
 			<ThaiTitle text={label} />
 			{isExternalHref(href, siteOrigin) && (
 				<>
+					{" "}
 					<span class="sr-only">(เว็บไซต์อื่น)</span>
 					<ArrowUpRight class="inline shrink-0" size={16} />
 				</>

@@ -412,8 +412,9 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 					await link.press("Enter");
 					await expectCardDestination(page, destination, fixture);
 					await page.goto("/");
+					// The lower corner, inside the widest card's radius, 28 px.
 					const box = await card.boundingBox();
-					await card.click({ position: { x: box!.width - 8, y: box!.height - 8 } });
+					await card.click({ position: { x: box!.width - 12, y: box!.height - 12 } });
 					await expectCardDestination(page, destination, fixture);
 				}
 				await page.goto("/");

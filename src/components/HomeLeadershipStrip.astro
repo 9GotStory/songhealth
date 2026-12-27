@@ -12,7 +12,9 @@
 // under the heading and the link under them. The people divide their row equally from `sm`,
 // whether three, two or one show, and go one to a row below it.
 //
-// The heading is compact, at a card's title size, in place of the section heading (SectionTitle).
+// The heading is compact, at a card's title size, in place of the section heading (SectionTitle). A
+// word a name keeps whole (ThaiTitle) may break where the person's room is under 14 rem, as three
+// side by side have it on a small tablet.
 import { LEADERSHIP_PAGE } from "../lib/about";
 import type { PersonnelEntry } from "../lib/personnel";
 import { shownName } from "../lib/personnel-directory";
@@ -37,10 +39,10 @@ const { path, title } = LEADERSHIP_PAGE;
 	</h2>
 	<ol class="grid w-full gap-3 sm:auto-cols-fr sm:grid-flow-col sm:gap-5">
 		{people.map(({ data }) => (
-			<li class="flex min-w-0 items-center gap-3.5">
+			<li class="@container flex min-w-0 items-center gap-3.5">
 				<PersonPicture picture={data.profile_image} size={64} />
 				<div class="min-w-0">
-					<h3 class="text-copy/[1.35] font-medium wrap-anywhere text-brand-dark">
+					<h3 class="text-copy/[1.35] font-medium wrap-anywhere text-brand-dark @max-[14rem]:[&_span]:whitespace-normal">
 						<ThaiTitle text={shownName(data)} />
 					</h3>
 					{data.current_assignment && (

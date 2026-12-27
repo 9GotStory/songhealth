@@ -1790,7 +1790,8 @@ first section under the hero (§8), and lies on the section's ground without a c
   its top or around its focal point (§7.3), with no ring; 14 px beside it the shown name as an H3
   at 16 px on a line of 1.35, at 500, in `brand-dark`, and the current assignment at 14 px in
   `text-secondary`. Unit and public contact are not shown, and no person is a link. Without a
-  picture the circle is plain `surface-soft`.
+  picture the circle is plain `surface-soft`. A word the name keeps whole (§4.1) may break where the
+  person's room is under 14 rem, as three side by side have it on a small tablet.
 - **From `wide`** the strip is one row, its parts 40 px apart: the heading, the people, the link.
   **Below `wide`** they lie one under another, 14 px apart. The people divide their row equally from
   `sm`, 20 px apart, whether three, two or one show, and go one to a row below it, 12 px apart.

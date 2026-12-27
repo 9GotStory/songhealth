@@ -743,7 +743,7 @@ test("under the pointer and on the keyboard's focus a Service card rises 4 px wi
 		await expect(page).toHaveURL(`/services/${service.slug}`);
 		await page.goto("/");
 		await link.hover();
-		await expect.poll(shadow).toBe(await tokenShadow(page, "lift"));
+		await expect.poll(shadow, "under the pointer").toEqual(await tokenShadow(page, "lift"));
 		await page.mouse.move(0, 0);
 		await expect.poll(shadow, "without the pointer").toBe(rest);
 		// The section heading's link comes just before the card in the keyboard's order.
@@ -755,6 +755,7 @@ test("under the pointer and on the keyboard's focus a Service card rises 4 px wi
 			await tokenColor(page, "brand-primary"),
 		);
 		await expectFocusRingWhole(link, "the Service card");
+		await expect.poll(shadow, "with focus").toEqual(await tokenShadow(page, "lift"));
 		const place = await boxOf(card, "the card's place");
 		for (const [name, part] of [
 			["the surface", surface],
