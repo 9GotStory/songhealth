@@ -15,6 +15,13 @@
 // "Media"). So every <Image> passes `placeholder={false}`, unless its classes are written out in
 // the tag as one string that does not crop it with `object-cover`: classes held in a constant, a
 // list or a prop may crop it, where this test cannot read them.
+//
+// A picture without a recorded size keeps to its box only by its tag's own classes (#696 retro).
+// EmDash gives such a picture an unlayered `height: auto` (emdash 1.1.0
+// src/components/EmDashImage.astro `.emdash-image-media`), which beats a height utility: a card's
+// picture ran out of its frame, and a person's circle was an oval. So every <Image> names an
+// important height (`h-full!`), a shape (`aspect-square`), which works with an automatic height, or
+// `h-auto` where the picture's own height is meant.
 
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -136,6 +143,41 @@ function mayCrop(tag: string): boolean {
 function cropsWithPlaceholder(tag: string): boolean {
 	return mayCrop(tag) && !/\bplaceholder=\{false\}/.test(tag);
 }
+
+/** Whether the Image `tag` says its height in a way EmDash's own `height: auto` leaves standing. */
+function keepsItsHeight(tag: string): boolean {
+	return /(?<=["'`\s])(?:(?:h|size)-[^\s"'`]+!|aspect-[^\s"'`]+|h-auto)(?=["'`\s])/.test(tag);
+}
+
+describe("a CMS picture without a recorded size", () => {
+	it("keeps to its box: its tag names an important height, a shape or h-auto", async () => {
+		const found: string[] = [];
+		for (const { file, source } of await publicSources()) {
+			for (const { tag, index } of imageTags(source)) {
+				if (!keepsItsHeight(tag)) found.push(`${file}:${lineAt(source, index)}`);
+			}
+		}
+		assert.deepEqual(found, [], "these pictures lose their height to EmDash's `height: auto`");
+	});
+
+	it("is told apart from one whose height is a plain utility, or important at some widths only", () => {
+		const verdicts = {
+			'<Image class="absolute inset-0 size-full object-cover" />': false,
+			'<Image class="h-13 w-13" />': false,
+			'<Image class="h-20 w-full sm:h-full!" />': false,
+			"<Image class:list={[circle, zoom]} />": false,
+			'<Image class="absolute inset-0 h-full! w-full" />': true,
+			'<Image class:list={["size-full!", zoom]} />': true,
+			'<Image class:list={[framed ? "h-[calc(100%-28px)]! w-1" : "h-full!"]} />': true,
+			'<Image class="aspect-square w-full" />': true,
+			'<Image class="h-auto w-full" />': true,
+		};
+		assert.deepEqual(
+			Object.fromEntries(Object.keys(verdicts).map((tag) => [tag, keepsItsHeight(tag)])),
+			verdicts,
+		);
+	});
+});
 
 describe("a CMS picture cropped to its box", () => {
 	it("finds the pictures that are cropped", async () => {

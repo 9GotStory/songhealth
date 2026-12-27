@@ -413,6 +413,9 @@ node scripts/suites-for-change.ts <base>
 # `--repeat-each 3` command of the evidence round: before the full suite (#418 retro), or in its
 # place when tests and documents alone changed (#385 comment 7743247080)
 node scripts/changed-tests.ts <base>
+# each suite the change edits, run whole, before /code-review: a case can pass by itself and fail on
+# what an earlier one of its file left (#696 retro)
+scripts/whole-suites.sh <runs-dir> <base>
 # after a red run saved to a file: each field a failed toEqual already passes on the old runtime,
 # kept behaviour or a read that cannot fail (#394 retro)
 node scripts/red-run-unchanged.ts <run output>
@@ -422,8 +425,9 @@ scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 # T021, verify and residue, each in a file of its own, with its temp folder on disk (#653 retro),
 # and each failed case's page, its picture and text, in <out-dir>/<step>-failed (#695 retro); it
 # refuses a workstation short of memory, and --wait reads the memory until there is room (#682
-# retro). It refuses a ticket with no review report unless given --before-review, and --suites runs
-# the suites it names with those of the shared parts, in place of the full suite (#693 retro)
+# retro). It refuses a ticket with no review report, or with a changed suite that has not passed
+# whole, unless given --before-review, and --suites runs the suites it names with those of the
+# shared parts, in place of the full suite (#693 retro)
 scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]
 # each time an evidence log states for a run file, against the file's own time (#682 retro)
 node scripts/log-times.ts <evidence log>

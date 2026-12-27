@@ -8,8 +8,10 @@
 # scripts/suites-for-change.ts gives held 24 to 31 of 39 suites for four page tickets).
 # It is the last step before the pull request: it refuses, exit 2, while <out-dir>'s ticket folder
 # (.tmp/<ticket>/runs/<out-dir>) holds no /code-review report, reviews/<sha>..<sha>-<axis>.md,
-# since a fix after it needs a second round (#693 retro: two rounds of about 50 minutes).
-# `--before-review` is for a run no review comes before, such as a Release's.
+# since a fix after it needs a second round (#693 retro: two rounds of about 50 minutes). It refuses
+# too while a suite changed since a report's first commit has not passed whole as it stands, by
+# scripts/whole-suites.sh (#696 retro: a 20-minute round was the first run of a whole suite).
+# `--before-review` is for a run no review comes before, such as a Release's, and asks for neither.
 # Run it from the ticket's worktree once scripts/dev-runtime-update.sh has promoted its HEAD, and
 # commit nothing there until it ends: the public-read suite compares HEAD with the served commit. It
 # refuses a HEAD the runtime does not serve, and a worktree with changes, before the long suite
@@ -64,11 +66,25 @@ if ((${#named[@]} > 0)); then
   done < <(printf '%s\n' "${named[@]}" "${SHARED[@]}" | sed 's|.*/||; s|\.spec\.ts$||' | LC_ALL=C sort -u)
 fi
 reviews=$(realpath -m "$out/../../reviews")
+runs=$(dirname "$out")
 # A report is named by its range of commits; the brief the reviewers were given is not one.
-if [[ -z $reviewed ]] && ! find "$reviews" -maxdepth 1 -name '*.md' ! -name '*brief*' -printf '%f\n' 2>/dev/null |
-  grep -qE '^[0-9a-f]{7,}(\.\.|-)[0-9a-f]{7,}'; then
-  echo "evidence-round: no /code-review report in $reviews: review and fix first, or pass --before-review" >&2
-  exit 2
+if [[ -z $reviewed ]]; then
+  bases=$(find "$reviews" -maxdepth 1 -name '*.md' ! -name '*brief*' -printf '%f\n' 2>/dev/null |
+    sed -nE 's/^([0-9a-f]{7,})(\.\.|-)[0-9a-f]{7,}.*/\1/p' | sort -u)
+  if [[ -z $bases ]]; then
+    echo "evidence-round: no /code-review report in $reviews: review and fix first, or pass --before-review" >&2
+    exit 2
+  fi
+  for base in $bases; do
+    changed=$(git diff --name-only --diff-filter=d "$base" HEAD -- 'tests/browser/*.spec.ts') || exit 2
+    for file in $changed; do
+      suite=$(basename "$file" .spec.ts)
+      [[ -f $runs/whole/$suite-$(git rev-parse "HEAD:$file").txt ]] || {
+        echo "evidence-round: $suite changed and has not passed whole as it stands: scripts/whole-suites.sh $runs $base" >&2
+        exit 2
+      }
+    done
+  done
 fi
 served_and_clean() {
   local served
