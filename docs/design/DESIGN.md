@@ -763,7 +763,8 @@ this document names:
 - **News and Announcement:** News is editorial and leads with its headline; an Announcement states
   its current relevance. Both link to their canonical page.
 - **Health knowledge** reads differently from action links and from Health Reports.
-- **Quick Access** links only to existing V1 destinations, curated in the CMS: no second sitemap.
+- **Quick Access** links to existing pages of the site and to other websites (§8.11), curated in
+  the CMS: no second sitemap.
 - Hover is an enhancement: a link is understandable without it.
 - Loading, empty, expired, failed and unavailable states never render a dead link.
 - A section with nothing to show is left out or compacted, never filled with placeholder content.
@@ -783,8 +784,8 @@ this document names:
   the catalog's own Service card, with its 2 px `brand-primary` ring under the pointer, left with
   Feature 011 #340.
 - **The Service catalog's card** (`HomeServiceCard`; Feature 011 #340; spec #338 "The Service
-  catalog", decisions 13, 20 and 21), which the Homepage showed first (spec #239 "Frequently Used
-  Services") and which waits for the catalog's ticket of Feature 021:
+  catalog", decisions 13, 20 and 21) keeps Feature 011's look until the catalog's ticket of
+  Feature 021:
   - It is white, radius 22, 144 px high or more from `sm`, with 24 px of padding (16 px below
     `sm`); at rest it has the `card` shadow and under the pointer `deep`, as the lists' cards. It
     holds the Service's icon (§5), 24 px, in a `surface-soft` tile of 56 px (48 px below `sm`), the
@@ -1278,7 +1279,7 @@ without a breadcrumb.
   H1s "นโยบาย", "แผนงาน" and "ผลการดำเนินงาน", with `scroll-text`, `clipboard-list` and
   `chart-column`, their breadcrumbs through เกี่ยวกับเรา. None has a pill link or links under the
   lead, and each keeps its lead, its title in the head and its breadcrumb (spec #365 decision 4).
-- **`/about/leadership`** is labelled "บุคลากร", the Homepage Leadership strip's label (§8.5), over
+- **`/about/leadership`** is labelled "บุคลากร", over
   its H1 "ผู้บริหาร", with `user-round`, its breadcrumb through เกี่ยวกับเรา. It has no link, and
   keeps its lead, its title in the head and its breadcrumb (spec #365 decision 4; Feature 012
   #367).
@@ -1536,7 +1537,7 @@ without a breadcrumb.
 
 ## 8. Homepage
 
-Source: `current/04-homepage.md` v2.10 and `current/03-sitemap.md` v2.8. The sections, in `04` §3's
+Source: `current/04-homepage.md` v2.9 and `current/03-sitemap.md` v2.8. The sections, in `04` §3's
 order (Feature 021 #694; spec #692 "The Homepage"):
 
 1. Header / navigation / reachable search.
@@ -1548,7 +1549,7 @@ order (Feature 021 #694; spec #692 "The Homepage"):
 6. Current Announcements (the four newest, as dated rows; §8.7).
 7. Health Information (Health Topic chips, then the latest 4 Health Content items; §8.8).
 8. Activities (the latest five, by when they were held, as picture tiles; §8.10).
-9. Quick Access (optional, up to 4 shortcuts to canonical destinations; §8.11).
+9. Quick Access (optional, up to 4 shortcuts to pages of the site or to other websites; §8.11).
 10. Contact Summary (one card with the office's telephone, address and hours; §8.11).
 11. Footer.
 
@@ -3452,8 +3453,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   - `--header-offset` is a fixed 68 px (§3.1), so under a header made taller than that by a long
     configured title or tagline, what focus scrolls to can sit partly under the header (Product
     Owner, #240 comment 6788678539).
-- **A compact Quick Link card's height** grows with its label (§7.3), the taller proportions
-  accepted with Quick Access B (#190 comment 6707205912).
+- **A Quick Access tile's height** grows with its label, and its row's with it (§8.11).
 - **The Homepage's height** moves with the titles and the number of items (§8.2).
 - **The Homepage's motion** (#249 comment 6838503280):
   - a section's reveal runs only in a browser with scroll-driven animation; elsewhere the page
@@ -3581,7 +3581,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 ## 13. References and change history
 
-- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.10, 2026-12-27);
+- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.9, 2026-12-27);
   `03-sitemap.md` (v2.8, 2026-12-27); staff guidance in `05` §5.1.
 - Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md`; `README.md`;
   `CLAUDE.md`.

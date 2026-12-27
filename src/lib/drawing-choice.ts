@@ -4,6 +4,7 @@
 // the runtime, so node:test checks it directly.
 
 import { isExternalHref } from "./links.ts";
+import type { ServiceIconChoice } from "./service-icon.ts";
 
 /** The drawing of each icon name staff choose in the Service editor (src/lib/service-icon.ts). */
 const BY_ICON_NAME = {
@@ -25,7 +26,7 @@ const BY_ICON_NAME = {
 	โทรศัพท์: "phone",
 	แผ่นรายการ: "clipboard",
 	โทรโข่ง: "megaphone",
-} as const;
+} as const satisfies Record<ServiceIconChoice, string>;
 
 /** The drawing of a Service without a choice, or whose stored name the set has lost since. */
 const STANDARD = "care";

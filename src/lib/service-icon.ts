@@ -32,6 +32,9 @@ const ICON_BY_CHOICE = {
 	โทรโข่ง: "megaphone",
 } as const;
 
+/** The Thai name staff choose an icon by. */
+export type ServiceIconChoice = keyof typeof ICON_BY_CHOICE;
+
 /** A Service icon, by its Lucide name. */
 export type ServiceIconName = (typeof ICON_BY_CHOICE)[keyof typeof ICON_BY_CHOICE];
 

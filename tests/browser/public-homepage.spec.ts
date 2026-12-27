@@ -1928,6 +1928,14 @@ test.describe("without JavaScript", () => {
 			for (const name of HERO_DRAWINGS.card) {
 				await expect(heroOf(page).getByTestId(`drawing-${name}`)).toBeVisible();
 			}
+			for (const heading of [HOMEPAGE_HEADINGS.services, HOMEPAGE_HEADINGS.quickAccess]) {
+				await expect(
+					homepageSection(page, heading)
+						.getByTestId(/^drawing-/)
+						.first(),
+					`a drawing under ${heading}`,
+				).toBeVisible();
+			}
 		});
 	});
 });
@@ -2676,6 +2684,19 @@ test("with the longest title in every section nothing is past the window or cut 
 			await withLargeText({ playwright, baseURL }, async (large) => {
 				await expect(homepageSection(large, featured.title)).toBeVisible();
 				await expectPartsWhole(large, "at a text size of 32 px", own);
+				// A Service card under 14 rem, 448 px here, has its drawing under its words.
+				const card = homepageSection(large, HOMEPAGE_HEADINGS.services).getByRole("article");
+				const places: Record<number, string> = {};
+				for (const width of [479, 480]) {
+					await large.setViewportSize({ width, height: 900 });
+					const name = await boxOf(card.getByRole("heading"), "the Service's name");
+					const drawing = await boxOf(card.getByTestId("drawing-care"), "its drawing");
+					places[width] = drawing.x >= name.x + name.width ? "beside" : "not beside";
+				}
+				expect(places, "a Service card's drawing at a text size of 32 px").toEqual({
+					479: "not beside",
+					480: "beside",
+				});
 			});
 		},
 	);

@@ -711,17 +711,26 @@ test("the Service cards take the six tints in turn by their place, each ground r
 				wave: element.querySelector('[data-testid="card-wave"]') !== null,
 			}));
 			const tint = await tokenColor(page, name);
+			// The tint at 42 %, over the white under it: its lighter mix.
+			const lighter = await surface.evaluate((element, token) => {
+				const probe = document.createElement("span");
+				probe.style.backgroundImage = `linear-gradient(color-mix(in oklab, var(--color-${token}) 42%, transparent) 100%)`;
+				element.append(probe);
+				const drawn = getComputedStyle(probe).backgroundImage;
+				probe.remove();
+				return drawn.slice("linear-gradient(".length, -1);
+			}, name);
 			seen.push({
 				name,
-				// The tint alone, then the tint at 42 % over the white under it.
 				from: image.startsWith("linear-gradient(135deg") && image.includes(`${tint} 0%`),
-				to: /\/ 0\.42\d*\) 100%\)$/.test(image),
+				to: image.endsWith(`, ${lighter})`),
 				under,
 				wave,
 			});
 			expected.push({ name, from: true, to: true, under: white, wave: true });
 		}
 		expect(seen).toEqual(expected);
+		await expectAccessibleAtEachWidth(page, "/ with a Service card of each tint");
 	});
 });
 
@@ -967,6 +976,9 @@ const TILE_ROWS = [
 	[2, 639, [1, 1], "beside"],
 	[3, 1440, [3], "beside"],
 	[3, 1024, [3], "beside"],
+	// 256 px and a third of a pixel less.
+	[3, 848, [3], "beside"],
+	[3, 847, [3], "under"],
 	[3, 768, [3], "under"],
 	[3, 640, [3], "under"],
 	[3, 639, [1, 1, 1], "beside"],
@@ -1008,9 +1020,9 @@ test("Quick Access goes one to a row below 640 px; from it three go three to a r
 });
 
 /**
- * The six words titles keep whole that are widest at body size, semibold
+ * Six words titles keep whole, the widest at body size, semibold
  * (scripts/thai-title-widths.ts), as labels of real pages. The Homepage shows 4 shortcuts at most,
- * so they take two menus.
+ * so they take two menus, the widest in both.
  */
 const LONG_WORD_MENUS = [
 	[
