@@ -66,6 +66,7 @@ import {
 	SYNTHETIC_FIXTURE_MARK,
 	trashEntry,
 	unpublishEntry,
+	uploadSyntheticMedia,
 	uploadSyntheticPicture,
 	visiblePublishedPersonnel,
 	withHomepageMenus,
@@ -93,6 +94,7 @@ import {
 	announcementDateTileOf,
 	announcementDateTilesAcross,
 	boxOf,
+	canvasJpeg,
 	detailOf,
 	entersAfter,
 	expect,
@@ -130,6 +132,7 @@ import {
 	thaiDate,
 	tokenColor,
 	unchangedTileStates,
+	unsizedPhoto,
 } from "./public.helpers";
 
 /** The Homepage menus with nothing in them, so no curated section shows. */
@@ -1349,6 +1352,51 @@ test("the lead News shows a landscape, a square and a portrait picture whole in 
 	await expectCrop(row(3), OFF_CENTRE_CROP, "a landscape picture with a focal point");
 });
 
+test("a picture whose size EmDash could not record keeps to its frame: whole in the lead News, and filling a News row, a small Activity card and the large tile", async ({
+	page,
+}) => {
+	const { mediaId } = await uploadSyntheticMedia(admin, {
+		filename: "homepage-unsized.jpg",
+		file: {
+			bytes: new Uint8Array(unsizedPhoto(await canvasJpeg(page, { width: 400, height: 600 }))),
+			type: "image/jpeg",
+		},
+	});
+	const featured_image = { id: mediaId };
+	for (const label of ["unsized-row", "unsized-lead"]) {
+		await publish("news", await create("news", label, { data: { featured_image } }));
+	}
+	for (const day of [1, 2]) {
+		await publish(
+			"activities",
+			await create("activities", `unsized-${day}`, {
+				data: { featured_image, activity_at: `2034-02-0${day}T03:00:00.000Z` },
+			}),
+		);
+	}
+	await page.goto("/");
+	for (const width of [1440, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const [name, item, inset] of [
+			["the lead News", newsCards(page).first(), 14],
+			["a News row", newsCards(page).nth(1), 0],
+			["the large Activity tile", activityTiles(page).first(), 0],
+			["a small Activity card", activityTiles(page).nth(1), 0],
+		] as const) {
+			const where = `${name} at ${width} px`;
+			const picture = item.locator("img");
+			await expectImageLoaded(picture, where);
+			await expect(picture, `${where}: no size recorded`).not.toHaveAttribute("width");
+			const frame = await boxOf(pictureFrame(item), where);
+			const box = await boxOf(picture, where);
+			expect([box.width, box.height].map(Math.round), where).toEqual(
+				[frame.width - 2 * inset, frame.height - 2 * inset].map(Math.round),
+			);
+			await expect(picture, where).toHaveCSS("object-fit", inset > 0 ? "contain" : "cover");
+		}
+	}
+});
+
 test("from 1,024 px the lead News stands at the left of its four rows and below above them, every one of the five shows at every width, a row is a 96 px picture beside its date and title under a line, and a title of the published length is whole", async ({
 	page,
 }) => {
@@ -2224,7 +2272,9 @@ test("with fewer than five Activities all are small cards of one size with no la
 			published.map(({ title }) => title),
 		);
 		const layouts: Record<number, unknown> = {};
-		for (const width of [1440, 1024, 1023, 640, 639, 375]) {
+		// Four places also on both sides of the widths where the gap alone changes.
+		const gapWidths = count === 4 ? [1100, 1099, 768, 767] : [];
+		for (const width of [1440, ...gapWidths, 1024, 1023, 640, 639, 375]) {
 			await page.setViewportSize({ width, height: 900 });
 			const { x, width: across } = await boxOf(list, "the list");
 			const columns = width >= 1024 ? 4 : width >= 640 ? 2 : 1;
@@ -2262,6 +2312,7 @@ test("with fewer than five Activities all are small cards of one size with no la
 		const seen = (columns: number) => ({ rows: rowsOf(columns), inPlace: true, dates: count });
 		expect(layouts, `${count} Activities`).toEqual({
 			1440: seen(4),
+			...(count === 4 && { 1100: seen(4), 1099: seen(4), 768: seen(2), 767: seen(2) }),
 			1024: seen(4),
 			1023: seen(2),
 			640: seen(2),
@@ -2753,6 +2804,38 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 	);
 }
 
+/**
+ * Fail when the title of a News or an Activity on `view`, the Homepage in the state `state` names,
+ * is held to a number of lines or ends under its item's foot at a width from 320 to 1440 px, or
+ * when the large tile's gradient, which starts 56 px above its words, leaves less than 80 px of
+ * its picture clear.
+ */
+async function expectOwnTitlesWhole(view: Page, state: string) {
+	const faults: string[] = [];
+	for (const width of HERO_WIDTHS) {
+		await view.setViewportSize({ width, height: 900 });
+		for (const [name, items] of [
+			["News", newsCards(view)],
+			["Activity", activityTiles(view)],
+		] as const) {
+			for (const [index, item] of (await items.all()).entries()) {
+				const where = `the ${name} in place ${index + 1} ${state} at ${width} px`;
+				const title = item.getByRole("heading");
+				const box = await boxOf(item, where);
+				const words = await boxOf(title, where);
+				if (!(await holdsNoLines(title))) faults.push(`${where}: held to its lines`);
+				if (words.y + words.height > box.y + box.height) faults.push(`${where}: under its foot`);
+				if (name === "Activity" && index === 0) {
+					const date = await boxOf(item.getByRole("paragraph"), where);
+					if (date.y - box.y < 80 + 56 - 0.5)
+						faults.push(`${where}: ${date.y - box.y} px above it`);
+				}
+			}
+		}
+	}
+	expect(faults, "the titles of News and the Activities").toEqual([]);
+}
+
 /** The hero, the first section of the page. */
 const HERO = "main > section:first-child";
 
@@ -2826,32 +2909,15 @@ test("with the longest title in every section nothing is past the window or cut 
 			};
 			await noScroll("as it is");
 			await expectPartsWhole(page, "as it is", ["main"]);
-			// The large Activity tile grows with its words, which leave 80 px of its picture clear.
-			const tile = activityTiles(page).first();
-			const clear: Record<number, unknown> = {};
-			for (const width of HERO_WIDTHS) {
-				await page.setViewportSize({ width, height: 900 });
-				const date = await boxOf(tile.locator("time"), "the large tile's date");
-				const title = tile.getByRole("heading");
-				const titleBox = await boxOf(title, "the large tile's title");
-				const tileBox = await boxOf(tile, "the large tile");
-				clear[width] = {
-					whole: await holdsNoLines(title),
-					inside: titleBox.y + titleBox.height <= tileBox.y + tileBox.height,
-					picture: date.y - tileBox.y >= 80,
-				};
-			}
-			expect(clear, "the longest title on the large Activity tile").toEqual(
-				Object.fromEntries(
-					HERO_WIDTHS.map((width) => [width, { whole: true, inside: true, picture: true }]),
-				),
-			);
+			await expectOwnTitlesWhole(page, "as it is");
 			await page.addStyleTag({ content: TEXT_SPACING });
 			await noScroll("with SC 1.4.12's spacing");
 			await expectPartsWhole(page, "with SC 1.4.12's spacing", own);
+			await expectOwnTitlesWhole(page, "with SC 1.4.12's spacing");
 			await withLargeText({ playwright, baseURL }, async (large) => {
 				await expect(homepageSection(large, featured.title)).toBeVisible();
 				await expectPartsWhole(large, "at a text size of 32 px", own);
+				await expectOwnTitlesWhole(large, "at a text size of 32 px");
 				// A Service card under 14 rem, 448 px here, has its drawing under its words.
 				const card = homepageSection(large, HOMEPAGE_HEADINGS.services).getByRole("article");
 				const places: Record<number, string> = {};
@@ -3020,13 +3086,18 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 			const titles = order
 				.slice(1)
 				.map((heading) => page.getByRole("heading", { level: 2, name: heading, exact: true }));
+			// An item shows in a list, but for the lead News, which stands beside its own.
+			const itemsOf = (heading: string) =>
+				heading === HOMEPAGE_HEADINGS.news
+					? newsCards(page)
+					: homepageSection(page, heading).getByRole("listitem");
 			// The page is at its top: every section below the window waits there, the last one too.
 			const waiting: string[] = [];
 			for (const [index, title] of titles.entries()) {
 				const heading = order[index + 1];
 				if ((await boxOf(title, heading)).y <= DESKTOP_VIEWPORT.height + 40) continue;
 				expect(await shownOpacity(title), `${heading}, below the window, waits`).toBe(0);
-				for (const item of await homepageSection(page, heading).getByRole("listitem").all()) {
+				for (const item of await itemsOf(heading).all()) {
 					expect(await shownOpacity(item), `an item of ${heading} waits`).toBe(0);
 				}
 				waiting.push(heading);
@@ -3039,9 +3110,7 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 						message: `${order[index + 1]}, in the window, shows`,
 					})
 					.toBe("nothing");
-				for (const item of await homepageSection(page, order[index + 1])
-					.getByRole("listitem")
-					.all()) {
+				for (const item of await itemsOf(order[index + 1]).all()) {
 					await item.scrollIntoViewIfNeeded();
 					await expect
 						.poll(() => whatHolds(item), {

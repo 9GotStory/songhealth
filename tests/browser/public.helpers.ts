@@ -759,6 +759,28 @@ export async function expectPictureWhole(
 	return { width: shown.width, height: shown.height };
 }
 
+/** A JPEG of `size`, which Chromium writes on `page`. */
+export async function canvasJpeg(
+	page: Page,
+	size: { width: number; height: number },
+): Promise<Buffer> {
+	const base64 = await page.evaluate(({ width, height }) => {
+		const canvas = document.createElement("canvas");
+		Object.assign(canvas, { width, height });
+		canvas.getContext("2d")!.fillRect(0, 0, width, height / 2);
+		return canvas.toDataURL("image/jpeg").split(",")[1];
+	}, size);
+	return Buffer.from(base64, "base64");
+}
+
+/**
+ * `jpeg` with fill bytes before its first marker, which the format allows (ITU-T T.81 B.1.1.2) and
+ * browsers read, but EmDash's reader does not, so the upload records no size (emdash 1.1.0
+ * src/media/placeholder.ts `readDimensions`, which gives none where image-size throws).
+ */
+export const unsizedPhoto = (jpeg: Buffer) =>
+	Buffer.concat([jpeg.subarray(0, 2), Buffer.alloc(3, 0xff), jpeg.subarray(2)]);
+
 /**
  * Fail unless `image` shows its whole picture undistorted (expectPictureWhole) and fills its own
  * box with it, so nothing of the box shows beside the picture: neither what is behind the box nor
@@ -3335,7 +3357,7 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 			);
 			await expect(dot, `no dot at ${width} px`).toBeHidden();
 			if (width === 320) {
-				// As the Homepage's News row (docs/design/DESIGN.md §8.6).
+				// docs/design/DESIGN.md §7.3.
 				expect(title.width, "the title's room at 320 px").toBeCloseTo(130, 0);
 			}
 			await expect(

@@ -5,12 +5,17 @@
 // one, which is often a poster with words to read, shows whole in the frame's middle on
 // surface-soft (src/lib/picture-shape.ts). With `framed`, the lead's, a picture of every shape
 // shows whole, 14 px inside the frame. A focal point moves a crop alone: EmDash writes it as an
-// inline `object-position`, which a whole picture overrides.
+// inline `object-position` (emdash 1.1.0 src/components/EmDashImage.astro `objectPosition`), which
+// a whole picture overrides. A picture whose size EmDash could not record fills the frame too, and
+// there EmDash's own unlayered `height: auto` (`.emdash-image-media`, the same file) would beat the
+// utility, so the height is important.
 //
 // Without a picture, or when its media item was deleted in Admin (src/lib/media.ts), the frame
-// stays, with the 24 px icon of what it is about on a white tile, so rows and cards keep their
-// lines (Product Owner, 2026-12-27: #696 comment 8120680399, item 2). With `dark`, the large
-// tile's, that ground is brand-dark, since white words lie over it.
+// stays on surface-soft, with the 24 px icon of what it is about on a white tile, so rows and cards
+// keep their lines (Product Owner, 2026-12-27: #696 comment 8120680399, item 2). With `dark`, the
+// large tile's, the ground is brand-dark, since white words lie over it, and the icon's tile
+// accent-warm near the top. The icon's tile and its place are in px, so a larger text size does not
+// fill a 96 px frame with it.
 //
 // The picture is decorative, because the title names the item's link. Its `sizes` match its box,
 // and it takes no placeholder, so its crop follows the focal point and nothing is painted beside a
@@ -44,18 +49,12 @@ interface Props {
 const { sizes, framed = false, dark = false, class: className } = Astro.props;
 const image = await availableMedia(Astro.props.image, Astro.locals.emdash);
 const whole = framed || (image !== undefined && isPortrait(image));
+const ground =
+	image && !whole ? "picture-shimmer" : !image && dark ? "bg-brand-dark" : "bg-surface-soft";
 const Icon = ICONS[Astro.props.icon];
 ---
 
-<div
-	data-testid="card-picture"
-	class:list={[
-		"overflow-hidden",
-		image && !whole && "picture-shimmer",
-		(!image || whole) && (dark && !image ? "bg-brand-dark" : "bg-surface-soft"),
-		className,
-	]}
->
+<div data-testid="card-picture" class:list={["overflow-hidden", ground, className]}>
 	{image ? (
 		<Image
 			image={image}
@@ -64,7 +63,7 @@ const Icon = ICONS[Astro.props.icon];
 			placeholder={false}
 			class:list={[
 				"absolute motion-safe:transition-transform motion-safe:duration-400 motion-safe:group-hover:scale-104",
-				framed ? "inset-[14px] size-[calc(100%-28px)]" : "inset-0 size-full",
+				framed ? "inset-[14px] h-[calc(100%-28px)]! w-[calc(100%-28px)]" : "inset-0 h-full! w-full",
 				whole ? "object-contain object-center!" : "object-cover",
 			]}
 		/>

@@ -29,7 +29,8 @@
 	 * holds none. The ring of the featured first leader on /about/leadership (Feature 012
 	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
 	 * (#693), the Featured card's label and the drawings' `sun` (#694), and the ground of a card with
-	 * a drawing, as `sun` (#695).
+	 * a drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a picture
+	 * (#696).
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;

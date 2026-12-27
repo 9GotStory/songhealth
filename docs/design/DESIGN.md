@@ -1062,15 +1062,19 @@ this document names:
   the grid even.
 - **The small card** (`SmallCard`; Feature 021 #696; spec #692 "Shared pieces") is a News or an
   Activity as a picture, a date and a title, with no surface of its own, so it stands on white and on
-  `bg-page`. The Homepage's Activities show it (§8.10); the News and Activity pages' foot sections take
-  it with #698.
+  `bg-page`. The Homepage's Activities show it (§8.10); the foot sections of a News and an Activity's page take
+  it with #699 and #701.
   - **The words stand under the picture** from `sm`, 10 px below it: a 4:3 picture, radius 18. Below
     `sm` it is a row, the words 16 px beside a 96 px square picture, radius 14, and centred on it. A
     News row (§8.6) is that row at every width, its title in `row-title`. The picture's side and that
-    space are in px, so a larger text size takes no room from the words.
+    space are in px, so a larger text size takes no room from the words, which have 176 px at 320 px.
   - **The picture** (`CardPicture`) fills its frame, from its middle or around its focal point, when it
     is landscape or square. A portrait one, higher than it is wide (`src/lib/picture-shape.ts`),
     shows whole in the frame's middle on `surface-soft`; one whose size is not known fills the frame.
+    The shape is the recorded size's. An upload in the Admin records the size a browser shows; a file
+    sent through the API without one, as the WordPress migration's are, records the header's, so a
+    photo taken with the phone upright counts as landscape there and fills the frame
+    (`docs/agents/emdash-1.1.0.md` "Media").
     Without a picture, or when its media item was deleted, the frame stays: `surface-soft` with a
     48 px `surface-base` tile, radius 14, that holds a 24 px `brand-primary` icon, `newspaper` for a
     News and `camera` for an Activity (Product Owner, 2026-12-27: #696 comment 8120680399, items 1 and
@@ -1856,8 +1860,8 @@ Used Services under the section heading (§8):
   apart, both from the top. **Below `lg`** the rows follow the lead, 24 px under it.
 - **Fewer than five:** the lead has as many rows as there are. One News alone keeps the lead's place,
   and the place beside it stays empty (Product Owner, 2026-12-27: #696 comment 8120680399, item 3).
-- **The picture without a picture, the link, the pointer, the focus and forced colours** are the small
-  card's (§7.3). A word the lead's title keeps whole may break where its column is under 10 rem.
+- **A missing picture, the link, the pointer, the focus and forced colours** are as on the small
+  card (§7.3). A word the lead's title keeps whole may break where its column is under 10 rem.
 
 ### 8.7 Current Announcements
 
