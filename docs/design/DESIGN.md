@@ -2038,7 +2038,6 @@ page's one script stays the submit state (§8.1).
   fade in as they come into the window, over the first 60 % of their way in (90 % for a Service
   card, which can be partly in the window when the page opens). The Leadership strip, the Health Topic
   chips and the contact card each reveal as one piece. The reveal runs only where the
-  Current Announcements' heading with its lead and link as one. The reveal runs only where the
   browser has scroll-driven animation (`@supports (animation-timeline: view())`); elsewhere every
   section shows whole from the start. A part that holds the keyboard's focus shows whole at once:
   focus scrolls a link only just into the window, where a tall piece such as the Leadership strip
@@ -2126,7 +2125,7 @@ page's one script stays the submit state (§8.1).
 - **No effect moves layout.** A part changes its opacity, `translate`, `rotate` and `scale`, and a
   loading picture's box its background; none of these moves layout. An effect
   holds a part back only before it runs: once over, the part has its own styles again, so a
-  card's hover and the Announcements' heading that stays in view behave as without motion. The
+  card's hover behaves as without motion. The
   page's height and each section's place are the same with and without motion
   (`public-homepage.spec.ts` "the page moves only when motion is allowed: …").
 - **The suites and the screenshots** read the page with reduced motion preferred

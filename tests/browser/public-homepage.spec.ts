@@ -812,6 +812,9 @@ test("the hero's search has its name, its placeholder and a 44 px field and butt
 			`the smallest side of the search's targets at ${width} px`,
 		).toBeGreaterThanOrEqual(44);
 	}
+	// The pill is one field to the eye, so a press on its icon starts typing too.
+	await form.locator("svg").first().click();
+	await expect.soft(field, "the field after a press on the icon").toBeFocused();
 	await field.fill("วัคซีน");
 	await button.click();
 	await expect(page).toHaveURL(`/search?q=${encodeURIComponent("วัคซีน")}`);

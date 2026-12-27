@@ -37,9 +37,9 @@ const SEARCH_NAME = "ค้นหาในเว็บไซต์";
 		Astro.props.class,
 	]}
 >
-	<Search class="shrink-0" size={20} />
-	<label class="sr-only" for="home-search">
-		{SEARCH_NAME}
+	<label class="shrink-0 cursor-text" for="home-search">
+		<Search size={20} />
+		<span class="sr-only">{SEARCH_NAME}</span>
 	</label>
 	<input
 		id="home-search"
