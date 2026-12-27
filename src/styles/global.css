@@ -597,7 +597,8 @@
 /*
  * A part of a drawing that plays one round as the page opens (src/components/drawings; spec #692
  * "Motion"): a quarter of a second after it, for 1.5 s, the keyframes --drawing-move names. The
- * part says from where it turns or grows, measured on its own box.
+ * part says from where it turns or grows, measured on its own box. On a card or a tile it waits for
+ * the pointer or the focus instead (`drawing-on-point`).
  */
 @utility drawing-move {
 	transform-box: fill-box;

@@ -397,7 +397,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `status-error` | `#b42318` | a refused field's message and the required mark `*`; the failed send's alert: its 1.5 px edge, its `circle-alert` and "ส่งเรื่องไม่สำเร็จ" (§9.12; spec #512, P2; Feature 018 #513) |
 | `status-error-soft` | `#fef3f2` | the failed send's alert's fill (§9.12; spec #512, P2; Feature 018 #513) |
 | `deep-highlight` | `#0f8a70` | the highlight in the deep green field's gradient and in the deep visual's (Feature 008, #239) |
-| `plain-visual-to` | `#d6ece2` | the plain visual's second stop, after `surface-soft` (Feature 008, #239); in Feature 021 the `mint` ground of a card with a drawing (§8.4), and the green light of the hero's band (§8.1; #694) |
+| `plain-visual-to` | `#d6ece2` | the plain visual's second stop, after `surface-soft` (Feature 008, #239); in Feature 021 the `mint` ground of a card with a drawing (§8.4), the green light of the hero's band (§8.1; #694) and a tint of the drawings' shapes (§5.1) |
 | `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (§8.1; #694), and all three tint the drawings' shapes (§5.1) (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. The grounds come in turn with `mint`, `blue` and `sun` (§8.4; #695) |
 
 The search pill's page and the lists use `deep-highlight`, in the `deep-field` utility's gradient, and
@@ -503,6 +503,9 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `accent-warm` focus ring of the search pill around its field, on the deep field (§7.8; `/search` and the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more; its button's `brand-primary` ring 6.45:1 under it |
 | `brand-dark` (the headline) and `text-primary` (the subline) on the Homepage's hero band, over its soft lights, with a Featured item and without: measured at `1982cc2` with `scripts/measure-text-contrast.ts --all-text` at the five widths (§8.1, #694) | 9.68:1 or more (768 px); 13.54:1 or more (320 px) |
 | `brand-primary` focus ring in the hero: around the search pill, on the band; around the pill's button, on the pill; around the Featured card, on the band: measured at `1982cc2`, the card's at `4581c07`, with `scripts/measure-focus-contrast.ts` at the five widths (§8.1, #694) | under the ring 4.86:1 or more; 6.45:1; 1 to 2 % of the card's ring under 3:1, where a drawing lies over the card's corner |
+| `brand-dark` (the name) and `text-primary` (the summary) on a card with a drawing, over its tint and its wave: measured at `ce78f89` with `scripts/measure-text-contrast.ts --all-text` at the five widths, with six Services and with four (§8.4, #695) | mint 9.88:1 and 13.54:1 or more, sky 9.78:1 and 13.47:1, peach 10.00:1 and 13.66:1, blue 8.76:1 and 12.00:1, sun 7.87:1 and 10.95:1, sage, the lowest, 7.06:1 and 9.93:1 |
+| `brand-dark` (a Quick Access tile's label) on its `bg-page` ground; on the Leadership strip, `brand-dark` (the heading, a name, the link) and `text-secondary` (the assignment) on `surface-base`: the same run (§8.5, §8.11) | 11.52:1; 12.21:1 and 4.97:1 |
+| `brand-primary` focus ring of a card with a drawing, on `bg-page`; of a Quick Access tile and of the strip's link, on `surface-base`: measured at `ce78f89` with `scripts/measure-focus-contrast.ts` at the five widths, the card held at its resting place (§8.4, §8.5, §8.11, #695) | under the ring 6.09:1; 6.45:1. Beside it, under 0.5 % of its neighbours are under 3:1, blended pixels at the fractional edges |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -657,11 +660,13 @@ where an icon is a sign on a control or a fact.
   one by its name.
 - **One style:** a square of 120 units; `brand-dark` lines, 2.6 px wide at any size with round
   ends, over shapes in `surface-base` and in the tokens' tints (`accent-warm`, `sky`, `peach`,
-  `sage`) set a little to one side. A drawing holds no colour of its own.
+  `sage`, `surface-soft`, `plain-visual-to`) set a little to one side; the syringe's dose is
+  `brand-primary`. A drawing holds no colour of its own.
 - **Decoration:** a drawing says nothing the text beside it does not, so it is hidden from
   assistive technology, takes no pointer events and reaches no word. It prints.
 - **Motion:** a part of a drawing may play one round: in the hero as the page opens, and on a card
-  or a tile when the pointer comes over it or the keyboard's focus reaches it (§8.12).
+  or a tile when the pointer comes over it or the keyboard's focus reaches it (§8.12). `people`,
+  `scale` and `clipboard` have no such part and stand still, as in the accepted prototype.
 - **Which drawing a card shows** (`src/lib/drawing-choice.ts`; spec #692 "New rules" 7, comment
   8063394880; #695) follows what staff already keep, and no field is added for it.
   - A Service's card goes by the icon name chosen in the editor: มือประคองหัวใจ `care`,
@@ -1764,14 +1769,14 @@ the Service catalog, the hubs and `/about` take it with their tickets.
   Service.
 - **The card** has radius 28 and no shadow at rest, is 128 to 216 px high or more with the window's
   width, and has 16 to 28 px of padding, in px so that a larger text size leaves the words their
-  room. At the left, three fifths of it, stand the name, an H3 in `service-name` and `brand-dark`;
+  room. At the left, in three fifths of the room inside it, stand the name, an H3 in `service-name` and `brand-dark`;
   the whole summary where there is one, at 15 px in `text-primary`, at every width; and a 20 px
   `arrow-right` in a white circle of 40 px. At the right stands the drawing of the Service's icon
-  name (§5.1), 80 to 136 px wide with the window. Where a visitor's larger text size leaves the card
+  name (§5.1), 80 to 136 px wide with the window and never wider than the other two fifths. Where a visitor's larger text size leaves the card
   under 14 rem the drawing goes under the words.
 - **One link** named by the Service's name covers the card, as on the shared cards (§7.3).
 - **Under the pointer and on the keyboard's focus** the card takes the `lift` shadow; where motion is
-  allowed it also rises 4 px inside its place and its drawing plays one round (§8.12), and under the
+  allowed it also rises 4 px inside its place and its drawing plays one round if it has a moving part (§5.1, §8.12), and under the
   pointer the arrow moves 4 px. A press on the strip the card left still opens it.
 - **The focus ring** is `brand-primary`, 2 px outside the card's edge, on the section's ground.
 - **Under forced colours** the card has no tint and no wave, and keeps a 1 px edge.
