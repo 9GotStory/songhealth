@@ -508,6 +508,18 @@ async function clipsNothing(part: Locator, within: Locator): Promise<boolean> {
 	);
 }
 
+/**
+ * Whether `title` is held to no number of lines and cuts nothing off. Its scroll height says
+ * nothing here: Mitr's letters reach past a line of 1.3 to 1.45, so a whole title's is 1 or 2 px
+ * over its box.
+ */
+function holdsNoLines(title: Locator): Promise<boolean> {
+	return title.evaluate((element) => {
+		const { overflowY, webkitLineClamp } = getComputedStyle(element);
+		return overflowY === "visible" && webkitLineClamp === "none";
+	});
+}
+
 /** The seed's Announcement categories with a colour of their own (seed/seed.json), by slug. */
 const ANNOUNCEMENT_CATEGORIES = {
 	procurement: "จัดซื้อจัดจ้าง",
@@ -1378,9 +1390,7 @@ test("from 1,024 px the lead News stands at the left of its four rows and below 
 			await cards.getByRole("heading", { level: 3 }).all()
 		).entries()) {
 			await expect(heading, `the title in place ${index + 1} ${at}`).toContainText(LONGEST_TITLE);
-			expect((await shownLines(heading)).clamped, `the title in place ${index + 1} ${at}`).toBe(
-				false,
-			);
+			expect(await holdsNoLines(heading), `the title in place ${index + 1} ${at}`).toBe(true);
 		}
 		await expectNoTextCutOff(page, `News ${at}`, 'section[aria-labelledby="home-news"]');
 	}
@@ -1435,11 +1445,12 @@ test("under the pointer a News' and an Activity's picture grows by 4 % and its t
 		await page.emulateMedia({ reducedMotion: motion });
 		await page.goto("/");
 		for (const [name, item] of parts) {
+			// Off the page's items before the scroll, which would bring this one under the pointer.
+			await page.mouse.move(0, 0);
 			await item.scrollIntoViewIfNeeded();
 			await expect.poll(() => shownOpacity(item), { message: `${name} has come in` }).toBe(1);
 			const picture = item.locator("img");
 			await expectImageLoaded(picture, name);
-			await page.mouse.move(0, 0);
 			const place = await boxOf(item, name);
 			const width = async () => (await boxOf(picture, name)).width;
 			const rest = await width();
@@ -2821,13 +2832,19 @@ test("with the longest title in every section nothing is past the window or cut 
 			for (const width of HERO_WIDTHS) {
 				await page.setViewportSize({ width, height: 900 });
 				const date = await boxOf(tile.locator("time"), "the large tile's date");
+				const title = tile.getByRole("heading");
+				const titleBox = await boxOf(title, "the large tile's title");
+				const tileBox = await boxOf(tile, "the large tile");
 				clear[width] = {
-					whole: await clipsNothing(tile.getByRole("heading"), tile),
-					picture: date.y - (await boxOf(tile, "the large tile")).y >= 80,
+					whole: await holdsNoLines(title),
+					inside: titleBox.y + titleBox.height <= tileBox.y + tileBox.height,
+					picture: date.y - tileBox.y >= 80,
 				};
 			}
 			expect(clear, "the longest title on the large Activity tile").toEqual(
-				Object.fromEntries(HERO_WIDTHS.map((width) => [width, { whole: true, picture: true }])),
+				Object.fromEntries(
+					HERO_WIDTHS.map((width) => [width, { whole: true, inside: true, picture: true }]),
+				),
 			);
 			await page.addStyleTag({ content: TEXT_SPACING });
 			await noScroll("with SC 1.4.12's spacing");
