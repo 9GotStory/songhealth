@@ -1,9 +1,11 @@
 // The evidence round run whole (#693 retro): scripts/evidence-round.sh in a throwaway repository
 // whose HEAD the stand-in runtime checkout serves, with stand-ins for the suites, verify and
-// residue that print how they were called. The cases read what it runs and what it refuses.
+// residue that print how they were called. The cases read what it runs and what it refuses, and
+// what scripts/whole-suites.sh, which it asks for, runs and leaves (#696 retro).
 
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync } from "node:fs";
+import { copyFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
@@ -21,26 +23,37 @@ import {
 const SUITES = ["public-cards", "public-demo-dataset", "public-news", "public-shell"];
 
 class RoundBox extends Sandbox {
+	/** The commit the ticket started from; HEAD changes `public-news` alone. */
+	base = "";
+
 	constructor() {
 		super("evidence-round");
 		this.setUp(() => {
 			this.folders("repo/scripts", "home/dev", "693/runs", "693/reviews");
-			copyFileSync(
-				join(ROOT, "scripts/evidence-round.sh"),
-				this.path("repo/scripts/evidence-round.sh"),
-			);
+			for (const script of ["evidence-round.sh", "whole-suites.sh"]) {
+				copyFileSync(join(ROOT, "scripts", script), this.path(`repo/scripts/${script}`));
+			}
 			this.script(
 				"repo/scripts/dev-runtime-env.sh",
-				'echo "called: $*"; echo "failed pages: $PLAYWRIGHT_OUTPUT_DIR"',
+				'echo "called: $*"; echo "failed pages: $PLAYWRIGHT_OUTPUT_DIR"; exit "${SUITES_EXIT:-0}"',
 			);
 			this.script("repo/scripts/dev-runtime-verify.sh", 'echo "VERIFY: PASS"');
 			this.script("repo/scripts/dev-runtime-residue.sh", 'echo "RESIDUE: NONE"');
 			for (const suite of SUITES) this.write(`repo/tests/browser/${suite}.spec.ts`, "");
 			const git = (...args: string[]) =>
-				execFileSync(GIT, ["-C", this.path("repo"), ...args], { stdio: "ignore" });
+				execFileSync(GIT, ["-C", this.path("repo"), ...args], {
+					encoding: "utf8",
+					stdio: ["ignore", "pipe", "ignore"],
+				}).trim();
+			const commit = () => {
+				git("add", "-A");
+				git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x");
+				return git("rev-parse", "--short=8", "HEAD");
+			};
 			git("init", "-q");
-			git("add", "-A");
-			git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x");
+			this.base = commit();
+			this.write("repo/tests/browser/public-news.spec.ts", "// a changed case\n");
+			commit();
 			execFileSync(GIT, [
 				"clone",
 				"-q",
@@ -51,15 +64,28 @@ class RoundBox extends Sandbox {
 	}
 }
 
-/** Runs the round with `args`; `calls` are the lines its browser step's file must hold. */
+/** Runs scripts/whole-suites.sh on what the ticket changed; the suites exit with `suites`. */
+const wholeSuites = (box: RoundBox, suites = 0) =>
+	runProgram(
+		box,
+		tool("bash"),
+		[box.path("repo/scripts/whole-suites.sh"), box.path("693/runs"), box.base],
+		{ env: { PATH: process.env.PATH!, HOME: box.path("home"), SUITES_EXIT: String(suites) } },
+	);
+
+/**
+ * Runs the round with `args`; `calls` are the lines its browser step's file must hold. The changed
+ * suite has passed whole, unless `whole` is false.
+ */
 async function round(
 	args: string[],
 	wanted: Wanted,
-	{ reviewed = true, calls = [] as string[] } = {},
+	{ reviewed = true, whole = true, calls = [] as string[] } = {},
 ): Promise<void> {
 	const box = new RoundBox();
 	try {
-		if (reviewed) box.write("693/reviews/eb07616..21af47a-spec.md", "a report\n");
+		if (reviewed) box.write(`693/reviews/${box.base}..21af47a-spec.md`, "a report\n");
+		if (whole) await wholeSuites(box);
 		// Neither is the review's report.
 		box.write("693/reviews/gate-A.md", "the frontend gate's\n");
 		box.write("693/reviews/eb07616-21af47a-brief.md", "the reviewers' brief\n");
@@ -112,12 +138,44 @@ describe("the evidence round", () => {
 	it("refuses to start before the code review's report is in the ticket's folder", () =>
 		round([], { want: 2, has: ["no /code-review report"] }, { reviewed: false }));
 
+	it("refuses to start before a suite the ticket changed has passed whole, and names the command", () =>
+		round(
+			[],
+			{ want: 2, has: ["public-news", "scripts/whole-suites.sh"], lacks: ["public-cards"] },
+			{ whole: false },
+		));
+
 	it("starts without one when told", () =>
 		round(
 			["--before-review"],
 			{ want: 0 },
-			{ reviewed: false, calls: ["called: npm run test:browser"] },
+			{ reviewed: false, whole: false, calls: ["called: npm run test:browser"] },
 		));
 
 	it("refuses an argument it does not know", () => round(["--wiat"], { want: 2, has: ["usage:"] }));
+});
+
+describe("the changed suites run whole", () => {
+	it("runs each once as it stands, again once it changes, and counts a failed run as none", async () => {
+		const box = new RoundBox();
+		try {
+			const passed = () =>
+				readdirSync(box.path("693/runs/whole")).filter((name) =>
+					/^public-news-[0-9a-f]{40}\.txt$/.test(name),
+				).length;
+			const failed = await wholeSuites(box, 1);
+			assert.deepEqual([failed.code, passed()], [1, 0], failed.out + failed.err);
+			const first = await wholeSuites(box);
+			assert.deepEqual([first.code, passed()], [0, 1], first.out + first.err);
+			assert.match(first.out, /^public-news: passed, /);
+			assert.doesNotMatch(first.out, /public-cards/);
+			const again = await wholeSuites(box, 1);
+			assert.deepEqual([again.code, passed()], [0, 1], again.out + again.err);
+			box.write("repo/tests/browser/public-news.spec.ts", "// changed by a review's fix\n");
+			const changed = await wholeSuites(box);
+			assert.deepEqual([changed.code, passed()], [0, 2], changed.out + changed.err);
+		} finally {
+			box.remove();
+		}
+	});
 });

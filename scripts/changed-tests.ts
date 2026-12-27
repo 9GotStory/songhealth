@@ -7,7 +7,8 @@
 // lines the diff touches or that reaches a changed function, through the helper files too, as
 // file:line; then each changed line that reaches no case, and each changed file that is neither a
 // suite nor a helper, which the full suite reads; then the `--repeat-each 3` command for the
-// evidence round. Read-only.
+// evidence round, and the one that runs each changed suite whole before the review (#696 retro).
+// Read-only.
 
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -38,4 +39,6 @@ if (tests.length > 0) {
 		`\nscripts/dev-runtime-env.sh npx playwright test ${tests.join(" ")} --repeat-each 3`,
 	);
 	console.log("with --list in place of --repeat-each 3 it prints the cases and their count");
+	console.log("\nbefore /code-review, each changed suite whole:");
+	console.log(`scripts/whole-suites.sh .tmp/<ticket>/runs ${base}`);
 }
