@@ -83,6 +83,7 @@ import {
 	textStyle,
 	tokenColor,
 	tokenShadow,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of Health Services a list page shows. */
@@ -188,9 +189,7 @@ test("/health-services lists only published Health Services by name, each with i
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
 		"หน่วยบริการสุขภาพที่เกี่ยวข้อง",
 	);
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "บริการประชาชน" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "บริการประชาชน")).toHaveAttribute("aria-current", "true");
 	await expectBreadcrumb(
 		page,
 		[HOME_CRUMB, SECTION_CRUMBS.services],
@@ -829,9 +828,7 @@ test("a Health Service page shows its shown name and its official name under it,
 		[HOME_CRUMB, SECTION_CRUMBS.services, ["หน่วยบริการสุขภาพที่เกี่ยวข้อง", "/health-services"]],
 		healthService.title,
 	);
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "บริการประชาชน" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "บริการประชาชน")).toHaveAttribute("aria-current", "true");
 
 	const body = await page.content();
 	for (const word of ["ใกล้บ้าน", "ในพื้นที่"]) {

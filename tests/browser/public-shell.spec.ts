@@ -5,6 +5,8 @@
 // Compact Header B: #191; spec #190 and PO comment 6707205912.
 // The new shell: #240; spec #239 "Header (every page)", "Footer (every page)" and "Accessibility";
 // PO, #239 comment 6786536858 (the search link, no utility bar).
+// The header with one button, the menu's panel, the footer's card and the two typefaces: Feature
+// 021 #693 with its comments 8097453330, 8097722788 and 8098093299; spec #692 "Foundations".
 //
 // The suite drives the single development runtime over public HTTP, the way a
 // citizen does, through the shared public-page harness (third-party request
@@ -15,6 +17,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 
+import { SYNTHETIC_REFERRER } from "../../playwright.config";
 import {
 	cleanupOwnedFixtures,
 	cmsRequest,
@@ -22,8 +25,10 @@ import {
 	nativeDataOf,
 	SYNTHETIC_FIXTURE_MARK,
 	uploadSyntheticMedia,
+	withOfficeContact,
 	writeSiteSettings,
 	type CmsActor,
+	type OfficeContactValues,
 } from "./cms.helpers";
 import {
 	boxOf,
@@ -36,6 +41,7 @@ import {
 	expect,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
+	expectNoTextCutOff,
 	expectFieldLinks,
 	expectVisibleFocusOnEveryStop,
 	fillValidFeedback,
@@ -64,21 +70,53 @@ const OFFICE_NAME = "สำนักงานสาธารณสุขอำ�
 /** The footer's line under the site title (spec #239 "Footer (every page)"). */
 const FOOTER_AFFILIATION = "จังหวัดแพร่ · กระทรวงสาธารณสุข";
 
-/** The page container's side gutter from 640 px, the wider of its two, in px. */
-const WIDEST_GUTTER = 24;
-
 /** An inner page, which carries the same shell as the Homepage. */
 const INNER_PAGE = "/news";
 
-/** `03` §2 main navigation, in order, with ITA last (#124; spec #121 "Public routes"). */
-const MAIN_NAVIGATION = [
-	{ name: "หน้าแรก", href: "/" },
-	{ name: "เกี่ยวกับเรา", href: "/about" },
-	{ name: "ข่าวสาร", href: "/news" },
-	{ name: "บริการประชาชน", href: "/services" },
-	{ name: "ข้อมูลสุขภาพ", href: "/health" },
-	{ name: "เอกสารเผยแพร่", href: "/documents" },
-	{ name: "ITA", href: "/ita" },
+/**
+ * The menu's six entries, each a link to its section, with the pages under it (`03` §2; #693
+ * comments 8097453330 and 8097722788).
+ */
+const MENU: ReadonlyArray<{ name: string; href: string; pages: Array<[string, string]> }> = [
+	{
+		name: "เกี่ยวกับเรา",
+		href: "/about",
+		pages: [
+			["โครงสร้างองค์กร", "/about/organization"],
+			["ผู้บริหาร", "/about/leadership"],
+			["บุคลากร", "/about/personnel"],
+			["นโยบาย แผน และผลการดำเนินงาน", "/about"],
+		],
+	},
+	{
+		name: "ข่าวสาร",
+		href: "/news",
+		pages: [
+			["ข่าวประชาสัมพันธ์", "/news"],
+			["กิจกรรม", "/activities"],
+			["ประกาศ", "/announcements"],
+		],
+	},
+	{
+		name: "บริการประชาชน",
+		href: "/services",
+		pages: [
+			["บริการทั้งหมด", "/services"],
+			["สถานบริการสุขภาพ", "/health-services"],
+			["ร้องเรียน ชมเชย เสนอแนะ", "/contact/feedback"],
+		],
+	},
+	{
+		name: "ข้อมูลสุขภาพ",
+		href: "/health",
+		pages: [
+			["ความรู้สุขภาพ", "/health/content"],
+			["รายงานสุขภาพ", "/health/reports"],
+			["ข่าวสุขภาพ", "/news/health"],
+		],
+	},
+	{ name: "เอกสารเผยแพร่", href: "/documents", pages: [["เอกสารทั้งหมด", "/documents"]] },
+	{ name: "ITA", href: "/ita", pages: [["การประเมินคุณธรรมและความโปร่งใส", "/ita"]] },
 ];
 
 /** An address no page will ever have, optionally inside a section such as "/news". */
@@ -86,105 +124,579 @@ function unknownPath(within = ""): string {
 	return `${within}/songhealth-unknown-${crypto.randomUUID()}`;
 }
 
-/** Open the compact menu by its accessible name (#191). */
+/** The parts of the header and the footer. The menu's panel shows only while the menu is open. */
+function shellParts(page: Page) {
+	const banner = page.getByRole("banner");
+	const footer = page.getByRole("contentinfo");
+	return {
+		banner,
+		identity: siteIdentityLink(page),
+		search: banner.getByRole("link", { name: "ค้นหา", exact: true }),
+		menu: banner.locator("summary"),
+		word: banner.locator("summary").getByText("เมนู", { exact: true }),
+		panel: page.getByRole("navigation", { name: "เมนูหลัก", exact: true }),
+		footer,
+		card: footer.locator(":scope > div"),
+		pageLinks: footer.getByRole("navigation", { name: "ลิงก์ท้ายหน้า", exact: true }),
+	};
+}
+
+/** Open the menu from its button. */
 async function openMenu(page: Page): Promise<void> {
-	await page.locator("summary").filter({ hasText: "เปิดเมนู" }).click();
+	const { menu, panel } = shellParts(page);
+	await menu.click();
+	await expect(panel, "the menu's panel opens").toBeVisible();
+}
+
+/** Each link's words and its address. */
+function linkList(links: Locator): Promise<Array<[string, string | null]>> {
+	return links.evaluateAll((all) =>
+		all.map((link) => [
+			(link.textContent ?? "").replace(/\s+/g, " ").trim(),
+			link.getAttribute("href"),
+		]),
+	);
+}
+
+/** The links and buttons of `part` that are less than 44 px wide or high as they show now. */
+function smallTargets(part: Locator): Promise<string[]> {
+	return part.locator("a, summary").evaluateAll((targets) =>
+		targets.flatMap((target) => {
+			const { width, height } = target.getBoundingClientRect();
+			if (width === 0 || (width >= 43.99 && height >= 43.99)) return [];
+			// A link of the closed menu has a box, and is not there to press.
+			if (!target.checkVisibility()) return [];
+			// The skip link stands out of the way until it has focus.
+			if (getComputedStyle(target).opacity === "0") return [];
+			return [`${target.textContent?.trim()} ${Math.round(width)} × ${Math.round(height)}`];
+		}),
+	);
+}
+
+/** On how many lines the words of `part` stand. */
+function lineCount(part: Locator): Promise<number> {
+	return part.evaluate((element) => {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
+	});
 }
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
-test("the Homepage and an inner page carry the shell: the search link, the main navigation and the footer, with no utility bar", async ({
+test("every page carries the shell: the emblem and the name leading to the Homepage, the search link and one button เมนู, with no entry of the menu in the bar; the menu's six entries, each over its own pages, with the entry of the page's section marked and none on the Homepage and on a page of no section; and the footer", async ({
 	page,
 }) => {
-	for (const [path, current] of [
-		["/", "หน้าแรก"],
-		[INNER_PAGE, "ข่าวสาร"],
-	]) {
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (const [path, marked] of [
+		["/", undefined],
+		["/about/leadership", ["เกี่ยวกับเรา", "true"]],
+		["/news", ["ข่าวสาร", "page"]],
+		["/activities", ["ข่าวสาร", "true"]],
+		["/services", ["บริการประชาชน", "page"]],
+		["/health/content", ["ข้อมูลสุขภาพ", "true"]],
+		["/documents", ["เอกสารเผยแพร่", "page"]],
+		["/ita", ["ITA", "page"]],
+		["/contact", undefined],
+	] as const) {
 		const response = await page.goto(path);
 		expect(response?.status(), `GET ${path} must succeed`).toBe(200);
 		await expect(page.locator("html")).toHaveAttribute("lang", "th");
-
-		const banner = page.getByRole("banner");
-		await expect(banner.getByRole("link", { name: "ค้นหา", exact: true })).toHaveAttribute(
-			"href",
-			"/search",
+		const { banner, panel, footer } = shellParts(page);
+		await expect(footer).toBeVisible();
+		const bar = await linkList(banner.getByRole("link"));
+		const accent = await tokenColor(page, "accent-warm");
+		await openMenu(page);
+		const sections = await panel.locator("section").evaluateAll((all) =>
+			all.map((section) => {
+				const link = (anchor: Element | null) => [
+					(anchor?.textContent ?? "").replace(/\s+/g, " ").trim(),
+					anchor?.getAttribute("href"),
+				];
+				return {
+					entry: link(section.querySelector("h2 > a")),
+					pages: [...section.querySelectorAll("li > a")].map(link),
+				};
+			}),
 		);
-
-		const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-		const links = navigation.getByRole("link");
-		await expect(links).toHaveText(MAIN_NAVIGATION.map((item) => item.name));
-		expect(
-			await links.evaluateAll((anchors) => anchors.map((a) => a.getAttribute("href"))),
-		).toEqual(MAIN_NAVIGATION.map((item) => item.href));
-		await expect(navigation.getByRole("link", { name: current })).toHaveAttribute(
-			"aria-current",
-			"page",
-		);
-		await expect(
-			navigation.locator("[aria-current]"),
-			"only the current section is marked",
-		).toHaveCount(1);
-
-		const footer = page.getByRole("contentinfo");
-		await expect(footer.getByRole("link", { name: "ติดต่อเรา", exact: true })).toHaveAttribute(
-			"href",
-			"/contact",
-		);
-
-		await expect(banner.getByText(OFFICE_NAME), `${path} shows no utility bar`).toHaveCount(0);
-		await expect(
-			banner.locator('a[href="/contact"]'),
-			`no header link on ${path} goes to /contact`,
-		).toHaveCount(0);
+		seen[path] = {
+			bar,
+			sections,
+			marks: await panel
+				.locator("[aria-current]")
+				.evaluateAll((all) =>
+					all.map((link) => [link.textContent?.trim(), link.getAttribute("aria-current")]),
+				),
+			lined: await panel.locator("h2 > a").evaluateAll((all) =>
+				all
+					.map((link) => ({ link, style: getComputedStyle(link) }))
+					.filter(({ style }) => style.borderBottomWidth !== "0px")
+					.map(({ link, style }) => [
+						link.textContent?.trim(),
+						style.borderBottomWidth,
+						style.borderBottomColor,
+						style.fontWeight,
+					]),
+			),
+			contact: await linkList(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
+		};
+		expected[path] = {
+			// The skip link, the identity and the search link; the menu's own links are closed away.
+			bar: [
+				["ข้ามไปยังเนื้อหาหลัก", "#main"],
+				[expect.stringContaining(DEFAULT_SITE_TITLE), "/"],
+				["ค้นหา", "/search"],
+			],
+			sections: MENU.map(({ name, href, pages }) => ({ entry: [name, href], pages })),
+			marks: marked === undefined ? [] : [[...marked]],
+			lined: marked === undefined ? [] : [[marked[0], "3px", accent, "600"]],
+			contact: [["ติดต่อเรา", "/contact"]],
+		};
 	}
-	await page.goto("/");
-	await expect(
-		page.getByRole("navigation", { name: "เส้นทางนำทาง" }),
-		"the Homepage has no breadcrumb",
-	).toHaveCount(0);
+	expect(seen, "the bar and the menu's panel on each page").toEqual(expected);
 });
 
-test("the footer shows the site title, the official channels and its page links, ending in the contact link", async ({
+test("every address the menu and the footer lead to answers 200", async ({ page }) => {
+	await page.goto(INNER_PAGE);
+	const { panel, footer } = shellParts(page);
+	await openMenu(page);
+	const addresses = new Set(
+		[...(await linkList(panel.locator("a"))), ...(await linkList(footer.locator("a")))].flatMap(
+			([, href]) => (href?.startsWith("/") ? [href] : []),
+		),
+	);
+	const answers = await Promise.all(
+		[...addresses].map(async (href) => [href, (await page.request.get(href)).status()]),
+	);
+	expect(answers.length, "the shell's addresses").toBeGreaterThanOrEqual(MENU.length);
+	expect(answers.filter(([, status]) => status !== 200)).toEqual([]);
+});
+
+test("the bar is 68 px high on one row at 320, 375, 767, 768, 1099, 1100 and 1440 px: the identity, the search link and the button, in that order, each a 44 px target inside the window and across the row's middle; the name on two lines from 320 to 375 px and on one from 767 px; under 360 px the button is its icon alone, still named เมนู, and from 360 px it shows the word", async ({
 	page,
 }) => {
-	for (const path of ["/", INNER_PAGE]) {
-		await page.goto(path);
-		const footer = page.getByRole("contentinfo");
-		const title = await siteIdentityLink(page).innerText();
-		await expect(footer).toContainText(title.split("\n")[0]);
-		const channels = footer.getByRole("list", { name: "ช่องทางทางการ" }).getByRole("link");
-		expect(await channels.count(), "the runtime's Office Contact sets channels").toBeGreaterThan(0);
-		for (const channel of await channels.all()) {
-			await expect(channel).toHaveAttribute("target", "_blank");
-			await expect(channel).toHaveAccessibleName(/\(เว็บไซต์ภายนอก\) \(เปิดในแท็บใหม่\)$/);
-		}
-		const pageLinks = footer.getByRole("navigation", { name: "ลิงก์ท้ายหน้า" }).getByRole("link");
-		await expect(pageLinks.last()).toHaveText("ติดต่อเรา");
-		await expect(pageLinks.last()).toHaveAttribute("href", "/contact");
-		await expect(footer.getByText(FOOTER_AFFILIATION, { exact: true })).toBeVisible();
-		await expect(footer.getByText(OFFICE_NAME, { exact: true })).toHaveCount(0);
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (const width of [320, 359, 360, 375, 767, 768, 1099, 1100, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(INNER_PAGE);
+		const { banner, identity, search, menu, word } = shellParts(page);
+		await expectNoHorizontalScroll(page, `the header at ${width} px`);
+		const bar = await boxOf(banner, `the header at ${width} px`);
+		const middle = bar.y + bar.height / 2;
+		const boxes = await Promise.all([identity, search, menu].map(shownBox));
+		const wordBox = await shownBox(word);
+		seen[width] = {
+			height: bar.height,
+			acrossMiddle: boxes.map((box) => box && box.y < middle && box.y + box.height > middle),
+			inOrder: boxes.every(
+				(box, index) =>
+					box &&
+					box.x >= (index === 0 ? 0 : boxes[index - 1]!.x + boxes[index - 1]!.width) &&
+					box.x + box.width <= width,
+			),
+			small: await smallTargets(banner),
+			lines: await lineCount(identity.getByText(DEFAULT_SITE_TITLE, { exact: true })),
+			word: wordBox && wordBox.width > 1,
+			named: await menu.innerText().then((text) => text.trim()),
+		};
+		expected[width] = {
+			height: 68,
+			acrossMiddle: [true, true, true],
+			inOrder: true,
+			small: [],
+			lines: width < 767 ? 2 : 1,
+			word: width >= 360,
+			named: "เมนู",
+		};
 	}
+	expect(seen, "the bar at each width").toEqual(expected);
+});
+
+test("the open panel lies under the bar over the page, in one column at 320 and 767 px, three at 768 and 1099 px and six at 1100 and 1440 px, inside the window and its 1,200 px column, every link in it a 44 px target; in a window it is taller than, it scrolls and its last link can be reached", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (const [width, columns] of [
+		[320, 1],
+		[767, 1],
+		[768, 3],
+		[1099, 3],
+		[1100, 6],
+		[1440, 6],
+	] as const) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(INNER_PAGE);
+		const { banner, panel } = shellParts(page);
+		const main = page.getByRole("main");
+		const before = await boxOf(main, "the page's content");
+		await openMenu(page);
+		await expectNoHorizontalScroll(page, `the open panel at ${width} px`);
+		const bar = await boxOf(banner, "the header");
+		const box = await shownBox(panel);
+		const lefts = await panel
+			.locator("section")
+			.evaluateAll((all) => all.map((section) => Math.round(section.getBoundingClientRect().left)));
+		seen[width] = {
+			pageMoved: (await boxOf(main, "the page's content")).y - before.y,
+			underBar: box && Math.round(box.y - (bar.y + bar.height)),
+			inWindow: box && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= 800,
+			columns: new Set(lefts).size,
+			small: await smallTargets(panel),
+		};
+		expected[width] = {
+			pageMoved: 0,
+			underBar: 0,
+			inWindow: true,
+			columns,
+			small: [],
+		};
+	}
+	// A window lower than the panel: it scrolls inside the window to its foot.
+	await page.setViewportSize({ width: 375, height: 500 });
+	await page.goto(INNER_PAGE);
+	const { panel } = shellParts(page);
+	await openMenu(page);
+	const contact = panel.getByRole("link", { name: "ติดต่อเรา", exact: true });
+	const low = await shownBox(panel);
+	if (await contact.isVisible()) await contact.scrollIntoViewIfNeeded();
+	const foot = await shownBox(contact);
+	seen.low = {
+		inWindow: low && low.y + low.height <= 500,
+		foot: foot && foot.y >= 68 && foot.y + foot.height <= 500,
+		page: await page.evaluate(() => window.scrollY),
+	};
+	expected.low = { inWindow: true, foot: true, page: 0 };
+	expect(seen, "the open panel at each width").toEqual(expected);
+});
+
+test("the button opens and closes the panel and shows a cross while it is open; a press outside the panel, on the bar's blank part too, closes it and opens nothing under it, and the bar's own links still lead on; focus that moves on into the page hides the panel, and back at the button shows it; after the skip link a press that takes no focus, as a screen reader's, shows it too", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	for (const viewport of [DESKTOP_VIEWPORT, PHONE_VIEWPORT]) {
+		await page.setViewportSize(viewport);
+		await page.goto(INNER_PAGE);
+		const { menu, panel, search } = shellParts(page);
+		const icons = () =>
+			menu.evaluate((button) =>
+				[...button.querySelectorAll("svg")]
+					.filter((icon) => icon.getBoundingClientRect().width > 0)
+					.map((icon) => (icon.classList.contains("lucide-x") ? "cross" : "lines")),
+			);
+		const state = async () => ({ open: await panel.isVisible(), icons: await icons() });
+		const steps: Record<string, unknown> = { closed: await state() };
+		if (await menu.isVisible()) {
+			await menu.click();
+			steps.pressed = await state();
+			await menu.click();
+			steps.pressedAgain = await state();
+			await menu.click();
+			// A point of the page under the bar's edge and beside the panel, over the page's gutter.
+			await page.mouse.click(4, viewport.height - 4);
+			steps.pressedOutside = { ...(await state()), address: shownAddress(page) };
+			await menu.click();
+			// The bar's blank part, in the gap before the search link.
+			const link = await boxOf(search, "the search link");
+			await page.mouse.click(link.x - 4, link.y + link.height / 2);
+			steps.pressedOnBar = { ...(await state()), address: shownAddress(page) };
+			await menu.focus();
+			await page.keyboard.press("Enter");
+			await panel.getByRole("link").last().focus();
+			await page.keyboard.press("Tab");
+			steps.movedOn = {
+				open: await panel.isVisible(),
+				inPage: await page.evaluate(() =>
+					document.querySelector("main")!.contains(document.activeElement),
+				),
+			};
+			await page.keyboard.press("Shift+Tab");
+			steps.movedBack = { onButton: await menu.evaluate((b) => b === document.activeElement) };
+			await menu.focus();
+			steps.atButton = await state();
+			await menu.click();
+			await page.locator("#main").focus();
+			await menu.evaluate((button: HTMLElement) => button.click());
+			steps.pressedWithoutFocus = await state();
+			await search.click();
+			steps.searched = shownAddress(page);
+		}
+		seen[viewport.width] = steps;
+	}
+	const lines = { open: false, icons: ["lines"] };
+	const cross = { open: true, icons: ["cross"] };
+	const steps = {
+		closed: lines,
+		pressed: cross,
+		pressedAgain: lines,
+		pressedOutside: { ...lines, address: INNER_PAGE },
+		pressedOnBar: { ...lines, address: INNER_PAGE },
+		movedOn: { open: false, inPage: true },
+		movedBack: { onButton: true },
+		atButton: cross,
+		pressedWithoutFocus: cross,
+		searched: "/search",
+	};
+	expect(seen, "what opens and closes the panel").toEqual({
+		[DESKTOP_VIEWPORT.width]: steps,
+		[PHONE_VIEWPORT.width]: steps,
+	});
 });
 
 for (const width of [375, 1440]) {
-	test(`the header stays at the top of the window while the page scrolls, at ${width} px`, async ({
+	test(`the header stays at the top of the window while the page scrolls, at ${width} px, and leaves with the page in a window under 480 px high`, async ({
 		page,
 	}) => {
-		await page.setViewportSize({ width, height: 900 });
-		for (const path of ["/", INNER_PAGE]) {
-			await page.goto(path);
-			const banner = page.getByRole("banner");
-			expect((await banner.boundingBox())?.y, `${path} before scrolling`).toBe(0);
-			await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-			expect(
-				await page.evaluate(() => window.scrollY),
-				`${path} scrolls further than the header is tall`,
-			).toBeGreaterThan(200);
-			expect((await banner.boundingBox())?.y, `${path} scrolled to its end`).toBe(0);
-			await expect(banner.getByRole("link", { name: "ค้นหา", exact: true })).toBeInViewport();
+		const seen: Record<string, unknown> = {};
+		const expected: Record<string, unknown> = {};
+		for (const height of [900, 480, 479]) {
+			await page.setViewportSize({ width, height });
+			for (const path of ["/", INNER_PAGE]) {
+				await page.goto(path);
+				const { banner } = shellParts(page);
+				expect((await banner.boundingBox())?.y, `${path} before scrolling`).toBe(0);
+				await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+				expect(
+					await page.evaluate(() => window.scrollY),
+					`${path} scrolls further than the header is tall`,
+				).toBeGreaterThan(200);
+				const top = (await banner.boundingBox())?.y ?? NaN;
+				seen[`${path} at ${height} px`] = top === 0 ? "stays" : top < -100 ? "leaves" : top;
+				expected[`${path} at ${height} px`] = height >= 480 ? "stays" : "leaves";
+			}
 		}
+		expect(seen, "the header at the page's end").toEqual(expected);
 	});
 }
+
+test("with a browser text size of 32 px the header is one bar at 320, 375, 768 and 1440 px: the identity, the search link and the button side by side, the name whole and nothing past the window; the open panel's words are whole too", async ({
+	playwright,
+	baseURL,
+}) => {
+	// The visitor's own setting, which the breakpoints follow too: a style on the page would leave
+	// them at 16 px.
+	const browser = await playwright.chromium.launch({
+		args: ["--blink-settings=defaultFontSize=32"],
+	});
+	try {
+		const seen: Record<string, unknown> = {};
+		const expected: Record<string, unknown> = {};
+		for (const width of [320, 375, 768, 1440]) {
+			const context = await browser.newContext({
+				baseURL,
+				viewport: { width, height: 900 },
+				reducedMotion: "reduce",
+				extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
+			});
+			const page = await context.newPage();
+			await page.goto(INNER_PAGE);
+			expect(
+				await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+				"the browser's text size",
+			).toBe("32px");
+			const { banner, identity, search, menu, panel } = shellParts(page);
+			const bar = await boxOf(banner, `the header at ${width} px`);
+			const middle = bar.y + bar.height / 2;
+			const boxes = await Promise.all([identity, search, menu].map(shownBox));
+			const cut = (part: Locator) =>
+				part.evaluate((element, windowWidth) => {
+					const range = document.createRange();
+					return [...element.querySelectorAll("*")].flatMap((one) => {
+						const own = [...one.childNodes].filter(
+							(node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim(),
+						);
+						if (own.length === 0 || one.getBoundingClientRect().width <= 1) return [];
+						if (!one.checkVisibility()) return [];
+						const box = (one.closest("a, summary, p") ?? one).getBoundingClientRect();
+						return own.flatMap((node) => {
+							range.selectNodeContents(node);
+							const past = [...range.getClientRects()].some(
+								(line) =>
+									line.right > box.right + 1 ||
+									line.left < box.left - 1 ||
+									line.right > windowWidth,
+							);
+							return past ? [node.textContent!.trim()] : [];
+						});
+					});
+				}, width);
+			const closed = await cut(banner);
+			await openMenu(page);
+			seen[width] = {
+				oneBar: boxes.map((box) => box && box.y < middle && box.y + box.height > middle),
+				apart: boxes.every(
+					(box, index) =>
+						box && (index === 0 || box.x >= boxes[index - 1]!.x + boxes[index - 1]!.width),
+				),
+				past: Math.max(...boxes.map((box) => (box ? box.x + box.width : Infinity))) > width,
+				cut: closed,
+				panel: (await panel.isVisible()) ? await cut(panel) : "closed",
+			};
+			expected[width] = {
+				oneBar: [true, true, true],
+				apart: true,
+				past: false,
+				cut: [],
+				panel: [],
+			};
+			await context.close();
+		}
+		expect(seen, "the header at a 32 px text size").toEqual(expected);
+	} finally {
+		await browser.close();
+	}
+});
+
+test("the gutters are 16 px at 320 and 767 px, 24 px at 768 and 1099 px and 40 px at 1100 px, for the header, the page's column and the footer, in a 1,200 px column at 1440 px", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (const width of [320, 767, 768, 1099, 1100, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const path of [INNER_PAGE, "/contact"]) {
+			await page.goto(path);
+			const { identity, menu, card } = shellParts(page);
+			const crumbs = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
+			const [left, button, column, dark] = await Promise.all(
+				[identity, menu, crumbs, card].map(shownBox),
+			);
+			const gutter = width === 1440 ? 120 : width >= 1100 ? 40 : width >= 768 ? 24 : 16;
+			seen[`${path} at ${width} px`] = [
+				left?.x,
+				button && width - button.x - button.width,
+				column?.x,
+				dark?.x,
+				dark && width - dark.x - dark.width,
+			].map((edge) => edge && Math.round(edge));
+			expected[`${path} at ${width} px`] = Array(5).fill(gutter);
+		}
+	}
+	expect(seen, "how far each part stands from the window's edges").toEqual(expected);
+});
+
+/** Office Contact as the menu's foot can meet it, and what it then shows. */
+const OFFICE_CONTACTS: ReadonlyArray<{
+	state: string;
+	values: OfficeContactValues;
+	shown: { telephone: Array<[string, string | null]>; texts: string[] };
+}> = [
+	{
+		state: "the number and the hours",
+		values: { telephone: "054 591 234", opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น." },
+		shown: {
+			telephone: [["054 591 234", "tel:054591234"]],
+			texts: ["054 591 234", "จันทร์–ศุกร์ 08:30–16:30 น."],
+		},
+	},
+	{
+		state: "the number alone",
+		values: { telephone: "054 591 234" },
+		shown: { telephone: [["054 591 234", "tel:054591234"]], texts: ["054 591 234"] },
+	},
+	{
+		state: "the hours alone",
+		values: { opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น." },
+		shown: { telephone: [], texts: ["จันทร์–ศุกร์ 08:30–16:30 น."] },
+	},
+	{
+		state: "two numbers, which no link can dial",
+		values: { telephone: "054 591 234, 054 591 235" },
+		shown: { telephone: [], texts: ["054 591 234, 054 591 235"] },
+	},
+	{ state: "neither", values: {}, shown: { telephone: [], texts: [] } },
+];
+
+test("the footer is a dark card with the emblem, the name, the affiliation and the links to the privacy page and the accessibility page alone: no entry of the menu, no link to Contact, no number, no hours and no official channel; the menu's foot shows Office Contact's number and hours, each when set, on every page but the Homepage", async ({
+	page,
+}) => {
+	const admin = await devAdminActor();
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (const { state, values, shown } of OFFICE_CONTACTS) {
+		await withOfficeContact(admin, values, { facebook: "songhealth.example" }, async () => {
+			for (const path of ["/", INNER_PAGE, "/contact", unknownPath()]) {
+				const place = path.includes("unknown") ? "the 404 page" : path;
+				await page.goto(path);
+				const { footer, pageLinks, panel } = shellParts(page);
+				await expect(footer).toContainText(DEFAULT_SITE_TITLE);
+				await expect(footer.getByText(FOOTER_AFFILIATION, { exact: true })).toBeVisible();
+				await expect(footer.getByText(OFFICE_NAME, { exact: true })).toHaveCount(0);
+				await openMenu(page);
+				const contactOf = async (part: Locator) => {
+					const text = (await part.count()) === 1 ? await part.innerText() : "";
+					return {
+						telephone: await linkList(part.locator('a[href^="tel:"]')),
+						texts: ["054 591 234, 054 591 235", "054 591 234", "จันทร์–ศุกร์ 08:30–16:30 น."]
+							.filter((words) => text.includes(words))
+							.filter(
+								(words, index, all) =>
+									!all.some((other, at) => at < index && other.includes(words)),
+							),
+					};
+				};
+				seen[`${place}, ${state}`] = {
+					headings: await footer.getByRole("heading").allInnerTexts(),
+					footer: await contactOf(footer),
+					menu: await contactOf(panel),
+					pageLinks: await linkList(pageLinks.getByRole("link")),
+					links: await footer.getByRole("link").count(),
+				};
+				const none = { telephone: [], texts: [] };
+				expected[`${place}, ${state}`] = {
+					headings: [],
+					footer: none,
+					menu: place === "/" ? none : shown,
+					pageLinks: [
+						["นโยบายความเป็นส่วนตัว", "/pages/privacy"],
+						["การเข้าถึงเว็บไซต์", "/pages/accessibility"],
+					],
+					links: 2,
+				};
+			}
+		});
+	}
+	expect(seen, "the footer and the menu's foot, by page and by what Office Contact has").toEqual(
+		expected,
+	);
+});
+
+test("the footer's card is brand-dark with rounded corners on the page's own colour, every link in it a 44 px target, at 320, 768, 1100 and 1440 px", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	const read = (part: Locator) =>
+		part.evaluate((element) => {
+			const { backgroundColor, borderTopLeftRadius, borderBottomRightRadius } =
+				getComputedStyle(element);
+			return [backgroundColor, borderTopLeftRadius, borderBottomRightRadius];
+		});
+	for (const width of [320, 768, 1100, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(INNER_PAGE);
+		const { footer, card } = shellParts(page);
+		const [dark, ground] = await Promise.all([
+			tokenColor(page, "brand-dark"),
+			tokenColor(page, "bg-page"),
+		]);
+		seen[width] = {
+			card: (await card.count()) === 1 ? await read(card) : "missing",
+			around: (await read(footer))[0],
+			under: await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+			small: await smallTargets(footer),
+		};
+		expected[width] = {
+			card: [dark, "32px", "32px"],
+			around: "rgba(0, 0, 0, 0)",
+			under: ground,
+			small: [],
+		};
+	}
+	expect(seen, "the footer's card at each width").toEqual(expected);
+});
 
 test("an unknown address answers 404 with the site-designed page inside the shell: its title and H1 as before, no section marked, no breadcrumb, and in its main content the label ขออภัย, the H1, the sentence, the search pill and the links to the Homepage and to /contact, with no ค้นหาข้อมูล link", async ({
 	page,
@@ -199,11 +711,10 @@ test("an unknown address answers 404 with the site-designed page inside the shel
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_HEADING);
 	await expect(main.getByText(NOT_FOUND_SENTENCE, { exact: true })).toBeVisible();
 
-	const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-	await expect(navigation.getByRole("link")).toHaveCount(MAIN_NAVIGATION.length);
-	await expect(navigation.locator("[aria-current]"), "the 404 page marks no section").toHaveCount(
-		0,
-	);
+	const { panel } = shellParts(page);
+	await openMenu(page);
+	await expect(panel.locator("section")).toHaveCount(MENU.length);
+	await expect(panel.locator("[aria-current]"), "the 404 page marks no section").toHaveCount(0);
 	await expect(
 		page.getByRole("navigation", { name: "เส้นทางนำทาง" }),
 		"the 404 page has no breadcrumb",
@@ -584,190 +1095,32 @@ test.describe("the 404 page", () => {
 	});
 });
 
-test("below 1024 px one 48 px icon-only menu button opens the same items as full-width rows", async ({
-	page,
-}) => {
-	for (const width of [320, 375, 768, 1023]) {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/");
-		const control = page.locator("summary").filter({ hasText: "เปิดเมนู" });
-		await expect(control).toBeVisible();
-		const box = await control.boundingBox();
-		const label = control.getByText("เปิดเมนู", { exact: true });
-		const labelBox = await label.boundingBox();
-		expect(labelBox?.width, "the accessible label is visually clipped").toBe(1);
-		expect(labelBox?.height).toBe(1);
-		await expect(control).toHaveAccessibleName("เปิดเมนู");
-		await expect(control.locator("svg").nth(0)).toBeVisible();
-		await expect(control.locator("svg").nth(1)).toBeHidden();
-		await expect(control.locator("..")).not.toHaveAttribute("open");
-		expect(box?.width, `the menu button at ${width} px`).toBe(48);
-		expect(box?.height).toBe(48);
-		await control.focus();
-		await page.keyboard.press("Enter");
-		const close = page.locator("summary").filter({ hasText: "ปิดเมนู" });
-		await expect(close).toHaveAccessibleName("ปิดเมนู");
-		await expect(close.locator("svg").nth(0)).toBeHidden();
-		await expect(close.locator("svg").nth(1)).toBeVisible();
-		await expect(close.locator("..")).toHaveAttribute("open", "");
-		const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-		await expect(navigation).toBeVisible();
-		await expect(navigation.getByRole("link")).toHaveText(MAIN_NAVIGATION.map((item) => item.name));
-		const panel = await boxOf(navigation, `the open panel at ${width} px`);
-		let above = panel.y;
-		for (const link of await navigation.getByRole("link").all()) {
-			const row = await boxOf(link, `a menu row at ${width} px`);
-			expect(row.y, "each row sits below the one before it").toBeGreaterThanOrEqual(above);
-			expect(row.width, `a row spans the panel at ${width} px`).toBeGreaterThanOrEqual(
-				panel.width - 2 * WIDEST_GUTTER,
-			);
-			above = row.y + row.height;
-		}
-		await page.keyboard.press("Space");
-		await expect(control).toBeFocused();
-		await expect(page.getByRole("navigation", { name: "เมนูหลัก" })).toBeHidden();
-	}
-});
-
-test("the search link is a 44 px target inside the window at every width, and the header changes at 1024 px", async ({
-	page,
-}) => {
-	for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/");
-		const banner = page.getByRole("banner");
-		const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-		const search = banner.getByRole("link", { name: "ค้นหา", exact: true });
-		const searchBox = await boxOf(search, `the search link at ${width} px`);
-		expect(searchBox.height, `search target at ${width} px`).toBeGreaterThanOrEqual(44);
-		if (width < 1024) {
-			await expect(navigation).toBeHidden();
-			await expect(banner.locator("summary")).toBeVisible();
-		} else {
-			await expect(banner.locator("summary")).toBeHidden();
-			await expect(navigation.getByRole("link")).toHaveText(
-				MAIN_NAVIGATION.map((item) => item.name),
-			);
-			await expect(navigation.getByRole("link", { name: "หน้าแรก" })).toHaveAttribute(
-				"aria-current",
-				"page",
-			);
-		}
-		await expectNoHorizontalScroll(page, `header at ${width} px`);
-		expect(searchBox.width, `search target at ${width} px`).toBeGreaterThanOrEqual(44);
-		expect(searchBox.x + searchBox.width, `search link at ${width} px`).toBeLessThanOrEqual(width);
-		await search.click();
-		await expect(page).toHaveURL(/\/search$/);
-	}
-});
-
-test("from 1024 px the header is one row, and the current item is a soft green pill", async ({
-	page,
-}) => {
-	for (const width of [1024, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto(INNER_PAGE);
-		const banner = page.getByRole("banner");
-		const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-		const rows = await navigation
-			.getByRole("link")
-			.evaluateAll((anchors) => [...new Set(anchors.map((a) => a.getBoundingClientRect().y))]);
-		expect(rows, `the navigation is one line at ${width} px`).toHaveLength(1);
-		await expectNoHorizontalScroll(page, `header at ${width} px`);
-
-		const header = await boxOf(banner, `the header at ${width} px`);
-		const middle = header.y + header.height / 2;
-		for (const [name, part] of [
-			["the identity", siteIdentityLink(page)],
-			["the navigation", navigation],
-			["the search link", banner.getByRole("link", { name: "ค้นหา", exact: true })],
-		] as const) {
-			const box = await boxOf(part, `${name} at ${width} px`);
-			expect(box.y, `${name} crosses the row's middle at ${width} px`).toBeLessThan(middle);
-			expect(box.y + box.height, `${name} crosses the row's middle`).toBeGreaterThan(middle);
-			expect(box.x + box.width, `${name} stays inside the window`).toBeLessThanOrEqual(width);
-		}
-
-		const current = navigation.getByRole("link", { name: "ข่าวสาร" });
-		await expect(current).toHaveAttribute("aria-current", "page");
-		const other = navigation.getByRole("link", { name: "เอกสารเผยแพร่" });
-		await expect(other).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-		await expect(current).toHaveCSS("color", await tokenColor(page, "brand-primary"));
-		await expect(current).toHaveCSS("background-color", await tokenColor(page, "surface-soft"));
-		const pill = await boxOf(current, "the current item");
-		const radius = await current.evaluate((a) =>
-			Number.parseFloat(getComputedStyle(a).borderRadius),
-		);
-		expect(radius, "the current item's ends are round").toBeGreaterThanOrEqual(pill.height / 2);
-	}
-});
-
-test("at 320 px the identity, the search link and the menu button share the row inside the window", async ({
-	page,
-}) => {
-	await page.setViewportSize(MOBILE_VIEWPORT);
-	await page.goto("/");
-	const banner = page.getByRole("banner");
-	const identity = await boxOf(siteIdentityLink(page), "the identity");
-	const menu = await boxOf(banner.locator("summary"), "the menu button");
-	expect(identity.x).toBeGreaterThanOrEqual(0);
-	expect(identity.x + identity.width, "the identity ends before the menu").toBeLessThanOrEqual(
-		menu.x,
-	);
-	expect(menu.x + menu.width, "the menu button stays inside the window").toBeLessThanOrEqual(320);
-	const search = await boxOf(
-		banner.getByRole("link", { name: "ค้นหา", exact: true }),
-		"the search link",
-	);
-	expect(
-		identity.x + identity.width,
-		"the identity ends before the search link",
-	).toBeLessThanOrEqual(search.x);
-	expect(search.x + search.width, "the search link ends before the menu").toBeLessThanOrEqual(
-		menu.x,
-	);
-	expect(
-		Math.abs(search.y + search.height / 2 - (menu.y + menu.height / 2)),
-		"the two buttons sit on one line",
-	).toBeLessThanOrEqual(1);
-});
-
 test.describe("at the 320 px mobile width without JavaScript", () => {
 	test.use({ viewport: MOBILE_VIEWPORT, javaScriptEnabled: false });
 
-	test("the main navigation opens from the menu, and no page scrolls sideways", async ({
+	test("the menu opens and closes from its button by pointer and by keyboard, a press outside the panel closes it, its links lead on, and no page scrolls sideways", async ({
 		page,
 	}) => {
 		await page.goto("/");
-		const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-		await expect(navigation, "the menu starts closed").toBeHidden();
-		await expect(
-			page.getByRole("banner").getByRole("link", { name: "ค้นหา", exact: true }),
-		).toBeVisible();
+		const { menu, panel, search } = shellParts(page);
+		await expect(panel, "the menu starts closed").toBeHidden();
+		await expect(search).toBeVisible();
 		await expectNoHorizontalScroll(page, "/ with the menu closed");
 
-		const mainBefore = await page.getByRole("main").boundingBox();
 		await openMenu(page);
-		const mainAfter = await page.getByRole("main").boundingBox();
-		const navBox = await navigation.boundingBox();
-		expect(mainAfter!.y - mainBefore!.y).toBeCloseTo(navBox!.height, 0);
-		await expect(page.locator("summary")).toHaveAccessibleName("ปิดเมนู");
-		await page.locator("summary").focus();
-		await page.keyboard.press("Space");
-		await expect(navigation).toBeHidden();
-		await expect(page.locator("summary")).toHaveAccessibleName("เปิดเมนู");
-		expect((await page.getByRole("main").boundingBox())!.y).toBeCloseTo(mainBefore!.y, 0);
-		await page.keyboard.press("Enter");
-		await expect(navigation).toBeVisible();
-		const links = navigation.getByRole("link");
-		await expect(links).toHaveText(MAIN_NAVIGATION.map((item) => item.name));
-		await expect(navigation.getByRole("link", { name: "หน้าแรก" })).toHaveAttribute(
-			"aria-current",
-			"page",
-		);
 		await expectNoHorizontalScroll(page, "/ with the menu open");
+		await menu.click();
+		await expect(panel).toBeHidden();
+		await menu.press("Enter");
+		await expect(panel).toBeVisible();
+		await menu.press("Space");
+		await expect(panel).toBeHidden();
+		await openMenu(page);
+		await page.mouse.click(4, MOBILE_VIEWPORT.height - 4);
+		await expect(panel, "a press outside the panel closes it").toBeHidden();
 
-		await navigation.getByRole("link", { name: "เอกสารเผยแพร่" }).click();
+		await openMenu(page);
+		await panel.getByRole("link", { name: "เอกสารเผยแพร่", exact: true }).click();
 		await expect(page).toHaveURL(/\/documents$/);
 
 		await page.goto(unknownPath());
@@ -775,32 +1128,124 @@ test.describe("at the 320 px mobile width without JavaScript", () => {
 	});
 });
 
-for (const width of [375, 1023, 1024]) {
-	test.describe(`at ${width} px`, () => {
-		test.use({ viewport: { width, height: 900 } });
-		test("navigation, focus and accessibility remain usable", async ({ page }) => {
-			await page.goto("/");
-			await expectNoAxeViolations(page, `header at ${width} px`);
-			await expectVisibleFocusOnEveryStop(page, `header at ${width} px`);
-			if (width < 1024) {
-				await page.locator("summary").focus();
-				await page.keyboard.press("Enter");
-				await expect(page.locator("summary")).toHaveAccessibleName("ปิดเมนู");
-				await expectNoAxeViolations(page, `open menu at ${width} px`);
-				await expectVisibleFocusOnEveryStop(page, `open menu at ${width} px`);
-			}
-			await expectNoHorizontalScroll(page, `header at ${width} px`);
-			const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-			await navigation.getByRole("link", { name: "เอกสารเผยแพร่" }).click();
-			await expect(page).toHaveURL(/\/documents$/);
-			if (width < 1024) await openMenu(page);
-			await expect(navigation.getByRole("link", { name: "เอกสารเผยแพร่" })).toHaveAttribute(
-				"aria-current",
-				"page",
-			);
-		});
+for (const width of [375, 767, 768, 1099, 1100, 1440]) {
+	test(`navigation, focus and accessibility remain usable at ${width} px, the menu closed and open`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(INNER_PAGE);
+		await expectNoAxeViolations(page, `${INNER_PAGE} at ${width} px`);
+		await expectVisibleFocusOnEveryStop(page, `${INNER_PAGE} at ${width} px`);
+		const { menu, panel } = shellParts(page);
+		await menu.focus();
+		await page.keyboard.press("Enter");
+		await expect(panel).toBeVisible();
+		await expectNoAxeViolations(page, `the open menu at ${width} px`);
+		await expectVisibleFocusOnEveryStop(page, `the open menu at ${width} px`);
 	});
 }
+
+test("the shell's words stay whole with the text spacing of WCAG 2.2 SC 1.4.12 at 320 and 1440 px, the menu closed and open", async ({
+	page,
+}) => {
+	for (const width of [320, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto(INNER_PAGE);
+		await page.addStyleTag({
+			content:
+				"* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
+		});
+		for (const state of ["closed", "open"]) {
+			if (state === "open") await openMenu(page);
+			const where = `the shell at ${width} px, the menu ${state}`;
+			await expectNoHorizontalScroll(page, where);
+			await expectNoTextCutOff(page, where, ":is(header, footer)");
+		}
+	}
+});
+
+/** Whether the panel's upper and its lower edge are shaded, read at a place no text of it takes. */
+async function shadedEdges(page: Page): Promise<{ top: boolean; bottom: boolean }> {
+	const box = await boxOf(shellParts(page).panel.locator(":scope > div"), "the panel");
+	const [top, bottom] = await Promise.all(
+		[box.y + 3, box.y + box.height - 4].map(async (y) => {
+			const picture = await page.screenshot({
+				clip: { x: Math.round(box.x + box.width - 40), y: Math.round(y), width: 1, height: 1 },
+			});
+			return page.evaluate(async (data) => {
+				const image = new Image();
+				image.src = `data:image/png;base64,${data}`;
+				await image.decode();
+				const canvas = document.createElement("canvas").getContext("2d")!;
+				canvas.drawImage(image, 0, 0);
+				return canvas.getImageData(0, 0, 1, 1).data[0] < 250;
+			}, picture.toString("base64"));
+		}),
+	);
+	return { top, bottom };
+}
+
+test("a panel taller than the window is shaded at the edge its entries run past: the lower one as it opens, the upper one at its end; one that fits has no shade, and forced colours draw none", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	for (const [name, viewport] of [
+		["a phone", { width: 375, height: 667 }],
+		["a desktop", { width: 1440, height: 900 }],
+	] as const) {
+		await page.setViewportSize(viewport);
+		await page.goto(INNER_PAGE);
+		await openMenu(page);
+		const box = shellParts(page).panel.locator(":scope > div");
+		const opened = await shadedEdges(page);
+		await box.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+		seen[name] = { opened, atItsEnd: await shadedEdges(page) };
+		await page.emulateMedia({ forcedColors: "active" });
+		seen[`${name}, forced colours`] = await box.evaluate(
+			(element) => getComputedStyle(element).backgroundImage,
+		);
+		await page.emulateMedia({ forcedColors: "none" });
+	}
+	const none = { top: false, bottom: false };
+	expect(seen, "the panel's shaded edges").toEqual({
+		"a phone": { opened: { top: false, bottom: true }, atItsEnd: { top: true, bottom: false } },
+		"a phone, forced colours": "none",
+		"a desktop": { opened: none, atItsEnd: none },
+		"a desktop, forced colours": "none",
+	});
+});
+
+test("under forced colours the search link, the menu's button and its ติดต่อเรา, the open panel and the footer's card each keep an edge", async ({
+	page,
+}) => {
+	await page.emulateMedia({ forcedColors: "active" });
+	await page.goto(INNER_PAGE);
+	const { search, menu, panel, card } = shellParts(page);
+	await openMenu(page);
+	const edge = async (part: Locator) =>
+		(await part.count()) === 1
+			? part.evaluate((element) => {
+					const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(element);
+					const ground = getComputedStyle(document.body).backgroundColor;
+					return (
+						Number.parseFloat(borderTopWidth) >= 1 &&
+						borderTopStyle === "solid" &&
+						!/^rgba.*, 0\)$/.test(borderTopColor) &&
+						borderTopColor !== ground
+					);
+				})
+			: "missing";
+	expect(
+		{
+			search: await edge(search),
+			menu: await edge(menu),
+			contact: await edge(panel.getByRole("link", { name: "ติดต่อเรา", exact: true })),
+			panel: await edge(panel.locator(":scope > div")),
+			footer: await edge(card),
+		},
+		"which parts of the shell keep an edge",
+	).toEqual({ search: true, menu: true, contact: true, panel: true, footer: true });
+});
 
 test.describe("keyboard", () => {
 	test("the skip link is the first stop and moves focus to the main content", async ({ page }) => {
@@ -818,48 +1263,44 @@ test.describe("keyboard", () => {
 		);
 	});
 
-	test("the Tab order follows the header's visual order, then the page", async ({ page }) => {
-		const banner = page.getByRole("banner");
-		const search = banner.getByRole("link", { name: "ค้นหา", exact: true });
-		const navigation = page.getByRole("navigation", { name: "เมนูหลัก" });
-
-		await page.goto("/");
-		await page.keyboard.press("Tab");
-		await page.keyboard.press("Tab");
-		await expect(siteIdentityLink(page)).toBeFocused();
-		for (const item of MAIN_NAVIGATION) {
+	test("the Tab order is the header's visual order, then the page; with the menu open its entries, each before its pages, and its foot come between", async ({
+		page,
+	}) => {
+		for (const viewport of [DESKTOP_VIEWPORT, PHONE_VIEWPORT]) {
+			await page.setViewportSize(viewport);
+			await page.goto("/");
+			const { identity, search, menu, panel } = shellParts(page);
 			await page.keyboard.press("Tab");
-			await expect(navigation.getByRole("link", { name: item.name, exact: true })).toBeFocused();
-		}
-		await page.keyboard.press("Tab");
-		await expect(search).toBeFocused();
+			for (const part of [identity, search, menu]) {
+				await page.keyboard.press("Tab");
+				await expect(part).toBeFocused();
+			}
+			await page.keyboard.press("Tab");
+			expect(
+				await page.evaluate(() => document.querySelector("main")?.contains(document.activeElement)),
+				"with the menu closed, the next stop is in the page",
+			).toBe(true);
 
-		await page.setViewportSize(PHONE_VIEWPORT);
-		await page.goto("/");
-		await page.keyboard.press("Tab");
-		await page.keyboard.press("Tab");
-		await expect(siteIdentityLink(page)).toBeFocused();
-		await page.keyboard.press("Tab");
-		await expect(search).toBeFocused();
-		await page.keyboard.press("Tab");
-		await expect(banner.locator("summary")).toBeFocused();
-		await page.keyboard.press("Tab");
-		expect(
-			await page.evaluate(() => document.querySelector("main")?.contains(document.activeElement)),
-			"with the menu closed, the next stop is in the page",
-		).toBe(true);
+			await menu.focus();
+			await page.keyboard.press("Enter");
+			const stops = MENU.flatMap(({ name, pages }) => [name, ...pages.map(([label]) => label)]);
+			const links = panel.getByRole("link");
+			for (const [index, name] of [...stops, "ติดต่อเรา"].entries()) {
+				await page.keyboard.press("Tab");
+				await expect(links.nth(index)).toBeFocused();
+				await expect(links.nth(index)).toHaveText(name);
+			}
+		}
 	});
 
 	test("the focus ring is brand green on the light header and accent-warm on the deep footer", async ({
 		page,
 	}) => {
 		await page.goto(INNER_PAGE);
-		const contact = page
-			.getByRole("contentinfo")
-			.getByRole("link", { name: "ติดต่อเรา", exact: true });
-		await contact.focus();
-		await expect(contact).toHaveCSS("outline-color", await tokenColor(page, "accent-warm"));
-		await expect(contact).toHaveCSS("outline-style", "solid");
+		const privacy = shellParts(page).pageLinks.getByRole("link").first();
+		await privacy.focus();
+		await expect(privacy).toHaveCSS("outline-color", await tokenColor(page, "accent-warm"));
+		await expect(privacy).toHaveCSS("outline-style", "solid");
 		const search = page.getByRole("banner").getByRole("link", { name: "ค้นหา", exact: true });
 		await search.focus();
 		await expect(search).toHaveCSS("outline-style", "solid");
@@ -890,6 +1331,30 @@ test.describe("keyboard", () => {
 		}
 	});
 
+	test("what a link in the page leads to is not left under the header, at 1440 and 375 px and in a window under 480 px high", async ({
+		page,
+	}) => {
+		const seen: Record<string, unknown> = {};
+		const expected: Record<string, unknown> = {};
+		for (const [width, height] of [
+			[1440, 600],
+			[375, 600],
+			[375, 479],
+		]) {
+			await page.setViewportSize({ width, height });
+			await page.goto("/contact");
+			const top = await page.evaluate(() => {
+				const target = [...document.querySelectorAll("main h2[id]")].at(-1)!;
+				window.scrollTo(0, document.documentElement.scrollHeight);
+				location.hash = target.id;
+				const header = document.querySelector("header")!.getBoundingClientRect();
+				return target.getBoundingClientRect().top - Math.max(header.bottom, 0);
+			});
+			seen[`${width} × ${height}`] = top >= 0;
+			expected[`${width} × ${height}`] = true;
+		}
+		expect(seen, "whether the anchor stands clear of the header").toEqual(expected);
+	});
 	for (const [width, viewport] of Object.entries(VIEWPORTS)) {
 		test(`focus is always visible at the ${width} width`, async ({ page }) => {
 			await page.setViewportSize(viewport);
@@ -897,11 +1362,9 @@ test.describe("keyboard", () => {
 			await expectVisibleFocusOnEveryStop(page, `/ at ${width}`);
 
 			await page.goto(unknownPath());
-			if (width === "mobile") {
-				// With the menu open, the walk continues from the menu button through
-				// the navigation into the page: nothing it opens may cover the page.
-				await openMenu(page);
-			}
+			// With the menu open, the walk goes from its button through the panel into the page:
+			// nothing it opens may cover the page.
+			await openMenu(page);
 			await expectVisibleFocusOnEveryStop(page, `the 404 page at ${width}`);
 		});
 	}
@@ -914,10 +1377,8 @@ for (const [width, viewport] of Object.entries(VIEWPORTS)) {
 		await page.setViewportSize(viewport);
 		await page.goto("/");
 		await expectNoAxeViolations(page, `/ at ${width}`);
-		if (width === "mobile") {
-			await openMenu(page);
-			await expectNoAxeViolations(page, `/ at ${width} with the menu open`);
-		}
+		await openMenu(page);
+		await expectNoAxeViolations(page, `/ at ${width} with the menu open`);
 
 		const response = await page.goto(unknownPath());
 		expect(response?.status()).toBe(404);
@@ -925,7 +1386,21 @@ for (const [width, viewport] of Object.entries(VIEWPORTS)) {
 	});
 }
 
-test("Noto Sans Thai comes from the site's own origin, in four weights, with font-display swap", async ({
+/**
+ * The titles that are no heading: the office's name in the header and the footer, the Homepage's
+ * headline, a Quick Access shortcut's label, the MOITs before and after a MOIT, and a report's
+ * Document. A `p` counts only as the headline or the name.
+ */
+const OTHER_TITLES = [
+	'header a[href="/"] > span > span:first-child',
+	"footer p",
+	"main h1.sr-only + p",
+	"main a.min-h-22 > span",
+	'main a:is([rel="prev"], [rel="next"]) .font-semibold',
+	'main p > a[href^="/documents/"]',
+].join(", ");
+
+test("headings and titles are set in Mitr, their numbers too, and every other text and number in Anuphan, from files of the site's own origin with font-display swap, in weights 500 and 600 and 400, 500 and 600; no page asks for Noto Sans Thai", async ({
 	page,
 	baseURL,
 }) => {
@@ -933,39 +1408,119 @@ test("Noto Sans Thai comes from the site's own origin, in four weights, with fon
 	page.on("request", (request) => {
 		if (request.resourceType() === "font") fontRequests.push(request.url());
 	});
-	await page.goto("/");
-	// The faces of the family the page text is set in. Astro's Fonts API makes
-	// the family name unique, "Noto Sans Thai-<hash>" (astro 7.4.14
-	// dist/assets/fonts/core/resolve-family.js, `uniqueName`), so a copy
-	// installed on the visitor's device can never stand in for the site's files.
-	const { family, faces } = await page.evaluate(async () => {
-		await document.fonts.ready;
-		const primary = getComputedStyle(document.body)
-			.fontFamily.split(",")[0]
-			.trim()
-			.replaceAll('"', "");
-		return {
-			family: primary,
-			faces: [...document.fonts]
-				.filter((face) => face.family.replaceAll('"', "") === primary)
-				.map((face) => ({ weight: face.weight, display: face.display, status: face.status })),
+	const session = await page.context().newCDPSession(page);
+	await session.send("DOM.enable");
+	await session.send("CSS.enable");
+	/** The faces Chromium drew the text of each `[data-read]` element in, by the family's name. */
+	const facesOf = async (kind: string) => {
+		const { root } = await session.send("DOM.getDocument");
+		const { nodeIds } = await session.send("DOM.querySelectorAll", {
+			nodeId: root.nodeId,
+			selector: `[data-read="${kind}"]`,
+		});
+		const names = new Set<string>();
+		const reads = await Promise.all(
+			nodeIds.map((nodeId) => session.send("CSS.getPlatformFontsForNode", { nodeId })),
+		);
+		for (const { fonts } of reads)
+			for (const font of fonts) names.add(font.familyName.split(/[ -]/)[0]);
+		return { read: nodeIds.length > 0, faces: [...names].sort() };
+	};
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	/** The kinds of number met on any page, so neither reading is of nothing. */
+	const numbers = new Set<string>();
+	for (const path of [
+		"/",
+		"/news",
+		"/news/demo-news-flu-vaccine",
+		"/announcements",
+		"/documents",
+		"/ita",
+		"/ita/demo-moit-2-2570",
+		"/health/reports/demo-report-dengue-q4",
+		"/contact",
+		unknownPath(),
+	]) {
+		const place = path.includes("unknown") ? "the 404 page" : path;
+		await page.goto(path);
+		// The panel's entries, pages and number are read with the page's texts.
+		await openMenu(page);
+		await page.evaluate(
+			async ([titles, name]) => {
+				await document.fonts.ready;
+				const headings = "h1, h2, h3, h4, h5, h6";
+				for (const title of document.querySelectorAll(titles)) {
+					if (
+						title.localName !== "p" ||
+						title.matches("h1.sr-only + p") ||
+						title.textContent?.trim() === name
+					)
+						title.setAttribute("data-title", "");
+				}
+				const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+				const texts: Text[] = [];
+				while (walker.nextNode()) texts.push(walker.currentNode as Text);
+				for (const text of texts) {
+					const holder = text.parentElement!;
+					const words = text.data.trim();
+					const shown = holder.checkVisibility() && holder.getClientRects().length > 0;
+					if (!words || !shown || holder.closest("script, style, option, textarea")) continue;
+					// A text in both kinds is split, so each piece is read alone.
+					for (const piece of text.data.split(/([0-9๐-๙]+)/).filter(Boolean)) {
+						const part = document.createElement("span");
+						part.textContent = piece;
+						const kind = holder.closest(`${headings}, [data-title]`) ? "title" : "text";
+						if (/^[0-9๐-๙]+$/.test(piece)) part.dataset.read = `number in ${kind}`;
+						else if (/[\p{L}]/u.test(piece)) part.dataset.read = kind;
+						text.before(part);
+					}
+					text.remove();
+				}
+			},
+			[OTHER_TITLES, DEFAULT_SITE_TITLE] as const,
+		);
+		const inTitle = await facesOf("number in title");
+		const inText = await facesOf("number in text");
+		if (inTitle.read) numbers.add("in a title");
+		if (inText.read) numbers.add("in a text");
+		seen[place] = {
+			title: await facesOf("title"),
+			text: await facesOf("text"),
+			numbers: [inTitle.faces, inText.faces],
 		};
-	});
-	expect(family, "the page text is set in Noto Sans Thai").toMatch(/^Noto Sans Thai(?:-\w+)?$/);
-	expect(faces.map((face) => face.weight).sort()).toEqual(["400", "500", "600", "700"]);
-	expect(
-		faces.every((face) => face.display === "swap"),
-		"every face uses font-display: swap",
-	).toBe(true);
-	expect(faces.find((face) => face.weight === "400")?.status, "body text loads its face").toBe(
-		"loaded",
-	);
-
-	expect(fontRequests.length, "the page loads its font files").toBeGreaterThan(0);
-	const siteOrigin = new URL(baseURL ?? "").origin;
-	for (const url of fontRequests) {
-		expect(new URL(url).origin, `${url} must come from the site itself`).toBe(siteOrigin);
+		expected[place] = {
+			title: { read: true, faces: ["Mitr"] },
+			text: { read: true, faces: ["Anuphan"] },
+			numbers: [inTitle.read ? ["Mitr"] : [], inText.read ? ["Anuphan"] : []],
+		};
 	}
+	seen.numbers = [...numbers].sort();
+	expected.numbers = ["in a text", "in a title"];
+	const faces = await page.evaluate(() =>
+		[...document.fonts]
+			.map(({ family, weight, display }) => {
+				const name = family.replaceAll('"', "").replace(/-\w+$/, "");
+				return `${name} ${weight} ${display}`;
+			})
+			.filter((face) => !face.includes("fallback")),
+	);
+	seen.faces = [...new Set(faces)].sort();
+	expected.faces = [
+		"Anuphan 400 swap",
+		"Anuphan 500 swap",
+		"Anuphan 600 swap",
+		"Mitr 500 swap",
+		"Mitr 600 swap",
+	];
+	const siteOrigin = new URL(baseURL ?? "").origin;
+	seen.requests = {
+		any: fontRequests.length > 0,
+		elsewhere: fontRequests.filter((url) => new URL(url).origin !== siteOrigin),
+		noto: fontRequests.filter((url) => /noto/i.test(url)),
+	};
+	expected.requests = { any: true, elsewhere: [], noto: [] };
+	expect(seen, "the faces each page's text is drawn in").toEqual(expected);
 });
 
 /**
@@ -1066,34 +1621,35 @@ test.describe("site identity from the native site settings", () => {
 			await expect(identity.getByTestId("placeholder-mark")).toHaveCount(0);
 			await expect(page.getByRole("contentinfo")).toContainText(title);
 			await expect(page).toHaveTitle(title);
-			for (const width of [320, 375, 639, 640, 1023, 1024]) {
+			for (const width of [320, 410, 411, 767, 768, 1099, 1100]) {
 				await page.setViewportSize({ width, height: 900 });
 				await page.goto("/");
-				await expect(identity).toHaveAccessibleName(`${title} ${tagline}`);
-				await expect(identity).toContainText(tagline);
+				// The tagline shows from 768 px (#693 comment 8097453330).
+				const tagged = width >= 768;
+				await expect(identity).toHaveAccessibleName(tagged ? `${title} ${tagline}` : title);
+				await expect(identity.getByText(tagline, { exact: true })).toBeVisible({ visible: tagged });
 				await expect(identity.locator("img")).toBeVisible();
 				await expectNoHorizontalScroll(page, `configured identity at ${width} px`);
-				if (width < 1024) {
-					const name = identity.getByText(title, { exact: true });
-					await expect(name).toHaveCSS("font-size", width < 640 ? "16px" : "18px");
-					const box = await identity.boundingBox();
-					const search = await page
-						.getByRole("banner")
-						.getByRole("link", { name: "ค้นหา", exact: true })
-						.boundingBox();
-					expect(
-						box!.x + box!.width,
-						"identity leaves room for the search link and the menu",
-					).toBeLessThanOrEqual(search!.x);
-					if (width === 320) {
-						const lineHeight = await name.evaluate((span) =>
-							Number.parseFloat(getComputedStyle(span).lineHeight),
-						);
-						expect((await name.boundingBox())!.height, "the title wraps at 320 px").toBeGreaterThan(
-							lineHeight,
-						);
-					}
-				}
+				// 14 px growing with the window to 16 px at 411 px (`header-title`).
+				const size = await identity
+					.getByText(title, { exact: true })
+					.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+				expect(size, `the title's size at ${width} px`).toBeCloseTo(
+					Math.min(Math.max(14, width * 0.039), 16),
+					2,
+				);
+				const box = await boxOf(identity, "the identity");
+				const { search, menu } = shellParts(page);
+				const [searchBox, menuBox] = [
+					await boxOf(search, "the search link"),
+					await boxOf(menu, "the menu's button"),
+				];
+				expect(
+					box.x + box.width,
+					"the identity leaves room for the search link and the button",
+				).toBeLessThanOrEqual(searchBox.x);
+				expect(box.y, "a long title keeps to the bar").toBeLessThan(menuBox.y + menuBox.height);
+				expect(box.y + box.height, "a long title keeps to the bar").toBeGreaterThan(menuBox.y);
 			}
 
 			await page.goto(unknownPath());
@@ -1112,20 +1668,10 @@ test.describe("site identity from the native site settings", () => {
 			await expect(fallback.getByTestId("placeholder-mark")).toBeVisible();
 			await expect(fallback.locator("img")).toHaveCount(0);
 			await expect(page.getByRole("banner")).not.toContainText(tagline);
-			for (const width of [320, 375, 639, 640, 1023, 1024]) {
+			for (const width of [320, 767, 768, 1100]) {
 				await page.setViewportSize({ width, height: 900 });
 				await page.goto("/");
 				await expect(fallback).toBeVisible();
-				if (width === 320) {
-					const name = fallback.getByText(DEFAULT_SITE_TITLE, { exact: true });
-					const lineHeight = await name.evaluate((span) =>
-						Number.parseFloat(getComputedStyle(span).lineHeight),
-					);
-					expect(
-						(await name.boundingBox())!.height,
-						"the office's own name wraps at 320 px",
-					).toBeGreaterThan(lineHeight);
-				}
 				await expectNoHorizontalScroll(page, `fallback identity at ${width} px`);
 			}
 

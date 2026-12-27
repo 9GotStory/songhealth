@@ -80,6 +80,7 @@ import {
 	whileNonePublished,
 	type ListHeadingText,
 	PUBLISHED_TITLE_LENGTH,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fiscal years of the suite's MOITs, which no real MOIT has. */
@@ -473,8 +474,7 @@ const fieldCrumbs = (page: Page) =>
 	page.getByTestId("deep-field").getByRole("navigation", { name: "เส้นทางนำทาง" });
 
 /** The main navigation's ITA item. */
-const itaItem = (page: Page) =>
-	page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ITA" });
+const itaItem = (page: Page) => menuEntry(page, "ITA");
 
 /**
  * Fail unless the MOIT page open in `page` leads to `previous` and `next`, or has no such link
@@ -1169,9 +1169,7 @@ test("the main navigation ends with ITA and marks it on the landing, a year's pa
 	page,
 }) => {
 	await page.goto("/ita");
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link").last(),
-	).toHaveAccessibleName("ITA");
+	await expect(page.locator("#site-menu h2").last()).toHaveText("ITA");
 	await expect(itaItem(page)).toHaveAttribute("aria-current", "page");
 	await expectBreadcrumb(page, [HOME_CRUMB], "ITA");
 

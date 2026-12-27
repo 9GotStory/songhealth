@@ -1,4 +1,4 @@
-// The Contact page and the footer's official channels (#62; spec #51 "Public reads" (Contact),
+// The Contact page and its official channels (#62; spec #51 "Public reads" (Contact),
 // "Maps" and "Office Contact plugin", `01` §10, `03` §12).
 //
 // A citizen reaches the office from /contact: the Office Contact staff saved in the Office Contact
@@ -6,7 +6,7 @@
 // email, opening hours), the official channels (the native `social` settings and LINE), a
 // complaint and feedback call to action that leads to the Feedback page (Feature 018 #513; #512
 // comment 7557355131, item 1), and a pointer to the Health Service Directory for facility contacts.
-// Every page's footer shows the official channels that are set. An empty value leaves its line out,
+// No footer shows an official channel (#693). An empty value leaves its line out,
 // and /contact still answers with nothing set. No map is embedded: the map link opens a new tab
 // with rel="noopener".
 //
@@ -124,9 +124,9 @@ function syntheticContact(): {
 	};
 }
 
-/** The official channel links /contact (`main`) or the footer (`contentinfo`) shows. */
-function channelLinks(page: Page, scope: "main" | "contentinfo") {
-	return page.getByRole(scope).getByRole("list", { name: CHANNELS_HEADING }).getByRole("link");
+/** The official channel links /contact shows. */
+function channelLinks(page: Page) {
+	return page.getByRole("main").getByRole("list", { name: CHANNELS_HEADING }).getByRole("link");
 }
 
 /** The parts of /contact under its heading: the card, its rows, the channels and the routes. */
@@ -142,7 +142,7 @@ function contactParts(page: Page) {
 		channels,
 		// The section heading's block: the tile, the label and the H2.
 		channelsHeading: channels.locator(":scope > div").first(),
-		pills: channelLinks(page, "main"),
+		pills: channelLinks(page),
 		routes: ROUTES.map(({ heading }) => main.getByRole("region", { name: heading })),
 	};
 }
@@ -534,7 +534,7 @@ test("with no detail set /contact has no card and its field ends 40 px under the
 	expect(seen, "the field's end and what follows it, with no card").toEqual(expected);
 });
 
-test("/contact and the footer of every page link the official channels that are set, each in a new tab", async ({
+test("/contact links the official channels that are set, each in a new tab, and no footer shows them", async ({
 	page,
 }) => {
 	const { values, social, marker } = syntheticContact();
@@ -546,21 +546,22 @@ test("/contact and the footer of every page link the official channels that are 
 	await withOfficeContact(admin, values, social, async () => {
 		await page.goto("/contact");
 		await expect(page.getByRole("heading", { level: 2, name: CHANNELS_HEADING })).toBeVisible();
-		for (const scope of ["main", "contentinfo"] as const) {
-			const links = channelLinks(page, scope);
-			await expect(links).toHaveCount(expected.length);
-			for (const [index, [name, href]] of expected.entries()) {
-				await expect(links.nth(index), `${scope}: ${name}`).toHaveAccessibleName(name);
-				await expect(links.nth(index)).toHaveAttribute("href", href);
-				await expect(links.nth(index)).toHaveAttribute("target", "_blank");
-				await expect(links.nth(index)).toHaveAttribute("rel", "noopener");
-			}
+		const links = channelLinks(page);
+		await expect(links).toHaveCount(expected.length);
+		for (const [index, [name, href]] of expected.entries()) {
+			await expect(links.nth(index), name).toHaveAccessibleName(name);
+			await expect(links.nth(index)).toHaveAttribute("href", href);
+			await expect(links.nth(index)).toHaveAttribute("target", "_blank");
+			await expect(links.nth(index)).toHaveAttribute("rel", "noopener");
 		}
 
-		await page.goto("/");
-		await expect(channelLinks(page, "contentinfo"), "the Homepage footer").toHaveCount(
-			expected.length,
-		);
+		for (const path of ["/contact", "/"]) {
+			await page.goto(path);
+			await expect(
+				page.getByRole("contentinfo").locator('a[target="_blank"]'),
+				`the footer of ${path} (#693)`,
+			).toHaveCount(0);
+		}
 	});
 });
 
@@ -599,7 +600,7 @@ test("ช่องทางทางการ follows 48 px under the card with 
 			await page.setViewportSize({ width, height: 900 });
 			const at = `at ${width} px`;
 			const heading = await boxOf(parts.channelsHeading, `${at}: the heading`);
-			const list = await boxOf(channelLinks(page, "main").first(), `${at}: the first pill`);
+			const list = await boxOf(channelLinks(page).first(), `${at}: the first pill`);
 			const pills = await parts.pills.evaluateAll((elements) =>
 				elements.map((element) => {
 					const { x, y, width, height } = element.getBoundingClientRect();

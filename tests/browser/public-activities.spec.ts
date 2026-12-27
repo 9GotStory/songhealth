@@ -70,6 +70,7 @@ import {
 	testListOnField,
 	thaiDate,
 	tokenColor,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of Activities a list page shows. */
@@ -171,9 +172,7 @@ test("/activities lists only published Activities, the most recently held first,
 	const response = await page.goto("/activities");
 	expect(response?.status(), "GET /activities").toBe(200);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("กิจกรรม");
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ข่าวสาร" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "true");
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.news], "กิจกรรม");
 
 	expect(
@@ -382,9 +381,7 @@ test("an Activity page shows its date, place, description, participants, picture
 		[HOME_CRUMB, SECTION_CRUMBS.news, ["กิจกรรม", "/activities"]],
 		activity.title,
 	);
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ข่าวสาร" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "true");
 });
 
 test("an Activity page leaves out the details, picture and gallery it does not have", async ({

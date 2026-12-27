@@ -29,7 +29,8 @@
 	 * the gradient tile of a fiscal year's card on the ITA landing (its calendar-check; Feature 013
 	 * #393); the rows' light tile (Feature 014 #418, #419), an Announcement's date tile among them,
 	 * holds none. The ring of the featured first leader on /about/leadership (Feature 012
-	 * #367).
+	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
+	 * (#693), and the ground of a card with a drawing, as `sun`.
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;
@@ -63,7 +64,7 @@
 	 * accepted in the session, the others on #239 comment 6786536858).
 	 */
 	--color-procurement-text: #1d4f91; /* The procurement Announcement badge's text, on topic-blue */
-	--color-procurement-border: #c9dbf3; /* and its border */
+	--color-procurement-border: #c9dbf3; /* and its border; a card's `blue` ground in Feature 021 */
 	--color-status-closed: #e7ecea; /* A closed Announcement status label's fill */
 	/*
 	 * Feature 018's colours, from the prototype the Product Owner chose (spec #512, P2): a refusal's
@@ -74,8 +75,19 @@
 	--color-status-error-soft: #fef3f2;
 	--color-deep-highlight: #0f8a70; /* The highlight in the deep green field's gradient */
 	--color-plain-visual-to: #d6ece2; /* The plain visual's second stop, after surface-soft */
+	/*
+	 * Feature 021's three tints (spec #692 "Foundations"): the grounds of the cards with a drawing,
+	 * beside plain-visual-to, procurement-border and accent-warm, and the first two the hero's
+	 * lights. They are decoration: no text or edge takes their colour.
+	 */
+	--color-sky: #dbe7f7;
+	--color-peach: #fbe7b3;
+	--color-sage: #9ccdb9;
 
-	/* Figma type styles (Noto Sans Thai): size / line height / weight in px */
+	/*
+	 * The type styles of the pages that wait for their own ticket of Feature 021: size / line height
+	 * / weight in px. A weight of 700 shows the 600 face, the heaviest the typefaces are served in.
+	 */
 	--text-*: initial;
 	--text-display: 3.75rem; /* 60 / 72 / 700 */
 	--text-display--line-height: 4.5rem;
@@ -103,7 +115,59 @@
 	--text-telephone--line-height: 3.25rem;
 	--text-telephone--font-weight: 700;
 
-	/* Figma corner radii, named by their size in px */
+	/*
+	 * Feature 021's type scale (spec #692 "Foundations"), fluid at the large sizes between two rem
+	 * bounds. The Homepage's headline; an inner page's H1, and its three smaller steps for a long
+	 * title; a section's heading; a card's title, in two sizes; text; the telephone number of the
+	 * Homepage's Contact section; the number of a status page.
+	 */
+	--text-headline: clamp(2rem, 5.6vw, 4.25rem); /* 32 to 68 / 1.25 / 500 */
+	--text-headline--line-height: 1.25;
+	--text-headline--font-weight: 500;
+	--text-page-title: clamp(1.875rem, 4.4vw, 3.25rem); /* 30 to 52 / 1.25 / 500 */
+	--text-page-title--line-height: 1.25;
+	--text-page-title--font-weight: 500;
+	--text-page-title-44: clamp(1.625rem, 3.4vw, 2.75rem); /* 26 to 44 / 1.3 / 500 */
+	--text-page-title-44--line-height: 1.3;
+	--text-page-title-44--font-weight: 500;
+	--text-page-title-40: clamp(1.625rem, 3.4vw, 2.5rem); /* 26 to 40 / 1.35 / 500 */
+	--text-page-title-40--line-height: 1.35;
+	--text-page-title-40--font-weight: 500;
+	--text-page-title-36: clamp(1.5rem, 3vw, 2.25rem); /* 24 to 36 / 1.4 / 500 */
+	--text-page-title-36--line-height: 1.4;
+	--text-page-title-36--font-weight: 500;
+	--text-section-heading: clamp(1.625rem, 3.2vw, 2.375rem); /* 26 to 38 / 1.25 / 500 */
+	--text-section-heading--line-height: 1.25;
+	--text-section-heading--font-weight: 500;
+	--text-card-title-large: 1.375rem; /* 22 / 1.4 / 500 */
+	--text-card-title-large--line-height: 1.4;
+	--text-card-title-large--font-weight: 500;
+	--text-card-title: 1.25rem; /* 20 / 1.4 / 500; the telephone number in the shell, at 600 */
+	--text-card-title--line-height: 1.4;
+	--text-card-title--font-weight: 500;
+	--text-copy: 1rem; /* 16 / 1.7 / 400 */
+	--text-copy--line-height: 1.7;
+	/* Small text, named by its size in px, on the same 1.7 line */
+	--text-15: 0.9375rem;
+	--text-15--line-height: 1.7;
+	--text-14: 0.875rem;
+	--text-14--line-height: 1.7;
+	--text-13: 0.8125rem;
+	--text-13--line-height: 1.7;
+	--text-12: 0.75rem;
+	--text-12--line-height: 1.7;
+	--text-telephone-large: clamp(2.5rem, 5vw, 3.75rem); /* 40 to 60 / 1 / 600 */
+	--text-telephone-large--line-height: 1;
+	--text-telephone-large--font-weight: 600;
+	--text-status-number: clamp(4.5rem, 13vw, 8.5rem); /* 72 to 136 / 1 / 600 */
+	--text-status-number--line-height: 1;
+	--text-status-number--font-weight: 600;
+
+	/*
+	 * Corner radii, named by their size in px. In Feature 021: 28 for the hero's card, a Service card
+	 * and the menu's panel, 24 for other cards and panels, 14 to 20 for tiles, rows and fields, 32
+	 * for the footer's card, and the pill for chips and buttons.
+	 */
 	--radius-*: initial;
 	--radius-14: 0.875rem;
 	--radius-16: 1rem;
@@ -112,6 +176,7 @@
 	--radius-22: 1.375rem;
 	--radius-24: 1.5rem;
 	--radius-26: 1.625rem;
+	--radius-28: 1.75rem;
 	--radius-32: 2rem;
 	--radius-pill: 999px;
 
@@ -124,56 +189,92 @@
 	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
 	/* A section heading's icon tile on a light surface (spec #239 "Section headings") */
 	--shadow-tile: 0 14px 26px -12px rgb(11 107 87 / 0.7);
-	/* The sticky header's lower edge: a hairline and a short soft shadow (spec #239 "Header") */
-	--shadow-header: 0 1px 0 var(--color-border-default), 0 8px 24px -16px rgb(13 46 36 / 0.25);
+	/* The header's lower edge: a hairline (#693) */
+	--shadow-header: 0 1px 0 var(--color-border-default);
+	/* Feature 021's two card shadows (spec #692 "Foundations"): a card at rest */
+	--shadow-soft: 0 1px 2px rgb(18 60 51 / 0.05), 0 12px 28px -16px rgb(18 60 51 / 0.18);
+	/* and a card under the pointer, the hero's card and the menu's panel */
+	--shadow-lift: 0 2px 4px rgb(18 60 51 / 0.06), 0 24px 48px -20px rgb(18 60 51 / 0.3);
 
 	/* The 1200 px content container of the 1440 px desktop frame */
 	--container-content: 75rem;
+
+	/*
+	 * 1,100 px, between Tailwind's `lg` and `xl`: the 40 px gutters and the menu panel's six columns
+	 * (spec #692, confirmation 1). The other breakpoints are Tailwind's own.
+	 */
+	--breakpoint-wide: 68.75rem;
 }
 
 /*
- * The page font: Noto Sans Thai, self-hosted by Astro's Fonts API, which
- * defines --font-noto-sans-thai (astro.config.mjs). `inline` hands Tailwind the
- * variable itself, so the page's default font follows it.
+ * The page's typefaces (#693; spec #692 "Foundations"), self-hosted by Astro's Fonts API, which
+ * defines --font-anuphan and --font-mitr (astro.config.mjs). Anuphan sets all text; Mitr sets
+ * headings and titles, the numbers in them too, with Anuphan until its files arrive. `inline` hands
+ * Tailwind the variables themselves, so the page's default font follows them.
  */
 @theme inline {
-	--font-sans: var(--font-noto-sans-thai);
+	--font-sans: var(--font-anuphan);
+	--font-heading: var(--font-mitr), var(--font-anuphan);
 }
 
 @layer base {
 	/*
-	 * Side gutter of the page container: 16 px on phones, 24 px from `sm` up. The room the sticky
-	 * header takes at the top of the window: 88 px below `sm`, where the site title can wrap to three
-	 * lines (86 px at 320 px), and its 84 px row from `sm` (spec #239 "Header (every page)"). How
-	 * far the Homepage's Frequently Used Services extend below the deep field from `sm`, which is
-	 * also the room the field leaves under it: 110 px (spec #239 "Frequently Used Services").
+	 * Side gutter of the page container: 16 px on phones, 24 px from `md` and 40 px from `wide`
+	 * (spec #692 "Foundations"), in px, so a larger browser text size takes no room from the text.
+	 * The room the header takes at the top of the window: its 68 px bar, in rem, since the bar grows
+	 * with a larger browser text size at the narrow widths, and none in a window under
+	 * 480 px high, where it leaves with the page (src/layouts/SiteLayout.astro). How far the
+	 * Homepage's Frequently Used Services extend below the deep field from `sm`, which is also the
+	 * room the field leaves under it: 110 px (spec #239 "Frequently Used Services").
 	 */
 	:root {
-		--page-gutter: 1rem;
-		--header-offset: 5.5rem;
+		--page-gutter: 16px;
+		--header-offset: 4.25rem;
 		--field-overhang: 6.875rem;
 	}
 
-	@media (width >= 40rem) {
+	@media (width >= 48rem) {
 		:root {
-			--page-gutter: 1.5rem;
-			--header-offset: 5.25rem;
+			--page-gutter: 24px;
+		}
+	}
+
+	/* The breakpoint `wide`, which a media query cannot read from its token. */
+	@media (width >= 68.75rem) {
+		:root {
+			--page-gutter: 40px;
+		}
+	}
+
+	@media (height < 30rem) {
+		:root {
+			--header-offset: 0rem;
 		}
 	}
 
 	/*
-	 * What focus or a link to an anchor scrolls to stops below the sticky header, never under it
-	 * (WCAG 2.2 SC 2.4.11). Below `lg` the open menu makes the header taller by --menu-height, which
-	 * the shell sets from its number of items (src/layouts/SiteLayout.astro).
+	 * What focus or a link to an anchor scrolls to stops below the sticky header (WCAG 2.2 SC
+	 * 2.4.11), but for a title so long that the bar grows past its 68 px (DESIGN.md §10).
 	 */
 	html {
 		scroll-padding-top: calc(var(--header-offset) + 1rem);
 	}
 
-	@media (width < 64rem) {
-		html:has(#site-menu[open]) {
-			scroll-padding-top: calc(var(--header-offset) + var(--menu-height, 0rem) + 1rem);
-		}
+	/*
+	 * The open menu's panel lies over the page, so it hides while something in the page or in the
+	 * footer has focus, and never covers it (SC 2.4.11; Product Owner, 2026-12-26: #693 comment
+	 * 8098093299). It shows again when focus is back in the header. The page itself having focus, as
+	 * after the skip link, does not hide it: a screen reader can press the button and leave focus
+	 * there, and the menu would open unseen.
+	 */
+	html:has(:is(#main, body > footer) :focus) #site-menu > nav,
+	html:has(:is(#main, body > footer) :focus) #site-menu > summary::before {
+		display: none;
+	}
+
+	/* Headings are set in Mitr; a title that is no heading takes `font-heading`. */
+	:is(h1, h2, h3, h4, h5, h6) {
+		@apply font-heading;
 	}
 
 	/*
@@ -204,19 +305,13 @@
 }
 
 /*
- * The header's text from `lg`: the site title and the navigation items scale with the window, so
- * the header's one row fits at 1,024 px without a third breakpoint (spec #239 "Breakpoints and
- * container"). The title runs from body to body-large and an item from 15 px to body.
+ * The office's name in the header: 14 px at 320 px, where it stands on two lines beside the
+ * emblem and the two buttons, growing with the window to 16 px at 411 px.
  */
 @utility header-title {
-	font-size: clamp(var(--text-body), 1.3vw, var(--text-body-large));
-	line-height: 1.5rem;
-}
-
-@utility header-nav-item {
-	padding-inline: clamp(0.5rem, 0.9vw, 0.75rem);
-	font-size: clamp(0.9375rem, 1.15vw, var(--text-body));
-	line-height: var(--text-body--line-height);
+	font-size: clamp(var(--text-label), 3.9vw, var(--text-body));
+	line-height: 1.3;
+	font-weight: 500;
 }
 
 /*
@@ -229,6 +324,26 @@
  * --deep-field-glow from `sm` to a small glow in its corner, clear of its text
  * (src/components/DeepField.astro; spec #280 "The field under a heading").
  */
+@utility scroll-cue {
+	/*
+	 * A white box that scrolls, shaded at the edge its content runs past (Product Owner, 2026-12-27:
+	 * #693 comment 8107872916). The two shades stay at the box's edges; the two white covers over
+	 * them move with the content, and each hides its shade at the content's own end.
+	 */
+	--cue-shade: color-mix(in srgb, var(--color-brand-dark) 16%, transparent);
+	background:
+		linear-gradient(var(--color-surface-base) 30%, transparent) top / 100% 48px no-repeat local,
+		linear-gradient(transparent, var(--color-surface-base) 70%) bottom / 100% 64px no-repeat local,
+		linear-gradient(var(--cue-shade), transparent) top / 100% 16px no-repeat,
+		linear-gradient(transparent, var(--cue-shade)) bottom / 100% 28px no-repeat,
+		var(--color-surface-base);
+
+	/* The white covers would lie under text in the visitor's own colour. */
+	@media (forced-colors: active) {
+		background-image: none;
+	}
+}
+
 @utility deep-field {
 	background-color: var(--color-brand-dark);
 	background-image:

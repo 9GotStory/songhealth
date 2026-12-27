@@ -352,9 +352,9 @@ scripts/dev-runtime-env.sh node scripts/demo-dataset.ts remove   # take all of i
   One Page; the Activity has twelve photos with alt text and captions, so its photos fold after
   the eighth (#149; spec #144 "Demo dataset"). The Featured item keeps its landscape picture.
   Each Document's file and each Evidence file is a one-page Thai PDF that `add` prints with
-  Playwright's Chromium, the one the browser suites use, in the site's own Noto Sans Thai (#66
-  comment 6541144669). The One Page is a JPEG of a portrait A4 sheet, 1588 × 2246, that `add`
-  renders with the same Chromium and font. A runtime that holds a PDF or the One Page under the
+  Playwright's Chromium, the one the browser suites use, in the site's own Mitr and Anuphan
+  (#66 comment 6541144669; #693). The One Page is a JPEG of a portrait A4 sheet, 1588 × 2246, that `add`
+  renders with the same Chromium and fonts. A runtime that holds a PDF or the One Page under the
   same name keeps it until `remove` and `add` print it again.
 - **How it is marked.**
   - Every title starts with `[ตัวอย่าง]`. The Personnel prefix stays empty, so each name starts

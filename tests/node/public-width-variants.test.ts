@@ -15,8 +15,8 @@ import { describe, it } from "node:test";
 
 import { lineAt, publicSources } from "./public-sources.helpers.ts";
 
-/** The breakpoints in ascending order, Tailwind 4.3.3's defaults (global.css sets no other). */
-const BREAKPOINTS = ["sm", "md", "lg", "xl", "2xl"];
+/** The breakpoints in ascending order: Tailwind 4.3.3's defaults, and `wide` of global.css. */
+const BREAKPOINTS = ["sm", "md", "lg", "wide", "xl", "2xl"];
 
 /** Variants that add a pseudo-class or an attribute to the element's selector. */
 const STATE =
@@ -27,9 +27,6 @@ const DISPLAY = new Set([
 	...["hidden", "block", "inline", "inline-block", "inline-flex", "flex", "grid"],
 	...["inline-grid", "contents", "table", "flow-root"],
 ]);
-
-/** Text utilities that set the font size: the theme's `--text-*` sizes. */
-const TEXT_SIZES = new Set(["body", "body-large", "display", "h1", "h2", "h3", "label", "small"]);
 
 /** A class token: a run without whitespace, quotes or the brackets a template wraps classes in. */
 const CLASS_TOKEN = /[^\s"'`{}[\](),]+/g;
@@ -51,8 +48,14 @@ export interface ClassToken {
 	scope: string;
 }
 
-/** The property `utility` sets; `colors` holds the theme's `--color-*` names. */
-export function propertyOf(utility: string, colors: ReadonlySet<string>): string {
+/** The names of the theme's `--color-*` and `--text-*` tokens. */
+export interface Theme {
+	colors: ReadonlySet<string>;
+	textSizes: ReadonlySet<string>;
+}
+
+/** The property `utility` sets, by the names `theme` holds. */
+export function propertyOf(utility: string, { colors, textSizes }: Theme): string {
 	const bare = utility.replace(/^[!-]/, "");
 	if (DISPLAY.has(bare)) return "display";
 	if (/^border(?:-[trblxy])?(?:-\d+)?$/.test(bare)) return bare.replace(/-\d+$/, "") + "-width";
@@ -65,18 +68,18 @@ export function propertyOf(utility: string, colors: ReadonlySet<string>): string
 		if (colors.has(name) || ["transparent", "current", "white", "black"].includes(name)) {
 			return `${family}-color`;
 		}
-		if (family === "text") return TEXT_SIZES.has(name) ? "font-size" : bare;
+		if (family === "text") return textSizes.has(name) ? "font-size" : bare;
 	}
 	return bare.includes("-") ? bare.replace(/-[^-]+$/, "") : bare;
 }
 
 /** `token` split into its property, its width range, its states and its other variants. */
-export function parseToken(token: string, colors: ReadonlySet<string>): ClassToken {
+export function parseToken(token: string, theme: Theme): ClassToken {
 	const variants = token.split(":");
 	const utility = variants.pop()!;
 	const parsed: ClassToken = {
 		token,
-		property: propertyOf(utility, colors),
+		property: propertyOf(utility, theme),
 		states: [],
 		scope: "",
 	};
@@ -125,18 +128,24 @@ export function clashes(tokens: readonly ClassToken[]): string[] {
 	return found;
 }
 
-async function themeColors(): Promise<Set<string>> {
-	const css = await readFile(new URL("../../src/styles/global.css", import.meta.url), "utf8");
-	return new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((match) => match[1]));
+const stylesheet = () => readFile(new URL("../../src/styles/global.css", import.meta.url), "utf8");
+
+async function siteTheme(): Promise<Theme> {
+	const css = await stylesheet();
+	const names = (token: RegExp) => new Set([...css.matchAll(token)].map((match) => match[1]));
+	return {
+		colors: names(/--color-([a-z0-9-]+):/g),
+		textSizes: names(/--text-([a-z0-9]+(?:-[a-z0-9]+)*):/g),
+	};
 }
 
 describe("a property set at some widths and in some states", () => {
 	it("keeps each class string's width and state variants from overriding one another", async () => {
-		const colors = await themeColors();
+		const theme = await siteTheme();
 		const found: string[] = [];
 		for (const { file, source } of await publicSources()) {
 			for (const quoted of source.matchAll(QUOTED)) {
-				const tokens = [...quoted[0].matchAll(CLASS_TOKEN)].map((m) => parseToken(m[0], colors));
+				const tokens = [...quoted[0].matchAll(CLASS_TOKEN)].map((m) => parseToken(m[0], theme));
 				for (const clash of clashes(tokens)) {
 					found.push(`${file}:${lineAt(source, quoted.index)} ${clash}`);
 				}
@@ -145,8 +154,25 @@ describe("a property set at some widths and in some states", () => {
 		assert.deepEqual(found, [], "class strings whose variants override one another");
 	});
 
-	const colors = new Set(["brand-primary", "surface-soft", "border-default"]);
-	const check = (classes: string) => clashes(classes.split(" ").map((t) => parseToken(t, colors)));
+	const theme: Theme = {
+		colors: new Set(["brand-primary", "surface-soft", "border-default"]),
+		textSizes: new Set(["body", "card-title"]),
+	};
+	const check = (classes: string) => clashes(classes.split(" ").map((t) => parseToken(t, theme)));
+
+	it("knows every breakpoint the stylesheet adds, in its place among Tailwind's", async () => {
+		const added = [...(await stylesheet()).matchAll(/--breakpoint-([a-z0-9]+):\s*([\d.]+)rem/g)];
+		assert.deepEqual(
+			added.map(([, name, rem]) => [name, rem]),
+			[["wide", "68.75"]],
+		);
+		assert.deepEqual(check("wide:p-6 max-wide:p-4"), []);
+		assert.deepEqual(check("lg:p-5 max-wide:p-4"), ["max-wide:p-4 loses to lg:p-5"]);
+		assert.deepEqual(check("wide:p-6 max-xl:p-4"), ["max-xl:p-4 loses to wide:p-6"]);
+		assert.deepEqual(check("sm:text-card-title max-lg:text-body"), [
+			"max-lg:text-body loses to sm:text-card-title",
+		]);
+	});
 
 	it("finds a max-* variant that a smaller breakpoint overrides", () => {
 		assert.deepEqual(check("pb-10 sm:pb-12 max-lg:pb-20"), ["max-lg:pb-20 loses to sm:pb-12"]);

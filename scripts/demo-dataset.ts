@@ -25,6 +25,7 @@ import { readFile } from "node:fs/promises";
 import { chromium, type Page } from "@playwright/test";
 
 import { escapeHtml } from "../src/lib/search-matcher.ts";
+import { ANUPHAN, MITR, type FontFace } from "../src/lib/typefaces.ts";
 import * as helpers from "../tests/browser/cms.helpers.ts";
 import { demoDataset } from "./demo-dataset/content.ts";
 import {
@@ -173,14 +174,14 @@ const ONE_PAGE_DATE = new Intl.DateTimeFormat("th-TH", {
 function onePageSheet({ title, heldAt, place, summary, photos }: OnePageContent): string {
 	return `<style>
 * { box-sizing: border-box; margin: 0; }
-body { display: flex; flex-direction: column; height: 100vh; font-family: "Noto Sans Thai";
+body { display: flex; flex-direction: column; height: 100vh; font-family: "Anuphan";
   color: #16211d; background: #ffffff; }
 header { display: flex; flex-direction: column; gap: 12px; height: 305px; padding: 36px 56px;
   color: #ffffff; background: #0b6b57; }
 .mark { align-self: start; border: 2px solid #f3c95f; border-radius: 999px; padding: 2px 16px;
   font-size: 15px; }
-.office { font-size: 18px; font-weight: 700; }
-h1 { font-size: 32px; line-height: 1.4; }
+.office { font-size: 18px; font-weight: 600; }
+h1 { font: 600 32px/1.4 "Mitr", "Anuphan"; }
 .when { margin-top: auto; font-size: 18px; }
 .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; height: 513px;
   padding: 32px 56px; }
@@ -201,13 +202,13 @@ footer { padding: 20px 56px; color: #ffffff; background: #0b6b57; font-size: 15p
 }
 
 /**
- * A printer of the demo PDFs and One Pages, in the site's own Noto Sans Thai through Playwright's
- * Chromium.
+ * A printer of the demo PDFs and One Pages, in the site's own Mitr and Anuphan
+ * (src/lib/typefaces.ts) through Playwright's Chromium.
  *
  * - A PDF is a one-page A4 document (Product Owner, 2026-10-31: #66 comment 6541144669): a
  *   standard PDF font has no Thai glyphs. `page.pdf()` prints through Chromium's Page.printToPDF
  *   (@playwright/test 1.63.0, playwright-core lib/coreBundle.js), which embeds the fonts the page
- *   uses: pdffonts lists the NotoSansThai subsets, so any PDF viewer shows the Thai.
+ *   uses, so any PDF viewer shows the Thai.
  * - A One Page is a JPEG of an A4 sheet at twice its CSS size, 1588 × 2246, near the 1808 × 2560
  *   of the office's own (tests/browser/cms.helpers.ts ONE_PAGE_SIZE), so its small print reads
  *   when it opens at full size (spec #144 user story 17). Its page has twice the device pixels,
@@ -215,11 +216,16 @@ footer { padding: 20px 56px; color: #ffffff; background: #0b6b57; font-size: 15p
  *   types/types.d.ts, the screenshot option `scale`).
  */
 async function sheetPrinter() {
-	const font = async (weight: number, file: string) =>
-		`@font-face { font-family: "Noto Sans Thai"; font-weight: ${weight}; src: url(data:font/woff2;base64,${(
+	const face = async (family: string, { weight, file, unicodeRange }: FontFace) =>
+		`@font-face { font-family: "${family}"; font-weight: ${weight}; src: url(data:font/woff2;base64,${(
 			await readFile(new URL(`../src/assets/fonts/${file}`, import.meta.url))
-		).toString("base64")}) format("woff2"); }`;
-	const fonts = `${await font(400, "NotoSansThai-Regular.woff2")}${await font(700, "NotoSansThai-Bold.woff2")}`;
+		).toString("base64")}) format("woff2"); unicode-range: ${unicodeRange.join(", ")}; }`;
+	const fonts = (
+		await Promise.all([
+			...ANUPHAN.map((file) => face("Anuphan", file)),
+			...MITR.map((file) => face("Mitr", file)),
+		])
+	).join("");
 	const browser = await chromium.launch();
 	const [page, sheetPage] = await Promise.all([
 		browser.newPage(),
@@ -229,7 +235,7 @@ async function sheetPrinter() {
 		throw error;
 	});
 	/**
-	 * Show `html` on `target` in the site's font, once the fonts the page uses are ready. A PDF
+	 * Show `html` on `target` in the site's fonts, once the fonts the page uses are ready. A PDF
 	 * would otherwise print without them: `page.pdf()` prints at once, where a screenshot first waits
 	 * for `document.fonts.ready` (@playwright/test 1.63.0, playwright-core lib/coreBundle.js, the
 	 * PDF `generate` and `_preparePageForScreenshot`).
@@ -248,10 +254,10 @@ async function sheetPrinter() {
 			await show(
 				page,
 				`<style>
-body { font-family: "Noto Sans Thai"; margin: 0; padding: 64px; color: #123c33; }
+body { font-family: "Anuphan"; margin: 0; padding: 64px; color: #123c33; }
 .mark { display: inline-block; border: 2px solid #0b6b57; border-radius: 8px; padding: 4px 12px;
   color: #0b6b57; }
-h1 { font-size: 22pt; } p { font-size: 14pt; line-height: 1.6; } .office { color: #65736d; }
+h1 { font: 600 22pt/1.4 "Mitr", "Anuphan"; } p { font-size: 14pt; line-height: 1.6; } .office { color: #65736d; }
 </style><p class="mark">เอกสารตัวอย่าง — ไม่ใช่เอกสารราชการจริง</p><h1>${escapeHtml(title)}</h1>
 <p class="office">สำนักงานสาธารณสุขอำเภอสอง จังหวัดแพร่</p>${summary ? `<p>${escapeHtml(summary)}</p>` : ""}`,
 			);

@@ -98,6 +98,7 @@ import {
 	unchangedTileStates,
 	tokenColor,
 	linkCoversRow,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of Announcements a list page shows. */
@@ -236,9 +237,7 @@ test("/announcements lists current Announcements first and closed ones after, ea
 	const response = await page.goto("/announcements");
 	expect(response?.status(), "GET /announcements").toBe(200);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("ประกาศ");
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "ข่าวสาร" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "true");
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.news], "ประกาศ");
 
 	const all = [

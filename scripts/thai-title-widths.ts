@@ -1,7 +1,8 @@
 // How wide each word a title keeps whole is (src/lib/thai-title.ts), at each type size a title
-// takes, in the site's own font on the development runtime (#146 retro). A kept word cannot break,
-// so a title's column must be at least as wide as its widest word at the column's type size: a
-// spec's or ticket's "fits" claim compares this table with the column at the tightest width.
+// takes, in the headings' own typeface, Mitr, on the development runtime (#146 retro). A kept word
+// cannot break, so a title's column must be at least as wide as its widest word at the column's
+// type size: a spec's or ticket's "fits" claim compares this table with the column at the tightest
+// width.
 //
 //   node scripts/thai-title-widths.ts
 //
@@ -45,7 +46,8 @@ try {
 		async ({ words, sizes }) => {
 			const probes = words.map((word) =>
 				sizes.map(({ size, weight }) => {
-					const probe = document.createElement("span");
+					// A heading, for the titles' own typeface.
+					const probe = document.createElement("h2");
 					probe.style.cssText = `position: absolute; white-space: nowrap; font-size: ${size}; font-weight: ${weight}`;
 					probe.textContent = word;
 					document.body.append(probe);

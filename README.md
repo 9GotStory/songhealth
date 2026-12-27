@@ -45,7 +45,7 @@ integrated CMS/Admin, backed by PostgreSQL 18.7.
   on 2026-11-10 (#190 comment 6759434955), and it was merged into `main`.
 - **Feature 008 `homepage-redesign`:** complete: the Homepage and the header and footer of every
   page redesigned in the "bold modern" look the Product Owner chose from a prototype, on the
-  existing colours, radii and Noto Sans Thai: a deep green field with the hero and the Services, a
+  existing colours and radii, in Noto Sans Thai until Feature 021 (#693): a deep green field with the hero and the Services, a
   Leadership strip, Latest News, the Current Announcements with date tiles, Health Topic chips, the
   Health Service Discovery band, five Activities, the contact card, a Service's icon, and motion
   that stops with the visitor's reduced-motion setting (spec #239, tickets #240–#250).

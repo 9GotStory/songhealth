@@ -106,6 +106,7 @@ import {
 	textStyle,
 	thaiDate,
 	tokenColor,
+	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of Documents a list page shows. */
@@ -196,9 +197,7 @@ test("/documents lists only published Documents, newest first, each row with its
 	const response = await page.goto("/documents");
 	expect(response?.status(), "GET /documents").toBe(200);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("เอกสารเผยแพร่");
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เอกสารเผยแพร่" }),
-	).toHaveAttribute("aria-current", "page");
+	await expect(menuEntry(page, "เอกสารเผยแพร่")).toHaveAttribute("aria-current", "page");
 	await expectBreadcrumb(page, [HOME_CRUMB], "เอกสารเผยแพร่");
 
 	expect(
@@ -801,9 +800,7 @@ test("a Document page shows its details in its card, its file for download at Em
 	expect((await served.body()).length).toBe(SYNTHETIC_PDF_BYTES);
 
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.documents], document.title);
-	await expect(
-		page.getByRole("navigation", { name: "เมนูหลัก" }).getByRole("link", { name: "เอกสารเผยแพร่" }),
-	).toHaveAttribute("aria-current", "true");
+	await expect(menuEntry(page, "เอกสารเผยแพร่")).toHaveAttribute("aria-current", "true");
 
 	// The details and the download lie in the card over the field's edge (Feature 010 #317).
 	const card = fieldParts(page).card;

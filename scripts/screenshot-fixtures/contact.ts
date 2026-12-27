@@ -1,6 +1,6 @@
 // Screenshot content for the Contact page (#62): a full Office Contact, with coordinates for the
-// "เปิดแผนที่" link and a LINE address, and the Facebook and YouTube handles, so /contact and the
-// footer show every official channel line. The run restores the earlier settings.
+// "เปิดแผนที่" link and a LINE address, and the Facebook and YouTube handles, so /contact shows
+// every official channel line. The run restores the earlier settings.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 

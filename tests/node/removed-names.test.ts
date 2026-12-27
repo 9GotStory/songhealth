@@ -6,8 +6,8 @@
 // review caught. tests/node/cited-source-paths.test.ts reads cited paths, not a bare name. Each
 // name the staged commit removes (a rename counts) must be gone, as a word, from src/, tests/,
 // scripts/, CODING_STANDARDS.md and docs/design/DESIGN.md before its §13, where the change history
-// keeps it. The pre-commit hook runs this; with nothing staged, as in CI, there is nothing to
-// check.
+// keeps it. A file of src/assets/ is no component: a typeface's licence, OFL.txt, is not one
+// (#693). The pre-commit hook runs this; with nothing staged, as in CI, there is nothing to check.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -30,7 +30,16 @@ function git(args: string[]): string {
 
 /** The component names of the files under src/ the staged commit removes. */
 function removedNames(): string[] {
-	return git(["diff", "--cached", "--no-renames", "--name-only", "--diff-filter=D", "--", "src"])
+	return git([
+		"diff",
+		"--cached",
+		"--no-renames",
+		"--name-only",
+		"--diff-filter=D",
+		"--",
+		"src",
+		":!src/assets",
+	])
 		.split("\n")
 		.filter(Boolean)
 		.map((file) => basename(file, extname(file)))
