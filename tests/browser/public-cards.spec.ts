@@ -330,7 +330,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 				const activities = homepageSection(page, HOMEPAGE_HEADINGS.activities);
 				const serviceCard = services.getByRole("article").filter({ hasText: service.title });
 				const activityCard = activities.getByRole("article").filter({ hasText: activity.title });
-				// The Homepage's own Service card (Feature 008 #242): its hover and focus ring are in
+				// The Service card (Feature 021 #695): its hover and focus ring are in
 				// public-homepage-curation.spec.ts.
 				await expectWholeCardLink(page, serviceCard, service.title, 3);
 				// Latest News' own cards (Feature 008 #244): the newest News, without a picture, is
@@ -365,8 +365,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 						`the Activity in place ${index + 1}`,
 					).toHaveText(item.title);
 				}
-				if (width < 640) await expect(serviceCard.getByText(SUMMARY, { exact: true })).toBeHidden();
-				else await expect(serviceCard.getByText(SUMMARY, { exact: true })).toBeVisible();
+				await expect(serviceCard.getByText(SUMMARY, { exact: true })).toBeVisible();
 				await expect(activityCard.getByText(SUMMARY, { exact: true })).toHaveCount(0);
 				if ([320, 375, 1440].includes(width)) {
 					await expectNoAxeViolations(page, `Homepage ${width}`);
@@ -378,9 +377,9 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 					});
 				}
 				await expectNoHorizontalScroll(page, "Homepage cards");
-				// Each card with the part of it a citizen points at: an icon, a visual's tile, a picture.
+				// Each card with the part of it a citizen points at: a drawing, a visual's tile, a picture.
 				for (const [fixture, card, part, path] of [
-					[service, serviceCard, serviceCard.getByTestId("service-icon"), "/services/"],
+					[service, serviceCard, serviceCard.locator('[data-testid^="drawing-"]'), "/services/"],
 					[
 						activity,
 						activityCard,
@@ -413,8 +412,9 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 					await link.press("Enter");
 					await expectCardDestination(page, destination, fixture);
 					await page.goto("/");
+					// The lower corner, inside the widest card's radius, 28 px.
 					const box = await card.boundingBox();
-					await card.click({ position: { x: box!.width - 8, y: box!.height - 8 } });
+					await card.click({ position: { x: box!.width - 12, y: box!.height - 12 } });
 					await expectCardDestination(page, destination, fixture);
 				}
 				await page.goto("/");
@@ -560,7 +560,8 @@ test.describe("native navigation without JavaScript", () => {
 						.getByRole("article")
 						.filter({ hasText: fixture.title });
 					const box = await card.boundingBox();
-					await card.click({ position: { x: box!.width - 8, y: box!.height - 8 } });
+					// 12 px in: 8 px lies outside the Service card's corner, a radius of 28 px.
+					await card.click({ position: { x: box!.width - 12, y: box!.height - 12 } });
 					await expectCardDestination(page, path, fixture);
 				}
 			},

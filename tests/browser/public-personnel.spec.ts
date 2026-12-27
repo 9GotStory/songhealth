@@ -20,7 +20,7 @@
 //
 // /about/leadership opens on the list's deep field (Feature 012 #367; spec #365 decisions 4, 8, 9
 // and 11, "Leadership"): the label บุคลากร over the H1, the first leader in a featured card across
-// the row and the others in white cards, each with the Homepage Leadership strip's ringed circle
+// the row and the others in white cards, each with its picture in a ringed circle
 // (public.helpers.ts ringedCircle), over the field's lower edge.
 //
 // Thai order puts a leading vowel by the consonant after it: เกด before ขวัญ, เกษตร before ขนส่ง.

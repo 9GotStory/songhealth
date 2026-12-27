@@ -185,19 +185,18 @@ test("the Homepage shows a Featured item and every section", async ({ page }) =>
 	}
 });
 
-test("the Homepage's six Frequently Used Services each show an icon of their own", async ({
+test("the Homepage's six Frequently Used Services each show a drawing of their own", async ({
 	page,
 }) => {
 	await page.goto("/");
-	const icons = homepageSection(page, HOMEPAGE_HEADINGS.services)
-		.getByTestId("service-icon")
-		.locator("svg");
-	await expect(icons).toHaveCount(6);
-	// Lucide names each icon in its class, `lucide-<name>` (docs/agents/lucide-astro-1.59.0.md).
-	const names = await icons.evaluateAll((svgs) =>
-		svgs.map((svg) => [...svg.classList].find((name) => name.startsWith("lucide-"))),
+	const drawings = homepageSection(page, HOMEPAGE_HEADINGS.services).locator(
+		'[data-testid^="drawing-"]',
 	);
-	expect(new Set(names).size, `six different icons among ${names.join(", ")}`).toBe(6);
+	await expect(drawings).toHaveCount(6);
+	const names = await drawings.evaluateAll((svgs) =>
+		svgs.map((svg) => svg.getAttribute("data-testid")),
+	);
+	expect(new Set(names).size, `six different drawings among ${names.join(", ")}`).toBe(6);
 });
 
 test("/ita leads to the dataset's fiscal year, whose page lists its MOITs, each opening on its own page", async ({

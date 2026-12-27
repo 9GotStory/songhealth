@@ -20,9 +20,8 @@
 	--color-brand-dark: #123c33;
 	/*
 	 * A status that needs attention (StatusLabel), the skip link and the focus ring on dark surfaces.
-	 * "MOIT n" opening a MOIT's H1 on the deep field (Feature 013 #395; spec #392 decision 8). On the
-	 * Homepage's cards that wait for their ticket (spec #239): a Service card's tile under the
-	 * pointer, and the ring of the first person in the Leadership strip. On the field under a list's
+	 * "MOIT n" opening a MOIT's H1 on the deep field (Feature 013 #395; spec #392 decision 8). The
+	 * tile of a Service catalog's card under the pointer. On the field under a list's
 	 * heading (spec #280): the heading's icon tile, its link under the pointer and the search pill's
 	 * submit button. On
 	 * the gradient tile of a fiscal year's card on the ITA landing (its calendar-check; Feature 013
@@ -30,7 +29,7 @@
 	 * holds none. The ring of the featured first leader on /about/leadership (Feature 012
 	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
 	 * (#693), the Featured card's label and the drawings' `sun` (#694), and the ground of a card with
-	 * a drawing, as `sun`.
+	 * a drawing, as `sun` (#695).
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;
@@ -118,8 +117,9 @@
 	/*
 	 * Feature 021's type scale (spec #692 "Foundations"), fluid at the large sizes between two rem
 	 * bounds. The Homepage's headline; an inner page's H1, and its three smaller steps for a long
-	 * title; a section's heading; a card's title, in two sizes; text; the telephone number of the
-	 * Homepage's Contact section; the number of a status page.
+	 * title; a section's heading; a card's title, in two sizes; the name on a card with a drawing and
+	 * the label of a Quick Access tile (#695 comment 8115974934, item 4); text; the telephone number
+	 * of the Homepage's Contact section; the number of a status page.
 	 */
 	--text-headline: clamp(2rem, 5.6vw, 4.25rem); /* 32 to 68 / 1.25 / 500 */
 	--text-headline--line-height: 1.25;
@@ -145,6 +145,12 @@
 	--text-card-title: 1.25rem; /* 20 / 1.4 / 500; the telephone number in the shell, at 600 */
 	--text-card-title--line-height: 1.4;
 	--text-card-title--font-weight: 500;
+	--text-service-name: clamp(1.0625rem, 1.7vw, 1.375rem); /* 17 to 22 / 1.35 / 500 */
+	--text-service-name--line-height: 1.35;
+	--text-service-name--font-weight: 500;
+	--text-tile-label: 1.0625rem; /* 17 / 1.4 / 500 */
+	--text-tile-label--line-height: 1.4;
+	--text-tile-label--font-weight: 500;
 	--text-copy: 1rem; /* 16 / 1.7 / 400 */
 	--text-copy--line-height: 1.7;
 	/* Small text, named by its size in px, on the same 1.7 line */
@@ -184,7 +190,7 @@
 	--shadow-card: 0 10px 15px rgb(13 46 36 / 0.08);
 	/*
 	 * A card on the deep green field, such as the search pill, a card under the pointer, and at rest
-	 * the Homepage's Service cards and contact card (spec #239 "Tokens")
+	 * the Homepage's contact card (spec #239 "Tokens")
 	 */
 	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
 	/* A section heading's icon tile on a light surface (spec #239 "Section headings") */
@@ -433,7 +439,8 @@
  * a card's hover. No effect moves layout: a part changes its opacity, `translate`, `rotate` and
  * `scale`, and a loading picture's box its background. Nothing moves by itself for longer than five
  * seconds (WCAG 2.2 SC 2.2.2): the decorations stand still (Product Owner, 2026-11-13: #249
- * comment 6838503280), but for the one round of the hero's drawings.
+ * comment 6838503280), but for the one round of the hero's drawings, and of a card's drawing under
+ * the pointer or on the keyboard's focus.
  */
 @keyframes rise-in {
 	from {
@@ -442,7 +449,7 @@
 	}
 }
 
-/* The hero's drawings: the check of the shield, */
+/* The drawings' moving parts: a mark that pops up, such as the shield's check, */
 @keyframes drawing-pop {
 	from {
 		scale: 0.55;
@@ -453,7 +460,7 @@
 	}
 }
 
-/* the heart, */
+/* a heart, */
 @keyframes drawing-beat {
 	25% {
 		scale: 1.1;
@@ -479,7 +486,7 @@
 	}
 }
 
-/* the heart's sun, */
+/* the heart's sun, the folder's page and the chart's bar, */
 @keyframes drawing-float {
 	50% {
 		translate: 0 -8px;
@@ -493,7 +500,7 @@
 	}
 }
 
-/* the shield's spark, */
+/* a spark, */
 @keyframes drawing-twinkle {
 	40% {
 		scale: 0.4;
@@ -504,10 +511,65 @@
 	}
 }
 
-/* and the megaphone's sound. */
+/* the sound of the megaphone and the telephone, */
 @keyframes drawing-wave {
 	40% {
 		scale: 0.8;
+	}
+}
+
+/* the syringe's plunger, */
+@keyframes drawing-push {
+	50% {
+		translate: -9px 0;
+	}
+}
+
+/* its drop and the chart's line, */
+@keyframes drawing-drop {
+	from {
+		translate: 0 -12px;
+	}
+}
+
+/* the magnifying glass over the ITA's list, */
+@keyframes drawing-scan {
+	35% {
+		translate: -14px -10px;
+	}
+
+	70% {
+		translate: -4px -20px;
+	}
+}
+
+/* a map pin, */
+@keyframes drawing-pin {
+	from {
+		translate: 0 -18px;
+	}
+
+	60% {
+		translate: 0 3px;
+	}
+}
+
+/* and the telephone's handset. */
+@keyframes drawing-ring {
+	20% {
+		rotate: -9deg;
+	}
+
+	40% {
+		rotate: 8deg;
+	}
+
+	60% {
+		rotate: -6deg;
+	}
+
+	80% {
+		rotate: 4deg;
 	}
 }
 
@@ -535,13 +597,38 @@
 /*
  * A part of a drawing that plays one round as the page opens (src/components/drawings; spec #692
  * "Motion"): a quarter of a second after it, for 1.5 s, the keyframes --drawing-move names. The
- * part says from where it turns or grows, measured on its own box.
+ * part says from where it turns or grows, measured on its own box. On a card or a tile it waits for
+ * the pointer or the focus instead (`drawing-on-point`).
  */
 @utility drawing-move {
 	transform-box: fill-box;
 
 	@media screen and (prefers-reduced-motion: no-preference) {
 		animation: var(--drawing-move) 1.5s cubic-bezier(0.3, 0.7, 0.3, 1) 0.25s backwards;
+	}
+}
+
+/*
+ * A card or a tile whose drawing waits (ServiceCard.astro, HomeQuickLink.astro; Product Owner,
+ * 2026-12-27: #695 comment 8115974934, item 1): it stands still as the page opens and as the card
+ * comes in, and plays one round of 0.9 s when the pointer comes over the card or the keyboard's
+ * focus reaches it.
+ */
+@utility drawing-on-point {
+	@media screen and (prefers-reduced-motion: no-preference) {
+		& .drawing-move {
+			animation: none;
+		}
+
+		&:is(:focus-visible, :has(:focus-visible)) .drawing-move {
+			animation: var(--drawing-move) 0.9s ease-in-out;
+		}
+
+		@media (hover: hover) {
+			&:hover .drawing-move {
+				animation: var(--drawing-move) 0.9s ease-in-out;
+			}
+		}
 	}
 }
 

@@ -1,18 +1,13 @@
 ---
 // The heading of a section (Feature 021 #694; spec #692 "Section heading"): its H2, a lead where
-// the section gives one, and at its right a link to the section's own list, which ends in
-// arrow-right. No icon tile and no label between slashes, so a screen reader hears the section's
-// name alone (#445). The Homepage's sections open with it, and the inner pages' as their tickets
-// reach them, in place of SectionHeading.
-//
-// The link says what it opens in full ("ข่าวทั้งหมด"), so its words in sight are its name (WCAG 2.2
-// SC 2.4.4, 2.5.3). It is 44 px high, and stands under the heading where both do not fit one line.
-// Its underline fills and its arrow moves 4 px under the pointer, the arrow only where motion is
-// allowed.
+// the section gives one, and at its right a link to the section's own list (ListLink), under the
+// heading where both do not fit one line. No icon tile and no label between slashes, so a screen
+// reader hears the section's name alone (#445). The Homepage's sections open with it, and the inner
+// pages' as their tickets reach them, in place of SectionHeading.
 //
 // A word the title keeps whole (ThaiTitle) may break where the heading's row is under 12 rem, which
 // only a visitor's larger text size makes it.
-import ArrowRight from "@lucide/astro/icons/arrow-right";
+import ListLink from "./ListLink.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
@@ -46,18 +41,5 @@ const { id, title, lead, link, class: className } = Astro.props;
 		</h2>
 		{lead && <p class="mt-1 text-copy text-text-secondary">{lead}</p>}
 	</div>
-	{link && (
-		<a
-			href={link.href}
-			class="group inline-flex min-h-11 items-center gap-2 text-copy font-semibold text-brand-dark"
-		>
-			<span class="border-b-2 border-brand-dark/30 group-hover:border-brand-dark motion-safe:transition-colors">
-				{link.text}
-			</span>
-			<ArrowRight
-				class="shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1"
-				size={16}
-			/>
-		</a>
-	)}
+	{link && <ListLink href={link.href} text={link.text} />}
 </div>

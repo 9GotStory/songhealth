@@ -1,30 +1,24 @@
 ---
-// The Homepage's Leadership strip (Feature 008 #243; spec #239 "Leadership strip"): one compact
-// white strip with its own small heading, the Leadership it is given, and one link, "ทั้งหมด", to
-// /about/leadership. The page gives it the first three by Leadership order
-// (src/lib/personnel-directory.ts homepageLeadership), and leaves the section out when there is
-// none.
+// The Homepage's Leadership strip (Feature 021 #695; spec #692 "The Homepage"), under the hero: its
+// small heading, the Leadership it is given, and one link to /about/leadership. The page gives it
+// the first three by Leadership order (src/lib/personnel-directory.ts homepageLeadership), and
+// leaves the section out when there is none.
 //
-// Each person shows their picture in its ringed circle at the 60 px size, the first in the warm
-// ring and the others in the plain one (PersonPicture, which the Leadership page shares), the
-// shown name and the current assignment; unit and public contact stay on the About pages. Personnel
+// Each person shows their round picture, 64 px without a ring (PersonPicture), the shown name and
+// the current assignment; unit and public contact stay on the About pages (`04` §6.1). Personnel
 // has no page of its own (`03` §5), so no person is a link.
 //
-// From `lg` the strip is one row: the heading at the left, then the people, who divide the rest of
-// the row equally. From `sm` the heading lies above, the first person takes a row and the others
-// share the next. Below `sm` everyone stacks.
+// From `wide` the strip is one row: the heading, the people and the link. Below it the people lie
+// under the heading and the link under them. The people divide their row equally from `sm`,
+// whether three, two or one show, and go one to a row below it.
 //
-// The heading is compact, in place of the section heading (SectionTitle.astro): the H2 alone, with
-// no label between slashes (Feature 021 #694), and a text link at every width. The first person is
-// marked by the ring alone, and the current assignment looks the same for everyone, where the
-// prototype coloured the first one (Product Owner, 2026-11-12: #243 comment 6809325869).
-//
-// The link is named with the section for assistive technology, "ดูผู้บริหารทั้งหมด", and ends in
-// arrow-right, as a section heading's link does. Under forced colours the strip keeps an outline.
-import ArrowRight from "@lucide/astro/icons/arrow-right";
+// The heading is compact, at a card's title size, in place of the section heading (SectionTitle). A
+// word a name keeps whole (ThaiTitle) may break where the person's room is under 14 rem, as three
+// side by side have it on a small tablet.
 import { LEADERSHIP_PAGE } from "../lib/about";
 import type { PersonnelEntry } from "../lib/personnel";
 import { shownName } from "../lib/personnel-directory";
+import ListLink from "./ListLink.astro";
 import PersonPicture from "./PersonPicture.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
@@ -39,44 +33,24 @@ const { id, people } = Astro.props;
 const { path, title } = LEADERSHIP_PAGE;
 ---
 
-<div class="scroll-reveal flex flex-col gap-4.5 rounded-24 bg-surface-base p-5 shadow-card sm:gap-5 sm:p-6 lg:flex-row lg:items-center lg:gap-7 lg:px-8 forced-colors:border">
-	<div class="flex shrink-0 items-center justify-between gap-4 border-border-default max-lg:border-b max-lg:pb-3 lg:flex-col lg:items-start lg:justify-center lg:gap-0 lg:border-r lg:pr-7">
-		<h2 id={id} class="text-h3 font-bold text-text-primary">
-			<ThaiTitle text={title} />
-		</h2>
-		<a
-			href={path}
-			class="inline-flex min-h-11 shrink-0 items-center gap-2 text-label font-semibold text-brand-primary underline-offset-4 hover:underline"
-		>
-			<span class="sr-only">ดู{title}ทั้งหมด</span>
-			<span aria-hidden="true">ทั้งหมด</span>
-			<ArrowRight class="shrink-0" size={16} />
-		</a>
-	</div>
-	<ol class="flex min-w-0 flex-1 flex-col gap-4.5 sm:flex-row sm:flex-wrap sm:gap-x-7 sm:gap-y-5 lg:flex-nowrap">
-		{people.map(({ data }, index) => (
-			<li
-				class:list={[
-					"flex min-w-0 items-center gap-4 sm:flex-1 lg:basis-0",
-					index === 0 ? "sm:basis-full" : "sm:basis-2/5",
-				]}
-			>
-				<PersonPicture
-					picture={data.profile_image}
-					size={60}
-					ring={index === 0 ? "warm" : "plain"}
-				/>
+<div class="scroll-reveal grid items-center justify-items-start gap-3.5 wide:grid-cols-[auto_minmax(0,1fr)_auto] wide:gap-10">
+	<h2 id={id} class="text-card-title text-brand-dark">
+		<ThaiTitle text={title} />
+	</h2>
+	<ol class="grid w-full gap-3 sm:auto-cols-fr sm:grid-flow-col sm:gap-5">
+		{people.map(({ data }) => (
+			<li class="@container flex min-w-0 items-center gap-3.5">
+				<PersonPicture picture={data.profile_image} size={64} />
 				<div class="min-w-0">
-					<h3 class="text-body font-semibold wrap-anywhere text-text-primary">
+					<h3 class="text-copy/[1.35] font-medium wrap-anywhere text-brand-dark @max-[14rem]:[&_span]:whitespace-normal">
 						<ThaiTitle text={shownName(data)} />
 					</h3>
 					{data.current_assignment && (
-						<p class="text-label font-normal wrap-anywhere text-text-secondary">
-							{data.current_assignment}
-						</p>
+						<p class="text-14 wrap-anywhere text-text-secondary">{data.current_assignment}</p>
 					)}
 				</div>
 			</li>
 		))}
 	</ol>
+	<ListLink href={path} text={`${title}ทั้งหมด`} />
 </div>

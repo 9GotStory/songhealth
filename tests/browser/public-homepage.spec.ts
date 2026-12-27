@@ -10,14 +10,14 @@
 // card with two drawings at its corners, at the words' right from 1,024 px and under them below;
 // with nothing Featured, one centred column with four drawings around it from 1,024 px (what the
 // card holds is in public-homepage-curation.spec.ts); the Leadership strip, the first three
-// Leadership in Leadership order (Feature 008 #243; spec #239 "Leadership strip"); the Frequently
-// Used Services; the five newest published News, the first as a large card (Feature 008 #244; spec
-// #239 "Latest News"); four current Announcements as dated rows, three below 640 px (Feature 008
-// #245; spec #239 "Current Announcements"); a chip for each Health Topic the Health Content list's
-// filter offers and the latest 4 Health Content items as cards with their first Health Topic as a
-// badge (Feature 008 #246; spec #239 "Health Information"); the latest five Activities by Activity
-// date (Feature 008 #247); Quick Access; and the Contact Summary from Office Contact. No Health
-// Service Discovery section shows: the directory stands at /health-services.
+// Leadership in Leadership order (Feature 021 #695); the Frequently Used Services; the five newest
+// published News, the first as a large card (Feature 008 #244; spec #239 "Latest News"); four
+// current Announcements as dated rows, three below 640 px (Feature 008 #245; spec #239 "Current
+// Announcements"); a chip for each Health Topic the Health Content list's filter offers and the
+// latest 4 Health Content items as cards with their first Health Topic as a badge (Feature 008
+// #246; spec #239 "Health Information"); the latest five Activities by Activity date (Feature 008
+// #247); Quick Access; and the Contact Summary from Office Contact. No Health Service Discovery
+// section shows: the directory stands at /health-services.
 //
 // Each section opens with its H2, with no icon tile and no label between slashes, and a section
 // with a list of its own has a link to it at the heading's right. The sections stand on white and
@@ -109,7 +109,6 @@ import {
 	keepsEdge,
 	listedTitles,
 	ownTitles,
-	ringedCircle,
 	readFocusBelowWindow,
 	rowTileStates,
 	searchPill,
@@ -121,6 +120,7 @@ import {
 	shownOpacity,
 	siteTitleParts,
 	test,
+	TEXT_SPACING,
 	thaiDate,
 	tokenColor,
 	unchangedTileStates,
@@ -377,12 +377,12 @@ async function heroForm(page: Page, card?: Locator) {
 }
 
 /**
- * How each drawing of the hero moves, read from the stylesheet as it applies now: how many rounds,
+ * How each drawing of `scope` moves, read from the stylesheet as it applies now: how many rounds,
  * whether its last part ends within five seconds of the page's opening, and the properties its
  * keyframes change. A drawing that stands still is left out.
  */
-function drawingRounds(page: Page) {
-	return heroOf(page).evaluate((hero) => {
+function drawingRounds(scope: Locator) {
+	return scope.evaluate((root) => {
 		const properties = new Map<string, string[]>();
 		const collect = (rules: CSSRuleList) => {
 			for (const rule of rules) {
@@ -399,7 +399,7 @@ function drawingRounds(page: Page) {
 			string,
 			{ rounds: string[]; waits: string[]; ended: boolean; moves: string[] }
 		> = {};
-		for (const drawing of hero.querySelectorAll('[data-testid^="drawing-"]')) {
+		for (const drawing of root.querySelectorAll('[data-testid^="drawing-"]')) {
 			if (!drawing.checkVisibility()) continue;
 			const moving = [...drawing.querySelectorAll("*")]
 				.map((part) => getComputedStyle(part))
@@ -428,14 +428,16 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	leaf: ["rotate", "translate"],
 	shield: ["scale"],
 	megaphone: ["scale"],
+	bulb: ["scale"],
+	folder: ["translate"],
 };
 
-/** The one round of each drawing named. */
-const roundsOf = (names: readonly string[]) =>
+/** The one round of each drawing named, as the page opens unless `waits` says otherwise. */
+const roundsOf = (names: readonly string[], waits = "backwards") =>
 	Object.fromEntries(
 		names.map((name) => [
 			name,
-			{ rounds: ["1"], waits: ["backwards"], ended: true, moves: DRAWING_MOVES[name] },
+			{ rounds: ["1"], waits: [waits], ended: true, moves: DRAWING_MOVES[name] },
 		]),
 	);
 
@@ -782,9 +784,9 @@ test("with nothing Featured the hero is one centred column, with four drawings a
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 		await expectAccessibleAtEachWidth(page, "/ with nothing Featured");
 		await page.setViewportSize(DESKTOP_VIEWPORT);
-		const rounds = { reduced: await drawingRounds(page), allowed: {} };
+		const rounds = { reduced: await drawingRounds(hero), allowed: {} };
 		await page.emulateMedia({ reducedMotion: "no-preference" });
-		rounds.allowed = await drawingRounds(page);
+		rounds.allowed = await drawingRounds(hero);
 		expect({ forms, rounds, hidden: (await drawingsShown(hero)).hidden }).toEqual({
 			forms: Object.fromEntries(
 				HERO_WIDTHS.map((width) => [
@@ -921,7 +923,7 @@ test("whichever sections show, they stand on white and on the page's colour in t
 	expect(seen).toEqual(expected);
 });
 
-test("the Leadership strip shows the first three Leadership in Leadership order with ties by name, each by shown name and current assignment, a picture cropped around its top or around its focal point, the first ringed in accent-warm, and links to the Leadership page alone", async ({
+test("the Leadership strip shows the first three Leadership in Leadership order with ties by name, each by shown name, current assignment and a round picture cropped around its top or around its focal point, and links to the Leadership page alone", async ({
 	page,
 }) => {
 	await borrowPersonnel();
@@ -978,123 +980,129 @@ test("the Leadership strip shows the first three Leadership in Leadership order 
 	const plain = people.nth(1);
 	await expect(plain.locator("img"), "no picture without an image").toHaveCount(0);
 	await expect(plain.getByTestId("person-visual"), "the plain visual").toHaveCount(1);
-	const ringOf = (person: typeof first) =>
-		person.getByTestId("person-picture").evaluate((frame) => getComputedStyle(frame).boxShadow);
-	const accentWarm = await tokenColor(page, "accent-warm");
-	expect(await ringOf(first), "the first person's ring").toContain(accentWarm);
-	expect(await ringOf(plain), "the second person's ring").not.toContain(accentWarm);
-
-	const links = strip.getByRole("link");
-	await expect(links, "no person is a link").toHaveCount(1);
-	await expect(links).toHaveAccessibleName(`ดู${HOMEPAGE_HEADINGS.leadership}ทั้งหมด`);
-	await expect(links).toHaveAttribute("href", "/about/leadership");
-	await expect(links.getByText("ทั้งหมด", { exact: true })).toBeVisible();
-
-	// One row with the heading at the left from 1,024 px; the heading above, the first person across
-	// the row and the others sharing the next from 640 px, with the larger picture; everyone stacked
-	// below.
-	const heading = strip.getByRole("heading", { level: 2 });
-	// The ringed circle the Leadership page shares (Feature 012 #367; spec #365 "Scope of the
-	// change") keeps the strip's measures: 60 px and 76 px from 640 px, a 4 px gap, the first
-	// person's 3 px accent-warm ring and the others' 2 px border-default ring.
-	const borderDefault = await tokenColor(page, "border-default");
-	const rings: Record<string, unknown> = {};
-	const ringsAsBefore: Record<string, unknown> = {};
-	for (const [width, rows, beside] of [
-		[639, [1, 1, 1], false],
-		[640, [1, 2], false],
-		[1023, [1, 2], false],
-		[1024, [3], true],
-		[1440, [3], true],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		expect(await itemsPerRow(people), `the people's rows at ${width} px`).toEqual(rows);
-		const title = await boxOf(heading, `the heading at ${width} px`);
-		const person = await boxOf(first, `the first person at ${width} px`);
-		const picture = await boxOf(first.locator("img"), `the first picture at ${width} px`);
-		expect(picture.width, `the picture's width at ${width} px`).toBe(width < 640 ? 60 : 76);
-		for (const [index, colour, ring] of [
-			[0, accentWarm, 3],
-			[1, borderDefault, 2],
-		] as const) {
-			rings[`person ${index + 1} at ${width}`] = await ringedCircle(
-				people.nth(index).getByTestId("person-picture"),
-			);
-			ringsAsBefore[`person ${index + 1} at ${width}`] = {
-				circle: width < 640 ? 60 : 76,
-				gap: 4,
-				ring: { width: ring, colour },
-			};
-		}
-		if (beside) {
-			expect(title.x + title.width, `the heading at the left at ${width} px`).toBeLessThanOrEqual(
-				person.x,
-			);
-			expect(title.y, `the heading in the people's row at ${width} px`).toBeLessThan(
-				person.y + person.height,
-			);
-			expect(title.y + title.height).toBeGreaterThan(person.y);
-		} else {
-			expect(title.y + title.height, `the heading above at ${width} px`).toBeLessThanOrEqual(
-				person.y,
-			);
-		}
-	}
-	expect(rings, "the strip's ringed circles").toEqual(ringsAsBefore);
 	await expectAccessibleAtEachWidth(page, "/ with three Leadership");
 	await page.setViewportSize(MOBILE_VIEWPORT);
 	await expectNoHorizontalScroll(page, "/ with three Leadership");
 	await expectCrop(people.nth(2).locator("img"), OFF_CENTRE_CROP, "a portrait with a focal point");
+
+	const links = strip.getByRole("link");
+	await expect(links, "no person is a link").toHaveCount(1);
+	await expect(links).toHaveAttribute("href", "/about/leadership");
+	await expect(links, "the link's words are its name").toHaveText(LEADERSHIP_LINK);
+	await expect(links).toHaveAccessibleName(LEADERSHIP_LINK);
+	await expect(links.locator("svg.lucide-arrow-right"), "arrow-right").toHaveCount(1);
+
+	// Each person's picture is a circle of 64 px with no ring, and their name is set in Mitr.
+	const looks = await people.evaluateAll((items) =>
+		items.map((item) => {
+			const frame = item.querySelector('[data-testid="person-picture"]')!;
+			const circle = frame.firstElementChild!;
+			const { width, height } = circle.getBoundingClientRect();
+			const name = getComputedStyle(item.querySelector("h3")!);
+			return {
+				circle: [width, height],
+				round: Number.parseFloat(getComputedStyle(circle).borderTopLeftRadius) >= 32,
+				ring: getComputedStyle(frame).boxShadow,
+				name: [name.fontSize, name.fontWeight, /^"?Mitr/.test(name.fontFamily)],
+			};
+		}),
+	);
+	expect(looks).toEqual(
+		[0, 1, 2].map(() => ({
+			circle: [64, 64],
+			round: true,
+			ring: "none",
+			name: ["16px", "500", true],
+		})),
+	);
 });
 
-test("two Leadership divide the strip's row between them and one takes it whole, and with no Leadership the strip is left out", async ({
+/** The strip's link to the Leadership page. */
+const LEADERSHIP_LINK = `${HOMEPAGE_HEADINGS.leadership}ทั้งหมด`;
+
+/**
+ * How the Leadership strip lies at `width`: its people's rows, whether they share the row's width
+ * equally, and whether its heading, its people and its link stand in one row, from left to right,
+ * or one under another. The link is a target of 44 px or more.
+ */
+async function stripForm(page: Page, width: number) {
+	await page.setViewportSize({ width, height: 900 });
+	const strip = leadershipStrip(page);
+	const people = strip.getByRole("listitem");
+	const parts = [
+		await boxOf(strip.getByRole("heading", { level: 2 }), `the heading at ${width} px`),
+		await boxOf(strip.getByRole("list"), `the people at ${width} px`),
+		await boxOf(strip.getByRole("link"), `the link at ${width} px`),
+	];
+	const follow = (
+		ends: (box: { x: number; y: number; width: number; height: number }) => number[],
+	) =>
+		parts.every((part, index) => index === 0 || ends(parts[index - 1])[1] <= ends(part)[0] + 0.5);
+	const middles = parts.map(({ y, height }) => y + height / 2);
+	const inRow = Math.max(...middles) - Math.min(...middles) <= 1;
+	const widths = await people.evaluateAll((items) =>
+		items.map((item) => item.getBoundingClientRect().width),
+	);
+	return {
+		people: await itemsPerRow(people),
+		equal: Math.max(...widths) - Math.min(...widths) <= 1,
+		parts:
+			inRow && follow(({ x, width }) => [x, x + width])
+				? "one row"
+				: follow(({ y, height }) => [y, y + height])
+					? "stacked"
+					: "mixed",
+		target: parts[2].height >= 44,
+	};
+}
+
+/** The strip's form at each width, by how many people it shows (spec #692 "The Homepage"). */
+const stripFormsOf = (count: number) => {
+	const beside = { people: [count], equal: true, target: true };
+	return {
+		320: { ...beside, people: Array.from({ length: count }, () => 1), parts: "stacked" },
+		639: { ...beside, people: Array.from({ length: count }, () => 1), parts: "stacked" },
+		640: { ...beside, parts: "stacked" },
+		1099: { ...beside, parts: "stacked" },
+		1100: { ...beside, parts: "one row" },
+		1440: { ...beside, parts: "one row" },
+	};
+};
+
+test("the Leadership strip's people stand side by side from 640 px, in one row with the heading and the link from 1,100 px; two share the row and one takes it whole; with no Leadership the strip is left out", async ({
 	page,
 }) => {
 	await borrowPersonnel();
-	const chief = await createSyntheticPerson(admin, "สมหญิง", { leadership_order: 1 });
-	const deputy = await createSyntheticPerson(admin, "สมชาย", { leadership_order: 5 });
-	await publish("personnel", deputy, chief, await createSyntheticPerson(admin, "อรุณ"));
-
-	await page.goto("/");
-	const people = leadershipStrip(page).getByRole("listitem");
-	await expect(leadershipStrip(page).getByRole("heading", { level: 3 })).toHaveText([
-		chief.title,
-		deputy.title,
-	]);
-	for (const [width, rows] of [
-		[1440, [2]],
-		[768, [1, 1]],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		expect(await itemsPerRow(people), `the people's rows at ${width} px`).toEqual(rows);
-		const [first, second] = [
-			await boxOf(people.first(), "the first person"),
-			await boxOf(people.last(), "the second person"),
-		];
-		expect(
-			Math.abs(first.width - second.width),
-			`the two take equal widths at ${width} px`,
-		).toBeLessThanOrEqual(1);
-	}
-
-	const leave = async (person: DraftFixture) => {
-		const unpublished = await unpublishEntry(admin, "personnel", person.id);
-		expect(unpublished.ok, `unpublish ${person.slug}: ${nativeRefusalOf(unpublished)}`).toBe(true);
+	const people = [
+		await createSyntheticPerson(admin, "สมหญิง", {
+			leadership_order: 1,
+			current_assignment: "สาธารณสุขอำเภอสอง",
+		}),
+		await createSyntheticPerson(admin, "สมชาย", { leadership_order: 5 }),
+		await createSyntheticPerson(admin, "สมศรี", { leadership_order: 6 }),
+	];
+	await publish("personnel", ...people, await createSyntheticPerson(admin, "อรุณ"));
+	const names = leadershipStrip(page).getByRole("heading", { level: 3 });
+	const seen: Record<string, unknown> = {};
+	const expected: Record<string, unknown> = {};
+	for (let count = people.length; count > 0; count -= 1) {
 		await page.goto("/");
-	};
-	await leave(deputy);
-	await expect(people).toHaveCount(1);
-	for (const width of [1440, 768]) {
-		await page.setViewportSize({ width, height: 900 });
-		const alone = await boxOf(people, `the one person at ${width} px`);
-		const list = await boxOf(leadershipStrip(page).getByRole("list"), "the people's row");
-		expect(alone.width, `one person takes the row at ${width} px`).toBeCloseTo(list.width, 0);
+		await expect(names).toHaveText(people.slice(0, count).map(({ title }) => title));
+		const widths = Object.keys(stripFormsOf(count)).map(Number);
+		const forms: Record<number, unknown> = {};
+		for (const width of widths) forms[width] = await stripForm(page, width);
+		seen[`${count} people`] = forms;
+		expected[`${count} people`] = stripFormsOf(count);
+		const { id, slug } = people[count - 1];
+		const unpublished = await unpublishEntry(admin, "personnel", id);
+		expect(unpublished.ok, `unpublish ${slug}: ${nativeRefusalOf(unpublished)}`).toBe(true);
 	}
 
 	// Staff without a Leadership order stay published: they make no Leadership.
-	await leave(chief);
+	await page.goto("/");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(siteTitle);
 	await expect(leadershipStrip(page), "no strip without Leadership").toHaveCount(0);
+	expect(seen).toEqual(expected);
 });
 
 /**
@@ -1120,49 +1128,64 @@ async function placeAboveLowerEdge(page: Page, link: Locator, above: number) {
 }
 
 // A press focuses the link before it is let go: a reveal that ended there would move the link from
-// under the release, and no click would reach it (#555).
+// under the release, and no click would reach it (#555). The contact card is the Homepage's one
+// tall piece with a link near its top: a press there lands while the card is still coming in.
 for (const kind of ["mouse", "touch"] as const) {
-	test.describe(`the Leadership link by ${kind} on a phone`, () => {
+	test.describe(`the contact card's telephone by ${kind} on a phone`, () => {
 		test.use({ viewport: PHONE_VIEWPORT, hasTouch: kind === "touch" });
 
-		test("while the strip is still revealing near the window's lower edge, one press near the link's own lower edge opens the Leadership page", async ({
+		test("while the card is still revealing near the window's lower edge, one press near the link's own lower edge reaches the link", async ({
 			page,
 		}) => {
 			test.setTimeout(90_000);
-			// Three people, so the strip is as tall as it gets and reveals over its longest way.
-			for (const name of ["หนึ่ง", "สอง", "สาม"]) {
-				await publish(
-					"personnel",
-					await createSyntheticPerson(admin, `${name} ${kind}`, { leadership_order: 1 }),
-				);
-			}
-			await page.emulateMedia({ reducedMotion: "no-preference" });
-			const link = leadershipStrip(page).getByRole("link");
-			const seen: Record<string, { revealing: boolean; opens: string }> = {};
-			const expected: typeof seen = {};
-			for (const above of [30, 40, 60, 80]) {
-				for (const inside of [4, 10]) {
-					await page.goto("/");
-					const box = await placeAboveLowerEdge(page, link, above);
-					const revealing = (await shownOpacity(link)) < 1;
-					const x = box.x + box.width / 2;
-					const y = box.y + box.height - inside;
-					if (kind === "touch") {
-						await page.touchscreen.tap(x, y);
-					} else {
-						await page.mouse.move(x, y);
-						await page.mouse.down();
-						// As long as a person's press lasts, so what focus changes has been drawn.
-						await page.waitForTimeout(90);
-						await page.mouse.up();
+			const office = {
+				address: `${SYNTHETIC_FIXTURE_MARK} 99 หมู่ 1\nอำเภอสอง จังหวัดแพร่ 54120`,
+				telephone: "054 591 234",
+				opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น.",
+				coordinates: "18.4686, 100.1834",
+			};
+			await withOfficeContact(admin, office, {}, async () => {
+				await page.emulateMedia({ reducedMotion: "no-preference" });
+				const link = contactSection(page).getByRole("link", { name: office.telephone });
+				const seen: Record<string, { revealing: boolean; reached: number }> = {};
+				const expected: typeof seen = {};
+				for (const above of [30, 40, 60, 80]) {
+					for (const inside of [4, 10]) {
+						await page.goto("/");
+						// The click is counted and goes no further: a browser has nothing to call with.
+						await link.evaluate((element) =>
+							element.addEventListener("click", (event) => {
+								event.preventDefault();
+								const { dataset } = element as HTMLElement;
+								dataset.reached = String(Number(dataset.reached ?? 0) + 1);
+							}),
+						);
+						const box = await placeAboveLowerEdge(page, link, above);
+						const revealing = (await shownOpacity(link)) < 1;
+						const x = box.x + box.width / 2;
+						const y = box.y + box.height - inside;
+						if (kind === "touch") {
+							await page.touchscreen.tap(x, y);
+						} else {
+							await page.mouse.move(x, y);
+							await page.mouse.down();
+							// As long as a person's press lasts, so what focus changes has been drawn.
+							await page.waitForTimeout(90);
+							await page.mouse.up();
+						}
+						await expect(link)
+							.toHaveAttribute("data-reached", "1", { timeout: 2_500 })
+							.catch(() => undefined);
+						const place = `middle ${above} px above the window's edge, pressed ${inside} px inside`;
+						seen[place] = {
+							revealing,
+							reached: Number((await link.getAttribute("data-reached")) ?? 0),
+						};
+						expected[place] = { revealing: true, reached: 1 };
 					}
-					await page.waitForURL("**/about/leadership", { timeout: 2_500 }).catch(() => undefined);
-					const place = `middle ${above} px above the window's edge, pressed ${inside} px inside`;
-					seen[place] = { revealing, opens: new URL(page.url()).pathname };
-					expected[place] = { revealing: true, opens: "/about/leadership" };
 				}
-			}
-			expect(seen, "each press on the link").toEqual(expected);
+				expect(seen, "each press on the link").toEqual(expected);
+			});
 		});
 	});
 }
@@ -1905,6 +1928,14 @@ test.describe("without JavaScript", () => {
 			for (const name of HERO_DRAWINGS.card) {
 				await expect(heroOf(page).getByTestId(`drawing-${name}`)).toBeVisible();
 			}
+			for (const heading of [HOMEPAGE_HEADINGS.services, HOMEPAGE_HEADINGS.quickAccess]) {
+				await expect(
+					homepageSection(page, heading)
+						.getByTestId(/^drawing-/)
+						.first(),
+					`a drawing under ${heading}`,
+				).toBeVisible();
+			}
 		});
 	});
 });
@@ -2220,7 +2251,7 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 	});
 });
 
-test("with one shortcut Quick Access shows it on the Homepage's card surface, before the Contact Summary, and with an empty menu the section is left out", async ({
+test("with one shortcut Quick Access shows it as a tile on the ground its section does not stand on, before the Contact Summary, and with an empty menu the section is left out", async ({
 	page,
 }) => {
 	await publish("activities", await create("activities", "before-quick-access"));
@@ -2232,17 +2263,9 @@ test("with one shortcut Quick Access shows it on the Homepage's card surface, be
 		await expect(link).toHaveCount(1);
 		await expect(link).toHaveAccessibleName(shortcut.label);
 		await expect(link).toHaveAttribute("href", shortcut.url);
-		await expect(link).toHaveCSS("background-color", await tokenColor(page, "surface-base"));
-		await expect(link).toHaveCSS("border-top-width", "0px");
-		await expect(link).not.toHaveCSS("box-shadow", "none");
-		// Its label is no heading, and its ring has no white band: /health's tiles take both over
-		// the field's edge (#339 comment 6941979791).
+		// Its label is no heading (#339 comment 6941979791).
 		await expect(link.getByRole("heading"), "the shortcut's label").toHaveCount(0);
 		await expectFocusRingWhole(link, "the shortcut");
-		await expect(link, "the shortcut's ring, without the band").not.toHaveCSS(
-			"box-shadow",
-			/0px 0px 0px 7px/,
-		);
 		expect(
 			(await sectionHeadings(page).allTextContents()).map((text) => text.trim()).slice(-3),
 			"the last three sections",
@@ -2251,6 +2274,14 @@ test("with one shortcut Quick Access shows it on the Homepage's card surface, be
 			HOMEPAGE_HEADINGS.quickAccess,
 			HOMEPAGE_HEADINGS.contact,
 		]);
+		// White on the page's colour, and the page's colour on white, so the tile shows on either.
+		const grounds = [await tokenColor(page, "surface-base"), await tokenColor(page, "bg-page")];
+		const groundOf = (part: Locator) =>
+			part.evaluate((element) => getComputedStyle(element).backgroundColor);
+		const [tile, section] = [await groundOf(link), await groundOf(quickAccess)];
+		expect([tile, section].sort(), "the tile's ground and its section's").toEqual(grounds.sort());
+		await expect(link).toHaveCSS("border-top-width", "1px");
+		await expect(link).toHaveCSS("box-shadow", "none");
 	});
 	await withHomepageMenus(admin, { quickAccess: [] }, async () => {
 		await page.goto("/");
@@ -2343,7 +2374,7 @@ async function withEverySection(
 	});
 }
 
-test("with every section showing, the sections follow the Homepage's order on a desktop and a phone, the Contact Summary last, none of them the Health Service Discovery section or on the deep field, a phone shows Quick Access two to a row, and the page is accessible and reflows at 320 px", async ({
+test("with every section showing, the sections follow the Homepage's order on a desktop and a phone, the Contact Summary last, none of them the Health Service Discovery section or on the deep field, a phone shows Quick Access one to a row, and the page is accessible and reflows at 320 px", async ({
 	page,
 }) => {
 	await withEverySection("every-section", async ({ order }) => {
@@ -2367,15 +2398,15 @@ test("with every section showing, the sections follow the Homepage's order on a 
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 
-		// A phone keeps every section in order, with Quick Access two to a row (spec #144
-		// "Homepage (`04`)").
+		// A phone keeps every section in order, with Quick Access one to a row (`04`
+		// §15; #695).
 		await test.step("Phone layout at 375 px", async () => {
 			await page.setViewportSize(PHONE_VIEWPORT);
 			await expect(sectionHeadings(page)).toHaveText(order);
 			const [firstRow] = await itemsPerRow(
 				homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem"),
 			);
-			expect(firstRow, "the Quick Access cards side by side at 375 px").toBe(2);
+			expect(firstRow, "the Quick Access tiles side by side at 375 px").toBe(1);
 		});
 		await test.step("Axe at 375 px", () =>
 			expectNoAxeViolations(page, "/ with every section at 375 px"));
@@ -2388,8 +2419,7 @@ test("with every section showing, the sections follow the Homepage's order on a 
 
 /** Each section's link to its list, in its heading: its words and its address. */
 const HEADING_LINKS: Record<string, [name: string, href: string] | undefined> = {
-	// The Leadership strip keeps its own link until its ticket (#695).
-	[HOMEPAGE_HEADINGS.leadership]: ["ดูผู้บริหารทั้งหมด", "/about/leadership"],
+	[HOMEPAGE_HEADINGS.leadership]: ["ผู้บริหารทั้งหมด", "/about/leadership"],
 	[HOMEPAGE_HEADINGS.services]: ["บริการทั้งหมด", "/services"],
 	[HOMEPAGE_HEADINGS.news]: ["ข่าวทั้งหมด", "/news"],
 	[HOMEPAGE_HEADINGS.announcements]: ["ประกาศทั้งหมด", "/announcements"],
@@ -2498,7 +2528,6 @@ test("under forced colours each card, row, tile and button of the page keeps an 
 				.first(),
 			"the search": form,
 			"the search's button": button,
-			"the Leadership strip": leadershipStrip(page).getByRole("list").locator("xpath=.."),
 			"a Service card": page.getByTestId("service-surface").first(),
 			"the large News card": newsCards(page).first().locator(":scope > div"),
 			"a small News card": newsCards(page).nth(1).locator(":scope > div"),
@@ -2532,10 +2561,6 @@ const LONGEST_TITLE =
 		.repeat(3)
 		.slice(0, PUBLISHED_TITLE_LENGTH)
 		.trim();
-
-/** The text spacing of WCAG 2.2 SC 1.4.12, as a style on the page. */
-const TEXT_SPACING =
-	"* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }";
 
 /**
  * Run `use` with a page of a second browser whose text size is 32 px, 200% of the usual one: the
@@ -2589,18 +2614,24 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 /** The hero, the first section of the page. */
 const HERO = "main > section:first-child";
 
-test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero and each section's heading are whole", async ({
+test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero, each section's heading, the Leadership strip, the Service cards and Quick Access are whole", async ({
 	page,
 	playwright,
 	baseURL,
 }) => {
 	test.setTimeout(180_000);
 	// At that text size and with SC 1.4.12's spacing the case reads the hero and the section
-	// headings, which Feature 021 #694 builds: under them Feature 008's cards wait for their tickets
-	// (#695 to #697, #703). A Health Content card's title already passed the window at 375 px at that
-	// text size before this ticket, and with the spacing a card's longest title is cut at its own
-	// edge.
-	const own = [HERO, '[data-testid="section-title"]'];
+	// headings (#694), the Leadership strip, the Service cards and Quick Access (#695): Feature 008's
+	// cards in the other sections wait for their tickets (#696, #697, #703). A Health Content card's
+	// title already passed the window at 375 px at that text size before #694, and with the spacing a
+	// card's longest title is cut at its own edge.
+	const own = [
+		HERO,
+		'[data-testid="section-title"]',
+		'section[aria-labelledby="home-leadership"]',
+		'section[aria-labelledby="home-services"]',
+		'section[aria-labelledby="home-quick-access"]',
+	];
 	const longest = async (collection: string, data: Record<string, unknown> = {}) => {
 		const fixture = await createSyntheticDraft(admin, collection, LONGEST_TITLE, "longest", {
 			data,
@@ -2617,13 +2648,24 @@ test("with the longest title in every section nothing is past the window or cut 
 	await longest("announcements", { announcement_at: "2033-01-01T03:00:00.000Z" });
 	await longest("health_content");
 	await longest("activities", { activity_at: "2033-06-01T03:00:00.000Z" });
-	const service = await longest("services");
+	const service = await longest("services", { summary: LONGEST_TITLE });
+	await publish(
+		"personnel",
+		await createSyntheticPerson(admin, LONGEST_TITLE, {
+			leadership_order: 1,
+			current_assignment: LONGEST_TITLE,
+		}),
+	);
 	await withHomepageMenus(
 		admin,
 		{
 			featured: [pickedMenuItem("news", featured)],
 			services: [pickedMenuItem("services", service)],
-			quickAccess: [{ label: LONGEST_TITLE, url: "/documents" }],
+			quickAccess: [
+				{ label: LONGEST_TITLE, url: "/documents" },
+				{ label: LONGEST_TITLE, url: "https://example.org" },
+				{ label: "ข้อมูลสุขภาพ", url: "/health" },
+			],
 		},
 		async () => {
 			await page.goto("/");
@@ -2642,6 +2684,19 @@ test("with the longest title in every section nothing is past the window or cut 
 			await withLargeText({ playwright, baseURL }, async (large) => {
 				await expect(homepageSection(large, featured.title)).toBeVisible();
 				await expectPartsWhole(large, "at a text size of 32 px", own);
+				// A Service card under 14 rem, 448 px here, has its drawing under its words.
+				const card = homepageSection(large, HOMEPAGE_HEADINGS.services).getByRole("article");
+				const places: Record<number, string> = {};
+				for (const width of [479, 480]) {
+					await large.setViewportSize({ width, height: 900 });
+					const name = await boxOf(card.getByRole("heading"), "the Service's name");
+					const drawing = await boxOf(card.getByTestId("drawing-care"), "its drawing");
+					places[width] = drawing.x >= name.x + name.width ? "beside" : "not beside";
+				}
+				expect(places, "a Service card's drawing at a text size of 32 px").toEqual({
+					479: "not beside",
+					480: "beside",
+				});
 			});
 		},
 	);
@@ -2672,6 +2727,48 @@ test("the hero's words are whole at a browser text size of 200% and with the tex
 			});
 		});
 	}
+});
+
+test("a Service card's drawing and a Quick Access tile's stand still as the page opens, and play one round under the pointer and on the keyboard's focus, where motion is allowed", async ({
+	page,
+}) => {
+	const service = await createSyntheticService(admin, "drawing-motion", {
+		data: { icon: "หลอดไฟ" },
+	});
+	await publishEntryAt(admin, "services", service.id);
+	const menus = {
+		services: [pickedMenuItem("services", service)],
+		quickAccess: [{ label: "คลังเอกสาร", url: "/documents" }],
+	};
+	await withHomepageMenus(admin, menus, async () => {
+		const seen: Record<string, unknown> = {};
+		const expected: Record<string, unknown> = {};
+		for (const reducedMotion of ["reduce", "no-preference"] as const) {
+			await page.emulateMedia({ reducedMotion });
+			await page.goto("/");
+			for (const [drawing, link] of [
+				["bulb", homepageSection(page, HOMEPAGE_HEADINGS.services).getByRole("listitem")],
+				["folder", homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem")],
+			] as const) {
+				const plays = reducedMotion === "reduce" ? {} : roundsOf([drawing], "none");
+				const where = `${drawing}, motion ${reducedMotion}`;
+				await link.scrollIntoViewIfNeeded();
+				await page.mouse.move(0, 0);
+				const states: Record<string, unknown> = { still: await drawingRounds(link) };
+				await link.getByRole("link").hover();
+				states.pointed = await drawingRounds(link);
+				await page.mouse.move(0, 0);
+				states.left = await drawingRounds(link);
+				// A key first, so the focus is the keyboard's.
+				await page.keyboard.press("Tab");
+				await link.getByRole("link").focus();
+				states.focused = await drawingRounds(link);
+				seen[where] = states;
+				expected[where] = { still: {}, pointed: plays, left: {}, focused: plays };
+			}
+		}
+		expect(seen).toEqual(expected);
+	});
 });
 
 /**
@@ -2745,7 +2842,7 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 						await entersAfter(heroWords(page).search),
 						await entersAfter(hero.getByRole("heading", { name: featured.title })),
 					],
-					rounds: await drawingRounds(page),
+					rounds: await drawingRounds(hero),
 				},
 				"the words stand still and each drawing plays one round",
 			).toEqual({ entrances: [-1, -1, -1], rounds: roundsOf(HERO_DRAWINGS.card) });

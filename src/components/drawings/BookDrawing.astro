@@ -1,0 +1,30 @@
+---
+// An open book with a heart: Health Content (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="book" class={Astro.props.class}>
+	<path
+		class="fill-plain-visual-to stroke-none"
+		d="M22 40c14-6 30-6 44 4 14-10 30-10 44-4v56c-14-6-30-6-44 4-14-10-30-10-44-4z"
+	></path>
+	<path
+		class="fill-surface-base"
+		d="M14 32c14-6 30-6 44 4 14-10 30-10 44-4v56c-14-6-30-6-44 4-14-10-30-10-44-4z"
+	></path>
+	<path d="M58 36v56"></path>
+	<path class="stroke-2" d="M24 48c8-2 16-2 24 1M24 60c8-2 16-2 24 1M24 72c8-2 16-2 24 1"></path>
+	<g class="drawing-move origin-center [--drawing-move:drawing-beat]">
+		<path
+			class="fill-peach"
+			d="M80 76c-12-8-13-18-7-21 4-2 6 1 7 4 1-3 3-6 7-4 6 3 5 13-7 21z"
+		></path>
+	</g>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M104 12v12M98 18h12"></path>
+	</g>
+</Drawing>

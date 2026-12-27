@@ -1,0 +1,22 @@
+---
+// A capsule and a tablet: medicine (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="pill" class={Astro.props.class}>
+	<g transform="rotate(-35 58 58)">
+		<rect class="fill-peach stroke-none" x="24" y="50" width="80" height="34" rx="17"></rect>
+		<rect class="fill-surface-base" x="16" y="42" width="80" height="34" rx="17"></rect>
+		<path class="fill-peach" d="M56 42h23a17 17 0 0 1 0 34H56z"></path>
+		<path class="stroke-2" d="M29 52h15"></path>
+	</g>
+	<circle class="fill-accent-warm" cx="92" cy="94" r="14"></circle>
+	<path class="stroke-2" d="M83 94h18"></path>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M26 18v12M20 24h12"></path>
+	</g>
+</Drawing>

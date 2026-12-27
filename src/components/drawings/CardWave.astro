@@ -1,0 +1,20 @@
+---
+// The wave across the lower part of a card with a drawing (ServiceCard.astro; Feature 021 #695,
+// spec #692 "Service card"): two waves one over the other in white at 40 %, which lighten the
+// card's tint behind its words. It stretches to its box, whatever the card's shape. A visitor's own
+// colours have no tint to lighten, so it is left out there.
+interface Props {
+	class?: string;
+}
+---
+
+<svg
+	data-testid="card-wave"
+	aria-hidden="true"
+	viewBox="0 0 400 160"
+	preserveAspectRatio="none"
+	class:list={["pointer-events-none fill-surface-base/40 forced-colors:hidden", Astro.props.class]}
+>
+	<path d="M0 84c70-50 130 30 210 0s120-70 190-30v106H0z"></path>
+	<path d="M0 122c90-30 150 20 230 0s110-40 170-10v48H0z"></path>
+</svg>

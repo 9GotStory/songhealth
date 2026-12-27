@@ -19,7 +19,7 @@
 // /documents, for an unpublished entry's address and for an address that leads nowhere
 // (docs/agents/emdash-1.1.0.md "Menus"). So a Quick Access shortcut, which can lead to a page,
 // shows while its path is one of the site's own pages (SITE_PAGES) or resolves to a published
-// entry.
+// entry. A shortcut to another website shows as staff typed it.
 
 import { listDate, type Instant } from "./dated-lists.ts";
 import { isExternalHref } from "./links.ts";
@@ -221,11 +221,10 @@ export async function frequentServices<E>(
 
 /**
  * The Quick Access shortcuts: up to QUICK_ACCESS_LIMIT items in menu order, each to a page of the
- * site or a published entry of any kind, the canonical destinations `04` §10.1 names. An item that
- * leads nowhere is skipped (`04` §17): an unpublished or trashed entry's address, a path that is no
- * page, another scheme such as mailto: or only a fragment. So is a link to another website, which
- * is no destination of the site, although #51 lets an item be "any destination" (Product Owner,
- * 2026-10-31: #65 comment 6538358352).
+ * site, a published entry of any kind or another website (`04` §10.1; spec #692 decision 10, which
+ * replaces the Product Owner's answer of 2026-10-31, #65 comment 6538358352, for the last). An item
+ * that leads nowhere is skipped (`04` §17): an unpublished or trashed entry's address, a path that
+ * is no page, another scheme such as mailto: or only a fragment.
  */
 export async function quickAccessLinks<E>(
 	items: readonly MenuLink[],
@@ -236,8 +235,11 @@ export async function quickAccessLinks<E>(
 	for (const { label, url } of inMenuOrder(items)) {
 		if (links.length === QUICK_ACCESS_LIMIT) break;
 		const path = sitePath(url, siteOrigin);
-		if (path === undefined || !(SITE_PAGES.has(path) || (await resolve(path)))) continue;
-		links.push({ label, href: url });
+		const shows =
+			path === undefined
+				? isExternalHref(url, siteOrigin)
+				: SITE_PAGES.has(path) || (await resolve(path)) !== null;
+		if (shows) links.push({ label, href: url });
 	}
 	return links;
 }

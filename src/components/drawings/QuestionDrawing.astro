@@ -1,0 +1,20 @@
+---
+// A question mark in a circle: questions and answers (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="question" class={Astro.props.class}>
+	<circle class="fill-plain-visual-to stroke-none" cx="66" cy="67" r="40"></circle>
+	<circle class="fill-surface-base" cx="58" cy="59" r="40"></circle>
+	<g class="drawing-move origin-center [--drawing-move:drawing-pop]">
+		<path d="M45 49c0-9 6-15 13-15s13 5 13 12c0 11-13 10-13 22"></path>
+		<circle class="fill-brand-dark stroke-none" cx="58" cy="80" r="3"></circle>
+	</g>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M106 14v12M100 20h12"></path>
+	</g>
+</Drawing>

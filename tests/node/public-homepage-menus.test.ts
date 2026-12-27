@@ -9,9 +9,10 @@
 //   Service, Activity or Health Report.
 // - Frequently Used Services: the items that resolve to a Service, in menu order, at most 6.
 // - Quick Access: up to 4 items in menu order, each to a page of the site or a published entry of
-//   any kind (`04` §10.1). An item that leads nowhere is skipped (`04` §17): an unpublished entry's
-//   address, a path that is no page, another website, another scheme or only a fragment. Every
-//   page of the site counts, even one at an address shaped like an entry's, such as /news/health.
+//   any kind, or to another website (`04` §10.1; Feature 021 #695). An item that leads nowhere is
+//   skipped (`04` §17): an unpublished entry's address, a path that is no page, another scheme or
+//   only a fragment. Every page of the site counts, even one at an address shaped like an entry's,
+//   such as /news/health.
 //
 // The Featured card states the date its item's own list shows it by, as a search result does
 // (Feature 008 #241; spec #239 "Hero and Featured"): an Announcement's announcement date, an
@@ -255,13 +256,36 @@ describe("Quick Access", () => {
 		}
 	});
 
-	it("skips an item that leads nowhere on the site: no page, another website, another scheme or only a fragment", async () => {
+	it("shows an item to another website, in its place in the menu, and counts it among the four", async () => {
+		const resolve = publishedAt({});
+		const shown = await quickAccessLinks(
+			[
+				item("ข้อมูลสุขภาพ", "/health"),
+				item("ระบบภายนอก", "https://other.example/eservice?from=home"),
+				item("ระบบเก่า", "http://old.example"),
+				item("คลังเอกสาร", "/documents"),
+				item("ติดต่อเรา", "/contact"),
+			],
+			SITE,
+			resolve,
+		);
+
+		assert.deepEqual(shown, [
+			{ label: "ข้อมูลสุขภาพ", href: "/health" },
+			{ label: "ระบบภายนอก", href: "https://other.example/eservice?from=home" },
+			{ label: "ระบบเก่า", href: "http://old.example" },
+			{ label: "คลังเอกสาร", href: "/documents" },
+		]);
+		assert.deepEqual(resolve.asked, [], "another website's address is no entry's");
+	});
+
+	it("skips an item that leads nowhere: no page, another scheme or only a fragment", async () => {
 		assert.deepEqual(
 			await quickAccessLinks(
 				[
 					item("พิมพ์ผิด", "/documnets"),
-					item("ระบบภายนอก", "https://other.example/eservice"),
 					item("อีเมล", "mailto:office@example.org"),
+					item("โทรศัพท์", "tel:054000000"),
 					item("ส่วนนี้", "#contact"),
 				],
 				SITE,

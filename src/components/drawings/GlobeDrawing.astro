@@ -1,0 +1,24 @@
+---
+// A globe under a pin: another website (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="globe" class={Astro.props.class}>
+	<circle class="fill-sky stroke-none" cx="67" cy="67" r="40"></circle>
+	<circle class="fill-surface-base" cx="60" cy="60" r="40"></circle>
+	<path
+		class="stroke-2"
+		d="M60 20c-15 11-21 25-21 40s6 29 21 40c15-11 21-25 21-40S75 31 60 20zM20 60h80M27 40h66M27 80h66"
+	></path>
+	<g class="drawing-move origin-bottom [--drawing-move:drawing-pin]">
+		<path
+			class="fill-accent-warm"
+			d="M96 8a11 11 0 0 1 11 11c0 8-11 19-11 19S85 27 85 19A11 11 0 0 1 96 8z"
+		></path>
+		<circle class="fill-brand-dark stroke-none" cx="96" cy="19" r="3.2"></circle>
+	</g>
+</Drawing>

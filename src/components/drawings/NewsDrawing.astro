@@ -1,0 +1,18 @@
+---
+// A page of news with its picture (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="news" class={Astro.props.class}>
+	<rect class="fill-sky stroke-none" x="28" y="30" width="74" height="70" rx="8"></rect>
+	<rect class="fill-surface-base" x="20" y="22" width="74" height="70" rx="8"></rect>
+	<rect class="fill-accent-warm" x="32" y="34" width="22" height="20" rx="4"></rect>
+	<path class="stroke-2" d="M63 36h20M63 46h20M32 66h51M32 78h34"></path>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M106 12v12M100 18h12"></path>
+	</g>
+</Drawing>

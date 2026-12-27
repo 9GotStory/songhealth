@@ -1,0 +1,22 @@
+---
+// A pair of scales: consumer protection and fairness (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="scale" class={Astro.props.class}>
+	<path
+		class="fill-peach stroke-none"
+		d="M15 70h32a16 16 0 0 1-32 0zM87 70h30a15 15 0 0 1-30 0z"
+	></path>
+	<rect class="fill-peach stroke-none" x="41" y="95" width="52" height="10" rx="5"></rect>
+	<path d="M60 28v62M24 38h72"></path>
+	<path class="stroke-2" d="M24 38 12 63M24 38l12 25M96 38 84 63M96 38l12 25"></path>
+	<path class="fill-surface-base" d="M8 63h32a16 16 0 0 1-32 0z"></path>
+	<path class="fill-sky" d="M80 63h32a16 16 0 0 1-32 0z"></path>
+	<rect class="fill-surface-base" x="34" y="88" width="52" height="10" rx="5"></rect>
+	<circle class="fill-accent-warm" cx="60" cy="26" r="7"></circle>
+</Drawing>

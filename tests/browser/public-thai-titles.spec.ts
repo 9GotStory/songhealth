@@ -20,12 +20,11 @@
 // 320 px, and on a desktop Health Information's go four to a row: no card heading of theirs has
 // less room (Feature 008 #246). A Latest News card and an Activity tile show their titles in two
 // or three lines at most, so a long title's end is out of sight there by design, and they are
-// not among these cards (Feature 008 #244, #247). A Service card holds its name beside its icon
-// tile and its arrow, with the least room where two go to a row, at 640 px (Feature 008 #242). A
-// compact Quick Link label has that room too, above its arrow (Feature 007 #194), and
-// public-homepage-curation.spec.ts checks the widest listed words there. The card tests sweep the
-// viewport from 320 to 1440 px rather than trying one width, so they meet the widths at which a
-// line would end inside a word, whatever the card's padding and type size.
+// not among these cards (Feature 008 #244, #247). A Service card holds its name beside its
+// drawing, with the least room at 320 px and where two go to a row, at 640 px (DESIGN.md §8.4).
+// public-homepage-curation.spec.ts checks the widest listed words in a Quick Access label. The card
+// tests sweep the viewport from 320 to 1440 px rather than trying one width, so they meet the
+// widths at which a line would end inside a word, whatever the card's padding and type size.
 
 import type { Page } from "@playwright/test";
 

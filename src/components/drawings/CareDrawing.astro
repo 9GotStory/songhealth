@@ -1,0 +1,28 @@
+---
+// A hand under a heart: care, the standard drawing of a Service (Drawing.astro).
+import Drawing from "./Drawing.astro";
+
+interface Props {
+	class?: string;
+}
+---
+
+<Drawing name="care" class={Astro.props.class}>
+	<path
+		class="fill-surface-soft stroke-none"
+		d="M22 84h16c8 0 10 6 20 6h16l26-12c7-3 12 5 6 10L72 108c-6 3-12 3-18 0l-16-8H22z"
+	></path>
+	<path
+		class="fill-surface-base"
+		d="M14 76h16c8 0 10 6 20 6h14a6 6 0 0 1 0 12H50h14l26-12c7-3 12 5 6 10L64 104c-6 3-12 3-18 0l-16-8H14z"
+	></path>
+	<g class="drawing-move origin-center [--drawing-move:drawing-beat]">
+		<path
+			class="fill-peach"
+			d="M60 58C42 46 40 31 50 26c6-3 9 1 10 5 1-4 4-8 10-5 10 5 8 20-10 32z"
+		></path>
+	</g>
+	<g class="drawing-move origin-center [--drawing-move:drawing-twinkle]">
+		<path class="stroke-2" d="M98 24v12M92 30h12"></path>
+	</g>
+</Drawing>
