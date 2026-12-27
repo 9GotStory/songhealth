@@ -560,7 +560,8 @@ test.describe("native navigation without JavaScript", () => {
 						.getByRole("article")
 						.filter({ hasText: fixture.title });
 					const box = await card.boundingBox();
-					await card.click({ position: { x: box!.width - 8, y: box!.height - 8 } });
+					// 12 px in: 8 px lies outside the Service card's corner, a radius of 28 px.
+					await card.click({ position: { x: box!.width - 12, y: box!.height - 12 } });
 					await expectCardDestination(page, path, fixture);
 				}
 			},
