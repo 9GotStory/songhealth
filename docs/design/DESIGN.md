@@ -1530,7 +1530,9 @@ right a link to the section's own list, `copy` at 600 in `brand-dark` over a 2 p
 30 %, with a 16 px `arrow-right`, 44 px high. Under the pointer the underline fills and the arrow
 moves 4 px, the arrow only where motion is allowed. The link stands under the heading where both
 do not fit one line. No icon tile and no label between slashes: a screen reader hears the section's
-name alone. The heading is 20 to 36 px above what follows it, with the window's width. The words:
+name alone. The heading is 20 to 36 px above what follows it, with the window's width. A word the
+title keeps whole (§4.1) may break where the heading's row is under 12 rem, which only a visitor's
+larger text size makes it. The words:
 
 | Section | H2 | Link |
 | --- | --- | --- |
