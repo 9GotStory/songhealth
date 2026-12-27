@@ -1210,7 +1210,7 @@ test.describe("a Health Service's page on the field", () => {
 		expect(seen, "the card over the field's edge").toEqual(expected);
 	});
 
-	test("under the card, or under the field without one, บริการที่ให้ follows 32 px below 1,024 px and 40 px from 1,024 px, in the text column, under the Homepage's section heading (the users tile, the label บริการ, the H2), its Service cards 24 px under the heading below 640 px and 28 px from 640 px, names H3 in the order staff linked them, two to a row from 640 px and one below at one, two and three Services, 20 px apart from 640 px and 12 px below, resting with the card shadow", async ({
+	test("under the card, or under the field without one, บริการที่ให้ follows 32 px below 1,024 px and 40 px from 1,024 px, in the text column, under the section heading of Feature 008 (the users tile, the label บริการ, the H2), its Service cards 24 px under the heading below 640 px and 28 px from 640 px, names H3 in the order staff linked them, two to a row from 640 px and one below at one, two and three Services, 20 px apart from 640 px and 12 px below, resting with the card shadow", async ({
 		page,
 	}) => {
 		const parts = fieldParts(page);

@@ -28,11 +28,11 @@
 // page opens. It is given the size it may take, so its box has its shape before the file loads and
 // nothing moves when it does. An item without a picture, or whose picture's media item was deleted
 // in Admin (src/lib/media.ts), is its words alone across the card, with room under them for the
-// drawing at the card's lower corner (Product Owner, 2026-12-27: #694 comment 8110346911).
+// drawing at the card's lower corner (Product Owner, 2026-12-27: #694 comment 8110346911), and over
+// them for the one at its upper corner where a larger text size leaves the window under 12 rem.
 //
 // A word the title keeps whole (ThaiTitle) may break where the words' column is under 10 rem, which
-// only a visitor's larger text size makes it: ความดันโลหิตสูง is 9.6 rem at the title's larger
-// size, and at a text size of 32 px a 320 px window leaves the column 6 rem.
+// only a visitor's larger text size makes it.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 import { Image } from "emdash/ui";
 import type { FeaturedView } from "../lib/homepage-curation";
@@ -62,7 +62,8 @@ const PICTURE_HEIGHT = 440;
  * The picture's width: its column of the card, or below `sm` the card's own. Only the development
  * runtime makes renditions: production serves the original file (ADR 0003).
  */
-const PICTURE_SIZES = "(min-width: 80rem) 340px, (min-width: 40rem) 45vw, 100vw";
+const PICTURE_SIZES =
+	"(min-width: 80rem) 340px, (min-width: 64rem) 22vw, (min-width: 40rem) 45vw, 100vw";
 
 const { siteTitle, featured } = Astro.props;
 const image = featured && (await availableMedia(featured.image, Astro.locals.emdash));
@@ -125,7 +126,7 @@ const scaled = (side?: number) => side && Math.round(side * scale);
 								"grid gap-4.5 rounded-28 border border-transparent bg-surface-base p-4 shadow-lift motion-safe:transition-transform motion-safe:duration-250 motion-safe:group-hover:group-not-focus-visible:-translate-y-1 sm:p-5",
 								image
 									? "sm:grid-cols-[fit-content(45%)_minmax(0,1fr)] sm:items-center sm:gap-7 sm:pr-7 xl:grid-cols-[fit-content(340px)_minmax(0,1fr)]"
-									: "pb-12 sm:px-7 sm:pt-7 sm:pb-14",
+									: "pb-12 max-[12rem]:pt-8 sm:px-7 sm:pt-7 sm:pb-14",
 							]}
 						>
 							{image && (

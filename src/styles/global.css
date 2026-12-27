@@ -183,8 +183,8 @@
 	--shadow-*: initial;
 	--shadow-card: 0 10px 15px rgb(13 46 36 / 0.08);
 	/*
-	 * A card on the deep green field, such as the search pill, and a card under the pointer (spec
-	 * #239 "Tokens")
+	 * A card on the deep green field, such as the search pill, a card under the pointer, and at rest
+	 * the Homepage's Service cards and contact card (spec #239 "Tokens")
 	 */
 	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
 	/* A section heading's icon tile on a light surface (spec #239 "Section headings") */
@@ -353,10 +353,10 @@
  * The deep green field (src/components/DeepField.astro; spec #239 "Solution"): brand-dark to
  * brand-primary and back, with the deep-highlight glow from its upper right, and below `sm` a
  * smaller one in the corner, so on a phone it stays clear of the text at the left. White text on
- * its lightest part, deep-highlight, is 4.30:1, so the field carries large text, and smaller text
- * at its darker left. brand-dark lies under the gradients, so the field's white text stays readable
- * where a browser draws neither. The field sets --deep-field-glow from `sm` to a small glow in its
- * corner, clear of its text (spec #280 "The field under a heading").
+ * its lightest part, deep-highlight, is below 4.5:1, so the field carries large text, and smaller
+ * text at its darker left. brand-dark lies under the gradients, so the field's white text stays
+ * readable where a browser draws neither. The field sets --deep-field-glow from `sm` to a small
+ * glow in its corner, clear of its text (spec #280 "The field under a heading").
  */
 @utility deep-field {
 	background-color: var(--color-brand-dark);
@@ -541,7 +541,7 @@
 	transform-box: fill-box;
 
 	@media screen and (prefers-reduced-motion: no-preference) {
-		animation: var(--drawing-move) 1.5s cubic-bezier(0.3, 0.7, 0.3, 1) 0.25s;
+		animation: var(--drawing-move) 1.5s cubic-bezier(0.3, 0.7, 0.3, 1) 0.25s backwards;
 	}
 }
 

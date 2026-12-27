@@ -1023,7 +1023,7 @@ test.describe("a Service's page on the field", () => {
 		expect(seen, "the card over the field's edge").toEqual(expected);
 	});
 
-	test("under the card the guidance follows 32 px below 1,024 px and 40 px from 1,024 px, its sections 32 px apart with today's H2s in text-h3 brand-dark; then เอกสารที่เกี่ยวข้อง and หน่วยบริการสุขภาพที่ให้บริการนี้, 32 px apart, each with the Homepage's section heading (the folder-open or hospital tile, the label เอกสารเผยแพร่ or หน่วยบริการ, the H2), its rows 24 px under the heading below 640 px and 28 px from 640 px and 14 px apart, each titled with an H3", async ({
+	test("under the card the guidance follows 32 px below 1,024 px and 40 px from 1,024 px, its sections 32 px apart with today's H2s in text-h3 brand-dark; then เอกสารที่เกี่ยวข้อง and หน่วยบริการสุขภาพที่ให้บริการนี้, 32 px apart, each with the section heading of Feature 008 (the folder-open or hospital tile, the label เอกสารเผยแพร่ or หน่วยบริการ, the H2), its rows 24 px under the heading below 640 px and 28 px from 640 px and 14 px apart, each titled with an H3", async ({
 		page,
 	}) => {
 		await page.goto(pathOf(full));

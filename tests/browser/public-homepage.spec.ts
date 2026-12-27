@@ -41,7 +41,7 @@
 // from 2032 on. A suite's fixtures stay until it ends, so a later test dates its own after the
 // earlier tests'.
 
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, PlaywrightTestOptions, PlaywrightWorkerArgs } from "@playwright/test";
 import { SYNTHETIC_REFERRER } from "../../playwright.config";
 
 import {
@@ -395,7 +395,10 @@ function drawingRounds(page: Page) {
 			}
 		};
 		for (const sheet of document.styleSheets) collect(sheet.cssRules);
-		const rounds: Record<string, { rounds: string[]; ended: boolean; moves: string[] }> = {};
+		const rounds: Record<
+			string,
+			{ rounds: string[]; waits: string[]; ended: boolean; moves: string[] }
+		> = {};
 		for (const drawing of hero.querySelectorAll('[data-testid^="drawing-"]')) {
 			if (!drawing.checkVisibility()) continue;
 			const moving = [...drawing.querySelectorAll("*")]
@@ -404,6 +407,9 @@ function drawingRounds(page: Page) {
 			if (moving.length === 0) continue;
 			rounds[drawing.getAttribute("data-testid")!.slice("drawing-".length)] = {
 				rounds: [...new Set(moving.map((style) => style.animationIterationCount))],
+				// Before its round starts a part stands as the round's first frame, so it does not jump
+				// there.
+				waits: [...new Set(moving.map((style) => style.animationFillMode))],
 				ended: moving.every(
 					(style) => parseFloat(style.animationDelay) + parseFloat(style.animationDuration) <= 5,
 				),
@@ -417,16 +423,21 @@ function drawingRounds(page: Page) {
 }
 
 /** How each drawing moves where motion is allowed: one round of transforms alone. */
-const DRAWING_ROUNDS: Record<string, { rounds: string[]; ended: boolean; moves: string[] }> = {
-	heart: { rounds: ["1"], ended: true, moves: ["scale", "translate"] },
-	leaf: { rounds: ["1"], ended: true, moves: ["rotate", "translate"] },
-	shield: { rounds: ["1"], ended: true, moves: ["scale"] },
-	megaphone: { rounds: ["1"], ended: true, moves: ["scale"] },
+const DRAWING_MOVES: Record<string, string[]> = {
+	heart: ["scale", "translate"],
+	leaf: ["rotate", "translate"],
+	shield: ["scale"],
+	megaphone: ["scale"],
 };
 
-/** DRAWING_ROUNDS of the drawings named. */
+/** The one round of each drawing named. */
 const roundsOf = (names: readonly string[]) =>
-	Object.fromEntries(names.map((name) => [name, DRAWING_ROUNDS[name]]));
+	Object.fromEntries(
+		names.map((name) => [
+			name,
+			{ rounds: ["1"], waits: ["backwards"], ended: true, moves: DRAWING_MOVES[name] },
+		]),
+	);
 
 /**
  * The colour the hero's wave ends in, whether the wave reaches the hero's lower edge and both
@@ -2188,6 +2199,20 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 			await expectNoHorizontalScroll(page, "/ with a long telephone text at 320 px");
 		},
 	);
+
+	// Without a telephone number the address and the button have the card to themselves.
+	await withOfficeContact(admin, { address: values.address }, {}, async () => {
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.goto("/");
+		const card = contactSection(page).getByTestId("contact-card");
+		await expect(contactSection(page).getByRole("term")).toHaveText(["ที่ตั้ง"]);
+		expect(
+			await card.evaluate(
+				(element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
+			),
+			"the card's columns at 1440 px without a telephone number",
+		).toBe(1);
+	});
 });
 
 test("with one shortcut Quick Access shows it on the Homepage's card surface, before the Contact Summary, and with an empty menu the section is left out", async ({
@@ -2503,21 +2528,74 @@ const LONGEST_TITLE =
 		.slice(0, PUBLISHED_TITLE_LENGTH)
 		.trim();
 
+/** The text spacing of WCAG 2.2 SC 1.4.12, as a style on the page. */
+const TEXT_SPACING =
+	"* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }";
+
+/**
+ * Run `use` with a page of a second browser whose text size is 32 px, 200% of the usual one: the
+ * visitor's own text size, which the breakpoints follow too, as the header's case reads it
+ * (public-shell.spec.ts). A style on the page would leave them at 16 px.
+ */
+async function withLargeText(
+	{
+		playwright,
+		baseURL,
+	}: Pick<PlaywrightWorkerArgs & PlaywrightTestOptions, "playwright" | "baseURL">,
+	use: (large: Page) => Promise<void>,
+): Promise<void> {
+	const enlarged = await playwright.chromium.launch({
+		args: ["--blink-settings=defaultFontSize=32"],
+	});
+	try {
+		const large = await enlarged.newPage({
+			baseURL,
+			reducedMotion: "reduce",
+			extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
+		});
+		await large.goto("/");
+		expect(
+			await large.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+			"the second browser's text size",
+		).toBe("32px");
+		await use(large);
+	} finally {
+		await enlarged.close();
+	}
+}
+
+/**
+ * Fail when a text of `parts` is cut off or past the window at a width from 320 to 1440 px, or a
+ * drawing reaches one of the hero's words. `view` shows the Homepage in the state `state` names.
+ */
+async function expectPartsWhole(view: Page, state: string, parts: readonly string[]) {
+	const covered: Record<string, string[]> = {};
+	for (const width of HERO_WIDTHS) {
+		await view.setViewportSize({ width, height: 900 });
+		const where = `the page ${state} at ${width} px`;
+		for (const part of parts) await expectNoTextCutOff(view, `${where}, ${part}`, part);
+		covered[where] = await wordsUnderDrawings(view);
+	}
+	expect(covered, "the words a drawing reaches").toEqual(
+		Object.fromEntries(Object.keys(covered).map((where) => [where, []])),
+	);
+}
+
+/** The hero, the first section of the page. */
+const HERO = "main > section:first-child";
+
 test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero and each section's heading are whole", async ({
 	page,
 	playwright,
 	baseURL,
 }) => {
 	test.setTimeout(180_000);
-	// The visitor's own text size, which the breakpoints follow too, as the header's case reads it
-	// (public-shell.spec.ts): a style on the page would leave them at 16 px. At that size and
-	// with SC 1.4.12's spacing the case reads the hero and the section headings, which Feature 021
-	// #694 builds: under them Feature 008's cards wait for their tickets (#695 to #697, #703). A
-	// Health Content card's title already passed the window at 375 px at that text size before this
-	// ticket, and with the spacing a card's longest title is cut at its own edge.
-	const enlarged = await playwright.chromium.launch({
-		args: ["--blink-settings=defaultFontSize=32"],
-	});
+	// At that text size and with SC 1.4.12's spacing the case reads the hero and the section
+	// headings, which Feature 021 #694 builds: under them Feature 008's cards wait for their tickets
+	// (#695 to #697, #703). A Health Content card's title already passed the window at 375 px at that
+	// text size before this ticket, and with the spacing a card's longest title is cut at its own
+	// edge.
+	const own = [HERO, '[data-testid="section-title"]'];
 	const longest = async (collection: string, data: Record<string, unknown> = {}) => {
 		const fixture = await createSyntheticDraft(admin, collection, LONGEST_TITLE, "longest", {
 			data,
@@ -2543,43 +2621,52 @@ test("with the longest title in every section nothing is past the window or cut 
 			quickAccess: [{ label: LONGEST_TITLE, url: "/documents" }],
 		},
 		async () => {
-			const covered: Record<string, string[]> = {};
-			const large = await enlarged.newPage({
-				baseURL,
-				reducedMotion: "reduce",
-				extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
-			});
-			const own = ["main > section:first-child", '[data-testid="section-title"]'];
-			for (const [state, view, parts, css] of [
-				["as it is", page, ["main"], ""],
-				["at a text size of 32 px", large, own, ""],
-				[
-					"with SC 1.4.12's spacing",
-					page,
-					own,
-					"* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
-				],
-			] as const) {
-				await view.goto("/");
-				await expect(homepageSection(view, featured.title)).toBeVisible();
-				if (css) await view.addStyleTag({ content: css });
+			await page.goto("/");
+			await expect(homepageSection(page, featured.title)).toBeVisible();
+			const noScroll = async (state: string) => {
 				for (const width of HERO_WIDTHS) {
-					await view.setViewportSize({ width, height: 900 });
-					const where = `the page ${state} at ${width} px`;
-					if (view === page) await expectNoHorizontalScroll(view, where);
-					for (const part of parts) await expectNoTextCutOff(view, `${where}, ${part}`, part);
-					covered[where] = await wordsUnderDrawings(view);
+					await page.setViewportSize({ width, height: 900 });
+					await expectNoHorizontalScroll(page, `the page ${state} at ${width} px`);
 				}
-			}
-			expect(
-				await large.evaluate(() => getComputedStyle(document.documentElement).fontSize),
-				"the second browser's text size",
-			).toBe("32px");
-			expect(covered, "the words a drawing reaches").toEqual(
-				Object.fromEntries(Object.keys(covered).map((where) => [where, []])),
-			);
+			};
+			await noScroll("as it is");
+			await expectPartsWhole(page, "as it is", ["main"]);
+			await page.addStyleTag({ content: TEXT_SPACING });
+			await noScroll("with SC 1.4.12's spacing");
+			await expectPartsWhole(page, "with SC 1.4.12's spacing", own);
+			await withLargeText({ playwright, baseURL }, async (large) => {
+				await expect(homepageSection(large, featured.title)).toBeVisible();
+				await expectPartsWhole(large, "at a text size of 32 px", own);
+			});
 		},
-	).finally(() => enlarged.close());
+	);
+});
+
+test("the hero's words are whole at a browser text size of 200% and with the text spacing of SC 1.4.12 also with nothing Featured, and with a Featured item without a picture under the longest title", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(180_000);
+	const plain = await createSyntheticDraft(admin, "news", LONGEST_TITLE, "longest-plain", {});
+	await publishEntryAt(admin, "news", plain.id);
+	for (const [hero, items, cards] of [
+		["with nothing Featured", [], 0],
+		["with a card of words alone", [pickedMenuItem("news", plain)], 1],
+	] as const) {
+		await withHomepageMenus(admin, { featured: [...items] }, async () => {
+			await page.goto("/");
+			await expect(page.getByTestId("featured-surface"), hero).toHaveCount(cards);
+			await expect(page.getByTestId("featured-surface").locator("img"), hero).toHaveCount(0);
+			await expectPartsWhole(page, hero, [HERO]);
+			await page.addStyleTag({ content: TEXT_SPACING });
+			await expectPartsWhole(page, `${hero}, with SC 1.4.12's spacing`, [HERO]);
+			await withLargeText({ playwright, baseURL }, async (large) => {
+				await expect(large.getByTestId("featured-surface"), hero).toHaveCount(cards);
+				await expectPartsWhole(large, `${hero}, at a text size of 32 px`, [HERO]);
+			});
+		});
+	}
 });
 
 /**

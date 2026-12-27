@@ -194,7 +194,7 @@ const activityColumns = [
 
 	<HomeHero siteTitle={identity.title} featured={featured} />
 
-	{leaders.length > 0 && (
+	{sections.leadership && (
 		<section
 			aria-labelledby="home-leadership"
 			class:list={["py-5 md:py-8", groundOf("leadership")]}
@@ -205,7 +205,7 @@ const activityColumns = [
 		</section>
 	)}
 
-	{services.length > 0 && (
+	{sections.services && (
 		<section aria-labelledby="home-services" class:list={[space, groundOf("services")]}>
 			<div class="page-container">
 				<SectionTitle
@@ -230,7 +230,7 @@ const activityColumns = [
 		</section>
 	)}
 
-	{news.length > 0 && (
+	{sections.news && (
 		<section aria-labelledby="home-news" class:list={[space, groundOf("news")]}>
 			<div class="page-container">
 				<SectionTitle
@@ -282,7 +282,7 @@ const activityColumns = [
 		</section>
 	)}
 
-	{announcements.length > 0 && (
+	{sections.announcements && (
 		<section aria-labelledby="home-announcements" class:list={[space, groundOf("announcements")]}>
 			<div class="page-container">
 				<SectionTitle
@@ -302,7 +302,7 @@ const activityColumns = [
 		</section>
 	)}
 
-	{healthContent.length > 0 && (
+	{sections.health && (
 		<section aria-labelledby="home-health" class:list={[space, groundOf("health")]}>
 			<div class="page-container">
 				<SectionTitle
@@ -334,7 +334,7 @@ const activityColumns = [
 		</section>
 	)}
 
-	{activities.length > 0 && (
+	{sections.activities && (
 		<section aria-labelledby="home-activities" class:list={[space, groundOf("activities")]}>
 			<div class="page-container">
 				<SectionTitle
@@ -373,7 +373,7 @@ const activityColumns = [
 		</section>
 	)}
 
-	{quickAccess.length > 0 && (
+	{sections.quickAccess && (
 		<section aria-labelledby="home-quick-access" class:list={[space, groundOf("quickAccess")]}>
 			<div class="page-container">
 				<SectionTitle id="home-quick-access" title="ข้อมูลและเอกสารสำคัญ" class="scroll-reveal" />

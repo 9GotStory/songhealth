@@ -1586,7 +1586,9 @@ the page without a breadcrumb, on the light band.
   are text banners, and its portrait ones are One Pages. Below `sm` it is above the words; from `sm`
   it is at their left, up to 45 % of the card, and from `xl` up to 340 px. **An item without a
   picture** shows its words alone across the card, with no visual in the picture's place (Product
-  Owner, 2026-12-27: #694 comment 8110346911).
+  Owner, 2026-12-27: #694 comment 8110346911), and with room for the two drawings: 48 px under the
+  words, 56 px from `sm`, and 2 rem over them where a larger text size leaves the window under
+  12 rem.
 - **From `lg`** the words stand at the left and the card at their right, 45 to 55 with 56 px
   between; **below it** the card is under the words. Between `lg` and `xl` the headline beside a
   card is `page-title`: at its own size its longest line is wider than the words' column there.
@@ -2030,8 +2032,10 @@ Sources: spec #239 "Motion and loading", whose prototype's motion the Product Ow
 page's one script stays the submit state (§8.1).
 
 - **The hero's drawings play one round** as the page opens (`drawing-move`; #694): from 0.25 s and
-  for 1.5 s the heart beats and its sun rises 8 px and settles, the leaf sways and the wind under
-  it drifts 8 px, the shield's check and spark grow into place, and the megaphone's sound swells.
+  for 1.5 s the heart beats and its sun rises and settles, the leaf sways and the wind under it
+  drifts, each by 8 units of the drawing's 120, the shield's check grows into place and its spark
+  twinkles, and the megaphone's sound draws in and spreads again. Until its round starts a part
+  stands as the round's first frame.
   A part changes its `scale`, `rotate` or `translate` alone, and then stands still. The hero's
   words, its search and its card have no entrance.
 - **A section's reveal.** A section's heading and each of its cards, rows or tiles rise 28 px and

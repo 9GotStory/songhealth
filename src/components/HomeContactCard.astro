@@ -9,7 +9,7 @@
 //
 // The telephone number is a link while it is one number (src/lib/contact-links.ts), and plain text
 // otherwise. "เปิดแผนที่" is surface-base and underlined: the card's other end is brand-primary,
-// where accent-warm small text is 4.10:1 (#242 comment 6797113372, item 1).
+// where accent-warm small text is below 4.5:1 (#242 comment 6797113372, item 1).
 //
 // Each detail is a pair of a <dl> whose name only assistive technology reads; its icon, 20 px in
 // accent-warm, stands for the name in sight and is decorative. The ring at the card's lower right
@@ -39,7 +39,10 @@ const telephoneClass =
 
 <div
 	data-testid="contact-card"
-	class="scroll-reveal focus-ring-on-dark relative grid items-center gap-6 overflow-clip rounded-24 bg-linear-140 from-brand-dark to-brand-primary p-6 text-surface-base shadow-deep sm:p-10 lg:grid-cols-2 lg:gap-x-14 lg:px-14 lg:py-12 forced-colors:border"
+	class:list={[
+		"scroll-reveal focus-ring-on-dark relative grid items-center gap-6 overflow-clip rounded-24 bg-linear-140 from-brand-dark to-brand-primary p-6 text-surface-base shadow-deep sm:p-10 lg:gap-x-14 lg:px-14 lg:py-12 forced-colors:border",
+		contact.telephone && "lg:grid-cols-2",
+	]}
 >
 	<span
 		aria-hidden="true"

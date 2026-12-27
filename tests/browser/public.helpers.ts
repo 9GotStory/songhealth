@@ -214,19 +214,19 @@ export async function expectNoTextCutOff(page: Page, label: string, part = "body
 			const box = element.getBoundingClientRect();
 			if (box.width <= 1 || box.height <= 1 || style.visibility === "hidden") continue;
 			if (style.textOverflow === "ellipsis") continue;
-			let inScroller = false;
+			let meantSo = false;
 			for (let up: Element | null = element; up; up = up.parentElement) {
 				// Text out of sight, in a box of 1 px that clips it, as a heading only a screen reader has.
 				if (up.getBoundingClientRect().width <= 1 && getComputedStyle(up).overflowX !== "visible") {
-					inScroller = true;
+					meantSo = true;
 					break;
 				}
 				if (up !== document.body && up !== document.documentElement && scrolls(up)) {
-					inScroller = true;
+					meantSo = true;
 					break;
 				}
 			}
-			if (inScroller) continue;
+			if (meantSo) continue;
 			const ownCut = style.display !== "inline" && element.scrollWidth > element.clientWidth + 1;
 			const past = box.right > window.innerWidth + 1 || box.left < -1;
 			if (ownCut || past) found.push(`<${element.localName}> ${ownText.slice(0, 40)}`);

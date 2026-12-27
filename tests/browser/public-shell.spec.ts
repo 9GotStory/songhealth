@@ -734,8 +734,8 @@ test("an unknown address answers 404 with the site-designed page inside the shel
 /** The 404 page's label above its H1 (spec #432 decision 11). */
 const NOT_FOUND_LABEL = "ขออภัย";
 
-/** The Homepage hero's placeholder, which the 404 page's search pill shows (spec #432). */
-const HERO_PLACEHOLDER = "คุณกำลังมองหาอะไร?";
+/** The placeholder of the 404 page's search pill (spec #432). */
+const SEARCH_PLACEHOLDER = "คุณกำลังมองหาอะไร?";
 
 /** The parts of the 404 page on its deep field (spec #432 "The 404 page"). */
 function notFoundParts(page: Page) {
@@ -934,7 +934,7 @@ test.describe("the 404 page", () => {
 						shown: await pill.field.evaluate((element) => element.matches(":placeholder-shown")),
 					}
 				: "missing";
-		expected.field = { value: "", placeholder: HERO_PLACEHOLDER, shown: true };
+		expected.field = { value: "", placeholder: SEARCH_PLACEHOLDER, shown: true };
 		// The field's name and the button's word take no room in sight.
 		seen.inSight =
 			(await pill.form.count()) === 1
