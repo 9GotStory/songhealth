@@ -34,6 +34,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   comment, a rule or an ignore entry cites its section instead of repeating the number, so a new
   measure is one edit (#314 retro: the date tile's month, measured again, sat in six places). A
   figure an older comment repeats goes when a change touches that comment.
+- A comment describes a part by the component or token it uses, such as "SectionHeading with the
+  heart icon". It names another page only where a decision it cites does: "as the Homepage's
+  Activities" turns false when that page changes, in a file the change never opens (#693 and #694
+  retros). It holds for new comments and those a change touches.
 - Code that departs from the spec or the current docs on a Product Owner decision cites the
   decision (issue and comment) where it departs, so a later change does not "fix" it back.
 - Accepted Feature 001 and 002 files carry long historical headers. Trim them when a change
