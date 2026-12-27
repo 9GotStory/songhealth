@@ -8,7 +8,9 @@
 // comment 6791096480, item 1), and decorative: the label names the link. Below `sm`, where the
 // cards go two to a row, the label lies across the card's width at body size and the arrow on a
 // row of its own at the lower right, at least 8 px below it; the card grows with its label
-// (Feature 007 #194, #190 comment 6707205912, Quick Access B).
+// (Feature 007 #194, #190 comment 6707205912, Quick Access B). Between `lg` and `xl`, where the
+// cards go four to a row, the label is body-large, so the widest listed word, ความดันโลหิตสูง,
+// stays inside its card (Feature 021 #694).
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 import ThaiTitle from "./ThaiTitle.astro";
 
@@ -21,7 +23,7 @@ const { href, label } = Astro.props;
 ---
 
 <a
-	class="flex h-full min-h-22 items-center justify-between gap-4 rounded-22 bg-surface-base px-5.5 pt-5.5 pb-5 text-h3 text-text-primary shadow-card hover:text-brand-primary hover:shadow-deep motion-safe:transition-shadow max-sm:min-h-14 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:rounded-18 max-sm:px-3 max-sm:py-3 max-sm:text-body max-sm:font-semibold max-sm:[&>svg]:self-end forced-colors:border"
+	class="flex h-full min-h-22 items-center justify-between gap-4 rounded-22 bg-surface-base px-5.5 pt-5.5 pb-5 text-h3 text-text-primary lg:text-body-large lg:font-semibold xl:text-h3 shadow-card hover:text-brand-primary hover:shadow-deep motion-safe:transition-shadow max-sm:min-h-14 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:rounded-18 max-sm:px-3 max-sm:py-3 max-sm:text-body max-sm:font-semibold max-sm:[&>svg]:self-end forced-colors:border"
 	href={href}
 >
 	<span class="min-w-0 font-heading wrap-anywhere">

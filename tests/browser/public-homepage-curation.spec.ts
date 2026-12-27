@@ -160,7 +160,11 @@ test("Featured shows the first menu item that is published content of a Featured
 		data: {
 			summary,
 			featured_image: {
-				id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพเรื่องเด่น`),
+				id: await uploadSyntheticPicture(
+					admin,
+					`${SYNTHETIC_FIXTURE_MARK} ภาพเรื่องเด่น`,
+					gradientPng("#0b6b57", "#f2d17a"),
+				),
 			},
 		},
 	});

@@ -1985,7 +1985,8 @@ menu before the Contact Summary, and is left out while the menu is empty, as the
 leaves it (`scripts/demo-dataset/content.ts`; spec #239). Under the section heading its cards go
 four to a row from `lg` and two below, 24 px apart (12 px below `sm`). A card is the Homepage's
 card surface, white with the `card` shadow and no border, radius 22 (18 below `sm`): the label at
-the h3 size, a plain label under the section's H2, and a 24 px `arrow-right`, the whole card one
+the h3 size (body-large at 600 between `lg` and `xl`, where a card is narrowest beside three others;
+#694), a plain label under the section's H2, and a 24 px `arrow-right`, the whole card one
 link named by the label. Under the
 pointer the label turns `brand-primary` and the shadow `deep`. Below `sm` it is compact (§7.3).
 Under forced colours a card keeps a 1 px edge.

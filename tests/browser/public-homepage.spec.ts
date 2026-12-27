@@ -1218,10 +1218,7 @@ test("Latest News shows the five newest published News, newest first, each with 
 			await expect(card.getByTestId("news-visual"), item.title).toBeVisible();
 		}
 	}
-	await expect(news.getByRole("link", { name: "ดูข่าวประชาสัมพันธ์ทั้งหมด" })).toHaveAttribute(
-		"href",
-		"/news",
-	);
+	await expect(news.getByRole("link", { name: "ข่าวทั้งหมด" })).toHaveAttribute("href", "/news");
 	for (const hidden of [sixth, draft, unpublished, trashed]) {
 		await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
 	}
@@ -1520,7 +1517,7 @@ test("an Announcement's row shows its category as a badge: procurement in blue o
 		expect(
 			await shownLines(rows.nth(1).getByRole("heading", { level: 3 })),
 			`a long title at ${width} px`,
-		).toEqual({ lines: 2, clamped: true });
+		).toEqual({ lines: 2, clamped: width < 1024 });
 		await expectNoHorizontalScroll(page, `/ with a long Announcement title at ${width} px`);
 	}
 });
@@ -1668,7 +1665,7 @@ test("Health Information shows the latest 4 published Health Content, each with 
 	await expect(card(newest).getByTestId("health-visual")).toHaveCount(0);
 	await expect(card(untopical).locator("img")).toHaveCount(0);
 	await expect(card(untopical).getByTestId("health-visual")).toBeVisible();
-	await expect(health.getByRole("link", { name: "ดูความรู้สุขภาพทั้งหมด" })).toHaveAttribute(
+	await expect(health.getByRole("link", { name: "ความรู้สุขภาพทั้งหมด" })).toHaveAttribute(
 		"href",
 		"/health/content",
 	);
@@ -1963,7 +1960,7 @@ test("the Activities show the latest five by Activity date at every width, each 
 	await expect(activities, "the Homepage's tiles leave the summary out").not.toContainText(
 		activitySummary,
 	);
-	await expect(activities.getByRole("link", { name: "ดูกิจกรรมทั้งหมด" })).toHaveAttribute(
+	await expect(activities.getByRole("link", { name: "กิจกรรมทั้งหมด" })).toHaveAttribute(
 		"href",
 		"/activities",
 	);
