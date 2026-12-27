@@ -14,7 +14,7 @@
 #   scripts/evidence-branch.sh [--before-from <branch>] [--after] <ticket: 003-61, or 169 for a
 #   standalone one> <dir of PNGs>
 # --before-from takes the missing before images from another branch's tip in place of this
-# ticket's, such as the feature's first ticket's, which holds every page's before (#371 retro).
+# ticket's, such as an earlier ticket's that holds these pages' before (#371 retro).
 # --after takes <dir> as captures named as scripts/capture-screenshots.mjs names them: each becomes
 # after-<name>.png, with its captures.txt line (scripts/evidence-after.ts; #395 retro).
 set -euo pipefail

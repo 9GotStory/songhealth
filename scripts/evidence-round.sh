@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# A ticket's evidence round on the development runtime: the full browser suite, the public-read
-# suite, verify and residue, each with its time and its whole output in a file, for the ticket's
-# evidence log (#653 retro: fourteen tickets and Releases had each written their own).
-#   scripts/evidence-round.sh <out-dir> [--wait]
+# A ticket's evidence round on the development runtime: the browser suites, the public-read suite,
+# verify and residue, each with its time and its whole output in a file, for the ticket's evidence
+# log (#653 retro: fourteen tickets and Releases had each written their own).
+#   scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]
+# `--suites` runs the suites it names, such as public-news, with the three that read the shared
+# parts on every page (SHARED below), in place of the full suite (#693 retro: the list
+# scripts/suites-for-change.ts gives held 24 to 31 of 39 suites for four page tickets).
+# It is the last step before the pull request: it refuses, exit 2, while <out-dir>'s ticket folder
+# (.tmp/<ticket>/runs/<out-dir>) holds no /code-review report, reviews/<sha>..<sha>-<axis>.md,
+# since a fix after it needs a second round (#693 retro: two rounds of about 50 minutes).
+# `--before-review` is for a run no review comes before, such as a Release's.
 # Run it from the ticket's worktree once scripts/dev-runtime-update.sh has promoted its HEAD, and
 # commit nothing there until it ends: the public-read suite compares HEAD with the served commit. It
 # refuses a HEAD the runtime does not serve, and a worktree with changes, before the long suite
@@ -14,15 +21,55 @@
 # <out-dir>/room.txt. EVIDENCE_ROUND_MIN_MIB moves the bar, 6000 MiB of MemAvailable, which rests
 # on that one round.
 set -uo pipefail
-out=${1:?usage: scripts/evidence-round.sh <out-dir> [--wait]}
-wait=${2:-}
-if [[ -n $wait && $wait != --wait ]]; then
-  echo "usage: scripts/evidence-round.sh <out-dir> [--wait]" >&2
+usage="usage: scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]"
+SHARED=(public-cards public-demo-dataset public-shell)
+[[ -n ${1:-} && $1 != --* ]] || {
+  echo "$usage" >&2
   exit 2
-fi
+}
+out=$1
+shift
+wait="" reviewed="" named=()
+while (($# > 0)); do
+  case $1 in
+    --wait) wait=1 ;;
+    --before-review) reviewed=1 ;;
+    --suites)
+      shift
+      named=("$@")
+      ((${#named[@]} > 0)) || {
+        echo "$usage" >&2
+        exit 2
+      }
+      break
+      ;;
+    *)
+      echo "$usage" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
 mkdir -p "$out" || exit 2
 out=$(cd "$out" && pwd)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+suites=()
+if ((${#named[@]} > 0)); then
+  while IFS= read -r suite; do
+    [[ -f tests/browser/$suite.spec.ts ]] || {
+      echo "evidence-round: no suite $suite in tests/browser" >&2
+      exit 2
+    }
+    suites+=("tests/browser/$suite.spec.ts")
+  done < <(printf '%s\n' "${named[@]}" "${SHARED[@]}" | sed 's|.*/||; s|\.spec\.ts$||' | LC_ALL=C sort -u)
+fi
+reviews=$(realpath -m "$out/../../reviews")
+# A report is named by its range of commits; the brief the reviewers were given is not one.
+if [[ -z $reviewed ]] && ! find "$reviews" -maxdepth 1 -name '*.md' ! -name '*brief*' -printf '%f\n' 2>/dev/null |
+  grep -qE '^[0-9a-f]{7,}(\.\.|-)[0-9a-f]{7,}'; then
+  echo "evidence-round: no /code-review report in $reviews: review and fix first, or pass --before-review" >&2
+  exit 2
+fi
 served_and_clean() {
   local served
   head=$(git rev-parse HEAD) || exit 2
@@ -80,7 +127,7 @@ printf 'evidence-round: %s, %s\n' "$head" "$(LC_ALL=C date -u +%FT%TZ)"
 uptime
 free -m | sed -n 2,3p
 ps -eo pcpu,comm --sort=-pcpu | head -6
-run browser scripts/dev-runtime-env.sh npm run test:browser
+run browser scripts/dev-runtime-env.sh npm run test:browser ${suites[@]:+-- "${suites[@]}"}
 run public-reads scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 run verify scripts/dev-runtime-verify.sh
 run residue scripts/dev-runtime-residue.sh
