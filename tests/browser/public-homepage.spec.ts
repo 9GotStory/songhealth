@@ -1370,7 +1370,7 @@ test("a picture whose size EmDash could not record keeps to its frame: whole in 
 		await publish(
 			"activities",
 			await create("activities", `unsized-${day}`, {
-				data: { featured_image, activity_at: `2034-02-0${day}T03:00:00.000Z` },
+				data: { featured_image, activity_at: `2032-01-0${day}T03:00:00.000Z` },
 			}),
 		);
 	}
@@ -1478,12 +1478,12 @@ test("under the pointer a News' and an Activity's picture grows by 4 % and its t
 	const small = await create(
 		"activities",
 		"hover-small",
-		await pictured({ activity_at: "2034-01-01T03:00:00.000Z" }),
+		await pictured({ activity_at: "2032-02-01T03:00:00.000Z" }),
 	);
 	const large = await create(
 		"activities",
 		"hover-large",
-		await pictured({ activity_at: "2034-01-02T03:00:00.000Z" }),
+		await pictured({ activity_at: "2032-02-02T03:00:00.000Z" }),
 	);
 	await publish("activities", small, large);
 	const parts: Array<[string, Locator, string]> = [
@@ -2635,8 +2635,8 @@ test("each section opens with its H2, with no icon tile, label or typed slash, a
 		for (const heading of headings) {
 			const section = homepageSection(page, heading);
 			const wanted = HEADING_LINKS[heading];
-			// The heading's own link: the one that is no card's, tile's or row's.
-			const link = section.locator("a:not(li a, [data-testid='contact-card'] a)");
+			// The heading's own link: the one that is no card's, tile's or row's, nor the lead News'.
+			const link = section.locator("a:not(li a, article a, [data-testid='contact-card'] a)");
 			const shown = (await link.count()) === 1;
 			const places: Record<number, unknown> = {};
 			for (const width of [1440, 640, 375, 320]) {
@@ -3114,7 +3114,9 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 			}
 			expect(waiting, "the Contact Summary lies below the window").toContain(order.at(-1));
 			for (const [index, title] of titles.entries()) {
-				await title.scrollIntoViewIfNeeded();
+				// To the window's middle: a heading already in the window would not scroll, and a section
+				// that ends under it, such as the strip with a long name, has not come in whole.
+				await title.evaluate((heading) => heading.scrollIntoView({ block: "center" }));
 				await expect
 					.poll(() => whatHolds(title), {
 						message: `${order[index + 1]}, in the window, shows`,
