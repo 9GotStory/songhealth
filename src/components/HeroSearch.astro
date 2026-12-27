@@ -1,6 +1,8 @@
 ---
 // The site search in the Homepage's hero (Feature 021 #694; spec #692 "The Homepage"): a white pill
 // with a 20 px search icon, the field, and a brand-dark button that says "ค้นหา", up to 520 px wide.
+// Its border-input edge shows the field on the light band (Product Owner, 2026-12-27: #694 comment
+// 8112994066).
 // /search and the 404 page keep the pill of the deep field (SearchPill.astro) until their tickets.
 //
 // It is a plain GET form to /search that carries the query alone, so it works without JavaScript.
@@ -33,7 +35,7 @@ const SEARCH_NAME = "ค้นหาในเว็บไซต์";
 	aria-label={SEARCH_NAME}
 	data-submit-state
 	class:list={[
-		"group/submit flex w-full max-w-130 items-center gap-2 rounded-pill border border-transparent bg-surface-base py-1.5 pr-1.5 pl-4.5 text-brand-dark shadow-soft has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-primary",
+		"group/submit flex w-full max-w-130 items-center gap-2 rounded-pill border border-border-input bg-surface-base py-1.5 pr-1.5 pl-4.5 text-brand-dark shadow-soft has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-primary",
 		Astro.props.class,
 	]}
 >

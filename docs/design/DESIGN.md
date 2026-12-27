@@ -1566,7 +1566,8 @@ the page without a breadcrumb, on the light band.
   ด้านสุขภาพของประชาชนในอำเภอสอง" in `copy`, `text-primary`; then the search. Both sentences are the
   prototype's samples until the Product Owner's own (spec #692). The headline is a paragraph that
   names the hero; the page's H1 is the site title, out of sight.
-- **The search** (`HeroSearch`) is a white pill with the `soft` shadow, up to 520 px wide: a 20 px
+- **The search** (`HeroSearch`) is a white pill with the `soft` shadow and a 1 px `border-input`
+  edge (Product Owner, 2026-12-27: #694 comment 8112994066), up to 520 px wide: a 20 px
   `search` icon, the field with the placeholder "ค้นหาในเว็บไซต์", which also names the field and
   the form, and a `brand-dark` pill button that says "ค้นหา", `brand-primary` under the pointer.
   The field and the button are 44 px high or more. It submits to `/search`. While its field has

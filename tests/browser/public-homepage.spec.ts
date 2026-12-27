@@ -806,7 +806,7 @@ test("with nothing Featured the hero is one centred column, with four drawings a
 	});
 });
 
-test("the hero's search has its name, its placeholder and a 44 px field and button at each width, opens the site search with its query, and under focus shows a brand-primary ring around the whole pill for its field and the button's own for the button", async ({
+test("the hero's search has its name, its placeholder, a border-input edge and a 44 px field and button at each width, opens the site search with its query, and under focus shows a brand-primary ring around the whole pill for its field and the button's own for the button", async ({
 	page,
 }) => {
 	await page.goto("/");
@@ -835,6 +835,10 @@ test("the hero's search has its name, its placeholder and a 44 px field and butt
 	const brand = await tokenColor(page, "brand-primary");
 	const ring = { colour: brand, width: "3px", offset: "2px" };
 	expect({
+		edge: await form.evaluate((pill) => {
+			const { borderTopWidth, borderTopColor } = getComputedStyle(pill);
+			return `${borderTopWidth} ${borderTopColor}`;
+		}),
 		rings: await searchPillRings(page),
 		placeholder: await field.getAttribute("placeholder"),
 		word: await button
@@ -843,6 +847,7 @@ test("the hero's search has its name, its placeholder and a 44 px field and butt
 		inHero: await heroOf(page).getByRole("search").count(),
 		forms: await form.count(),
 	}).toEqual({
+		edge: `1px ${await tokenColor(page, "border-input")}`,
 		rings: { field: { field: "none", pill: ring }, button: { button: ring, pill: "none" } },
 		placeholder: "ค้นหาในเว็บไซต์",
 		word: [true],
