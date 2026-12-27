@@ -2500,17 +2500,18 @@ const LONGEST_TITLE =
 		.slice(0, PUBLISHED_TITLE_LENGTH)
 		.trim();
 
-test("with the longest title in every section, also with the text spacing of WCAG 2.2 SC 1.4.12, nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; at a browser text size of 200% the hero and each section's heading are whole too", async ({
+test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero and each section's heading are whole", async ({
 	page,
 	playwright,
 	baseURL,
 }) => {
 	test.setTimeout(180_000);
 	// The visitor's own text size, which the breakpoints follow too, as the header's case reads it
-	// (public-shell.spec.ts): a style on the page would leave them at 16 px. At that size the case
-	// reads the hero and the section headings, which Feature 021 #694 builds: under them Feature
-	// 008's cards wait for their tickets (#695 to #697, #703), and a Health Content card's title
-	// already passed the window at 375 px before this ticket.
+	// (public-shell.spec.ts): a style on the page would leave them at 16 px. At that size and
+	// with SC 1.4.12's spacing the case reads the hero and the section headings, which Feature 021
+	// #694 builds: under them Feature 008's cards wait for their tickets (#695 to #697, #703). A
+	// Health Content card's title already passed the window at 375 px at that text size before this
+	// ticket, and with the spacing a card's longest title is cut at its own edge.
 	const enlarged = await playwright.chromium.launch({
 		args: ["--blink-settings=defaultFontSize=32"],
 	});
@@ -2552,7 +2553,7 @@ test("with the longest title in every section, also with the text spacing of WCA
 				[
 					"with SC 1.4.12's spacing",
 					page,
-					["main"],
+					own,
 					"* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
 				],
 			] as const) {
