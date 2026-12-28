@@ -49,17 +49,19 @@ interface Props {
 /** The picture's greatest height in the card, in px. */
 const PICTURE_HEIGHT = 440;
 /**
- * The picture's width: its column of the card, or below `sm` the card's own. Only the development
+ * The picture's width: its column of the card, or below `sm` the card's own, where a
+ * tall one is narrower (`phoneSizes`). Only the development
  * runtime makes renditions: production serves the original file (ADR 0003).
  */
-const PICTURE_SIZES =
-	"(min-width: 80rem) 340px, (min-width: 64rem) 22vw, (min-width: 40rem) 45vw, 100vw";
+const PICTURE_SIZES = "(min-width: 80rem) 340px, (min-width: 64rem) 22vw, (min-width: 40rem) 45vw";
 
 const { href, title, titleId, tag, date, drawings } = Astro.props;
 const image = await availableMedia(Astro.props.image, Astro.locals.emdash);
 /** How much of its own size the picture takes to stay within PICTURE_HEIGHT. */
 const scale = image?.height ? Math.min(1, PICTURE_HEIGHT / image.height) : 1;
 const scaled = (side?: number) => side && Math.round(side * scale);
+const width = scaled(image?.width);
+const phoneSizes = width ? `(min-width: ${width}px) ${width}px, 100vw` : "100vw";
 ---
 
 <ChosenDrawing
@@ -88,9 +90,9 @@ const scaled = (side?: number) => side && Math.round(side * scale);
 				<Image
 					image={image}
 					alt=""
-					width={scaled(image.width)}
+					width={width}
 					height={scaled(image.height)}
-					sizes={PICTURE_SIZES}
+					sizes={`${PICTURE_SIZES}, ${phoneSizes}`}
 					priority
 					placeholder={false}
 					class="h-auto max-h-110 max-w-full object-contain"

@@ -261,9 +261,12 @@ function wordsBox(part: Locator) {
 		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 		while (walker.nextNode()) {
 			if (!walker.currentNode.textContent?.trim()) continue;
+			// A link's words count with the pill around them, which is what stands in the middle.
+			const link = walker.currentNode.parentElement?.closest("a");
 			const range = document.createRange();
 			range.selectNodeContents(walker.currentNode);
-			lines.push(...[...range.getClientRects()].filter((line) => line.width > 1));
+			const boxes = link ? link.getClientRects() : range.getClientRects();
+			lines.push(...[...boxes].filter((line) => line.width > 1));
 		}
 		const x = Math.min(...lines.map(({ left }) => left));
 		const y = Math.min(...lines.map(({ top }) => top));
@@ -1288,7 +1291,8 @@ test("on each list the keyboard goes from the breadcrumb to the views, the topic
 				const link = document.activeElement;
 				if (!link?.closest("main")) return null;
 				const name = link.getAttribute("aria-labelledby");
-				return ((name && document.getElementById(name)) || link).textContent?.trim() ?? "";
+				const title = name ? document.getElementById(name) : link.querySelector("h2");
+				return (title ?? link).textContent?.trim() ?? "";
 			});
 			if (stop === null) break;
 			stops.push(stop);

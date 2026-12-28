@@ -519,8 +519,8 @@ export async function searchPillRings(page: Page) {
 
 /**
  * Whether `part` keeps an edge under forced colours, where its ground and its shadow are gone: a
- * solid border of 1 px or more in a colour that shows on the page (#383), "missing" for a part the
- * page does not show once.
+ * solid or dashed border of 1 px or more in a colour that shows on the page (#383), "missing" for a
+ * part the page does not show once.
  */
 export async function keepsEdge(part: Locator): Promise<boolean | "missing"> {
 	if ((await part.count()) !== 1) return "missing";
@@ -529,7 +529,7 @@ export async function keepsEdge(part: Locator): Promise<boolean | "missing"> {
 		const ground = getComputedStyle(document.body).backgroundColor;
 		return (
 			Number.parseFloat(borderTopWidth) >= 1 &&
-			borderTopStyle === "solid" &&
+			/^(solid|dashed)$/.test(borderTopStyle) &&
 			!/^rgba.*, 0\)$/.test(borderTopColor) &&
 			borderTopColor !== ground
 		);

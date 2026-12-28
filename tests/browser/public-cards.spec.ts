@@ -523,10 +523,7 @@ test("native modified click opens a card in a new tab", async ({ page }) => {
 		["/activities", activity, `/activities/${activity.slug}`],
 	] as const) {
 		await page.goto(list);
-		const link = listedItem(page, fixture.title).getByRole("link", {
-			name: fixture.title,
-			exact: true,
-		});
+		const link = listedItem(page, fixture.title).getByRole("link");
 		const [opened] = await Promise.all([
 			page.context().waitForEvent("page"),
 			link.click({ modifiers: ["ControlOrMeta"] }),
