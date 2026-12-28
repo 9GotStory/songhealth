@@ -231,7 +231,9 @@ Read "Every test", then the heading that fits the ticket's tests.
   <out-dir>` runs each named case with one wrong style in the page and prints the styles no check
   notices (#697 retro: a date that may wrap passed at the three widths its case read). Each clause
   of a ticket that sets a look has one: a colour, a gap, a line kept whole, a title held to no lines,
-  a part that stays still with reduced motion preferred.
+  a part that stays still with reduced motion preferred. So has each part a clause says shows, once
+  hidden and once moved from its place, such as a heading put after its cards (#698 retro: no
+  case read the words over the chips, or that the cards stand under their heading).
 - A case for a refusal reads the refusal's own message, such as the file and line it names, beside
   its exit status: a command that crashes, or is not there yet, exits 1 too (#527 retro: "stops where
   Gitleaks alone passes" passed in the red run, before the command existed).

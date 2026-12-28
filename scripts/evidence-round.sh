@@ -18,12 +18,9 @@
 # commit nothing there until it ends: the public-read suite compares HEAD with the served commit. It
 # refuses a HEAD the runtime does not serve, and a worktree with changes, before the long suite
 # starts. Every step runs whatever the one before it did. Exits 1 when any step failed.
-# It also refuses a workstation short of memory, exit 3 (#682 retro: other work shared the host,
-# and Claude Code stopped the round for low memory after 133 cases, 4006 MiB being available two
-# minutes later; the next round ran through from 9205 MiB). `--wait` reads the memory every 30 s
-# instead, for 45 minutes at most, then reads HEAD and the worktree again. Each reading is in
-# <out-dir>/room.txt. EVIDENCE_ROUND_MIN_MIB moves the bar, 6000 MiB of MemAvailable, which rests
-# on that one round.
+# It also refuses a workstation short of memory, exit 3 (scripts/memory-room.sh; #682 retro).
+# `--wait` waits for room instead, for 45 minutes at most, then reads HEAD and the worktree again.
+# Each reading is in <out-dir>/room.txt.
 set -uo pipefail
 usage="usage: scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]"
 SHARED=(public-cards public-demo-dataset public-shell)
@@ -57,6 +54,8 @@ done
 mkdir -p "$out" || exit 2
 out=$(cd "$out" && pwd)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+# shellcheck source=scripts/memory-room.sh
+source scripts/memory-room.sh || exit 2
 suites=()
 if ((${#named[@]} > 0)); then
   while IFS= read -r suite; do
@@ -102,31 +101,13 @@ served_and_clean() {
   fi
 }
 served_and_clean
-need=${EVIDENCE_ROUND_MIN_MIB:-6000}
-if [[ ! $need =~ ^[1-9][0-9]*$ ]]; then
-  echo "evidence-round: EVIDENCE_ROUND_MIN_MIB is a whole number of MiB" >&2
-  exit 2
+if [[ -n $wait ]]; then
+  memory_room evidence-round "$out/room.txt"
+else
+  memory_room evidence-round "$out/room.txt" once
 fi
-: >>"$out/room.txt" || exit 2
-tries=0
-while :; do
-  available=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
-  printf '%s %s MiB available, %s needed\n' "$(LC_ALL=C date -u +%FT%TZ)" "$available" "$need" \
-    >>"$out/room.txt"
-  ((available >= need)) && break
-  if [[ -z $wait ]]; then
-    echo "evidence-round: $available MiB of memory available, $need needed: pass --wait, or run it later" >&2
-    exit 3
-  fi
-  if ((tries == 90)); then
-    echo "evidence-round: under $need MiB of memory available for 45 minutes: $out/room.txt" >&2
-    exit 3
-  fi
-  tries=$((tries + 1))
-  sleep 30
-done
 # A wait can outlast a promotion or an edit.
-((tries == 0)) || served_and_clean
+[[ -z $waited ]] || served_and_clean
 # Chromium keeps its shared memory in the temp folder, and /tmp is a tmpfs with a quota for each
 # user: at Release 1.2.2 a suite's pages crashed there while `df` still showed space. /var/tmp is on
 # disk.

@@ -414,7 +414,8 @@ node scripts/suites-for-change.ts <base>
 # place when tests and documents alone changed (#385 comment 7743247080)
 node scripts/changed-tests.ts <base>
 # each suite the change edits, run whole, before /code-review: a case can pass by itself and fail on
-# what an earlier one of its file left (#696 retro)
+# what an earlier one of its file left (#696 retro); and public-demo-dataset, which opens every list
+# (#698 retro). Each waits for room in the memory
 scripts/whole-suites.sh <runs-dir> <base>
 # whether a suite's cases fail for the styles they are for: each named case against the page with
 # one wrong style in it, before /code-review of a change to a page (#697 retro)
@@ -433,7 +434,8 @@ scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 # shared parts, in place of the full suite (#693 retro), but for those whole-suites.sh has passed at
 # the same commit (#697 retro)
 scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]
-# each time an evidence log states for a run file, against the file's own time (#682 retro)
+# each time a hand-off ticket's evidence log states for a run file, against the file's own time
+# (#682 retro)
 node scripts/log-times.ts <evidence log>
 ```
 
