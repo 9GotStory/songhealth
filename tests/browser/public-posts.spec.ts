@@ -1524,7 +1524,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 		}
 	});
 
-	test("a News and a Health Content post's Health Topics are the Homepage's chips under ประเด็นสุขภาพ: white with a 1.5 px border-default edge and brand-primary words, brand-primary with white words under the pointer, 44 px high at 320, 375 and 1440 px, 13 / 20 then 14 / 22 from 640 px and 8 then 10 px apart, each opening the list it narrows, shown at once with no effect and nothing past the window; a post without a topic shows neither the heading nor a chip", async ({
+	test("a News and a Health Content post's Health Topics are chips under ประเด็นสุขภาพ: white with a 1.5 px border-default edge and brand-primary words, brand-primary with white words under the pointer, 44 px high at 320, 375 and 1440 px, 13 / 20 then 14 / 22 from 640 px and 8 then 10 px apart, each opening the list it narrows, shown at once with no effect and nothing past the window; a post without a topic shows neither the heading nor a chip", async ({
 		page,
 	}) => {
 		const colours = {} as Record<"white" | "edge" | "primary", string>;
@@ -1607,7 +1607,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 			);
 		}
 
-		// The Homepage's chip changes its type, side padding and spacing at 640 px (Product Owner,
+		// The chip changes its type, side padding and spacing at 640 px (Product Owner,
 		// #286 comment 6876267675, item 1).
 		await page.goto(twoTopics.path);
 		const pair = page

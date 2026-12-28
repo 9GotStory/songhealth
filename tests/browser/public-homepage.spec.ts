@@ -2721,7 +2721,6 @@ test("with one shortcut Quick Access shows it as a tile on the ground its sectio
 		await expect(link).toHaveAttribute("href", shortcut.url);
 		// Its label is no heading (#339 comment 6941979791).
 		await expect(link.getByRole("heading"), "the shortcut's label").toHaveCount(0);
-		await expectFocusRingWhole(link, "the shortcut");
 		expect(
 			(await sectionHeadings(page).allTextContents()).map((text) => text.trim()).slice(-3),
 			"the last three sections",
@@ -2738,6 +2737,7 @@ test("with one shortcut Quick Access shows it as a tile on the ground its sectio
 		expect([tile, section].sort(), "the tile's ground and its section's").toEqual(grounds.sort());
 		await expect(link).toHaveCSS("border-top-width", "1px");
 		await expect(link).toHaveCSS("box-shadow", "none");
+		await expectFocusRingWhole(link, "the shortcut");
 	});
 	await withHomepageMenus(admin, { quickAccess: [] }, async () => {
 		await page.goto("/");

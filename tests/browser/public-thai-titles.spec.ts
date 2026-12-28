@@ -17,15 +17,15 @@
 // Activities made through the native API and removed afterwards, and each leads its Homepage
 // section: the Health Content item and the News are published last, the Activities are held last,
 // and the Service is the one item of the Frequently Used Services menu while its test runs. Below
-// 640 px a Health Content card is a compact row, narrowest at 320 px, and on a
-// desktop Health Information's go four to a row: no card heading of theirs has less room (Feature
-// 008 #246). A News and an Activity show their whole title in each of their two forms, the lead and
-// a row, the large tile and a small card (Feature 021 #696): beside a 96 px picture the words have
-// the least room at 320 px (DESIGN.md §7.3). A Service card holds its name beside its drawing, with
-// the least room at 320 px and where two go to a row, at 640 px (DESIGN.md §8.4).
-// public-homepage-curation.spec.ts checks the widest listed words in a Quick Access label. The card
-// tests sweep the viewport from 320 to 1440 px rather than trying one width, so they meet the
-// widths at which a line would end inside a word, whatever the card's padding and type size.
+// 768 px a Health Content card has the row to itself, narrowest at 320 px, and from there two stand
+// in a row, narrowest at 768 px (Feature 021 #697). A News and an Activity show their whole title
+// in each of their two forms, the lead and a row, the large tile and a small card (Feature 021
+// #696): beside a 96 px picture the words have the least room at 320 px (DESIGN.md §7.3). A Service
+// card holds its name beside its drawing, with the least room at 320 px and where two go to a row,
+// at 640 px (DESIGN.md §8.4). public-homepage-curation.spec.ts checks the widest listed words in a
+// Quick Access label. The card tests sweep the viewport from 320 to 1440 px rather than trying one
+// width, so they meet the widths at which a line would end inside a word, whatever the card's
+// padding and type size.
 
 import type { Page } from "@playwright/test";
 

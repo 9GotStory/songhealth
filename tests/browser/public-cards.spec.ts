@@ -715,7 +715,7 @@ test.describe("the large card", () => {
 });
 
 // Last in the suite: newer than the large card's items, so these two lead /news.
-test("a picture whose size EmDash could not record keeps to its frame in a list's large and small cards and the Homepage's Health Content card, and to its circle for a person (#696 retro)", async ({
+test("a picture whose size EmDash could not record keeps to its frame in a list's large and small cards, and to its circle for a person (#696 retro)", async ({
 	page,
 }) => {
 	const { mediaId } = await uploadSyntheticMedia(admin, {
@@ -732,14 +732,6 @@ test("a picture whose size EmDash could not record keeps to its frame in a list'
 	];
 	await publishEntryAt(admin, "news", large.id, "2037-01-02T03:00:00.000Z");
 	await publishEntryAt(admin, "news", small.id, "2037-01-01T03:00:00.000Z");
-	const healthItem = await createSyntheticDraft(
-		admin,
-		"health_content",
-		"ภาพไม่มีขนาด",
-		"unsized",
-		{ data },
-	);
-	await publishEntryAt(admin, "health_content", healthItem.id, "2037-01-01T03:00:00.000Z");
 	const person = await createSyntheticPerson(admin, "ภาพไม่มีขนาด", {
 		profile_image: { id: mediaId },
 	});
@@ -750,7 +742,6 @@ test("a picture whose size EmDash could not record keeps to its frame in a list'
 		for (const [name, path, title] of [
 			["the large card", "/news", large.title],
 			["a small card", "/news", small.title],
-			["the Health Content card", "/", healthItem.title],
 			["a person's circle", "/about/personnel", person.title],
 		] as const) {
 			await page.goto(path);
