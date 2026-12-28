@@ -2081,7 +2081,7 @@ type ListHeadingParts = ReturnType<typeof listHeading>;
 
 /**
  * The cards a list page shows, the list that holds them, and the page's pager. `large` is the large
- * card a News list's first page leads with: the one whose picture covers it, with no white surface
+ * card a list's first page leads with: the one whose picture covers it, with no white surface
  * of a small card's (spec #280 "The cards").
  */
 export function cardList(page: Page) {

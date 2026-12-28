@@ -465,7 +465,7 @@ Product Owner comment 6722771184). Use the existing public HTTP seam and choose 
 what changed. `tests/browser/public-cards.spec.ts` is the worked example for whole-surface pointer
 activation, title-named links, modified-click tabs and hidden controls across breakpoints.
 
-The card example below selects one 320 px News interaction case and its native new-tab case.
+The card example below selects one 320 px Activities interaction case and its native new-tab case.
 The existing cases exercise the actual runtime; a passing click alone does not establish their
 accessibility. Keep JavaScript-enabled axe and JavaScript-disabled navigation in separate cases.
 Run serially through the normal environment wrapper, which honors another session's open

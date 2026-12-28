@@ -2,7 +2,8 @@
 // #190 comment 6707205912, Pagination B). The suite's own News make real first, middle, last and
 // single-page results, and each case follows the pager's real links. The News lists have the pager
 // of the illustration redesign (Feature 021 #698; spec #692 "News and Health News"), whose number
-// keeps its own row below 640 px; search keeps the older look until its own ticket.
+// keeps its own row below 640 px; Health Content and search keep the older look until their own
+// tickets.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -49,6 +50,9 @@ const ownedTerms: SyntheticTerm[] = [];
 const pager = (page: Page) => page.getByRole("navigation", { name: "การแบ่งหน้า" });
 const listPath = (term: SyntheticTerm, number = 1) =>
 	`/news/health?topic=${term.slug}${number > 1 ? `&page=${number}` : ""}`;
+
+const contentPath = (number = 1) =>
+	`/health/content?topic=${threePages.slug}${number > 1 ? `&page=${number}` : ""}`;
 
 /** What the pager of one page of a list says and links to. */
 interface PagerState {
@@ -257,6 +261,16 @@ test.beforeAll(async () => {
 		});
 		await publishEntryAt(admin, "news", item.id);
 		news.push(item);
+		const content = await createSyntheticDraft(
+			admin,
+			"health_content",
+			"ความรู้สุขภาพ",
+			`pager-${index}`,
+			{
+				taxonomies: { topic: [threePages.slug] },
+			},
+		);
+		await publishEntryAt(admin, "health_content", content.id);
 	}
 });
 
@@ -299,6 +313,23 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 		}
 
 		await expectNewsPagers(page, width, layouts);
+	});
+
+	test(`at ${width} px the older pager holds both links on a middle page, and one on its first and last`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		const layouts: PagerLayouts = [];
+		for (const state of [
+			{ number: 1, next: contentPath(2) },
+			{ number: 2, previous: contentPath(), next: contentPath(3) },
+			{ number: 3, previous: contentPath(2) },
+		]) {
+			await page.goto(contentPath(state.number));
+			await expectPager(page, state);
+			layouts.push([`page ${state.number}`, await measurePager(page)]);
+		}
+		expectLayouts(width, layouts);
 	});
 }
 
@@ -382,12 +413,17 @@ test("on a phone the keyboard goes from Previous to Next, and Enter follows the 
 	page,
 }) => {
 	await page.setViewportSize({ width: 320, height: 900 });
-	await page.goto(listPath(threePages, 2));
-	await pager(page).getByRole("link", { name: PREVIOUS }).focus();
-	await page.keyboard.press("Tab");
-	await expect(pager(page).getByRole("link", { name: NEXT })).toBeFocused();
-	await page.keyboard.press("Enter");
-	await expect(page).toHaveURL(listPath(threePages, 3));
+	for (const [middle, last] of [
+		[listPath(threePages, 2), listPath(threePages, 3)],
+		[contentPath(2), contentPath(3)],
+	]) {
+		await page.goto(middle);
+		await pager(page).getByRole("link", { name: PREVIOUS }).focus();
+		await page.keyboard.press("Tab");
+		await expect(pager(page).getByRole("link", { name: NEXT })).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(last);
+	}
 });
 
 test.describe("without client JavaScript", () => {

@@ -22,15 +22,15 @@
 	 * A status that needs attention (StatusLabel), the skip link and the focus ring on dark surfaces.
 	 * "MOIT n" opening a MOIT's H1 on the deep field (Feature 013 #395; spec #392 decision 8). The
 	 * tile of a Service catalog's card under the pointer. On the field under a list's
-	 * heading (spec #280): the heading's icon tile, its link under the pointer and the search pill's
+	 * heading (spec #280): the heading's icon tile and the search pill's
 	 * submit button. On
 	 * the gradient tile of a fiscal year's card on the ITA landing (its calendar-check; Feature 013
 	 * #393); the rows' light tile (Feature 014 #418, #419), an Announcement's date tile among them,
 	 * holds none. The ring of the featured first leader on /about/leadership (Feature 012
 	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
-	 * (#693), the Featured card's label and the drawings' `sun` (#694), and the ground of a card with
-	 * a drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a picture
-	 * (#696).
+	 * (#693), a hero's card's label and the drawings' `sun` (#694, #698), and the ground of a card
+	 * with a drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a
+	 * picture (#696).
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;

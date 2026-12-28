@@ -467,6 +467,19 @@ const emptyLookAsSpecified = async (page: Page) => ({
 	hidden: true,
 });
 
+/** Where the heading over the earlier News stands: over the cards of the region it names. */
+async function earlierPlace(page: Page) {
+	const { main, earlier } = listParts(page);
+	if ((await earlier.count()) === 0) return "none";
+	const region = main.getByRole("region", { name: EARLIER, exact: true });
+	const cards = region.getByRole("article");
+	const count = await cards.count();
+	if (count === 0) return "over no cards";
+	const heading = await boxOf(earlier, "the heading");
+	const first = await boxOf(cards.first(), "the first card");
+	return heading.y + heading.height <= first.y ? `over ${count} cards` : "beside or under them";
+}
+
 /** The space between the hero's lower edge and the footer, in px. */
 async function roomUnderHero(page: Page) {
 	const hero = await boxOf(listParts(page).hero, "the hero");
@@ -484,7 +497,7 @@ test("on a first page the newest News is in the hero's card with ล่าสุ
 	const expected: typeof seen = {};
 	const read = async (path: string) => {
 		await page.goto(path);
-		const { hero, newest, card, earlier, cards } = listParts(page);
+		const { hero, newest, card, cards } = listParts(page);
 		return {
 			hero: (await newest.count()) === 1 ? "with a card" : "centred",
 			newest: (await hero.getByRole("article").getByRole("heading").allTextContents()).map((text) =>
@@ -495,7 +508,7 @@ test("on a first page the newest News is in the hero's card with ล่าสุ
 				? (await card.innerText()).split("\n").filter((line) => line.trim())
 				: [],
 			picture: await card.locator("img").count(),
-			earlier: await earlier.count(),
+			earlier: await earlierPlace(page),
 			level: [
 				...new Set(
 					await cards
@@ -525,7 +538,7 @@ test("on a first page the newest News is in the hero's card with ล่าสุ
 						newest: [titles[0]],
 						words: ["ล่าสุด", today, titles[0], "อ่านรายละเอียด"],
 						picture: 1,
-						earlier: count > 1 ? 1 : 0,
+						earlier: count > 1 ? `over ${Math.min(count, PAGE_SIZE) - 1} cards` : "none",
 						level: count > 1 ? ["h3"] : [],
 						cards: titles.slice(1, PAGE_SIZE),
 					};
@@ -551,7 +564,7 @@ test("on a first page the newest News is in the hero's card with ล่าสุ
 					newest: [],
 					words: [],
 					picture: 0,
-					earlier: 0,
+					earlier: "none",
 					level: ["h2"],
 					cards,
 				};
@@ -657,8 +670,33 @@ test("/news pages through older News with the page number in the address, and ig
 /** The widths a list's cards are read at, on both sides of 640 and 1,024 px. */
 const CARD_WIDTHS = [1440, 1100, 1024, 1023, 768, 640, 639, 375, 320];
 
+/** The hero's room over its breadcrumb and the height of its wave, in px. */
+async function heroHeights(page: Page) {
+	const { hero, breadcrumb } = listParts(page);
+	const band = await boxOf(hero, "the hero");
+	const wave = await boxOf(hero.getByTestId("hero-wave"), "the wave");
+	return {
+		over: Math.round((await boxOf(breadcrumb, "the breadcrumb")).y - band.y),
+		wave: Math.round(wave.height),
+	};
+}
+
+/** The words of each link of the page's own part that is under 44 px high or wide. */
+function smallTargets(page: Page) {
+	return listParts(page)
+		.main.getByRole("link")
+		.evaluateAll((links) =>
+			links
+				.filter((link) => {
+					const { width, height } = link.getBoundingClientRect();
+					return width < 44 || height < 44;
+				})
+				.map((link) => link.textContent.trim()),
+		);
+}
+
 for (const list of NEWS_LISTS) {
-	test(`${list.path} opens on a light hero with its breadcrumb, H1, lead and chips one under another, its card at their right from 1,024 px and under them below, two drawings at the card's corners that reach no word, and a wave of the next section's white; its second page has them centred, with drawings around from 1,024 px, and nothing is past the window`, async ({
+	test(`${list.path} opens on a light hero with its breadcrumb, H1, lead and chips one under another, its card at their right from 1,024 px and under them below, two drawings at the card's corners that reach no word, and a low wave of the next section's white; its second page, and a view narrowed to a Health Topic, have them centred, with drawings around from 1,024 px; each target is 44 px and nothing is past the window`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
@@ -669,10 +707,12 @@ for (const list of NEWS_LISTS) {
 		const words = list === HEALTH_LIST ? 5 : 4;
 		const seen: Record<string, unknown> = {};
 		const expected: typeof seen = {};
-		for (const [path, withCard] of [
+		const paths: Array<[path: string, withCard: boolean]> = [
 			[list.path, true],
 			[`${list.path}?page=2`, false],
-		] as const) {
+		];
+		if (list === HEALTH_LIST) paths.push([`${list.path}?topic=${topic.slug}`, false]);
+		for (const [path, withCard] of paths) {
 			await page.goto(path);
 			const { hero, title, lead } = listParts(page);
 			await expectBreadcrumb(page, list.crumbs, list.crumb);
@@ -690,6 +730,8 @@ for (const list of NEWS_LISTS) {
 				seen[where] = {
 					...(await heroForm(page)),
 					wave: (await hero.count()) ? await waveAndNext(hero) : "no hero",
+					heights: await heroHeights(page),
+					smallTargets: await smallTargets(page),
 					size: Math.round((await textStyle(page.getByRole("heading", { level: 1 }))).size),
 				};
 				expected[where] = {
@@ -703,6 +745,9 @@ for (const list of NEWS_LISTS) {
 					hidden: true,
 					covered: [],
 					wave: { wave: white, whole: true, next: white },
+					// Lower than the Homepage's, whose words start 36 px or more down, over a 48 px wave.
+					heights: { over: 12, wave: Math.round(Math.min(84, Math.max(36, width * 0.056))) },
+					smallTargets: [],
 					// `text-page-title`, 30 to 52 px by the window's width.
 					size: Math.round(Math.min(52, Math.max(30, width * 0.044))),
 				};
@@ -787,12 +832,15 @@ test("Health News offers ทุกประเด็น and then a chip for each
 
 	await page.goto("/news/health");
 	seen.whole = {
+		// The words in sight over the row, whose name alone could come from `aria-label`.
+		label: (await listParts(page).topics.innerText()).split("\n")[0].trim(),
 		chips: await ownChips(),
 		forms: await page.getByRole("main").getByRole("form").count(),
 		selects: await page.getByRole("main").getByRole("combobox").count(),
 		listed: ownTitles(await listedTitles(page), all).slice(0, 2),
 	};
 	expected.whole = {
+		label: "ประเด็นสุขภาพ",
 		chips: await chipsWith(page, offered, ANY_TOPIC),
 		forms: 0,
 		selects: 0,
@@ -1183,7 +1231,7 @@ test("on each list every text is whole from 320 to 1,440 px with the longest tit
 	expect(faults).toEqual([]);
 });
 
-test("under forced colours the hero's card, each chip, a picture card, the pager's button and the empty state's card keep an edge, the chosen chip's thicker than another's, and the hero draws no light", async ({
+test("under forced colours the hero's card, each chip, a picture card, the pager's button and the empty state's card and button keep an edge, the chosen chip's thicker than another's, and the hero draws no light", async ({
 	page,
 }) => {
 	const topic = await createTerm("topic", "สีบังคับ");
@@ -1216,6 +1264,7 @@ test("under forced colours the hero's card, each chip, a picture card, the pager
 	};
 	await page.goto("/news?page=10000");
 	seen["the empty state's card"] = await keepsEdge(listParts(page).message);
+	seen["the empty state's button"] = await keepsEdge(listParts(page).message.getByRole("link"));
 	expect(seen).toEqual({
 		"the hero's card": true,
 		"the chosen view": true,
@@ -1226,6 +1275,7 @@ test("under forced colours the hero's card, each chip, a picture card, the pager
 		"the chosen one stands out": true,
 		lights: [],
 		"the empty state's card": true,
+		"the empty state's button": true,
 	});
 });
 
@@ -1622,21 +1672,21 @@ test.describe("the head of each News page", () => {
 			expect(ogImageUrl, "the settings resolve the OG image").toBeTruthy();
 			const absoluteOgImage = new URL(ogImageUrl!, origin).toString();
 
-			for (const [path, title] of [
-				["/news", "ข่าวสาร"],
-				["/news/health", "ข่าวสุขภาพ"],
+			for (const [path, title, description] of [
+				["/news", "ข่าวสาร", NEWS_LEAD],
+				["/news/health", "ข่าวสุขภาพ", HEALTH_NEWS_LEAD],
 			]) {
 				await page.goto(path);
 				const head = await headOf(page);
 				expect(head).toMatchObject({
 					title: `${title}${separator}${siteTitle}`,
+					description,
 					canonical: `${origin}${path}`,
 					ogUrl: `${origin}${path}`,
 					ogTitle: title,
 					ogType: "website",
 					ogImage: absoluteOgImage,
 				});
-				expect(head.description, `${path} has a description`).toBeTruthy();
 			}
 			await page.goto("/news?page=2");
 			expect((await headOf(page)).canonical).toBe(`${origin}/news?page=2`);

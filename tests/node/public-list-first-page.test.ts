@@ -1,11 +1,10 @@
-// The first page of the News, Health News and Health Content lists (Feature 009 #284; spec #280
-// "The first page").
+// The first page of a list whose newest item leads (Feature 009 #284; spec #280 "The first page").
 //
-// A first page that no Health Topic narrows shows its newest item as the large card: across the
-// row from 1,024 px with one item, 440 px high or more; two columns wide with two, 380 px or more;
-// two columns wide and two rows high with three or more, 520 px or more. From 640 px it spans the
-// row, 380 px or more, and below 640 px it is 300 px or more. A later page, and a list narrowed by
-// a Health Topic, show even cards.
+// On Health Content and the Activities a first page that nothing narrows shows it as the large
+// card: across the row from 1,024 px with one item, 440 px high or more; two columns wide with two,
+// 380 px or more; two columns wide and two rows high with three or more, 520 px or more. From 640
+// px it spans the row, 380 px or more, and below 640 px it is 300 px or more. A later page, and a
+// list narrowed by a Health Topic, show even cards.
 //
 // The News lists show it in their hero's card instead, apart from the others (Feature 021 #698;
 // spec #692 "News and Health News").

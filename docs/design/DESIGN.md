@@ -68,7 +68,7 @@
 > **Feature 009 decision (Product Owner, 2026-11-13; spec #280):** the News, Health News and Health
 > Content lists and the Post page of a News, Activity or Health Content item are redesigned after
 > the Homepage as it is built, "เราจะต้องเป็นไปแนวทางเดียวกันของหน้าแรกนะ", in the look the Product
-> Owner picked from a prototype's variant C (`/news` and Health News have Feature 021's since #698, §7.9). A page's heading lies on the deep green field with its
+> Owner picked from a prototype's variant C. A page's heading lies on the deep green field with its
 > breadcrumb in white, and what follows starts over the field's lower edge (§7.8). `/news` is headed
 > "ข่าวประชาสัมพันธ์" under the label "ข่าวสาร"; its title in the head, the menu and the breadcrumb
 > stay "ข่าวสาร". Every address, read and behaviour stays, and no colour, type size, radius or
@@ -247,7 +247,7 @@ health-service network.
 - **A redesign, page by page, the Homepage first** (spec #239). The Product Owner found the site
   too plain, "ตอนนี้ฉันอยากปรับปรุง design frontend ทั้งหมด เนื่องจากมันดูเรียบง่ายเกินไป" (2026-11-10),
   and asked for a new design: "รอบนี้ออกแบบใหม่เลย". The Homepage has it (§8), and the shell had it
-  until Feature 021's (§7.4). Feature 009 brings it to the Health Content list (and, until Feature 021 #698, to `/news` and Health News) and
+  until Feature 021's (§7.4). Feature 009 brings it to the Health Content list and
   the Post page of a News, Activity or Health Content item (spec #280): a list has its heading on
   the deep field (§7.8), and over the field's edge, after the filter form (§7.7), the list's cards, the newest large on a first page that no
   Health Topic narrows (§7.3); a Post page has its header on the field, its picture in a white
@@ -382,7 +382,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | --- | --- | --- |
 | `brand-primary` | `#0b6b57` | links, primary buttons, the focus ring on light surfaces; the icon, a MOIT's number or an Announcement's day on a row's light tile (§7.3, §8.7) |
 | `brand-dark` | `#123c33` | headings, the deep green field, dark bands; the file's type, "MOIT", a report's fiscal year or an Announcement's month and year on a row's light tile (§7.3, §8.7) |
-| `accent-warm` | `#f3c95f` | the line under the menu's current entry (§7.4) and, in Feature 021, the `sun` ground of a card with a drawing (§8.4); a status that needs attention, the skip link, the focus ring and eyebrows on dark surfaces; the label of a hero's card (§7.9, §8.1) and the drawings' `sun` (§5.1), on `/about/leadership` the ring of the featured first leader (§7.3), on the Homepage the icon tile of a large Activity tile without a picture (§8.10), and on an Announcement row (the Current Announcements and the Announcements list) the recruitment badge, a status that is not open yet and the arrow's circle under the pointer; on the field under a list's heading, the heading's icon tile, its link under the pointer and the search pill's submit button (§7.8); on `/services`, `/health` and `/about`, the tile of the catalog's card under the pointer (§7.3; Feature 011 #340, Feature 014 #420); on a list's large card its date pill and the tile of its visual (§7.3); on a Post page's and an Announcement's header, the pill of "เผยแพร่" and the date (§9.1, §9.4), on a Document's header the pill of a superseded or expired status (§9.5), and on a Health Report's header the pill of "วันที่รายงาน" and the report date (§9.6); on a fiscal year's card on the ITA landing, the `calendar-check` on its gradient tile (§8.3); the rows' light tile, an Announcement's date tile among them, holds none (Feature 014 #418, #419); on a MOIT's header, "MOIT n" opening its H1 on the deep field (§9.11) |
+| `accent-warm` | `#f3c95f` | the line under the menu's current entry (§7.4) and, in Feature 021, the `sun` ground of a card with a drawing (§8.4); a status that needs attention, the skip link, the focus ring and eyebrows on dark surfaces; the label of a hero's card (§7.9, §8.1) and the drawings' `sun` (§5.1), on `/about/leadership` the ring of the featured first leader (§7.3), on the Homepage the icon tile of a large Activity tile without a picture (§8.10), and on an Announcement row (the Current Announcements and the Announcements list) the recruitment badge, a status that is not open yet and the arrow's circle under the pointer; on the field under a list's heading, the heading's icon tile and the search pill's submit button (§7.8); on `/services`, `/health` and `/about`, the tile of the catalog's card under the pointer (§7.3; Feature 011 #340, Feature 014 #420); on a list's large card its date pill and the tile of its visual (§7.3); on a Post page's and an Announcement's header, the pill of "เผยแพร่" and the date (§9.1, §9.4), on a Document's header the pill of a superseded or expired status (§9.5), and on a Health Report's header the pill of "วันที่รายงาน" and the report date (§9.6); on a fiscal year's card on the ITA landing, the `calendar-check` on its gradient tile (§8.3); the rows' light tile, an Announcement's date tile among them, holds none (Feature 014 #418, #419); on a MOIT's header, "MOIT n" opening its H1 on the deep field (§9.11) |
 | `text-primary` | `#16211d` | body text |
 | `text-secondary` | `#65736d` | leads, meta lines; the day and the month and year on a closed Announcement's date tile (§8.7; Feature 014 #419) |
 | `bg-page` | `#f6f9f7` | the page |
@@ -844,7 +844,7 @@ this document names:
   the third, as the catalog's: `/health`'s two at 640 px and its reports' at 768 px too (#693). At `2b70970` (#420), `--all-text --fold`
   at the five widths read each name 16.54:1 and each summary 5.07:1 at its lowest (768 px on
   `/health`, 1,024 px on `/about`, over the corner circle), as the prototype did (§9.9).
-- **The list card**, on the Health Content list (Feature 009 #283, with the News lists until #698; spec
+- **The list card**, on the Health Content list (Feature 009 #283; spec
   #280 "The cards", decisions 4, 10 and 15) and the Activities list (Feature 010 #313; spec #311
   "The Activities list", decisions 6 and 12), is
   `ContentCard`: white, radius 22, the `card` shadow. From `sm` a 16:9 picture above its text;
@@ -1278,7 +1278,7 @@ which has them (§9.10).
 
 `src/components/FilterForm.astro` (#197; spec #190 “FilterForm clear action”; Product Owner, #190
 comment 6707205912, FilterForm B) serves Services, Documents, Health Content and the
-Health Service Directory. Health News had it until Feature 021 #698, which gives it chips (§7.9):
+Health Service Directory:
 
 - “แสดงผล” is the solid `brand-primary` submit button. “ล้างตัวกรอง” beside it is an outlined pill: a
   1 px `border-input` edge, a `surface-soft` fill and a `brand-primary` label, turning `surface-base`
@@ -1476,7 +1476,7 @@ without a breadcrumb.
   #366), on `/health` each tile (§7.3), on `/about/leadership` each leader's card, the
   featured one too (§7.3; Feature 012 #367), and on `/about/personnel` each unit's panel (§7.3;
   #370). The
-  breadcrumb, the link, the links under the lead and the 404 page's links, the filter form, the
+  breadcrumb, the links under the lead and the 404 page's links, the filter form, the
   empty state and the pager show at once; `/services`' cards reveal as the other lists' cards do (#340), `/health-services`'
   rows as the Documents' (#341), `/health/reports`' rows as the Announcements' (#342), and
   `/search`'s result rows as the Health Reports' (Feature 015 #434).
@@ -2196,7 +2196,7 @@ page's one script stays the submit state (§8.1).
   `/ita` and since #394 a fiscal year's page, the heading block rises 28 px and fades in over 0.8 s as the page opens (`hero-enter`), starting at 0 s, and the lead at 0.1 s (§7.8). Each card
   reveals as a section's card does and shows whole while it holds the keyboard's focus, and its
   picture's box shimmers as the page opens; a missing picture's visual does not (§7.3; Feature
-  009 #283). The breadcrumb, the link, the filter form, the empty state and the pager show at once
+  009 #283). The breadcrumb, the filter form, the empty state and the pager show at once
   (`testFilteredListOnField`'s motion case for Health Content, and `testListOnField`'s for the
   Activities, Announcements and Documents lists: the Activities list's cards move as Health Content's
   since Feature 010 #313, the Announcements' rows reveal as the Homepage's do since #314, without a
@@ -3569,7 +3569,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   line, so its ellipsis can cut the end of a place name that tells two places apart; an Activity's
   page shows the place whole. With one Activity or four, the large card's layouts are Health Content's: a
   long band alone, or one small card alone under the large one (§7.3).
-- **A list card's focus ring at 1,024 px:** on `/activities` (and on `/news` until #698) 24 px of the second card's
+- **A list card's focus ring at 1,024 px:** on `/activities` 24 px of the second card's
   ring are not in its colour, at 2.97:1 at the lowest (`scripts/measure-focus-contrast.ts` at
   `bf70e05` and `47fc28a`; §7.3; #313 comment 6903865541), which #322
   takes up outside Feature 010.

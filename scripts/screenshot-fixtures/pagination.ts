@@ -1,5 +1,6 @@
-// Screenshot content for the shared pager (#196; spec #190 "Pagination"): 25 published News under
-// one Health Topic, which make three real pages of /news/health, and two pages of search results.
+// Screenshot content for the pagers (#196; spec #190 "Pagination"): 25 published News under one
+// Health Topic, which make three real pages of /news/health (Pager.astro, #698), and two pages of
+// search results (Pagination.astro).
 // Captures the pager alone at both sides of the 640 px edge, and a list and search page whole, so
 // the phone height the Product Owner accepted shows beside the one-row layout.
 
