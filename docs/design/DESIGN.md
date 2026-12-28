@@ -394,7 +394,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `topic-blue` | `#f0f5fc` | the procurement Announcement badge's fill (§8.7); `topic-green`, the old Health Information cards' other fill, left the tokens with them (#246), `contact-visual-from` and `-to`, the map stand-in's fill, with it (#247), and `activity-visual-from` and `-to`, the old Activity card's fill without a picture, with that card (#313) |
 | `divider` | `#dbe8e3` | separators inside a white box: the line above a post's topics; the rule in the card on a Document's and a Health Report's page is `border-default` (§9.5, §9.6) |
 | `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
-| `text-secondary-on-soft` | `#5d6a64` | secondary text on `surface-soft` (contrast fix, #51), and on the light hero the dates of a News item (§9.3; #699) and of a Health Content (§9.14; #700) |
+| `text-secondary-on-soft` | `#5a6761` | secondary text on `surface-soft` (contrast fix, #51), and on the light hero the dates of a News item (§9.3; #699) and of a Health Content (§9.14; #700). Its value keeps 4.5:1 where that hero's blue and green lights mix (Product Owner, 2026-12-28: #700 comment 8157518684) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
 | `procurement-text`, `procurement-border` | `#1d4f91`, `#c9dbf3` | the procurement Announcement badge's text and border, on `topic-blue` (Feature 008, #239); in Feature 021 `procurement-border` is also the `blue` ground of a card with a drawing (§8.4) |
 | `status-closed` | `#e7ecea` | a closed Announcement's status label on the Announcements list and on its page (Feature 008, #239; Feature 010, #314, #316) |
@@ -489,7 +489,7 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `brand-primary` on `surface-soft` | 5.78:1 |
 | `text-secondary` on `surface-base` | 4.97:1 |
 | `text-secondary` on `bg-page` | 4.69:1 |
-| `text-secondary-on-soft` on `surface-soft` (`text-secondary` there would be 4.45:1) | 5.07:1 |
+| `text-secondary-on-soft` on `surface-soft` (`text-secondary` there would be 4.45:1) | 5.30:1 |
 | `border-input` on `surface-base`, `bg-page`, `surface-soft` | 3.63, 3.42, 3.25:1 |
 | `border-input` edge of the hero's search pill (§8.1; Product Owner, 2026-12-27: #694 comment 8112994066): against the pill's own white; against the band 2 px outside it, under its shadow and the soft lights, measured at `d7c1c77` at the five widths | 3.63:1; 2.72:1 or more |
 | `accent-warm` focus ring on `brand-dark`, `brand-primary` | 7.75, 4.10:1 |
@@ -497,7 +497,7 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `accent-warm` ("MOIT n" opening a MOIT's H1, large text at H3 size and more) on the deep field: measured, 3:1 or more at the five widths (§9.11; spec #392 decision 8) | 5.46:1 or more (#395, at 320 px) |
 | `text-secondary` (the tagline) on the header's `surface-base` | 4.97:1 |
 | `brand-dark` (the office's name, the menu's entries and pages, the telephone number) on `surface-base`, and `surface-base` (the menu's button and "ติดต่อเรา") on `brand-dark` (§7.4) | 12.21:1 |
-| `text-secondary-on-soft` (the opening hours) on the menu's panel, `surface-base` | 5.66:1 |
+| `text-secondary-on-soft` (the opening hours) on the menu's panel, `surface-base` | 5.92:1 |
 | `surface-base` at 80 % (the footer's quiet text) on `brand-dark` | 8.41:1 |
 | `brand-primary` (the day) and `brand-dark` (the month and year) on a current Announcement's date tile, the light tile (`RowTile`, flat `surface-soft`), on the Homepage and the Announcements list, whatever its status (§8.7; spec #417 decisions 1 and 12, #419); `text-secondary` (the day, the month and year) on a closed Announcement's tile, `surface-base` with a `border-default` edge, on the Announcements list (spec #417 decision 13) | measured with `scripts/measure-text-contrast.ts --all-text --fold` at the five widths at `404bffc` (#419) on the Homepage (the demo dataset and `homepage-announcements`) and `/announcements` (the demo dataset and `lists-by-count` with 21, pages 1 and 2): the day 5.78:1, the month and year 10.94:1, a closed tile's day and month and year 4.97:1, as the token values and the prototype give them |
 | `brand-primary` (the icon, a MOIT's number) and `brand-dark` (the file's type or "ไฟล์", "MOIT", a report's fiscal year) on a row's light tile (`RowTile`, flat `surface-soft`): the file tile of a Document row on `/documents`, on the About Document pages and in an Announcement's, a Service's and a Basic Page's related Documents, and in the card on a Document's and a Health Report's page (§9.4 to §9.9), a MOIT's row (§8.3), a Health Report's row and a Health Service's (§7.3; spec #417 decision 12, prototype P1 A), and a search result's row, its icon alone (§7.3; Feature 015 #434), the same `brand-primary` on `surface-soft` as a MOIT's number by the token values | measured with `scripts/measure-text-contrast.ts --all-text --fold` at the five widths at `2d2b027` (#418): a MOIT's number 5.78:1; "PDF", "ไฟล์", "MOIT" and a report's fiscal year 10.94:1, as the token values and the prototype give them |
@@ -4668,6 +4668,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   the source under a rule, and the two newest others at its foot (§9.14, §9). Under three ancestors the
   breadcrumb's last name takes a line of its own on a phone, and on every light hero it does at a large text
   size, which amends #698's one line at every width (§7.5). `ContentCard` is the Activities list's
-  alone. §2, §3, §3.1, §3.2, §4, §5, §5.1, §6, §7.1, §7.6, §7.7, §7.8, §8.8, §8.12, §9.1, §9.13 and §10 follow. No
-  token changes its value. Authority: spec #692 "The hero (every page)", "Chips", "Text card", "Health Content
-  list", "Health Content page" and "New rules" 4, and #700 comments 8154288090 and 8156577440.
+  alone. §2, §3, §3.1, §3.2, §4, §5, §5.1, §6, §7.1, §7.6, §7.7, §7.8, §8.8, §8.12, §9.1, §9.13 and §10 follow.
+  `text-secondary-on-soft` goes from `#5d6a64` to `#5a6761` for the whole site: the lighter one read 4.48:1
+  on this hero at 768 px, and a reading of it taken before #700 is a little higher now (§3.1, §3.2). Beside a card the breadcrumb ends
+  before its drawing. Authority: spec #692 "The hero (every page)", "Chips", "Text card", "Health Content
+  list", "Health Content page" and "New rules" 4, and #700 comments 8154288090, 8156577440 and 8157518684.
