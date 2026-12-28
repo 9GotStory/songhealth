@@ -29,8 +29,8 @@ class RoundBox extends Sandbox {
 	constructor() {
 		super("evidence-round");
 		this.setUp(() => {
-			this.folders("repo/scripts", "home/dev", "693/runs", "693/reviews");
-			for (const script of ["evidence-round.sh", "whole-suites.sh"]) {
+			this.folders("repo/scripts", "home/dev", "693/runs", "693/reviews", "bin");
+			for (const script of ["evidence-round.sh", "memory-room.sh", "whole-suites.sh"]) {
 				copyFileSync(join(ROOT, "scripts", script), this.path(`repo/scripts/${script}`));
 			}
 			this.script(
@@ -64,13 +64,23 @@ class RoundBox extends Sandbox {
 	}
 }
 
-/** Runs scripts/whole-suites.sh on what the ticket changed; the suites exit with `suites`. */
+/**
+ * Runs scripts/whole-suites.sh on what the ticket changed; the suites exit with `suites`. The box's
+ * `bin` comes first on the PATH.
+ */
 const wholeSuites = (box: RoundBox, suites = 0) =>
 	runProgram(
 		box,
 		tool("bash"),
 		[box.path("repo/scripts/whole-suites.sh"), box.path("693/runs"), box.base],
-		{ env: { PATH: process.env.PATH!, HOME: box.path("home"), SUITES_EXIT: String(suites) } },
+		{
+			env: {
+				PATH: `${box.path("bin")}:${process.env.PATH!}`,
+				HOME: box.path("home"),
+				SUITES_EXIT: String(suites),
+				EVIDENCE_ROUND_MIN_MIB: "1",
+			},
+		},
 	);
 
 /**
@@ -122,13 +132,16 @@ describe("the evidence round", () => {
 	it("runs the full suite when no suite is named", () =>
 		round([], { want: 0, has: ["VERIFY: PASS"] }, { calls: ["called: npm run test:browser"] }));
 
-	it("runs the suites named, with the three that read the shared parts, each once, but for one that has passed whole at this commit", () =>
+	it("runs the suites named, with the three that read the shared parts, each once, but for those that have passed whole at this commit", () =>
 		round(
 			["--wait", "--suites", "public-news", "tests/browser/public-cards.spec.ts"],
-			{ want: 0, has: ["RESIDUE: NONE", "whole at this commit", "whole/public-news-"] },
+			{
+				want: 0,
+				has: ["RESIDUE: NONE", "whole/public-demo-dataset-", "whole/public-news-"],
+			},
 			{
 				calls: [
-					"called: npm run test:browser -- tests/browser/public-cards.spec.ts tests/browser/public-demo-dataset.spec.ts tests/browser/public-shell.spec.ts",
+					"called: npm run test:browser -- tests/browser/public-cards.spec.ts tests/browser/public-shell.spec.ts",
 				],
 			},
 		));
@@ -222,13 +235,52 @@ describe("the changed suites run whole", () => {
 			assert.deepEqual([failed.code, passed()], [1, 0], failed.out + failed.err);
 			const first = await wholeSuites(box);
 			assert.deepEqual([first.code, passed()], [0, 1], first.out + first.err);
-			assert.match(first.out, /^public-news: passed, /);
+			assert.match(first.out, /^public-news: passed, /m);
 			assert.doesNotMatch(first.out, /public-cards/);
 			const again = await wholeSuites(box, 1);
 			assert.deepEqual([again.code, passed()], [0, 1], again.out + again.err);
 			box.write("repo/tests/browser/public-news.spec.ts", "// changed by a review's fix\n");
 			const changed = await wholeSuites(box);
 			assert.deepEqual([changed.code, passed()], [0, 2], changed.out + changed.err);
+		} finally {
+			box.remove();
+		}
+	});
+
+	// #698 retro: the page changed and the suite did not, and it first failed in the round.
+	it("runs the suite that opens every list with them, unless it has passed at this very commit", async () => {
+		const box = new RoundBox();
+		try {
+			const dataset = async () => {
+				const { out } = await wholeSuites(box);
+				return out.split("\n").find((line) => line.startsWith("public-demo-dataset: "));
+			};
+			assert.match((await dataset()) ?? "", /: passed, /, "a suite the ticket did not change");
+			assert.match((await dataset()) ?? "", /: passed at this commit, /, "the same commit");
+			box.write("repo/src.txt", "a page's change\n");
+			assert.match((await dataset()) ?? "", /: passed, /, "a page changed after its run");
+		} finally {
+			box.remove();
+		}
+	});
+
+	// #698 retro: Claude Code stopped the suites for low memory part-way.
+	it("reads the memory before each suite and waits until there is room", async () => {
+		const box = new RoundBox();
+		try {
+			// Too little at the first reading and at the third, before the second suite.
+			box.script(
+				"bin/awk",
+				'n=$(($(cat "$0.n" 2>/dev/null || echo 0) + 1)); echo $n >"$0.n"; [ $((n % 2)) = 1 ] && echo 0 || echo 9000',
+			);
+			box.script("bin/sleep", 'echo "$*" >>"$0.calls"');
+			const ran = await wholeSuites(box);
+			assert.equal(ran.code, 0, ran.out + ran.err);
+			assert.equal(box.read("bin/sleep.calls"), "30\n30\n");
+			assert.deepEqual(
+				(box.read("693/runs/whole/room.txt") ?? "").match(/\d+ MiB available/g),
+				["0", "9000", "0", "9000"].map((read) => `${read} MiB available`),
+			);
 		} finally {
 			box.remove();
 		}

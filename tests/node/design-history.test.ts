@@ -6,7 +6,9 @@
 // §13 without its entry until the review. So the ticket the header names has a §13 entry whose
 // bold heading names it too. #343's entry left out §3.2, which cites the ticket, and §9.6 told
 // the page before #343: so each section that cites that ticket is named in its entry, and no
-// section before §13 says "Before #N".
+// section before §13 says "Before #N", or "until #N" of the ticket the header names (#698 retro:
+// four sentences told what a page had until that ticket). "until #N" of a ticket still to come
+// states what holds now.
 
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -56,8 +58,12 @@ describe("DESIGN.md's change history", () => {
 	});
 
 	it("keeps the history out of the sections before §13", async () => {
-		const { body } = await designParts();
-		assert.deepEqual(body.match(/\bBefore #\d+[^\n]*/g) ?? [], []);
+		const { body, ticket } = await designParts();
+		const past = new RegExp(
+			`\\bBefore #\\d+[^\\n]*|\\buntil\\s+(Feature \\d+\\s+)?${ticket}\\b[^\\n]*`,
+			"g",
+		);
+		assert.deepEqual(body.match(past) ?? [], []);
 	});
 
 	// CODING_STANDARDS "Amendments": a feature bumps the version once, and its later tickets keep it
