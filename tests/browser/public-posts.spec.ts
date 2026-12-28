@@ -1869,7 +1869,10 @@ test.describe("a News item's page", () => {
 		const words = `${SYNTHETIC_FIXTURE_MARK} ${address}`;
 		const own = await bodyPicture({ caption: words }, gradientPng("#0b6b57", "#f2d17a", BROAD));
 		const paths: string[] = [];
-		for (const image of [{ featured_image: { id: own.mediaId } }, {}]) {
+		// Beside a sheet's shape the card starts at its highest, close under the breadcrumb.
+		const sheet = gradientPng("#0b6b57", "#f2d17a", ONE_PAGE_SIZE);
+		const id = await uploadSyntheticPicture(admin, "ภาพของชื่อยาว", sheet);
+		for (const image of [{ featured_image: { id } }, {}]) {
 			const draft = await createSyntheticDraft(admin, "news", LONGEST_TITLE, "long-page", {
 				data: {
 					summary: words,

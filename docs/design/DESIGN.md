@@ -1260,7 +1260,8 @@ which has them (§9.10).
 - **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line
   (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors and the separators keep
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
-  for assistive technology. It is centred with a centred hero. Under three ancestors, as on a Health
+  for assistive technology. It is centred with a centred hero. Beside a card, from `lg`, it ends 108 px
+  before the column's right edge, clear of the drawing at the card's upper corner (#700). Under three ancestors, as on a Health
   Content page (§9.14), one line would leave a phone no room for the page's name: below 640 px the name
   takes a line of its own, cut with an ellipsis, and the ancestors stay whole and wrap where a larger
   text size needs it (Product Owner, 2026-12-28: #700 comment 8154288090, item 1). Every other trail in

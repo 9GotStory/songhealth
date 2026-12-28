@@ -4706,7 +4706,11 @@ export function wordsUnderDrawings(hero: Locator): Promise<string[]> {
 			if (!words || text.parentElement?.closest(".sr-only")) continue;
 			const range = document.createRange();
 			range.selectNodeContents(text);
-			if ([...range.getClientRects()].some(reached)) found.push(words);
+			// Words cut with an ellipsis run on, unseen, past the part that cuts them.
+			const holder = text.parentElement!;
+			const cut = getComputedStyle(holder).textOverflow === "ellipsis";
+			const shown = cut ? [holder.getBoundingClientRect()] : [...range.getClientRects()];
+			if (shown.some(reached)) found.push(`<${holder.localName}> ${words}`);
 		}
 		const search = hero.querySelector("form");
 		if (search && reached(search.getBoundingClientRect())) found.push("the search");
