@@ -13,36 +13,16 @@
 // Beside a card the headline takes an inner page's H1 size between `lg` and `xl`, 45 to 52 px: at
 // its own size its longest line is wider than the words' column there.
 //
-// The Featured card is one link to the item's canonical address. Its name is all it shows, so it
-// holds the text in sight (WCAG 2.2 SC 2.5.3), and the card's region is named by the item's title,
-// the card's H2. It states "เรื่องเด่น" and the date the item's own list shows it by; a Service has
-// none (src/lib/homepage-menus.ts featuredDate). V1 shows the one item and no carousel (`04` §5).
-// The card rises 4 px under the pointer and on focus, where motion is allowed. Under the pointer
-// its surface moves inside the link, which keeps its place, so a pointer at the lower edge stays
-// over it. On focus the link itself moves, and its focus ring with it: a surface that rose inside
-// the ring would cover the ring's upper side.
-//
-// The picture is decorative, because the title names the item. It shows whole, never cropped (spec
-// #144 "Homepage (`04`)"), 440 px high at most, and loads at once with a high fetch priority
-// (`priority`, emdash 1.1.0 src/components/EmDashImage.astro), since the hero is in view when the
-// page opens. It is given the size it may take, so its box has its shape before the file loads and
-// nothing moves when it does. An item without a picture, or whose picture's media item was deleted
-// in Admin (src/lib/media.ts), is its words alone across the card, with room under them for the
-// drawing at the card's lower corner (Product Owner, 2026-12-27: #694 comment 8110346911), and over
-// them for the one at its upper corner where a larger text size leaves the window under 12 rem.
-//
-// A word the title keeps whole (ThaiTitle) may break where the words' column is under 10 rem, which
-// only a visitor's larger text size makes it.
-import ArrowRight from "@lucide/astro/icons/arrow-right";
-import { Image } from "emdash/ui";
+// The Featured card is HeroCard.astro's, in a region named by the item's title. It states
+// "เรื่องเด่น" and the date the item's own list shows it by; a Service has none
+// (src/lib/homepage-menus.ts featuredDate). V1 shows the one item and no carousel (`04` §5).
 import type { FeaturedView } from "../lib/homepage-curation";
-import { availableMedia } from "../lib/media";
-import DateText from "./DateText.astro";
 import HeartDrawing from "./drawings/HeartDrawing.astro";
 import LeafDrawing from "./drawings/LeafDrawing.astro";
 import MegaphoneDrawing from "./drawings/MegaphoneDrawing.astro";
 import ShieldDrawing from "./drawings/ShieldDrawing.astro";
 import HeroBand from "./HeroBand.astro";
+import HeroCard from "./HeroCard.astro";
 import HeroSearch from "./HeroSearch.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
@@ -56,20 +36,7 @@ interface Props {
 const HEADLINE = ["ดูแลสุขภาพ", "เคียงข้างชุมชน", "เพื่อคนอำเภอสอง"];
 const SUBLINE = "ค้นหาบริการ ข่าวสาร ประกาศ และความรู้สุขภาพ";
 
-/** The picture's greatest height in the card, in px. */
-const PICTURE_HEIGHT = 440;
-/**
- * The picture's width: its column of the card, or below `sm` the card's own. Only the development
- * runtime makes renditions: production serves the original file (ADR 0003).
- */
-const PICTURE_SIZES =
-	"(min-width: 80rem) 340px, (min-width: 64rem) 22vw, (min-width: 40rem) 45vw, 100vw";
-
 const { siteTitle, featured } = Astro.props;
-const image = featured && (await availableMedia(featured.image, Astro.locals.emdash));
-/** How much of its own size the picture takes to stay within PICTURE_HEIGHT. */
-const scale = image?.height ? Math.min(1, PICTURE_HEIGHT / image.height) : 1;
-const scaled = (side?: number) => side && Math.round(side * scale);
 ---
 
 <section aria-label={HEADLINE.join(" ")}>
@@ -114,63 +81,15 @@ const scaled = (side?: number) => side && Math.round(side * scale);
 			</div>
 			{featured && (
 				<section aria-labelledby="home-featured" class="relative min-w-0">
-					<MegaphoneDrawing class="absolute top-[clamp(-2.75rem,-3.4vw,-1.625rem)] right-1 z-1 size-[clamp(3.5rem,7vw,5.75rem)] rotate-8" />
-					<HeartDrawing class="absolute bottom-[clamp(-2.5rem,-3vw,-1.5rem)] left-[clamp(-2.125rem,-2.4vw,-0.5rem)] z-1 size-[clamp(3.5rem,7vw,5.75rem)] -rotate-8" />
-					<a
+					<HeroCard
 						href={featured.href}
-						class="group block rounded-28 motion-safe:transition-transform motion-safe:duration-250 motion-safe:focus-visible:-translate-y-1"
-					>
-						<div
-							data-testid="featured-surface"
-							class:list={[
-								"grid gap-4.5 rounded-28 border border-transparent bg-surface-base p-4 shadow-lift motion-safe:transition-transform motion-safe:duration-250 motion-safe:group-hover:group-not-focus-visible:-translate-y-1 sm:p-5",
-								image
-									? "sm:grid-cols-[fit-content(45%)_minmax(0,1fr)] sm:items-center sm:gap-7 sm:pr-7 xl:grid-cols-[fit-content(340px)_minmax(0,1fr)]"
-									: "pb-12 max-[12rem]:pt-8 sm:px-7 sm:pt-7 sm:pb-14",
-							]}
-						>
-							{image && (
-								<div class="grid place-items-center overflow-hidden rounded-16 bg-surface-soft">
-									<Image
-										image={image}
-										alt=""
-										width={scaled(image.width)}
-										height={scaled(image.height)}
-										sizes={PICTURE_SIZES}
-										priority
-										placeholder={false}
-										class="h-auto max-h-110 max-w-full object-contain"
-									/>
-								</div>
-							)}
-							<div class="@container flex min-w-0 flex-col items-start gap-2 max-sm:px-2 max-sm:pb-5">
-								<p class="rounded-pill bg-accent-warm px-3 py-0.5 text-13 font-semibold text-brand-dark">
-									เรื่องเด่น
-								</p>
-								{featured.date && (
-									<p class="text-14 text-text-secondary">
-										<DateText value={featured.date} />
-									</p>
-								)}
-								<h2
-									id="home-featured"
-									class:list={[
-										"wrap-anywhere text-brand-dark @max-[10rem]:[&_span]:whitespace-normal",
-										image ? "text-card-title xl:text-card-title-large" : "text-card-title-large",
-									]}
-								>
-									<ThaiTitle text={featured.title} />
-								</h2>
-								<p class="mt-1.5 inline-flex items-center gap-2 text-copy font-semibold text-brand-dark">
-									อ่านรายละเอียด
-									<ArrowRight
-										class="shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1"
-										size={20}
-									/>
-								</p>
-							</div>
-						</div>
-					</a>
+						title={featured.title}
+						titleId="home-featured"
+						tag="เรื่องเด่น"
+						date={featured.date}
+						image={featured.image}
+						drawings={["megaphone", "heart"]}
+					/>
 				</section>
 			)}
 		</div>
