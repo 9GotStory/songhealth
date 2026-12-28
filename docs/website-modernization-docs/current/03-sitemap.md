@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 28 ธันวาคม 2569 (2026-12-28): Feature 021 #698 and #699, the breadcrumb on one line in the light hero of an inner page
+> **Last Updated:** 29 ธันวาคม 2569 (2026-12-29): Feature 021 #698 to #700, the breadcrumb in the light hero of an inner page
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -35,7 +35,8 @@
 > its order and every route remain.
 
 > **Feature 021 decision (Product Owner, 2026-12-26 to 2026-12-28; #692 comments
-> 8097192458 and 8097715583, #693 comment 8099520843, #698 comment 8138046527):**
+> 8097192458 and 8097715583, #693 comment 8099520843, #698 comment 8138046527, #700 comments 8154288090 and
+> 8156577440):**
 > "หน้าแรก" leaves the main navigation, since the logo and the office's name lead to `/`; the other
 > six entries, their order and every route remain, "ITA" last (§2). The header shows no entry: one
 > button, "เมนู", opens a panel of the six with their pages at every width, and "ติดต่อเรา" is at the
@@ -280,7 +281,7 @@ Breadcrumb สะท้อน public information hierarchy ไม่ derive จ�
 `/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) และ `/health/content` กับหน้าความรู้สุขภาพแต่ละเรื่อง (#700) breadcrumb อยู่บรรทัดเดียว. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
 ที่ใช้ ellipsis เมื่อพื้นที่ไม่พอ โดยยังเก็บข้อความเต็มไว้ในหน้าเหมือนข้างต้น (Product Owner, 2026-12-28:
 #698 comment 8138046527). หน้าที่มี ancestor สามชั้น เช่น หน้าความรู้สุขภาพแต่ละเรื่อง แสดง label ของหน้าปัจจุบันในบรรทัดของตัวเอง
-ที่ความกว้างต่ำกว่า 640 px และ ancestor ขึ้นบรรทัดใหม่ได้เมื่อผู้ใช้ขยายตัวหนังสือ (Product Owner, 2026-12-28: #700 comment 8154288090
+ที่ความกว้างต่ำกว่า 640 px (เมื่อขยายตัวหนังสือเป็น 200% คือต่ำกว่า 1,280 px) และ ancestor ขึ้นบรรทัดใหม่ได้เมื่อผู้ใช้ขยายตัวหนังสือ (Product Owner, 2026-12-28: #700 comment 8154288090
 ข้อ 1). ทุกหน้าที่มีหัวหน้าสว่างแสดงแบบเดียวกันเมื่อหน้าต่างแคบกว่า 15 เท่าของขนาดตัวหนังสือที่ผู้ใช้ตั้ง (480 px ที่ 200%)
 เพราะบรรทัดเดียวจะไม่เหลือที่ให้ label ของหน้าปัจจุบัน (Product Owner, 2026-12-28: #700 comment 8156577440). หน้าอื่นใช้กติกาเดิมจนกว่าจะถึง ticket ของหน้านั้น.
 

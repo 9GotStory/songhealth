@@ -722,7 +722,7 @@ where an icon is a sign on a control or a fact.
   - `sm`, from 640 px: wider phones and tablets. On the Homepage the Featured card holds its
     picture beside its words (§8.1), and the Services and the small Activity cards go two to a
     row, as a list's picture cards do, each with its picture above its words (§7.3), and a pager's
-    links share one row with its number (§7.9). A breadcrumb under three ancestors takes one line (§7.5). On a News item's page "ภาพเพิ่มเติม" goes three to a row
+    links share one row with its number (§7.9). On the light hero a breadcrumb under three ancestors takes one line (§7.5). On a News item's page "ภาพเพิ่มเติม" goes three to a row
     and "ข่าวล่าสุด" two (§9.3). The field under a list's heading or a post's header has the small
     glow in its corner (§7.8, §9.1); a list's small cards go two to a row, each with its picture
     above its text and its summary, and its large card spans the row (§7.3); a row's light tile
@@ -859,12 +859,12 @@ this document names:
 - **The list card**, on the Activities list (Feature 009 #283; spec
   #280 "The cards", decisions 4, 10 and 15; Feature 010 #313; spec #311
   "The Activities list", decisions 6 and 12), is
+  `ContentCard`: white, radius 22, the `card` shadow. From `sm` a 16:9 picture above its text;
   below `sm` a row with a 120 px picture at 4:3, radius 14, 10 px inside the card, which leaves
   the title 130 px at 320 px. Under the picture one line with the date (13 / 20 semibold,
   `brand-primary`), a dot and the label (regular, `text-secondary`), the date alone without one. Below
-  `sm`, where the row holds no label beside the date, the whole label goes on the next line
-  without the dot (Product Owner, 2026-11-13: #283 comment 6855983271); from `sm` a label longer
-  than its column runs onto the next line. The date is when the Activity was
+  `sm`, where the row holds no label beside the date, the label goes on the next line
+  without the dot (Product Owner, 2026-11-13: #283 comment 6855983271). The date is when the Activity was
   held, else its publication, the date the list orders by, and the label is its place
   (`location_text`), held to its lines: from `sm` the line is two lines at most,
   and below `sm` the place one line, each cut with an ellipsis. Then
@@ -1265,7 +1265,7 @@ which has them (§9.10).
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
   for assistive technology. It is centred with a centred hero. Beside a card, from `lg`, it ends 108 px
   before the column's right edge, clear of the drawing at the card's upper corner (#700). Under three ancestors, as on a Health
-  Content page (§9.14), one line would leave a phone no room for the page's name: below 640 px the name
+  Content page (§9.14), one line would leave a phone no room for the page's name: below `sm` (640 px at the usual text size, 1,280 px at 200 %) the name
   takes a line of its own, cut with an ellipsis, and the ancestors stay whole and wrap where a larger
   text size needs it (Product Owner, 2026-12-28: #700 comment 8154288090, item 1). Every other trail in
   that hero does the same in a window under 15 times the visitor's text size (`15rem`: 480 px at 200 %,
@@ -1636,7 +1636,7 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
 - **The hero** (`InnerHero`) lies on the Homepage's band (`HeroBand` with `inner`, §8.1), lower than
   it: 12 px over the breadcrumb, 52 to 96 px under the last part and a wave 36 to 84 px high, both with
   the window. The wave is in the colour of the section under it. On it, one under another: the
-  breadcrumb on one line (§7.5), the H1 in `page-title`, `brand-dark`, the lead in `copy`,
+  breadcrumb, on one line but for a long trail on a phone and a large text size (§7.5), the H1 in `page-title`, `brand-dark`, the lead in `copy`,
   `text-primary`, and what the page adds, such as chips. An item's page has its date over the H1 and, in
   the lead's place, the summary staff wrote, with its line breaks, a long web address wrapping anywhere,
   736 px wide at most. It has two forms:
@@ -2362,8 +2362,7 @@ text"; Product Owner, #285 comment 6877659654), an Activity's page's.
   its header.
 - **The text**, on the page's colour in the text column, starts 32 px under the field below `lg`
   and 40 px from `lg`, or 32 px under the frame where the frame comes before it (#285 comment
-  6877659654, item 2). Its parts are 2 rem apart, each only when the post has it: an Activity's
-  is its details card, white with the `card` shadow.
+  6877659654, item 2). It is an Activity's details card, white with the `card` shadow.
 - **A post with a picture and no text** ends with whichever of its field and its frame ends
   lower; one without a picture ends with its field. No empty row or gap follows (#190 comment
   6707205912, Empty Post page row B). A difference in height between the frame and the text, and
@@ -2374,7 +2373,7 @@ text"; Product Owner, #285 comment 6877659654), an Activity's page's.
 - `tests/browser/public-posts.spec.ts` reads the header's parts, their order, colours and the
   title's sizes on both sides of 640 and 1,024 px; the field's glow, corners and room under the
   header; the frame, its columns at 1,024 and 1,440 px and its one column at 320, 375, 768 and
-  1,023 px; the frame in view while the text scrolls; the text's parts and spaces; the motion; and
+  1,023 px; the frame in view while the text scrolls; the space over the details card; the motion; and
   the pages without JavaScript.
 - **Measured** on the development runtime at `fb11b3e`, the head of `009-news-post-redesign`
   (#287, `docs/evidence/287-news-post-redesign-evidence-round.md`), when a News item's page and a
@@ -3214,10 +3213,10 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
 Feature 021 #700 (spec #692 "Health Content page"; Product Owner, 2026-12-28: #700 comment 8154288090).
 
 - **The hero** (`InnerHero`, §7.9) is a News item's (§9.3) and holds, one under another: the breadcrumb,
-  whose last name takes a line of its own below 640 px (§7.5), "เผยแพร่" and the publication date, the title as
+  whose last name takes a line of its own below `sm` (§7.5), "เผยแพร่" and the publication date, the title as
   the page's one H1 in `page-title-44`, the summary, "ทบทวนล่าสุด" and the date staff last reviewed it, and
   the Health Topics as chips, each to the list narrowed to it (§7.9). Both dates are `14` in
-  `text-secondary-on-soft` (the same comment, item 3). The next review date is for staff and does not show.
+  `text-secondary-on-soft` (the same comment, item 3), and neither breaks in two, at a text size of 200 % too. The next review date is for staff and does not show.
 - **The picture** is a News item's too (`HeroPicture`, §9.3): whole in the hero's card, with "เปิดภาพขนาดเต็ม"
   and the lightbox (§9.13), `syringe` and `heart` at the card's corners. Without one, or when its media item
   was deleted, the hero is centred, with `heart` and `syringe` at its two upper corners alone.
