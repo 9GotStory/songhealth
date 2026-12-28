@@ -1,7 +1,7 @@
-// What a citizen meets of the lightbox, for the suites of its two places: an Activity's photos
-// (public-activity-photos.spec.ts) and a Post page's picture (public-posts.spec.ts) (Feature 019
-// #552; spec #551 "Testing Decisions"). The parts are found by the names decision 14 gives them,
-// never by the library's classes.
+// What a citizen meets of the lightbox, for the suites of its places: an Activity's photos
+// (public-activity-photos.spec.ts), and a Post page's picture and a News item's further pictures
+// (public-posts.spec.ts) (Feature 019 #552; spec #551 "Testing Decisions"). The parts are found by
+// the names decision 14 gives them, never by the library's classes.
 
 import type { Locator, Page } from "@playwright/test";
 

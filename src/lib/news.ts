@@ -83,7 +83,8 @@ export async function listNews(page: number, topics?: string[]): Promise<NewsPag
 
 /**
  * The newest `count` published News, newest first. The Homepage's News shows the first five
- * that are not the Featured item (#64, #65; Feature 021 #696).
+ * that are not the Featured item (#64, #65; Feature 021 #696), and a News page's foot the first
+ * four that are not its own (#699; src/lib/page-foot.ts).
  */
 export async function latestNews(count: number): Promise<NewsEntry[]> {
 	const { entries, error } = await getEmDashCollection<"news", NewsData>("news", {

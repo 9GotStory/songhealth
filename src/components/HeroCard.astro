@@ -28,8 +28,8 @@ import { Image } from "emdash/ui";
 import type { DrawingName } from "../lib/drawing-choice";
 import { availableMedia } from "../lib/media";
 import type { ImageFieldValue } from "../lib/news";
-import ChosenDrawing from "./ChosenDrawing.astro";
 import DateText from "./DateText.astro";
+import HeroCardDrawings from "./HeroCardDrawings.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
@@ -63,14 +63,7 @@ const width = scaled(image?.width);
 const phoneSizes = width ? `(min-width: ${width}px) ${width}px, 100vw` : "100vw";
 ---
 
-<ChosenDrawing
-	name={drawings[0]}
-	class="absolute top-[clamp(-2.75rem,-3.4vw,-1.625rem)] right-1 z-1 size-[clamp(3.5rem,7vw,5.75rem)] rotate-8"
-/>
-<ChosenDrawing
-	name={drawings[1]}
-	class="absolute bottom-[clamp(-2.5rem,-3vw,-1.5rem)] left-[clamp(-2.125rem,-2.4vw,-0.5rem)] z-1 size-[clamp(3.5rem,7vw,5.75rem)] -rotate-8"
-/>
+<HeroCardDrawings upper={drawings[0]} lower={drawings[1]} />
 <a
 	href={href}
 	class="group block rounded-28 motion-safe:transition-transform motion-safe:duration-250 motion-safe:focus-visible:-translate-y-1"

@@ -4,8 +4,9 @@
 // picture cards. A landscape and a
 // square picture fill the frame, from their middle or around the focal point staff set; a portrait
 // one, which is often a poster with words to read, shows whole in the frame's middle on
-// surface-soft (src/lib/picture-shape.ts). With `frame` a picture of every shape shows whole: 14 px
-// inside the frame for the lead News, and for a list's picture card 12 px inside it from `sm`,
+// surface-soft (src/lib/picture-shape.ts). With `frame` a picture of every shape shows whole:
+// across the frame for a `plain` one, a News page's small cards (#699), 14 px inside it for the
+// lead News, and for a list's picture card 12 px inside it from `sm`,
 // where a fine line edges the frame, and across it below (Feature 021 #698). A focal point moves a
 // crop alone: EmDash writes it as an inline `object-position` (emdash 1.1.0
 // src/components/EmDashImage.astro `objectPosition`), which a whole picture overrides. A picture
@@ -42,8 +43,8 @@ interface Props {
 	sizes: string;
 	/** The icon that stands in for a missing picture. */
 	icon: keyof typeof ICONS;
-	/** Show a picture of every shape whole, as the lead News or a list's picture card has it. */
-	frame?: "lead" | "card";
+	/** Show a picture of every shape whole: as the lead News, a list's picture card or `plain`. */
+	frame?: "lead" | "card" | "plain";
 	/** Load the picture at once, for a card in view when the page opens. */
 	eager?: boolean;
 	/** Without a picture, a brand-dark ground, for white words over it. */

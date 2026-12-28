@@ -167,7 +167,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   browser has the Clipboard API; without it the Reference number stays selectable text, and the
   form and the refused state have no script (spec #512 "Mechanism"; Feature 018 #515; §9.12).
   `tests/browser/public-shell.spec.ts` reads both. The third is the lightbox, on an Activity with
-  photos and a Post page with a picture, whose links open the files without it; its library loads
+  photos and a Post page with a picture or a News' further pictures, whose links open the files without it; its library loads
   when a picture is first opened (spec #551; Feature 019 #552; §9.13), as
   `tests/browser/public-activity-photos.spec.ts` and `public-posts.spec.ts` read.
 - A list or detail page reuses the shared pieces in `src/components/` and follows the shape of

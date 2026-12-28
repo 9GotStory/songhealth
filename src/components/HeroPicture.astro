@@ -1,0 +1,90 @@
+---
+// The white card that holds a picture in a hero (Feature 021 #699; spec #692 "The hero (every
+// page)", "A News item"): the item's picture, whole, with "เปิดภาพขนาดเต็ม" under it at the right,
+// clear of the drawing at the card's lower left corner. It shows nothing for a picture whose
+// media item was deleted (src/lib/media.ts); the page asks the same to give the hero its form, and
+// places the slot that holds the card `relative` for the drawings.
+//
+// The picture is never cropped or enlarged. It is 480 px high at most and 66 % of the window, and a
+// portrait one 620 px and 78 %; a picture whose size EmDash could not record counts as landscape
+// (src/lib/picture-shape.ts). One of a recorded size is given the size it may take, so its box has
+// its shape before the file loads and nothing moves when it does, and a narrow one stands on
+// surface-soft. It loads at once with a high fetch priority, since the hero is in view when the
+// page opens.
+//
+// The picture and the words are one link and one keyboard stop. It opens the picture over the page
+// in the lightbox, alone (Feature 019 #552; Lightbox.astro), and the file where the lightbox
+// cannot. The card is no link, so it keeps its place under the pointer.
+import Search from "@lucide/astro/icons/search";
+import type { MediaValue } from "emdash";
+import { Image } from "emdash/ui";
+import type { DrawingName } from "../lib/drawing-choice";
+import { availableMedia, lightboxData, mediaFileHref } from "../lib/media";
+import { isPortrait } from "../lib/picture-shape";
+import HeroCardDrawings from "./HeroCardDrawings.astro";
+import Lightbox from "./Lightbox.astro";
+
+interface Props {
+	image: MediaValue;
+	/** The drawing at the card's upper right corner, and the one at its lower left. */
+	drawings: readonly [upper: DrawingName, lower: DrawingName];
+}
+
+/** The picture's greatest height, in px: a portrait one's, and any other's. */
+const PORTRAIT_HEIGHT = 620;
+const OTHER_HEIGHT = 480;
+/**
+ * The picture's place in the card from `lg`, at its widest, and the card's room around it below.
+ */
+const PLACE = 601;
+const AROUND = 76;
+
+const { drawings } = Astro.props;
+const image = await availableMedia(Astro.props.image, Astro.locals.emdash);
+const portrait = image !== undefined && isPortrait(image);
+const scale = image?.height
+	? Math.min(1, (portrait ? PORTRAIT_HEIGHT : OTHER_HEIGHT) / image.height)
+	: 1;
+const scaled = (side?: number) => side && Math.round(side * scale);
+const width = scaled(image?.width);
+const sizes = width
+	? `(min-width: 64rem) ${Math.min(PLACE, width)}px, (min-width: ${width + AROUND}px) ${width}px, 100vw`
+	: undefined;
+const href = image && mediaFileHref(image, Astro.locals.emdash);
+---
+
+{image && (
+	<Fragment>
+		<HeroCardDrawings upper={drawings[0]} lower={drawings[1]} />
+		<div
+			data-testid="picture-frame"
+			class="rounded-28 bg-surface-base p-3.5 shadow-lift forced-colors:border"
+		>
+			<a class="block rounded-16" href={href} {...(href && lightboxData("picture", image))}>
+				<span class="grid place-items-center overflow-hidden rounded-16 bg-surface-soft">
+					<Image
+						image={image}
+						width={width}
+						height={scaled(image.height)}
+						sizes={sizes}
+						priority
+						placeholder={false}
+						class:list={[
+							"h-auto max-w-full object-contain",
+							portrait ? "max-h-[min(620px,78vh)]" : "max-h-[min(480px,66vh)]",
+						]}
+					/>
+				</span>
+				{href && (
+					<span class="flex justify-end pt-1.5 pr-1.5 pl-10">
+						<span class="inline-flex min-h-11 items-center gap-2 text-copy font-medium text-brand-dark underline underline-offset-4">
+							<Search class="shrink-0" size={20} />
+							เปิดภาพขนาดเต็ม
+						</span>
+					</span>
+				)}
+			</a>
+			<Lightbox />
+		</div>
+	</Fragment>
+)}

@@ -1,0 +1,18 @@
+---
+// The text of a page of one item (Feature 021 #699; spec #692 decision 11, "A News item", "Basic
+// Pages"): one centred column on white under the page's hero, 960 px wide at most, its parts 32 px
+// apart, or 48 px with `loose`. It shows at once. The page leaves it out when it has no part.
+interface Props {
+	loose?: boolean;
+}
+
+const { loose = false } = Astro.props;
+---
+
+<div class="bg-surface-base pt-[clamp(0.75rem,2vw,1.75rem)] pb-[clamp(1.75rem,4vw,3.5rem)]">
+	<div class="page-container">
+		<div class:list={["mx-auto flex max-w-240 flex-col", loose ? "gap-12" : "gap-8"]}>
+			<slot />
+		</div>
+	</div>
+</div>

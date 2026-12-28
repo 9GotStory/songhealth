@@ -1,6 +1,9 @@
 ---
 // A Basic Page, /pages/{slug} (Feature 003 #60; spec #51 "Public reads" (Basic Pages) and
-// "Errors, redirects, preview and SEO", `03` §3 and §17). There is no /pages listing.
+// "Errors, redirects, preview and SEO", `03` §3 and §17; Feature 021 #699: spec #692 "Basic
+// Pages"). There is no /pages listing. It opens on the light hero, centred, with its title and its
+// summary (InnerHero.astro); its body and the published Documents it links to follow in one column
+// (StoryText.astro, RelatedDocuments.astro). A page with neither ends with its hero.
 //
 // The reserved slugs `about` and `organization` render in the About section, so their /pages/
 // addresses redirect there permanently, whatever their state, before anything is read
@@ -12,8 +15,11 @@
 // preview token for it (src/query.ts resolveEmDashEntry). Anything else answers with the site 404
 // page, which EmDash records in its 404 log. A slug that changed is redirected by EmDash's
 // middleware before this page runs. A Basic Page belongs to no main-navigation section, so its
-// breadcrumb on the field goes from หน้าแรก to its title (src/components/BasicPageContent.astro).
-import BasicPageContent from "../../components/BasicPageContent.astro";
+// breadcrumb goes from หน้าแรก to its title.
+import InnerHero from "../../components/InnerHero.astro";
+import RelatedDocuments from "../../components/RelatedDocuments.astro";
+import RichText from "../../components/RichText.astro";
+import StoryText from "../../components/StoryText.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { aboutSectionPath, basicPagePath, readBasicPage } from "../../lib/basic-pages";
 
@@ -23,8 +29,15 @@ if (aboutPath) return Astro.redirect(`${aboutPath}${Astro.url.search}`, 301);
 
 const page = await readBasicPage(slug);
 if (!page) return Astro.rewrite("/404");
-const { entry, isPreview } = page;
+const { entry, isPreview, documents } = page;
 const data = entry.data;
+const body = data.body ?? [];
+const hasText = body.length > 0 || documents.length > 0;
+/** The hero's drawings: the privacy page's say what it is about, any other's who it is for. */
+const around =
+	entry.id === "privacy"
+		? ({ topLeft: "shield", topRight: "document" } as const)
+		: ({ topLeft: "care", topRight: "people" } as const);
 ---
 
 <SiteLayout
@@ -34,5 +47,22 @@ const data = entry.data;
 	entry={{ collection: "pages", id: data.id, slug: entry.id, publishedAt: data.publishedAt }}
 	noindex={isPreview}
 >
-	<BasicPageContent page={page} />
+	<article>
+		<InnerHero
+			crumbs={[{ label: data.title }]}
+			title={data.title}
+			summary={data.summary}
+			next={hasText ? "surface-base" : "bg-page"}
+			card={false}
+			around={around}
+		/>
+		{hasText ? (
+			<StoryText loose>
+				{body.length > 0 && <RichText value={body} />}
+				<RelatedDocuments documents={documents} />
+			</StoryText>
+		) : (
+			<div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />
+		)}
+	</article>
 </SiteLayout>

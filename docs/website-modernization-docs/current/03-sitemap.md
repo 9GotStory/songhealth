@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 28 ธันวาคม 2569 (2026-12-28): Feature 021 #698, the breadcrumb on one line in the light hero of an inner page
+> **Last Updated:** 28 ธันวาคม 2569 (2026-12-28): Feature 021 #698 and #699, the breadcrumb on one line in the light hero of an inner page
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -277,7 +277,7 @@ Breadcrumb สะท้อน public information hierarchy ไม่ derive จ�
 ตั้งแต่ 640 px breadcrumb ทุกส่วนตัดบรรทัดได้ตามเดิม (`docs/design/DESIGN.md` §7.5).
 
 ในหัวหน้าสว่างของหน้าภายในตาม Feature 021 (`docs/design/DESIGN.md` §7.9) ซึ่งเริ่มที่ `/news` และ
-`/news/health` breadcrumb อยู่บรรทัดเดียวทุกความกว้าง. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
+`/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) breadcrumb อยู่บรรทัดเดียวทุกความกว้าง. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
 ที่ใช้ ellipsis เมื่อพื้นที่ไม่พอ โดยยังเก็บข้อความเต็มไว้ในหน้าเหมือนข้างต้น (Product Owner, 2026-12-28:
 #698 comment 8138046527). หน้าอื่นใช้กติกาเดิมจนกว่าจะถึง ticket ของหน้านั้น.
 

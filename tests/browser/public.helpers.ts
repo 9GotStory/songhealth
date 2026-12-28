@@ -1799,6 +1799,18 @@ export async function expectLiftsAlike(
 	expect(seen, label).toEqual(expected);
 }
 
+/** The words of each link in `part` that is under 44 px high or wide. */
+export function smallTargets(part: Locator) {
+	return part.getByRole("link").evaluateAll((links) =>
+		links
+			.filter((link) => {
+				const { width, height } = link.getBoundingClientRect();
+				return width < 44 || height < 44;
+			})
+			.map((link) => link.textContent.trim()),
+	);
+}
+
 /** How many lines a title shows, and whether more of it lies below them. */
 export function shownLines(title: Locator): Promise<{ lines: number; clamped: boolean }> {
 	return title.evaluate((heading) => ({
@@ -4816,6 +4828,85 @@ export function drawingsShown(scope: Locator): Promise<{ names: string[]; hidden
 	});
 }
 
+/** The box of `part`'s own words, since the part's own box fills its column. */
+function wordsBox(part: Locator) {
+	return part.evaluate((element) => {
+		const lines: DOMRect[] = [];
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			if (!walker.currentNode.textContent?.trim()) continue;
+			// A link's words count with the pill around them, which is what stands in the middle.
+			const link = walker.currentNode.parentElement?.closest("a");
+			const range = document.createRange();
+			range.selectNodeContents(walker.currentNode);
+			const boxes = link ? link.getClientRects() : range.getClientRects();
+			// Words cut with an ellipsis run on, unseen, past the part that cuts them.
+			const holder = walker.currentNode.parentElement!;
+			const cut = getComputedStyle(holder).overflowX !== "visible";
+			const { left, right } = holder.getBoundingClientRect();
+			lines.push(
+				...[...boxes]
+					.filter((line) => line.width > 1)
+					.map((line) =>
+						cut
+							? new DOMRect(
+									Math.max(line.left, left),
+									line.top,
+									Math.min(line.right, right) - Math.max(line.left, left),
+									line.height,
+								)
+							: line,
+					),
+			);
+		}
+		const x = Math.min(...lines.map(({ left }) => left));
+		const y = Math.min(...lines.map(({ top }) => top));
+		return {
+			x,
+			y,
+			width: Math.max(...lines.map(({ right }) => right)) - x,
+			height: Math.max(...lines.map(({ bottom }) => bottom)) - y,
+		};
+	});
+}
+
+/**
+ * How an inner page's hero lies as the page is laid out now: how many of `words`, its parts in
+ * order, show, whether each is under the one before it, whether they are centred on the window,
+ * where its card stands, its drawings, and the words they reach.
+ */
+export async function heroFormOf(
+	page: Page,
+	parts: { hero: Locator; words: Locator[]; title: Locator; card: Locator },
+) {
+	const words: Array<{ x: number; y: number; width: number; height: number }> = [];
+	for (const part of parts.words) {
+		if (await shownBox(part)) words.push(await wordsBox(part));
+	}
+	const middle = (page.viewportSize()?.width ?? 0) / 2;
+	const under = (box: { y: number; height: number }) => box.y + box.height - 0.5;
+	const card = await shownBox(parts.card);
+	const drawings = await drawingsShown(parts.hero);
+	return {
+		words: words.length,
+		stacked: words.every((box, index) => index === 0 || box.y >= under(words[index - 1])),
+		centred: words.every((box) => Math.abs(box.x + box.width / 2 - middle) <= 1),
+		aligned:
+			(await parts.title.count()) === 1 &&
+			(await parts.title.evaluate((title) => getComputedStyle(title).textAlign === "center")),
+		card: !card
+			? "none"
+			: words.slice(1).every((box) => card.x >= box.x + box.width)
+				? "beside"
+				: card.y >= under(words.at(-1)!)
+					? "under"
+					: "over",
+		drawings: drawings.names,
+		hidden: drawings.hidden,
+		covered: await wordsUnderDrawings(parts.hero),
+	};
+}
+
 /** The hero's words, and its search pill, that a drawing's box reaches as the page is laid out. */
 export function wordsUnderDrawings(hero: Locator): Promise<string[]> {
 	return hero.evaluate((hero) => {
@@ -4895,6 +4986,7 @@ export function drawingRounds(scope: Locator) {
 /** How each drawing moves where motion is allowed: one round of transforms alone. */
 const DRAWING_MOVES: Record<string, string[]> = {
 	heart: ["scale", "translate"],
+	care: ["scale"],
 	leaf: ["rotate", "translate"],
 	shield: ["scale"],
 	megaphone: ["scale"],
@@ -4913,13 +5005,16 @@ export const roundsOf = (names: readonly string[], waits = "backwards") =>
 
 /**
  * The colour the hero's wave ends in, whether the wave reaches the hero's lower edge and both
- * sides of the window, and the colour of the section under the hero.
+ * sides of the window, and the colour of the section under the hero, which may stand outside the
+ * article that holds the hero.
  */
 export function waveAndNext(hero: Locator) {
 	return hero.evaluate((hero) => {
 		const wave = hero.querySelector('[data-testid="hero-wave"]');
 		const last = wave?.querySelector("path:last-of-type");
 		const box = wave?.getBoundingClientRect();
+		let holder = hero;
+		while (!holder.nextElementSibling && holder.parentElement) holder = holder.parentElement;
 		return {
 			wave: last ? getComputedStyle(last).fill : "no wave",
 			whole:
@@ -4927,7 +5022,7 @@ export function waveAndNext(hero: Locator) {
 				box.bottom >= hero.getBoundingClientRect().bottom &&
 				box.left <= 0 &&
 				box.right >= document.documentElement.clientWidth,
-			next: getComputedStyle(hero.nextElementSibling!).backgroundColor,
+			next: getComputedStyle(holder.nextElementSibling!).backgroundColor,
 		};
 	});
 }

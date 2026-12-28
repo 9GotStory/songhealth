@@ -2,8 +2,9 @@
 // What a page needs for its pictures to open in the lightbox (Feature 019 #552; spec #551): the
 // script that opens them (src/scripts/lightbox.ts) and the Lucide icons of the lightbox's buttons,
 // kept in a template, which shows nothing, until a picture is opened (docs/design/DESIGN.md §5).
-// An Activity's photos and a Post page's picture each render it beside the links they mark with
-// `lightboxData` (src/lib/media.ts), so a page with neither has none of it. Astro writes a
+// An Activity's photos, a Post page's picture, and a News page's picture and further pictures
+// (#699) each render it beside the links they mark with `lightboxData` (src/lib/media.ts), so a
+// page with none of them has none of it. Astro writes a
 // component's script once a page, however often the component renders (astro 7.4.14's
 // @astrojs/runtime 0.1.4 dist/internal/server/render/common.js `renderedScripts`).
 import ChevronLeft from "@lucide/astro/icons/chevron-left";

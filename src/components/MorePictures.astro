@@ -1,0 +1,60 @@
+---
+// "ภาพเพิ่มเติม" on a News item's page (Feature 021 #699; spec #692 "A News item"): the pictures at
+// the end of its body, on the page's colour under their heading and count, three to a row from `sm`
+// and two below. Each shows whole, as wide as its place and at its own height, with the caption
+// staff gave it, and opens over the page in the lightbox, as one set apart from the hero's picture;
+// where the lightbox cannot open it, its link opens the file (Lightbox.astro). The page leaves the
+// section out when it has none.
+//
+// Under forced colours each picture keeps an edge. The heading and the pictures rise in as they
+// come into the window, where motion is allowed.
+import { Image } from "emdash/ui";
+import type { FurtherPicture } from "../lib/further-pictures";
+import { lightboxData } from "../lib/media";
+import Lightbox from "./Lightbox.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+interface Props {
+	pictures: FurtherPicture[];
+}
+
+const { pictures } = Astro.props;
+---
+
+<section aria-labelledby="more-pictures" class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+	<div class="page-container">
+		<SectionTitle
+			id="more-pictures"
+			title="ภาพเพิ่มเติม"
+			lead={`${pictures.length} รูป`}
+			class="scroll-reveal"
+		/>
+		<ul class="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 md:gap-4 wide:gap-6">
+			{pictures.map(({ image, href, alt, caption }) => (
+				<li class="scroll-reveal min-w-0">
+					<figure>
+						<a
+							class="block rounded-14 forced-colors:border"
+							href={href}
+							{...lightboxData("photos", image)}
+						>
+							<Image
+								image={image}
+								alt={alt}
+								sizes="(min-width: 80rem) 24rem, (min-width: 40rem) 33vw, 50vw"
+								placeholder={false}
+								class="h-auto w-full rounded-14 bg-surface-soft"
+							/>
+						</a>
+						{caption && (
+							<figcaption class="mt-1.5 text-14 wrap-anywhere text-text-secondary">
+								{caption}
+							</figcaption>
+						)}
+					</figure>
+				</li>
+			))}
+		</ul>
+	</div>
+	<Lightbox />
+</section>
