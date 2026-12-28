@@ -59,8 +59,8 @@ import {
 	nativeRefusalOf,
 	publishEntryAt,
 	readEntry,
-	syntheticSlug,
 	unpublishEntry,
+	uploadSyntheticMedia,
 	type CmsActor,
 	type DraftFixture,
 	type SyntheticTerm,
@@ -2101,7 +2101,7 @@ export function cardList(page: Page) {
 	const cards = main.getByRole("article");
 	return {
 		cards,
-		large: cards.filter({ hasNot: page.getByTestId("news-surface") }),
+		large: cards.filter({ hasNot: page.getByTestId("list-card-surface") }),
 		grid: main.getByRole("list").filter({ has: page.getByRole("article") }),
 		pager: page.getByRole("navigation", { name: "การแบ่งหน้า" }),
 	};
@@ -2400,7 +2400,7 @@ export async function expectBlocksOverFieldEdge(
  * would be: the message's card 32 px under `form`, which starts over the field's lower edge, and
  * no pager, at the desktop width and 375 px. The viewport ends at 375 px.
  */
-export async function expectEmptyStateUnderForm(
+async function expectEmptyStateUnderForm(
 	page: Page,
 	form: Locator,
 	message: string,
@@ -2854,234 +2854,6 @@ export function testHeadingOnField(list: HeadingOnField): void {
 }
 
 /**
- * A list page that opens on the deep field with a filter form before its cards (Feature 009 #282;
- * spec #280 "List heading", "What follows a list's heading"): Health Content.
- */
-export interface FilteredListOnField extends HeadingOnField {
-	/** The filter form's accessible name. */
-	form: string;
-	/** The fixed number of items a page of the list shows. */
-	pageSize: number;
-	/** What a page past the last one says. */
-	pastLast: string;
-	/** What the list shows when its Health Topic matches nothing. */
-	filteredEmpty: FilteredEmptyState;
-	/** A new synthetic Health Topic. */
-	createTopic: (label: string) => Promise<SyntheticTerm>;
-	/**
-	 * A new item of the list that carries `topic`, published now, with the picture of the media item
-	 * `picture` when one is given.
-	 */
-	publishItem: (label: string, topic: SyntheticTerm, picture?: string) => Promise<DraftFixture>;
-	/** A new synthetic picture in the media library: its media item's id. */
-	uploadPicture: () => Promise<string>;
-}
-
-/**
- * Declare the tests of a list's heading on the deep field and of what follows it: the heading's
- * parts, their sizes on both sides of 640 and 1,024 px, the filter form before the cards over the
- * field's lower edge, the large card on the unfiltered first page alone (Feature 009 #284), the
- * empty states where the cards would be, the keyboard's order with each
- * surface's focus ring, the motion case, and the page without JavaScript. The list's suite calls
- * it after the tests whose fixtures must lead the list, and tests the list with no item at all
- * itself (`whileNonePublished`, `expectEmptyStateUnderForm`).
- */
-export function testFilteredListOnField(list: FilteredListOnField): void {
-	const { path, heading: text } = list;
-	const formOf = (page: Page) => page.getByRole("form", { name: list.form });
-	const topicFieldOf = (page: Page) => formOf(page).getByLabel("ประเด็นสุขภาพ");
-
-	testHeadingOnField(list);
-
-	test(`what follows the heading of ${path} starts over the field's lower edge, 64 px above it below 640 px and 88 px from 640 px, where the field's own content ends 96 px and 128 px above it: the filter form, the cards 32 px under it and the pager 32 px under them`, async ({
-		page,
-	}) => {
-		const topic = await list.createTopic("อนามัยสิ่งแวดล้อม");
-		for (let index = 0; index <= list.pageSize; index += 1) {
-			await list.publishItem(`edge-${String(index).padStart(2, "0")}`, topic);
-		}
-
-		await page.goto(`${path}?topic=${topic.slug}`);
-		const heading = listHeading(page, text);
-		const { cards, grid, pager } = cardList(page);
-		await expect(cards).toHaveCount(list.pageSize);
-		await expect(pager.getByRole("link", { name: "หน้าถัดไป" })).toBeVisible();
-		await expectBlocksOverFieldEdge(
-			page,
-			heading.field,
-			[heading.lead],
-			[
-				["the filter form", formOf(page)],
-				["the cards", grid],
-				["the pager", pager],
-			],
-		);
-	});
-
-	test(`the unfiltered first page of ${path} leads with its newest item as the large card, shown once, and the other items follow it in the list's order as small cards; a page narrowed by a Health Topic, its first and its second, and the unfiltered second page show small cards alone`, async ({
-		page,
-	}) => {
-		const topic = await list.createTopic("อาหารปลอดภัย");
-		// One more than a page, so the narrowed list has a second page; the last is the newest.
-		const items: DraftFixture[] = [];
-		for (let index = 0; index <= list.pageSize; index += 1) {
-			items.push(await list.publishItem(`lead-${String(index).padStart(2, "0")}`, topic));
-		}
-		const newestFirst = items.toReversed().map((item) => item.title);
-		const { cards, large } = cardList(page);
-
-		await page.goto(path);
-		await expect(large, "one large card").toHaveCount(1);
-		await expect(cards.first(), "the large card leads the cards").toHaveText(
-			new RegExp(RegExp.escape(newestFirst[0])),
-		);
-		await expect(large.getByRole("heading", { level: 2 })).toHaveText(newestFirst[0]);
-		const titles = await listedTitles(page);
-		expect(ownTitles(titles, items), "each item once, newest first").toEqual(
-			newestFirst.slice(0, list.pageSize),
-		);
-
-		for (const [address, count] of [
-			[`${path}?topic=${topic.slug}`, list.pageSize],
-			[`${path}?topic=${topic.slug}&page=2`, 1],
-			[`${path}?page=2`, undefined],
-		] as const) {
-			await page.goto(address);
-			await expect(cards.first(), `${address} shows cards`).toBeVisible();
-			if (count) await expect(cards, `${address} shows ${count}`).toHaveCount(count);
-			await expect(large, `${address} has no large card`).toHaveCount(0);
-		}
-		await page.goto(`${path}?topic=${topic.slug}`);
-		expect(await listedTitles(page), "narrowed, the newest leads as a small card").toEqual(
-			newestFirst.slice(0, list.pageSize),
-		);
-	});
-
-	test(`${path} shows each empty state where its cards would be, 32 px under the filter form over the field's lower edge, with its way back and no pager: ${list.filteredEmpty.message} for a Health Topic that matches nothing, ${list.pastLast} for a page past the last`, async ({
-		page,
-	}) => {
-		for (const [address, empty] of [
-			[`${path}?topic=${syntheticSlug("no-such-topic")}`, list.filteredEmpty],
-			[
-				`${path}?page=10000`,
-				{ message: list.pastLast, back: { label: "กลับไปหน้าแรกของรายการ", href: path } },
-			],
-		] as const) {
-			await page.setViewportSize(DESKTOP_VIEWPORT);
-			await expectFilteredEmpty(page, address, empty);
-			await expectEmptyStateUnderForm(page, formOf(page), empty.message);
-		}
-	});
-
-	test(`on ${path} the keyboard goes from the breadcrumb, on the field with its accent-warm focus ring, to the filter form's field and its button, each with the page's brand-primary ring on the form's white card, and then to the first card`, async ({
-		page,
-	}) => {
-		const item = await list.publishItem("keyboard", await list.createTopic("สุขศึกษา"));
-		await page.goto(path);
-		const firstCard = cardList(page).cards.first().getByRole("link");
-		await expect(firstCard).toHaveAccessibleName(item.title);
-
-		const crumbs = page.getByRole("navigation", { name: "เส้นทางนำทาง" }).getByRole("link");
-		await expectFocusRingWhole(crumbs.first(), "the breadcrumb's first link");
-		for (const [index, [label]] of list.crumbs.entries()) {
-			await expect(crumbs.nth(index), `the ${label} crumb`).toBeFocused();
-			await page.keyboard.press("Tab");
-		}
-
-		const form = formOf(page);
-		const formBox = await boxOf(form, "the filter form");
-		const brandPrimary = await tokenColor(page, "brand-primary");
-		await expect(topicFieldOf(page), "the form follows the breadcrumb").toBeFocused();
-		await expectFocusRingWhole(topicFieldOf(page), "the form's field");
-		for (const [name, control] of [
-			["the form's field", topicFieldOf(page)],
-			["the form's button", form.getByRole("button", { name: "แสดงผล" })],
-		] as const) {
-			await expect(control, name).toBeFocused();
-			await expect(control, `${name}: the page's focus ring`).toHaveCSS(
-				"outline-color",
-				brandPrimary,
-			);
-			await expect(control, `${name}: its focus ring`).toHaveCSS("outline-width", "3px");
-			// How far the ring reaches around the control: its offset and its width.
-			const reach = await control.evaluate((element) => {
-				const style = getComputedStyle(element);
-				return Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
-			});
-			const box = await boxOf(control, name);
-			expect(
-				box.x - reach >= formBox.x &&
-					box.y - reach >= formBox.y &&
-					box.x + box.width + reach <= formBox.x + formBox.width &&
-					box.y + box.height + reach <= formBox.y + formBox.height,
-				`${name}: its ring, ${reach} px around it, lies on the form's white card`,
-			).toBe(true);
-			await page.keyboard.press("Tab");
-		}
-		await expect(firstCard, "the first card follows the form").toBeFocused();
-
-		// The crumbs' ring is read after the order and the form's ring, which today's page already
-		// holds, so a red run reaches them before it fails here (CODING_STANDARDS "Tests").
-		const accentWarm = await tokenColor(page, "accent-warm");
-		for (const [index, [label]] of list.crumbs.entries()) {
-			const crumb = listHeading(page, text).breadcrumb.getByRole("link").nth(index);
-			await expectFocusRingWhole(crumb, `the ${label} crumb`);
-			await expect(crumb, `the ${label} crumb: the field's focus ring`).toHaveCSS(
-				"outline-color",
-				accentWarm,
-			);
-		}
-	});
-
-	test(`${path} moves only when motion is allowed: the heading and then the lead rise in as the page opens, while the breadcrumb, the filter form, the pager and an empty state show at once; each card reveals as it comes into the window and shows whole while it holds the keyboard's focus, a picture's box shimmers as the page opens and a missing picture's visual does not, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way`, async ({
-		page,
-	}) => {
-		test.setTimeout(120_000);
-		// One more than a page, so the pager shows; the newest has a picture.
-		const topic = await list.createTopic("ออกกำลังกาย");
-		const items: DraftFixture[] = [];
-		for (let index = 0; index < list.pageSize; index += 1) {
-			items.push(await list.publishItem(`motion-${String(index).padStart(2, "0")}`, topic));
-		}
-		const pictured = await list.publishItem("motion-picture", topic, await list.uploadPicture());
-		const { cards, grid, pager } = cardList(page);
-		await expectListMovesOnlyWhenAllowed(
-			page,
-			`${path}?topic=${topic.slug}`,
-			listHeading(page, text),
-			[
-				["the filter form", formOf(page)],
-				["the pager", pager],
-			],
-			{
-				grid,
-				cards,
-				pictured: listedItem(page, pictured.title),
-				plain: listedItem(page, items.at(-1)!.title),
-			},
-			{ path: `${path}?page=10000`, message: list.pastLast },
-		);
-	});
-
-	test.describe(`${path} without JavaScript`, () => {
-		test.use({ javaScriptEnabled: false });
-
-		test(`${path} shows its heading with its label, its lead, its filter form and its cards`, async ({
-			page,
-		}) => {
-			const item = await list.publishItem("no-js", await list.createTopic("โภชนาการ"));
-			await page.goto(path);
-			await expect(listedItem(page, item.title)).toBeVisible();
-			await expect(page.getByRole("heading", { level: 1 })).toHaveText(text.title);
-			await expect(page.getByRole("main").getByText(text.lead, { exact: true })).toBeVisible();
-			await expect(topicFieldOf(page)).toBeVisible();
-			await expect(formOf(page).getByRole("button", { name: "แสดงผล" })).toBeVisible();
-			await expect(listHeading(page, text).label, "the label above the H1").toBeVisible();
-		});
-	});
-}
-
-/**
  * When `ListOnField`'s items are published: before any real item and any other test's, so they
  * end a list.
  */
@@ -3393,7 +3165,7 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 			new RegExp(`^\\s*${bareDate}\\s*${RegExp.escape(bare.item.title)}\\s*$`),
 		);
 		await expect(bareCard.locator("img"), "no picture").toHaveCount(0);
-		const visual = bareCard.getByTestId("news-visual");
+		const visual = bareCard.getByTestId("list-card-visual");
 		const tile = await boxOf(visual.locator("span"), "the visual's tile");
 		expect([tile.width, tile.height], "the visual's tile is 48 px").toEqual([48, 48]);
 		const icon = await boxOf(visual.locator(`svg.lucide-${list.icon}`), "the visual's icon");
@@ -3529,7 +3301,7 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 		await expect(cards.first(), "the newest leads as the large card").toHaveText(
 			new RegExp(RegExp.escape(full.item.title)),
 		);
-		await expect(card.getByTestId("news-surface"), "no small card's surface").toHaveCount(0);
+		await expect(card.getByTestId("list-card-surface"), "no small card's surface").toHaveCount(0);
 		const white = await tokenColor(page, "surface-base");
 		const title = card.getByRole("heading", { level: 2, name: full.item.title, exact: true });
 		const date = card.locator("time");
@@ -3642,7 +3414,7 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 		await expect(bareCard, "its date and its title").toHaveText(
 			new RegExp(`^\\s*${thaiDate(bare.at)}\\s*${RegExp.escape(bare.item.title)}\\s*$`),
 		);
-		const visual = bareCard.getByTestId("news-visual");
+		const visual = bareCard.getByTestId("list-card-visual");
 		const cardBox = await boxOf(bareCard, "the large card");
 		const visualBox = await boxOf(visual, "the visual");
 		expect(
@@ -4992,6 +4764,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	megaphone: ["scale"],
 	bulb: ["scale"],
 	folder: ["translate"],
+	syringe: ["scale", "translate"],
 };
 
 /** The one round of each drawing named, as the page opens unless `waits` says otherwise. */
@@ -5041,6 +4814,98 @@ export function holdsNoLines(title: Locator): Promise<boolean> {
 
 /** The frame that holds a News' or an Activity's picture, or what stands in for a missing one. */
 export const pictureFrame = (item: Locator) => item.getByTestId("card-picture");
+
+/** Each chip of `row`, in order: its words, its address, and whether it shows and says it is on. */
+export function chipsOf(row: Locator) {
+	return row.getByRole("link").evaluateAll((links) =>
+		links.map((link) => {
+			const style = getComputedStyle(link);
+			return {
+				label: link.textContent.trim(),
+				href: link.getAttribute("href"),
+				current: link.getAttribute("aria-current"),
+				ground: style.backgroundColor,
+				words: style.color,
+				tall: link.getBoundingClientRect().height >= 44,
+			};
+		}),
+	);
+}
+
+/** The chips `row` should show: the one named `chosen` in brand-dark, any other in white. */
+export async function chipsWith(
+	page: Page,
+	chips: ReadonlyArray<readonly [label: string, href: string]>,
+	chosen: string | undefined,
+) {
+	const white = await tokenColor(page, "surface-base");
+	const dark = await tokenColor(page, "brand-dark");
+	const ink = await tokenColor(page, "text-primary");
+	return chips.map(([label, href]) => ({
+		label,
+		href,
+		current: label === chosen ? "true" : null,
+		ground: label === chosen ? dark : white,
+		words: label === chosen ? white : ink,
+		tall: true,
+	}));
+}
+
+/** How the card of an empty list looks: its ground, its edge, and the drawing it holds. */
+export async function emptyLook(message: Locator) {
+	if ((await message.count()) !== 1) return "missing";
+	const { names, hidden } = await drawingsShown(message);
+	return {
+		...(await message.evaluate((card) => {
+			const { backgroundColor, borderTopStyle, borderTopWidth } = getComputedStyle(card);
+			return { ground: backgroundColor, edge: `${borderTopStyle} ${borderTopWidth}` };
+		})),
+		drawings: names,
+		hidden,
+	};
+}
+
+/** The same as DESIGN.md §7.9 has it, with the drawing named `drawing`. */
+export const emptyLookAsSpecified = async (page: Page, drawing: string) => ({
+	ground: await tokenColor(page, "surface-base"),
+	edge: "dashed 1px",
+	drawings: [drawing],
+	hidden: true,
+});
+
+/** The space between an inner page's hero and the footer, in px. */
+export async function roomUnderHero(page: Page) {
+	const hero = await boxOf(page.getByRole("main").getByTestId("page-hero"), "the hero");
+	const footer = await boxOf(page.getByRole("contentinfo"), "the footer");
+	return Math.round(footer.y - hero.y - hero.height);
+}
+
+/** The gradients `hero` draws, its lights: none under forced colours. */
+export function lightsOf(hero: Locator): Promise<string[]> {
+	return hero.evaluateAll((heroes) =>
+		heroes.flatMap((one) =>
+			[one, ...one.querySelectorAll("*")]
+				.map((part) => getComputedStyle(part).backgroundImage)
+				.filter((image) => image.includes("gradient")),
+		),
+	);
+}
+
+/** `share` of the window's width, in px, held between `least` and `most`, as a CSS clamp(). */
+export const fluid = (width: number, least: number, share: number, most: number) =>
+	Math.min(most, Math.max(least, width * share));
+
+/** A picture whose size EmDash could not record, as an image field's value (#696 retro). */
+export async function unsizedPicture(admin: CmsActor, page: Page) {
+	const { mediaId } = await uploadSyntheticMedia(admin, {
+		filename: "unsized.jpg",
+		file: {
+			bytes: new Uint8Array(unsizedPhoto(await canvasJpeg(page, { width: 400, height: 600 }))),
+			type: "image/jpeg",
+		},
+	});
+	return { id: mediaId! };
+}
 
 /** The widths the ticket's screenshots take, and the edges the hero changes its form at. */
 export const HERO_WIDTHS = [1440, 1280, 1279, 1024, 1023, 768, 640, 639, 375, 320];

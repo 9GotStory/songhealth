@@ -1,10 +1,11 @@
 ---
-// The card of the Health Content list (Feature 009 #283; spec #280 "The
-// cards") and of the Activities list (Feature 010 #313; spec #311 "The Activities list"), one piece
-// for all (spec #280 "Scope of the change"). Its title is an H2 under the page's H1. An Activity's
-// label is its place, held to its lines (`clampLabel`), where a Health Topic runs onto the next
-// line and is never cut. The Homepage's News and Activities have their own parts (HomeNewsLead,
-// SmallCard, HomeActivityTile; Feature 021 #696), and the News lists theirs (PictureCard; #698).
+// The card of the Activities list (Feature 009 #283; spec #280 "The cards"; Feature 010 #313; spec
+// #311 "The Activities list"). Its title is an H2 under the page's H1. Its label is the Activity's
+// place, held to its lines: on a small card the date's line two lines at most from `sm` and the
+// label one line below `sm`, and on the large card its pill one line, each cut with an ellipsis.
+// The Homepage's News and Activities have their own parts (HomeNewsLead,
+// SmallCard, HomeActivityTile; Feature 021 #696), the News lists theirs (PictureCard; #698) and the
+// Health Content list its own (TextCard; #700).
 //
 // The large card, the newest item of a list's first page (Feature 009 #284; spec #280 "The cards"),
 // is its picture with the date in an accent-warm pill and the
@@ -25,11 +26,11 @@
 // 120 px picture at 4:3 with the text beside it (item 3), which leaves the title room for
 // "ความดันโลหิตสูง" at 320 px (DESIGN.md §7.3). Its text is the date and its
 // label: from `sm` a dot and the label on the date's line, and below `sm`, where the row
-// holds no label beside the date, the whole label on the next line without the dot (Product Owner,
+// holds no label beside the date, the label on the next line without the dot (Product Owner,
 // 2026-11-13: #283 comment 6855983271); the title, in three lines at most; and from `sm` the
 // summary in two lines at most.
 // Without a picture it shows the plain visual in the picture's place, with a green tile and its
-// 24 px icon, the list's own.
+// 24 px icon.
 //
 // One native link named by the title covers the whole card; the date, the label and the summary
 // stay readable outside the link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). The
@@ -65,33 +66,21 @@
 // `/activities`, so its focus ring has a white band on both sides (`focus-ring-banded`; Product
 // Owner, 2026-11-13: #283 comment 6854670042), the large card's too.
 import Heart from "@lucide/astro/icons/heart";
-import HeartPulse from "@lucide/astro/icons/heart-pulse";
 import { Image } from "emdash/ui";
 import { availableMedia } from "../lib/media";
 import type { ImageFieldValue } from "../lib/news";
 import DateText from "./DateText.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
-/** The icons a visual can hold in place of a missing picture. */
-const ICONS = { heart: Heart, "heart-pulse": HeartPulse };
-
 interface Props {
 	href: string;
 	title: string;
 	date?: Date | string | null;
 	image?: ImageFieldValue;
-	/** The label after the date: the first Health Topic, or an Activity's place. */
+	/** The label after the date: the Activity's place. */
 	label?: string;
 	/** The summary, under the title from `sm`. */
 	summary?: string;
-	/** The icon of the visual that stands in for a missing picture. */
-	icon: keyof typeof ICONS;
-	/**
-	 * Hold the label to its lines, as an Activity's place (Feature 010 #313; spec #311 "The
-	 * Activities list"): on a small card the date's line two lines at most from `sm` and the label
-	 * one line below `sm`, and on the large card its pill one line, each cut with an ellipsis.
-	 */
-	clampLabel?: boolean;
 	/** The large card, for a list's first page's newest item. */
 	large?: boolean;
 	/** The picture's `sizes`, where the card is wider than a small one: the large card. */
@@ -114,14 +103,12 @@ const {
 	date,
 	label,
 	summary,
-	clampLabel = false,
 	large = false,
 	sizes = SMALL_SIZES,
 	eager = false,
 	class: className,
 } = Astro.props;
 const image = await availableMedia(Astro.props.image, Astro.locals.emdash);
-const Icon = ICONS[Astro.props.icon];
 const titleId = `content-card-${crypto.randomUUID()}`;
 const loading = eager ? "eager" : "lazy";
 const zoom =
@@ -148,11 +135,11 @@ const zoom =
 			) : (
 				<div
 					aria-hidden="true"
-					data-testid="news-visual"
+					data-testid="list-card-visual"
 					class="deep-visual pointer-events-none absolute inset-0 flex justify-center pt-10"
 				>
 					<span class="relative z-10 flex size-18 items-center justify-center rounded-22 bg-accent-warm text-brand-dark">
-						<Icon class="shrink-0" size={24} />
+						<Heart class="shrink-0" size={24} />
 					</span>
 				</div>
 			)}
@@ -164,12 +151,7 @@ const zoom =
 								<DateText value={date} />
 							</span>
 						)}
-						<span
-							class:list={[
-								"rounded-pill border border-surface-base/40 bg-brand-dark/40 px-3 py-0.5 wrap-anywhere",
-								clampLabel && "line-clamp-1",
-							]}
-						>
+						<span class="line-clamp-1 rounded-pill border border-surface-base/40 bg-brand-dark/40 px-3 py-0.5 wrap-anywhere">
 							{label}
 						</span>
 					</p>
@@ -198,7 +180,7 @@ const zoom =
 ) : (
 	<article class:list={["group relative h-full", className]}>
 		<div
-			data-testid="news-surface"
+			data-testid="list-card-surface"
 			class="flex h-full items-center overflow-hidden rounded-22 bg-surface-base shadow-card motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-1.5 motion-safe:group-hover:shadow-deep sm:flex-col sm:items-stretch forced-colors:border"
 		>
 			<div
@@ -219,35 +201,25 @@ const zoom =
 				) : (
 					<div
 						aria-hidden="true"
-						data-testid="news-visual"
+						data-testid="list-card-visual"
 						class="plain-visual absolute inset-0 flex items-center justify-center"
 					>
 						<span class="flex size-12 items-center justify-center rounded-14 bg-linear-140 from-brand-primary to-brand-dark text-accent-warm shadow-tile">
-							<Icon class="shrink-0" size={24} />
+							<Heart class="shrink-0" size={24} />
 						</span>
 					</div>
 				)}
 			</div>
 			<div class="min-w-0 py-2.5 pr-3.5 pl-1 sm:px-5 sm:pt-4 sm:pb-5">
 				{date && (
-					<p
-						class:list={[
-							"text-small font-semibold text-brand-primary",
-							clampLabel && "sm:line-clamp-2",
-						]}
-					>
+					<p class="text-small font-semibold text-brand-primary sm:line-clamp-2">
 						<DateText value={date} />
 						{label && (
 							<>
 								<span aria-hidden="true" class="mx-1.5 text-text-secondary max-sm:hidden">
 									·
 								</span>
-								<span
-									class:list={[
-										"font-normal wrap-anywhere text-text-secondary",
-										clampLabel ? "max-sm:line-clamp-1" : "max-sm:block",
-									]}
-								>
+								<span class="font-normal wrap-anywhere text-text-secondary max-sm:line-clamp-1">
 									{label}
 								</span>
 							</>

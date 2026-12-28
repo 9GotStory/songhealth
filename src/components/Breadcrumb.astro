@@ -13,8 +13,10 @@
 //
 // On an inner page's light hero, `onHero`, it is one line at every width, its links 44 px high, and
 // only the current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28:
-// #698 comment 8138046527, item 2). It starts at the left or stands in the middle, as the hero's
-// words do (InnerHero.astro).
+// #698 comment 8138046527, item 2). Under three ancestors, where one line would leave a phone no
+// room for it, the current label takes a line of its own below 640 px, and the ancestors may wrap
+// at a large text size (#700 comment 8154288090, item 1). It starts at the left or stands in the
+// middle, as the hero's words do (InnerHero.astro).
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import type { Crumb } from "../lib/navigation";
 
@@ -27,6 +29,8 @@ interface Props {
 }
 
 const { items, onField = false, onHero } = Astro.props;
+/** The current label has a line of its own below 640 px. */
+const ownLine = onHero !== undefined && items.length > 3;
 ---
 
 <nav aria-label="เส้นทางนำทาง">
@@ -35,6 +39,7 @@ const { items, onField = false, onHero } = Astro.props;
 			"flex items-center gap-x-2",
 			onHero ? "text-15" : "flex-wrap gap-y-1 text-small",
 			onHero === "center" && "justify-center",
+			ownLine && "max-sm:flex-wrap",
 			onField ? "text-surface-base/75" : "text-text-secondary",
 		]}
 	>
@@ -43,6 +48,8 @@ const { items, onField = false, onHero } = Astro.props;
 				class:list={[
 					"flex items-center gap-2",
 					onHero && item.href !== undefined ? "shrink-0" : "min-w-0",
+					ownLine && item.href === undefined && "max-sm:basis-full",
+					ownLine && item.href === undefined && onHero === "center" && "max-sm:justify-center",
 				]}
 			>
 				{index > 0 && <ChevronRight class="shrink-0" size={16} />}

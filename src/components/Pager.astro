@@ -2,12 +2,13 @@
 // The pager of a list on the light hero (Feature 021 #698; spec #692 "News and Health News"), in
 // the place of Pagination.astro as the lists' own tickets reach them: a link to the previous page
 // where there is one, the page's number, and a link to the next page where there is one
-// (src/lib/pagination.ts). The links are filled brand-dark. From `sm` they stand on one centred row
+// (src/lib/pagination.ts). The links are PillLink's. From `sm` they stand on one centred row
 // with the number between them; below it the number keeps its own row above them (Product Owner:
 // #190 comment 6707205912, Pagination B). It keeps the page's address, a Health Topic too.
 import ChevronLeft from "@lucide/astro/icons/chevron-left";
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import { pageHref } from "../lib/pagination";
+import PillLink from "./PillLink.astro";
 
 interface Props {
 	page: number;
@@ -15,8 +16,6 @@ interface Props {
 }
 
 const { page, hasMore } = Astro.props;
-const button =
-	"inline-flex min-h-12 items-center gap-2 rounded-pill border border-transparent bg-brand-dark px-6 py-2 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors max-sm:px-4";
 ---
 
 {(page > 1 || hasMore) && (
@@ -24,10 +23,10 @@ const button =
 		<ul class="flex flex-wrap items-center justify-center gap-3 sm:gap-x-6">
 			{page > 1 && (
 				<li>
-					<a class={button} rel="prev" href={pageHref(Astro.url, page - 1)}>
+					<PillLink class="max-sm:px-4" rel="prev" href={pageHref(Astro.url, page - 1)}>
 						<ChevronLeft class="shrink-0" size={16} />
 						หน้าก่อนหน้า
-					</a>
+					</PillLink>
 				</li>
 			)}
 			<li class="text-copy text-text-primary max-sm:order-first max-sm:basis-full max-sm:text-center">
@@ -35,10 +34,10 @@ const button =
 			</li>
 			{hasMore && (
 				<li>
-					<a class={button} rel="next" href={pageHref(Astro.url, page + 1)}>
+					<PillLink class="max-sm:px-4" rel="next" href={pageHref(Astro.url, page + 1)}>
 						หน้าถัดไป
 						<ChevronRight class="shrink-0" size={16} />
-					</a>
+					</PillLink>
 				</li>
 			)}
 		</ul>

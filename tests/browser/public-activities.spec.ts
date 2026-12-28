@@ -267,9 +267,12 @@ test("an Activity card shows its picture, cropped around its middle or around it
 		await expect(listedItem(page, activity.title).locator("img"), activity.title).toHaveCount(0);
 	}
 	// The list card's visual (Feature 010 #313), where the Activity card had its own.
-	await expect(pictureCard.getByTestId("news-visual"), "no visual beside a picture").toHaveCount(0);
-	await expect(listedItem(page, plain.title).getByTestId("news-visual")).toHaveCount(1);
-	await expect(listedItem(page, pictureGone.title).getByTestId("news-visual")).toHaveCount(1);
+	await expect(
+		pictureCard.getByTestId("list-card-visual"),
+		"no visual beside a picture",
+	).toHaveCount(0);
+	await expect(listedItem(page, plain.title).getByTestId("list-card-visual")).toHaveCount(1);
+	await expect(listedItem(page, pictureGone.title).getByTestId("list-card-visual")).toHaveCount(1);
 	// The card's line is its date, with the place when it has one; "กิจกรรม" left it.
 	await expect(
 		pictureCard.locator("p").filter({ has: page.locator("time") }),

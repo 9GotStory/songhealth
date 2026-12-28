@@ -59,7 +59,7 @@ export function healthContentListPath(topic?: string): string {
 
 /**
  * One page of published Health Content, newest publication first, narrowed to the Health Topic
- * with this `topic` term slug; an empty slug, the filter's "ทุกประเด็น", lists every topic.
+ * with this `topic` term slug; an empty slug, the chip "ทุกประเด็น", lists every topic.
  */
 export async function listHealthContent(
 	page: number,
@@ -78,7 +78,10 @@ export async function listHealthContent(
 	return { entries, hasMore: hasMore === true };
 }
 
-/** The `count` most recently published Health Content items, the Homepage's (#64). */
+/**
+ * The `count` most recently published Health Content items (the Homepage, #64; a page's foot,
+ * #700).
+ */
 export async function latestHealthContent(count: number): Promise<HealthContentEntry[]> {
 	const { entries, error } = await getEmDashCollection<"health_content", HealthContentData>(
 		"health_content",

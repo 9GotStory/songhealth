@@ -5,6 +5,7 @@
 // stands on bg-page.
 import type { DrawingName } from "../lib/drawing-choice";
 import ChosenDrawing from "./ChosenDrawing.astro";
+import PillLink from "./PillLink.astro";
 
 interface Props {
 	drawing: DrawingName;
@@ -22,11 +23,8 @@ const { drawing, message, action } = Astro.props;
 	<ChosenDrawing name={drawing} class="size-22" />
 	<p class="mt-3 text-body-large font-medium wrap-anywhere text-text-primary">{message}</p>
 	{action && (
-		<a
-			href={action.href}
-			class="mt-4 inline-flex min-h-12 items-center rounded-pill border border-transparent bg-brand-dark px-6 py-2 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors"
-		>
+		<PillLink href={action.href} class="mt-4">
 			{action.label}
-		</a>
+		</PillLink>
 	)}
 </div>
