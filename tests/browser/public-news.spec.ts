@@ -966,7 +966,7 @@ test("a picture card shows a portrait, a square and a landscape picture whole on
 	expect(seen).toEqual(expected);
 });
 
-test("a News of two Health Topics names one of them on Health News, and in a view narrowed to either names the one chosen", async ({
+test("a News of two Health Topics names the first on Health News, and in a view narrowed to either names the one chosen", async ({
 	page,
 }) => {
 	const [one, two] = [await createTerm("topic", "ก หัวใจ"), await createTerm("topic", "ข ไต")];
@@ -979,11 +979,12 @@ test("a News of two Health Topics names one of them on Health News, and in a vie
 		const facts = listParts(page).cards.filter({ hasText: item.title }).locator("p").first();
 		return (await facts.innerText()).split("·").at(-1)?.trim();
 	};
-	expect([one.label, two.label], "a view of every topic").toContain(await topicOn("/news/health"));
 	expect({
+		// The first by its name, the order EmDash gives an entry's terms.
+		every: await topicOn("/news/health"),
 		one: await topicOn(`/news/health?topic=${one.slug}`),
 		two: await topicOn(`/news/health?topic=${two.slug}`),
-	}).toEqual({ one: one.label, two: two.label });
+	}).toEqual({ every: one.label, one: one.label, two: two.label });
 });
 
 /** A token's colour, read on a page of the site. */
