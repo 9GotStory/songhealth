@@ -184,9 +184,10 @@
 	--text-status-number--font-weight: 600;
 
 	/*
-	 * Corner radii, named by their size in px. In Feature 021: 28 for the hero's card, a Service card
-	 * and the menu's panel, 24 for other cards and panels, 14 to 20 for tiles, rows and fields, 32
-	 * for the footer's card, and the pill for chips and buttons.
+	 * Corner radii, named by their size in px. In Feature 021: 28 for the hero's card, a Service
+	 * card, the menu's panel and the Contact Summary's, 24 for other cards and panels, 14 to 20 for
+	 * tiles, rows, fields and a text card, 32 for the footer's card, and the pill for chips and
+	 * buttons.
 	 */
 	--radius-*: initial;
 	--radius-14: 0.875rem;

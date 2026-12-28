@@ -554,7 +554,7 @@ is stated in text with colour in support.
   (§7.8) and the H2 over an Activity's photos (§9.2). The header's title scales with the window below 411 px (§7.4).
 - **Copy:** concise, natural Thai. Dates and categories sit below the title in emphasis, wherever
   they come: on the News cards and a Post page's header the publication date and the category,
-  and on the Homepage's Activities the Activity date, come before it, and Health Content's review date after the summary (§7.3, §8.6, §8.10, §9.1).
+  on the Homepage's Activities the Activity date, and on a text card the Health Topic and the date, come before it, and Health Content's review date after the summary (§7.3, §8.6, §8.10, §9.1).
   Colour is never the only cue. No hard-coded dates, opening hours, news, phone numbers or service status.
 
 ### 4.1 Thai titles keep compound words whole
@@ -2164,10 +2164,12 @@ page's one script stays the submit state (§8.1).
   have the same `CardOverField` and `PostHeader`, and `public-health.spec.ts`,
   `public-services.spec.ts` and `public-health-services.spec.ts` read a Health Report's, a
   Service's and a Health Service's).
-- **What answers the pointer answers the keyboard's focus** in the same way on the Homepage's cards and
-  tiles: a card with a drawing, a text card and a Quick Access tile rise 4 px with the `lift` shadow
+- **The rise, the picture's growth and the title's underline answer the keyboard's focus as they do the
+  pointer** on the Homepage's cards and tiles: a card with a drawing, a text card and a Quick Access tile rise 4 px with the `lift` shadow
   (§7.3, §8.4, §8.11), and a News and an Activity keep their place while the picture grows and the title is
-  underlined (§7.3; Product Owner, 2026-12-28: #697 comment 8132826995, items 2 and 3).
+  underlined (§7.3; Product Owner, 2026-12-28: #697 comment 8132826995, items 2 and 3). The arrow of a
+  card with a drawing moves under the pointer alone (§8.4), and so does a Current Announcement's row,
+  until its ticket, #703 (§8.7).
 - **Reduced motion and paper.** All of it runs only on a screen under
   `prefers-reduced-motion: no-preference`. With reduced motion preferred, and in print, nothing
   moves: every part shows whole in its place and a loading picture's box is plain
