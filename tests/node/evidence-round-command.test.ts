@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, readdirSync } from "node:fs";
+import { copyFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
@@ -75,17 +75,20 @@ const wholeSuites = (box: RoundBox, suites = 0) =>
 
 /**
  * Runs the round with `args`; `calls` are the lines its browser step's file must hold. The changed
- * suite has passed whole, unless `whole` is false.
+ * suite has passed whole, unless `whole` is false, in a worktree with changes when `dirty`.
  */
 async function round(
 	args: string[],
 	wanted: Wanted,
-	{ reviewed = true, whole = true, calls = [] as string[] } = {},
+	{ reviewed = true, whole = true, dirty = false, calls = [] as string[] } = {},
 ): Promise<void> {
 	const box = new RoundBox();
 	try {
 		if (reviewed) box.write(`693/reviews/${box.base}..21af47a-spec.md`, "a report\n");
+		const draft = box.path("repo/draft.txt");
+		if (dirty) writeFileSync(draft, "");
 		if (whole) await wholeSuites(box);
+		rmSync(draft, { force: true });
 		// Neither is the review's report.
 		box.write("693/reviews/gate-A.md", "the frontend gate's\n");
 		box.write("693/reviews/eb07616-21af47a-brief.md", "the reviewers' brief\n");
@@ -119,11 +122,63 @@ describe("the evidence round", () => {
 	it("runs the full suite when no suite is named", () =>
 		round([], { want: 0, has: ["VERIFY: PASS"] }, { calls: ["called: npm run test:browser"] }));
 
-	it("runs the suites named, with the three that read the shared parts, each once", () =>
+	it("runs the suites named, with the three that read the shared parts, each once, but for one that has passed whole at this commit", () =>
 		round(
 			["--wait", "--suites", "public-news", "tests/browser/public-cards.spec.ts"],
-			{ want: 0, has: ["RESIDUE: NONE"] },
+			{ want: 0, has: ["RESIDUE: NONE", "whole at this commit", "whole/public-news-"] },
 			{
+				calls: [
+					"called: npm run test:browser -- tests/browser/public-cards.spec.ts tests/browser/public-demo-dataset.spec.ts tests/browser/public-shell.spec.ts",
+				],
+			},
+		));
+
+	it("runs no browser suite when each one named has passed whole at this commit, never the full suite", async () => {
+		const box = new RoundBox();
+		try {
+			box.write(`693/reviews/${box.base}..21af47a-spec.md`, "a report\n");
+			const git = (...args: string[]) =>
+				execFileSync(GIT, ["-C", box.path("repo"), ...args], { encoding: "utf8" }).trim();
+			const head = git("rev-parse", "HEAD");
+			for (const suite of SUITES) {
+				const blob = git("rev-parse", `HEAD:tests/browser/${suite}.spec.ts`);
+				box.write(
+					`693/runs/whole/${suite}-${blob}.txt`,
+					`  12 passed (3.0m)\n\nwhole-suites: passed at ${head}\n`,
+				);
+			}
+			const ran = await runProgram(
+				box,
+				tool("bash"),
+				[
+					box.path("repo/scripts/evidence-round.sh"),
+					box.path("693/runs/round-1"),
+					"--suites",
+					"public-news",
+				],
+				{
+					env: {
+						PATH: process.env.PATH!,
+						HOME: box.path("home"),
+						EVIDENCE_ROUND_MIN_MIB: "1",
+					},
+				},
+			);
+			assert.equal(ran.code, 0, ran.out + ran.err);
+			assert.equal(ran.out.match(/^whole at this commit: 12 passed /gm)?.length, 4, ran.out);
+			assert.equal(box.read("693/runs/round-1/browser.txt") ?? "", "");
+			assert.match(ran.out, /RESIDUE: NONE/);
+		} finally {
+			box.remove();
+		}
+	});
+
+	it("runs a named suite again whose whole run was of a worktree with changes", () =>
+		round(
+			["--suites", "public-news"],
+			{ want: 0, lacks: ["whole at this commit"] },
+			{
+				dirty: true,
 				calls: [
 					"called: npm run test:browser -- tests/browser/public-cards.spec.ts tests/browser/public-demo-dataset.spec.ts tests/browser/public-news.spec.ts tests/browser/public-shell.spec.ts",
 				],

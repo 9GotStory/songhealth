@@ -11,6 +11,8 @@
 # since a fix after it needs a second round (#693 retro: two rounds of about 50 minutes). It refuses
 # too while a suite changed since a report's first commit has not passed whole as it stands, by
 # scripts/whole-suites.sh (#696 retro: a 20-minute round was the first run of a whole suite).
+# A suite `--suites` names that scripts/whole-suites.sh has passed at this very commit is not run
+# again: the round names the file of that run (#697 retro). The full suite always runs whole.
 # `--before-review` is for a run no review comes before, such as a Release's, and asks for neither.
 # Run it from the ticket's worktree once scripts/dev-runtime-update.sh has promoted its HEAD, and
 # commit nothing there until it ends: the public-read suite compares HEAD with the served commit. It
@@ -131,6 +133,17 @@ done
 TMPDIR=$(mktemp -d /var/tmp/evidence-round-XXXXXX) || exit 2
 export TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
+# The suites named that have not passed whole at this commit; `counted` are those that have.
+left=() counted=()
+for file in "${suites[@]}"; do
+  suite=$(basename "$file" .spec.ts)
+  passed=$runs/whole/$suite-$(git rev-parse "HEAD:$file").txt
+  if grep -qxF "whole-suites: passed at $head" "$passed" 2>/dev/null; then
+    counted+=("$passed")
+  else
+    left+=("$file")
+  fi
+done
 failed=0
 run() {
   local name=$1 start=$SECONDS status=0
@@ -144,14 +157,20 @@ uptime
 free -m | sed -n 2,3p
 ps -eo pcpu,comm --sort=-pcpu | head -6
 # Each step keeps what Playwright left of a failed case, its page's picture and text, in the round.
-PLAYWRIGHT_OUTPUT_DIR=$out/browser-failed \
-  run browser scripts/dev-runtime-env.sh npm run test:browser ${suites[@]:+-- "${suites[@]}"}
+for file in "${counted[@]}"; do
+  printf 'whole at this commit: %s %s\n' \
+    "$(grep -E '^ +[0-9]+ passed' "$file" | grep -oE '[0-9]+ passed' | tail -1)" "$file"
+done
+if ((${#left[@]} || !${#suites[@]})); then
+  PLAYWRIGHT_OUTPUT_DIR=$out/browser-failed \
+    run browser scripts/dev-runtime-env.sh npm run test:browser ${left[@]:+-- "${left[@]}"}
+fi
 PLAYWRIGHT_OUTPUT_DIR=$out/public-reads-failed \
   run public-reads scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 run verify scripts/dev-runtime-verify.sh
 run residue scripts/dev-runtime-residue.sh
 grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|did not run)|^host load' \
-  "$out/browser.txt" "$out/public-reads.txt" | sed "s|^$out/||"
+  "$out/browser.txt" "$out/public-reads.txt" 2>/dev/null | sed "s|^$out/||"
 grep -hE '^(VERIFY|RESIDUE): ' "$out/verify.txt" "$out/residue.txt"
 printf 'ended %s\n' "$(LC_ALL=C date -u +%FT%TZ)"
 exit "$failed"

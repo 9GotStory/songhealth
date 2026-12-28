@@ -2,6 +2,31 @@
 // captures, without a browser (#287 retro: each ticket found the lowest reading of each text by
 // eye, and wrote a second fixture to read a page whose slug the first had made).
 
+/** An element's border as its screenshot holds it: its size, the border's width, its radius. */
+export interface Edge {
+	width: number;
+	height: number;
+	border: number;
+	radius: number;
+}
+
+/**
+ * Whether the pixel at `x`, `y` of an element's screenshot lies inside its border, two pixels clear
+ * of it. A curved border is not drawn alike in the two screenshots a reading compares, so its
+ * blended pixels counted as text and read 1.45:1 on a button whose words have 10.01:1 (#697 retro).
+ * An element without a border has no such edge, and every pixel is inside.
+ */
+export function insideBorder(x: number, y: number, edge: Edge): boolean {
+	if (edge.border === 0) return true;
+	const inset = edge.border + 2;
+	const radius = Math.max(0, Math.min(edge.radius, edge.width / 2, edge.height / 2) - inset);
+	/** How far a pixel's middle lies past the straight part of a side, in the curve's own box. */
+	const past = (at: number, size: number) =>
+		Math.max(inset + radius - (at + 0.5), at + 0.5 - (size - inset - radius), 0);
+	const [across, down] = [past(x, edge.width), past(y, edge.height)];
+	return radius === 0 ? across === 0 && down === 0 : Math.hypot(across, down) <= radius;
+}
+
 /** One reading: a text at a width, with its contrast ratio when the width showed and read it. */
 export interface Reading {
 	width: number;

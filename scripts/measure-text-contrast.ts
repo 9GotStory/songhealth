@@ -11,12 +11,12 @@
 // lowest contrast ratio (WCAG 2.2 relative luminance) between the element's own colour and the
 // page under each pixel its text covers. It finds those pixels by capturing the element with its
 // text and again with the text transparent, after scrolling it into the window and waiting for the
-// pictures that then load (#244). Text inside the element in another colour is measured
-// against the element's colour, so give such a run its own selector. A selector that matches more
-// than one element prints how many and the first one's words beside its reading. Animations are
-// stopped first. Small text needs 4.5:1 and large text 3:1 (SC 1.4.3); the script prints and
-// judges nothing. After the widths it prints each text's lowest reading and the widths that read
-// it, the line a record quotes (scripts/contrast/plan.ts).
+// pictures that then load (#244), and leaves out the element's own border (#697 retro). Text inside
+// the element in another colour is measured against the element's colour, so give such a run its
+// own selector. A selector that matches more than one element prints how many and the first one's
+// words beside its reading. Animations are stopped first. Small text needs 4.5:1 and large text 3:1
+// (SC 1.4.3); the script prints and judges nothing. After the widths it prints each text's lowest
+// reading and the widths that read it, the line a record quotes (scripts/contrast/plan.ts).
 //
 // --all-text reads every text of a surface, the reading a spec or a hand-off asks for (#287 retro:
 // three tickets in a row left a text of a surface unread, a pill's words, a breadcrumb's later
@@ -43,7 +43,7 @@
 
 import type { Page } from "@playwright/test";
 
-import { foldedLines, summaryLines, type Reading } from "./contrast/plan.ts";
+import { foldedLines, insideBorder, summaryLines, type Reading } from "./contrast/plan.ts";
 import {
 	contrast,
 	decode,
@@ -142,7 +142,17 @@ async function lowestContrast(page: Page, selector: string, name: string): Promi
 	await page.waitForLoadState("networkidle");
 	const clip = await element.boundingBox();
 	if (clip === null) return unread("not shown");
-	const colour = await element.evaluate((node) => getComputedStyle(node).color);
+	const { colour, border, radius } = await element.evaluate((node) => {
+		const style = getComputedStyle(node);
+		const widths = ["top", "right", "bottom", "left"].map((side) =>
+			parseFloat(style.getPropertyValue(`border-${side}-width`)),
+		);
+		return {
+			colour: style.color,
+			border: Math.max(...widths),
+			radius: parseFloat(style.borderTopLeftRadius),
+		};
+	});
 	if (!colour.startsWith("rgb(")) return unread(`not read: its colour is ${colour}${measured}`);
 	const text = rgbOf(colour);
 	const withText = await page.screenshot({ clip });
@@ -167,9 +177,12 @@ async function lowestContrast(page: Page, selector: string, name: string): Promi
 	const [seen, behind] = await decode(page, [withText, withoutText]);
 	let lowest = Infinity;
 	let covered = 0;
+	const edge = { width: clip.width, height: clip.height, border, radius };
 	for (let at = 0; at < behind.data.length; at += 4) {
 		const [shown, field] = [pixelAt(seen, at), pixelAt(behind, at)];
 		if (distance(shown, field) < 60) continue;
+		const [x, y] = [(at / 4) % behind.width, Math.floor(at / 4 / behind.width)];
+		if (!insideBorder(x, y, edge)) continue;
 		covered++;
 		lowest = Math.min(lowest, contrast(text, field));
 	}
