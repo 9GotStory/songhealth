@@ -48,7 +48,7 @@ const scaled = (side?: number) => side && Math.round(side * scale);
 const width = scaled(image?.width);
 const sizes = width
 	? `(min-width: 64rem) ${Math.min(PLACE, width)}px, (min-width: ${width + AROUND}px) ${width}px, 100vw`
-	: `(min-width: 64rem) ${PLACE}px, 100vw`;
+	: undefined;
 const href = image && mediaFileHref(image, Astro.locals.emdash);
 ---
 
@@ -75,7 +75,7 @@ const href = image && mediaFileHref(image, Astro.locals.emdash);
 					/>
 				</span>
 				{href && (
-					<span class="flex justify-end px-1.5 pt-1.5">
+					<span class="flex justify-end pt-1.5 pr-1.5 pl-10">
 						<span class="inline-flex min-h-11 items-center gap-2 text-copy font-medium text-brand-dark underline underline-offset-4">
 							<Search class="shrink-0" size={20} />
 							เปิดภาพขนาดเต็ม

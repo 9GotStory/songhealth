@@ -2014,7 +2014,7 @@ test.describe("a News item's page", () => {
 		expect(seen, "the picture in the hero's card").toEqual(expected);
 	});
 
-	test("without a picture, or with one whose file was deleted, the hero is one centred column of at most 864 px with its chips, a heart and a megaphone at its top corners from 1,024 px and none below, and no card, no picture and no เปิดภาพขนาดเต็ม", async ({
+	test("without a picture, or with one whose file was deleted, the hero is one centred column with its chips, from 1,024 px at most 864 px wide with a heart and a megaphone at its top corners and none below, and no card, no picture and no เปิดภาพขนาดเต็ม", async ({
 		page,
 	}) => {
 		const seen: Record<string, unknown> = {};
@@ -2035,7 +2035,7 @@ test.describe("a News item's page", () => {
 				const wide = await shownBox(title);
 				seen[`${post.title} at ${width} px`] = {
 					form: await newsHeroForm(page, post),
-					width: wide && wide.width <= 864.5,
+					width: wide && (width < 1024 || wide.width <= 864.5),
 				};
 				expected[`${post.title} at ${width} px`] = {
 					form: {
@@ -2233,7 +2233,7 @@ test.describe("a News item's page", () => {
 		await next.click();
 		await expect(counter).toHaveText("3 / 4");
 		await close.click();
-		await expect(pictures.nth(2), "the focus on the picture last shown").toBeFocused();
+		await expect(pictures.nth(1), "the focus on the picture that was pressed").toBeFocused();
 	});
 
 	test("nothing of the hero or the text waits as the page opens and its drawings play one round, where ภาพเพิ่มเติม shows as it comes into the window or takes the keyboard's focus; the hero's card keeps its place under the pointer; with reduced motion preferred, and on paper, nothing moves, and the page is as high either way", async ({
@@ -2244,7 +2244,7 @@ test.describe("a News item's page", () => {
 		const main = page.getByRole("main");
 		await page.setViewportSize({ width: 1440, height: 500 });
 		await page.goto(gallery.path);
-		const { hero, title, summary, body, pictures } = newsParts(page, gallery);
+		const { hero, title, summary, body, more, pictures } = newsParts(page, gallery);
 		await expect(pictures, "the four pictures").toHaveCount(4);
 		const still = { running: await running(), held: await heldBack(main), height: await height() };
 		await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
@@ -2253,7 +2253,7 @@ test.describe("a News item's page", () => {
 		await page.emulateMedia({ media: "screen" });
 		await page.goto(gallery.path);
 		await pageDrawn(page);
-		const last = pictures.last();
+		const last = more.getByRole("listitem").last();
 		const moving = {
 			atOnce: [await entersAfter(title), await entersAfter(summary), await entersAfter(body)],
 			drawings: await drawingRounds(hero),

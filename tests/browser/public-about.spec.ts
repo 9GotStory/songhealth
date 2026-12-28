@@ -1246,6 +1246,8 @@ test.describe("a Basic Page", () => {
 			["documents alone", documentsOnly],
 			["title alone", titleOnly],
 		] as const) {
+			// A window this low leaves no room under the hero by itself.
+			await page.setViewportSize({ width: 1440, height: 300 });
 			await page.goto(pathOf(fixture));
 			const heroBox = await shownBox(hero);
 			const under = heroBox ? heroBox.y + heroBox.height : NaN;

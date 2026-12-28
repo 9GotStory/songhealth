@@ -1695,6 +1695,8 @@ test("ข่าวล่าสุด shows fewer than four in their places from 
 	await whileNonePublished(admin, "news", async () => {
 		const own = await createNews("foot-alone");
 		await publish(own);
+		// A window this low leaves no room under the hero by itself.
+		await page.setViewportSize({ width: 1440, height: 300 });
 		await page.goto(`/news/${own.slug}`);
 		const { region, cards } = latestOf(page);
 		const hero = page.getByRole("main").getByTestId("page-hero");

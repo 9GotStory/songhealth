@@ -4828,7 +4828,24 @@ function wordsBox(part: Locator) {
 			const range = document.createRange();
 			range.selectNodeContents(walker.currentNode);
 			const boxes = link ? link.getClientRects() : range.getClientRects();
-			lines.push(...[...boxes].filter((line) => line.width > 1));
+			// Words cut with an ellipsis run on, unseen, past the part that cuts them.
+			const holder = walker.currentNode.parentElement!;
+			const cut = getComputedStyle(holder).overflowX !== "visible";
+			const { left, right } = holder.getBoundingClientRect();
+			lines.push(
+				...[...boxes]
+					.filter((line) => line.width > 1)
+					.map((line) =>
+						cut
+							? new DOMRect(
+									Math.max(line.left, left),
+									line.top,
+									Math.min(line.right, right) - Math.max(line.left, left),
+									line.height,
+								)
+							: line,
+					),
+			);
 		}
 		const x = Math.min(...lines.map(({ left }) => left));
 		const y = Math.min(...lines.map(({ top }) => top));
