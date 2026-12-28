@@ -1269,8 +1269,12 @@ test.describe("a Health Content item's page on the light hero", () => {
 				wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
 				source: await source.evaluateAll((all) =>
 					all.map((one) => {
-						const { fontSize, color, borderTopWidth, borderTopColor } = getComputedStyle(one);
-						const rule = borderTopWidth === "0px" ? "none" : `${borderTopWidth} ${borderTopColor}`;
+						const { fontSize, color, borderTopWidth, borderTopColor, paddingTop } =
+							getComputedStyle(one);
+						const rule =
+							borderTopWidth === "0px"
+								? "none"
+								: `${borderTopWidth} ${borderTopColor}, ${paddingTop} over it`;
 						return { fontSize, color, rule };
 					}),
 				),
@@ -1283,7 +1287,9 @@ test.describe("a Health Content item's page on the light hero", () => {
 							{
 								fontSize: "15px",
 								color: await tokenColor(page, "text-secondary"),
-								rule: shows("body") ? `1px ${await tokenColor(page, "border-default")}` : "none",
+								rule: shows("body")
+									? `1px ${await tokenColor(page, "border-default")}, 16px over it`
+									: "none",
 							},
 						]
 					: [],
