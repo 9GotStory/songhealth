@@ -1875,7 +1875,21 @@ test.describe("a News item's page", () => {
 					tall: link.getBoundingClientRect().height >= 44,
 				})),
 			),
-			summaryLines: (await summary.count()) === 1 && (await shownLines(summary)).lines >= 2,
+			// The words after staff's line break start a line, wherever the column wraps the rest.
+			summaryBreaks:
+				(await summary.count()) === 1 &&
+				(await summary.evaluate((element) => {
+					const words = element.firstChild as Text;
+					const line = (at: number) => {
+						const range = document.createRange();
+						range.setStart(words, at);
+						range.setEnd(words, at + 1);
+						return range.getBoundingClientRect();
+					};
+					const typed = words.data.trimEnd().indexOf("\n");
+					const after = line(typed + 1);
+					return typed > 0 && after.top > line(typed - 1).top && after.left < line(typed - 1).left;
+				})),
 			category: await main.getByText(category.label).count(),
 			topicsUnderText: await main.getByRole("heading", { name: TOPICS_HEADING }).count(),
 			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
@@ -1895,7 +1909,7 @@ test.describe("a News item's page", () => {
 				ground: white,
 				tall: true,
 			})),
-			summaryLines: true,
+			summaryBreaks: true,
 			category: 0,
 			topicsUnderText: 0,
 			wave: { wave: white, whole: true, next: white },
@@ -2150,7 +2164,14 @@ test.describe("a News item's page", () => {
 			names: await pictures
 				.getByRole("img")
 				.evaluateAll((images) => images.map((image) => image.getAttribute("alt"))),
-			caption: await more.getByText(caption, { exact: true }).count(),
+			captionUnder: await more.getByText(caption, { exact: true }).evaluateAll((captions) =>
+				captions.map((words) => {
+					const link = words.parentElement!.querySelector("a")!;
+					return Math.round(
+						words.getBoundingClientRect().top - link.getBoundingClientRect().bottom,
+					);
+				}),
+			),
 			ground: (await more.count()) === 1 && (await sectionOf(more)).ground,
 			between: [await between.count(), await more.getByRole("img", { name: betweenAlt }).count()],
 		};
@@ -2159,7 +2180,7 @@ test.describe("a News item's page", () => {
 			heading: [MORE],
 			count: 1,
 			names: further.map(({ name }) => name),
-			caption: 1,
+			captionUnder: [6],
 			ground: await tokenColor(page, "bg-page"),
 			between: [1, 0],
 		};
