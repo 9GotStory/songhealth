@@ -1638,7 +1638,8 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
     picture: the words at the left and the card
     at their right from `lg`, 45 to 55 with 56 px between, and the card under the words below it;
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
-    around it.
+    around it, the upper two 7 % of the window from its sides (Product Owner, 2026-12-28: #699 comment
+    8151526250, item 3).
 - **The hero's card** (`HeroCard`) is the Homepage's Featured card (§8.1), which is the same
   component: one link that holds a label in an `accent-warm` pill, the date, the title as an H2,
   "อ่านรายละเอียด" and the picture whole, or its words alone without a picture, and a drawing at its
@@ -2425,14 +2426,15 @@ Feature 021 #699 (spec #692 "A News item"; Product Owner, 2026-12-28: #699 comme
   one keyboard stop, to the file as it was uploaded; a press opens the picture in the lightbox, alone
   (§9.13). The card is no link and does not rise.
 - **Without a picture,** or when its media item was deleted, the hero is centred, with `heart` and
-  `megaphone` at its two upper corners.
+  `megaphone` at its two upper corners alone, with topics or without, since a summary can reach the lower
+  ones (Product Owner, 2026-12-28: #699 comment 8151526250, item 2).
 - **The text** (`StoryText`) is one centred column on white, 960 px wide at most, 12 to 28 px under the
   hero, and a heading that opens the body has its own top margin besides (§10, #380), with 28 to 56 px under it: the body (`RichText`), then "แหล่งที่มา" 32 px under it in
   `text-secondary`. The picture does not follow it.
 - **"ภาพเพิ่มเติม"** (`MorePictures`) shows the pictures at the end of the body, its image and gallery blocks
   with no text after them, on `bg-page` under their heading and "N รูป" (`src/lib/body-pictures.ts`; the
   same comment, item 1). A picture with text, a table, a video or a line after it stays in the text, and so
-  do a picture staff gave a link and those before it. A gallery block in the text
+  do a picture staff gave a link and those before it (Product Owner, 2026-12-28: #699 comment 8151526250, item 1). A gallery block in the text
   keeps EmDash's own rendering: square thumbnails in the columns the block sets, two at 640 px and below, with no link per photo
   (emdash 1.1.0 `src/components/Gallery.astro`).
   - They go three to a row from `sm` and two below, 12 px apart, 16 px from `md` and 24 px from `wide`. Each
@@ -4617,4 +4619,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   in the lightbox, and the four newest other News close the page (§9.3, §9). `/pages/{slug}` has the
   centred hero and the same column (§9.9); `/about` and `/about/organization` look as they did. §2, §3.1,
   §3.2, §4, §5, §5.1, §6, §7.1, §7.3, §7.9, §8.12, §9.1, §9.13 and §10 follow. Authority: spec #692 "The hero
-  (every page)", "A News item", "Basic Pages" and "New rules" 4, and #699 comment 8145570671.
+  (every page)", "A News item", "Basic Pages" and "New rules" 4, and #699 comments 8145570671 and 8151526250.
