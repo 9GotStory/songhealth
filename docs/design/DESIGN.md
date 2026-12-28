@@ -1257,13 +1257,16 @@ which has them (§9.10).
   as before. Breadcrumb labels remain outside ThaiTitle's word-keeping scope (§4.1).
 - The public-browser suite covers long and short labels at 320/375/639/640/1440 px, ancestor
   destinations, H1, clipping, keyboard navigation, axe, reflow and JavaScript-disabled pages.
-- **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line at every width
+- **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line
   (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors and the separators keep
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
   for assistive technology. It is centred with a centred hero. Under three ancestors, as on a Health
   Content page (§9.14), one line would leave a phone no room for the page's name: below 640 px the name
   takes a line of its own, cut with an ellipsis, and the ancestors stay whole and wrap where a larger
-  text size needs it (Product Owner, 2026-12-28: #700 comment 8154288090, item 1). Each other page keeps
+  text size needs it (Product Owner, 2026-12-28: #700 comment 8154288090, item 1). Every other trail in
+  that hero does the same in a window under 15 times the visitor's text size (`15rem`: 480 px at 200 %,
+  240 px at the usual size), where the name would have no room left (Product Owner, 2026-12-28: #700
+  comment 8156577440). Each other page keeps
   the rules above until its ticket.
 - On the deep field under a page's heading (§7.8) or a post's header (§9.1) the links and the current page are
   `surface-base` and the separators `surface-base` at 75 %, with the field's `accent-warm` focus
@@ -4662,7 +4665,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   of its own (§7.9, §7.3). A page has its picture whole in the hero's card in place of the frame that
   followed the text, its Health Topics as chips in the hero, its text in one centred column on white with
   the source under a rule, and the two newest others at its foot (§9.14, §9). Under three ancestors the
-  breadcrumb's last name takes a line of its own on a phone (§7.5). `ContentCard` is the Activities list's
+  breadcrumb's last name takes a line of its own on a phone, and on every light hero it does at a large text
+  size, which amends #698's one line at every width (§7.5). `ContentCard` is the Activities list's
   alone. §2, §3, §3.1, §3.2, §4, §5, §5.1, §6, §7.1, §7.6, §7.7, §7.8, §8.8, §8.12, §9.1, §9.13 and §10 follow. No
   token changes its value. Authority: spec #692 "The hero (every page)", "Chips", "Text card", "Health Content
-  list", "Health Content page" and "New rules" 4, and #700 comment 8154288090.
+  list", "Health Content page" and "New rules" 4, and #700 comments 8154288090 and 8156577440.

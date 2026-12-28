@@ -1,9 +1,10 @@
 // Phone breadcrumbs (Feature 007 #192; spec #190 "Breadcrumb below 640 px", Seam A).
 // Only the current label clips below 640 px; ancestors, full text and the H1 survive.
 // A synthetic Health Report exercises the deeper public hierarchy through the existing harness.
-// A page on the light hero keeps its breadcrumb on one line at every width (Feature 021 #698;
-// Product Owner, 2026-12-28: #698 comment 8138046527); under three ancestors, as on a Health
-// Content page, the current page's name takes a line of its own below 640 px (#700 comment
+// A page on the light hero keeps its breadcrumb on one line at a phone's width too (Feature 021
+// #698; Product Owner, 2026-12-28: #698 comment 8138046527). The current page's name takes a line
+// of its own in a window under 15 times the visitor's text size, 480 px at 200%, and under three
+// ancestors, as on a Health Content page, below 640 px (#700 comments 8156577440 and
 // 8154288090). Every other page wraps it as above until its own ticket.
 
 import type { Locator, Page } from "@playwright/test";
@@ -27,6 +28,7 @@ import {
 	expectNoHorizontalScroll,
 	expectVisibleFocusOnEveryStop,
 	HERO_WIDTHS,
+	shownBox,
 	test,
 	withLargeText,
 } from "./public.helpers";
@@ -154,7 +156,7 @@ for (const width of [320, 375, 639, 640, 1440]) {
 	});
 }
 
-test("on the light hero of /news and /news/health the breadcrumb takes one line at every width, its links whole and 44 px high, and at a text size of 200% its current page alone is cut, with an ellipsis, its text kept", async ({
+test("on the light hero of /news, /news/health and /health/content the breadcrumb takes one line from 320 px, its links whole and 44 px high; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
 	page,
 	playwright,
 	baseURL,
@@ -162,10 +164,11 @@ test("on the light hero of /news and /news/health the breadcrumb takes one line 
 	test.setTimeout(60_000);
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
-	const read = async (view: Page, state: string, widths: readonly number[], cut: boolean) => {
+	const read = async (view: Page, state: string, widths: readonly number[], large: boolean) => {
 		for (const [path, crumbs, name] of [
 			["/news", [HOME_CRUMB], "ข่าวสาร"],
 			["/news/health", [HOME_CRUMB, SECTION_CRUMBS.news], "ข่าวสุขภาพ"],
+			["/health/content", [HOME_CRUMB, SECTION_CRUMBS.health], "ความรู้สุขภาพ"],
 		] as const) {
 			await view.goto(path);
 			await view.evaluate(() => document.fonts.ready);
@@ -178,32 +181,44 @@ test("on the light hero of /news and /news/health the breadcrumb takes one line 
 				await expectNoHorizontalScroll(view, `${path} ${state} at ${width} px`);
 				const where = `${path}, ${state}, at ${width} px`;
 				expected[where] = {
-					rows: 1,
+					name: large && width < 480 ? "on its own line" : "on the links' line",
 					links: crumbs.map(() => ({ whole: true, tall: true })),
-					current: { lines: 1, ellipsis: true, cut: cut && path === "/news/health" },
+					// "ข้อมูลสุขภาพ" leaves the longest of the three names the least room.
+					current: {
+						lines: 1,
+						ellipsis: true,
+						cut: large && width === 480 && path === "/health/content",
+					},
 				};
 				if ((await trail.count()) !== 1) {
 					seen[where] = "no light hero";
 					continue;
 				}
 				const current = trail.locator('[aria-current="page"]');
-				const middles = await trail.locator("a, [aria-current]").evaluateAll((parts) =>
-					parts.map((part) => {
-						const { top, bottom } = part.getBoundingClientRect();
-						return (top + bottom) / 2;
-					}),
-				);
 				const links = [];
+				const boxes = [];
 				for (const link of await trail.getByRole("link").all()) {
 					const { lines, clipped, outside } = await textLayout(link);
+					const box = await boxOf(link, where);
+					const inWindow = box.x >= 0 && box.x + box.width <= width;
+					boxes.push(box);
 					links.push({
-						whole: lines === 1 && !clipped && !outside,
-						tall: (await boxOf(link, where)).height >= 44,
+						whole: lines === 1 && !clipped && !outside && inWindow,
+						tall: box.height >= 44,
 					});
 				}
+				const middles = boxes.map((box) => box.y + box.height / 2);
+				const place = await shownBox(current);
+				const lowest = Math.max(...boxes.map((box) => box.y + box.height));
 				const { lines, ellipsis, clipped } = await textLayout(current);
 				seen[where] = {
-					rows: Math.max(...middles) - Math.min(...middles) < 6 ? 1 : "more",
+					name: !place
+						? "not shown"
+						: place.y >= lowest - 1
+							? "on its own line"
+							: middles.every((middle) => Math.abs(place.y + place.height / 2 - middle) < 6)
+								? "on the links' line"
+								: "elsewhere",
 					links,
 					current: { lines, ellipsis, cut: clipped },
 				};
@@ -211,8 +226,9 @@ test("on the light hero of /news and /news/health the breadcrumb takes one line 
 		}
 	};
 	await read(page, "as it is", HERO_WIDTHS, false);
-	// The names of these two pages fit a phone, so a larger text size makes one too long.
-	await withLargeText({ playwright, baseURL }, (large) => read(large, "at 200%", [320], true));
+	await withLargeText({ playwright, baseURL }, (view) =>
+		read(view, "at 200%", [480, 479, 375, 320], true),
+	);
 	expect(seen).toEqual(expected);
 });
 

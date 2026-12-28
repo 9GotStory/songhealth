@@ -1237,8 +1237,11 @@ test.describe("a Health Content item's page on the light hero", () => {
 				const share = name === "portrait" ? 0.78 : 0.66;
 				const high = Math.min(most, 900 * share);
 				const scale = Math.min(1, high / size.height, room / size.width);
-				seen[key] = [Math.round(shown.width), Math.round(shown.height)];
-				expected[key] = [Math.round(size.width * scale), Math.round(size.height * scale)];
+				// EmDash's smaller copies of a picture have whole sides, so its shape is 1 px off at most.
+				const [wide, tall] = [size.width * scale, size.height * scale];
+				const near = Math.abs(shown.width - wide) <= 1 && Math.abs(shown.height - tall) <= 1;
+				seen[key] = near ? [wide, tall] : [shown.width, shown.height];
+				expected[key] = [wide, tall];
 			}
 		}
 		expect(seen).toEqual(expected);
@@ -1540,7 +1543,8 @@ test("on the Health Content list and an item's page every text is whole from 320
 	test.setTimeout(240_000);
 	const topic = await createTerm("topic", LONGEST_TOPIC);
 	const words = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปความรู้ที่ยาว ".repeat(8)}https://example.invalid/health/content/annual-health-service-plan-of-the-district-2570.pdf`;
-	const image = { id: await uploadSyntheticPicture(admin, "ภาพของชื่อยาว") };
+	const sheet = gradientPng("#0b6b57", "#f2d17a", ONE_PAGE_SIZE);
+	const image = { id: await uploadSyntheticPicture(admin, "ภาพของชื่อยาว", sheet) };
 	const longest: DraftFixture[] = [];
 	for (const featured_image of [undefined, undefined, image]) {
 		const item = await createSyntheticDraft(admin, "health_content", LONGEST_TITLE, "whole", {

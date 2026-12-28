@@ -11,12 +11,13 @@
 // surface-base and its separators lighter (Feature 009 #281; spec #280 "Accessibility"). A page
 // with such a heading shows the breadcrumb itself, on its field (ListHeading.astro).
 //
-// On an inner page's light hero, `onHero`, it is one line at every width, its links 44 px high, and
-// only the current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28:
-// #698 comment 8138046527, item 2). Under three ancestors, where one line would leave a phone no
-// room for it, the current label takes a line of its own below 640 px, and the ancestors may wrap
-// at a large text size (#700 comment 8154288090, item 1). It starts at the left or stands in the
-// middle, as the hero's words do (InnerHero.astro).
+// On an inner page's light hero, `onHero`, it is one line, its links 44 px high, and only the
+// current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28: #698
+// comment 8138046527, item 2). Where one line would leave the current label no room, it takes a
+// line of its own and the ancestors may wrap: under three ancestors below 640 px (#700 comment
+// 8154288090, item 1), and otherwise in a window under 15 times the visitor's text size, 480 px at
+// 200%, which no phone is at the usual size (#700 comment 8156577440). It starts at the left or
+// stands in the middle, as the hero's words do (InnerHero.astro).
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import type { Crumb } from "../lib/navigation";
 
@@ -29,8 +30,18 @@ interface Props {
 }
 
 const { items, onField = false, onHero } = Astro.props;
-/** The current label has a line of its own below 640 px. */
-const ownLine = onHero !== undefined && items.length > 3;
+/**
+ * Where the current label has a line of its own on the hero, and how it and the trail lie there.
+ */
+const ownLine =
+	onHero &&
+	(items.length > 3
+		? { trail: "max-sm:flex-wrap", label: "max-sm:basis-full", centred: "max-sm:justify-center" }
+		: {
+				trail: "max-[15rem]:flex-wrap",
+				label: "max-[15rem]:basis-full",
+				centred: "max-[15rem]:justify-center",
+			});
 ---
 
 <nav aria-label="เส้นทางนำทาง">
@@ -39,7 +50,7 @@ const ownLine = onHero !== undefined && items.length > 3;
 			"flex items-center gap-x-2",
 			onHero ? "text-15" : "flex-wrap gap-y-1 text-small",
 			onHero === "center" && "justify-center",
-			ownLine && "max-sm:flex-wrap",
+			ownLine?.trail,
 			onField ? "text-surface-base/75" : "text-text-secondary",
 		]}
 	>
@@ -48,8 +59,7 @@ const ownLine = onHero !== undefined && items.length > 3;
 				class:list={[
 					"flex items-center gap-2",
 					onHero && item.href !== undefined ? "shrink-0" : "min-w-0",
-					ownLine && item.href === undefined && "max-sm:basis-full",
-					ownLine && item.href === undefined && onHero === "center" && "max-sm:justify-center",
+					item.href === undefined && [ownLine?.label, onHero === "center" && ownLine?.centred],
 				]}
 			>
 				{index > 0 && <ChevronRight class="shrink-0" size={16} />}

@@ -40,7 +40,7 @@
 > six entries, their order and every route remain, "ITA" last (§2). The header shows no entry: one
 > button, "เมนู", opens a panel of the six with their pages at every width, and "ติดต่อเรา" is at the
 > panel's foot on every page and no longer in the footer (§2; #693). In the light hero of an inner
-> page the breadcrumb takes one line at every width (§14; #698).
+> page the breadcrumb takes one line, but for a long trail on a phone and a large text size (§14; #698, #700).
 
 ---
 
@@ -277,11 +277,12 @@ Breadcrumb สะท้อน public information hierarchy ไม่ derive จ�
 ตั้งแต่ 640 px breadcrumb ทุกส่วนตัดบรรทัดได้ตามเดิม (`docs/design/DESIGN.md` §7.5).
 
 ในหัวหน้าสว่างของหน้าภายในตาม Feature 021 (`docs/design/DESIGN.md` §7.9) ซึ่งเริ่มที่ `/news` และ
-`/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) และ `/health/content` กับหน้าความรู้สุขภาพแต่ละเรื่อง (#700) breadcrumb อยู่บรรทัดเดียวทุกความกว้าง. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
+`/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) และ `/health/content` กับหน้าความรู้สุขภาพแต่ละเรื่อง (#700) breadcrumb อยู่บรรทัดเดียว. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
 ที่ใช้ ellipsis เมื่อพื้นที่ไม่พอ โดยยังเก็บข้อความเต็มไว้ในหน้าเหมือนข้างต้น (Product Owner, 2026-12-28:
 #698 comment 8138046527). หน้าที่มี ancestor สามชั้น เช่น หน้าความรู้สุขภาพแต่ละเรื่อง แสดง label ของหน้าปัจจุบันในบรรทัดของตัวเอง
 ที่ความกว้างต่ำกว่า 640 px และ ancestor ขึ้นบรรทัดใหม่ได้เมื่อผู้ใช้ขยายตัวหนังสือ (Product Owner, 2026-12-28: #700 comment 8154288090
-ข้อ 1). หน้าอื่นใช้กติกาเดิมจนกว่าจะถึง ticket ของหน้านั้น.
+ข้อ 1). ทุกหน้าที่มีหัวหน้าสว่างแสดงแบบเดียวกันเมื่อหน้าต่างแคบกว่า 15 เท่าของขนาดตัวหนังสือที่ผู้ใช้ตั้ง (480 px ที่ 200%)
+เพราะบรรทัดเดียวจะไม่เหลือที่ให้ label ของหน้าปัจจุบัน (Product Owner, 2026-12-28: #700 comment 8156577440). หน้าอื่นใช้กติกาเดิมจนกว่าจะถึง ticket ของหน้านั้น.
 
 ตัวอย่าง:
 

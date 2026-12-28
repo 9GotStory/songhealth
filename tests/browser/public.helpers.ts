@@ -4600,10 +4600,15 @@ export function drawingsShown(scope: Locator): Promise<{ names: string[]; hidden
 	});
 }
 
-/** The box of `part`'s own words, since the part's own box fills its column. */
+/**
+ * The box of `part`'s own words, since the part's own box fills its column. An icon outside a link
+ * counts with them: a separator that starts a line stands in the middle together with its words.
+ */
 function wordsBox(part: Locator) {
 	return part.evaluate((element) => {
-		const lines: DOMRect[] = [];
+		const lines: DOMRect[] = [...element.querySelectorAll("svg")]
+			.filter((icon) => icon.checkVisibility() && !icon.closest("a"))
+			.map((icon) => icon.getBoundingClientRect());
 		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 		while (walker.nextNode()) {
 			if (!walker.currentNode.textContent?.trim()) continue;
