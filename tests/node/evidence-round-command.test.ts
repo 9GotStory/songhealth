@@ -133,6 +133,46 @@ describe("the evidence round", () => {
 			},
 		));
 
+	it("runs no browser suite when each one named has passed whole at this commit, never the full suite", async () => {
+		const box = new RoundBox();
+		try {
+			box.write(`693/reviews/${box.base}..21af47a-spec.md`, "a report\n");
+			const git = (...args: string[]) =>
+				execFileSync(GIT, ["-C", box.path("repo"), ...args], { encoding: "utf8" }).trim();
+			const head = git("rev-parse", "HEAD");
+			for (const suite of SUITES) {
+				const blob = git("rev-parse", `HEAD:tests/browser/${suite}.spec.ts`);
+				box.write(
+					`693/runs/whole/${suite}-${blob}.txt`,
+					`  12 passed (3.0m)\n\nwhole-suites: passed at ${head}\n`,
+				);
+			}
+			const ran = await runProgram(
+				box,
+				tool("bash"),
+				[
+					box.path("repo/scripts/evidence-round.sh"),
+					box.path("693/runs/round-1"),
+					"--suites",
+					"public-news",
+				],
+				{
+					env: {
+						PATH: process.env.PATH!,
+						HOME: box.path("home"),
+						EVIDENCE_ROUND_MIN_MIB: "1",
+					},
+				},
+			);
+			assert.equal(ran.code, 0, ran.out + ran.err);
+			assert.equal(ran.out.match(/^whole at this commit: 12 passed /gm)?.length, 4, ran.out);
+			assert.equal(box.read("693/runs/round-1/browser.txt") ?? "", "");
+			assert.match(ran.out, /RESIDUE: NONE/);
+		} finally {
+			box.remove();
+		}
+	});
+
 	it("runs a named suite again whose whole run was of a worktree with changes", () =>
 		round(
 			["--suites", "public-news"],

@@ -159,7 +159,7 @@ ps -eo pcpu,comm --sort=-pcpu | head -6
 # Each step keeps what Playwright left of a failed case, its page's picture and text, in the round.
 for file in "${counted[@]}"; do
   printf 'whole at this commit: %s %s\n' \
-    "$(grep -oE '^ +[0-9]+ passed' "$file" | tr -s ' ' | tail -1)" "$file"
+    "$(grep -E '^ +[0-9]+ passed' "$file" | grep -oE '[0-9]+ passed' | tail -1)" "$file"
 done
 if ((${#left[@]} || !${#suites[@]})); then
   PLAYWRIGHT_OUTPUT_DIR=$out/browser-failed \
