@@ -61,7 +61,7 @@ check() { # check AT — the proxy's rules and pages at the origin AT, against t
   fail() { printf 'FAIL %s\n' "$*"; failed=1; }
 
   home=$(read_page "$ORIGIN/") || die "the runtime did not answer $ORIGIN/"
-  filter=$(read_page "$ORIGIN/news/health" | first '<option value="([^"]+)"') || filter=
+  filter=$(read_page "$ORIGIN/news/health" | first 'href="/news/health\?topic=([^"&]+)"') || filter=
   picture=$(first '/_image\?href=[^" ]+' <<<"$home") && picture=${picture//&amp;/\&} || picture=
   # A picture's media file, which the page names inside its /_image address.
   media=$(first '_emdash%2Fapi%2Fmedia%2Ffile%2F[A-Za-z0-9._-]+' <<<"$home") \

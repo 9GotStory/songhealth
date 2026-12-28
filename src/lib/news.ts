@@ -14,13 +14,12 @@ import {
 import { TOPIC_PARAM } from "./terms";
 
 /**
- * How the News list is headed on /news: the label above the heading, as the menu names the section,
- * and the heading (spec #280 "Decisions", 3), which heads the Homepage's News too. Health
- * News takes the same label over its own title.
+ * How the News list is named: the label, as the menu, its breadcrumb and the head's title name it,
+ * and the heading, its H1 (spec #280 "Decisions", 3), which heads the Homepage's News too.
  */
 export const NEWS_HEADING = { label: "ข่าวสาร", title: "ข่าวประชาสัมพันธ์" };
 
-/** The title of Health News, /news/health, which /news links to by it. */
+/** The title of Health News, /news/health, and of its chip on both News lists. */
 export const HEALTH_NEWS_TITLE = "ข่าวสุขภาพ";
 
 /** The fixed number of News a list page shows. */

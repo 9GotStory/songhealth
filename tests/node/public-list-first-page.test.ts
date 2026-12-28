@@ -6,11 +6,18 @@
 // two columns wide and two rows high with three or more, 520 px or more. From 640 px it spans the
 // row, 380 px or more, and below 640 px it is 300 px or more. A later page, and a list narrowed by
 // a Health Topic, show even cards.
+//
+// The News lists show it in their hero's card instead, apart from the others (Feature 021 #698;
+// spec #692 "News and Health News").
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { firstPageLargeCard, largeCardPictureSizes } from "../../src/lib/list-first-page.ts";
+import {
+	firstPageLargeCard,
+	largeCardPictureSizes,
+	newestApart,
+} from "../../src/lib/list-first-page.ts";
 
 const firstPage = { page: 1, narrowed: false };
 
@@ -79,6 +86,34 @@ describe("the large card on a list's first page", () => {
 				largeCardPictureSizes(firstPageLargeCard(count, firstPage)!),
 				"(min-width: 64rem) 50rem, 100vw",
 				`${count} items`,
+			);
+		}
+	});
+});
+
+describe("the newest item of a News list, apart from the others", () => {
+	it("is the first of a first page that no Health Topic narrows, and the others follow it in order", () => {
+		assert.deepEqual(newestApart(["c", "b", "a"], firstPage), { newest: "c", others: ["b", "a"] });
+	});
+
+	it("leaves no other when it is alone", () => {
+		assert.deepEqual(newestApart(["a"], firstPage), { newest: "a", others: [] });
+	});
+
+	it("is none on a page with no item", () => {
+		assert.deepEqual(newestApart([], firstPage), { newest: undefined, others: [] });
+	});
+
+	it("is none on a later page, and none on a narrowed list, where every item is with the others", () => {
+		for (const place of [
+			{ page: 2, narrowed: false },
+			{ page: 1, narrowed: true },
+			{ page: 2, narrowed: true },
+		]) {
+			assert.deepEqual(
+				newestApart(["b", "a"], place),
+				{ newest: undefined, others: ["b", "a"] },
+				JSON.stringify(place),
 			);
 		}
 	});

@@ -530,7 +530,6 @@ function lineClampOf(part: Locator): Promise<string> {
 testListCards({
 	path: "/activities",
 	icon: "heart",
-	unlabelled: true,
 	createLabel: (label) =>
 		Promise.resolve({
 			label: `${SYNTHETIC_FIXTURE_MARK} ${label} ${crypto.randomUUID().slice(0, 6)}`,

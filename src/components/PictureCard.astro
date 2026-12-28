@@ -1,0 +1,61 @@
+---
+// The picture card of a list (Feature 021 #698; spec #692 "Shared pieces"), first for the two News
+// lists: a picture, a line of facts and the whole title. From `sm` the words stand under a 4:3
+// frame that shows the picture whole, 12 px inside it on surface-soft; below `sm` it is a row, the
+// words beside a 96 px square that shows it whole too (Product Owner, 2026-12-28: #698 comment
+// 8138046527, item 3). It shows no summary. It stands on white.
+//
+// The facts are the item's date and, where its list groups by one, its `label`, such as a News'
+// Health Topic on Health News. The title is an H3 under the list's heading, or an H2 on a page that
+// has none.
+//
+// A native link named by the title covers the whole card; the facts stay readable outside the
+// link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). Its answer to the pointer and to
+// focus, its outline under forced colours and its missing picture are the small card's
+// (SmallCard.astro, CardPicture.astro). The title is never cut to a number of lines. The picture's
+// side and the space beside it are in px, so a visitor's larger text size takes no room from the
+// words, and a word the title keeps whole (ThaiTitle) may break where the words' column is under
+// 8 rem, which only that size makes it.
+import type { ComponentProps } from "astro/types";
+import CardPicture from "./CardPicture.astro";
+import DateText from "./DateText.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props extends Pick<ComponentProps<typeof CardPicture>, "image" | "icon" | "eager"> {
+	href: string;
+	title: string;
+	date?: Date | string | null;
+	label?: string;
+	/** The title's level: 3 under a heading of the list's own, else 2. */
+	level: 2 | 3;
+}
+
+const { href, title, date, label, level, image, icon, eager } = Astro.props;
+const titleId = `picture-card-${crypto.randomUUID()}`;
+const Title = level === 2 ? "h2" : "h3";
+---
+
+<article class="group relative grid grid-cols-[96px_minmax(0,1fr)] items-center gap-[16px] sm:grid-cols-1 sm:gap-3 forced-colors:border forced-colors:p-2">
+	<CardPicture
+		image={image}
+		icon={icon}
+		eager={eager}
+		sizes="(min-width: 64rem) 24rem, (min-width: 40rem) 50vw, 96px"
+		frame="card"
+		class="relative aspect-square rounded-14 sm:aspect-4/3 sm:rounded-20"
+	/>
+	<div class="@container min-w-0">
+		<p class="text-14 wrap-anywhere text-text-secondary">
+			{date && <DateText value={date} />}
+			{date && label && <span aria-hidden="true"> · </span>}
+			{label}
+		</p>
+		<Title
+			id={titleId}
+			class="mt-0.5 text-row-title wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline sm:text-picture-card-title @max-[8rem]:[&_span]:whitespace-normal"
+		>
+			<ThaiTitle text={title} />
+		</Title>
+	</div>
+	<a href={href} aria-labelledby={titleId} class="absolute inset-0 rounded-14 sm:rounded-20"></a>
+</article>

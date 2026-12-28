@@ -117,7 +117,8 @@
 	 * title; a section's heading; a card's title, in two sizes; the name on a card with a drawing,
 	 * the title of a text card (#697) and
 	 * the label of a Quick Access tile (#695 comment 8115974934, item 4); the title of the Homepage's
-	 * lead News, of its large Activity tile, of a row and of a small card (#696); text; the telephone
+	 * lead News, of its large Activity tile, of a row, of a list's picture card from `sm` (#698) and
+	 * of a small card (#696); text; the telephone
 	 * number of the Homepage's Contact section; the number of a status page.
 	 */
 	--text-headline: clamp(2rem, 5.6vw, 4.25rem); /* 32 to 68 / 1.25 / 500 */
@@ -162,6 +163,9 @@
 	--text-row-title: 1.0625rem; /* 17 / 1.45 / 500 */
 	--text-row-title--line-height: 1.45;
 	--text-row-title--font-weight: 500;
+	--text-picture-card-title: 1.125rem; /* 18 / 1.45 / 500 */
+	--text-picture-card-title--line-height: 1.45;
+	--text-picture-card-title--font-weight: 500;
 	--text-small-card-title: 1rem; /* 16 / 1.45 / 500 */
 	--text-small-card-title--line-height: 1.45;
 	--text-small-card-title--font-weight: 500;

@@ -1,0 +1,32 @@
+---
+// What a list on the light hero shows when it has nothing to show (Feature 021 #698; spec #692
+// "Shared pieces"), in the place of EmptyState.astro as the lists' own tickets reach them: a white
+// card with a dashed edge, a drawing, the message and, where there is one, a way to go on. It
+// stands on bg-page.
+import type { DrawingName } from "../lib/drawing-choice";
+import ChosenDrawing from "./ChosenDrawing.astro";
+
+interface Props {
+	drawing: DrawingName;
+	message: string;
+	action?: { href: string; label: string };
+}
+
+const { drawing, message, action } = Astro.props;
+---
+
+<div
+	data-testid="empty-panel"
+	class="flex flex-col items-center rounded-24 border border-dashed border-border-default bg-surface-base px-4 py-[clamp(1.75rem,5vw,3.5rem)] text-center"
+>
+	<ChosenDrawing name={drawing} class="size-22" />
+	<p class="mt-3 text-body-large font-medium wrap-anywhere text-text-primary">{message}</p>
+	{action && (
+		<a
+			href={action.href}
+			class="mt-4 inline-flex min-h-12 items-center rounded-pill border border-transparent bg-brand-dark px-6 py-2 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors"
+		>
+			{action.label}
+		</a>
+	)}
+</div>

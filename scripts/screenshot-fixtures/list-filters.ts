@@ -11,7 +11,6 @@ import type { Fixtures } from "../capture-with-fixtures.ts";
 const LISTS = [
 	{ name: "documents", path: "/documents" },
 	{ name: "health-content", path: "/health/content" },
-	{ name: "news-health", path: "/news/health" },
 	{ name: "services", path: "/services" },
 ];
 

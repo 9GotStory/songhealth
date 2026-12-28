@@ -1,6 +1,8 @@
 // Two-row phone pagination (Feature 007 #196; spec #190 "Pagination", Seam A; Product Owner,
 // #190 comment 6707205912, Pagination B). The suite's own News make real first, middle, last and
-// single-page results, and each case follows the pager's real links.
+// single-page results, and each case follows the pager's real links. The News lists have the pager
+// of the illustration redesign (Feature 021 #698; spec #692 "News and Health News"), whose number
+// keeps its own row below 640 px; search keeps the older look until its own ticket.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -25,6 +27,7 @@ import {
 	searchPath,
 	test,
 	thaiWord,
+	tokenColor,
 } from "./public.helpers";
 
 /** The News list's page size (src/lib/news.ts). */
@@ -99,9 +102,16 @@ async function measurePager(page: Page) {
 	const link = async (name: string) => {
 		const anchor = nav.getByRole("link", { name });
 		if ((await anchor.count()) === 0) return undefined;
-		return { box: await boxOf(anchor, name), label: await textOf(anchor) };
+		const look = await anchor.evaluate((element) => {
+			const { backgroundColor, color, borderTopLeftRadius, fontWeight } = getComputedStyle(element);
+			return { ground: backgroundColor, words: color, radius: borderTopLeftRadius, fontWeight };
+		});
+		return { box: await boxOf(anchor, name), label: await textOf(anchor), look };
 	};
+	const list = page.getByRole("list").filter({ has: page.getByRole("article") });
+	const above = (await list.count()) === 1 ? await boxOf(list, "the list") : undefined;
 	return {
+		above,
 		nav: await boxOf(nav, "the pager"),
 		number: await textOf(nav.getByText(/^หน้า \d+$/)),
 		previous: await link(PREVIOUS),
@@ -168,6 +178,57 @@ function expectLayouts(width: number, layouts: PagerLayouts): void {
 	for (const [label, layout] of measured) expectLinks(layout, label);
 	const expectNumber = width < 640 ? expectNumberAbove : expectNumberBetween;
 	for (const [label, layout] of measured) expectNumber(layout, label);
+}
+
+/**
+ * The News lists' pager: its buttons filled brand-dark with white words, 48 px high, the whole of
+ * it centred, 24 px apart from 640 px with the number between them, and 12 px below it with the
+ * number on its own row above. It stands 28 to 48 px under the cards by the window's width.
+ */
+async function expectNewsPagers(page: Page, width: number, layouts: PagerLayouts): Promise<void> {
+	const look = {
+		ground: await tokenColor(page, "brand-dark"),
+		words: await tokenColor(page, "surface-base"),
+		radius: "999px",
+		fontWeight: "600",
+	};
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+	for (const [label, { nav, number, previous, next, above }] of layouts) {
+		const links = [previous, next].filter((link) => link !== undefined);
+		const boxes = links.map(({ box }) => ({ left: box.x, right: box.x + box.width }));
+		const row =
+			width < 640
+				? boxes
+				: [...(previous ? boxes.slice(0, 1) : []), number, ...(next ? boxes.slice(-1) : [])];
+		const middle = nav.x + nav.width / 2;
+		seen[label] = {
+			looks: links.map((link) => link.look),
+			tall: links.map(({ box }) => Math.round(box.height)),
+			oneLine: links.map(({ label: words }) => words.lines),
+			number:
+				width < 640
+					? links.every(({ box }) => box.y >= number.bottom) &&
+						near((number.left + number.right) / 2, middle)
+					: links.every(({ box }) =>
+							near((number.top + number.bottom) / 2, box.y + box.height / 2),
+						),
+			gaps: row.slice(1).map(({ left }, index) => Math.round(left - row[index].right)),
+			centred: near((row[0].left + row.at(-1)!.right) / 2, middle),
+			above: above && Math.round(nav.y - (above.y + above.height)),
+		};
+		expected[label] = {
+			looks: links.map(() => look),
+			tall: links.map(() => 48),
+			oneLine: links.map(() => 1),
+			number: true,
+			gaps: row.slice(1).map(() => (width < 640 ? 12 : 24)),
+			centred: true,
+			above: Math.round(Math.min(48, Math.max(28, width * 0.04))),
+		};
+	}
+	expect(seen, `the pagers at ${width} px`).toEqual(expected);
 }
 
 /** Move focus to the pager's link `name` and follow it with Enter. */
@@ -237,7 +298,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 			await expectPager(page, state);
 		}
 
-		expectLayouts(width, layouts);
+		await expectNewsPagers(page, width, layouts);
 	});
 }
 
@@ -261,7 +322,7 @@ for (const width of [320, 1440]) {
 	});
 }
 
-for (const width of [320, 640]) {
+for (const width of [320, 639, 640, 1440]) {
 	test(`at ${width} px search results keep their query and group through the pager`, async ({
 		page,
 	}) => {
@@ -336,11 +397,16 @@ test.describe("without client JavaScript", () => {
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
-			const layouts: PagerLayouts = [];
-			for (const [first, second] of [
-				[listPath(threePages), listPath(threePages, 2)],
-				[searchPath({ q: word, group: "news" }), searchPath({ q: word, group: "news", page: "2" })],
-			]) {
+			const newsLayouts: PagerLayouts = [];
+			const searchLayouts: PagerLayouts = [];
+			for (const [first, second, layouts] of [
+				[listPath(threePages), listPath(threePages, 2), newsLayouts],
+				[
+					searchPath({ q: word, group: "news" }),
+					searchPath({ q: word, group: "news", page: "2" }),
+					searchLayouts,
+				],
+			] as const) {
 				await page.goto(first);
 				layouts.push([first, await measurePager(page)]);
 				await pressPagerLink(page, NEXT);
@@ -349,7 +415,9 @@ test.describe("without client JavaScript", () => {
 				await pressPagerLink(page, PREVIOUS);
 				await expect(page).toHaveURL(first);
 			}
-			expectLayouts(width, layouts);
+			expectLayouts(width, searchLayouts);
+			await page.goto(listPath(threePages));
+			await expectNewsPagers(page, width, newsLayouts);
 		});
 	}
 });

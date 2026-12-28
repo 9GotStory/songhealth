@@ -1,8 +1,11 @@
 // Phone breadcrumbs (Feature 007 #192; spec #190 "Breadcrumb below 640 px", Seam A).
 // Only the current label clips below 640 px; ancestors, full text and the H1 survive.
 // Synthetic Health Content exercises the deeper public hierarchy through the existing harness.
+// A page on the light hero keeps its breadcrumb on one line at every width (Feature 021 #698;
+// Product Owner, 2026-12-28: #698 comment 8138046527); every other page wraps it as above until
+// its own ticket.
 
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
 	createSyntheticDraft,
@@ -21,7 +24,9 @@ import {
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	expectVisibleFocusOnEveryStop,
+	HERO_WIDTHS,
 	test,
+	withLargeText,
 } from "./public.helpers";
 
 const ANCESTORS = [
@@ -140,6 +145,68 @@ for (const width of [320, 375, 639, 640, 1440]) {
 		}
 	});
 }
+
+test("on the light hero of /news and /news/health the breadcrumb takes one line at every width, its links whole and 44 px high, and at a text size of 200% its current page alone is cut, with an ellipsis, its text kept", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(60_000);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const read = async (view: Page, state: string, widths: readonly number[], cut: boolean) => {
+		for (const [path, crumbs, name] of [
+			["/news", [HOME_CRUMB], "ข่าวสาร"],
+			["/news/health", [HOME_CRUMB, SECTION_CRUMBS.news], "ข่าวสุขภาพ"],
+		] as const) {
+			await view.goto(path);
+			await view.evaluate(() => document.fonts.ready);
+			await expectBreadcrumb(view, crumbs, name);
+			const trail = view.getByTestId("page-hero").getByRole("navigation", {
+				name: "เส้นทางนำทาง",
+			});
+			for (const width of widths) {
+				await view.setViewportSize({ width, height: 900 });
+				await expectNoHorizontalScroll(view, `${path} ${state} at ${width} px`);
+				const where = `${path}, ${state}, at ${width} px`;
+				expected[where] = {
+					rows: 1,
+					links: crumbs.map(() => ({ whole: true, tall: true })),
+					current: { lines: 1, ellipsis: true, cut: cut && path === "/news/health" },
+				};
+				if ((await trail.count()) !== 1) {
+					seen[where] = "no light hero";
+					continue;
+				}
+				const current = trail.locator('[aria-current="page"]');
+				const middles = await trail.locator("a, [aria-current]").evaluateAll((parts) =>
+					parts.map((part) => {
+						const { top, bottom } = part.getBoundingClientRect();
+						return (top + bottom) / 2;
+					}),
+				);
+				const links = [];
+				for (const link of await trail.getByRole("link").all()) {
+					const { lines, clipped, outside } = await textLayout(link);
+					links.push({
+						whole: lines === 1 && !clipped && !outside,
+						tall: (await boxOf(link, where)).height >= 44,
+					});
+				}
+				const { lines, ellipsis, clipped } = await textLayout(current);
+				seen[where] = {
+					rows: Math.max(...middles) - Math.min(...middles) < 6 ? 1 : "more",
+					links,
+					current: { lines, ellipsis, cut: clipped },
+				};
+			}
+		}
+	};
+	await read(page, "as it is", HERO_WIDTHS, false);
+	// The names of these two pages fit a phone, so a larger text size makes one too long.
+	await withLargeText({ playwright, baseURL }, (large) => read(large, "at 200%", [320], true));
+	expect(seen).toEqual(expected);
+});
 
 test.describe("without client JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
