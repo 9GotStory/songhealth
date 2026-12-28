@@ -467,7 +467,14 @@ const emptyLookAsSpecified = async (page: Page) => ({
 	hidden: true,
 });
 
-test("on a first page the newest News is in the hero's card with ล่าสุด, its date, its title, อ่านรายละเอียด and its picture, and is not repeated; the others follow under ข่าวก่อนหน้านี้, twelve News in all, and with one News alone no heading follows; a second page and a view narrowed to a Health Topic show the centred hero and every item as a card", async ({
+/** The space between the hero's lower edge and the footer, in px. */
+async function roomUnderHero(page: Page) {
+	const hero = await boxOf(listParts(page).hero, "the hero");
+	const footer = await boxOf(page.getByRole("contentinfo"), "the footer");
+	return Math.round(footer.y - hero.y - hero.height);
+}
+
+test("on a first page the newest News is in the hero's card with ล่าสุด, its date, its title, อ่านรายละเอียด and its picture, and is not repeated; the others follow under ข่าวก่อนหน้านี้, twelve News in all, and with one News alone no heading follows, only 28 px of room over the footer on a phone; a second page and a view narrowed to a Health Topic show the centred hero and every item as a card", async ({
 	page,
 }) => {
 	test.setTimeout(180_000);
@@ -522,6 +529,13 @@ test("on a first page the newest News is in the hero's card with ล่าสุ
 						level: count > 1 ? ["h3"] : [],
 						cards: titles.slice(1, PAGE_SIZE),
 					};
+					// On a phone the window's height leaves no room by itself.
+					if (count === 1) {
+						await page.setViewportSize({ width: 375, height: 667 });
+						seen[`${state}, room over the footer`] = await roomUnderHero(page);
+						expected[`${state}, room over the footer`] = 28;
+						await page.setViewportSize(DESKTOP_VIEWPORT);
+					}
 				}
 			}
 			const titles = published.map(({ title }) => title);

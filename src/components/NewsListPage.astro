@@ -64,7 +64,7 @@ const DRAWINGS = {
 	},
 } as const;
 
-/** How many pictures of the list load at once: the first row's, in view as the page opens. */
+/** How many pictures of the list load at once: the first row's where three cards make one. */
 const EAGER = 3;
 
 const {
@@ -168,13 +168,13 @@ const space = "py-[clamp(1.75rem,4vw,3.5rem)]";
 				<Pager page={page} hasMore={hasMore} />
 			</div>
 		</List>
+	) : newest ? (
+		<div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />
 	) : (
-		!newest && (
-			<div class={`bg-bg-page ${space}`}>
-				<div class="page-container">
-					<EmptyPanel drawing="news" message={empty.message} action={empty.action} />
-				</div>
+		<div class={`bg-bg-page ${space}`}>
+			<div class="page-container">
+				<EmptyPanel drawing="news" message={empty.message} action={empty.action} />
 			</div>
-		)
+		</div>
 	)}
 </SiteLayout>

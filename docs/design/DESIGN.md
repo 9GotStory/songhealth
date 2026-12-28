@@ -519,6 +519,8 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `text-primary` (a chip's words) on `surface-soft`; on a text card's `bg-page` ground, `brand-dark` (the title), `text-primary` (the summary) and `text-secondary` (the Health Topic and the date): measured at `3269fad` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/homepage-health-contact.ts` at the five widths (§7.3, §8.8, #697) | 14.82:1; 11.52:1, 15.61:1 and 4.69:1 |
 | On the Contact Summary's light green half, `brand-dark` (the heading, the telephone number, the clear button's words) and `text-secondary-on-soft` (the opening hours); on its white half, `text-primary` (the address) and `brand-dark` (the links): the same run, the clear button's words read inside its edge (§8.11, #697) | 10.01:1 or more (1,440 px) and 4.75:1 or more (320 px); 16.54:1 and 12.21:1 |
 | `brand-primary` focus ring of a chip and a text card, on `surface-base`; of the Contact Summary's telephone number and buttons, on its light green half, and of its links, on `surface-base`: measured at `3269fad` with `scripts/measure-focus-contrast.ts` at the five widths (§8.8, §8.11, #697) | under the ring 6.45:1; 5.27:1 or more (320 px) and 6.45:1. Beside it, 1 % of its neighbours or less are under 3:1, blended pixels at a button's edge |
+| On the light hero of the News lists, in both forms, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the lead, "ประเด็นสุขภาพ") and `brand-dark` (the H1); a chip's words; `brand-dark` (a title), `text-secondary` (a date, a Health Topic) and `text-primary` (the pager's number, an empty state's message) on `surface-base`: measured at `db73cc9` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/news-list.ts` at the five widths (§7.3, §7.9, #698) | 5.12:1 (1,024 px), 13.21:1 and 9.74:1 or more; 16.54:1, and the chosen chip's 12.21:1; 12.21:1, 4.97:1 and 16.54:1 |
+| `brand-primary` focus ring on the News lists: of a breadcrumb link and a chip, on the hero; of the hero's card there; of a picture card and the pager's and the empty state's links, on `surface-base`: the same run, with `scripts/measure-focus-contrast.ts` (§7.3, §7.9, #698) | under the ring 5.14:1 or more; 1 to 2 % of the card's ring under 3:1, where a drawing lies over the card's corner; 4.31:1 or more. Beside it, 3 % of its neighbours or less are under 3:1, blended pixels at the fractional edges |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -1653,8 +1655,9 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   out. A topic no News carries matches nothing, and then no topic is chosen.
 - **A first page that no topic narrows** has the newest News in the hero's card with the label
   "ล่าสุด", and does not repeat it: the others, eleven of the twelve a page holds, follow as picture
-  cards (§7.3) under the H2 "ข่าวก่อนหน้านี้" (`SectionTitle`), on white. One News alone has no
-  heading and nothing under the hero. A later page and a narrowed view have the centred hero and every
+  cards (§7.3) under the H2 "ข่าวก่อนหน้านี้" (`SectionTitle`), on white. The cards, and the empty
+  state, have 28 to 56 px over and under them. One News alone has no heading and no section under the
+  hero, only that room before the footer. A later page and a narrowed view have the centred hero and every
   News as a card, with no heading (`src/lib/list-first-page.ts` `newestApart`).
 - **The drawings:** on `/news` `megaphone` and `heart` at the card's corners, and `heart`, `leaf`,
   `shield` and `megaphone` around the centred words. On Health News `heart` and `megaphone` at the
@@ -4527,6 +4530,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   every picture whole, a new pager and a new empty state (§7.9, §7.3). The category and the summary
   leave the News cards, and a first page shows its twelve News as one and eleven. The breadcrumb takes
   one line at every width in that hero (§7.5; Sitemap `03` §14). `HeroCard` is the Homepage's Featured
-  card as a shared piece, which looks as it did. §3.1 gains `picture-card-title`. §2, §4, §5, §5.1, §6,
+  card as a shared piece, which looks as it did. §3.1 gains `picture-card-title`, §3.2 the lists' readings. §2, §4, §5, §5.1, §6,
   §7.1, §7.6, §7.7, §7.8, §8.1, §8.12 and §10 follow. Authority: spec #692 "The hero (every page)", "Chips",
   "Shared pieces" and "News and Health News", and #698 comment 8138046527.
