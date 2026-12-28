@@ -381,7 +381,8 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 					});
 				}
 				await expectNoHorizontalScroll(page, "Homepage cards");
-				// Each card with the part of it a citizen points at: a drawing, a visual's tile, a picture.
+				// Each card with the part of it a citizen points at: a drawing, a picture or its tile, a
+				// date, a title.
 				for (const [fixture, card, part, path] of [
 					[service, serviceCard, serviceCard.locator('[data-testid^="drawing-"]'), "/services/"],
 					[activity, activityCard, activityCard.locator("svg.lucide-camera"), "/activities/"],

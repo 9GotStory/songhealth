@@ -1869,7 +1869,14 @@ test("Health Information shows the latest 4 published Health Content as text car
 		"a picture, an icon or a drawing": await cards.locator("img, svg").count(),
 	};
 	const expected: typeof seen = { "a picture, an icon or a drawing": 0 };
-	for (const width of [1440, 1024, 1023, 768, 767, 640, 375, 320]) {
+	// White on the page's colour, or the page's colour on white: the ground its section has not.
+	const groundOf = (part: Locator) =>
+		part.evaluate((element) => getComputedStyle(element).backgroundColor);
+	expect(
+		[await groundOf(cards.first().getByTestId("text-card-surface")), await groundOf(health)].sort(),
+		"the card's ground and its section's",
+	).toEqual([await tokenColor(page, "surface-base"), await tokenColor(page, "bg-page")].sort());
+	for (const width of [1440, 1100, 1099, 1024, 1023, 768, 767, 640, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		const wide = width >= 768;
 		/** What a card shows, from its top down. */
@@ -1880,13 +1887,24 @@ test("Health Information shows the latest 4 published Health Content as text car
 					.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
 					.map((line) => (line as HTMLElement).innerText.replace(/\s+/g, " ").trim()),
 			);
+		const [first, beside, under] = [
+			await boxOf(cards.nth(0), "the first card"),
+			await boxOf(cards.nth(1), "the second card"),
+			await boxOf(cards.nth(wide ? 2 : 1), "the card under the first"),
+		];
+		const gap = width >= 1100 ? 24 : wide ? 16 : 12;
 		seen[width] = {
 			rows: await itemsPerRow(cards),
+			gaps: [
+				wide ? Math.round(beside.x - first.x - first.width) : gap,
+				Math.round(under.y - first.y - first.height),
+			],
 			newest: await lines(newest),
 			"no topic": await lines(untopical),
 		};
 		expected[width] = {
 			rows: wide ? [2, 2] : [1, 1, 1, 1],
+			gaps: [gap, gap],
 			newest: wide
 				? [`${firstTopic.label} · ${today}`, newest.title, summary]
 				: [firstTopic.label, newest.title],
@@ -1895,9 +1913,14 @@ test("Health Information shows the latest 4 published Health Content as text car
 	}
 	await expectNoHorizontalScroll(page, "/ with a long Health Topic at 320 px");
 	expect(seen, "the cards at each width").toEqual(expected);
+	// The synthetic mark makes every topic here long, so the line is read where it has the room.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const topicAndDate = card(fourth).getByRole("paragraph").first();
+	await expect(topicAndDate).toContainText(today);
+	expect((await shownLines(topicAndDate)).lines, "the lines of the topic and the date").toBe(1);
 });
 
-test("one, two or three published Health Content show as many text cards at one width, the free place at the right left empty, and with none the section is left out", async ({
+test("one, two or three published Health Content show as many text cards at one width, the free place at the right left empty, and with none the section is left out, as the chips are while no Health Content has a Health Topic", async ({
 	page,
 }) => {
 	for (const { id } of await listPublishedEntries(admin, "health_content")) {
@@ -1912,11 +1935,13 @@ test("one, two or three published Health Content show as many text cards at one 
 	await expect(healthSection(page), "with no Health Content").toHaveCount(0);
 	const seen: Record<string, unknown> = {};
 	const cards = healthSection(page).getByRole("article");
+	const chips = healthSection(page).getByRole("list", { name: "ประเด็นสุขภาพ" });
 	try {
 		for (const [index, item] of items.entries()) {
 			await publish("health_content", item);
 			await page.goto("/");
 			await expect(cards.first().getByRole("heading")).toHaveText(item.title);
+			await expect(chips, "no Health Content has a topic, so no row of chips").toHaveCount(0);
 			const widths = await cards.evaluateAll((all) =>
 				all.map((card) => Math.round(card.getBoundingClientRect().width)),
 			);
@@ -1950,8 +1975,10 @@ test("a text card's date stays whole on one line with the dot before it, under t
 	await publish("health_content", item);
 	await page.goto("/");
 	const card = healthSection(page).getByRole("article").filter({ hasText: item.title });
+	// Every 16 px, so that at some widths the topic ends where the date alone would not fit.
+	const widths = Array.from({ length: 43 }, (_, step) => 768 + 16 * step);
 	const seen: Record<number, unknown> = {};
-	for (const width of [768, 1024, 1440]) {
+	for (const width of widths) {
 		await page.setViewportSize({ width, height: 900 });
 		seen[width] = await card.evaluate((element) => {
 			const date = element.querySelector("time");
@@ -1959,13 +1986,15 @@ test("a text card's date stays whole on one line with the dot before it, under t
 			const range = document.createRange();
 			range.selectNodeContents(date.parentElement!);
 			return {
-				words: date.parentElement!.textContent.replace(/\s+/g, " ").trim().startsWith("· "),
+				"after a dot": date.parentElement!.textContent.replace(/\s+/g, " ").trim().startsWith("· "),
 				lines: new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom))).size,
 			};
 		});
 	}
-	const whole = { words: true, lines: 1 };
-	expect(seen, "the dot and the date").toEqual({ 768: whole, 1024: whole, 1440: whole });
+	const whole = { "after a dot": true, lines: 1 };
+	expect(seen, "the dot and the date").toEqual(
+		Object.fromEntries(widths.map((width) => [width, whole])),
+	);
 });
 
 test("a chip shows for each Health Topic the Health Content list's filter offers, in the filter's order, and each opens the list narrowed to its topic, which shows only that topic's items", async ({
@@ -2035,19 +2064,19 @@ test("a chip shows for each Health Topic the Health Content list's filter offers
 	looks["under the pointer"] = await settled(look, pointedAt);
 	await page.mouse.move(0, 0);
 	// A chip is 44 px high or more at every width, and the row wraps inside the page.
-	const lowest: Record<number, boolean> = {};
+	const short: Record<number, number[]> = {};
 	for (const width of [1440, 768, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		const heights = await chips.evaluateAll((links) =>
 			links.map((link) => link.getBoundingClientRect().height),
 		);
-		lowest[width] = Math.min(...heights) >= 44;
+		short[width] = heights.filter((height) => height < 44);
 	}
 	await expectNoHorizontalScroll(page, "/ with the Health Topic chips at 320 px");
-	expect({ ...looks, "44 px high or more": lowest }, "a chip").toEqual({
+	expect({ ...looks, "under 44 px high": short }, "a chip").toEqual({
 		"at rest": atRest,
 		"under the pointer": pointedAt,
-		"44 px high or more": { 1440: true, 768: true, 375: true, 320: true },
+		"under 44 px high": { 1440: [], 768: [], 375: [], 320: [] },
 	});
 });
 
@@ -2176,7 +2205,7 @@ test.describe("without JavaScript", () => {
 		await expect(page).toHaveURL(searchResult);
 	});
 
-	test("the page shows every section, the Featured card and the hero's drawings", async ({
+	test("the page shows every section, the Featured card, the hero's drawings, the text cards under their chips and both halves of the Contact panel", async ({
 		page,
 	}) => {
 		await withEverySection("plain-page", async ({ featured, order }) => {
@@ -2185,6 +2214,16 @@ test.describe("without JavaScript", () => {
 			for (const heading of order) await expect(homepageSection(page, heading)).toBeVisible();
 			await expect(homepageSection(page, featured.title).getByRole("link")).toBeVisible();
 			await expect(heroWords(page).search).toBeVisible();
+			const health = healthSection(page);
+			await expect(health.getByRole("list", { name: "ประเด็นสุขภาพ" })).toBeVisible();
+			for (const card of await health.getByRole("article").all()) await expect(card).toBeVisible();
+			const { halves } = contactPanel(page);
+			await expect(halves.first().getByRole("link", { name: /^โทรศัพท์ / })).toBeVisible();
+			await expect(halves.last().getByRole("term")).toHaveText([
+				"ที่ตั้ง",
+				"อีเมล",
+				"ช่องทางทางการ",
+			]);
 			for (const name of HERO_DRAWINGS.card) {
 				await expect(heroOf(page).getByTestId(`drawing-${name}`)).toBeVisible();
 			}
@@ -2526,7 +2565,7 @@ test("the Contact Summary is one panel: on light green the heading ติดต�
 			const [first, second] = [...element.children].map((half) => getComputedStyle(half));
 			return {
 				panel: getComputedStyle(element).backgroundColor,
-				first: first.backgroundImage.startsWith("linear-gradient"),
+				first: first.backgroundImage,
 				second: second.backgroundImage,
 				lines: [...element.querySelectorAll("dl > div")].map(
 					(row) => getComputedStyle(row).borderTopWidth,
@@ -2535,11 +2574,12 @@ test("the Contact Summary is one panel: on light green the heading ติดต�
 		});
 		expect(grounds, "the halves' grounds and the lines between the rows").toEqual({
 			panel: await tokenColor(page, "surface-base"),
-			first: true,
+			first: `linear-gradient(135deg, ${await tokenColor(page, "surface-soft")} 0%, ${await tokenColor(page, "plain-visual-to")} 100%)`,
 			second: "none",
 			lines: ["0px", "1px", "1px"],
 		});
 
+		const tenths = (size: number) => Math.round(size * 10) / 10;
 		const targets = [telephone, feedback, more, map, email, ...(await channels.all())];
 		const seen: Record<number, unknown> = {};
 		const expected: typeof seen = {};
@@ -2558,15 +2598,14 @@ test("the Contact Summary is one panel: on light green the heading ติดต�
 				under: second.y >= first.y + first.height - 1,
 				inOrder: tops.every((top, index) => index === 0 || top > tops[index - 1]),
 				small: heights.filter((height) => height < 44),
-				size: parseFloat(await telephone.evaluate((link) => getComputedStyle(link).fontSize)),
+				size: tenths(
+					parseFloat(await telephone.evaluate((link) => getComputedStyle(link).fontSize)),
+				),
 			};
 			const wide = width >= 1024;
 			// 4.6 % of the window's width, from 34 to 52 px.
-			const size = { 1440: 52, 1024: 47.104, 1023: 47.058 }[width] ?? (width === 768 ? 35.328 : 34);
+			const size = tenths(Math.min(52, Math.max(34, width * 0.046)));
 			expected[width] = { beside: wide, under: !wide, inOrder: true, small: [], size };
-		}
-		for (const state of [seen, expected] as Array<Record<number, { size: number }>>) {
-			for (const read of Object.values(state)) read.size = Math.round(read.size * 10) / 10;
 		}
 		await expectNoHorizontalScroll(page, "/ with the Contact panel at 320 px");
 		expect(seen, "the panel at each width").toEqual(expected);
@@ -3087,9 +3126,10 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 }
 
 /**
- * Fail when the title of a News or an Activity on `view`, the Homepage in the state `state` names,
- * is held to a number of lines or ends under its item's foot at a width from 320 to 1440 px, or
- * when the large tile's gradient leaves less than 80 px of its picture clear above it.
+ * Fail when the title of a News, a Health Content or an Activity on `view`, the Homepage in the
+ * state `state` names, is held to a number of lines or ends under its item's foot at a width from
+ * 320 to 1440 px, or when the large tile's gradient leaves less than 80 px of its picture clear
+ * above it.
  */
 async function expectOwnTitlesWhole(view: Page, state: string) {
 	const faults: string[] = [];
@@ -3100,6 +3140,7 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 		await view.setViewportSize({ width, height: 900 });
 		for (const [name, items] of [
 			["News", newsCards(view)],
+			["Health Content", healthSection(view).getByRole("article")],
 			["Activity", activityTiles(view)],
 		] as const) {
 			for (const [index, item] of (await items.all()).entries()) {
@@ -3108,6 +3149,11 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 				const box = await boxOf(item, where);
 				const words = await boxOf(title, where);
 				if (!(await holdsNoLines(title))) faults.push(`${where}: held to its lines`);
+				if (name === "Health Content") {
+					for (const line of await item.getByRole("paragraph").all()) {
+						if (!(await holdsNoLines(line))) faults.push(`${where}: a text held to its lines`);
+					}
+				}
 				if (words.y + words.height > box.y + box.height) faults.push(`${where}: under its foot`);
 				if (name === "Activity" && index === 0) {
 					const clear = await item.locator("time").evaluate((time, top) => {
@@ -3122,7 +3168,7 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 			}
 		}
 	}
-	expect(faults, "the titles of News and the Activities").toEqual([]);
+	expect(faults, "the titles of News, Health Content and the Activities").toEqual([]);
 }
 
 /** A Health Topic longer than any the office has. */
@@ -3252,6 +3298,29 @@ test("with the longest title in every section nothing is past the window or cut 
 				});
 			},
 		);
+	});
+});
+
+test("a telephone number that is a link is whole in the Contact panel from 320 to 1440 px, also with the text spacing of SC 1.4.12 and at a browser text size of 200%", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(120_000);
+	const part = ['section[aria-labelledby="home-contact"]'];
+	const telephone = "+66 5459 1234 5678";
+	const link = (view: Page) =>
+		contactSection(view).getByRole("link", { name: `โทรศัพท์ ${telephone}`, exact: true });
+	await withOfficeContact(admin, { telephone }, {}, async () => {
+		await page.goto("/");
+		await expect(link(page)).toHaveAttribute("href", "tel:+66545912345678");
+		await expectPartsWhole(page, "as it is", part);
+		await page.addStyleTag({ content: TEXT_SPACING });
+		await expectPartsWhole(page, "with SC 1.4.12's spacing", part);
+		await withLargeText({ playwright, baseURL }, async (large) => {
+			await expect(link(large)).toBeVisible();
+			await expectPartsWhole(large, "at a text size of 32 px", part);
+		});
 	});
 });
 

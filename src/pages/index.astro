@@ -170,6 +170,9 @@ const shown = (Object.keys(sections) as Section[]).filter((section) => sections[
 /** The ground of `section`: white for the first the page shows, then the page's colour, in turn. */
 const groundOf = (section: Section) =>
 	shown.indexOf(section) % 2 === 0 ? "bg-surface-base" : "bg-bg-page";
+/** The ground of a card in `section`: the one the section does not stand on. */
+const cardGroundOf = (section: Section) =>
+	groundOf(section) === "bg-surface-base" ? "bg-bg-page" : "bg-surface-base";
 /** A section's space above and below; the Leadership strip has its own. */
 const space = "py-9 md:py-16 wide:py-20";
 ---
@@ -302,7 +305,7 @@ const space = "py-9 md:py-16 wide:py-20";
 								summary={data.summary}
 								topic={termsOf(data, "topic")[0]?.label}
 								date={data.publishedAt}
-								class={groundOf("health") === "bg-surface-base" ? "bg-bg-page" : "bg-surface-base"}
+								class={cardGroundOf("health")}
 							/>
 						</li>
 					))}
@@ -358,9 +361,7 @@ const space = "py-9 md:py-16 wide:py-20";
 							<HomeQuickLink
 								href={link.href}
 								label={link.label}
-								class={
-									groundOf("quickAccess") === "bg-surface-base" ? "bg-bg-page" : "bg-surface-base"
-								}
+								class={cardGroundOf("quickAccess")}
 							/>
 						</li>
 					))}

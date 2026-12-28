@@ -342,7 +342,32 @@ test("a Featured Service shows เรื่องเด่น without a date", a
 	});
 });
 
-test("the Featured card rises 4 px under the pointer and while it has focus, its focus ring with it, and a press on the strip it left opens the item", async ({
+/**
+ * Fail when `surface` moves under the pointer or on `link`'s focus with reduced motion preferred.
+ */
+async function expectKeepsItsPlace(page: Page, card: Locator, surface: Locator, link: Locator) {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	// Its place on the page, which a scroll leaves as it is.
+	const top = () =>
+		surface.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+	const rest = await top();
+	const places: Record<string, number> = {};
+	await card.hover();
+	await page.waitForTimeout(400);
+	places.pointer = Math.round(rest - (await top()));
+	await page.mouse.move(0, 0);
+	// A key first, so the focus is the keyboard's.
+	await page.keyboard.press("Tab");
+	await link.focus();
+	await page.waitForTimeout(400);
+	places.focus = Math.round(rest - (await top()));
+	expect(places, "how far the card has risen with reduced motion preferred").toEqual({
+		pointer: 0,
+		focus: 0,
+	});
+}
+
+test("the Featured card rises 4 px under the pointer and while it has focus, its focus ring with it, a press on the strip it left opens the item, and it keeps its place with reduced motion preferred", async ({
 	page,
 }) => {
 	const featured = await create("news", "hover-featured");
@@ -377,6 +402,8 @@ test("the Featured card rises 4 px under the pointer and while it has focus, its
 			.toBeCloseTo(place.y, 0);
 		await expectRisesUnderPointer(page, card, surface, 4);
 		await expect(page).toHaveURL(`/news/${featured.slug}`);
+		await page.goto("/");
+		await expectKeepsItsPlace(page, card, surface, card);
 	});
 });
 
@@ -734,7 +761,7 @@ test("the Service cards take the six tints in turn by their place, each ground r
 	});
 });
 
-test("under the pointer and on the keyboard's focus a Service card rises 4 px with the lifted shadow, its whole focus ring with it, and it opens from the strip it left", async ({
+test("under the pointer and on the keyboard's focus a Service card rises 4 px with the lifted shadow, its whole focus ring with it, it opens from the strip it left, and it keeps its place with reduced motion preferred", async ({
 	page,
 }) => {
 	const service = await createSyntheticService(admin, "hover");
@@ -774,6 +801,8 @@ test("under the pointer and on the keyboard's focus a Service card rises 4 px wi
 				.poll(async () => (await boxOf(part, name)).y, { message: `${name}, focused, has risen` })
 				.toBeCloseTo(place.y - 4, 0);
 		}
+		await page.goto("/");
+		await expectKeepsItsPlace(page, card, surface, link);
 	});
 });
 
