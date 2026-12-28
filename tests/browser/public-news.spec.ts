@@ -966,6 +966,26 @@ test("a picture card shows a portrait, a square and a landscape picture whole on
 	expect(seen).toEqual(expected);
 });
 
+test("a News of two Health Topics names one of them on Health News, and in a view narrowed to either names the one chosen", async ({
+	page,
+}) => {
+	const [one, two] = [await createTerm("topic", "ก หัวใจ"), await createTerm("topic", "ข ไต")];
+	const item = await createNews("two-topics", { taxonomies: { topic: [one.slug, two.slug] } });
+	await publish(item);
+	// The newest is in the hero's card, which names no topic.
+	await publishMany("two-topics-newest", 1, one);
+	const topicOn = async (path: string) => {
+		await page.goto(path);
+		const facts = listParts(page).cards.filter({ hasText: item.title }).locator("p").first();
+		return (await facts.innerText()).split("·").at(-1)?.trim();
+	};
+	expect([one.label, two.label], "a view of every topic").toContain(await topicOn("/news/health"));
+	expect({
+		one: await topicOn(`/news/health?topic=${one.slug}`),
+		two: await topicOn(`/news/health?topic=${two.slug}`),
+	}).toEqual({ one: one.label, two: two.label });
+});
+
 /** A token's colour, read on a page of the site. */
 async function tokenColorAt(page: Page, name: string): Promise<string> {
 	await page.goto("/news");

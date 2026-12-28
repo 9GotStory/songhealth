@@ -90,6 +90,14 @@ const views = [
 	{ href: "/news", label: "ข่าวทั้งหมด", chosen: view === "all" },
 	{ href: healthNewsPath(), label: HEALTH_NEWS_TITLE, chosen: view === "health" },
 ];
+/**
+ * The Health Topic a card on Health News names: the one that narrows the view, else the News' first
+ * (Product Owner, 2026-12-28: #698 comment 8141557688, item 1).
+ */
+const topicOf = (data: (typeof entries)[number]["data"]) => {
+	const own = termsOf(data, "topic");
+	return (own.find(({ slug }) => slug === topic) ?? own[0])?.label;
+};
 const topicChips = [
 	{ href: healthNewsPath(), label: "ทุกประเด็น", chosen: topic === "" },
 	...topics.map(({ slug, label }) => ({
@@ -156,7 +164,7 @@ const space = "py-[clamp(1.75rem,4vw,3.5rem)]";
 								href={newsPath(id)}
 								title={data.title}
 								date={data.publishedAt}
-								label={view === "health" ? termsOf(data, "topic")[0]?.label : undefined}
+								label={view === "health" ? topicOf(data) : undefined}
 								level={newest ? 3 : 2}
 								image={data.featured_image}
 								icon="newspaper"

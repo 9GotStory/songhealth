@@ -1103,7 +1103,8 @@ this document names:
     whole too (Product Owner, 2026-12-28: #698 comment 8138046527, item 3). The square and that space
     are in px.
   - **The facts** are the date, `14` in `text-secondary`, and on Health News a dot and the News' first
-    Health Topic. **The title** is `picture-card-title`, 18 px, and `row-title` below `sm`, in
+    Health Topic, or the one that narrows the view (Product Owner, 2026-12-28: #698 comment 8141557688,
+    item 1). **The title** is `picture-card-title`, 18 px, and `row-title` below `sm`, in
     `brand-dark`: an H3 under the list's own heading, else an H2. It is never cut to a number of
     lines. A word it keeps whole (§4.1) may break where its column is under 8 rem. The card shows no
     category and no summary.
@@ -4532,4 +4533,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   one line at every width in that hero (§7.5; Sitemap `03` §14). `HeroCard` is the Homepage's Featured
   card as a shared piece, which looks as it did. §3.1 gains `picture-card-title`, §3.2 the lists' readings. §2, §4, §5, §5.1, §6,
   §7.1, §7.6, §7.7, §7.8, §8.1, §8.12 and §10 follow. Authority: spec #692 "The hero (every page)", "Chips",
-  "Shared pieces" and "News and Health News", and #698 comment 8138046527.
+  "Shared pieces" and "News and Health News", and #698 comments 8138046527 and 8141557688.
