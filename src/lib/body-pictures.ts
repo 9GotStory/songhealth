@@ -53,7 +53,7 @@ function picturesOf(block: Block): BodyPicture[] | undefined {
  */
 export function splitEndPictures<B extends Block>(
 	body: readonly B[],
-): { text: readonly B[]; pictures: BodyPicture[] } {
+): { text: B[]; pictures: BodyPicture[] } {
 	const pictures: BodyPicture[] = [];
 	let end = body.length;
 	while (end > 0) {
@@ -63,5 +63,5 @@ export function splitEndPictures<B extends Block>(
 		pictures.unshift(...(own ?? []));
 		end -= 1;
 	}
-	return pictures.length > 0 ? { text: body.slice(0, end), pictures } : { text: body, pictures };
+	return { text: body.slice(0, pictures.length > 0 ? end : undefined), pictures };
 }

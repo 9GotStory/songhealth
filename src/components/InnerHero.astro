@@ -1,10 +1,13 @@
 ---
 // The hero an inner page opens on (Feature 021 #698; spec #692 "The hero (every page)"), on
 // HeroBand's light band, in its lower form: the breadcrumb on one line at every width, the page's
-// H1 and its lead, then what the page adds, such as chips (ChipRow.astro).
+// H1 and its lead, then what the page adds, such as chips (ChipRow.astro). An item's page gives the
+// date its item was published in the slot `over-title`, and in the lead's place the summary staff
+// wrote, whose line breaks show and whose long web address wraps (#699).
 //
 // It has two forms. With a card in the slot `card` the words stand at the left and the card at
-// their right from `lg`, and the card under them below it. Without one the words are one centred
+// their right from `lg`, and the card under them below it; beside a `tall` card, a portrait
+// picture's, they start at its top, not half-way down it. Without one the words are one centred
 // column, with a drawing at each of the hero's corners `around` names from `lg`, where the window
 // has room for them.
 import type { ComponentProps } from "astro/types";
@@ -16,16 +19,23 @@ import HeroBand from "./HeroBand.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
-	/** The page's section, which the breadcrumb names. */
-	section: NavigationSection;
+	/** The page's section, which the breadcrumb names; a Basic Page belongs to none. */
+	section?: NavigationSection;
 	/** The page's own crumbs; a section's landing page has none. */
 	crumbs: Crumb[];
 	title: string;
-	lead: string;
+	/** The H1's greatest size, in px: 44 for an item whose title is a sentence (#699). */
+	titleSize?: 52 | 44;
+	/** The page's own sentence under the H1. */
+	lead?: string;
+	/** What staff wrote of the item, in the lead's place. */
+	summary?: string | null;
 	/** The ground of the section under the hero, which its wave takes. */
 	next: ComponentProps<typeof HeroBand>["next"];
 	/** Whether the slot `card` holds a card. */
 	card: boolean;
+	/** The card is taller than the words are likely to be. */
+	tall?: boolean;
 	/** The drawings around the centred words, by the corner each stands at. */
 	around: {
 		topLeft: DrawingName;
@@ -35,7 +45,18 @@ interface Props {
 	};
 }
 
-const { section, crumbs, title, lead, next, card: withCard, around } = Astro.props;
+const {
+	section,
+	crumbs,
+	title,
+	titleSize = 52,
+	lead,
+	summary,
+	next,
+	card: withCard,
+	tall = false,
+	around,
+} = Astro.props;
 ---
 
 <div data-testid="page-hero">
@@ -69,22 +90,43 @@ const { section, crumbs, title, lead, next, card: withCard, around } = Astro.pro
 			<div
 				class:list={[
 					"mt-[clamp(0.5rem,1.4vw,1rem)]",
-					withCard &&
-						"grid gap-9 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:items-center lg:gap-14",
+					withCard && "grid gap-9 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:gap-14",
+					withCard && (tall ? "lg:items-start" : "lg:items-center"),
 				]}
 			>
 				<div
 					class:list={[
 						"@container min-w-0",
 						!withCard && "mx-auto text-center lg:max-w-[min(54rem,66vw)]",
+						withCard && tall && "lg:pt-[clamp(1rem,3vw,2.75rem)]",
 					]}
 				>
-					<h1 class="text-page-title wrap-anywhere text-brand-dark @max-[12rem]:[&_span]:whitespace-normal">
+					<slot name="over-title" />
+					<h1
+						class:list={[
+							"wrap-anywhere text-brand-dark @max-[12rem]:[&_span]:whitespace-normal",
+							titleSize === 44 ? "text-page-title-44" : "text-page-title",
+						]}
+					>
 						<ThaiTitle text={title} />
 					</h1>
-					<p class={`mt-2 max-w-[42ch] text-copy text-text-primary ${withCard ? "" : "mx-auto"}`}>
-						{lead}
-					</p>
+					{lead && (
+						<p
+							class:list={["mt-2 max-w-[42ch] text-copy text-text-primary", !withCard && "mx-auto"]}
+						>
+							{lead}
+						</p>
+					)}
+					{summary && (
+						<p
+							class:list={[
+								"mt-2 max-w-184 text-copy wrap-anywhere whitespace-pre-line text-text-primary",
+								!withCard && "mx-auto",
+							]}
+						>
+							{summary}
+						</p>
+					)}
 					<slot />
 				</div>
 				<slot name="card" />

@@ -1,0 +1,43 @@
+---
+// "ข่าวล่าสุด" at the foot of a News item's page (Feature 021 #699; spec #692 "Shared pieces", "More
+// at a page's foot"): the newest other News as small cards on white, their pictures whole, since a
+// News picture often has words to read, with the link to the whole list. Two to a row from `sm`,
+// four from `lg` and rows below; fewer than four keep their size, and the free places at the right
+// stay empty. The page chooses them (src/lib/page-foot.ts) and leaves the section out without any.
+//
+// The heading and the cards rise in as they come into the window, where motion is allowed.
+import { newsPath, type NewsEntry } from "../lib/news";
+import SectionTitle from "./SectionTitle.astro";
+import SmallCard from "./SmallCard.astro";
+
+interface Props {
+	news: readonly NewsEntry[];
+}
+
+const { news } = Astro.props;
+---
+
+<section aria-labelledby="latest-news" class="bg-surface-base py-[clamp(1.75rem,4vw,3.5rem)]">
+	<div class="page-container">
+		<SectionTitle
+			id="latest-news"
+			title="ข่าวล่าสุด"
+			link={{ href: "/news", text: "ข่าวทั้งหมด" }}
+			class="scroll-reveal"
+		/>
+		<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4 wide:gap-6">
+			{news.map(({ id, data }) => (
+				<li class="scroll-reveal min-w-0">
+					<SmallCard
+						href={newsPath(id)}
+						title={data.title}
+						date={data.publishedAt}
+						image={data.featured_image}
+						icon="newspaper"
+						whole
+					/>
+				</li>
+			))}
+		</ul>
+	</div>
+</section>

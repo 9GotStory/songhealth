@@ -5,8 +5,9 @@
 // source file that renders EmDash's Image also asks src/lib/media.ts availableMedia() first, and
 // one that renders a rich-text body with EmDash's PortableText, whose image and gallery blocks
 // render the same way, passes the body through availableBody() first. This test reads the source:
-// every file that imports Image from "emdash/ui" imports availableMedia, and every file that
-// imports PortableText from "emdash/ui" imports availableBody.
+// every file that imports Image from "emdash/ui" imports availableMedia, or the type of the
+// pictures that src/lib/further-pictures.ts has asked about (#699), and every file that imports
+// PortableText from "emdash/ui" imports availableBody.
 //
 // A picture cropped to its box takes no placeholder (#298). EmDash's Image writes its blurhash
 // placeholder, which has no closing `;`, and the focal point's `object-position` as one inline
@@ -40,6 +41,10 @@ const IMAGE_ALIAS = /import\s*\{[^}]*\bImage\s+as\s+(\w+)[^}]*\}\s*from\s*["']em
 /** An import of EmDash's rich-text renderer. */
 const IMPORTS_PORTABLE_TEXT = /import\s*\{[^}]*\bPortableText\b[^}]*\}\s*from\s*["']emdash\/ui["']/;
 
+/** An import of the pictures src/lib/further-pictures.ts gives, each checked there. */
+const IMPORTS_CHECKED_PICTURES =
+	/import\s+type\s*\{\s*FurtherPicture\s*\}\s*from\s*["'][./]*lib\/further-pictures["']/;
+
 /** An import of the media check named `checkName` from src/lib/media.ts. */
 function importsCheck(checkName: string): RegExp {
 	return new RegExp(
@@ -68,7 +73,13 @@ async function renderersOf(
 	return renderers;
 }
 
-const imageRenderers = () => renderersOf(IMPORTS_IMAGE, "availableMedia");
+const imageRenderers = async () =>
+	Promise.all(
+		(await renderersOf(IMPORTS_IMAGE, "availableMedia")).map(async ({ file, checks }) => ({
+			file,
+			checks: checks || IMPORTS_CHECKED_PICTURES.test(await readFile(new URL(file, SRC), "utf8")),
+		})),
+	);
 const bodyRenderers = () => renderersOf(IMPORTS_PORTABLE_TEXT, "availableBody");
 
 describe("CMS images on public pages", () => {
@@ -84,6 +95,11 @@ describe("CMS images on public pages", () => {
 			.filter(({ checks }) => !checks)
 			.map(({ file }) => file);
 		assert.deepEqual(unchecked, [], "these files render EmDash's Image without availableMedia()");
+	});
+
+	it("finds the check in the module whose pictures a file may render without its own", async () => {
+		const source = await readFile(new URL("lib/further-pictures.ts", SRC), "utf8");
+		assert.match(source, /await availableMedia\(/);
 	});
 });
 

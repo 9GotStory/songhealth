@@ -13,6 +13,7 @@
 // send the visit to a third party (#51 user story 11); Songhealth configures no other provider.
 
 import type { FileValue, MediaValue, Storage } from "emdash";
+import type { BodyPicture } from "./body-pictures.ts";
 
 /** The part of `Astro.locals.emdash` that serves media. */
 export interface MediaRuntime {
@@ -77,16 +78,6 @@ export function lightboxData(set: "photos" | "picture", { width, height }: Media
 /** EmDash's route for a local media file, which a body image's URL names with its storage key. */
 const MEDIA_FILE_ROUTE = "/_emdash/api/media/file/";
 
-/** The image of a body's image block or gallery picture, as the Admin editor saves it. */
-interface BodyImage {
-	asset?: {
-		_ref?: string;
-		url?: string;
-		provider?: string;
-		meta?: { storageKey?: unknown };
-	};
-}
-
 /**
  * A body image as the media value whose stored file EmDash's renderer would show, or undefined
  * when it is not local media. The renderer takes the image's URL, else a URL built from a cached
@@ -95,7 +86,7 @@ interface BodyImage {
  * src/media/url.ts buildRenderMediaUrl). Any other URL is another origin's, like another
  * provider's media.
  */
-function bodyImageMedia(image: BodyImage): MediaValue | undefined {
+export function bodyImageMedia(image: BodyPicture): MediaValue | undefined {
 	const asset = image.asset ?? {};
 	if ((asset.provider ?? "local") !== "local") return undefined;
 	const storageKey = typeof asset.meta?.storageKey === "string" ? asset.meta.storageKey : "";
@@ -109,7 +100,7 @@ function bodyImageMedia(image: BodyImage): MediaValue | undefined {
 }
 
 /** Whether a body image's stored file can be served (availableMedia). */
-async function bodyImageAvailable(image: BodyImage, runtime: MediaRuntime | undefined) {
+async function bodyImageAvailable(image: BodyPicture, runtime: MediaRuntime | undefined) {
 	return (await availableMedia(bodyImageMedia(image), runtime)) !== undefined;
 }
 
@@ -127,10 +118,10 @@ export async function availableBody<B extends { _type: string }>(
 	const shown = await Promise.all(
 		blocks.map(async (block): Promise<B | undefined> => {
 			if (block._type === "image") {
-				return (await bodyImageAvailable(block as BodyImage, runtime)) ? block : undefined;
+				return (await bodyImageAvailable(block as BodyPicture, runtime)) ? block : undefined;
 			}
 			if (block._type === "gallery") {
-				const images = ((block as { images?: unknown }).images ?? []) as BodyImage[];
+				const images = ((block as { images?: unknown }).images ?? []) as BodyPicture[];
 				const available = await Promise.all(
 					images.map((image) => bodyImageAvailable(image, runtime)),
 				);

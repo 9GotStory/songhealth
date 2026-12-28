@@ -1,0 +1,24 @@
+---
+// The two drawings of the white card in a hero, at its upper right corner and its lower left
+// (Feature 021 #694, #699; spec #692 "The hero (every page)"). They may cover a corner of the card
+// and never a word (Product Owner, 2026-12-28: #698 comment 8141557688). What holds the card is
+// placed `relative` for them.
+import type { DrawingName } from "../lib/drawing-choice";
+import ChosenDrawing from "./ChosenDrawing.astro";
+
+interface Props {
+	upper: DrawingName;
+	lower: DrawingName;
+}
+
+const { upper, lower } = Astro.props;
+---
+
+<ChosenDrawing
+	name={upper}
+	class="absolute top-[clamp(-2.75rem,-3.4vw,-1.625rem)] right-1 z-1 size-[clamp(3.5rem,7vw,5.75rem)] rotate-8"
+/>
+<ChosenDrawing
+	name={lower}
+	class="absolute bottom-[clamp(-2.5rem,-3vw,-1.5rem)] left-[clamp(-2.125rem,-2.4vw,-0.5rem)] z-1 size-[clamp(3.5rem,7vw,5.75rem)] -rotate-8"
+/>

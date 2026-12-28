@@ -57,8 +57,10 @@ import {
 	HEADER_WIDEST,
 	HOME_CRUMB,
 	LeadingEntries,
+	HERO_WIDTHS,
 	LIST_END,
 	LIST_FIELD_LOOK,
+	LONGEST_TITLE,
 	SECTION_CRUMBS,
 	fileTileLines,
 	lightRowTile,
@@ -67,20 +69,26 @@ import {
 	rowTileShapeAcrossAsSpecified,
 	selfRunningEnds,
 	boxOf,
-	deepField,
 	documentRowParts,
+	drawingRounds,
+	drawingsShown,
+	entersAfter,
 	expect,
 	expectAboutSubpage,
 	expectAccessibleAtEachWidth,
 	expectAttentionLabelsOnOwnLine,
 	expectBreadcrumb,
 	expectDestinationCardsUnderPointer,
+	expectNoHorizontalScroll,
+	expectNoTextCutOff,
 	expectSecondLinkPlaces,
 	expectSiteNotFound,
 	fieldEdge,
 	FIELD_EDGE,
 	fieldParts,
 	gutterAt,
+	heldBack,
+	heroFormOf,
 	keyboardHrefsFrom,
 	listedItem,
 	listedTitles,
@@ -93,6 +101,8 @@ import {
 	readListField,
 	readWholeAtTwoWidths,
 	ringsOverFieldUnbanded,
+	roundsOf,
+	shownBox,
 	shownLines,
 	SHOWN_BY_FOCUS_ALONE,
 	shownOpacity,
@@ -100,9 +110,14 @@ import {
 	test,
 	testAccessibilityAndReflow,
 	testListOnField,
+	textStyle,
+	TEXT_SPACING,
 	thaiDate,
 	tokenColor,
 	menuEntry,
+	waveAndNext,
+	withLargeText,
+	wordsUnderDrawings,
 } from "./public.helpers";
 
 /**
@@ -1037,10 +1052,10 @@ test("/about/organization renders the published organization Basic Page under �
 	expect(seen, "the organization page's header on the field").toEqual(expected);
 });
 
-// A Basic Page opens on the deep field with the Post page's header, its body in the 48 rem text
-// column under the field, then its related Documents with their downloads under the Homepage's
-// section heading (Feature 012 #368; spec #365 "A Basic Page", decisions 2, 3 and 9, "Motion").
-test.describe("a Basic Page on the field", () => {
+// A Basic Page opens on the light hero, centred, its text in one column on white under it, then its
+// related Documents as every page shows them (Feature 021 #699; spec #692 "Basic Pages").
+// /about/organization keeps the deep field until its own ticket.
+test.describe("a Basic Page", () => {
 	/** The summary, with the line break staff typed. */
 	const SUMMARY = `${SYNTHETIC_FIXTURE_MARK} สรุปของหน้าบรรทัดแรก\n${SYNTHETIC_FIXTURE_MARK} สรุปของหน้าบรรทัดที่สอง`;
 	/** The body's first and last paragraphs, a heading between them. */
@@ -1052,7 +1067,9 @@ test.describe("a Basic Page on the field", () => {
 		portableTextBlock(BODY_HEADING, "h2"),
 		portableTextBlock(BODY_END),
 	];
-	const RELATED = { title: "เอกสารที่เกี่ยวข้อง", label: "เอกสารเผยแพร่" };
+	const RELATED = "เอกสารที่เกี่ยวข้อง";
+	/** The drawings at the hero's top corners: a page's own, and any other's. */
+	const DRAWINGS = { privacy: ["shield", "document"], other: ["care", "people"] };
 	/** Its summary, body and two related Documents, the first superseded. */
 	let full: DraftFixture;
 	let related: DraftFixture[];
@@ -1063,6 +1080,31 @@ test.describe("a Basic Page on the field", () => {
 	/** Its title alone. */
 	let titleOnly: DraftFixture;
 	const pathOf = (fixture: DraftFixture) => `/pages/${fixture.slug}`;
+
+	/** The parts of a Basic Page, as the page shows them now. */
+	function basicParts(page: Page) {
+		const main = page.getByRole("main");
+		const hero = main.getByTestId("page-hero");
+		const region = main.getByRole("region", { name: RELATED });
+		return {
+			main,
+			hero,
+			breadcrumb: hero.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+			title: hero.getByRole("heading", { level: 1 }),
+			summary: hero.getByText(SUMMARY, { exact: true }),
+			card: hero.getByTestId("picture-frame"),
+			start: main.getByText(BODY_START, { exact: true }),
+			end: main.getByText(BODY_END, { exact: true }),
+			region,
+			rows: region.getByRole("article"),
+		};
+	}
+
+	/** How the hero of a Basic Page lies as the page is laid out now. */
+	function basicHeroForm(page: Page) {
+		const { hero, breadcrumb, title, summary, card } = basicParts(page);
+		return heroFormOf(page, { hero, words: [breadcrumb, title, summary], title, card });
+	}
 
 	test.beforeAll(async () => {
 		related = [];
@@ -1076,355 +1118,258 @@ test.describe("a Basic Page on the field", () => {
 			related.push(document);
 		}
 		const references = { documents: related.map((document) => document.id) };
-		full = await createPage("field-full", {
-			data: { summary: SUMMARY, body: BODY },
-			references,
-		});
-		noSummary = await createPage("field-no-summary", { data: { body: BODY } });
-		documentsOnly = await createPage("field-documents", { data: { summary: SUMMARY }, references });
-		titleOnly = await createPage("field-title");
+		full = await createPage("basic-full", { data: { summary: SUMMARY, body: BODY }, references });
+		noSummary = await createPage("basic-no-summary", { data: { body: BODY } });
+		documentsOnly = await createPage("basic-documents", { data: { summary: SUMMARY }, references });
+		titleOnly = await createPage("basic-title");
 		for (const fixture of [full, noSummary, documentsOnly, titleOnly]) {
 			await publish("pages", fixture);
 		}
 	});
 
-	test("a Basic Page opens on the deep field with the Post page's header: the breadcrumb in white, its title as the page's one H1 24 px under it, with no pill, icon tile or frame, in the Post page's sizes on both sides of 640 and 1,024 px, then its summary at body-large with its line breaks; the field has the small glow and no ring, and reaches 40 px under the header below 640 px and 48 px from 640 px; a page without a summary has no lead", async ({
+	test("it opens on the light hero, centred: the breadcrumb, its title as the page's one H1 and its summary with its line breaks, 736 px wide at most, one under another; two drawings at the top corners from 1,024 px that reach no word and none below, a shield and a document on the privacy page; no date, chip or card; the wave takes the white of the text; a page without a summary has none", async ({
 		page,
 	}) => {
-		await page.goto(pathOf(full));
-		const parts = fieldParts(page);
-		await expect(page.getByRole("heading", { level: 1 }), "one H1").toHaveCount(1);
-		const { seen, expected } = await readHeaderOnField(page, {
-			pills: [],
-			under: { text: SUMMARY, lines: 2 },
-		});
-		const look = await readListField(page);
-		seen.look = look;
-		expected.look = Object.fromEntries(
-			Object.keys(look).map((width) => [width, { glow: true, rings: 0 }]),
-		);
-		/** How far the field reaches under the header's last part, by width. */
-		const reach = async (last: Locator, widths: number[]) => {
-			const read: Record<number, number> = {};
-			for (const width of widths) {
-				await page.setViewportSize({ width, height: 900 });
-				if ((await parts.field.count()) !== 1) return "no field";
-				const lastBox = await boxOf(last, `at ${width} px: the header's last part`);
-				read[width] = Math.round(
-					(await fieldEdge(parts.field, `at ${width} px`)) - lastBox.y - lastBox.height,
-				);
-			}
-			return read;
-		};
-		const summary = parts.header.getByText(SUMMARY.split("\n")[0]);
-		seen.fieldUnderHeader = await reach(summary, [320, 639, 640, 1440]);
-		expected.fieldUnderHeader = { 320: 40, 639: 40, 640: 48, 1440: 48 };
-		const onField = (await parts.field.count()) === 1;
-		seen.glow = {};
-		for (const width of [639, 640]) {
-			await page.setViewportSize({ width, height: 900 });
-			(seen.glow as Record<number, string>)[width] = onField
-				? await parts.field.evaluate((element) =>
-						getComputedStyle(element).getPropertyValue("--deep-field-glow").trim(),
-					)
-				: "no field";
-		}
-		expected.glow = { 639: "45% 18rem at 100% 0%", 640: "28% 12rem at 100% 0%" };
-		seen.titleSize = {};
-		const title = page.getByRole("heading", { level: 1 });
-		for (const width of [639, 640, 1023, 1024]) {
-			await page.setViewportSize({ width, height: 900 });
-			(seen.titleSize as Record<number, string>)[width] = await title.evaluate(
-				(heading) => getComputedStyle(heading).fontSize,
-			);
-		}
-		// H3 below 640 px, H2 from 640 px and H1 from 1,024 px.
-		expected.titleSize = { 639: "24px", 640: "34px", 1023: "34px", 1024: "46px" };
-		seen.noTileOrFrame = {
-			// The breadcrumb's chevrons aside.
-			icons: onField ? await parts.header.locator("svg:not(nav svg)").count() : "no field",
-			frame: await page.getByTestId("picture-frame").count(),
-		};
-		expected.noTileOrFrame = { icons: 0, frame: 0 };
-
-		await page.goto(pathOf(noSummary));
-		seen.noSummary = {
-			title: await title.textContent(),
-			lead:
-				(await parts.field.count()) === 1 ? await parts.header.locator("p").count() : "no field",
-			fieldUnderHeader: await reach(parts.title, [639, 640]),
-		};
-		expected.noSummary = {
-			title: noSummary.title,
-			lead: 0,
-			fieldUnderHeader: { 639: 40, 640: 48 },
-		};
-		expect(seen, "a Basic Page's header on the field").toEqual(expected);
-	});
-
-	test("the body follows on the page's colour in the 48 rem text column, 32 px under the field below 1,024 px and 40 px from 1,024 px; 48 px under it เอกสารที่เกี่ยวข้อง with the section heading of Feature 008 (the folder-open tile, the label เอกสารเผยแพร่ and the H2), its rows 24 px under the heading below 640 px and 28 px from 640 px and 14 px apart, each with the light file tile, titled with an H3 and with its download, in the same column; then the page's own 64 px, 80 px from 1,024 px; without a body the Documents start where it would", async ({
-		page,
-	}) => {
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const region = main.getByRole("region", { name: RELATED.title });
-		const heading = region.getByRole("heading", { level: 2, name: RELATED.title });
-		const label = region.getByText(RELATED.label, { exact: true });
-		const tile = region.locator("svg.lucide-folder-open").locator("xpath=..");
-		const rows = region.getByRole("article");
-		const article = main.getByRole("article").filter({ has: parts.title });
-		/** From a part's bottom to the end of the article's content, inside its padding. */
-		const room = async (part: Locator, at: string) => {
-			const box = await boxOf(part, `${at}: the last part`);
-			const end = await article.evaluate((element) => element.getBoundingClientRect().bottom);
-			return Math.round(end - box.y - box.height);
-		};
 		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-
+		const expected: typeof seen = {};
 		await page.goto(pathOf(full));
-		const start = main.getByText(BODY_START, { exact: true });
-		const end = main.getByText(BODY_END, { exact: true });
-		const headingShown = (await label.count()) === 1 && (await tile.count()) === 1;
-		seen.related = {
-			rows: await rows.count(),
-			h3Titles: await rows.getByRole("heading", { level: 3 }).count(),
-			downloads: await rows.evaluateAll((articles) =>
-				articles.map(
-					(row) =>
-						[...row.querySelectorAll("a")]
-							.map((link) => link.textContent?.replace(/\s+/g, " ").trim())
-							.filter((words) => words?.startsWith("ดาวน์โหลด")).length,
-				),
-			),
-			labelColour: headingShown && (await label.evaluate((words) => getComputedStyle(words).color)),
-			tileGradient:
-				headingShown &&
-				(await tile.evaluate((element) =>
-					getComputedStyle(element).backgroundImage.includes("linear-gradient"),
-				)),
-			tileDecorative: headingShown && (await tile.getAttribute("aria-hidden")),
+		const white = await tokenColor(page, "surface-base");
+		const { hero, summary, title } = basicParts(page);
+		seen.page = {
+			headings: await page.getByRole("heading", { level: 1 }).allTextContents(),
+			dates: await hero.locator("time").count(),
+			links: await hero.getByRole("link").allTextContents(),
+			lines: (await summary.count()) === 1 && (await shownLines(summary)).lines,
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
 		};
-		expected.related = {
-			rows: 2,
-			h3Titles: 2,
-			downloads: [1, 1],
-			labelColour: await tokenColor(page, "brand-primary"),
-			tileGradient: true,
-			tileDecorative: "true",
+		expected.page = {
+			headings: [full.title],
+			dates: 0,
+			links: ["หน้าแรก"],
+			lines: 2,
+			wave: { wave: white, whole: true, next: white },
 		};
-		seen.rowNames = [];
-		for (const [index, document] of related.entries()) {
-			const row = rows.nth(index);
-			const { title, tile: rowTile } = documentRowParts(row, 3);
-			(seen.rowNames as unknown[]).push({
-				title: (await title.count()) === 1 && (await title.textContent())?.trim(),
-				// Each row's file tile is the light one (spec #417 "The light row tile").
-				tile: await rowTileLook(rowTile),
-				tileShape: await rowTileShapeAcross(rowTile),
-				download: await row
-					.getByRole("link", { name: `ดาวน์โหลด (PDF, 11.8 KB) ${document.title}`, exact: true })
-					.count(),
-			});
-		}
-		const lightFileTile = await lightRowTile(page, fileTileLines("PDF"));
-		expected.rowNames = related.map((document) => ({
-			title: document.title,
-			tile: lightFileTile,
-			tileShape: rowTileShapeAcrossAsSpecified(),
-			download: 1,
-		}));
-		for (const width of [320, 639, 640, 1023, 1024, 1440]) {
+		const form = (words: number, width: number, drawings: string[]) => ({
+			words,
+			stacked: true,
+			centred: true,
+			aligned: true,
+			card: "none",
+			drawings: width >= 1024 ? drawings : [],
+			hidden: true,
+			covered: [],
+		});
+		for (const width of HERO_WIDTHS) {
 			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			if (!headingShown || (await parts.field.count()) === 0) {
-				seen[width] = "no field or no section heading";
-			} else {
-				const fieldEnd = await fieldEdge(parts.field, at);
-				const startBox = await boxOf(start, `${at}: the body`);
-				const endBox = await boxOf(end, `${at}: the body's end`);
-				const regionBox = await boxOf(region, `${at}: เอกสารที่เกี่ยวข้อง`);
-				const tileBox = await boxOf(tile, `${at}: the tile`);
-				const headingBox = await boxOf(heading, `${at}: the H2`);
-				const labelBox = await boxOf(label, `${at}: the label`);
-				const first = await boxOf(rows.first(), `${at}: the first row`);
-				const second = await boxOf(rows.nth(1), `${at}: the second row`);
-				seen[width] = {
-					bodyUnderField: Math.round(startBox.y - fieldEnd),
-					// A paragraph takes the whole width of the column it is in.
-					bodyWidth: Math.round(startBox.width),
-					relatedUnderBody: Math.round(regionBox.y - endBox.y - endBox.height),
-					relatedWidth: Math.round(regionBox.width),
-					labelAboveHeading: labelBox.y < headingBox.y,
-					tileBeforeHeading: tileBox.x + tileBox.width <= headingBox.x,
-					rowsUnderHeading: Math.round(
-						first.y - Math.max(tileBox.y + tileBox.height, headingBox.y + headingBox.height),
-					),
-					rowsApart: Math.round(second.y - first.y - first.height),
-					roomAfterRelated: await room(rows.last(), at),
-				};
-			}
-			const column = Math.min(HEADER_WIDEST, width - 2 * gutterAt(width));
+			const box = await shownBox(summary);
+			seen[width] = {
+				form: await basicHeroForm(page),
+				titleSize: (await title.count()) === 1 && Math.round((await textStyle(title)).size * 10),
+				summary: box && box.width <= 736.5,
+			};
 			expected[width] = {
-				bodyUnderField: width < 1024 ? 32 : 40,
-				bodyWidth: column,
-				relatedUnderBody: 48,
-				relatedWidth: column,
-				labelAboveHeading: true,
-				tileBeforeHeading: true,
-				rowsUnderHeading: width < 640 ? 24 : 28,
-				rowsApart: 14,
-				roomAfterRelated: width < 1024 ? 64 : 80,
+				form: form(3, width, DRAWINGS.other),
+				titleSize: Math.round(Math.min(52, Math.max(30, width * 0.044)) * 10),
+				summary: true,
 			};
 		}
-
-		await page.goto(pathOf(documentsOnly));
-		const documentsOnlyRead: Record<number, unknown> = {};
-		for (const width of [1023, 1024]) {
-			await page.setViewportSize({ width, height: 900 });
-			documentsOnlyRead[width] =
-				(await region.count()) === 0 || (await parts.field.count()) === 0
-					? "no field or no section"
-					: Math.round(
-							(await boxOf(region, `at ${width} px: เอกสารที่เกี่ยวข้อง`)).y -
-								(await fieldEdge(parts.field, `at ${width} px`)),
-						);
-		}
-		seen.relatedUnderFieldWithoutBody = documentsOnlyRead;
-		expected.relatedUnderFieldWithoutBody = { 1023: 32, 1024: 40 };
-		expect(seen, "the body and เอกสารที่เกี่ยวข้อง under the field").toEqual(expected);
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.goto(pathOf(noSummary));
+		seen.noSummary = [await basicHeroForm(page), await hero.locator("p").count()];
+		expected.noSummary = [form(2, 1440, DRAWINGS.other), 0];
+		const { fixture: privacy } = await reservedPage("privacy", pageContent("privacy"));
+		await publish("pages", privacy);
+		await page.goto("/pages/privacy");
+		seen.privacy = await drawingsShown(hero);
+		expected.privacy = { names: DRAWINGS.privacy, hidden: true };
+		expect(seen, "a Basic Page's hero").toEqual(expected);
 	});
 
-	test("a Basic Page with its title alone ends with its field: no body and no เอกสารที่เกี่ยวข้อง, then the page's own 64 px below 1,024 px and 80 px from 1,024 px before the footer", async ({
+	test("the text is one centred column on white, 960 px wide at most, 12 to 28 px under the hero; 48 px under it เอกสารที่เกี่ยวข้อง in the same column, its rows 14 px apart, each with its light file tile, an H3 and its download; then 28 to 56 px; without a body the Documents start where it would, and a page with its title alone ends with its hero and that room", async ({
 		page,
 	}) => {
-		await page.goto(pathOf(titleOnly));
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const seen: Record<string, unknown> = {
-			related: await main.getByRole("region", { name: RELATED.title }).count(),
+		const { hero, start, end, region, rows } = basicParts(page);
+		const fluid = (width: number, least: number, share: number, most: number) =>
+			Math.round(Math.min(most, Math.max(least, width * share)));
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		const footerTop = async () => (await boxOf(page.getByRole("contentinfo"), "the footer")).y;
+
+		await page.goto(pathOf(full));
+		seen.related = {
+			headings: await region.getByRole("heading", { level: 2 }).allTextContents(),
+			titles: (await rows.getByRole("heading", { level: 3 }).allTextContents()).map((title) =>
+				title.trim(),
+			),
+			downloads: await Promise.all(
+				related.map((document) =>
+					region
+						.getByRole("link", { name: `ดาวน์โหลด (PDF, 11.8 KB) ${document.title}`, exact: true })
+						.count(),
+				),
+			),
+			tile: await rowTileLook(documentRowParts(rows.first(), 3).tile),
 		};
-		const expected: Record<string, unknown> = { related: 0 };
-		for (const width of [375, 1023, 1024, 1440]) {
+		expected.related = {
+			headings: [RELATED],
+			titles: related.map(({ title }) => title),
+			downloads: [1, 1],
+			tile: await lightRowTile(page, fileTileLines("PDF")),
+		};
+		for (const width of [320, 639, 640, 767, 768, 1007, 1008, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
-			if ((await parts.field.count()) !== 1) {
-				seen[width] = "no field";
-			} else {
-				const fieldEnd = await fieldEdge(parts.field, `at ${width} px`);
-				const article = main.getByRole("article").filter({ has: parts.title });
-				const [end, footer] = await Promise.all([
-					article.evaluate((element) => element.getBoundingClientRect().bottom),
-					page.getByRole("contentinfo").evaluate((element) => element.getBoundingClientRect().top),
-				]);
-				seen[width] = {
-					roomAfterField: Math.round(end - fieldEnd),
-					footerAfterPage: footer >= end - 0.5,
-				};
-			}
-			expected[width] = { roomAfterField: width < 1024 ? 64 : 80, footerAfterPage: true };
+			const at = `at ${width} px`;
+			const heroBox = await shownBox(hero);
+			const first = await boxOf(start, `${at}: the text`);
+			const last = await boxOf(end, `${at}: the text's end`);
+			const documents = await boxOf(region, `${at}: ${RELATED}`);
+			const [one, two] = [await boxOf(rows.first(), at), await boxOf(rows.nth(1), at)];
+			seen[width] = heroBox && {
+				under: Math.round(first.y - heroBox.y - heroBox.height),
+				widths: [Math.round(first.width), Math.round(documents.width)],
+				centred: Math.abs(first.x + first.width / 2 - width / 2) <= 1,
+				related: Math.round(documents.y - last.y - last.height),
+				apart: Math.round(two.y - one.y - one.height),
+				after: Math.round((await footerTop()) - two.y - two.height),
+			};
+			const column = Math.min(960, width - 2 * gutterAt(width));
+			expected[width] = {
+				under: fluid(width, 12, 0.02, 28),
+				widths: [column, column],
+				centred: true,
+				related: 48,
+				apart: 14,
+				after: fluid(width, 28, 0.04, 56),
+			};
 		}
-		expect(seen, "the page ends with its field").toEqual(expected);
+		for (const [name, fixture] of [
+			["documents alone", documentsOnly],
+			["title alone", titleOnly],
+		] as const) {
+			await page.goto(pathOf(fixture));
+			const heroBox = await shownBox(hero);
+			const under = heroBox ? heroBox.y + heroBox.height : NaN;
+			seen[name] = {
+				related: await region.count(),
+				room: Math.round(
+					(fixture === titleOnly ? await footerTop() : (await boxOf(region, name)).y) - under,
+				),
+			};
+			expected[name] = fixture === titleOnly ? { related: 0, room: 56 } : { related: 1, room: 28 };
+		}
+		expect(seen, "the text and เอกสารที่เกี่ยวข้อง").toEqual(expected);
 	});
 
-	test("with the longest title and a summary ending in a long web address, the header's breadcrumb, title and summary stay inside the window and show whole at 375 and 320 px, where the field would clip what passes it", async ({
+	test("every text is whole from 320 to 1,440 px with the longest title and a long web address in the summary, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways and no drawing reaches a word", async ({
 		page,
+		playwright,
+		baseURL,
 	}) => {
-		// An unbroken run of characters wraps anywhere (#368 comment 7028435491, item 2).
-		const summary = `${SYNTHETIC_FIXTURE_MARK} ${LONG_TITLE} https://example.invalid/documents/annual-health-service-plan-of-the-district-public-health-office-2570.pdf`;
-		const long = await createPage("field-long", {
-			data: { title: `${SYNTHETIC_FIXTURE_MARK} หน้า ${LONG_TITLE}`, summary },
+		test.setTimeout(120_000);
+		const long = await createPage("basic-long", {
+			data: {
+				title: LONGEST_TITLE,
+				summary: `${SYNTHETIC_FIXTURE_MARK} ${LONG_TITLE} https://example.invalid/documents/annual-health-service-plan-of-the-district-public-health-office-2570.pdf`,
+				body: BODY,
+			},
+			references: { documents: related.map((document) => document.id) },
 		});
 		await publish("pages", long);
-		await page.goto(pathOf(long));
-		const parts = fieldParts(page);
-		const seen: Record<number, unknown> = {};
-		const expected: Record<number, unknown> = {};
-		for (const width of [375, 320]) {
-			await page.setViewportSize({ width, height: 900 });
-			const read: Record<string, unknown> = {};
-			for (const [name, part] of [
-				["the breadcrumb", parts.breadcrumb],
-				["the title", parts.title],
-				["the summary", parts.header.getByText(summary)],
-			] as Array<[string, Locator]>) {
-				// Inside the window, and nothing of its text cut off at its own edge.
-				read[name] =
-					(await part.count()) === 1 &&
-					(await part.evaluate(
-						(element) =>
-							element.getBoundingClientRect().right <= window.innerWidth &&
-							element.getBoundingClientRect().left >= 0 &&
-							element.scrollWidth <= element.clientWidth,
-					));
+		const faults: string[] = [];
+		const read = async (view: Page, state: string) => {
+			await view.goto(pathOf(long));
+			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
+			const { hero } = basicParts(view);
+			if (!(await hero.count())) faults.push("no hero");
+			for (const width of HERO_WIDTHS) {
+				await view.setViewportSize({ width, height: 900 });
+				const where = `${state}, at ${width} px`;
+				for (const check of [
+					() => expectNoHorizontalScroll(view, where),
+					() => expectNoTextCutOff(view, where, "main"),
+				]) {
+					await check().catch((error: Error) => faults.push(error.message.slice(0, 600)));
+				}
+				if (await hero.count()) {
+					for (const words of await wordsUnderDrawings(hero)) {
+						faults.push(`${where}: a drawing over ${words}`);
+					}
+				}
 			}
-			seen[width] = read;
-			expected[width] = { "the breadcrumb": true, "the title": true, "the summary": true };
-		}
-		expect(seen, "the header inside the window").toEqual(expected);
+		};
+		await read(page, "as it is");
+		await read(page, "spacing");
+		await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
+		expect(faults).toEqual([]);
 	});
 
-	test("a draft Basic Page's signed preview link opens it at /pages/{slug} on the field, with noindex", async ({
+	test("a draft Basic Page's signed preview link opens it at /pages/{slug} on the light hero, with noindex", async ({
 		page,
 	}) => {
-		const draft = await createPage("field-preview", { data: { summary: SUMMARY } });
+		const draft = await createPage("basic-preview", { data: { summary: SUMMARY } });
 		const link = await mintPreviewLink(admin, "pages", draft.id);
 		const response = await page.goto(link.toString());
-		const title = deepField(page).getByRole("heading", { level: 1 });
+		const { title } = basicParts(page);
 		expect({
 			address: link.pathname,
 			status: response?.status(),
-			onField: (await title.count()) === 1 && (await title.textContent())?.trim(),
+			inHero: (await title.count()) === 1 && (await title.textContent())?.trim(),
 			robots: await page.locator('meta[name="robots"]').getAttribute("content"),
 		}).toEqual({
 			address: pathOf(draft),
 			status: 200,
-			onField: draft.title,
+			inHero: draft.title,
 			robots: expect.stringMatching(/noindex/),
 		});
 	});
 
-	test("with motion allowed the header rises in as the page opens, while the breadcrumb, the body and the related Documents show at once; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
+	test("its hero, its text and its related Documents show at once, and its drawing plays one round, where motion is allowed; with reduced motion preferred, and on paper, nothing moves, and the page is as high either way", async ({
 		page,
 	}) => {
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const region = main.getByRole("region", { name: RELATED.title });
-		const atOnce: Array<[string, Locator]> = [
-			["the breadcrumb", parts.breadcrumb],
-			["the body", main.getByText(BODY_START, { exact: true })],
-			["เอกสารที่เกี่ยวข้อง", region],
-			["a related Document's row", region.getByRole("article").first()],
-		];
-		const { seen, expected } = await readHeaderMotion(
-			page,
-			pathOf(full),
-			[
-				["the title", parts.title],
-				["the summary", parts.field.getByText(SUMMARY.split("\n")[0])],
-			],
+		const { main, hero, title, summary, start, region } = basicParts(page);
+		const running = () => page.evaluate(() => document.getAnimations().length);
+		const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+		await page.goto(pathOf(full));
+		const still = { running: await running(), held: await heldBack(main), height: await height() };
+		await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+		await page.goto(pathOf(full));
+		const paper = { running: await running(), held: await heldBack(main) };
+		await page.emulateMedia({ media: "screen" });
+		await page.goto(pathOf(full));
+		const atOnce: unknown[] = [];
+		for (const part of [title, summary, start, region]) {
+			atOnce.push((await part.count()) === 1 ? await entersAfter(part) : "missing");
+		}
+		expect({
+			still,
+			paper,
 			atOnce,
-			[["the field", parts.field], ["the title", parts.title], ...atOnce],
-			false,
-		);
-		expect(seen, "the motion, and nothing moving without it").toEqual(expected);
+			drawings: (await hero.count()) === 1 && (await drawingRounds(hero)),
+			height: await height(),
+		}).toEqual({
+			still: { running: 0, held: [], height: still.height },
+			paper: { running: 0, held: [] },
+			atOnce: [-1, -1, -1, -1],
+			// The people stand still.
+			drawings: roundsOf(["care"]),
+			height: still.height,
+		});
 	});
 
 	test.describe("without JavaScript", () => {
 		test.use({ javaScriptEnabled: false });
 
-		test("a Basic Page shows its header on the field, its body and its related Documents with their downloads whole, at 375 and 1440 px", async ({
+		test("it shows its hero, its body and its related Documents with their downloads whole, at 375 and 1440 px", async ({
 			page,
 		}) => {
 			await page.goto(pathOf(full));
-			const main = page.getByRole("main");
-			const parts = fieldParts(page);
-			const region = main.getByRole("region", { name: RELATED.title });
+			const { breadcrumb, title, summary, start, region } = basicParts(page);
 			const { seen, expected } = await readWholeAtTwoWidths(page, [
-				["the breadcrumb", parts.breadcrumb],
-				["the title on the field", parts.field.getByRole("heading", { level: 1 })],
-				["the summary on the field", parts.field.getByText(SUMMARY.split("\n")[0])],
-				["the body", main.getByText(BODY_START, { exact: true })],
-				["เอกสารที่เกี่ยวข้อง", region],
+				["the breadcrumb", breadcrumb],
+				["the title", title],
+				["the summary", summary],
+				["the body", start],
+				[RELATED, region],
 				...related.map(
 					(document) =>
 						[

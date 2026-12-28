@@ -1,10 +1,11 @@
 ---
 // A post page's header, on the deep field (Feature 006 #147; Feature 009 #285; spec #280 "Post
 // page: the header"), 48 rem wide at most: the page's breadcrumb in white, then 24 px under it a
-// row with "เผยแพร่" and the publication date in an accent-warm pill and a News item's category in
-// an outlined white pill, both with a 1 px edge so they are as high and share a line, the title as
+// row with "เผยแพร่" and the publication date in an accent-warm pill, and where a page has one an
+// outlined white pill, both with a 1 px edge so they are as high and share a line, the title as
 // the page's one H1, and the summary under it, so a story told only in its One Page is in words too
-// (grill Q14). A page's other dates, such as when Health Content was last reviewed, follow in the
+// (grill Q14). A News item's page has the light hero instead (InnerHero.astro; Feature 021 #699). A
+// page's other dates, such as when Health Content was last reviewed, follow in the
 // default slot. An Announcement's and a Document's page take the same header, though neither is a
 // Post page (Feature 010 #316, #317; spec #311 "An Announcement's page and a Document's page: the
 // header", decision 9): an Announcement's type in the outlined pill, and no summary
@@ -22,8 +23,8 @@
 // row when it holds no pill, as a draft's preview has no publication date. Its
 // text takes the field's surface-base (DeepField.astro).
 //
-// A Basic Page takes it too (Feature 012 #368; spec #365 "A Basic Page", decision 2): its title
-// and summary alone, with no row of pills, and on /pages/{slug} no section
+// The two Basic Pages of the About section take it too (Feature 012 #368; spec #365 "A Basic Page",
+// decision 2): title and summary alone, with no row of pills
 // (src/components/BasicPageContent.astro); on /about, on a list's field before its tiles (#371;
 // src/pages/about/index.astro).
 //
@@ -45,11 +46,8 @@ import DateText from "./DateText.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
-	/**
-	 * The main-navigation section the page belongs to, which its breadcrumb goes through; none for
-	 * a page in no section, such as a Basic Page on /pages/{slug}.
-	 */
-	section?: NavigationSection;
+	/** The main-navigation section the page belongs to, which its breadcrumb goes through. */
+	section: NavigationSection;
 	/** The page's own crumbs, as the shell takes them (src/layouts/SiteLayout.astro). */
 	crumbs: Crumb[];
 	title: string;
@@ -59,8 +57,8 @@ interface Props {
 	/** The words before the date in its pill. */
 	dateWords?: "เผยแพร่" | "วันที่รายงาน";
 	/**
-	 * The outlined pill's words beside the date, such as a News item's category or an Announcement's
-	 * type, or a list of them, one pill each, such as a Service's categories.
+	 * The outlined pill's words beside the date, such as an Announcement's type, or a list of them,
+	 * one pill each, such as a Service's categories.
 	 */
 	outlined?: string | string[];
 	/** An accent-warm pill's words after the outlined one, such as a Document's status. */

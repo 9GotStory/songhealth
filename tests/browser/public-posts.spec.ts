@@ -1,27 +1,31 @@
 // Post pages: News, Activity and Health Content (Feature 006 #147; spec #144 "Post pages: News,
 // Activity and Health Content" and "Testing Decisions", Seam A).
 //
+// A News item's page has the illustration-led look (Feature 021 #699; spec #692 "A News item") and
+// cases of its own, "a News item's page", by the shape of its picture; what follows here is the
+// Activity's and Health Content's, which keep the deep field until their tickets. The lightbox is
+// the same on all three.
+//
 // A post states its story in words: a News or Health Content post shows its summary under its
 // title, as an Activity post does (grill Q14), so a story told only in its One Page still reaches a
 // citizen who cannot see the picture.
 //
 // A post opens on the deep field (Feature 009 #285; spec #280 "Post page: the header", "Post page:
 // the picture", "Post page: the text"): its breadcrumb in white, a row of "เผยแพร่" and the date in
-// an accent-warm pill and a News item's category in an outlined white pill, the title as the one
-// H1, the summary and Health Content's review date. Its picture shows whole in a white frame with
-// "เปิดภาพขนาดเต็ม" under it, one link that opens the picture over the page in the lightbox (Feature
-// 019 #552; spec #551), alone and zoomable, and its file where the lightbox cannot. From lg, 1024
-// px, a post with a picture reads in two columns: the text column on the left and the frame's 28
-// rem column on the right, the frame starting on the field and staying in view while the text
-// scrolls, stopping where the two columns end, so it never covers what follows them, such as an
-// Activity's photos. Below lg a post reads in one column: the header on the field, the frame over
-// the field's lower edge, then the text, an Activity's details card first (Product Owner,
-// 2026-11-14: #285 comment 6877659654, item 1). A post without a picture keeps one column. The
-// header rises in as the page opens and the frame after it, only where motion is allowed. Each
-// template, with a picture and without, passes the axe, focus and reflow checks at the harness's
-// widths and at 375 px.
+// an accent-warm pill, the title as the one H1, the summary and Health Content's review date. Its
+// picture shows whole in a white frame with "เปิดภาพขนาดเต็ม" under it, one link that opens the
+// picture over the page in the lightbox (Feature 019 #552; spec #551), alone and zoomable, and its
+// file where the lightbox cannot. From lg, 1024 px, a post with a picture reads in two columns: the
+// text column on the left and the frame's 28 rem column on the right, the frame starting on the
+// field and staying in view while the text scrolls, stopping where the two columns end, so it never
+// covers what follows them, such as an Activity's photos. Below lg a post reads in one column: the
+// header on the field, the frame over the field's lower edge, then the text, an Activity's details
+// card first (Product Owner, 2026-11-14: #285 comment 6877659654, item 1). A post without a picture
+// keeps one column. The header rises in as the page opens and the frame after it, only where motion
+// is allowed. Each template, with a picture and without, passes the axe, focus and reflow checks at
+// the harness's widths and at 375 px.
 //
-// A News or Health Content post ends with what it holds (#198; spec #190 "Empty trailing content
+// A Health Content post ends with what it holds (#198; spec #190 "Empty trailing content
 // on News/Health Content Post pages", #190 comment 6707205912, Empty Post page row B): its body,
 // its source and its Health Topics show only when it has them, in that order, 2 rem apart and the
 // first 32 px under the field below lg and 40 px from lg, or 32 px under the frame where the frame
@@ -35,7 +39,8 @@
 // harness. Its fixtures are synthetic News, Activities and Health Content, a News category and a
 // Health Topic made through the native API and removed afterwards, each post with a summary, and
 // those with a picture carry a portrait A4 stand-in for a One Page. The News with a picture has a
-// category and a summary of two lines, and each Health Content post a review date. The Activity's
+// category and two Health Topics, it and the Health Content post with one a summary of two lines,
+// and each Health Content post a review date. The Activity's
 // participants run to many lines, so its left column outlasts the picture on a 1440 × 900 window
 // and the picture follows it for a while.
 
@@ -44,14 +49,19 @@ import type { Locator, Page } from "@playwright/test";
 import {
 	createOwnedTerm,
 	createSyntheticDraft,
+	deleteMedia,
 	devAdminActor,
 	gradientPng,
 	mintPreviewLink,
+	nativeRefusalOf,
 	ONE_PAGE_SIZE,
 	portableTextBlock,
+	portableTextImage,
 	publishEntryAt,
 	removeSuiteFixtures,
+	setMediaAlt,
 	SYNTHETIC_FIXTURE_MARK,
+	uploadSyntheticMedia,
 	uploadSyntheticPicture,
 	type CmsActor,
 	type SyntheticTerm,
@@ -68,26 +78,51 @@ import {
 import {
 	DESKTOP_VIEWPORT,
 	HEADER_WIDEST,
+	HERO_WIDTHS,
+	LONGEST_TITLE,
+	LONGEST_TOPIC,
 	MOBILE_VIEWPORT,
 	PHONE_VIEWPORT,
+	SHOWN_BY_FOCUS_ALONE,
+	TEXT_SPACING,
 	boxOf,
+	canvasJpeg,
 	deepField,
+	drawingRounds,
 	expect,
 	expectFocusRingWhole,
 	expectImageLoaded,
 	entersAfter,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
+	expectNoTextCutOff,
 	expectPictureFillsBox,
+	expectPictureWhole,
 	expectStacked,
 	expectVisibleFocusOnEveryStop,
 	gutterAt,
 	heldBack,
+	heroFormOf,
+	holdsNoLines,
+	itemsPerRow,
+	keepsEdge,
+	pageDrawn,
+	readFocusBelowWindow,
+	roundsOf,
 	selfRunningEnds,
+	settled,
+	shownBox,
 	shownLines,
+	shownOpacity,
 	test,
 	testAccessibilityAndReflow,
+	textStyle,
+	thaiDate,
 	tokenColor,
+	unsizedPhoto,
+	waveAndNext,
+	withLargeText,
+	wordsUnderDrawings,
 } from "./public.helpers";
 
 /**
@@ -122,6 +157,9 @@ type Template = keyof typeof TEMPLATES;
 
 const ALL_TEMPLATES = Object.keys(TEMPLATES) as Template[];
 
+/** The templates whose posts open on the deep field. */
+const FIELD_TEMPLATES = ["activities", "health_content"] as const;
+
 /** The body of a News or Health Content fixture, and the source it names. */
 const BODY = `${SYNTHETIC_FIXTURE_MARK} เนื้อหาของโพสต์`;
 const SOURCE = `${SYNTHETIC_FIXTURE_MARK} สำนักงานสาธารณสุขอำเภอสอง`;
@@ -132,12 +170,14 @@ const FULL_SIZE = "เปิดภาพขนาดเต็ม";
 /** The heading over a post's Health Topics (TopicPills.astro). */
 const TOPICS_HEADING = "ประเด็นสุขภาพ";
 
-/** The templates whose posts hold a body, a source and Health Topics after the header. */
-const TEXT_TEMPLATES = ["news", "health_content"] as const;
+/**
+ * The templates on the field whose posts hold a body, a source and Health Topics after the header.
+ */
+const TEXT_TEMPLATES = ["health_content"] as const;
 
 type TextTemplate = (typeof TEXT_TEMPLATES)[number];
 
-/** What a News or Health Content post can hold after its header and picture, in its order. */
+/** What a Health Content post can hold after its header and picture, in its order. */
 type TrailingPart = "body" | "source" | "topic";
 
 /**
@@ -235,7 +275,7 @@ type NamedPart = [name: string, part: Locator];
 type Box = Awaited<ReturnType<typeof boxOf>>;
 
 /**
- * A published News or Health Content fixture: its trailing parts, and its picture if it has one.
+ * A published Health Content fixture: its trailing parts, and its picture if it has one.
  */
 interface TrailingPost extends Post {
 	template: TextTemplate;
@@ -244,8 +284,9 @@ interface TrailingPost extends Post {
 }
 
 let admin: CmsActor;
-/** The category of the News with a picture. */
+/** The category of the News with a picture, and its two Health Topics. */
 let category: SyntheticTerm;
+let newsTopics: SyntheticTerm[];
 /** Each template's post with a One Page as its picture; the Activity's has photos too. */
 const pictured = {} as Record<Template, PicturedPost>;
 /** A News post whose picture is wider than tall, and larger than the window. */
@@ -574,6 +615,10 @@ test.use({ viewport: DESKTOP_VIEWPORT });
 test.beforeAll(async () => {
 	admin = await devAdminActor();
 	category = await createOwnedTerm(admin, "news_category", "ประชาสัมพันธ์", ownedTerms);
+	newsTopics = [
+		await createOwnedTerm(admin, "topic", "โรคไม่ติดต่อ", ownedTerms),
+		await createOwnedTerm(admin, "topic", "อาหารปลอดภัย", ownedTerms),
+	];
 	const photos = [];
 	for (const number of [1, 2, 3, 4]) {
 		const caption = `${SYNTHETIC_FIXTURE_MARK} ภาพกิจกรรมที่ ${number}`;
@@ -596,12 +641,21 @@ test.beforeAll(async () => {
 				...(template === "activities" ? { gallery: photos } : {}),
 				...(template === "health_content" ? { reviewed_at: REVIEWED_AT } : {}),
 			},
-			template === "news"
-				? {
-						summary: `${SYNTHETIC_FIXTURE_MARK} สรุปข่าวบรรทัดแรก\n${SYNTHETIC_FIXTURE_MARK} บรรทัดที่สอง`,
-						taxonomies: { news_category: [category.slug] },
-					}
-				: {},
+			{
+				...(template === "activities"
+					? {}
+					: {
+							summary: `${SYNTHETIC_FIXTURE_MARK} สรุป${kind}บรรทัดแรก\n${SYNTHETIC_FIXTURE_MARK} บรรทัดที่สอง`,
+						}),
+				...(template === "news"
+					? {
+							taxonomies: {
+								news_category: [category.slug],
+								topic: newsTopics.map(({ slug }) => slug),
+							},
+						}
+					: {}),
+			},
 		);
 		pictured[template] = { ...post, alt, png };
 		plain[template] = await publishPost(template, "plain", {
@@ -618,11 +672,11 @@ test.beforeAll(async () => {
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
-test("a News, an Activity and a Health Content post open on the deep field: the breadcrumb in white, 24 px under it เผยแพร่ and the date in an accent-warm pill beside a News item's category in an outlined white pill, the title as the page's one H1, the summary with its line breaks and Health Content's ทบทวนล่าสุด, in that order, each on the field in surface-base, at 375 and 1440 px; a part the post lacks is left out", async ({
+test("an Activity and a Health Content post open on the deep field: the breadcrumb in white, 24 px under it เผยแพร่ and the date in an accent-warm pill, the title as the page's one H1, the summary with its line breaks and Health Content's ทบทวนล่าสุด, in that order, each on the field in surface-base, at 375 and 1440 px; a part the post lacks is left out", async ({
 	page,
 }) => {
 	const colours = {} as Record<"white" | "warm" | "dark", string>;
-	for (const template of ALL_TEMPLATES) {
+	for (const template of FIELD_TEMPLATES) {
 		const post = pictured[template];
 		await page.goto(post.path);
 		colours.white ??= await tokenColor(page, "surface-base");
@@ -632,7 +686,6 @@ test("a News, an Activity and a Health Content post open on the deep field: the 
 		const breadcrumb = breadcrumbOf(page);
 		const header = headerOf(page, post, template);
 		const [[, date], [, title], [, summary]] = header;
-		const pill = field.getByText(category.label, { exact: true });
 		await expect(page.getByRole("heading", { level: 1 }), `${template}: one H1`).toHaveCount(1);
 		for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
 			await page.setViewportSize(viewport);
@@ -666,46 +719,9 @@ test("a News, an Activity and a Health Content post open on the deep field: the 
 			await expect(date, `${label}: the date at 13 px`).toHaveCSS("font-size", "13px");
 			await expect(date, `${label}: the date's 20 px line`).toHaveCSS("line-height", "20px");
 			await expect(date, `${label}: the date semibold`).toHaveCSS("font-weight", "600");
-			if (template === "news") {
-				const dateBox = await boxOf(date, `${label}: the date`);
-				const pillBox = await boxOf(pill, `${label}: the category`);
-				// The category follows the date on its row, or, too long for what is left of it, on the
-				// next row 8 px under it.
-				if (Math.abs(pillBox.y - dateBox.y) <= 1) {
-					expect(pillBox.x, `${label}: the category after the date`).toBeGreaterThan(
-						dateBox.x + dateBox.width,
-					);
-				} else {
-					expect(pillBox.x, `${label}: the category starts the next row`).toBeCloseTo(dateBox.x, 0);
-					expect(
-						pillBox.y - dateBox.y - dateBox.height,
-						`${label}: the category's row 8 px under the date's`,
-					).toBeCloseTo(8, 0);
-				}
-				await expect(pill, `${label}: the category in surface-base`).toHaveCSS(
-					"color",
-					colours.white,
-				);
-				await expect(pill, `${label}: the category's outline`).toHaveCSS(
-					"border-top-style",
-					"solid",
-				);
-				await expect(pill, `${label}: the outline 1 px wide`).toHaveCSS("border-top-width", "1px");
-				// surface-base at 40 %, which the browser gives in oklab.
-				await expect(pill, `${label}: the outline white at 40 %`).toHaveCSS(
-					"border-top-color",
-					/^oklab\(0\.99\d* [-\d.e]+ [-\d.e]+ \/ 0\.4\)$/,
-				);
-				await expect(pill, `${label}: the category's pill is not filled`).toHaveCSS(
-					"background-color",
-					"rgba(0, 0, 0, 0)",
-				);
-				// Staff's line break keeps the summary's second line; at 1440 px each line fits.
-				if (viewport === DESKTOP_VIEWPORT) {
-					expect((await shownLines(summary)).lines, `${label}: the summary's two lines`).toBe(2);
-				}
-			} else {
-				await expect(pill, `${label}: no category`).toHaveCount(0);
+			// Staff's line break keeps the summary's second line; at 1440 px each line fits.
+			if (template === "health_content" && viewport === DESKTOP_VIEWPORT) {
+				expect((await shownLines(summary)).lines, `${label}: the summary's two lines`).toBe(2);
 			}
 		}
 		// The title in today's sizes: H3 below 640 px, H2 from 640 px and H1 from 1,024 px.
@@ -719,8 +735,8 @@ test("a News, an Activity and a Health Content post open on the deep field: the 
 			await expect(title, `${template}: the title at ${width} px`).toHaveCSS("font-size", size);
 		}
 	}
-	// A News item without a category shows the date alone on its row.
-	await page.goto(plain.news.path);
+	// The date stands alone on its row.
+	await page.goto(plain.activities.path);
 	const date = deepField(page).getByText(/^เผยแพร่ /);
 	await expect(date.locator("xpath=.."), "the row holds the date alone").toHaveText(
 		(await date.textContent())!,
@@ -749,9 +765,9 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 	page,
 }) => {
 	for (const [post, template, widths] of [
-		[plain.news, "news", [375, 639, 640, 1024, 1440]],
-		[pictured.news, "news", [375, 1023, 1024, 1440]],
-		[plain.health_content, "health_content", [375, 1440]],
+		[plain.health_content, "health_content", [375, 639, 640, 1024, 1440]],
+		[pictured.health_content, "health_content", [375, 1023, 1024, 1440]],
+		[plain.activities, "activities", [375, 1440]],
 	] as const) {
 		await page.goto(post.path);
 		const field = deepField(page);
@@ -778,7 +794,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 			const last = await boxOf(header.at(-1)![1], `${label}: the header's last part`);
 			const fieldBox = await boxOf(field, `${label}: the field`);
 			const room =
-				post === pictured.news && width < 1024
+				post === pictured.health_content && width < 1024
 					? FIELD_UNDER_HEADER.withFrame
 					: width < 640
 						? FIELD_UNDER_HEADER.belowSm
@@ -791,7 +807,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 	}
 
 	await page.setViewportSize(DESKTOP_VIEWPORT);
-	await page.goto(pictured.news.path);
+	await page.goto(pictured.health_content.path);
 	const crumbs = breadcrumbOf(page).getByRole("link");
 	await expectFocusRingWhole(crumbs.first(), "the breadcrumb's first link");
 	await expect(crumbs.first(), "the field's focus ring").toHaveCSS(
@@ -809,11 +825,11 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 	await expect(link, "a whole focus ring").toHaveCSS("outline-width", "3px");
 });
 
-test("from 1,024 px a News, an Activity and a Health Content post with a picture read in two columns: the text column at most 44 rem, 3 rem from the frame's 28 rem column; the frame, white with the picture whole 10 px inside it and เปิดภาพขนาดเต็ม under the picture, starts on the field 4.25 rem under its top, level with the date's row, and runs over the field's lower edge; the field is as high as the header, the text starts 40 px under it, and เปิดภาพขนาดเต็ม links to the picture's file", async ({
+test("from 1,024 px an Activity and a Health Content post with a picture read in two columns: the text column at most 44 rem, 3 rem from the frame's 28 rem column; the frame, white with the picture whole 10 px inside it and เปิดภาพขนาดเต็ม under the picture, starts on the field 4.25 rem under its top, level with the date's row, and runs over the field's lower edge; the field is as high as the header, the text starts 40 px under it, and เปิดภาพขนาดเต็ม links to the picture's file", async ({
 	page,
 }) => {
 	let levelRead = 0;
-	for (const template of ALL_TEMPLATES) {
+	for (const template of FIELD_TEMPLATES) {
 		const post = pictured[template];
 		await page.goto(post.path);
 		const field = deepField(page);
@@ -873,10 +889,10 @@ test("from 1,024 px a News, an Activity and a Health Content post with a picture
 	);
 });
 
-test("at 1440 px a post without a picture keeps one column, its text wider than beside a picture", async ({
+test("at 1440 px an Activity and a Health Content post without a picture keep one column, the text wider than beside a picture", async ({
 	page,
 }) => {
-	for (const template of ALL_TEMPLATES) {
+	for (const template of FIELD_TEMPLATES) {
 		const textWidth = async (post: Post) => {
 			await page.goto(post.path);
 			const summary = page.getByRole("main").getByText(post.summary, { exact: true });
@@ -935,10 +951,10 @@ test("while an Activity post with photos scrolls at 1440 px, its frame stays in 
 	);
 });
 
-test("below 1,024 px a News, an Activity and a Health Content post with a picture read in one column: the header on the field, the frame at most 48 rem wide starting 48 px above the field's lower edge with the picture whole and เปิดภาพขนาดเต็ม inside it, then the text 32 px under the frame, an Activity's details card first and its photos after, at 320, 375, 768 and 1023 px", async ({
+test("below 1,024 px an Activity and a Health Content post with a picture read in one column: the header on the field, the frame at most 48 rem wide starting 48 px above the field's lower edge with the picture whole and เปิดภาพขนาดเต็ม inside it, then the text 32 px under the frame, an Activity's details card first and its photos after, at 320, 375, 768 and 1023 px", async ({
 	page,
 }) => {
-	for (const template of ALL_TEMPLATES) {
+	for (const template of FIELD_TEMPLATES) {
 		const post = pictured[template];
 		await page.goto(post.path);
 		const field = deepField(page);
@@ -974,12 +990,12 @@ test("below 1,024 px a News, an Activity and a Health Content post with a pictur
 	}
 });
 
-test("a post moves only when motion is allowed: its header rises in as the page opens and its frame after it, while the breadcrumb, the text, an Activity's details card and its photos show at once, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
+test("an Activity and a Health Content post move only when motion is allowed: the header rises in as the page opens and the frame after it, while the breadcrumb, the text, an Activity's details card and its photos show at once, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
 	page,
 }) => {
 	const main = page.getByRole("main");
 	const running = () => page.evaluate(() => document.getAnimations().length);
-	for (const template of ALL_TEMPLATES) {
+	for (const template of FIELD_TEMPLATES) {
 		const post = pictured[template];
 		const field = deepField(page);
 		const header = headerOf(page, post, template);
@@ -1262,10 +1278,10 @@ test.describe("the lightbox", () => {
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("a News, an Activity and a Health Content post show their header on the field, the frame with its picture and เปิดภาพขนาดเต็ม, and their text, at 375 and 1440 px, and the link opens the picture's file", async ({
+	test("an Activity and a Health Content post show their header on the field, the frame with its picture and เปิดภาพขนาดเต็ม, and their text, at 375 and 1440 px, and the link opens the picture's file", async ({
 		page,
 	}) => {
-		for (const template of ALL_TEMPLATES) {
+		for (const template of FIELD_TEMPLATES) {
 			const post = pictured[template];
 			await page.goto(post.path);
 			const { shown, words } = pictureParts(page, post);
@@ -1306,13 +1322,13 @@ function testPostAccessibility(pages: string, paths: () => readonly string[]): v
 	});
 }
 
-test.describe("a News or Health Content post's body, source and topics", () => {
+test.describe("a Health Content post's body, source and topics", () => {
 	let topic: SyntheticTerm;
 	/** A post of each template for each trailing case, with a picture and without. */
 	const posts: TrailingPost[] = [];
 	/** Each template's post with no trailing part whose long summary outlasts its picture. */
 	const tallHeader = {} as Record<TextTemplate, TrailingPost>;
-	/** A News post with two Health Topics, whose chips share a row. */
+	/** A Health Content post with two Health Topics, whose chips share a row. */
 	let twoTopics: Post;
 
 	/** Publish a `template` post holding `parts`, with `picture` and `summary` when given. */
@@ -1331,7 +1347,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 			{
 				...(parts.includes("body") ? { body: [portableTextBlock(BODY)] } : {}),
 				...(parts.includes("source") ? { source_text: SOURCE } : {}),
-				...(template === "health_content" ? { reviewed_at: REVIEWED_AT } : {}),
+				reviewed_at: REVIEWED_AT,
 				...(picture ? { featured_image: { id: picture.id } } : {}),
 			},
 			{ summary, ...(parts.includes("topic") ? { taxonomies: { topic: [topic.slug] } } : {}) },
@@ -1360,7 +1376,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 		}
 		const second = await createOwnedTerm(admin, "topic", "ไข้เลือดออก", ownedTerms);
 		twoTopics = await publishPost(
-			"news",
+			"health_content",
 			"two-topics",
 			{},
 			{
@@ -1473,7 +1489,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 		}
 	}
 
-	test("at 1440 px a News and a Health Content post with no body, source or topics end with the frame where the frame is the taller, and with the field where the header is, with no empty row after it; เปิดภาพขนาดเต็ม links to the file", async ({
+	test("at 1440 px a Health Content post with no body, source or topics ends with the frame where the frame is the taller, and with the field where the header is, with no empty row after it; เปิดภาพขนาดเต็ม links to the file", async ({
 		page,
 	}) => {
 		for (const template of TEXT_TEMPLATES) {
@@ -1513,7 +1529,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 		}
 	});
 
-	test("while a News and a Health Content post whose header is taller than its picture scroll at 1440 px, the frame stays in view beside the header and stops where the field ends", async ({
+	test("while a Health Content post whose header is taller than its picture scrolls at 1440 px, the frame stays in view beside the header and stops where the field ends", async ({
 		page,
 	}) => {
 		for (const template of TEXT_TEMPLATES) {
@@ -1524,7 +1540,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 		}
 	});
 
-	test("a News and a Health Content post's Health Topics are chips under ประเด็นสุขภาพ: white with a 1.5 px border-default edge and brand-primary words, brand-primary with white words under the pointer, 44 px high at 320, 375 and 1440 px, 13 / 20 then 14 / 22 from 640 px and 8 then 10 px apart, each opening the list it narrows, shown at once with no effect and nothing past the window; a post without a topic shows neither the heading nor a chip", async ({
+	test("a Health Content post's Health Topics are chips under ประเด็นสุขภาพ: white with a 1.5 px border-default edge and brand-primary words, brand-primary with white words under the pointer, 44 px high at 320, 375 and 1440 px, 13 / 20 then 14 / 22 from 640 px and 8 then 10 px apart, each opening the list it narrows, shown at once with no effect and nothing past the window; a post without a topic shows neither the heading nor a chip", async ({
 		page,
 	}) => {
 		const colours = {} as Record<"white" | "edge" | "primary", string>;
@@ -1552,7 +1568,7 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 			colours.edge ??= await tokenColor(page, "border-default");
 			colours.primary ??= await tokenColor(page, "brand-primary");
 			const chip = page.getByRole("main").getByRole("link", { name: topic.label, exact: true });
-			const list = template === "news" ? "/news/health" : "/health/content";
+			const list = "/health/content";
 			await expect(chip, `${kind}: the chip's address`).toHaveAttribute(
 				"href",
 				`${list}?topic=${topic.slug}`,
@@ -1639,6 +1655,773 @@ test.describe("a News or Health Content post's body, source and topics", () => {
 	testPostAccessibility("the post pages with a body, a source and Health Topics", () =>
 		posts.filter(({ parts }) => parts.length === 3).map(({ path }) => path),
 	);
+});
+
+// A News item's page (Feature 021 #699; spec #692 "A News item"; Product Owner, 2026-12-28: #699
+// comment 8145570671): the light hero with the picture whole in its card, or centred without one;
+// the text in one column; the pictures at the end of its body under ภาพเพิ่มเติม. The newest News at
+// its foot are in public-news.spec.ts.
+test.describe("a News item's page", () => {
+	const MORE = "ภาพเพิ่มเติม";
+	/** Hardly wider than high, so in the card its height holds it back, as a square one's does. */
+	const BROAD = { width: 1000, height: 900 };
+	const SQUARE = { width: 900, height: 900 };
+	const TALL = { width: 900, height: 1300 };
+	/** Smaller than its place in the card at every width. */
+	const SMALL = { width: 200, height: 120 };
+	/** The size of a file EmDash could not read the size of. */
+	const UNSIZED = { width: 400, height: 600 };
+	const MIDDLE_TEXT = `${SYNTHETIC_FIXTURE_MARK} ข้อความหลังภาพประกอบ`;
+
+	/** A News whose picture has one of the shapes a card shows. */
+	interface Shape {
+		name: string;
+		path: string;
+		alt: string;
+		size: { width: number; height: number };
+		/** Whether the picture is recorded as higher than it is wide. */
+		portrait: boolean;
+	}
+	const shapes: Shape[] = [];
+	/** A News without a picture that has two Health Topics, and one whose picture was deleted. */
+	let topical: Post;
+	let gone: Post;
+	/** A News with its body alone, one with its source alone, and one with its title alone. */
+	let bodyAlone: Post;
+	let sourceAlone: Post;
+	let titleAlone: { path: string; title: string };
+	/** A News with a picture between its paragraphs and four at the end of its body. */
+	let gallery: Post;
+	/** The words that name each of the four, in order, the caption of the second, and their files. */
+	const further: { name: string; png: Uint8Array<ArrayBuffer> }[] = [];
+	let betweenAlt: string;
+	let caption: string;
+	/** A News with a picture whose body holds one more picture and no words. */
+	let picturesAlone: Post;
+
+	/** The parts of a News item's page, as the page shows them now. */
+	function newsParts(page: Page, post: { title: string; summary?: string }) {
+		const main = page.getByRole("main");
+		const hero = main.getByTestId("page-hero");
+		const more = main.getByRole("region", { name: MORE, exact: true });
+		return {
+			main,
+			hero,
+			breadcrumb: hero.getByRole("navigation", { name: BREADCRUMB }),
+			date: hero.getByText(/^เผยแพร่ /),
+			title: hero.getByRole("heading", { level: 1, name: post.title, exact: true }),
+			summary: hero.getByText(post.summary ?? "no summary", { exact: true }),
+			topics: hero.getByRole("navigation", { name: TOPICS_HEADING, exact: true }),
+			card: hero.getByTestId("picture-frame"),
+			body: main.getByText(BODY, { exact: true }),
+			source: main.getByText(`แหล่งที่มา: ${SOURCE}`, { exact: true }),
+			more,
+			pictures: more.getByRole("list").getByRole("link"),
+		};
+	}
+
+	/** How the hero of a News item's page lies as the page is laid out now. */
+	function newsHeroForm(page: Page, post: { title: string; summary?: string }) {
+		const { hero, breadcrumb, date, title, summary, topics, card } = newsParts(page, post);
+		return heroFormOf(page, {
+			hero,
+			words: [breadcrumb, date, title, summary, topics],
+			title,
+			card,
+		});
+	}
+
+	/** `share` of the window's width, in px, held between `least` and `most`. */
+	const fluid = (width: number, least: number, share: number, most: number) =>
+		Math.min(most, Math.max(least, width * share));
+
+	/** The box of the section `part` stands in, and the section's ground. */
+	const sectionOf = (part: Locator) =>
+		part.evaluate((element) => {
+			let section = element;
+			while (getComputedStyle(section).backgroundColor === "rgba(0, 0, 0, 0)") {
+				section = section.parentElement!;
+			}
+			const { top, bottom } = section.getBoundingClientRect();
+			return { top, bottom, ground: getComputedStyle(section).backgroundColor };
+		});
+
+	/** An image block for the body, of a picture whose alt text the media library holds. */
+	async function bodyPicture(
+		block: { alt?: string; caption?: string },
+		png: Uint8Array<ArrayBuffer>,
+		libraryAlt?: string,
+	) {
+		const uploaded = await uploadSyntheticMedia(admin, { file: { bytes: png, type: "image/png" } });
+		if (libraryAlt !== undefined) {
+			const described = await setMediaAlt(admin, uploaded.mediaId!, libraryAlt);
+			expect(described.ok, `the alt text: ${nativeRefusalOf(described)}`).toBe(true);
+		}
+		const image = portableTextImage(uploaded, block.alt ?? "");
+		return { mediaId: uploaded.mediaId!, block: { ...image, ...block } };
+	}
+
+	test.beforeAll(async ({ browser }) => {
+		shapes.push({
+			name: "a One Page",
+			path: pictured.news.path,
+			alt: pictured.news.alt,
+			size: ONE_PAGE_SIZE,
+			portrait: true,
+		});
+		for (const [name, size] of [
+			["a landscape picture", BROAD],
+			["a square picture", SQUARE],
+			["a tall picture", TALL],
+			["a small picture", SMALL],
+		] as const) {
+			const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพ ${name}`;
+			const id = await uploadSyntheticPicture(admin, alt, gradientPng("#0b6b57", "#f2d17a", size));
+			const { path } = await publishPost("news", name.replaceAll(" ", "-"), {
+				featured_image: { id },
+			});
+			shapes.push({ name, path, alt, size, portrait: size.height > size.width });
+		}
+		const canvas = await browser.newPage();
+		const jpeg = unsizedPhoto(await canvasJpeg(canvas, UNSIZED));
+		await canvas.close();
+		const { mediaId } = await uploadSyntheticMedia(admin, {
+			filename: "news-page-unsized.jpg",
+			file: { bytes: new Uint8Array(jpeg), type: "image/jpeg" },
+		});
+		const unsizedAlt = `${SYNTHETIC_FIXTURE_MARK} ภาพที่ไม่ทราบขนาด`;
+		expect((await setMediaAlt(admin, mediaId!, unsizedAlt)).ok, "its alt text").toBe(true);
+		const { path } = await publishPost("news", "unsized", { featured_image: { id: mediaId } });
+		const name = "a picture of no recorded size";
+		shapes.push({ name, path, alt: unsizedAlt, size: UNSIZED, portrait: false });
+
+		topical = await publishPost(
+			"news",
+			"topical",
+			{ body: [portableTextBlock(BODY)] },
+			{ taxonomies: { topic: newsTopics.map(({ slug }) => slug) } },
+		);
+		const deleted = await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพที่ถูกลบ`);
+		gone = await publishPost("news", "picture-gone", { featured_image: { id: deleted } });
+		bodyAlone = await publishPost("news", "body-alone", { body: [portableTextBlock(BODY)] });
+		sourceAlone = await publishPost("news", "source-alone", { source_text: SOURCE });
+		const bare = await createSyntheticDraft(admin, "news", "ข่าว", "title-alone");
+		await publishEntryAt(admin, "news", bare.id);
+		titleAlone = { path: TEMPLATES.news.path(bare.slug), title: bare.title };
+
+		const png = (from: string, size = BROAD) => gradientPng(from, "#bae0cf", size);
+		betweenAlt = `${SYNTHETIC_FIXTURE_MARK} ภาพระหว่างย่อหน้า`;
+		caption = `${SYNTHETIC_FIXTURE_MARK} คำบรรยายภาพที่สอง`;
+		const names = [
+			`${SYNTHETIC_FIXTURE_MARK} ภาพท้ายเนื้อข่าว`,
+			`${SYNTHETIC_FIXTURE_MARK} ชื่อภาพจากคลังสื่อ`,
+			`${SYNTHETIC_FIXTURE_MARK} คำบรรยายแทนชื่อภาพ`,
+			"ภาพที่ 4",
+		];
+		const files = [png("#0b6b57"), png("#123c33", TALL), png("#f2d17a"), png("#e8f0d9", SQUARE)];
+		further.push(...names.map((name, index) => ({ name, png: files[index] })));
+		const between = await bodyPicture({ alt: betweenAlt }, png("#d1ebde"));
+		const first = await bodyPicture({ alt: names[0] }, files[0]);
+		const second = await bodyPicture({ caption }, files[1], names[1]);
+		const third = await bodyPicture({ caption: names[2] }, files[2]);
+		const fourth = await bodyPicture({}, files[3]);
+		const lost = await bodyPicture({ alt: `${SYNTHETIC_FIXTURE_MARK} ภาพที่หาย` }, png("#bfdcce"));
+		gallery = await publishPost("news", "gallery", {
+			body: [
+				portableTextBlock(BODY),
+				between.block,
+				portableTextBlock(MIDDLE_TEXT),
+				first.block,
+				lost.block,
+				{ _type: "gallery", _key: "gallery", images: [second.block, third.block], columns: 2 },
+				fourth.block,
+				portableTextBlock(""),
+			],
+		});
+		const own = await bodyPicture({ alt: names[0] }, files[0]);
+		const lead = await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพนำ`, files[2]);
+		picturesAlone = await publishPost("news", "pictures-alone", {
+			body: [own.block],
+			featured_image: { id: lead },
+		});
+		for (const id of [deleted, lost.mediaId]) {
+			const removed = await deleteMedia(admin, id);
+			expect(removed.ok, `deleting the picture: ${nativeRefusalOf(removed)}`).toBe(true);
+		}
+	});
+
+	test("with a picture it opens on the light hero: the breadcrumb, เผยแพร่ and the date, the title as the page's one H1, the summary with its line breaks and the Health Topics as chips to their lists, one under another, with no category and no ประเด็นสุขภาพ under the text; the card stands at their right from 1,024 px, 45 to 55 and 56 px between, and 36 px under them below, two drawings at its corners reach no word, and the wave takes the white of the next section", async ({
+		page,
+	}) => {
+		const post = pictured.news;
+		await page.goto(post.path);
+		const { main, hero, date, title, summary, topics, card } = newsParts(page, post);
+		const white = await tokenColor(page, "surface-base");
+		const seen: Record<string, unknown> = {
+			headings: await page.getByRole("heading", { level: 1 }).allTextContents(),
+			date: (await date.count()) === 1 && (await date.textContent())?.replace(/\s+/g, " ").trim(),
+			dateLook:
+				(await date.count()) === 1 &&
+				(await date.evaluate((element) => {
+					const { color, fontSize, backgroundColor } = getComputedStyle(element);
+					return { color, fontSize, backgroundColor };
+				})),
+			topics: await topics.getByRole("link").evaluateAll((links) =>
+				links.map((link) => ({
+					label: link.textContent.trim(),
+					href: link.getAttribute("href"),
+					current: link.getAttribute("aria-current"),
+					ground: getComputedStyle(link).backgroundColor,
+					tall: link.getBoundingClientRect().height >= 44,
+				})),
+			),
+			summaryLines: (await summary.count()) === 1 && (await shownLines(summary)).lines >= 2,
+			category: await main.getByText(category.label).count(),
+			topicsUnderText: await main.getByRole("heading", { name: TOPICS_HEADING }).count(),
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+		};
+		const expected: typeof seen = {
+			headings: [post.title],
+			date: `เผยแพร่ ${thaiDate(new Date().toISOString())}`,
+			dateLook: {
+				color: await tokenColor(page, "text-secondary"),
+				fontSize: "14px",
+				backgroundColor: "rgba(0, 0, 0, 0)",
+			},
+			topics: newsTopics.map(({ label, slug }) => ({
+				label,
+				href: `/news/health?topic=${slug}`,
+				current: null,
+				ground: white,
+				tall: true,
+			})),
+			summaryLines: true,
+			category: 0,
+			topicsUnderText: 0,
+			wave: { wave: white, whole: true, next: white },
+		};
+		for (const width of HERO_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			const box = await shownBox(card);
+			const heading = await shownBox(title);
+			const chips = await shownBox(topics);
+			seen[width] = {
+				form: await newsHeroForm(page, post),
+				titleSize: heading && Math.round((await textStyle(title)).size * 10) / 10,
+				columns:
+					box &&
+					heading &&
+					(width >= 1024
+						? [
+								Math.round(box.x - heading.x - heading.width),
+								(heading.width / box.width).toFixed(2),
+							]
+						: chips && Math.round(box.y - chips.y - chips.height)),
+			};
+			expected[width] = {
+				form: {
+					words: 5,
+					stacked: true,
+					centred: false,
+					aligned: false,
+					card: width >= 1024 ? "beside" : "under",
+					drawings: ["megaphone", "heart"],
+					hidden: true,
+					covered: [],
+				},
+				titleSize: Math.round(fluid(width, 26, 0.034, 44) * 10) / 10,
+				columns: width >= 1024 ? [56, (45 / 55).toFixed(2)] : 36,
+			};
+		}
+		expect(seen, "the hero of a News with a picture").toEqual(expected);
+	});
+
+	test("the picture shows whole in a white card, 14 px inside it and centred on surface-soft, never enlarged: 480 px high at most and 66% of the window, a portrait one 620 px and 78%, a picture of no recorded size as a landscape one; เปิดภาพขนาดเต็ม stands under it at the card's right, 44 px high; from 1,024 px the words start at the top beside a portrait picture and stand half-way beside any other", async ({
+		page,
+	}) => {
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const { name, path, alt, size, portrait } of shapes) {
+			await page.goto(path);
+			const card = frameOf(page);
+			const picture = page.getByRole("main").getByRole("img", { name: alt, exact: true });
+			const words = pictureLink(page).getByText(FULL_SIZE, { exact: true });
+			const soft = await tokenColor(page, "surface-soft");
+			const white = await tokenColor(page, "surface-base");
+			for (const [width, height] of [
+				[1440, 900],
+				[1440, 720],
+				[1024, 900],
+				[1023, 900],
+				[640, 900],
+				[639, 900],
+				[375, 812],
+				[320, 640],
+			]) {
+				await page.setViewportSize({ width, height });
+				const key = `${name} at ${width} × ${height}`;
+				const box = await shownBox(card);
+				if (!box) {
+					seen[key] = "no card";
+					expected[key] = "a card";
+					continue;
+				}
+				const shown = await expectPictureWhole(picture, key);
+				const at = await boxOf(picture, key);
+				const label = await boxOf(words, `${key}: ${FULL_SIZE}`);
+				const firstWords = await boxOf(page.getByText(/^เผยแพร่ /), `${key}: the date`);
+				const lastWords = await boxOf(
+					page.getByTestId("page-hero").getByText(/สรุปข่าว/),
+					`${key}: the summary`,
+				);
+				const middleOf = (from: number, to: number) => (from + to) / 2;
+				const apart =
+					middleOf(firstWords.y, lastWords.y + lastWords.height) - box.y - box.height / 2;
+				seen[key] = {
+					size: [Math.round(shown.width), Math.round(shown.height)],
+					top: Math.round(at.y - box.y),
+					centred: Math.abs(at.x + at.width / 2 - box.x - box.width / 2) <= 1,
+					ground: (await sectionOf(picture)).ground,
+					card: await card.evaluate((element) => {
+						const { backgroundColor, borderTopLeftRadius } = getComputedStyle(element);
+						return [backgroundColor, borderTopLeftRadius];
+					}),
+					wordsUnder: label.y >= at.y + at.height,
+					wordsTall: label.height >= 44,
+					wordsFromRight: Math.round(box.x + box.width - label.x - label.width),
+					beside:
+						width < 1024
+							? "under"
+							: portrait
+								? Math.round(firstWords.y - box.y)
+								: Math.abs(apart) <= 1,
+				};
+				const ceiling = portrait ? Math.min(620, height * 0.78) : Math.min(480, height * 0.66);
+				const scale = Math.min(1, ceiling / size.height, (box.width - 28) / size.width);
+				expected[key] = {
+					size: [Math.round(size.width * scale), Math.round(size.height * scale)],
+					top: 14,
+					centred: true,
+					ground: soft,
+					card: [white, "28px"],
+					wordsUnder: true,
+					wordsTall: true,
+					wordsFromRight: 20,
+					beside: width < 1024 ? "under" : portrait ? Math.round(fluid(width, 16, 0.03, 44)) : true,
+				};
+			}
+		}
+		expect(seen, "the picture in the hero's card").toEqual(expected);
+	});
+
+	test("without a picture, or with one whose file was deleted, the hero is one centred column of at most 864 px with its chips, a heart and a megaphone at its top corners from 1,024 px and none below, and no card, no picture and no เปิดภาพขนาดเต็ม", async ({
+		page,
+	}) => {
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const [post, words] of [
+			[topical, 5],
+			[gone, 4],
+		] as const) {
+			await page.goto(post.path);
+			const { main, title } = newsParts(page, post);
+			seen[post.title] = {
+				pictures: await main.getByTestId("page-hero").locator("img").count(),
+				links: await main.getByRole("link", { name: FULL_SIZE }).count(),
+			};
+			expected[post.title] = { pictures: 0, links: 0 };
+			for (const width of HERO_WIDTHS) {
+				await page.setViewportSize({ width, height: 900 });
+				const wide = await shownBox(title);
+				seen[`${post.title} at ${width} px`] = {
+					form: await newsHeroForm(page, post),
+					width: wide && wide.width <= 864.5,
+				};
+				expected[`${post.title} at ${width} px`] = {
+					form: {
+						words,
+						stacked: true,
+						centred: true,
+						aligned: true,
+						card: "none",
+						drawings: width >= 1024 ? ["heart", "megaphone"] : [],
+						hidden: true,
+						covered: [],
+					},
+					width: true,
+				};
+			}
+		}
+		expect(seen, "the hero of a News without a picture").toEqual(expected);
+	});
+
+	test("the text is one centred column on white, 960 px wide at most, 12 to 28 px under the hero with 28 to 56 px under it, the source after the body; the picture scrolls away with the hero; a body or a source stands alone, and a News with neither has no text section and no gap for one", async ({
+		page,
+	}) => {
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		const white = await (async () => {
+			await page.goto(pictured.news.path);
+			return tokenColor(page, "surface-base");
+		})();
+		for (const [name, post, has] of [
+			["both", pictured.news, ["body", "source"]],
+			["a body", bodyAlone, ["body"]],
+			["a source", sourceAlone, ["source"]],
+		] as const) {
+			await page.goto(post.path);
+			const parts = newsParts(page, post);
+			seen[name] = [await parts.body.count(), await parts.source.count()];
+			expected[name] = (["body", "source"] as const).map((part) =>
+				(has as readonly string[]).includes(part) ? 1 : 0,
+			);
+			for (const width of [320, 375, 767, 768, 1007, 1008, 1024, 1440]) {
+				await page.setViewportSize({ width, height: 900 });
+				const key = `${name} at ${width} px`;
+				const hero = await shownBox(parts.hero);
+				const first = await boxOf(parts[has[0]], key);
+				const last = await boxOf(parts[has.at(-1)!], key);
+				const section = await sectionOf(parts[has[0]]);
+				seen[key] = hero && {
+					under: Math.round(first.y - hero.y - hero.height),
+					width: Math.round(first.width),
+					centred: Math.abs(first.x + first.width / 2 - width / 2) <= 1,
+					sourceUnderBody: has.length === 2 && Math.round(last.y - first.y - first.height),
+					ground: section.ground,
+					after: Math.round(section.bottom - last.y - last.height),
+				};
+				expected[key] = {
+					under: Math.round(fluid(width, 12, 0.02, 28)),
+					width: Math.min(960, width - 2 * gutterAt(width)),
+					centred: true,
+					sourceUnderBody: has.length === 2 && 32,
+					ground: white,
+					after: Math.round(fluid(width, 28, 0.04, 56)),
+				};
+			}
+		}
+		await page.setViewportSize({ width: 1440, height: 500 });
+		await page.goto(pictured.news.path);
+		const before = await boxOf(frameOf(page), "the card");
+		await page.evaluate(() => window.scrollTo(0, 300));
+		seen.scrolled = Math.round(before.y - (await boxOf(frameOf(page), "the card")).y);
+		expected.scrolled = 300;
+
+		// The next section, the newest News, follows the hero at once.
+		await page.goto(titleAlone.path);
+		const { hero, main } = newsParts(page, titleAlone);
+		const latest = main.getByRole("region", { name: "ข่าวล่าสุด", exact: true });
+		const heroBox = await shownBox(hero);
+		const latestBox = await shownBox(latest);
+		seen.titleAlone = {
+			form: await newsHeroForm(page, titleAlone),
+			gap: heroBox && latestBox && Math.round(latestBox.y - heroBox.y - heroBox.height),
+		};
+		expected.titleAlone = {
+			form: {
+				words: 3,
+				stacked: true,
+				centred: true,
+				aligned: true,
+				card: "none",
+				drawings: ["heart", "megaphone"],
+				hidden: true,
+				covered: [],
+			},
+			gap: 0,
+		};
+		expect(seen, "the text of a News").toEqual(expected);
+	});
+
+	test("the pictures at the end of the body stand under ภาพเพิ่มเติม with their count, on the page's colour, whole and as wide as their place, three to a row from 640 px and two below, each a link named by its alt text, else the library's, else its caption, else its place, its caption under it; a picture between paragraphs stays in the text, a deleted one is left out and not counted, and a News without such pictures has no section", async ({
+		page,
+	}) => {
+		await page.goto(gallery.path);
+		const { main, hero, body, more, pictures } = newsParts(page, gallery);
+		const text = main.getByText(MIDDLE_TEXT, { exact: true });
+		const between = main.getByRole("img", { name: betweenAlt, exact: true });
+		const seen: Record<string, unknown> = {
+			sections: await more.count(),
+			heading: await more.getByRole("heading", { level: 2 }).allTextContents(),
+			count: await more.getByText("4 รูป", { exact: true }).count(),
+			names: await pictures
+				.getByRole("img")
+				.evaluateAll((images) => images.map((image) => image.getAttribute("alt"))),
+			caption: await more.getByText(caption, { exact: true }).count(),
+			ground: (await more.count()) === 1 && (await sectionOf(more)).ground,
+			between: [await between.count(), await more.getByRole("img", { name: betweenAlt }).count()],
+		};
+		const expected: typeof seen = {
+			sections: 1,
+			heading: [MORE],
+			count: 1,
+			names: further.map(({ name }) => name),
+			caption: 1,
+			ground: await tokenColor(page, "bg-page"),
+			between: [1, 0],
+		};
+		await expectStacked("the text around its picture", [
+			["the first paragraph", body],
+			["the picture", between],
+			["the second paragraph", text],
+		]);
+		for (const width of [320, 375, 639, 640, 767, 768, 1024, 1099, 1100, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			const boxes = await Promise.all((await pictures.all()).map((link) => link.boundingBox()));
+			const [first, second] = boxes;
+			const section = await shownBox(more);
+			const perRow = width >= 640 ? 3 : 2;
+			const gap = width >= 1100 ? 24 : width >= 768 ? 16 : 12;
+			const column = Math.min(1200, width - 2 * gutterAt(width));
+			seen[width] = first &&
+				second &&
+				section && {
+					rows: await itemsPerRow(more.getByRole("listitem")),
+					gap: Math.round(second.x - first.x - first.width),
+					width: Math.round(first.width),
+					above: Math.round((await boxOf(more.getByRole("heading"), MORE)).y - section.y),
+				};
+			expected[width] = {
+				rows: perRow === 3 ? [3, 1] : [2, 2],
+				gap,
+				width: Math.round((column - (perRow - 1) * gap) / perRow),
+				above: Math.round(fluid(width, 28, 0.04, 56)),
+			};
+		}
+		for (const [index, picture] of (await pictures.getByRole("img").all()).entries()) {
+			await expectImageLoaded(picture, `picture ${index + 1}`);
+			await expectPictureFillsBox(picture, `picture ${index + 1}`);
+		}
+
+		// With no words in the body the section follows the hero, whose wave takes its colour.
+		await page.goto(picturesAlone.path);
+		const alone = newsParts(page, picturesAlone);
+		seen.alone = {
+			count: await alone.more.getByText("1 รูป", { exact: true }).count(),
+			wave: (await alone.hero.count()) === 1 && (await waveAndNext(alone.hero)),
+		};
+		const tint = await tokenColor(page, "bg-page");
+		expected.alone = { count: 1, wave: { wave: tint, whole: true, next: tint } };
+		await page.goto(pictured.news.path);
+		seen.none = await newsParts(page, pictured.news).more.count();
+		expected.none = 0;
+		expect((await hero.count()) <= 1, "one hero").toBe(true);
+		expect(seen, "ภาพเพิ่มเติม").toEqual(expected);
+	});
+
+	test("the pictures of ภาพเพิ่มเติม open in the lightbox as one set with its counter, apart from the hero's picture, which opens alone; closed, the focus is back on the link, and each link is to the picture's own file", async ({
+		page,
+	}) => {
+		const { counter, picture, next, close } = lightboxOf(page);
+		await page.goto(picturesAlone.path);
+		await pictureLink(page).click();
+		await expect(picture).toBeVisible();
+		await expect(counter, "the hero's picture alone").toBeHidden();
+
+		await page.goto(gallery.path);
+		const { pictures } = newsParts(page, gallery);
+		await expect(pictures, "the four pictures").toHaveCount(4);
+		for (const [index, { name, png }] of further.entries()) {
+			const file = await page.request.get((await pictures.nth(index).getAttribute("href"))!);
+			expect(Buffer.from(await file.body()).equals(Buffer.from(png)), `${name}: its file`).toBe(
+				true,
+			);
+		}
+		await pictures.nth(1).click();
+		await expect(counter).toHaveText("2 / 4");
+		await expect(picture).toHaveAccessibleName(further[1].name);
+		await next.click();
+		await expect(counter).toHaveText("3 / 4");
+		await close.click();
+		await expect(pictures.nth(2), "the focus on the picture last shown").toBeFocused();
+	});
+
+	test("nothing of the hero or the text waits as the page opens and its drawings play one round, where ภาพเพิ่มเติม shows as it comes into the window or takes the keyboard's focus; the hero's card keeps its place under the pointer; with reduced motion preferred, and on paper, nothing moves, and the page is as high either way", async ({
+		page,
+	}) => {
+		const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+		const running = () => page.evaluate(() => document.getAnimations().length);
+		const main = page.getByRole("main");
+		await page.setViewportSize({ width: 1440, height: 500 });
+		await page.goto(gallery.path);
+		const { hero, title, summary, body, pictures } = newsParts(page, gallery);
+		await expect(pictures, "the four pictures").toHaveCount(4);
+		const still = { running: await running(), held: await heldBack(main), height: await height() };
+		await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+		await page.goto(gallery.path);
+		const paper = { running: await running(), held: await heldBack(main) };
+		await page.emulateMedia({ media: "screen" });
+		await page.goto(gallery.path);
+		await pageDrawn(page);
+		const last = pictures.last();
+		const moving = {
+			atOnce: [await entersAfter(title), await entersAfter(summary), await entersAfter(body)],
+			drawings: await drawingRounds(hero),
+			waits: await shownOpacity(last),
+			height: await height(),
+			longest: Math.max(0, ...(await selfRunningEnds(page.locator("html")))) <= 5_000,
+		};
+		await last.scrollIntoViewIfNeeded();
+		const comes = await settled(() => shownOpacity(last), 1);
+		await page.goto(gallery.path);
+		const focused = await readFocusBelowWindow(last);
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.goto(pictured.news.path);
+		const before = await boxOf(frameOf(page), "the card");
+		await frameOf(page).hover();
+		await page.waitForTimeout(400);
+		expect({
+			still,
+			paper,
+			moving,
+			comes,
+			focused,
+			card: await boxOf(frameOf(page), "the card under the pointer"),
+			drawings: await drawingRounds(newsParts(page, pictured.news).hero),
+		}).toEqual({
+			still: { running: 0, held: [], height: still.height },
+			paper: { running: 0, held: [] },
+			moving: {
+				atOnce: [-1, -1, -1],
+				drawings: roundsOf(["heart", "megaphone"]),
+				waits: 0,
+				height: still.height,
+				longest: true,
+			},
+			comes: 1,
+			focused: SHOWN_BY_FOCUS_ALONE,
+			card: before,
+			drawings: roundsOf(["megaphone", "heart"]),
+		});
+	});
+
+	test("every text is whole from 320 to 1,440 px with the longest title and topic and a long web address in the summary, the source and a caption, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways, the title is held to no number of lines and no drawing reaches a word", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		test.setTimeout(180_000);
+		const topic = await createOwnedTerm(admin, "topic", LONGEST_TOPIC, ownedTerms);
+		const address =
+			"https://example.invalid/news/annual-health-service-plan-of-the-district-public-health-office-2570.pdf";
+		const words = `${SYNTHETIC_FIXTURE_MARK} ${address}`;
+		const own = await bodyPicture({ caption: words }, gradientPng("#0b6b57", "#f2d17a", BROAD));
+		const paths: string[] = [];
+		for (const image of [{ featured_image: { id: own.mediaId } }, {}]) {
+			const draft = await createSyntheticDraft(admin, "news", LONGEST_TITLE, "long-page", {
+				data: {
+					summary: words,
+					source_text: words,
+					body: [portableTextBlock(words), own.block],
+					...image,
+				},
+				taxonomies: { topic: [topic.slug, newsTopics[0].slug] },
+			});
+			await publishEntryAt(admin, "news", draft.id);
+			paths.push(TEMPLATES.news.path(draft.slug));
+		}
+		const faults: string[] = [];
+		const read = async (view: Page, state: string) => {
+			for (const path of paths) {
+				await view.goto(path);
+				if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
+				const hero = view.getByTestId("page-hero");
+				const title = view.getByRole("heading", { level: 1 });
+				if (!(await hero.count())) faults.push(`${path}: no hero`);
+				for (const width of HERO_WIDTHS) {
+					await view.setViewportSize({ width, height: 900 });
+					const where = `${path}, ${state}, at ${width} px`;
+					for (const check of [
+						() => expectNoHorizontalScroll(view, where),
+						() => expectNoTextCutOff(view, where, "main"),
+					]) {
+						await check().catch((error: Error) => faults.push(error.message.slice(0, 600)));
+					}
+					if (!(await holdsNoLines(title))) faults.push(`${where}: the title held`);
+					if (await hero.count()) {
+						for (const reached of await wordsUnderDrawings(hero)) {
+							faults.push(`${where}: a drawing over ${reached}`);
+						}
+					}
+				}
+			}
+		};
+		await read(page, "as it is");
+		await read(page, "spacing");
+		await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
+		expect(faults).toEqual([]);
+	});
+
+	test("under forced colours the hero's card, its chips and the pictures of ภาพเพิ่มเติม keep an edge, and the hero draws no light", async ({
+		page,
+	}) => {
+		await page.emulateMedia({ forcedColors: "active" });
+		await page.goto(pictured.news.path);
+		const { hero, topics, card } = newsParts(page, pictured.news);
+		const seen: Record<string, unknown> = {
+			card: await keepsEdge(card),
+			chip: await keepsEdge(topics.getByRole("link").first()),
+			lights: await hero.evaluateAll((heroes) =>
+				heroes.flatMap((one) =>
+					[one, ...one.querySelectorAll("*")]
+						.map((part) => getComputedStyle(part).backgroundImage)
+						.filter((image) => image.includes("gradient")),
+				),
+			),
+		};
+		await page.goto(gallery.path);
+		seen.picture = await keepsEdge(newsParts(page, gallery).pictures.first());
+		expect(seen).toEqual({ card: true, chip: true, lights: [], picture: true });
+	});
+
+	test("on the keyboard the focus goes from the breadcrumb to the chips, the picture's link and each picture of ภาพเพิ่มเติม, each ring whole", async ({
+		page,
+	}) => {
+		await page.goto(pictured.news.path);
+		const { breadcrumb, topics } = newsParts(page, pictured.news);
+		await breadcrumb.getByRole("link").last().focus();
+		const order: boolean[] = [];
+		for (const stop of [...(await topics.getByRole("link").all()), pictureLink(page)]) {
+			await page.keyboard.press("Tab");
+			order.push(await stop.evaluate((element) => element === document.activeElement));
+			await expectFocusRingWhole(stop, "a stop of the hero");
+		}
+		await page.goto(gallery.path);
+		const { pictures } = newsParts(page, gallery);
+		for (const picture of await pictures.all()) await expectFocusRingWhole(picture, "a picture");
+		expect({ order, pictures: await pictures.count() }).toEqual({
+			order: [true, true, true],
+			pictures: 4,
+		});
+	});
+
+	test.describe("without JavaScript", () => {
+		test.use({ javaScriptEnabled: false });
+
+		test("the page shows its hero, its picture whole, its text and ภาพเพิ่มเติม, and each picture's link opens its file", async ({
+			page,
+		}) => {
+			await page.goto(pictured.news.path);
+			await expectPictureWhole(pictureOf(page, pictured.news), "the hero's picture");
+			await expectFullSizeOpens(page, pictured.news.png, "the hero's picture");
+			await page.goto(pictured.news.path);
+			const { date, title, summary, topics, body } = newsParts(page, pictured.news);
+			for (const part of [body, title, date, summary, topics]) await expect(part).toBeVisible();
+			await page.goto(gallery.path);
+			const { pictures } = newsParts(page, gallery);
+			for (const picture of await pictures.getByRole("img").all()) {
+				await expectPictureWhole(picture, "a further picture");
+			}
+			await expect(pictures).toHaveCount(4);
+		});
+	});
+
+	testPostAccessibility("the News pages with chips, a source and further pictures", () => [
+		pictured.news.path,
+		topical.path,
+		gallery.path,
+		titleAlone.path,
+	]);
 });
 
 test.describe("accessibility and reflow", () => {

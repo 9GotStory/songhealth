@@ -85,6 +85,7 @@ import {
 	expectSiteNotFound,
 	expectVisibleFocusOnEveryStop,
 	heldBack,
+	heroFormOf,
 	HERO_WIDTHS,
 	holdsNoLines,
 	HOME_CRUMB,
@@ -107,7 +108,6 @@ import {
 	settled,
 	SHOWN_BY_FOCUS_ALONE,
 	shownAddress,
-	shownBox,
 	shownOpacity,
 	siteTitleParts,
 	test,
@@ -254,64 +254,10 @@ function listParts(page: Page) {
 	};
 }
 
-/** The box of `part`'s own words, since the part's own box fills its column. */
-function wordsBox(part: Locator) {
-	return part.evaluate((element) => {
-		const lines: DOMRect[] = [];
-		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-		while (walker.nextNode()) {
-			if (!walker.currentNode.textContent?.trim()) continue;
-			// A link's words count with the pill around them, which is what stands in the middle.
-			const link = walker.currentNode.parentElement?.closest("a");
-			const range = document.createRange();
-			range.selectNodeContents(walker.currentNode);
-			const boxes = link ? link.getClientRects() : range.getClientRects();
-			lines.push(...[...boxes].filter((line) => line.width > 1));
-		}
-		const x = Math.min(...lines.map(({ left }) => left));
-		const y = Math.min(...lines.map(({ top }) => top));
-		return {
-			x,
-			y,
-			width: Math.max(...lines.map(({ right }) => right)) - x,
-			height: Math.max(...lines.map(({ bottom }) => bottom)) - y,
-		};
-	});
-}
-
-/**
- * How the hero of a list lies as the page is laid out now: its words one under another in order,
- * where its card stands, whether its words are centred on the window, its drawings, and the words
- * they reach.
- */
+/** How the hero of a list lies as the page is laid out now. */
 async function heroForm(page: Page) {
-	const parts = listParts(page);
-	const words: Array<{ x: number; y: number; width: number; height: number }> = [];
-	for (const part of [parts.breadcrumb, parts.title, parts.lead, parts.views, parts.topics]) {
-		if (await shownBox(part)) words.push(await wordsBox(part));
-	}
-	const middle = (page.viewportSize()?.width ?? 0) / 2;
-	const under = (box: { y: number; height: number }) => box.y + box.height - 0.5;
-	const card = await shownBox(parts.card);
-	const drawings = await drawingsShown(parts.hero);
-	return {
-		words: words.length,
-		stacked: words.every((box, index) => index === 0 || box.y >= under(words[index - 1])),
-		centred: words.every((box) => Math.abs(box.x + box.width / 2 - middle) <= 1),
-		aligned:
-			(await parts.title.count()) === 1 &&
-			(await parts.title.evaluate((title) => getComputedStyle(title).textAlign === "center")),
-		card: !card
-			? "none"
-			: words.slice(1).every((box) => card.x >= box.x + box.width)
-				? "beside"
-				: card.y >= under(words.at(-1)!)
-					? "under"
-					: "over",
-		drawings: drawings.names,
-		hidden: drawings.hidden,
-		covered: await wordsUnderDrawings(parts.hero),
-	};
+	const { hero, breadcrumb, title, lead, views, topics, card } = listParts(page);
+	return heroFormOf(page, { hero, words: [breadcrumb, title, lead, views, topics], title, card });
 }
 
 /** Each chip of `row`, in order: its words, its address, and whether it shows and says it is on. */
@@ -1446,7 +1392,7 @@ test.describe("without JavaScript", () => {
 	});
 });
 
-test("a News page shows its title, Thai date, category, topics, image with its alt text, body and breadcrumb", async ({
+test("a News page shows its title, Thai date, topics, image with its alt text, body and breadcrumb, and not its category", async ({
 	page,
 }) => {
 	const category = await createTerm("news_category", "ประชาสัมพันธ์");
@@ -1473,7 +1419,6 @@ test("a News page shows its title, Thai date, category, topics, image with its a
 	const main = page.getByRole("main");
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText(news.title);
 	await expect(main.locator("time").first()).toHaveText("24 ก.ย. 2569");
-	await expect(main.getByText(category.label)).toBeVisible();
 	await expect(main.getByRole("link", { name: topic.label })).toHaveAttribute(
 		"href",
 		`/news/health?topic=${topic.slug}`,
@@ -1493,6 +1438,7 @@ test("a News page shows its title, Thai date, category, topics, image with its a
 
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.news], news.title);
 	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "true");
+	await expect(main.getByText(category.label), "the News category").toHaveCount(0);
 });
 
 test("a News item whose featured image was deleted from the media library shows no broken image on the lists or its page", async ({
@@ -1521,9 +1467,10 @@ test("a News item whose featured image was deleted from the media library shows 
 	const response = await page.goto(`/news/${news.slug}`);
 	expect(response?.status(), "the News page still renders").toBe(200);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(news.title);
-	await expect(page.getByRole("main").locator("img"), "the page leaves the image out").toHaveCount(
-		0,
-	);
+	await expect(
+		page.getByRole("main").getByTestId("page-hero").locator("img"),
+		"the page leaves the image out",
+	).toHaveCount(0);
 	// The newest News is the words alone of the hero's card; a picture card keeps its frame.
 	expect(icons).toEqual({ "/news": 0, [`/news/health?topic=${topic.slug}`]: 1 });
 });
@@ -1558,7 +1505,10 @@ test("an image in a News body whose media item was deleted is left out, and the 
 		main.getByRole("img", { name: goneAlt }),
 		"the deleted image is left out",
 	).toHaveCount(0);
-	await expect(main.locator("img"), "no other picture stands in for it").toHaveCount(1);
+	await expect(
+		main.locator('article:has([data-testid="page-hero"]) img'),
+		"no other picture stands in for it",
+	).toHaveCount(1);
 });
 
 test("a draft, unpublished or trashed News item answers the site 404 and stays out of every list", async ({
@@ -1630,6 +1580,185 @@ test("after a slug change, the old address redirects with a 301 and the new addr
 	await expect(page).toHaveURL(`/news/${newSlug}`);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(news.title);
 	expect((await headOf(page)).canonical).toBe(`${origin}/news/${newSlug}`);
+});
+
+/** The section at the foot of a News page. */
+const LATEST = "ข่าวล่าสุด";
+const latestOf = (page: Page) => {
+	const region = page.getByRole("main").getByRole("region", { name: LATEST, exact: true });
+	return {
+		region,
+		cards: region.getByRole("article"),
+		titles: region.getByRole("heading", { level: 3 }),
+	};
+};
+
+test("at a News page's foot ข่าวล่าสุด shows the four newest other News in the list's order, also where the page's own is among them, each once with its date and one link named by its title, under a link to the whole list, on white outside the article: four to a row from 1,024 px, two from 640 px and rows beside a 96 px picture below, every picture whole whatever its shape and a newspaper where there is none", async ({
+	page,
+}) => {
+	const landscape = { featured_image: await pictureOf("แนวนอน", LANDSCAPE) };
+	const portrait = { featured_image: await pictureOf("แนวตั้ง", { width: 600, height: 848 }) };
+	const unsized = { featured_image: await unsizedPicture(page) };
+	const items: DraftFixture[] = [];
+	for (const [index, data] of [{}, {}, unsized, portrait, landscape].entries()) {
+		const item = await createNews(`foot-${index}`, { data });
+		await publish(item);
+		items.unshift(item);
+	}
+	const [newest, second, third, fourth, oldest] = items;
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [own, others] of [
+		[oldest, [newest, second, third, fourth]],
+		[second, [newest, third, fourth, oldest]],
+	] as const) {
+		await page.goto(`/news/${own.slug}`);
+		const { region, cards } = latestOf(page);
+		seen[own.title] = await cards.evaluateAll((articles) =>
+			articles.map((article) => ({
+				title: article.querySelector("h3")?.textContent?.trim(),
+				links: [...article.querySelectorAll("a")].map((link) => link.getAttribute("href")),
+				dated: article.querySelectorAll("time").length,
+			})),
+		);
+		expected[own.title] = others.map(({ title, slug }) => ({
+			title,
+			links: [`/news/${slug}`],
+			dated: 1,
+		}));
+		seen[`${own.title}: the list`] = await region
+			.getByRole("link", { name: "ข่าวทั้งหมด", exact: true })
+			.evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+		expected[`${own.title}: the list`] = ["/news"];
+	}
+
+	await page.goto(`/news/${oldest.slug}`);
+	const { region, cards } = latestOf(page);
+	seen.place = await region.evaluate((element) => ({
+		inArticle: element.closest("article") !== null,
+		last: element.closest("main")!.lastElementChild!.contains(element),
+		ground: getComputedStyle(element).backgroundColor,
+	}));
+	expected.place = {
+		inArticle: false,
+		last: true,
+		ground: await tokenColor(page, "surface-base"),
+	};
+	for (const width of [320, 639, 640, 767, 768, 1023, 1024, 1099, 1100, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const first = await boxOf(cards.first(), `the first card at ${width} px`);
+		const next = await boxOf(cards.nth(1), `the second card at ${width} px`);
+		const frame = await boxOf(pictureFrame(cards.first()), `the first picture at ${width} px`);
+		seen[width] = {
+			rows: await itemsPerRow(cards),
+			apart: Math.round(
+				width < 640 ? next.y - first.y - first.height : next.x - first.x - first.width,
+			),
+			frame:
+				width < 640
+					? [Math.round(frame.width), Math.round(frame.height)]
+					: (frame.width / frame.height).toFixed(2),
+		};
+		expected[width] = {
+			rows: width < 640 ? [1, 1, 1, 1] : width < 1024 ? [2, 2] : [4],
+			apart: width >= 1100 ? 24 : width >= 768 ? 16 : 12,
+			frame: width < 640 ? [96, 96] : (4 / 3).toFixed(2),
+		};
+	}
+	for (const width of [1440, 375]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const [index, natural] of [
+			LANDSCAPE,
+			{ width: 600, height: 848 },
+			{ width: 400, height: 600 },
+		].entries()) {
+			const picture = cards.nth(index).locator("img");
+			const frame = await boxOf(pictureFrame(cards.nth(index)), "its frame");
+			const shown = await expectPictureWhole(picture, `picture ${index + 1} at ${width} px`);
+			const scale = Math.min(frame.width / natural.width, frame.height / natural.height);
+			const key = `picture ${index + 1} at ${width} px`;
+			seen[key] = [Math.round(shown.width), Math.round(shown.height)];
+			expected[key] = [Math.round(natural.width * scale), Math.round(natural.height * scale)];
+		}
+	}
+	seen.none = [
+		await cards.nth(3).locator("img").count(),
+		await cards.nth(3).locator("svg.lucide-newspaper").count(),
+	];
+	expected.none = [0, 1];
+	expect(seen).toEqual(expected);
+});
+
+test("ข่าวล่าสุด shows fewer than four in their places from the left, at the size four have, and is left out where no other News is published, with room under the page's last part", async ({
+	page,
+}) => {
+	await whileNonePublished(admin, "news", async () => {
+		const own = await createNews("foot-alone");
+		await publish(own);
+		await page.goto(`/news/${own.slug}`);
+		const { region, cards } = latestOf(page);
+		const hero = page.getByRole("main").getByTestId("page-hero");
+		const seen: Record<string, unknown> = {
+			alone: await region.count(),
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+			room: await roomUnderHero(page),
+		};
+		const others: DraftFixture[] = [];
+		for (const index of [1, 2]) {
+			const other = await createNews(`foot-other-${index}`);
+			await publish(other);
+			others.unshift(other);
+		}
+		await page.goto(`/news/${own.slug}`);
+		await expect(cards, "the two others").toHaveCount(2);
+		const [first, second] = [
+			await boxOf(cards.first(), "first"),
+			await boxOf(cards.last(), "second"),
+		];
+		seen.two = {
+			titles: await latestOf(page)
+				.titles.allTextContents()
+				.then((all) => all.map((one) => one.trim())),
+			widths: [Math.round(first.width), Math.round(second.width)],
+			left: Math.round(first.x),
+		};
+		const tint = await tokenColor(page, "bg-page");
+		expect(seen).toEqual({
+			alone: 0,
+			wave: { wave: tint, whole: true, next: tint },
+			room: 56,
+			two: { titles: others.map(({ title }) => title), widths: [282, 282], left: 120 },
+		});
+	});
+});
+
+test("the cards of ข่าวล่าสุด wait below the window and show as they come in or take the keyboard's focus, where motion is allowed; with reduced motion preferred they show at once; under forced colours each keeps an edge", async ({
+	page,
+}) => {
+	const items = await publishMany("foot-motion", 3);
+	const path = `/news/${items[0].slug}`;
+	await page.setViewportSize({ width: 1440, height: 300 });
+	await page.goto(path);
+	const { region, cards } = latestOf(page);
+	await expect(cards.first(), "a card").toBeVisible();
+	const still = await heldBack(region);
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.goto(path);
+	await pageDrawn(page);
+	const waits = await shownOpacity(cards.last());
+	await cards.last().scrollIntoViewIfNeeded();
+	const comes = await settled(() => shownOpacity(cards.last()), 1);
+	await page.goto(path);
+	const focused = await readFocusBelowWindow(cards.last());
+	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+	await page.goto(path);
+	expect({ still, waits, comes, focused, edge: await keepsEdge(cards.first()) }).toEqual({
+		still: [],
+		waits: 0,
+		comes: 1,
+		focused: SHOWN_BY_FOCUS_ALONE,
+		edge: true,
+	});
 });
 
 test.describe("the head of each News page", () => {

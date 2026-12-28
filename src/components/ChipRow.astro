@@ -4,7 +4,8 @@
 // JavaScript and can be shared. The row is a navigation landmark named by `label`, which shows
 // before the chips where `labelled` asks for it. The chips wrap as the window needs.
 //
-// The chosen chip stands for the page or the view it is on (aria-current; Chip.astro).
+// The chosen chip stands for the page or the view it is on (aria-current; Chip.astro). A News
+// page's Health Topics have none, since each leads to a list (#699).
 import Chip from "./Chip.astro";
 
 interface Props {

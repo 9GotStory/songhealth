@@ -1,10 +1,12 @@
 ---
-// A News page, /news/{slug} (Feature 003 #54; spec #51 "Public reads" and "Errors, redirects,
-// preview and SEO"). Its summary shows under the title, so a story told only in its One Page is
-// in words too, and from lg it reads beside its picture (Feature 006 #147; spec #144 "Post pages:
-// News, Activity and Health Content"; src/components/PostColumns.astro). Its header, with its
-// breadcrumb, lies on the deep field (Feature 009 #285; src/components/PostHeader.astro), so the
-// page gives the shell no crumbs.
+// A News item's page, /news/{slug} (Feature 003 #54; spec #51 "Public reads" and "Errors,
+// redirects, preview and SEO"; Feature 021 #699: spec #692 "A News item"). It opens on the light
+// hero (InnerHero.astro) with its publication date, title, summary and Health Topics, each a chip
+// to the Health News it narrows, and its picture whole in the hero's card (HeroPicture.astro), or
+// centred without one. Its text and its source follow in one column (StoryText.astro), then the
+// pictures at the end of its body under "ภาพเพิ่มเติม" (MorePictures.astro; Product Owner, 2026-12-28:
+// #699 comment 8145570671, which also leaves the News category off this page), then the four newest
+// other News (LatestNews.astro). A part the News lacks is left out with its room.
 //
 // getEmDashEntry returns the published entry, or the draft when the request carries a valid
 // signed preview token for it; EmDash's middleware checks the token (emdash 1.1.0 src/query.ts
@@ -12,14 +14,29 @@
 // answers with the site 404 page, which EmDash records in its 404 log. A slug that changed is
 // redirected by EmDash's middleware before this page runs.
 //
-// A featured image whose media item was deleted in Admin is left out (src/lib/media.ts).
-import { getEmDashEntry } from "emdash";
-import PostBody from "../../components/PostBody.astro";
-import PostColumns from "../../components/PostColumns.astro";
-import PostHeader from "../../components/PostHeader.astro";
+// A featured image whose media item was deleted in Admin is left out (src/lib/media.ts). In
+// EmDash's edit mode the body carries the inline editor's metadata, which a part of it would lose,
+// so it stays whole in the text (RichText.astro).
+import { getEditMeta, getEmDashEntry } from "emdash";
+import ChipRow from "../../components/ChipRow.astro";
+import DateText from "../../components/DateText.astro";
+import HeroPicture from "../../components/HeroPicture.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import LatestNews from "../../components/LatestNews.astro";
+import MorePictures from "../../components/MorePictures.astro";
+import RichText from "../../components/RichText.astro";
+import StoryText from "../../components/StoryText.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { healthNewsPath, newsPath, type NewsData } from "../../lib/news";
+import { splitEndPictures } from "../../lib/body-pictures";
+import { furtherPictures } from "../../lib/further-pictures";
+import { availableMedia } from "../../lib/media";
+import { healthNewsPath, latestNews, newsPath, type NewsData } from "../../lib/news";
+import { othersAtFoot } from "../../lib/page-foot";
+import { isPortrait } from "../../lib/picture-shape";
 import { termsOf } from "../../lib/terms";
+
+/** How many other News the page's foot shows. */
+const LATEST = 4;
 
 const slug = Astro.params.slug ?? "";
 const { entry, isPreview, error } = await getEmDashEntry<"news", NewsData>("news", slug);
@@ -27,8 +44,21 @@ if (error) throw error;
 if (!entry) return Astro.rewrite("/404");
 
 const news = entry.data;
-const category = termsOf(news, "news_category")[0];
-const topics = termsOf(news, "topic");
+const runtime = Astro.locals.emdash;
+const topics = termsOf(news, "topic").map(({ slug: topic, label }) => ({
+	href: healthNewsPath(topic),
+	label,
+	chosen: false,
+}));
+const image = await availableMedia(news.featured_image, runtime);
+const body = news.body ?? [];
+const { text, pictures } = getEditMeta(body)
+	? { text: body, pictures: [] }
+	: splitEndPictures(body);
+const further = await furtherPictures(pictures, runtime);
+const latest = othersAtFoot(await latestNews(LATEST + 1), news.id, LATEST);
+const hasText = text.length > 0 || Boolean(news.source_text);
+const next = hasText || (further.length === 0 && latest.length > 0) ? "surface-base" : "bg-page";
 ---
 
 <SiteLayout
@@ -39,23 +69,44 @@ const topics = termsOf(news, "topic");
 	entry={{ collection: "news", id: news.id, slug: entry.id, publishedAt: news.publishedAt }}
 	noindex={isPreview}
 >
-	<article class="pb-16 lg:pb-20">
-		<PostColumns image={news.featured_image}>
-			<PostHeader
-				slot="header"
-				section="news"
-				crumbs={[{ label: news.title }]}
-				title={news.title}
-				summary={news.summary}
-				date={news.publishedAt}
-				outlined={category?.label}
-			/>
-			<PostBody
-				body={news.body}
-				source={news.source_text}
-				topics={topics}
-				topicHref={healthNewsPath}
-			/>
-		</PostColumns>
+	<article>
+		<InnerHero
+			section="news"
+			crumbs={[{ label: news.title }]}
+			title={news.title}
+			titleSize={44}
+			summary={news.summary}
+			next={next}
+			card={image !== undefined}
+			tall={image && isPortrait(image)}
+			around={{ topLeft: "heart", topRight: "megaphone" }}
+		>
+			{news.publishedAt && (
+				<p slot="over-title" class="mb-2 text-14 text-text-secondary">
+					เผยแพร่ <DateText value={news.publishedAt} />
+				</p>
+			)}
+			{topics.length > 0 && (
+				<ChipRow label="ประเด็นสุขภาพ" chips={topics} centred={!image} class="mt-4" />
+			)}
+			{image && (
+				<div slot="card" class="relative min-w-0">
+					<HeroPicture image={image} drawings={["megaphone", "heart"]} />
+				</div>
+			)}
+		</InnerHero>
+		{hasText && (
+			<StoryText>
+				{text.length > 0 && <RichText value={text} />}
+				{news.source_text && (
+					<p class="wrap-anywhere text-text-secondary">แหล่งที่มา: {news.source_text}</p>
+				)}
+			</StoryText>
+		)}
+		{further.length > 0 && <MorePictures pictures={further} />}
 	</article>
+	{latest.length > 0 && <LatestNews news={latest} />}
+	{!hasText && further.length === 0 && latest.length === 0 && (
+		<div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />
+	)}
 </SiteLayout>
