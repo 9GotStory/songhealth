@@ -961,7 +961,7 @@ async function uncroppedBox(picture: Locator) {
 	return { width, height };
 }
 
-test("the hero's card shows a landscape, a square and a portrait picture whole, 440 px high at most, in at most 45% of the card from 640 px and across it below; without a picture it is its words alone", async ({
+test("the hero's card shows a landscape, a square and a portrait picture whole, 440 px high at most, in at most 45% of the card from 640 px, in 340 px from 1,280 px and across the card below; without a picture it is its words alone", async ({
 	page,
 }) => {
 	test.setTimeout(60_000);
@@ -998,7 +998,7 @@ test("the hero's card shows a landscape, a square and a portrait picture whole, 
 			seen[where] = {
 				whole: true,
 				high: shown.height <= 440.5,
-				share: shown.width <= box.width * (width >= 640 ? 0.46 : 1),
+				share: shown.width <= (width >= 1280 ? 340.5 : box.width * (width >= 640 ? 0.46 : 1)),
 			};
 		}
 		seen[shape] = (await card.getByRole("heading", { level: 2 }).allTextContents()).map((text) =>
