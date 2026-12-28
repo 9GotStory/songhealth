@@ -56,7 +56,7 @@
 	 * below the 4.5:1 text minimum, and border-default on white is 1.27:1,
 	 * below the 3:1 minimum for an input boundary (WCAG 2.2 SC 1.4.3, 1.4.11).
 	 */
-	--color-text-secondary-on-soft: #5d6a64; /* 5.07:1 on surface-soft, more on the other light fills */
+	--color-text-secondary-on-soft: #5d6a64; /* 5.07:1 on surface-soft, 4.52:1 or more on the light hero */
 	--color-border-input: #7a8a83; /* 3.63:1 on surface-base, 3.42:1 on bg-page, 3.25:1 on surface-soft */
 
 	/*

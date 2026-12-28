@@ -522,6 +522,9 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `brand-primary` focus ring of a chip and a text card, on `surface-base`; of the Contact Summary's telephone number and buttons, on its light green half, and of its links, on `surface-base`: measured at `3269fad` with `scripts/measure-focus-contrast.ts` at the five widths (§8.8, §8.11, #697) | under the ring 6.45:1; 5.27:1 or more (320 px) and 6.45:1. Beside it, 1 % of its neighbours or less are under 3:1, blended pixels at a button's edge |
 | On the light hero of the News lists, in both forms, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the lead, "ประเด็นสุขภาพ") and `brand-dark` (the H1); a chip's words; `brand-dark` (a title), `text-secondary` (a date, a Health Topic) and `text-primary` (the pager's number, an empty state's message) on `surface-base`: measured at `db73cc9` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/news-list.ts` at the five widths (§7.3, §7.9, #698) | 5.12:1 (1,024 px), 13.21:1 and 9.74:1 or more; 16.54:1, and the chosen chip's 12.21:1; 12.21:1, 4.97:1 and 16.54:1 |
 | `brand-primary` focus ring on the News lists: of a breadcrumb link and a chip, on the hero; of the hero's card there; of a picture card and the pager's and the empty state's links, on `surface-base`: the same run, with `scripts/measure-focus-contrast.ts` (§7.3, §7.9, #698) | under the ring 5.14:1 or more; 1 to 2 % of the card's ring under 3:1, where a drawing lies over the card's corner; 4.31:1 or more. Beside it, 3 % of its neighbours or less are under 3:1, blended pixels at the fractional edges |
+| On the light hero of a News item's page and of `/pages/{slug}`, in both forms, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the summary) and `brand-dark` (the H1); `text-secondary-on-soft` (the date), where `text-secondary` read 3.97:1; `brand-dark` ("เปิดภาพขนาดเต็ม") and a chip's words on `surface-base`: measured at `fac4097`, the date at `6fadfcd`, with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/news-page.ts` at the five widths (§9.3, §9.9, #699) | 5.14:1 (320 px), 13.43:1 and 9.73:1 or more; 4.52:1 or more (768 px and below); 12.21:1 and 16.54:1 |
+| Under that hero, `text-primary` (the text), `brand-dark` (a heading, a small card's title, "ข่าวทั้งหมด") and `text-secondary` (the source, a card's date) on `surface-base`; on `bg-page`, `brand-dark` ("ภาพเพิ่มเติม") and `text-secondary` ("N รูป"): the same run (§9.3, §9.9) | 16.54:1, 12.21:1 and 4.97:1; 11.52:1 and 4.69:1 |
+| `brand-primary` focus ring on a News item's page: of a breadcrumb link and a chip, on the hero; of the hero's picture, on its card; of a further picture, on `bg-page`; of a small card and "ข่าวทั้งหมด", on `surface-base`: measured at `fac4097` with `scripts/measure-focus-contrast.ts` at the five widths (§9.3, #699) | under the ring 5.16:1 and 5.32:1 or more; 6.45:1, with 1 to 2 % of it under 3:1, where a drawing lies over the card's corner; 6.09:1; 6.45:1. Beside it, 2 % of its neighbours or less are under 3:1, the drawing and blended pixels at the fractional edges |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -1637,9 +1640,10 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
     around it.
 - **The hero's card** (`HeroCard`) is the Homepage's Featured card (§8.1), which is the same
-  component, and another on an item's page (`HeroPicture`, §9.3): one link that holds a label in an `accent-warm` pill, the date, the title as an H2,
+  component: one link that holds a label in an `accent-warm` pill, the date, the title as an H2,
   "อ่านรายละเอียด" and the picture whole, or its words alone without a picture, and a drawing at its
-  upper right corner and its lower left one.
+  upper right corner and its lower left one. An item's page has a card of its picture alone, with the same
+  drawings (`HeroPicture`, §9.3).
 - **Chips** (`ChipRow`, a row of `Chip`) are links, so a choice works without JavaScript and is in the
   address. In the hero a chip is `surface-base`, 44 px high or more, `15` at 500, with a 1 px
   `border-default` edge that turns `brand-primary` under the pointer. The chosen one, which has
@@ -2446,7 +2450,7 @@ Feature 021 #699 (spec #692 "A News item"; Product Owner, 2026-12-28: #699 comme
   cards reveal; the rest shows at once.
 - `tests/browser/public-posts.spec.ts` "a News item's page" reads the hero by width and by the picture's
   shape, the text, "ภาพเพิ่มเติม", the lightbox's set, the motion, the reflow, forced colours, the keyboard
-  and the page without JavaScript; `public-news.spec.ts` reads "ข่าวล่าสุด".
+  and the page without JavaScript; `public-news.spec.ts` reads "ข่าวล่าสุด". §3.2 has the contrast readings.
 
 ### 9.4 An Announcement's page: the header on the field and the card over its edge
 
