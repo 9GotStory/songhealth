@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 27 ธันวาคม 2569 (2026-12-27): Feature 021, the main navigation without "หน้าแรก" and the places of "ติดต่อเรา"
+> **Last Updated:** 28 ธันวาคม 2569 (2026-12-28): Feature 021 #698, the breadcrumb on one line in the light hero of an inner page
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -34,12 +34,13 @@
 > "ติดต่อเรา" is in the footer on every page, not in the header (§2; #240). The main navigation,
 > its order and every route remain.
 
-> **Feature 021 decision (Product Owner, 2026-12-26 and 2026-12-27; #692 comments
-> 8097192458 and 8097715583, #693 comment 8099520843):**
+> **Feature 021 decision (Product Owner, 2026-12-26 to 2026-12-28; #692 comments
+> 8097192458 and 8097715583, #693 comment 8099520843, #698 comment 8138046527):**
 > "หน้าแรก" leaves the main navigation, since the logo and the office's name lead to `/`; the other
 > six entries, their order and every route remain, "ITA" last (§2). The header shows no entry: one
 > button, "เมนู", opens a panel of the six with their pages at every width, and "ติดต่อเรา" is at the
-> panel's foot on every page and no longer in the footer (§2; #693).
+> panel's foot on every page and no longer in the footer (§2; #693). In the light hero of an inner
+> page the breadcrumb takes one line at every width (§14; #698).
 
 ---
 
@@ -274,6 +275,11 @@ Breadcrumb สะท้อน public information hierarchy ไม่ derive จ�
 ในหน้าและให้เทคโนโลยีช่วยการเข้าถึงอ่านได้. Label สั้นที่พอดียังแสดงครบ. Ancestor ยังคงข้อความเต็ม ลิงก์
 และลำดับชั้นเดิม และ breadcrumb ยังขึ้นบรรทัดใหม่ได้. H1 แสดงชื่อเต็มและตัดบรรทัดตามเดิม.
 ตั้งแต่ 640 px breadcrumb ทุกส่วนตัดบรรทัดได้ตามเดิม (`docs/design/DESIGN.md` §7.5).
+
+ในหัวหน้าสว่างของหน้าภายในตาม Feature 021 (`docs/design/DESIGN.md` §7.9) ซึ่งเริ่มที่ `/news` และ
+`/news/health` breadcrumb อยู่บรรทัดเดียวทุกความกว้าง. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
+ที่ใช้ ellipsis เมื่อพื้นที่ไม่พอ โดยยังเก็บข้อความเต็มไว้ในหน้าเหมือนข้างต้น (Product Owner, 2026-12-28:
+#698 comment 8138046527). หน้าอื่นใช้กติกาเดิมจนกว่าจะถึง ticket ของหน้านั้น.
 
 ตัวอย่าง:
 
