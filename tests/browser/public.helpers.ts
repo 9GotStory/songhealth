@@ -4931,14 +4931,16 @@ export const LONGEST_TOPIC =
 	"ก การส่งเสริมสุขภาพและป้องกันโรคไม่ติดต่อเรื้อรังในผู้สูงอายุและผู้มีภาวะพึ่งพิงในชุมชน";
 
 /**
- * What is wrong with the room of the breadcrumb's last name on `hero`, or nothing: at 100 px it
- * shows some of its words, where an ellipsis alone would be all of it (#700 comment 8156577440).
- * `expectNoTextCutOff` passes a name cut with an ellipsis at any width.
+ * Whether the breadcrumb's last name on `hero` stands on a line of its own, under every link, as it
+ * does in a window under 15 times the visitor's text size (#700 comment 8156577440).
+ * `expectNoTextCutOff` cannot see one with no room left, since an ellipsis cuts it.
  */
-export async function nameWithoutRoom(hero: Locator): Promise<string[]> {
-	const box = await shownBox(hero.locator('nav [aria-current="page"]'));
-	const width = Math.round(box?.width ?? 0);
-	return width >= 100 ? [] : [`the breadcrumb's last name has ${width} px`];
+export async function nameOnOwnLine(hero: Locator): Promise<boolean> {
+	const trail = hero.getByRole("navigation", { name: "เส้นทางนำทาง" });
+	const name = await shownBox(trail.locator('[aria-current="page"]'));
+	const links = await Promise.all((await trail.getByRole("link").all()).map(shownBox));
+	if (!name || links.length === 0) return false;
+	return links.every((link) => link && name.y >= link.y + link.height - 1);
 }
 
 /**

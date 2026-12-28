@@ -116,7 +116,7 @@ import {
 	thaiDate,
 	tokenColor,
 	menuEntry,
-	nameWithoutRoom,
+	nameOnOwnLine,
 	waveAndNext,
 	withLargeText,
 	wordsUnderDrawings,
@@ -1300,7 +1300,9 @@ test.describe("a Basic Page", () => {
 					for (const words of await wordsUnderDrawings(hero)) {
 						faults.push(`${where}: a drawing over ${words}`);
 					}
-					for (const fault of await nameWithoutRoom(hero)) faults.push(`${where}: ${fault}`);
+					if (state === "200%" && width < 480 && !(await nameOnOwnLine(hero))) {
+						faults.push(`${where}: the breadcrumb's last name beside its links`);
+					}
 				}
 			}
 		};

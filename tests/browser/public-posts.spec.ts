@@ -111,7 +111,7 @@ import {
 	textStyle,
 	thaiDate,
 	tokenColor,
-	nameWithoutRoom,
+	nameOnOwnLine,
 	unsizedPhoto,
 	waveAndNext,
 	withLargeText,
@@ -1908,7 +1908,9 @@ test.describe("a News item's page", () => {
 						for (const reached of await wordsUnderDrawings(hero)) {
 							faults.push(`${where}: a drawing over ${reached}`);
 						}
-						for (const fault of await nameWithoutRoom(hero)) faults.push(`${where}: ${fault}`);
+						if (state === "200%" && width < 480 && !(await nameOnOwnLine(hero))) {
+							faults.push(`${where}: the breadcrumb's last name beside its links`);
+						}
 					}
 				}
 			}

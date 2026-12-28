@@ -1151,7 +1151,7 @@ test.describe("a Health Content item's page on the light hero", () => {
 			color: await (async () => {
 				await page.goto(items.plain.path);
 				const color = await tokenColor(page, "text-secondary-on-soft");
-				// The lightest that keeps 4.5:1 on the hero (DESIGN.md §3.2; #700 comment 8157518684).
+				// What keeps 4.5:1 on the hero (DESIGN.md §3.2; #700 comment 8157518684).
 				expect(color).toBe("rgb(90, 103, 97)");
 				return color;
 			})(),
@@ -1561,7 +1561,7 @@ async function waveAndNextOf(page: Page) {
 	return (await hero.count()) === 1 ? waveAndNext(hero) : undefined;
 }
 
-test("on the Health Content list and an item's page every text is whole from 320 to 1,440 px with the longest title and topic, a long summary and a long web address, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line but at that size, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+test("on the Health Content list and an item's page every text is whole from 320 to 1,440 px with the longest title and topic, a long summary and a long web address, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
 	page,
 	playwright,
 	baseURL,
