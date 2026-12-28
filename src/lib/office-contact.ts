@@ -1,6 +1,7 @@
 // Office Contact and the official channels, read through EmDash (Feature 003 #62; spec #51 "Office
-// Contact plugin" and "Public reads" (Contact)). /contact shows both, and the
-// menu's panel, on every page but the Homepage, the telephone number and the opening hours (#693).
+// Contact plugin" and "Public reads" (Contact)). /contact and
+// the Homepage's Contact Summary (#697) show both, and the menu's panel, on every page but the
+// Homepage, the telephone number and the opening hours (#693).
 //
 // Office Contact is the Office Contact plugin's stored settings. `getPluginSettings` returns only
 // stored values, without the schema's defaults (emdash 1.1.0 src/settings/index.ts), and the

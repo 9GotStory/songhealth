@@ -75,16 +75,15 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - Icons are Lucide's (Product Owner, 2026-10-31: #51 comments 6536026977, 6536052180). An onward
   link on this site ends in `chevron-right` and a link that leaves it in `arrow-up-right`; on the
   Homepage a section heading's link and a card take `arrow-right` (Product Owner,
-  2026-11-11: #241 comment 6791096480), and so does the link of a list's heading on the deep field
+  2026-11-11: #241 comment 6791096480), a text card aside, which has no icon (#697), and so does the link of a list's heading on the deep field
   (spec #280 "List heading"). An icon
   is decorative: Lucide hides it from assistive technology, and the text names the link or button
   (`docs/agents/lucide-astro-1.59.0.md`). Its size follows its role (Product Owner, 2026-10-31:
   #105 comment 6536890963): 16 px for a direction icon beside label or small text, 20 px for an
   icon that shows the action itself at the start of its button, such as the menu's or the
-  download's, and 24 px on a shared card's corner; a Homepage card's `arrow-right` is 20 px and 16 px
-  beside a card's "อ่านต่อ", and the contact card's details open
-  with 20 px icons and its telephone number with a 24 px one, as `docs/design/DESIGN.md` §5
-  lists. Its colour is a token, through `currentColor`.
+  download's, and 24 px on a shared card's corner; a Homepage card's `arrow-right` is 20 px, and so
+  are the icons that open a row of its Contact Summary and the `arrow-right` of its buttons, as
+  `docs/design/DESIGN.md` §5 lists. Its colour is a token, through `currentColor`.
   `tests/node/public-icons.test.ts` checks the mechanics: no typed mark or hand-drawn `<svg>` but
   the drawing components' in `src/components/drawings/` (`docs/design/DESIGN.md` §5.1; spec #692
   "Illustrations"; #694), and

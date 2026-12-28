@@ -110,15 +110,12 @@
 	--text-label--font-weight: 500;
 	--text-small: 0.8125rem; /* 13 / 20 / 400 */
 	--text-small--line-height: 1.25rem;
-	/* The office's telephone number on the Homepage's contact card (spec #239 "Tokens") */
-	--text-telephone: 2.5rem; /* 40 / 52 / 700 */
-	--text-telephone--line-height: 3.25rem;
-	--text-telephone--font-weight: 700;
 
 	/*
 	 * Feature 021's type scale (spec #692 "Foundations"), fluid at the large sizes between two rem
 	 * bounds. The Homepage's headline; an inner page's H1, and its three smaller steps for a long
-	 * title; a section's heading; a card's title, in two sizes; the name on a card with a drawing and
+	 * title; a section's heading; a card's title, in two sizes; the name on a card with a drawing,
+	 * the title of a text card (#697) and
 	 * the label of a Quick Access tile (#695 comment 8115974934, item 4); the title of the Homepage's
 	 * lead News, of its large Activity tile, of a row and of a small card (#696); text; the telephone
 	 * number of the Homepage's Contact section; the number of a status page.
@@ -150,6 +147,9 @@
 	--text-service-name: clamp(1.0625rem, 1.7vw, 1.375rem); /* 17 to 22 / 1.35 / 500 */
 	--text-service-name--line-height: 1.35;
 	--text-service-name--font-weight: 500;
+	--text-card-title-fluid: clamp(1.0625rem, 1.7vw, 1.375rem); /* 17 to 22 / 1.4 / 500 */
+	--text-card-title-fluid--line-height: 1.4;
+	--text-card-title-fluid--font-weight: 500;
 	--text-tile-label: 1.0625rem; /* 17 / 1.4 / 500 */
 	--text-tile-label--line-height: 1.4;
 	--text-tile-label--font-weight: 500;
@@ -176,17 +176,18 @@
 	--text-13--line-height: 1.7;
 	--text-12: 0.75rem;
 	--text-12--line-height: 1.7;
-	--text-telephone-large: clamp(2.5rem, 5vw, 3.75rem); /* 40 to 60 / 1 / 600 */
-	--text-telephone-large--line-height: 1;
+	--text-telephone-large: clamp(2.125rem, 4.6vw, 3.25rem); /* 34 to 52 / 1.15 / 600 */
+	--text-telephone-large--line-height: 1.15;
 	--text-telephone-large--font-weight: 600;
 	--text-status-number: clamp(4.5rem, 13vw, 8.5rem); /* 72 to 136 / 1 / 600 */
 	--text-status-number--line-height: 1;
 	--text-status-number--font-weight: 600;
 
 	/*
-	 * Corner radii, named by their size in px. In Feature 021: 28 for the hero's card, a Service card
-	 * and the menu's panel, 24 for other cards and panels, 14 to 20 for tiles, rows and fields, 32
-	 * for the footer's card, and the pill for chips and buttons.
+	 * Corner radii, named by their size in px. In Feature 021: 28 for the hero's card, a Service
+	 * card, the menu's panel and the Contact Summary's, 24 for other cards and panels, 14 to 20 for
+	 * tiles, rows, fields and a text card, 32 for the footer's card, and the pill for chips and
+	 * buttons.
 	 */
 	--radius-*: initial;
 	--radius-14: 0.875rem;
@@ -203,8 +204,8 @@
 	--shadow-*: initial;
 	--shadow-card: 0 10px 15px rgb(13 46 36 / 0.08);
 	/*
-	 * A card on the deep green field, such as the search pill, a card under the pointer, and at rest
-	 * the Homepage's contact card (spec #239 "Tokens")
+	 * A card on the deep green field, such as the search pill, and a card under the pointer (spec
+	 * #239 "Tokens")
 	 */
 	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
 	/* A section heading's icon tile on a light surface (spec #239 "Section headings") */

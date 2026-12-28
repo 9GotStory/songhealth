@@ -14,11 +14,11 @@
 // published News, the newest as the lead with its picture whole and four rows (Feature 021 #696);
 // four current Announcements as dated rows, three below 640 px (Feature 008 #245; spec #239
 // "Current Announcements"); a chip for each Health Topic the Health Content list's filter offers
-// and the latest 4 Health Content items as cards with their first Health Topic as a badge (Feature
-// 008 #246; spec #239 "Health Information"); the latest five Activities by Activity date, one
-// large tile and four small cards (Feature 021 #696); Quick Access; and the Contact Summary from
-// Office Contact. No Health Service Discovery section shows: the directory stands at
-// /health-services.
+// and the latest 4 Health Content items as text cards (Feature 021 #697); the latest five
+// Activities by Activity date, one large tile and four small cards (Feature 021 #696); Quick
+// Access; and the Contact Summary from Office Contact and the official channels, one panel with its
+// heading in it (Feature 021 #697). No Health Service Discovery section shows: the directory stands
+// at /health-services.
 //
 // Each section opens with its H2, with no icon tile and no label between slashes, and a section
 // with a list of its own has a link to it at the heading's right. The sections stand on white and
@@ -102,6 +102,7 @@ import {
 	expectCrop,
 	expectFocusRingWhole,
 	expectImageLoaded,
+	expectLiftsAlike,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	expectNoTextCutOff,
@@ -116,6 +117,7 @@ import {
 	listedTitles,
 	ownTitles,
 	readFocusBelowWindow,
+	settled,
 	rowTileStates,
 	searchPill,
 	searchPillRings,
@@ -138,8 +140,12 @@ import {
 /** The Homepage menus with nothing in them, so no curated section shows. */
 const EMPTY_MENUS = { featured: [], services: [], quickAccess: [] };
 
-/** The Contact Summary's button to /contact. */
+/** The Contact Summary's buttons to the feedback page and to /contact. */
+const FEEDBACK_LINK = "ร้องเรียนและเสนอแนะ";
 const CONTACT_PAGE_LINK = "ข้อมูลติดต่อทั้งหมด";
+
+/** What assistive technology hears after an official channel's name. */
+const LEAVES_THE_SITE = "(เว็บไซต์ภายนอก) (เปิดในแท็บใหม่)";
 
 /** The collections whose latest content the Homepage shows by itself. */
 const AUTOMATIC_COLLECTIONS = [
@@ -492,26 +498,6 @@ function sectionGrounds(page: Page) {
 }
 
 /**
- * Whether `part` shows all of its text inside `within`: nothing of it is cut off, and its box lies
- * within the other's.
- */
-async function clipsNothing(part: Locator, within: Locator): Promise<boolean> {
-	const whole = await part.evaluate(
-		(element) =>
-			element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight,
-	);
-	const inner = await boxOf(part, "the part");
-	const outer = await boxOf(within, "what holds it");
-	return (
-		whole &&
-		inner.x >= outer.x &&
-		inner.x + inner.width <= outer.x + outer.width &&
-		inner.y >= outer.y &&
-		inner.y + inner.height <= outer.y + outer.height
-	);
-}
-
-/**
  * Whether `title` is held to no number of lines and cuts nothing off. Its scroll height says
  * nothing here: Mitr's letters reach past a line of 1.3 to 1.45, so a whole title's is 1 or 2 px
  * over its box.
@@ -601,6 +587,7 @@ test("with no published content at all, the Homepage still answers with the hero
 			await expectAccessibleAtEachWidth(page, "/ with no content");
 			await page.setViewportSize(MOBILE_VIEWPORT);
 			await expectNoHorizontalScroll(page, "/ with no content");
+			await expect(contact.getByRole("link")).toHaveText([FEEDBACK_LINK, CONTACT_PAGE_LINK]);
 		});
 	});
 });
@@ -1145,10 +1132,10 @@ async function placeAboveLowerEdge(page: Page, link: Locator, above: number) {
 }
 
 // A press focuses the link before it is let go: a reveal that ended there would move the link from
-// under the release, and no click would reach it (#555). The contact card is the Homepage's one
+// under the release, and no click would reach it (#555). The Contact panel is the Homepage's one
 // tall piece with a link near its top: a press there lands while the card is still coming in.
 for (const kind of ["mouse", "touch"] as const) {
-	test.describe(`the contact card's telephone by ${kind} on a phone`, () => {
+	test.describe(`the Contact panel's telephone by ${kind} on a phone`, () => {
 		test.use({ viewport: PHONE_VIEWPORT, hasTouch: kind === "touch" });
 
 		test("while the card is still revealing near the window's lower edge, one press near the link's own lower edge reaches the link", async ({
@@ -1207,14 +1194,26 @@ for (const kind of ["mouse", "touch"] as const) {
 	});
 }
 
-test("the Leadership strip shows whole while its link holds the keyboard's focus below the window, with motion allowed", async ({
+test("the Leadership strip, a text card and the Contact panel each show whole while a link in them holds the keyboard's focus below the window, with motion allowed", async ({
 	page,
 }) => {
 	await publish("personnel", await createSyntheticPerson(admin, "โฟกัส", { leadership_order: 1 }));
+	await publish("health_content", await create("health_content", "focus-below"));
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize({ width: 1440, height: 200 });
-	await page.goto("/");
-	expect(await readFocusBelowWindow(leadershipStrip(page))).toEqual(SHOWN_BY_FOCUS_ALONE);
+	const parts = {
+		"the Leadership strip": leadershipStrip(page),
+		"a text card": healthSection(page).getByRole("article").first(),
+		"the Contact panel": contactSection(page).getByTestId("contact-card"),
+	};
+	const seen: Record<string, unknown> = {};
+	for (const [name, part] of Object.entries(parts)) {
+		await page.goto("/");
+		seen[name] = await readFocusBelowWindow(part);
+	}
+	expect(seen).toEqual(
+		Object.fromEntries(Object.keys(parts).map((name) => [name, SHOWN_BY_FOCUS_ALONE])),
+	);
 });
 
 test("News shows the five newest published News, newest first, each with its date and one link named by its title, a newspaper on surface-soft in the place of a missing or deleted picture, and never a sixth, a draft, an unpublished or a trashed one", async ({
@@ -1461,9 +1460,11 @@ test("from 1,024 px the lead News stands at the left of its four rows and below 
 	]);
 });
 
-test("under the pointer a News' and an Activity's picture grows by 4 % and its title is underlined where the item stands, with reduced motion preferred the picture stays, and a press on it opens the item", async ({
+test("under the pointer and on the keyboard's focus a News' and an Activity's picture grows by 4 % and its title is underlined where the item stands, with reduced motion preferred the picture stays, and a press on it opens the item", async ({
 	page,
 }) => {
+	// Four items in three states, with motion and without, take a test's 30 seconds.
+	test.setTimeout(60_000);
 	const pictured = async (data: Record<string, unknown> = {}) => ({
 		data: {
 			...data,
@@ -1492,6 +1493,8 @@ test("under the pointer a News' and an Activity's picture grows by 4 % and its t
 		["the large Activity tile", activityTiles(page).first(), `/activities/${large.slug}`],
 		["a small Activity card", activityTiles(page).nth(1), `/activities/${small.slug}`],
 	];
+	const focused: Record<string, unknown> = {};
+	const wanted: typeof focused = {};
 	for (const motion of ["reduce", "no-preference"] as const) {
 		await page.emulateMedia({ reducedMotion: motion });
 		await page.goto("/");
@@ -1502,23 +1505,38 @@ test("under the pointer a News' and an Activity's picture grows by 4 % and its t
 			await expect.poll(() => shownOpacity(item), { message: `${name} has come in` }).toBe(1);
 			const picture = item.locator("img");
 			await expectImageLoaded(picture, name);
-			const place = await boxOf(item, name);
+			// Its place in its section: the key before the focus can scroll the page.
+			const section = item.locator("xpath=ancestor::section[1]");
+			const placeOf = async () => {
+				const { x, y, width: across, height } = await boxOf(item, name);
+				return { x, y: Math.round(y - (await boxOf(section, name)).y), across, height };
+			};
+			const place = await placeOf();
 			const width = async () => (await boxOf(picture, name)).width;
 			const rest = await width();
 			const title = item.getByRole("heading", { level: 3 });
-			expect((await textStyle(title)).underline, `${name}'s title at rest`).toBe(false);
+			const answer = async () => ({
+				underlined: (await textStyle(title)).underline,
+				grown: Math.round(((await width()) / rest) * 1000) / 1000,
+				place: await placeOf(),
+			});
+			const still = { underlined: false, grown: 1, place };
+			const answered = { underlined: true, grown: motion === "reduce" ? 1 : 1.04, place };
+			expect(await answer(), `${name} at rest`).toEqual(still);
 			await item.hover();
 			await expect
-				.poll(async () => (await textStyle(title)).underline, {
-					message: `${name}'s title under the pointer`,
-				})
-				.toBe(true);
+				.poll(answer, { message: `${name} under the pointer, motion: ${motion}` })
+				.toEqual(answered);
+			await page.mouse.move(0, 0);
 			await expect
-				.poll(async () => (await width()) / rest, {
-					message: `${name}'s picture under the pointer, motion: ${motion}`,
-				})
-				.toBeCloseTo(motion === "reduce" ? 1 : 1.04, 3);
-			expect(await boxOf(item, name), `${name} keeps its place`).toEqual(place);
+				.poll(answer, { message: `${name} without the pointer, motion: ${motion}` })
+				.toEqual(still);
+			await page.keyboard.press("Tab");
+			await item.getByRole("link").evaluate((link) => {
+				(link as HTMLElement).focus({ preventScroll: true });
+			});
+			focused[`${name}, motion: ${motion}`] = await settled(answer, answered);
+			wanted[`${name}, motion: ${motion}`] = answered;
 		}
 	}
 	for (const [name, item, address] of parts) {
@@ -1528,6 +1546,7 @@ test("under the pointer a News' and an Activity's picture grows by 4 % and its t
 		await pressInside(page, item, { x: x + width / 2, y: y + height / 2 }, name);
 		await expect(page, name).toHaveURL(address);
 	}
+	expect(focused, "each with the keyboard's focus").toEqual(wanted);
 });
 
 test("four current Announcements show as rows from 640 px and three below, newest first by announcement date, each with its date on the light tile, the day large in brand-primary over the month and year in brand-dark whatever its status, its title as the row's one link and the status the list states after a dot, and never a fifth, a closed one or a draft", async ({
@@ -1785,7 +1804,7 @@ test("under the pointer an Announcement's row moves 10 px to the right, and a pr
 	await expect(page).toHaveURL(`/announcements/${announcement.slug}`);
 });
 
-test("Health Information shows the latest 4 published Health Content, each with its picture, cropped around its middle or around its focal point, or the visual in its place, its first Health Topic as a badge, its title, its summary and อ่านต่อ, four to a row from 1,024 px and two from 640 px, and below 640 px as compact rows without the summary, the badge whole", async ({
+test("Health Information shows the latest 4 published Health Content as text cards without a picture: from 768 px two to a row, each with its first Health Topic and its date on one line, its title and its summary, and below 768 px one to a row with the topic and the title alone", async ({
 	page,
 }) => {
 	const firstTopic = await createTerm("topic", "ก วัคซีนและการสร้างเสริมภูมิคุ้มกันโรค");
@@ -1797,12 +1816,6 @@ test("Health Information shows the latest 4 published Health Content, each with 
 		taxonomies: { topic: [secondTopic.slug] },
 	});
 	const third = await create("health_content", "third", {
-		data: {
-			featured_image: {
-				id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพที่มีจุดโฟกัส`),
-				...OFF_CENTRE_FOCAL_POINT,
-			},
-		},
 		taxonomies: { topic: [firstTopic.slug] },
 	});
 	const untopical = await create("health_content", "no-topic");
@@ -1820,6 +1833,7 @@ test("Health Information shows the latest 4 published Health Content, each with 
 		taxonomies: { topic: [firstTopic.slug] },
 	});
 	await publish("health_content", oldest, fourth, third, untopical, newest);
+	const today = thaiDate(new Date().toISOString());
 
 	await page.goto("/");
 	const health = healthSection(page);
@@ -1831,28 +1845,18 @@ test("Health Information shows the latest 4 published Health Content, each with 
 		fourth.title,
 	]);
 	const card = (fixture: DraftFixture) => cards.filter({ hasText: fixture.title });
-	const badge = card(newest).getByText(firstTopic.label, { exact: true });
-	await expect(badge).toBeVisible();
-	await expect(card(newest)).not.toContainText(secondTopic.label);
-	await expect(card(newest).getByText(summary, { exact: true })).toBeVisible();
-	for (const topic of [firstTopic, secondTopic]) {
-		await expect(card(untopical)).not.toContainText(topic.label);
-	}
-	await expect(card(third).getByText(firstTopic.label, { exact: true })).toBeVisible();
 	for (const fixture of [newest, untopical, third, fourth]) {
 		await expect(card(fixture).getByRole("link")).toHaveAccessibleName(fixture.title);
 		await expect(card(fixture).getByRole("link")).toHaveAttribute(
 			"href",
 			`/health/content/${fixture.slug}`,
 		);
-		await expect(card(fixture).getByText("อ่านต่อ", { exact: true })).toBeVisible();
 	}
-	await card(newest).scrollIntoViewIfNeeded();
-	await expectImageLoaded(card(newest).locator("img"), "the newest Health Content's picture");
-	await expectCrop(card(newest).locator("img"), "50% 50%", "a picture without a focal point");
-	await expect(card(newest).getByTestId("health-visual")).toHaveCount(0);
-	await expect(card(untopical).locator("img")).toHaveCount(0);
-	await expect(card(untopical).getByTestId("health-visual")).toBeVisible();
+	await expect(card(third).getByText(firstTopic.label)).toBeVisible();
+	await expect(card(newest)).not.toContainText(secondTopic.label);
+	for (const topic of [firstTopic, secondTopic]) {
+		await expect(card(untopical)).not.toContainText(topic.label);
+	}
 	await expect(health.getByRole("link", { name: "ความรู้สุขภาพทั้งหมด" })).toHaveAttribute(
 		"href",
 		"/health/content",
@@ -1861,36 +1865,136 @@ test("Health Information shows the latest 4 published Health Content, each with 
 		await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
 	}
 
-	for (const [width, rows] of [
-		[1440, [4]],
-		[1024, [4]],
-		[1023, [2, 2]],
-		[640, [2, 2]],
-	] as const) {
+	const seen: Record<string, unknown> = {
+		"a picture, an icon or a drawing": await cards.locator("img, svg").count(),
+	};
+	const expected: typeof seen = { "a picture, an icon or a drawing": 0 };
+	// White on the page's colour, or the page's colour on white: the ground its section has not.
+	const groundOf = (part: Locator) =>
+		part.evaluate((element) => getComputedStyle(element).backgroundColor);
+	expect(
+		[await groundOf(cards.first().getByTestId("text-card-surface")), await groundOf(health)].sort(),
+		"the card's ground and its section's",
+	).toEqual([await tokenColor(page, "surface-base"), await tokenColor(page, "bg-page")].sort());
+	for (const width of [1440, 1100, 1099, 1024, 1023, 768, 767, 640, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
-		expect(await itemsPerRow(cards), `the cards in rows at ${width} px`).toEqual(rows);
-		await expect(badge, `the badge at ${width} px`).toBeVisible();
-		expect(await clipsNothing(badge, card(newest)), `the badge is whole at ${width} px`).toBe(true);
-	}
-	for (const width of [639, 375, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		expect(await itemsPerRow(cards), `the rows at ${width} px`).toEqual([1, 1, 1, 1]);
-		await expect(card(newest).getByText(summary), `the summary at ${width} px`).toBeHidden();
-		await expect(
-			card(newest).getByText("อ่านต่อ", { exact: true }),
-			`อ่านต่อ at ${width} px`,
-		).toBeHidden();
-		await expect(badge, `the badge at ${width} px`).toBeVisible();
-		expect(await clipsNothing(badge, card(newest)), `the badge is whole at ${width} px`).toBe(true);
-		// The picture stands at the left of the title.
-		const picture = await boxOf(card(newest).locator("img"), "the row's picture");
-		const title = await boxOf(card(newest).getByRole("heading"), "the row's title");
-		expect(picture.x + picture.width, `the picture left of the title at ${width} px`).toBeLessThan(
-			title.x,
-		);
+		const wide = width >= 768;
+		/** What a card shows, from its top down. */
+		const lines = (fixture: DraftFixture) =>
+			card(fixture).evaluate((element) =>
+				[...element.querySelectorAll("p, h3")]
+					.filter((line) => line.checkVisibility())
+					.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+					.map((line) => (line as HTMLElement).innerText.replace(/\s+/g, " ").trim()),
+			);
+		const [first, beside, under] = [
+			await boxOf(cards.nth(0), "the first card"),
+			await boxOf(cards.nth(1), "the second card"),
+			await boxOf(cards.nth(wide ? 2 : 1), "the card under the first"),
+		];
+		const gap = width >= 1100 ? 24 : wide ? 16 : 12;
+		seen[width] = {
+			rows: await itemsPerRow(cards),
+			gaps: [
+				wide ? Math.round(beside.x - first.x - first.width) : gap,
+				Math.round(under.y - first.y - first.height),
+			],
+			newest: await lines(newest),
+			"no topic": await lines(untopical),
+		};
+		expected[width] = {
+			rows: wide ? [2, 2] : [1, 1, 1, 1],
+			gaps: [gap, gap],
+			newest: wide
+				? [`${firstTopic.label} · ${today}`, newest.title, summary]
+				: [firstTopic.label, newest.title],
+			"no topic": wide ? [today, untopical.title] : [untopical.title],
+		};
 	}
 	await expectNoHorizontalScroll(page, "/ with a long Health Topic at 320 px");
-	await expectCrop(card(third).locator("img"), OFF_CENTRE_CROP, "a picture with a focal point");
+	expect(seen, "the cards at each width").toEqual(expected);
+	// The synthetic mark makes every topic here long, so the line is read where it has the room.
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const topicAndDate = card(fourth).getByRole("paragraph").first();
+	await expect(topicAndDate).toContainText(today);
+	expect((await shownLines(topicAndDate)).lines, "the lines of the topic and the date").toBe(1);
+});
+
+test("one, two or three published Health Content show as many text cards at one width, the free place at the right left empty, and with none the section is left out, as the chips are while no Health Content has a Health Topic", async ({
+	page,
+}) => {
+	for (const { id } of await listPublishedEntries(admin, "health_content")) {
+		await borrowed.borrow(admin, "health_content", id);
+	}
+	const items = [
+		await create("health_content", "few-1"),
+		await create("health_content", "few-2"),
+		await create("health_content", "few-3"),
+	];
+	await page.goto("/");
+	await expect(healthSection(page), "with no Health Content").toHaveCount(0);
+	const seen: Record<string, unknown> = {};
+	const cards = healthSection(page).getByRole("article");
+	const chips = healthSection(page).getByRole("list", { name: "ประเด็นสุขภาพ" });
+	try {
+		for (const [index, item] of items.entries()) {
+			await publish("health_content", item);
+			await page.goto("/");
+			await expect(cards.first().getByRole("heading")).toHaveText(item.title);
+			await expect(chips, "no Health Content has a topic, so no row of chips").toHaveCount(0);
+			const widths = await cards.evaluateAll((all) =>
+				all.map((card) => Math.round(card.getBoundingClientRect().width)),
+			);
+			const across = await healthSection(page)
+				.locator("ul:has(article)")
+				.evaluate((list) => list.getBoundingClientRect().width);
+			seen[index + 1] = {
+				rows: await itemsPerRow(cards),
+				"each under half the row": widths.every((width) => width < across / 2),
+				"one width": new Set(widths).size,
+			};
+		}
+	} finally {
+		for (const item of items) await unpublishEntry(admin, "health_content", item.id);
+	}
+	const place = { "each under half the row": true, "one width": 1 };
+	expect(seen, "the cards at 1440 px, by how many there are").toEqual({
+		1: { rows: [1], ...place },
+		2: { rows: [2], ...place },
+		3: { rows: [2, 1], ...place },
+	});
+});
+
+test("a text card's date stays whole on one line with the dot before it, under the longest Health Topic", async ({
+	page,
+}) => {
+	const topic = await createTerm("topic", LONGEST_TOPIC);
+	const item = await create("health_content", "long-topic", {
+		taxonomies: { topic: [topic.slug] },
+	});
+	await publish("health_content", item);
+	await page.goto("/");
+	const card = healthSection(page).getByRole("article").filter({ hasText: item.title });
+	// Every 16 px, so that at some widths the topic ends where the date alone would not fit.
+	const widths = Array.from({ length: 43 }, (_, step) => 768 + 16 * step);
+	const seen: Record<number, unknown> = {};
+	for (const width of widths) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = await card.evaluate((element) => {
+			const date = element.querySelector("time");
+			if (!date) return "no date";
+			const range = document.createRange();
+			range.selectNodeContents(date.parentElement!);
+			return {
+				"after a dot": date.parentElement!.textContent.replace(/\s+/g, " ").trim().startsWith("· "),
+				lines: new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom))).size,
+			};
+		});
+	}
+	const whole = { "after a dot": true, lines: 1 };
+	expect(seen, "the dot and the date").toEqual(
+		Object.fromEntries(widths.map((width) => [width, whole])),
+	);
 });
 
 test("a chip shows for each Health Topic the Health Content list's filter offers, in the filter's order, and each opens the list narrowed to its topic, which shows only that topic's items", async ({
@@ -1939,27 +2043,67 @@ test("a chip shows for each Health Topic the Health Content list's filter offers
 		).toEqual([shown.title]);
 		await expect(page.getByLabel("ประเด็นสุขภาพ")).toHaveValue(topic.slug);
 	}
-	// A chip is 24 px high or more at every width, and the row wraps inside the page.
+	// A pill on surface-soft whose edge turns green under the pointer.
 	await page.goto("/");
-	for (const width of [1440, 375, 320]) {
+	const pill = chips.first();
+	const look = () =>
+		pill.evaluate((element) => {
+			const { backgroundColor, borderTopColor, borderTopLeftRadius, height } =
+				getComputedStyle(element);
+			return {
+				ground: backgroundColor,
+				edge: borderTopColor,
+				round: parseFloat(borderTopLeftRadius) >= parseFloat(height) / 2,
+			};
+		});
+	const ground = await tokenColor(page, "surface-soft");
+	const atRest = { ground, edge: await tokenColor(page, "border-default"), round: true };
+	const pointedAt = { ...atRest, edge: await tokenColor(page, "brand-primary") };
+	const looks = { "at rest": await look(), "under the pointer": {} as unknown };
+	await pill.hover();
+	looks["under the pointer"] = await settled(look, pointedAt);
+	await page.mouse.move(0, 0);
+	// A chip is 44 px high or more at every width, and the row wraps inside the page.
+	const short: Record<number, number[]> = {};
+	for (const width of [1440, 768, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		const heights = await chips.evaluateAll((links) =>
 			links.map((link) => link.getBoundingClientRect().height),
 		);
-		expect(Math.min(...heights), `the lowest chip at ${width} px`).toBeGreaterThanOrEqual(24);
+		short[width] = heights.filter((height) => height < 44);
 	}
 	await expectNoHorizontalScroll(page, "/ with the Health Topic chips at 320 px");
+	expect({ ...looks, "under 44 px high": short }, "a chip").toEqual({
+		"at rest": atRest,
+		"under the pointer": pointedAt,
+		"under 44 px high": { 1440: [], 768: [], 375: [], 320: [] },
+	});
 });
 
-test("under the pointer a Health Content card rises 6 px, and a press just above its resting lower edge still opens the Health Content", async ({
+test("under the pointer and on the keyboard's focus a text card rises 4 px with the lifted shadow, a green edge and its title underlined, its whole focus ring with it, and stays in its place with reduced motion preferred", async ({
 	page,
 }) => {
 	const item = await create("health_content", "hover");
 	await publish("health_content", item);
 	await page.goto("/");
 	const card = healthSection(page).getByRole("article").first();
+	const title = card.getByRole("heading", { level: 3 });
+	await expect(title).toHaveText(item.title);
+	const surface = card.getByTestId("text-card-surface");
+	await expectLiftsAlike(
+		page,
+		{ card, surface, link: card.getByRole("link"), title },
+		"the text card",
+	);
+});
+
+test("a risen text card opens its Health Content from the strip it left", async ({ page }) => {
+	const item = await create("health_content", "strip");
+	await publish("health_content", item);
+	await page.goto("/");
+	const card = healthSection(page).getByRole("article").first();
 	await expect(card.getByRole("heading", { level: 3 })).toHaveText(item.title);
-	await expectRisesUnderPointer(page, card, card.getByTestId("health-surface"));
+	await expectRisesUnderPointer(page, card, card.getByTestId("text-card-surface"), 4);
 	await expect(page).toHaveURL(`/health/content/${item.slug}`);
 });
 
@@ -2061,7 +2205,7 @@ test.describe("without JavaScript", () => {
 		await expect(page).toHaveURL(searchResult);
 	});
 
-	test("the page shows every section, the Featured card and the hero's drawings", async ({
+	test("the page shows every section, the Featured card, the hero's drawings, the text cards under their chips and both halves of the Contact panel", async ({
 		page,
 	}) => {
 		await withEverySection("plain-page", async ({ featured, order }) => {
@@ -2070,6 +2214,16 @@ test.describe("without JavaScript", () => {
 			for (const heading of order) await expect(homepageSection(page, heading)).toBeVisible();
 			await expect(homepageSection(page, featured.title).getByRole("link")).toBeVisible();
 			await expect(heroWords(page).search).toBeVisible();
+			const health = healthSection(page);
+			await expect(health.getByRole("list", { name: "ประเด็นสุขภาพ" })).toBeVisible();
+			for (const card of await health.getByRole("article").all()) await expect(card).toBeVisible();
+			const { halves } = contactPanel(page);
+			await expect(halves.first().getByRole("link", { name: /^โทรศัพท์ / })).toBeVisible();
+			await expect(halves.last().getByRole("term")).toHaveText([
+				"ที่ตั้ง",
+				"อีเมล",
+				"ช่องทางทางการ",
+			]);
 			for (const name of HERO_DRAWINGS.card) {
 				await expect(heroOf(page).getByTestId(`drawing-${name}`)).toBeVisible();
 			}
@@ -2326,7 +2480,13 @@ test("with fewer than five Activities all are small cards of one size with no la
 	}
 });
 
-test("the Contact Summary is one card under the heading ติดต่อสำนักงาน, which stands above it: Office Contact's telephone as a link, its address with the map link and its opening hours, each only when set, and a button to /contact; no map or stand-in shows, and below 1,024 px the card is one column", async ({
+/** The Contact panel, and its halves in order: one or two. */
+function contactPanel(page: Page) {
+	const panel = contactSection(page).getByTestId("contact-card");
+	return { panel, halves: panel.locator(":scope > div") };
+}
+
+test("the Contact Summary is one panel: on light green the heading ติดต่อสำนักงาน, Office Contact's telephone as a link of 34 to 52 px, its opening hours and the buttons to the feedback page and to /contact; on white a row for the address with its map link, one for the email and one for the official channels after a single globe, a line between two rows; the halves side by side from 1,024 px and one over the other below", async ({
 	page,
 }) => {
 	const marker = crypto.randomUUID().slice(0, 8);
@@ -2336,113 +2496,254 @@ test("the Contact Summary is one card under the heading ติดต่อสำ
 		email: `contact-${marker}@example.invalid`,
 		opening_hours: `จันทร์–ศุกร์ 08:30–16:30 น. ${marker}`,
 		coordinates: "18.4686, 100.1834",
+		line_url: "https://lin.ee/example",
 	};
-	await withOfficeContact(admin, values, {}, async () => {
+	const social = { facebook: "example.songhealth", youtube: "@example-songhealth" };
+	await withOfficeContact(admin, values, social, async () => {
 		await page.goto("/");
 		const contact = contactSection(page);
-		await expect(contact.getByRole("heading", { level: 2 })).toHaveText(HOMEPAGE_HEADINGS.contact);
-		const card = contact.getByTestId("contact-card");
-		const heading = await boxOf(contact.getByRole("heading", { level: 2 }), "the heading");
-		expect(heading.y + heading.height, "the heading above the card").toBeLessThanOrEqual(
-			(await boxOf(card, "the card")).y,
-		);
-		await expect(contact.getByRole("heading"), "the section's one heading").toHaveCount(1);
+		const { panel, halves } = contactPanel(page);
+		await expect(contact.getByRole("heading")).toHaveText([HOMEPAGE_HEADINGS.contact]);
+		await expect(halves, "the panel's halves").toHaveCount(2);
+		const [call, details] = [halves.first(), halves.last()];
+
+		// The first half, from its top down.
+		const telephone = call.getByRole("link", { name: `โทรศัพท์ ${values.telephone}`, exact: true });
+		await expect(telephone).toHaveAttribute("href", "tel:054591234");
+		await expectVisuallyHidden(telephone.getByText("โทรศัพท์"), "the number's name");
+		await expect(telephone).toHaveCSS("color", await tokenColor(page, "brand-dark"));
+		await expect(telephone).toHaveCSS("font-family", /^"?Anuphan/);
+		const hours = call.getByRole("paragraph").filter({ hasText: values.opening_hours });
+		await expectVisuallyHidden(hours.getByText("เวลาทำการ"), "the hours' name");
+		const feedback = call.getByRole("link", { name: FEEDBACK_LINK, exact: true });
+		await expect(feedback).toHaveAttribute("href", "/contact/feedback");
+		const more = call.getByRole("link", { name: CONTACT_PAGE_LINK, exact: true });
+		await expect(more).toHaveAttribute("href", "/contact");
+		for (const button of [feedback, more]) {
+			await expect(button.locator("svg")).toHaveCount(1);
+			await expect(button.locator("svg.lucide-arrow-right")).toHaveAttribute("width", "20");
+		}
+
+		// The second half: a row each for the place, the email and the channels.
+		await expect(details.getByRole("term")).toHaveText(["ที่ตั้ง", "อีเมล", "ช่องทางทางการ"]);
+		for (const term of await details.getByRole("term").all()) {
+			await expectVisuallyHidden(term, "a row's name");
+		}
 		const location = detailOf(page, "ที่ตั้ง");
 		await expect(location).toContainText(values.address.split("\n")[0]);
 		await expect(location).toContainText("อำเภอสอง จังหวัดแพร่ 54120");
-		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)" });
+		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)", exact: true });
 		await expect(map).toHaveAttribute(
 			"href",
 			"https://www.google.com/maps/search/?api=1&query=18.4686%2C100.1834",
 		);
 		await expect(map).toHaveAttribute("rel", "noopener");
-		const telephone = detailOf(page, "โทรศัพท์").getByRole("link", { name: "054 591 234" });
-		await expect(telephone).toHaveAttribute("href", "tel:054591234");
-		// Large and in accent-warm: 40 px from 640 px, the h2 size below.
-		await expect(telephone).toHaveCSS("color", await tokenColor(page, "accent-warm"));
-		for (const [width, size] of [
-			[1440, "40px"],
-			[640, "40px"],
-			[639, "34px"],
-		] as const) {
-			await page.setViewportSize({ width, height: 900 });
-			await expect(telephone, `the telephone's size at ${width} px`).toHaveCSS("font-size", size);
+		const email = detailOf(page, "อีเมล").getByRole("link", { name: values.email, exact: true });
+		await expect(email).toHaveAttribute("href", `mailto:${values.email}`);
+		const channels = detailOf(page, "ช่องทางทางการ").getByRole("link");
+		await expect(channels).toHaveCount(3);
+		for (const [index, [name, href]] of [
+			["Facebook", "https://www.facebook.com/example.songhealth"],
+			["LINE", values.line_url],
+			["YouTube", "https://www.youtube.com/@example-songhealth"],
+		].entries()) {
+			const channel = channels.nth(index);
+			await expect(channel).toHaveAccessibleName(`${name} ${LEAVES_THE_SITE}`);
+			await expect(channel).toHaveAttribute("href", href);
+			await expect(channel).toHaveAttribute("rel", "noopener");
+			await expect(channel.locator("svg"), `${name} has no mark of its own`).toHaveCount(1);
+			await expect(channel.locator("svg.lucide-arrow-up-right")).toBeVisible();
 		}
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-		await expect(detailOf(page, "เวลาทำการ")).toHaveText(values.opening_hours);
-		await expect(contact, "the email stays on /contact").not.toContainText(values.email);
-		const button = contact.getByRole("link", { name: CONTACT_PAGE_LINK, exact: true });
-		await expect(button).toHaveAttribute("href", "/contact");
+		const icons = { globe: 1, "map-pin": 1, mail: 1 };
+		for (const [icon, count] of Object.entries(icons)) {
+			await expect(details.locator(`svg.lucide-${icon}`), icon).toHaveCount(count);
+		}
 		await expect(page.locator("iframe, embed, object"), "no map is embedded").toHaveCount(0);
-		await expect(contact, "no stand-in for a map").not.toContainText("แผนที่สำนักงาน");
 		await expect(contact, "the office summary is not repeated").not.toContainText(OFFICE_SUMMARY);
 
-		// Two columns from 1,024 px: the telephone at the left of the address. One column below.
-		for (const [width, beside] of [
-			[1440, true],
-			[1024, true],
-			[1023, false],
-			[375, false],
-			[320, false],
-		] as const) {
+		const grounds = await panel.evaluate((element) => {
+			const [first, second] = [...element.children].map((half) => getComputedStyle(half));
+			return {
+				panel: getComputedStyle(element).backgroundColor,
+				first: first.backgroundImage,
+				second: second.backgroundImage,
+				lines: [...element.querySelectorAll("dl > div")].map(
+					(row) => getComputedStyle(row).borderTopWidth,
+				),
+			};
+		});
+		expect(grounds, "the halves' grounds and the lines between the rows").toEqual({
+			panel: await tokenColor(page, "surface-base"),
+			first: `linear-gradient(135deg, ${await tokenColor(page, "surface-soft")} 0%, ${await tokenColor(page, "plain-visual-to")} 100%)`,
+			second: "none",
+			lines: ["0px", "1px", "1px"],
+		});
+
+		const tenths = (size: number) => Math.round(size * 10) / 10;
+		const targets = [telephone, feedback, more, map, email, ...(await channels.all())];
+		const seen: Record<number, unknown> = {};
+		const expected: typeof seen = {};
+		for (const width of [1440, 1024, 1023, 768, 375, 320]) {
 			await page.setViewportSize({ width, height: 900 });
-			const number = await boxOf(telephone, "the telephone number");
-			const place = await boxOf(location, "the address");
-			if (beside) {
-				expect(
-					number.x + number.width,
-					`the telephone left of the address at ${width} px`,
-				).toBeLessThan(place.x);
-			} else {
-				expect(
-					number.y + number.height,
-					`the telephone above the address at ${width} px`,
-				).toBeLessThanOrEqual(place.y);
+			const first = await boxOf(call, "the first half");
+			const second = await boxOf(details, "the second half");
+			const tops: number[] = [];
+			for (const part of [contact.getByRole("heading"), telephone, hours, feedback]) {
+				tops.push((await boxOf(part, "a part of the first half")).y);
 			}
-			for (const target of [telephone, map, button]) {
-				expect(
-					(await boxOf(target, "a link of the card")).height,
-					`a link's target at ${width} px`,
-				).toBeGreaterThanOrEqual(44);
-			}
+			const heights: number[] = [];
+			for (const target of targets) heights.push((await boxOf(target, "a link")).height);
+			seen[width] = {
+				beside: second.x >= first.x + first.width - 1 && Math.abs(second.y - first.y) < 1,
+				under: second.y >= first.y + first.height - 1,
+				inOrder: tops.every((top, index) => index === 0 || top > tops[index - 1]),
+				small: heights.filter((height) => height < 44),
+				size: tenths(
+					parseFloat(await telephone.evaluate((link) => getComputedStyle(link).fontSize)),
+				),
+			};
+			const wide = width >= 1024;
+			// 4.6 % of the window's width, from 34 to 52 px.
+			const size = tenths(Math.min(52, Math.max(34, width * 0.046)));
+			expected[width] = { beside: wide, under: !wide, inOrder: true, small: [], size };
 		}
-		await expectNoHorizontalScroll(page, "/ with the contact card at 320 px");
+		await expectNoHorizontalScroll(page, "/ with the Contact panel at 320 px");
+		expect(seen, "the panel at each width").toEqual(expected);
 		await page.setViewportSize(DESKTOP_VIEWPORT);
-		await button.click();
+		const line = await channels.evaluateAll((links) =>
+			links.map((link) => Math.round(link.getBoundingClientRect().top)),
+		);
+		expect(new Set(line).size, "the channels stand side by side").toBe(1);
+		await more.click();
 		await expect(page).toHaveURL("/contact");
 	});
+});
 
-	await withOfficeContact(
-		admin,
-		{ telephone: "054 591 234 ต่อ 12", coordinates: "18.4686" },
-		{},
-		async () => {
+test("the telephone number and the address each stand once on the Homepage, with the menu's panel and the footer read too", async ({
+	page,
+}) => {
+	const address = `${SYNTHETIC_FIXTURE_MARK} 99 หมู่ 1 ${crypto.randomUUID().slice(0, 8)}`;
+	await withOfficeContact(admin, { address, telephone: "054 591 234" }, {}, async () => {
+		await page.goto("/");
+		const times = await page.evaluate(
+			(texts) => texts.map((text) => document.body.textContent.split(text).length - 1),
+			["054 591 234", address],
+		);
+		expect(times, "the number and the address in the whole page").toEqual([1, 1]);
+	});
+});
+
+test("each part of the Contact panel shows only when Office Contact or the site's settings hold it, a number or an email no link can use is plain text, and with no address, email or channel the first half has the panel to itself", async ({
+	page,
+}) => {
+	const address = `${SYNTHETIC_FIXTURE_MARK} 99 หมู่ 1`;
+	const buttons = [FEEDBACK_LINK, CONTACT_PAGE_LINK];
+	const map = "เปิดแผนที่ (เปิดในแท็บใหม่)";
+	const facebook = { facebook: "example.songhealth" };
+	const states: Array<{
+		state: string;
+		values: Parameters<typeof withOfficeContact>[1];
+		social?: Record<string, string>;
+		halves: number;
+		terms: string[];
+		links: string[];
+		words: string[];
+	}> = [
+		{ state: "nothing", values: {}, halves: 1, terms: [], links: buttons, words: [] },
+		{
+			state: "the telephone alone",
+			values: { telephone: "054 591 234" },
+			halves: 1,
+			terms: [],
+			links: ["โทรศัพท์ 054 591 234", ...buttons],
+			words: [],
+		},
+		{
+			state: "a telephone text no link can dial, and half a coordinate",
+			values: { telephone: "054 591 234 ต่อ 12", coordinates: "18.4686" },
+			halves: 1,
+			terms: [],
+			links: buttons,
+			words: ["054 591 234 ต่อ 12"],
+		},
+		{
+			state: "the hours alone",
+			values: { opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น." },
+			halves: 1,
+			terms: [],
+			links: buttons,
+			words: ["จันทร์–ศุกร์ 08:30–16:30 น."],
+		},
+		{
+			state: "the address alone",
+			values: { address },
+			halves: 2,
+			terms: ["ที่ตั้ง"],
+			links: buttons,
+			words: [address],
+		},
+		{
+			state: "the coordinates alone",
+			values: { coordinates: "18.4686, 100.1834" },
+			halves: 2,
+			terms: ["ที่ตั้ง"],
+			links: [...buttons, map],
+			words: [],
+		},
+		{
+			state: "the email alone",
+			values: { email: "contact@example.invalid" },
+			halves: 2,
+			terms: ["อีเมล"],
+			links: [...buttons, "contact@example.invalid"],
+			words: [],
+		},
+		{
+			state: "an email no link can use",
+			values: { email: "contact@example.invalid, office@example.invalid" },
+			halves: 2,
+			terms: ["อีเมล"],
+			links: buttons,
+			words: ["contact@example.invalid, office@example.invalid"],
+		},
+		{
+			state: "one channel alone",
+			values: {},
+			social: facebook,
+			halves: 2,
+			terms: ["ช่องทางทางการ"],
+			links: [...buttons, `Facebook ${LEAVES_THE_SITE}`],
+			words: [],
+		},
+	];
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const { state, values, social = {}, halves, terms, links, words } of states) {
+		await withOfficeContact(admin, values, social, async () => {
+			await page.setViewportSize(DESKTOP_VIEWPORT);
 			await page.goto("/");
 			const contact = contactSection(page);
-			await expect(contact.getByRole("term")).toHaveText(["โทรศัพท์"]);
-			await expect(detailOf(page, "โทรศัพท์")).toHaveText("054 591 234 ต่อ 12");
-			await expect(detailOf(page, "โทรศัพท์").getByRole("link")).toHaveCount(0);
-			await expect(contact.getByRole("link", { name: /เปิดแผนที่/ })).toHaveCount(0);
-			// With neither an address nor hours the card holds no list for them.
-			await expect(contact.locator("dl")).toHaveCount(1);
+			const { panel, halves: shown } = contactPanel(page);
+			const text = await contact.innerText();
+			const across = {
+				panel: (await boxOf(panel, "the panel")).width,
+				first: (await shown.count()) ? (await boxOf(shown.first(), "its first half")).width : 0,
+			};
+			seen[state] = {
+				halves: await shown.count(),
+				alone: across.first > across.panel - 3,
+				terms: await contact.getByRole("term").allTextContents(),
+				links: (await contact.getByRole("link").allTextContents()).map((link) =>
+					link.replace(/\s+/g, " ").replace(/\s*\(/g, " (").trim(),
+				),
+				words: words.filter((word) => text.includes(word)),
+			};
+			expected[state] = { halves, alone: halves === 1, terms, links, words };
 			await page.setViewportSize(MOBILE_VIEWPORT);
-			await expectNoHorizontalScroll(page, "/ with a long telephone text at 320 px");
-		},
-	);
-
-	// Without a telephone number the address and the button have the card to themselves.
-	await withOfficeContact(admin, { address: values.address }, {}, async () => {
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-		await page.goto("/");
-		const card = contactSection(page).getByTestId("contact-card");
-		await expect(contactSection(page).getByRole("term")).toHaveText(["ที่ตั้ง"]);
-		expect(
-			await card.evaluate(
-				(element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
-			),
-			"the card's columns at 1440 px without a telephone number",
-		).toBe(1);
-	});
+			await expectNoHorizontalScroll(page, `/ at 320 px with ${state}`);
+		});
+	}
+	expect(seen, "the panel, by what is set").toEqual(expected);
 });
 
 test("with one shortcut Quick Access shows it as a tile on the ground its section does not stand on, before the Contact Summary, and with an empty menu the section is left out", async ({
@@ -2459,7 +2760,6 @@ test("with one shortcut Quick Access shows it as a tile on the ground its sectio
 		await expect(link).toHaveAttribute("href", shortcut.url);
 		// Its label is no heading (#339 comment 6941979791).
 		await expect(link.getByRole("heading"), "the shortcut's label").toHaveCount(0);
-		await expectFocusRingWhole(link, "the shortcut");
 		expect(
 			(await sectionHeadings(page).allTextContents()).map((text) => text.trim()).slice(-3),
 			"the last three sections",
@@ -2476,6 +2776,7 @@ test("with one shortcut Quick Access shows it as a tile on the ground its sectio
 		expect([tile, section].sort(), "the tile's ground and its section's").toEqual(grounds.sort());
 		await expect(link).toHaveCSS("border-top-width", "1px");
 		await expect(link).toHaveCSS("box-shadow", "none");
+		await expectFocusRingWhole(link, "the shortcut");
 	});
 	await withHomepageMenus(admin, { quickAccess: [] }, async () => {
 		await page.goto("/");
@@ -2521,8 +2822,15 @@ async function withEverySection(
 			await createSyntheticPerson(admin, "ทุกส่วน", { leadership_order: 1 }),
 		);
 		const services: DraftFixture[] = [];
+		const topic = await createTerm("topic", "ก ทุกส่วน");
 		for (const name of [label, `${label}-second`, `${label}-third`]) {
-			await publish("health_content", await create("health_content", name));
+			await publish(
+				"health_content",
+				await create("health_content", name, {
+					data: { summary: `${SYNTHETIC_FIXTURE_MARK} สรุปความรู้` },
+					taxonomies: { topic: [topic.slug] },
+				}),
+			);
 			await publish("activities", await create("activities", name));
 			const service = await createSyntheticService(admin, name, {
 				data: { summary: `${SYNTHETIC_FIXTURE_MARK} สรุปบริการ` },
@@ -2559,10 +2867,11 @@ async function withEverySection(
 				{
 					address: `${SYNTHETIC_FIXTURE_MARK} 99 หมู่ 1\nอำเภอสอง จังหวัดแพร่ 54120`,
 					telephone: "054 591 234",
+					email: "contact@example.invalid",
 					opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น.",
 					coordinates: "18.4686, 100.1834",
 				},
-				{},
+				{ facebook: "example.songhealth" },
 				() => body({ featured, order }),
 			);
 		});
@@ -2727,12 +3036,21 @@ test("under forced colours each card, row, tile and button of the page keeps an 
 			"the lead News": newsCards(page).first(),
 			"a News row": newsCards(page).nth(1),
 			"an Announcement's row": announcementRows(page).first().getByTestId("announcement-surface"),
-			"a Health Content card": healthSection(page).getByTestId("health-surface").first(),
+			"a Health Topic chip": healthSection(page)
+				.getByRole("list")
+				.first()
+				.getByRole("link")
+				.first(),
+			"a Health Content card": healthSection(page).getByTestId("text-card-surface").first(),
 			"the large Activity tile": activityTiles(page).first().locator(":scope > div"),
 			"a small Activity card": activityTiles(page).nth(1),
 			"a shortcut": homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("link").first(),
-			"the contact card": contact.getByTestId("contact-card"),
-			"the contact card's button": contact.getByRole("link", {
+			"the Contact panel": contact.getByTestId("contact-card"),
+			"the Contact panel's feedback button": contact.getByRole("link", {
+				name: FEEDBACK_LINK,
+				exact: true,
+			}),
+			"the Contact panel's button to /contact": contact.getByRole("link", {
 				name: CONTACT_PAGE_LINK,
 				exact: true,
 			}),
@@ -2808,9 +3126,10 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 }
 
 /**
- * Fail when the title of a News or an Activity on `view`, the Homepage in the state `state` names,
- * is held to a number of lines or ends under its item's foot at a width from 320 to 1440 px, or
- * when the large tile's gradient leaves less than 80 px of its picture clear above it.
+ * Fail when the title of a News, a Health Content or an Activity on `view`, the Homepage in the
+ * state `state` names, is held to a number of lines or ends under its item's foot at a width from
+ * 320 to 1440 px, or when the large tile's gradient leaves less than 80 px of its picture clear
+ * above it.
  */
 async function expectOwnTitlesWhole(view: Page, state: string) {
 	const faults: string[] = [];
@@ -2821,6 +3140,7 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 		await view.setViewportSize({ width, height: 900 });
 		for (const [name, items] of [
 			["News", newsCards(view)],
+			["Health Content", healthSection(view).getByRole("article")],
 			["Activity", activityTiles(view)],
 		] as const) {
 			for (const [index, item] of (await items.all()).entries()) {
@@ -2829,6 +3149,11 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 				const box = await boxOf(item, where);
 				const words = await boxOf(title, where);
 				if (!(await holdsNoLines(title))) faults.push(`${where}: held to its lines`);
+				if (name === "Health Content") {
+					for (const line of await item.getByRole("paragraph").all()) {
+						if (!(await holdsNoLines(line))) faults.push(`${where}: a text held to its lines`);
+					}
+				}
 				if (words.y + words.height > box.y + box.height) faults.push(`${where}: under its foot`);
 				if (name === "Activity" && index === 0) {
 					const clear = await item.locator("time").evaluate((time, top) => {
@@ -2843,13 +3168,17 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 			}
 		}
 	}
-	expect(faults, "the titles of News and the Activities").toEqual([]);
+	expect(faults, "the titles of News, Health Content and the Activities").toEqual([]);
 }
+
+/** A Health Topic longer than any the office has. */
+const LONGEST_TOPIC =
+	"ก การส่งเสริมสุขภาพและป้องกันโรคไม่ติดต่อเรื้อรังในผู้สูงอายุและผู้มีภาวะพึ่งพิงในชุมชน";
 
 /** The hero, the first section of the page. */
 const HERO = "main > section:first-child";
 
-test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero, each section's heading, the Leadership strip, the Service cards, News, the Activities and Quick Access are whole", async ({
+test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero, each section's heading, the Leadership strip, the Service cards, News, Health Information, the Activities, Quick Access and the Contact panel are whole", async ({
 	page,
 	playwright,
 	baseURL,
@@ -2857,22 +3186,27 @@ test("with the longest title in every section nothing is past the window or cut 
 	test.setTimeout(180_000);
 	// At that text size and with SC 1.4.12's spacing the case reads the hero and the section
 	// headings (#694), the Leadership strip, the Service cards and Quick Access (#695), News and the
-	// Activities (#696): Feature 008's cards in the other sections wait for their tickets (#697,
-	// #703). A Health Content card's
-	// title already passed the window at 375 px at that text size before #694, and with the spacing a
-	// card's longest title is cut at its own edge.
+	// Activities (#696), Health Information and the Contact panel (#697): Feature 008's Announcement
+	// rows wait for their ticket (#703).
 	const own = [
 		HERO,
 		'[data-testid="section-title"]',
 		'section[aria-labelledby="home-leadership"]',
 		'section[aria-labelledby="home-services"]',
 		'section[aria-labelledby="home-news"]',
+		'section[aria-labelledby="home-health"]',
 		'section[aria-labelledby="home-activities"]',
 		'section[aria-labelledby="home-quick-access"]',
+		'section[aria-labelledby="home-contact"]',
 	];
-	const longest = async (collection: string, data: Record<string, unknown> = {}) => {
+	const longest = async (
+		collection: string,
+		data: Record<string, unknown> = {},
+		taxonomies?: Record<string, string[]>,
+	) => {
 		const fixture = await createSyntheticDraft(admin, collection, LONGEST_TITLE, "longest", {
 			data,
+			...(taxonomies ? { taxonomies } : {}),
 		});
 		await publishEntryAt(admin, collection, fixture.id);
 		return fixture;
@@ -2886,7 +3220,11 @@ test("with the longest title in every section nothing is past the window or cut 
 	await longest("news");
 	await longest("news");
 	await longest("announcements", { announcement_at: "2033-01-01T03:00:00.000Z" });
-	await longest("health_content");
+	await longest(
+		"health_content",
+		{ summary: LONGEST_TITLE },
+		{ topic: [(await createTerm("topic", LONGEST_TOPIC)).slug] },
+	);
 	await longest("activities", { activity_at: "2033-06-01T03:00:00.000Z" });
 	await longest("activities", { activity_at: "2033-06-02T03:00:00.000Z" });
 	const service = await longest("services", { summary: LONGEST_TITLE });
@@ -2897,53 +3235,93 @@ test("with the longest title in every section nothing is past the window or cut 
 			current_assignment: LONGEST_TITLE,
 		}),
 	);
-	await withHomepageMenus(
-		admin,
-		{
-			featured: [pickedMenuItem("news", featured)],
-			services: [pickedMenuItem("services", service)],
-			quickAccess: [
-				{ label: LONGEST_TITLE, url: "/documents" },
-				{ label: LONGEST_TITLE, url: "https://example.org" },
-				{ label: "ข้อมูลสุขภาพ", url: "/health" },
-			],
-		},
-		async () => {
-			await page.goto("/");
-			await expect(homepageSection(page, featured.title)).toBeVisible();
-			const noScroll = async (state: string) => {
-				for (const width of HERO_WIDTHS) {
-					await page.setViewportSize({ width, height: 900 });
-					await expectNoHorizontalScroll(page, `the page ${state} at ${width} px`);
-				}
-			};
-			await noScroll("as it is");
-			await expectPartsWhole(page, "as it is", ["main"]);
-			await expectOwnTitlesWhole(page, "as it is");
-			await page.addStyleTag({ content: TEXT_SPACING });
-			await noScroll("with SC 1.4.12's spacing");
-			await expectPartsWhole(page, "with SC 1.4.12's spacing", own);
-			await expectOwnTitlesWhole(page, "with SC 1.4.12's spacing");
-			await withLargeText({ playwright, baseURL }, async (large) => {
-				await expect(homepageSection(large, featured.title)).toBeVisible();
-				await expectPartsWhole(large, "at a text size of 32 px", own);
-				await expectOwnTitlesWhole(large, "at a text size of 32 px");
-				// A Service card under 14 rem, 448 px here, has its drawing under its words.
-				const card = homepageSection(large, HOMEPAGE_HEADINGS.services).getByRole("article");
-				const places: Record<number, string> = {};
-				for (const width of [479, 480]) {
-					await large.setViewportSize({ width, height: 900 });
-					const name = await boxOf(card.getByRole("heading"), "the Service's name");
-					const drawing = await boxOf(card.getByTestId("drawing-care"), "its drawing");
-					places[width] = drawing.x >= name.x + name.width ? "beside" : "not beside";
-				}
-				expect(places, "a Service card's drawing at a text size of 32 px").toEqual({
-					479: "not beside",
-					480: "beside",
+	const office = {
+		address: LONGEST_TITLE,
+		telephone: "054 591 234 ต่อ 12 หรือ 054 591 235 ต่อ 34",
+		email: "songhealth.district.office.contact@public-health.example.invalid",
+		opening_hours: LONGEST_TITLE,
+		coordinates: "18.4686, 100.1834",
+		line_url: "https://lin.ee/example",
+	};
+	const social = {
+		facebook: "example.songhealth",
+		youtube: "@example-songhealth",
+		twitter: "example",
+		instagram: "example",
+		linkedin: "company/example",
+	};
+	await withOfficeContact(admin, office, social, async () => {
+		await withHomepageMenus(
+			admin,
+			{
+				featured: [pickedMenuItem("news", featured)],
+				services: [pickedMenuItem("services", service)],
+				quickAccess: [
+					{ label: LONGEST_TITLE, url: "/documents" },
+					{ label: LONGEST_TITLE, url: "https://example.org" },
+					{ label: "ข้อมูลสุขภาพ", url: "/health" },
+				],
+			},
+			async () => {
+				await page.goto("/");
+				await expect(homepageSection(page, featured.title)).toBeVisible();
+				const noScroll = async (state: string) => {
+					for (const width of HERO_WIDTHS) {
+						await page.setViewportSize({ width, height: 900 });
+						await expectNoHorizontalScroll(page, `the page ${state} at ${width} px`);
+					}
+				};
+				await noScroll("as it is");
+				await expectPartsWhole(page, "as it is", ["main"]);
+				await expectOwnTitlesWhole(page, "as it is");
+				await page.addStyleTag({ content: TEXT_SPACING });
+				await noScroll("with SC 1.4.12's spacing");
+				await expectPartsWhole(page, "with SC 1.4.12's spacing", own);
+				await expectOwnTitlesWhole(page, "with SC 1.4.12's spacing");
+				await withLargeText({ playwright, baseURL }, async (large) => {
+					await expect(homepageSection(large, featured.title)).toBeVisible();
+					await expectPartsWhole(large, "at a text size of 32 px", own);
+					await expectOwnTitlesWhole(large, "at a text size of 32 px");
+					// A Service card under 14 rem, 448 px here, has its drawing under its words.
+					const card = homepageSection(large, HOMEPAGE_HEADINGS.services).getByRole("article");
+					const places: Record<number, string> = {};
+					for (const width of [479, 480]) {
+						await large.setViewportSize({ width, height: 900 });
+						const name = await boxOf(card.getByRole("heading"), "the Service's name");
+						const drawing = await boxOf(card.getByTestId("drawing-care"), "its drawing");
+						places[width] = drawing.x >= name.x + name.width ? "beside" : "not beside";
+					}
+					expect(places, "a Service card's drawing at a text size of 32 px").toEqual({
+						479: "not beside",
+						480: "beside",
+					});
 				});
-			});
-		},
-	);
+			},
+		);
+	});
+});
+
+test("a telephone number that is a link is whole in the Contact panel from 320 to 1440 px, also with the text spacing of SC 1.4.12 and at a browser text size of 200%", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(120_000);
+	const part = ['section[aria-labelledby="home-contact"]'];
+	const telephone = "+66 5459 1234 5678";
+	const link = (view: Page) =>
+		contactSection(view).getByRole("link", { name: `โทรศัพท์ ${telephone}`, exact: true });
+	await withOfficeContact(admin, { telephone }, {}, async () => {
+		await page.goto("/");
+		await expect(link(page)).toHaveAttribute("href", "tel:+66545912345678");
+		await expectPartsWhole(page, "as it is", part);
+		await page.addStyleTag({ content: TEXT_SPACING });
+		await expectPartsWhole(page, "with SC 1.4.12's spacing", part);
+		await withLargeText({ playwright, baseURL }, async (large) => {
+			await expect(link(large)).toBeVisible();
+			await expectPartsWhole(large, "at a text size of 32 px", part);
+		});
+	});
 });
 
 test("the hero's words are whole at a browser text size of 200% and with the text spacing of SC 1.4.12 also with nothing Featured, and with a Featured item without a picture under the longest title", async ({

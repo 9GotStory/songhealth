@@ -69,6 +69,7 @@ import {
 	expectAccessibleAtEachWidth,
 	expectFocusRingWhole,
 	expectImageLoaded,
+	expectLiftsAlike,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	boxOf,
@@ -82,7 +83,6 @@ import {
 	occurrencesOf,
 	pressInside,
 	searchPill,
-	shownOpacity,
 	siteTitleParts,
 	test,
 	TEXT_SPACING,
@@ -342,7 +342,32 @@ test("a Featured Service shows เรื่องเด่น without a date", a
 	});
 });
 
-test("the Featured card rises 4 px under the pointer and while it has focus, its focus ring with it, and a press on the strip it left opens the item", async ({
+/**
+ * Fail when `surface` moves under the pointer or on `link`'s focus with reduced motion preferred.
+ */
+async function expectKeepsItsPlace(page: Page, card: Locator, surface: Locator, link: Locator) {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	// Its place on the page, which a scroll leaves as it is.
+	const top = () =>
+		surface.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+	const rest = await top();
+	const places: Record<string, number> = {};
+	await card.hover();
+	await page.waitForTimeout(400);
+	places.pointer = Math.round(rest - (await top()));
+	await page.mouse.move(0, 0);
+	// A key first, so the focus is the keyboard's.
+	await page.keyboard.press("Tab");
+	await link.focus();
+	await page.waitForTimeout(400);
+	places.focus = Math.round(rest - (await top()));
+	expect(places, "how far the card has risen with reduced motion preferred").toEqual({
+		pointer: 0,
+		focus: 0,
+	});
+}
+
+test("the Featured card rises 4 px under the pointer and while it has focus, its focus ring with it, a press on the strip it left opens the item, and it keeps its place with reduced motion preferred", async ({
 	page,
 }) => {
 	const featured = await create("news", "hover-featured");
@@ -377,6 +402,8 @@ test("the Featured card rises 4 px under the pointer and while it has focus, its
 			.toBeCloseTo(place.y, 0);
 		await expectRisesUnderPointer(page, card, surface, 4);
 		await expect(page).toHaveURL(`/news/${featured.slug}`);
+		await page.goto("/");
+		await expectKeepsItsPlace(page, card, surface, card);
 	});
 });
 
@@ -734,7 +761,7 @@ test("the Service cards take the six tints in turn by their place, each ground r
 	});
 });
 
-test("under the pointer and on the keyboard's focus a Service card rises 4 px with the lifted shadow, its whole focus ring with it, and it opens from the strip it left", async ({
+test("under the pointer and on the keyboard's focus a Service card rises 4 px with the lifted shadow, its whole focus ring with it, it opens from the strip it left, and it keeps its place with reduced motion preferred", async ({
 	page,
 }) => {
 	const service = await createSyntheticService(admin, "hover");
@@ -774,6 +801,8 @@ test("under the pointer and on the keyboard's focus a Service card rises 4 px wi
 				.poll(async () => (await boxOf(part, name)).y, { message: `${name}, focused, has risen` })
 				.toBeCloseTo(place.y - 4, 0);
 		}
+		await page.goto("/");
+		await expectKeepsItsPlace(page, card, surface, link);
 	});
 });
 
@@ -1102,9 +1131,11 @@ test("a Quick Access label that wraps makes its whole row of tiles taller, with 
 	});
 });
 
-test("under the pointer a Quick Access tile's border turns brand green and the tile keeps its place; each tile is one keyboard stop with its ring whole", async ({
+test("under the pointer and on the keyboard's focus a Quick Access tile rises 4 px with the lifted shadow and a green edge, its whole ring with it, and stays in its place with reduced motion preferred; each tile is one keyboard stop", async ({
 	page,
 }) => {
+	// Four widths with axe, then each state with motion and without, take a test's 30 seconds.
+	test.setTimeout(60_000);
 	await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
 		for (const width of [320, 375, 640, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
@@ -1119,21 +1150,20 @@ test("under the pointer a Quick Access tile's border turns brand green and the t
 		await page.keyboard.press("Tab");
 		await expect(tiles.nth(1), "a tile is one keyboard stop").toBeFocused();
 		await expectFocusRingWhole(tiles.nth(1), "a tile");
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.mouse.move(0, 0);
+		const card = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem").first();
 		const tile = tiles.first();
-		await tile.scrollIntoViewIfNeeded();
-		await expect.poll(() => shownOpacity(tile)).toBe(1);
-		const place = await boxOf(tile, "the tile at rest");
-		const read = () =>
-			tile.evaluate((element) => {
-				const { borderTopColor, borderTopWidth } = getComputedStyle(element);
-				return `${borderTopWidth} ${borderTopColor}`;
-			});
-		await expect.poll(read).toBe(`1px ${await tokenColor(page, "border-default")}`);
-		await tile.hover();
-		await expect.poll(read).toBe(`1px ${await tokenColor(page, "brand-primary")}`);
-		expect(await boxOf(tile, "the tile under the pointer")).toEqual(place);
+		await expect(tile).toHaveCSS("border-top-width", "1px");
+		await expect(tile).toHaveCSS("border-top-color", await tokenColor(page, "border-default"));
+		await expectLiftsAlike(page, { card, surface: tile, link: tile }, "a Quick Access tile");
+	});
+});
+
+test("a risen Quick Access tile opens its page from the strip it left", async ({ page }) => {
+	await withHomepageMenus(admin, { quickAccess: SHORTCUTS }, async () => {
+		await page.goto("/");
+		const card = homepageSection(page, HOMEPAGE_HEADINGS.quickAccess).getByRole("listitem").first();
+		await expectRisesUnderPointer(page, card, quickAccessTiles(page).first(), 4);
+		await expect(page).toHaveURL(SHORTCUTS[0].url);
 	});
 });
 

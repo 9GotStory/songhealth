@@ -1713,6 +1713,87 @@ export async function expectRisesUnderPointer(
 	await pressInside(page, card, edge, "the part the card left");
 }
 
+/** What `read` gives once it is `wanted`, or what it gave last after three seconds. */
+export async function settled(read: () => Promise<unknown>, wanted: unknown): Promise<unknown> {
+	await expect
+		.poll(read, { timeout: 3_000 })
+		.toEqual(wanted)
+		.catch(() => undefined);
+	return read();
+}
+
+/**
+ * Fail unless `card` answers the pointer and the keyboard's focus alike: its `surface` rises 4 px
+ * with the lifted shadow and a brand-primary edge, `link` and its whole focus ring with it, a
+ * `title` underlined, and all of it comes back after the pointer. With reduced motion preferred the
+ * card keeps its place and the rest answers all the same. The page that shows the card is open.
+ */
+export async function expectLiftsAlike(
+	page: Page,
+	{
+		card,
+		surface,
+		link,
+		title,
+	}: Record<"card" | "surface" | "link", Locator> & { title?: Locator },
+	label: string,
+): Promise<void> {
+	const state = async () => {
+		const place = await boxOf(card, label);
+		const { edge, shadow } = await surface.evaluate((element) => {
+			const style = getComputedStyle(element);
+			return { edge: style.borderTopColor, shadow: style.boxShadow };
+		});
+		return {
+			surface: Math.round(place.y - (await boxOf(surface, label)).y),
+			link: Math.round(place.y - (await boxOf(link, label)).y),
+			edge,
+			shadow,
+			underlined: title ? (await textStyle(title)).underline : undefined,
+		};
+	};
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const motion of ["no-preference", "reduce"] as const) {
+		await page.emulateMedia({ reducedMotion: motion });
+		await page.reload();
+		await page.mouse.move(0, 0);
+		await card.scrollIntoViewIfNeeded();
+		await expect.poll(() => shownOpacity(card), { message: `${label} has come in` }).toBe(1);
+		const rest = await state();
+		const rise = motion === "reduce" ? 0 : 4;
+		const answered = {
+			surface: rise,
+			link: rest.link + rise,
+			edge: await tokenColor(page, "brand-primary"),
+			shadow: await tokenShadow(page, "lift"),
+			underlined: title ? true : undefined,
+		};
+		const still = {
+			surface: 0,
+			link: rest.link,
+			edge: await tokenColor(page, "border-default"),
+			shadow: "none",
+			underlined: title ? false : undefined,
+		};
+		seen[`at rest, motion: ${motion}`] = rest;
+		expected[`at rest, motion: ${motion}`] = still;
+		await card.hover();
+		seen[`under the pointer, motion: ${motion}`] = await settled(state, answered);
+		expected[`under the pointer, motion: ${motion}`] = answered;
+		await page.mouse.move(0, 0);
+		seen[`without the pointer, motion: ${motion}`] = await settled(state, still);
+		expected[`without the pointer, motion: ${motion}`] = still;
+		// A key first: after a press, a script's focus is not the keyboard's
+		// (docs/agents/playwright-test-1.63.0.md "Media and motion").
+		await page.keyboard.press("Tab");
+		await expectFocusRingWhole(link, label);
+		seen[`with focus, motion: ${motion}`] = await settled(state, answered);
+		expected[`with focus, motion: ${motion}`] = answered;
+	}
+	expect(seen, label).toEqual(expected);
+}
+
 /** How many lines a title shows, and whether more of it lies below them. */
 export function shownLines(title: Locator): Promise<{ lines: number; clamped: boolean }> {
 	return title.evaluate((heading) => ({

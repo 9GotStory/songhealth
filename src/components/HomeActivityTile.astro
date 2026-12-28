@@ -11,10 +11,10 @@
 //
 // The picture is CardPicture's: a portrait one shows whole, and a brand-dark ground with a camera
 // stands in for a missing one. The article does not clip: a layer inside it clips the picture to
-// the corners, and the link beside that layer keeps its focus ring whole. Its link and its pointer
-// state are the small card's. The space around the words is in px, so a visitor's larger text size
-// takes no room from them, and a word the title keeps whole (ThaiTitle) may break where their
-// column is under 8 rem, which only that size makes it.
+// the corners, and the link beside that layer keeps its focus ring whole. Its link and its
+// answer to the pointer and to focus are the small card's. The space around the words is in px, so
+// a visitor's larger text size takes no room from them, and a word the title keeps whole
+// (ThaiTitle) may break where their column is under 8 rem, which only that size makes it.
 import { activityDate, activityPath, type ActivityEntry } from "../lib/activities";
 import CardPicture from "./CardPicture.astro";
 import DateText from "./DateText.astro";
@@ -46,7 +46,7 @@ const date = activityDate(data);
 				)}
 				<h3
 					id="home-activity-large"
-					class="mt-0.5 text-large-tile-title wrap-anywhere decoration-2 underline-offset-4 group-hover:underline @max-[8rem]:[&_span]:whitespace-normal"
+					class="mt-0.5 text-large-tile-title wrap-anywhere decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline @max-[8rem]:[&_span]:whitespace-normal"
 				>
 					<ThaiTitle text={data.title} />
 				</h3>

@@ -19,11 +19,12 @@
 //   AnnouncementRow): the four newest current Announcements by announcement date, the Featured
 //   one left out (`04` §7), three below `sm`, as rows with a date tile, the category, the title and
 //   the status and dates the Announcements list shows (src/lib/announcements.ts), across the page;
-// - Health Information (Feature 008 #246; spec #239 "Health Information"; HomeHealthCard): a row
-//   of chips, one for each Health Topic the Health Content list's filter offers
-//   (src/lib/terms.ts offeredTerms), each a link to that list narrowed to the topic; then the
-//   latest 4 Health Content items, each with its first Health Topic, the `topic` term EmDash
-//   hydrates first, as a badge, four to a row from `lg`, two from `sm` and compact rows below;
+// - Health Information (Feature 021 #697; Chip, TextCard): a row of chips, one for each Health
+//   Topic the Health Content list's filter offers (src/lib/terms.ts offeredTerms), each a link to
+//   that list narrowed to the topic; then the latest 4 Health Content items as cards of words
+//   alone, each with its first Health Topic, the `topic` term EmDash hydrates first, two to a row
+//   from `md` and one below, where a card shows its topic and its title alone. One or three leave
+//   the free place at the right empty;
 // - the Activities (Feature 021 #696; HomeActivityTile, SmallCard): the latest five by when they
 //   were held (ADR 0004): the newest as one large tile, at the right of the other four from `lg`
 //   and across the row above them below, and those as small cards, two by two and in rows below
@@ -32,16 +33,15 @@
 // - Quick Access (Feature 021 #695; HomeQuickLink): up to 4 shortcuts from their menu, in menu
 //   order, each a tile with the drawing of where it leads and its label, one to a row below `sm`
 //   and three from it. Two go two to a row, and four two to a row from `sm` and four from `lg`;
-// - the Contact Summary (spec #239 "Contact Summary"; HomeContactCard): under its heading one green
-//   card with Office Contact's main telephone, its address with the "เปิดแผนที่" link and its
-//   opening hours, each only when set, and a button to /contact. No map is embedded or stood in
-//   for.
+// - the Contact Summary (Feature 021 #697; HomeContactCard): one panel that holds its heading,
+//   Office Contact's main telephone and opening hours and the buttons to the feedback page and to
+//   /contact, and beside them from `lg` its address with the "เปิดแผนที่" link, its email and the
+//   official channels, each only when set. No map is embedded or stood in for.
 //
-// What a section shows under its heading keeps Feature 008's cards until its own ticket of Feature
-// 021: Health Content and Contact #697, the Announcements #703.
+// The Announcements keep Feature 008's rows until their own ticket of Feature 021, #703.
 //
-// Each section after the hero, the Leadership strip aside, opens with the section heading
-// (SectionTitle), whose link goes to the section's list; Quick Access and Contact have no list. The
+// Each section after the hero, the Leadership strip and the Contact Summary aside, opens with the
+// section heading (SectionTitle), whose link goes to the section's list; Quick Access has none. The
 // sections stand on white and on the page's colour in turn, whichever of them show, the first of
 // them on white, which the hero's wave takes. The spaces above and below a section are its own.
 //
@@ -55,7 +55,7 @@
 // page opens, and a section's heading and each of its cards, rows or tiles reveal as they come
 // into the window (`scroll-reveal`, src/styles/global.css), where the browser has scroll-driven
 // animation: on the `li`, never on the article that takes a card's hover. The Leadership strip,
-// the Health Topic chips and the contact card reveal as one piece each. Motion adds no script.
+// the Health Topic chips and the Contact panel reveal as one piece each. Motion adds no script.
 //
 // Below 640 px every section keeps its order (Feature 006 #146; spec #144 "Homepage (`04`)").
 //
@@ -74,9 +74,9 @@
 // script and container health check, and the T016/T022 production verification all read it from
 // the server-rendered HTML of `/`. Keep it exactly as written.
 import AnnouncementRow from "../components/AnnouncementRow.astro";
+import Chip from "../components/Chip.astro";
 import HomeActivityTile from "../components/HomeActivityTile.astro";
 import HomeContactCard from "../components/HomeContactCard.astro";
-import HomeHealthCard from "../components/HomeHealthCard.astro";
 import HomeHero from "../components/HomeHero.astro";
 import HomeLeadershipStrip from "../components/HomeLeadershipStrip.astro";
 import HomeNewsLead from "../components/HomeNewsLead.astro";
@@ -84,7 +84,7 @@ import HomeQuickLink from "../components/HomeQuickLink.astro";
 import SectionTitle from "../components/SectionTitle.astro";
 import ServiceCard from "../components/ServiceCard.astro";
 import SmallCard from "../components/SmallCard.astro";
-import TopicChip from "../components/TopicChip.astro";
+import TextCard from "../components/TextCard.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import {
 	ACTIVITIES_PATH,
@@ -99,7 +99,11 @@ import {
 	currentAnnouncements,
 } from "../lib/announcements";
 import { HEALTH_CONTENT_PATH, HEALTH_CONTENT_TITLE } from "../lib/health";
-import { healthContentListPath, latestHealthContent } from "../lib/health-content";
+import {
+	healthContentListPath,
+	healthContentPath,
+	latestHealthContent,
+} from "../lib/health-content";
 import { drawingForIcon } from "../lib/drawing-choice";
 import { readHomepageCuration } from "../lib/homepage-curation";
 import { NEWS_HEADING, latestNews, newsPath } from "../lib/news";
@@ -108,7 +112,7 @@ import { OFFICE_SUMMARY } from "../lib/office-summary";
 import { listHomepageLeadership } from "../lib/personnel";
 import { SERVICES_PATH, SERVICES_TITLE, servicePath } from "../lib/service-catalog";
 import { getSiteIdentity, ownSiteOrigin } from "../lib/site-identity";
-import { offeredTerms } from "../lib/terms";
+import { offeredTerms, termsOf } from "../lib/terms";
 
 /** One instant for the current Announcements, the status each states and the Featured item's. */
 const now = new Date();
@@ -121,7 +125,7 @@ const [
 	healthContent,
 	healthTopics,
 	activities,
-	{ contact },
+	{ contact, channels },
 ] = await Promise.all([
 	getSiteIdentity(Astro.url),
 	readHomepageCuration(ownSiteOrigin(Astro.url), now),
@@ -166,6 +170,9 @@ const shown = (Object.keys(sections) as Section[]).filter((section) => sections[
 /** The ground of `section`: white for the first the page shows, then the page's colour, in turn. */
 const groundOf = (section: Section) =>
 	shown.indexOf(section) % 2 === 0 ? "bg-surface-base" : "bg-bg-page";
+/** The ground of a card in `section`: the one the section does not stand on. */
+const cardGroundOf = (section: Section) =>
+	groundOf(section) === "bg-surface-base" ? "bg-bg-page" : "bg-surface-base";
 /** A section's space above and below; the Leadership strip has its own. */
 const space = "py-9 md:py-16 wide:py-20";
 ---
@@ -281,21 +288,25 @@ const space = "py-9 md:py-16 wide:py-20";
 					class="scroll-reveal"
 				/>
 				{healthTopics.length > 0 && (
-					<ul
-						aria-label="ประเด็นสุขภาพ"
-						class="scroll-reveal mb-4.5 flex flex-wrap gap-2 sm:mb-7 sm:gap-2.5"
-					>
+					<ul aria-label="ประเด็นสุขภาพ" class="scroll-reveal mb-6 flex flex-wrap gap-2">
 						{healthTopics.map((topic) => (
 							<li class="flex min-w-0">
-								<TopicChip href={healthContentListPath(topic.slug)} label={topic.label} />
+								<Chip href={healthContentListPath(topic.slug)} label={topic.label} />
 							</li>
 						))}
 					</ul>
 				)}
-				<ul class="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-					{healthContent.map((item) => (
+				<ul class="grid gap-3 md:grid-cols-2 md:gap-4 wide:gap-6">
+					{healthContent.map(({ id, data }) => (
 						<li class="scroll-reveal min-w-0">
-							<HomeHealthCard item={item} />
+							<TextCard
+								href={healthContentPath(id)}
+								title={data.title}
+								summary={data.summary}
+								topic={termsOf(data, "topic")[0]?.label}
+								date={data.publishedAt}
+								class={cardGroundOf("health")}
+							/>
 						</li>
 					))}
 				</ul>
@@ -350,9 +361,7 @@ const space = "py-9 md:py-16 wide:py-20";
 							<HomeQuickLink
 								href={link.href}
 								label={link.label}
-								class={
-									groundOf("quickAccess") === "bg-surface-base" ? "bg-bg-page" : "bg-surface-base"
-								}
+								class={cardGroundOf("quickAccess")}
 							/>
 						</li>
 					))}
@@ -363,8 +372,7 @@ const space = "py-9 md:py-16 wide:py-20";
 
 	<section aria-labelledby="home-contact" class:list={[space, groundOf("contact")]}>
 		<div class="page-container">
-			<SectionTitle id="home-contact" title="ติดต่อสำนักงาน" class="scroll-reveal" />
-			<HomeContactCard contact={contact} />
+			<HomeContactCard id="home-contact" contact={contact} channels={channels} />
 		</div>
 	</section>
 

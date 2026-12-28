@@ -1,0 +1,71 @@
+---
+// A card of words alone (Feature 021 #697; spec #692 "Text card"), first for the Homepage's Health
+// Content: the first Health Topic and the date on one line, the title, and the whole summary where
+// there is one. It shows no picture, icon or drawing, also when the entry has a picture (Product
+// Owner: #692 comment 8062454817). The Health Content list takes it with its own ticket, #700.
+//
+// Below `md` the Homepage's card shows its topic and its title alone (spec #692 "The Homepage").
+// The date keeps to one line with the dot before it, so neither starts or ends a line alone.
+//
+// The title is an H3 under the section's H2, and a native link named by it covers the whole card;
+// the topic, the date and the summary stay readable outside the link's name (WCAG 2.2 SC 2.5.3;
+// #193; #190 comment 6707205912).
+//
+// Under the pointer and on the keyboard's focus the card rises 4 px with the lifted shadow, where
+// motion is allowed, its edge turns brand-primary and its title is underlined. The article keeps
+// its place and its surface rises inside it, the link and its focus ring with it; while it is risen
+// the link reaches down over the strip it left (ServiceCard says why).
+import DateText from "./DateText.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	href: string;
+	title: string;
+	summary?: string | null;
+	/** The first Health Topic's label. */
+	topic?: string;
+	date?: Date | string | null;
+	/** The card's ground, the one its section does not stand on. */
+	class?: string;
+}
+
+const { href, title, summary, topic, date, class: className } = Astro.props;
+const titleId = `text-card-${crypto.randomUUID()}`;
+---
+
+<article class="group h-full">
+	<div
+		data-testid="text-card-surface"
+		class:list={[
+			"@container relative h-full rounded-20 border border-border-default p-[clamp(16px,2.2vw,28px)] group-hover:border-brand-primary group-hover:shadow-lift group-has-focus-visible:border-brand-primary group-has-focus-visible:shadow-lift motion-safe:transition motion-safe:duration-250 motion-safe:group-hover:-translate-y-1 motion-safe:group-has-focus-visible:-translate-y-1",
+			className,
+		]}
+	>
+		{(topic || date) && (
+			<p class:list={["text-14 wrap-anywhere text-text-secondary", !topic && "max-md:hidden"]}>
+				{topic}
+				{topic && " "}
+				{date && (
+					<span class="whitespace-nowrap max-md:hidden">
+						{topic && <span aria-hidden="true">{"· "}</span>}
+						<DateText value={date} />
+					</span>
+				)}
+			</p>
+		)}
+		<h3
+			id={titleId}
+			class="mt-0.5 text-card-title-fluid wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline @max-[8rem]:[&_span]:whitespace-normal"
+		>
+			<ThaiTitle text={title} />
+		</h3>
+		{summary && (
+			<p class="mt-2 text-copy wrap-anywhere text-text-primary max-md:hidden">{summary}</p>
+		)}
+		<a
+			href={href}
+			aria-labelledby={titleId}
+			class="absolute -inset-px rounded-20 after:absolute after:inset-x-0 after:top-full after:hidden after:h-1 motion-safe:group-hover:after:block"
+		></a>
+	</div>
+</article>

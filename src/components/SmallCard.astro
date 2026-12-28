@@ -8,8 +8,9 @@
 //
 // A native link named by the title, an H3 under the section's H2, covers the whole card; the date
 // stays readable outside the link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). Under
-// the pointer the picture grows a little (CardPicture) and the title is underlined. Under forced
-// colours the card keeps an outline.
+// the pointer and on the keyboard's focus the picture grows a little (CardPicture) and the title is
+// underlined (Product Owner, 2026-12-28: #697 comment 8132826995, item 2). Under forced colours the
+// card keeps an outline.
 //
 // The title is never cut to a number of lines. The picture's side and the space beside it are in
 // px, so a visitor's larger text size takes no room from the words, and a word the title keeps
@@ -53,7 +54,7 @@ const titleId = `small-card-${crypto.randomUUID()}`;
 		<h3
 			id={titleId}
 			class:list={[
-				"mt-0.5 wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline @max-[8rem]:[&_span]:whitespace-normal",
+				"mt-0.5 wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline @max-[8rem]:[&_span]:whitespace-normal",
 				row ? "text-row-title" : "text-small-card-title",
 			]}
 		>

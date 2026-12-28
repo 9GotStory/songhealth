@@ -44,6 +44,7 @@ import {
 	expectNoTextCutOff,
 	expectFieldLinks,
 	expectVisibleFocusOnEveryStop,
+	expectVisuallyHidden,
 	fillValidFeedback,
 	LIST_FIELD_LOOK,
 	listHeading,
@@ -588,14 +589,14 @@ const OFFICE_CONTACTS: ReadonlyArray<{
 		state: "the number and the hours",
 		values: { telephone: "054 591 234", opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น." },
 		shown: {
-			telephone: [["054 591 234", "tel:054591234"]],
+			telephone: [["โทรศัพท์ 054 591 234", "tel:054591234"]],
 			texts: ["054 591 234", "จันทร์–ศุกร์ 08:30–16:30 น."],
 		},
 	},
 	{
 		state: "the number alone",
 		values: { telephone: "054 591 234" },
-		shown: { telephone: [["054 591 234", "tel:054591234"]], texts: ["054 591 234"] },
+		shown: { telephone: [["โทรศัพท์ 054 591 234", "tel:054591234"]], texts: ["054 591 234"] },
 	},
 	{
 		state: "the hours alone",
@@ -662,6 +663,27 @@ test("the footer is a dark card with the emblem, the name, the affiliation and t
 	expect(seen, "the footer and the menu's foot, by page and by what Office Contact has").toEqual(
 		expected,
 	);
+});
+
+test("assistive technology hears โทรศัพท์ before the number in the menu's foot, a link or plain text, and people see the number alone", async ({
+	page,
+}) => {
+	const admin = await devAdminActor();
+	for (const [telephone, role] of [
+		["054 591 234", "link"],
+		["054 591 234, 054 591 235", "paragraph"],
+	] as const) {
+		await withOfficeContact(admin, { telephone }, {}, async () => {
+			await page.goto(INNER_PAGE);
+			await openMenu(page);
+			const { panel } = shellParts(page);
+			const number = panel.getByRole(role).filter({ hasText: telephone });
+			await expect(number).toBeVisible();
+			await expect(number).toHaveText(`โทรศัพท์ ${telephone}`);
+			if (role === "link") await expect(number).toHaveAccessibleName(`โทรศัพท์ ${telephone}`);
+			await expectVisuallyHidden(number.getByText("โทรศัพท์"), "the number's name");
+		});
+	}
 });
 
 test("the footer's card is brand-dark with rounded corners on the page's own colour, every link in it a 44 px target, at 320, 768, 1100 and 1440 px", async ({

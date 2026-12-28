@@ -20,9 +20,10 @@
 // The picture is decorative, because the title names the item's link. Its `sizes` match its box,
 // and it takes no placeholder, so its crop follows the focal point and nothing is painted beside a
 // whole one (src/components/ContentCard.astro says why). Under the pointer on the item, a `group`,
-// it grows by 4 % inside the frame, where motion is allowed. A frame its picture will fill shimmers
-// as the page opens (`picture-shimmer`, src/styles/global.css); one with a whole picture does not,
-// since the shimmer would show beside it.
+// and on the keyboard's focus in it, it grows by 4 % inside the frame, where motion is allowed. A
+// frame its picture will fill shimmers as the page opens (`picture-shimmer`,
+// src/styles/global.css); one with a whole picture does not, since the shimmer would show beside
+// it.
 import Camera from "@lucide/astro/icons/camera";
 import Newspaper from "@lucide/astro/icons/newspaper";
 import { Image } from "emdash/ui";
@@ -62,7 +63,7 @@ const Icon = ICONS[Astro.props.icon];
 			sizes={sizes}
 			placeholder={false}
 			class:list={[
-				"absolute motion-safe:transition-transform motion-safe:duration-400 motion-safe:group-hover:scale-104",
+				"absolute motion-safe:transition-transform motion-safe:duration-400 motion-safe:group-hover:scale-104 motion-safe:group-has-focus-visible:scale-104",
 				framed ? "inset-[14px] h-[calc(100%-28px)]! w-[calc(100%-28px)]" : "inset-0 h-full! w-full",
 				whole ? "object-contain object-center!" : "object-cover",
 			]}

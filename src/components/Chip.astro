@@ -1,0 +1,19 @@
+---
+// A chip (Feature 021 #697; spec #692 "Chips"): a pill link of one choice, 44 px high or more,
+// first for the Homepage's Health Topics, each to the Health Content list narrowed to it. A long
+// label wraps inside the pill. The lists' filters take it with a chosen state in #698. A post's
+// Health Topics keep TopicChip until their own tickets.
+interface Props {
+	href: string;
+	label: string;
+}
+
+const { href, label } = Astro.props;
+---
+
+<a
+	href={href}
+	class="inline-flex min-h-11 items-center rounded-pill border border-border-default bg-surface-soft px-4 py-2 text-15 font-medium wrap-anywhere text-text-primary hover:border-brand-primary motion-safe:transition-colors"
+>
+	{label}
+</a>
