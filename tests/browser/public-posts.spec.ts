@@ -1960,13 +1960,14 @@ test.describe("a News item's page", () => {
 			]) {
 				await page.setViewportSize({ width, height });
 				const key = `${name} at ${width} × ${height}`;
-				const box = await shownBox(card);
-				if (!box) {
+				if (!(await shownBox(card))) {
 					seen[key] = "no card";
 					expected[key] = "a card";
 					continue;
 				}
+				// It scrolls the page to the picture, so the boxes are read after it.
 				const shown = await expectPictureWhole(picture, key);
+				const box = await boxOf(card, `${key}: the card`);
 				const at = await boxOf(picture, key);
 				const label = await boxOf(words, `${key}: ${FULL_SIZE}`);
 				const firstWords = await boxOf(page.getByText(/^เผยแพร่ /), `${key}: the date`);
@@ -1977,8 +1978,12 @@ test.describe("a News item's page", () => {
 				const middleOf = (from: number, to: number) => (from + to) / 2;
 				const apart =
 					middleOf(firstWords.y, lastWords.y + lastWords.height) - box.y - box.height / 2;
+				const ceiling = portrait ? Math.min(620, height * 0.78) : Math.min(480, height * 0.66);
+				const scale = Math.min(1, ceiling / size.height, (box.width - 28) / size.width);
+				const [wide, tall] = [size.width * scale, size.height * scale];
+				const near = Math.abs(shown.width - wide) <= 1 && Math.abs(shown.height - tall) <= 1;
 				seen[key] = {
-					size: [Math.round(shown.width), Math.round(shown.height)],
+					size: near ? [wide, tall] : [shown.width, shown.height],
 					top: Math.round(at.y - box.y),
 					centred: Math.abs(at.x + at.width / 2 - box.x - box.width / 2) <= 1,
 					ground: (await sectionOf(picture)).ground,
@@ -1996,10 +2001,8 @@ test.describe("a News item's page", () => {
 								? Math.round(firstWords.y - box.y)
 								: Math.abs(apart) <= 1,
 				};
-				const ceiling = portrait ? Math.min(620, height * 0.78) : Math.min(480, height * 0.66);
-				const scale = Math.min(1, ceiling / size.height, (box.width - 28) / size.width);
 				expected[key] = {
-					size: [Math.round(size.width * scale), Math.round(size.height * scale)],
+					size: [wide, tall],
 					top: 14,
 					centred: true,
 					ground: soft,
