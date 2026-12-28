@@ -1884,7 +1884,7 @@ test.describe("a News item's page", () => {
 			headings: [post.title],
 			date: `เผยแพร่ ${thaiDate(new Date().toISOString())}`,
 			dateLook: {
-				color: await tokenColor(page, "text-secondary"),
+				color: await tokenColor(page, "text-secondary-on-soft"),
 				fontSize: "14px",
 				backgroundColor: "rgba(0, 0, 0, 0)",
 			},

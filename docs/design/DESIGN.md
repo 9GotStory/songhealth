@@ -393,7 +393,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `topic-blue` | `#f0f5fc` | the procurement Announcement badge's fill (§8.7); `topic-green`, the old Health Information cards' other fill, left the tokens with them (#246), `contact-visual-from` and `-to`, the map stand-in's fill, with it (#247), and `activity-visual-from` and `-to`, the old Activity card's fill without a picture, with that card (#313) |
 | `divider` | `#dbe8e3` | separators inside a white box: the line above a post's topics; the rule in the card on a Document's and a Health Report's page is `border-default` (§9.5, §9.6) |
 | `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
-| `text-secondary-on-soft` | `#5d6a64` | secondary text on `surface-soft` (contrast fix, #51) |
+| `text-secondary-on-soft` | `#5d6a64` | secondary text on `surface-soft` (contrast fix, #51), and on the light hero a News item's date (§9.3; #699) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
 | `procurement-text`, `procurement-border` | `#1d4f91`, `#c9dbf3` | the procurement Announcement badge's text and border, on `topic-blue` (Feature 008, #239); in Feature 021 `procurement-border` is also the `blue` ground of a card with a drawing (§8.4) |
 | `status-closed` | `#e7ecea` | a closed Announcement's status label on the Announcements list and on its page (Feature 008, #239; Feature 010, #314, #316) |
@@ -2406,7 +2406,7 @@ text"; Product Owner, #285 comment 6877659654), an Activity's and a Health Conte
 Feature 021 #699 (spec #692 "A News item"; Product Owner, 2026-12-28: #699 comment 8145570671).
 
 - **The hero** (`InnerHero`, §7.9) holds, one under another: the breadcrumb, "เผยแพร่" and the publication
-  date in `14`, `text-secondary`, the title as the page's one H1 in `page-title-44`, the summary, and the
+  date in `14`, `text-secondary-on-soft`, the title as the page's one H1 in `page-title-44`, the summary, and the
   News' Health Topics as chips, each to Health News narrowed to it. A part the News lacks is left out.
   The News category does not show (the same comment, item 2). Every News states its story in words, at
   least its summary, as a One Page's text is an image (grill Q14; `05` §5.1).
