@@ -46,8 +46,12 @@ const Title = level === 2 ? "h2" : "h3";
 	/>
 	<div class="@container min-w-0">
 		<p class="text-14 wrap-anywhere text-text-secondary">
-			{date && <DateText value={date} />}
-			{date && label && <span aria-hidden="true"> · </span>}
+			{date && (
+				<span class="whitespace-nowrap @max-[8rem]:whitespace-normal">
+					<DateText value={date} />
+					{label && <span aria-hidden="true"> ·</span>}
+				</span>
+			)}
 			{label}
 		</p>
 		<Title

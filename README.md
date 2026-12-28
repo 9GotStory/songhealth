@@ -483,7 +483,7 @@ Run serially through the normal environment wrapper, which honors another sessio
   interaction_status=0
   scripts/dev-runtime-env.sh node node_modules/@playwright/test/cli.js test \
     tests/browser/public-cards.spec.ts \
-    --grep 'News whole-card links.*320px|native modified click' --grep-invert 'Health News' \
+    --grep 'Activities whole-card links.*320px|native modified click' \
     --workers=1 --output="$interaction_dir/artifacts" \
     > "$interaction_dir/test.log" 2>&1 || interaction_status=$?
   printf '%s\n' "$interaction_status" > "$interaction_dir/exit-status.txt"

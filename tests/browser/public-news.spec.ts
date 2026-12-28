@@ -951,6 +951,16 @@ async function pictureCardForm(card: Locator, title: string) {
 	};
 }
 
+/** The box of `picture`, whose shape must be its file's own. */
+async function uncroppedBox(picture: Locator) {
+	const { width, height, natural } = await picture.evaluate((image: HTMLImageElement) => {
+		const { width, height } = image.getBoundingClientRect();
+		return { width, height, natural: image.naturalWidth / image.naturalHeight };
+	});
+	expect(width / height, "the picture's own shape").toBeCloseTo(natural, 1);
+	return { width, height };
+}
+
 test("the hero's card shows a landscape, a square and a portrait picture whole, 440 px high at most, in at most 45% of the card from 640 px and across it below; without a picture it is its words alone", async ({
 	page,
 }) => {
@@ -979,7 +989,11 @@ test("the hero's card shows a landscape, a square and a portrait picture whole, 
 				seen[where] = "no picture";
 				continue;
 			}
-			const shown = await expectPictureWhole(picture, where);
+			// Nothing says how wide an unsized picture shows, so its `sizes` is not read.
+			const shown =
+				shape === "unsized"
+					? await uncroppedBox(picture)
+					: await expectPictureWhole(picture, where);
 			const box = await boxOf(card, where);
 			seen[where] = {
 				whole: true,
@@ -1093,7 +1107,7 @@ test("a page past the last of each list keeps the centred hero and shows ไม�
 const heroFormOrNone = async (page: Page) =>
 	(await listParts(page).hero.count()) ? heroForm(page) : undefined;
 
-test("on each list every text is whole from 320 to 1,440 px with the longest title and topic, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+test("on each list every text is whole from 320 to 1,440 px with the longest title and topic, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line but at that size, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
 	page,
 	playwright,
 	baseURL,
@@ -1123,12 +1137,17 @@ test("on each list every text is whole from 320 to 1,440 px with the longest tit
 				await view.setViewportSize({ width, height: 900 });
 				const where = `${path}, ${state}, at ${width} px`;
 				for (const check of [
-					expectNoHorizontalScroll(view, where),
-					expectNoTextCutOff(view, where, "main"),
+					() => expectNoHorizontalScroll(view, where),
+					() => expectNoTextCutOff(view, where, "main"),
 				]) {
-					await check.catch((error: Error) => faults.push(error.message.slice(0, 600)));
+					await check().catch((error: Error) => faults.push(error.message.slice(0, 600)));
 				}
 				const { hero, main } = listParts(view);
+				// A date is one line; a text size of 200% may leave its column no room for that.
+				const broken = await main
+					.locator("time")
+					.evaluateAll((dates) => dates.filter((date) => date.getClientRects().length > 1).length);
+				if (broken && state !== "200%") faults.push(`${where}: ${broken} dates on two lines`);
 				if (await hero.count()) {
 					for (const words of await wordsUnderDrawings(hero)) {
 						faults.push(`${where}: a drawing over ${words}`);
