@@ -186,6 +186,9 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `height` and `alt`, each null when the library has none. `Astro.locals.emdash` offers no such read to a
   visitor without a session: it then holds the storage, `getPublicMediaUrl` and the page's plugin parts
   alone (`src/astro/middleware.ts`). `./src/lib/further-pictures.ts` (#699).
+- An image block's `link` is `{ href, blank? }` as the editor writes it, or the bare address, as the
+  WordPress converter leaves it until the entry is next saved in the editor
+  (`src/content/converters/image-link.ts`). `./src/lib/body-pictures.ts` reads both (#699).
 - `/_emdash/api/media/file/{key}` serves the stored file by key. Safe image, video and audio types
   are served inline; anything else is an attachment, and the header names no file
   (`src/astro/routes/api/media/file/[...key].ts`). `./src/components/FileDownloadLink.astro` gives the name with the link's `download` attribute.

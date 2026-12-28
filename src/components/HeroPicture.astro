@@ -7,9 +7,10 @@
 //
 // The picture is never cropped or enlarged. It is 480 px high at most and 66 % of the window, and a
 // portrait one 620 px and 78 %; a picture whose size EmDash could not record counts as landscape
-// (src/lib/picture-shape.ts). It is given the size it may take, so its box has its shape before
-// the file loads and nothing moves when it does, and a narrow one stands on surface-soft. It loads
-// at once with a high fetch priority, since the hero is in view when the page opens.
+// (src/lib/picture-shape.ts). One of a recorded size is given the size it may take, so its box has
+// its shape before the file loads and nothing moves when it does, and a narrow one stands on
+// surface-soft. It loads at once with a high fetch priority, since the hero is in view when the
+// page opens.
 //
 // The picture and the words are one link and one keyboard stop. It opens the picture over the page
 // in the lightbox, alone (Feature 019 #552; Lightbox.astro), and the file where the lightbox

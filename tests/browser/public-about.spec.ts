@@ -107,6 +107,7 @@ import {
 	SHOWN_BY_FOCUS_ALONE,
 	shownOpacity,
 	siteTitleParts,
+	smallTargets,
 	test,
 	testAccessibilityAndReflow,
 	testListOnField,
@@ -1043,8 +1044,8 @@ test("/about/organization renders the published organization Basic Page under �
 	expect(new URL(page.url()).pathname).toBe("/about/organization");
 	await expectBasicPage(page, organization, content);
 	await expectAboutSubpage(page, "/about/organization", organization.title);
-	// The Post page's header on the field, as on /pages/{slug} (Feature 012 #368). A borrowed page
-	// comes without the suite's knowing its summary.
+	// The Post page's header on the field (Feature 012 #368). A borrowed page comes without the
+	// suite's knowing its summary.
 	const { seen, expected } = await readHeaderOnField(page, {
 		pills: [],
 		under: content && { text: content.summary, lines: 1 },
@@ -1140,6 +1141,7 @@ test.describe("a Basic Page", () => {
 			dates: await hero.locator("time").count(),
 			links: await hero.getByRole("link").allTextContents(),
 			lines: (await summary.count()) === 1 && (await shownLines(summary)).lines,
+			smallTargets: await smallTargets(hero),
 			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
 		};
 		expected.page = {
@@ -1147,6 +1149,7 @@ test.describe("a Basic Page", () => {
 			dates: 0,
 			links: ["หน้าแรก"],
 			lines: 2,
+			smallTargets: [],
 			wave: { wave: white, whole: true, next: white },
 		};
 		const form = (words: number, width: number, drawings: string[]) => ({

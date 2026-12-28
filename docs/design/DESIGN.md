@@ -1083,7 +1083,7 @@ this document names:
     space are in px, so a larger text size takes no room from the words, which have 176 px at 320 px.
   - **The picture** (`CardPicture`) fills its frame, from its middle or around its focal point, when it
     is landscape or square. A portrait one, higher than it is wide (`src/lib/picture-shape.ts`),
-    shows whole in the frame's middle on `surface-soft`; one whose size is not known fills the frame. With `whole`, as on a News item's page, a picture of
+    shows whole in the frame's middle on `surface-soft`; one whose size is not known fills the frame. In a `SmallCard` with `whole`, as on a News item's page, a picture of
     every shape shows whole, across the frame's width or height, since a News picture often has words
     to read (#699).
     The shape is the recorded size's. An upload in the Admin records the size a browser shows; a file
@@ -2427,12 +2427,13 @@ Feature 021 #699 (spec #692 "A News item"; Product Owner, 2026-12-28: #699 comme
 - **Without a picture,** or when its media item was deleted, the hero is centred, with `heart` and
   `megaphone` at its two upper corners.
 - **The text** (`StoryText`) is one centred column on white, 960 px wide at most, 12 to 28 px under the
-  hero and with 28 to 56 px under it: the body (`RichText`), then "แหล่งที่มา" 32 px under it in
+  hero, and a heading that opens the body has its own top margin besides (§10, #380), with 28 to 56 px under it: the body (`RichText`), then "แหล่งที่มา" 32 px under it in
   `text-secondary`. The picture does not follow it.
 - **"ภาพเพิ่มเติม"** (`MorePictures`) shows the pictures at the end of the body, its image and gallery blocks
   with no text after them, on `bg-page` under their heading and "N รูป" (`src/lib/body-pictures.ts`; the
-  same comment, item 1). A picture with text after it stays between its paragraphs, where a gallery block
-  keeps EmDash's own rendering: square thumbnails in the columns the block sets, with no link per photo
+  same comment, item 1). A picture with text, a table, a video or a line after it stays in the text, and so
+  do a picture staff gave a link and those before it. A gallery block in the text
+  keeps EmDash's own rendering: square thumbnails in the columns the block sets, two at 640 px and below, with no link per photo
   (emdash 1.1.0 `src/components/Gallery.astro`).
   - They go three to a row from `sm` and two below, 12 px apart, 16 px from `md` and 24 px from `wide`. Each
     is as wide as its place, whole and at its own height, radius 14, with its caption under it. They do
@@ -3157,7 +3158,7 @@ A picture opens large over the page it belongs to (Feature 019 #552; spec #551; 
 - **Zoom:** a picture opens whole, at most at its file's own size. A click on it, the zoom button,
   the Z key (by its place on the keyboard, so on a Thai layout too), a double tap and two fingers
   zoom it; zoomed, it moves by drag and with the arrow keys, left and right only where it is open
-  alone. The zoom button and the Z key show a Post page's picture that is taller than wide, as a One
+  alone. The zoom button and the Z key show a Post page's or a News item's picture that is taller than wide, as a One
   Page is, from its top left corner, and any other picture from its middle; the other ways zoom
   where they touch (Product Owner, 2026-12-15: #552 comment 7727395557 P4). The picture's top can be
   moved clear of the controls. A picture already at its full size has no zoom
@@ -3652,7 +3653,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `/documents` and on a Document's page, its type and size kept whole (§7.3, §9.5; #317 comment
   6918054121).
 - **The header on the field** of a Post page, an Announcement's, a Document's, a Health Report's,
-  a Service's and a Health Service's page and a Basic Page can end its H1 with one word on its
+  a Service's and a Health Service's page, `/about` and `/about/organization` can end its H1 with one word on its
   last line (`PostHeader`; #318 comment 6935876072, item 3; for Feature 011's three pages, #346
   comment 6997998925, item 3; for a Basic Page, #368 comment 7028435491, item 3).
 - **"ติดต่อเรา" in the unavailable notice** on a Document's page is a link about 22 px high inside
@@ -3677,8 +3678,9 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   ("ผู้|บริโภค"); nothing overflows (§7.3; #370 comment 7010716854). A leader's or a person's name
   and position wrap at a word boundary in their text column (#367 comment 7006867147, item 1).
 - **A rich-text body that opens with a heading** starts 64 px under the field below 1,024 px and
-  72 px from 1,024 px on a Basic Page, and 80 px under the tiles on `/about`, in place of 32 / 40
-  and 48 px, from the heading's own top margin, as on a News or Health Content post; #380 takes it
+  72 px from 1,024 px on `/about/organization`, and 80 px under the tiles on `/about`, in place of 32 / 40
+  and 48 px, from the heading's own top margin, as on a Health Content post, and stands as much lower
+  under the hero of a News item's page and of `/pages/{slug}`; #380 takes it
   up outside Feature 012 (#368 comment 7028435491, item 1; the note from #371).
 - **Under forced colours** (Windows High Contrast)
   `/contact`'s route cards and its filled "แจ้งเรื่องออนไลน์" pill lose their outlines, while their

@@ -77,10 +77,15 @@ describe("the pictures at the end of a body", () => {
 	});
 
 	it("stop at a picture staff gave a link, which stays in the text and keeps it", () => {
-		const linked = image("a", { link: { href: "https://example.org/" } });
-		const { text: kept, pictures } = splitEndPictures([linked, image("b")]);
-		assert.deepEqual(kept, [linked]);
-		assert.deepEqual(refsOf(pictures), ["b"]);
+		// The Admin saves an object, and an import can leave the address alone.
+		for (const link of [{ href: "https://example.org/" }, "https://example.org/"]) {
+			const linked = image("a", { link });
+			const { text: kept, pictures } = splitEndPictures([linked, image("b")]);
+			assert.deepEqual(kept, [linked]);
+			assert.deepEqual(refsOf(pictures), ["b"]);
+			const held = [image("b"), linked];
+			assert.deepEqual(splitEndPictures(held), { text: held, pictures: [] }, "one before it");
+		}
 		assert.deepEqual(
 			refsOf(splitEndPictures([image("a", { link: { href: " " } })]).pictures),
 			["a"],
@@ -92,6 +97,11 @@ describe("the pictures at the end of a body", () => {
 		const body = [text("เรื่อง"), text("")];
 		assert.deepEqual(splitEndPictures(body), { text: body, pictures: [] });
 		assert.deepEqual(splitEndPictures([]), { text: [], pictures: [] });
+		assert.deepEqual(
+			splitEndPictures([text(""), text(" ")]),
+			{ text: [], pictures: [] },
+			"empty paragraphs alone",
+		);
 		const bare = [text("เรื่อง"), { _type: "gallery", _key: "none" }];
 		assert.deepEqual(splitEndPictures(bare).pictures, [], "a gallery without pictures");
 		assert.deepEqual(

@@ -106,6 +106,7 @@ import {
 	SECTION_CRUMBS,
 	selfRunningEnds,
 	settled,
+	smallTargets,
 	SHOWN_BY_FOCUS_ALONE,
 	shownAddress,
 	shownOpacity,
@@ -627,20 +628,6 @@ async function heroHeights(page: Page) {
 	};
 }
 
-/** The words of each link of the page's own part that is under 44 px high or wide. */
-function smallTargets(page: Page) {
-	return listParts(page)
-		.main.getByRole("link")
-		.evaluateAll((links) =>
-			links
-				.filter((link) => {
-					const { width, height } = link.getBoundingClientRect();
-					return width < 44 || height < 44;
-				})
-				.map((link) => link.textContent.trim()),
-		);
-}
-
 for (const list of NEWS_LISTS) {
 	test(`${list.path} opens on a light hero with its breadcrumb, H1, lead and chips one under another, its card at their right from 1,024 px and under them below, two drawings at the card's corners that reach no word, and a low wave of the next section's white; its second page, and a view narrowed to a Health Topic, have them centred, with drawings around from 1,024 px; each target is 44 px and nothing is past the window`, async ({
 		page,
@@ -677,7 +664,7 @@ for (const list of NEWS_LISTS) {
 					...(await heroForm(page)),
 					wave: (await hero.count()) ? await waveAndNext(hero) : "no hero",
 					heights: await heroHeights(page),
-					smallTargets: await smallTargets(page),
+					smallTargets: await smallTargets(page.getByRole("main")),
 					size: Math.round((await textStyle(page.getByRole("heading", { level: 1 }))).size),
 				};
 				expected[where] = {

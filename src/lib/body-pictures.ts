@@ -16,7 +16,9 @@ export interface BodyPicture {
 	caption?: string;
 	width?: number;
 	height?: number;
-	link?: { href?: string };
+	/** The Admin saves an object; an import can leave the address alone (emdash 1.1.0
+	 * src/content/converters/image-link.ts). */
+	link?: string | { href?: string };
 }
 
 interface Block {
@@ -43,13 +45,14 @@ function picturesOf(block: Block): BodyPicture[] | undefined {
 	}
 	// A picture staff gave a link leads elsewhere, so it is not one of a set to look at.
 	const image = block as BodyPicture;
-	return block._type === "image" && !image.link?.href?.trim() ? [image] : undefined;
+	const address = typeof image.link === "string" ? image.link : image.link?.href;
+	return block._type === "image" && !address?.trim() ? [image] : undefined;
 }
 
 /**
  * A body's `text` and the `pictures` of the image and gallery blocks at its end, with no text after
  * them, in their order. Empty paragraphs among them go with them. A body that ends with none keeps
- * every block.
+ * every block, unless empty paragraphs are all it has: it then has no text.
  */
 export function splitEndPictures<B extends Block>(
 	body: readonly B[],
@@ -63,5 +66,5 @@ export function splitEndPictures<B extends Block>(
 		pictures.unshift(...(own ?? []));
 		end -= 1;
 	}
-	return { text: body.slice(0, pictures.length > 0 ? end : undefined), pictures };
+	return { text: end === 0 || pictures.length > 0 ? body.slice(0, end) : [...body], pictures };
 }

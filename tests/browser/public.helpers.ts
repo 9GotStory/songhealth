@@ -1799,6 +1799,18 @@ export async function expectLiftsAlike(
 	expect(seen, label).toEqual(expected);
 }
 
+/** The words of each link in `part` that is under 44 px high or wide. */
+export function smallTargets(part: Locator) {
+	return part.getByRole("link").evaluateAll((links) =>
+		links
+			.filter((link) => {
+				const { width, height } = link.getBoundingClientRect();
+				return width < 44 || height < 44;
+			})
+			.map((link) => link.textContent.trim()),
+	);
+}
+
 /** How many lines a title shows, and whether more of it lies below them. */
 export function shownLines(title: Locator): Promise<{ lines: number; clamped: boolean }> {
 	return title.evaluate((heading) => ({

@@ -113,6 +113,7 @@ import {
 	settled,
 	shownBox,
 	shownLines,
+	smallTargets,
 	shownOpacity,
 	test,
 	testAccessibilityAndReflow,
@@ -2398,7 +2399,7 @@ test.describe("a News item's page", () => {
 		expect(seen).toEqual({ card: true, chip: true, lights: [], picture: true });
 	});
 
-	test("on the keyboard the focus goes from the breadcrumb to the chips, the picture's link and each picture of ภาพเพิ่มเติม, each ring whole", async ({
+	test("on the keyboard the focus goes from the breadcrumb to the chips, the picture's link and each picture of ภาพเพิ่มเติม, each ring whole; every target of the page is 44 px high and wide at least, at 320, 375 and 1440 px", async ({
 		page,
 	}) => {
 		await page.goto(pictured.news.path);
@@ -2412,17 +2413,26 @@ test.describe("a News item's page", () => {
 		}
 		await page.goto(gallery.path);
 		const { pictures } = newsParts(page, gallery);
+		await expect(pictures).toHaveCount(4);
 		for (const picture of await pictures.all()) await expectFocusRingWhole(picture, "a picture");
-		expect({ order, pictures: await pictures.count() }).toEqual({
+		const small: string[][] = [];
+		for (const { path } of [gallery, pictured.news]) {
+			await page.goto(path);
+			for (const width of [320, 375, 1440]) {
+				await page.setViewportSize({ width, height: 900 });
+				small.push(await smallTargets(page.getByRole("main")));
+			}
+		}
+		expect({ order, small }).toEqual({
 			order: [true, true, true],
-			pictures: 4,
+			small: Array.from({ length: 6 }, () => []),
 		});
 	});
 
 	test.describe("without JavaScript", () => {
 		test.use({ javaScriptEnabled: false });
 
-		test("the page shows its hero, its picture whole, its text and ภาพเพิ่มเติม, and each picture's link opens its file", async ({
+		test("the page shows its hero, its picture whole, its text, ภาพเพิ่มเติม and ข่าวล่าสุด, and each picture's link opens its file", async ({
 			page,
 		}) => {
 			await page.goto(pictured.news.path);
@@ -2437,6 +2447,12 @@ test.describe("a News item's page", () => {
 				await expectPictureWhole(picture, "a further picture");
 			}
 			await expect(pictures).toHaveCount(4);
+			const latest = page.getByRole("region", { name: "ข่าวล่าสุด", exact: true });
+			for (const card of await latest.getByRole("article").all()) {
+				await card.scrollIntoViewIfNeeded();
+				await expect(card.getByRole("heading")).toBeVisible();
+			}
+			await expect(latest.getByRole("article")).toHaveCount(4);
 		});
 	});
 
