@@ -42,8 +42,7 @@
 // from 2032 on. A suite's fixtures stay until it ends, so a later test dates its own after the
 // earlier tests'.
 
-import type { Locator, Page, PlaywrightTestOptions, PlaywrightWorkerArgs } from "@playwright/test";
-import { SYNTHETIC_REFERRER } from "../../playwright.config";
+import type { Locator, Page } from "@playwright/test";
 
 import {
 	cmsRequest,
@@ -79,15 +78,17 @@ import {
 import {
 	BorrowedEntries,
 	DESKTOP_VIEWPORT,
+	HERO_WIDTHS,
 	HOMEPAGE_HEADINGS,
 	HOMEPAGE_HEADLINE,
 	HOMEPAGE_SUBLINE,
 	MOBILE_VIEWPORT,
 	OFFICE_SUMMARY,
 	OFF_CENTRE_CROP,
+	LONGEST_TITLE,
+	LONGEST_TOPIC,
 	OFF_CENTRE_FOCAL_POINT,
 	PHONE_VIEWPORT,
-	PUBLISHED_TITLE_LENGTH,
 	pressInside,
 	VIEWPORTS,
 	announcementDateTile,
@@ -96,6 +97,8 @@ import {
 	boxOf,
 	canvasJpeg,
 	detailOf,
+	drawingRounds,
+	drawingsShown,
 	entersAfter,
 	expect,
 	expectAccessibleAtEachWidth,
@@ -111,12 +114,15 @@ import {
 	expectVisibleFocusOnEveryStop,
 	expectVisuallyHidden,
 	heldBack,
+	holdsNoLines,
 	homepageSection,
 	itemsPerRow,
 	keepsEdge,
 	listedTitles,
 	ownTitles,
+	pictureFrame,
 	readFocusBelowWindow,
+	roundsOf,
 	settled,
 	rowTileStates,
 	searchPill,
@@ -135,6 +141,9 @@ import {
 	tokenColor,
 	unchangedTileStates,
 	unsizedPhoto,
+	waveAndNext,
+	withLargeText,
+	wordsUnderDrawings,
 } from "./public.helpers";
 
 /** The Homepage menus with nothing in them, so no curated section shows. */
@@ -314,52 +323,6 @@ function heroWords(page: Page) {
 }
 
 /**
- * The drawings `scope` shows (src/components/drawings), in order, by name, and whether assistive
- * technology is kept from each.
- */
-function drawingsShown(scope: Locator): Promise<{ names: string[]; hidden: boolean }> {
-	return scope.evaluate((root) => {
-		const shown = [...root.querySelectorAll('[data-testid^="drawing-"]')].filter((drawing) =>
-			drawing.checkVisibility(),
-		);
-		return {
-			names: shown.map((drawing) => drawing.getAttribute("data-testid")!.slice("drawing-".length)),
-			hidden: shown.every((drawing) => drawing.closest('[aria-hidden="true"]') !== null),
-		};
-	});
-}
-
-/** The hero's words, and its search pill, that a drawing's box reaches as the page is laid out. */
-function wordsUnderDrawings(page: Page): Promise<string[]> {
-	return heroOf(page).evaluate((hero) => {
-		const drawings = [...hero.querySelectorAll('[data-testid^="drawing-"]')]
-			.filter((drawing) => drawing.checkVisibility())
-			.map((drawing) => drawing.getBoundingClientRect());
-		const reached = (box: DOMRect) =>
-			drawings.some(
-				(drawing) =>
-					box.left < drawing.right &&
-					box.right > drawing.left &&
-					box.top < drawing.bottom &&
-					box.bottom > drawing.top,
-			);
-		const found: string[] = [];
-		const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT);
-		while (walker.nextNode()) {
-			const text = walker.currentNode;
-			const words = text.textContent?.trim();
-			if (!words || text.parentElement?.closest(".sr-only")) continue;
-			const range = document.createRange();
-			range.selectNodeContents(text);
-			if ([...range.getClientRects()].some(reached)) found.push(words);
-		}
-		const search = hero.querySelector("form");
-		if (search && reached(search.getBoundingClientRect())) found.push("the search");
-		return found;
-	});
-}
-
-/**
  * How the hero lies as the page is laid out now: its words one under another, the headline's
  * lines, where the Featured item's `card` stands, and its drawings. The card is "beside" the words
  * when it starts right of all three, "under" when it starts below the search, else "none".
@@ -387,94 +350,8 @@ async function heroForm(page: Page, card?: Locator) {
 					? "under"
 					: "over",
 		drawings: drawings.names,
-		covered: await wordsUnderDrawings(page),
+		covered: await wordsUnderDrawings(heroOf(page)),
 	};
-}
-
-/**
- * How each drawing of `scope` moves, read from the stylesheet as it applies now: how many rounds,
- * whether its last part ends within five seconds of the page's opening, and the properties its
- * keyframes change. A drawing that stands still is left out.
- */
-function drawingRounds(scope: Locator) {
-	return scope.evaluate((root) => {
-		const properties = new Map<string, string[]>();
-		const collect = (rules: CSSRuleList) => {
-			for (const rule of rules) {
-				if (rule instanceof CSSKeyframesRule) {
-					properties.set(
-						rule.name,
-						[...rule.cssRules].flatMap((frame) => [...(frame as CSSKeyframeRule).style]),
-					);
-				} else if ("cssRules" in rule) collect(rule.cssRules as CSSRuleList);
-			}
-		};
-		for (const sheet of document.styleSheets) collect(sheet.cssRules);
-		const rounds: Record<
-			string,
-			{ rounds: string[]; waits: string[]; ended: boolean; moves: string[] }
-		> = {};
-		for (const drawing of root.querySelectorAll('[data-testid^="drawing-"]')) {
-			if (!drawing.checkVisibility()) continue;
-			const moving = [...drawing.querySelectorAll("*")]
-				.map((part) => getComputedStyle(part))
-				.filter((style) => style.animationName !== "none");
-			if (moving.length === 0) continue;
-			rounds[drawing.getAttribute("data-testid")!.slice("drawing-".length)] = {
-				rounds: [...new Set(moving.map((style) => style.animationIterationCount))],
-				// Before its round starts a part stands as the round's first frame, so it does not jump
-				// there.
-				waits: [...new Set(moving.map((style) => style.animationFillMode))],
-				ended: moving.every(
-					(style) => parseFloat(style.animationDelay) + parseFloat(style.animationDuration) <= 5,
-				),
-				moves: [
-					...new Set(moving.flatMap((style) => properties.get(style.animationName) ?? ["unknown"])),
-				].sort(),
-			};
-		}
-		return rounds;
-	});
-}
-
-/** How each drawing moves where motion is allowed: one round of transforms alone. */
-const DRAWING_MOVES: Record<string, string[]> = {
-	heart: ["scale", "translate"],
-	leaf: ["rotate", "translate"],
-	shield: ["scale"],
-	megaphone: ["scale"],
-	bulb: ["scale"],
-	folder: ["translate"],
-};
-
-/** The one round of each drawing named, as the page opens unless `waits` says otherwise. */
-const roundsOf = (names: readonly string[], waits = "backwards") =>
-	Object.fromEntries(
-		names.map((name) => [
-			name,
-			{ rounds: ["1"], waits: [waits], ended: true, moves: DRAWING_MOVES[name] },
-		]),
-	);
-
-/**
- * The colour the hero's wave ends in, whether the wave reaches the hero's lower edge and both
- * sides of the window, and the colour of the section under the hero.
- */
-function waveAndNext(page: Page) {
-	return heroOf(page).evaluate((hero) => {
-		const wave = hero.querySelector('[data-testid="hero-wave"]');
-		const last = wave?.querySelector("path:last-of-type");
-		const box = wave?.getBoundingClientRect();
-		return {
-			wave: last ? getComputedStyle(last).fill : "no wave",
-			whole:
-				!!box &&
-				box.bottom >= hero.getBoundingClientRect().bottom &&
-				box.left <= 0 &&
-				box.right >= document.documentElement.clientWidth,
-			next: getComputedStyle(hero.nextElementSibling!).backgroundColor,
-		};
-	});
 }
 
 /**
@@ -497,18 +374,6 @@ function sectionGrounds(page: Page) {
 		);
 }
 
-/**
- * Whether `title` is held to no number of lines and cuts nothing off. Its scroll height says
- * nothing here: Mitr's letters reach past a line of 1.3 to 1.45, so a whole title's is 1 or 2 px
- * over its box.
- */
-function holdsNoLines(title: Locator): Promise<boolean> {
-	return title.evaluate((element) => {
-		const { overflowY, webkitLineClamp } = getComputedStyle(element);
-		return overflowY === "visible" && webkitLineClamp === "none";
-	});
-}
-
 /** The seed's Announcement categories with a colour of their own (seed/seed.json), by slug. */
 const ANNOUNCEMENT_CATEGORIES = {
 	procurement: "จัดซื้อจัดจ้าง",
@@ -519,9 +384,6 @@ const ANNOUNCEMENT_CATEGORIES = {
 function newsCards(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.news).getByRole("article");
 }
-
-/** The frame that holds a News' or an Activity's picture, or what stands in for a missing one. */
-const pictureFrame = (item: Locator) => item.getByTestId("card-picture");
 
 /** The size of a picture of each shape, a portrait one last. */
 const PICTURE_SHAPES = {
@@ -687,9 +549,6 @@ test("the page's H1 is the site title from the site settings, and the hero shows
 	});
 });
 
-/** The widths the ticket's screenshots take, and the edges the hero changes its form at. */
-const HERO_WIDTHS = [1440, 1280, 1279, 1024, 1023, 768, 640, 639, 375, 320];
-
 /** A landscape banner of the size staff upload. */
 const LANDSCAPE = gradientPng("#0b6b57", "#f2d17a");
 
@@ -718,7 +577,7 @@ test("with a Featured item the hero is a light band with the headline on three l
 		for (const width of HERO_WIDTHS) {
 			await page.setViewportSize({ width, height: 900 });
 			await expectNoHorizontalScroll(page, `/ with a Featured item at ${width} px`);
-			forms[width] = { ...(await heroForm(page, card)), wave: await waveAndNext(page) };
+			forms[width] = { ...(await heroForm(page, card)), wave: await waveAndNext(heroOf(page)) };
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 		await expectAccessibleAtEachWidth(page, "/ with a Featured item");
@@ -903,7 +762,7 @@ test("whichever sections show, they stand on white and on the page's colour in t
 			] as const) {
 				await page.setViewportSize({ width, height: 900 });
 				const key = `${state} at ${width} px`;
-				seen[key] = { sections: await sectionGrounds(page), wave: await waveAndNext(page) };
+				seen[key] = { sections: await sectionGrounds(page), wave: await waveAndNext(heroOf(page)) };
 				expected[key] = {
 					sections: headings.map((heading, index) => {
 						const own = `${heading === leadership ? strip : space}px`;
@@ -3028,7 +2887,7 @@ test("under forced colours each card, row, tile and button of the page keeps an 
 		const contact = contactSection(page);
 		const parts: Record<string, Locator> = {
 			"the Featured card": homepageSection(page, featured.title)
-				.getByTestId("featured-surface")
+				.getByTestId("hero-card-surface")
 				.first(),
 			"the search": form,
 			"the search's button": button,
@@ -3069,45 +2928,6 @@ test("under forced colours each card, row, tile and button of the page keeps an 
 	});
 });
 
-/** A title as long as the longest the office has published, in words a title can hold. */
-const LONGEST_TITLE =
-	"การประชุมเชิงปฏิบัติการพัฒนาศักยภาพอาสาสมัครสาธารณสุขประจำหมู่บ้านเพื่อการคัดกรองความดันโลหิตสูงและเบาหวานในชุมชน "
-		.repeat(3)
-		.slice(0, PUBLISHED_TITLE_LENGTH)
-		.trim();
-
-/**
- * Run `use` with a page of a second browser whose text size is 32 px, 200% of the usual one: the
- * visitor's own text size, which the breakpoints follow too, as the header's case reads it
- * (public-shell.spec.ts). A style on the page would leave them at 16 px.
- */
-async function withLargeText(
-	{
-		playwright,
-		baseURL,
-	}: Pick<PlaywrightWorkerArgs & PlaywrightTestOptions, "playwright" | "baseURL">,
-	use: (large: Page) => Promise<void>,
-): Promise<void> {
-	const enlarged = await playwright.chromium.launch({
-		args: ["--blink-settings=defaultFontSize=32"],
-	});
-	try {
-		const large = await enlarged.newPage({
-			baseURL,
-			reducedMotion: "reduce",
-			extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
-		});
-		await large.goto("/");
-		expect(
-			await large.evaluate(() => getComputedStyle(document.documentElement).fontSize),
-			"the second browser's text size",
-		).toBe("32px");
-		await use(large);
-	} finally {
-		await enlarged.close();
-	}
-}
-
 /**
  * Fail when a text of `parts` is cut off or past the window at a width from 320 to 1440 px, or a
  * drawing reaches one of the hero's words. `view` shows the Homepage in the state `state` names.
@@ -3118,7 +2938,7 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 		await view.setViewportSize({ width, height: 900 });
 		const where = `the page ${state} at ${width} px`;
 		for (const part of parts) await expectNoTextCutOff(view, `${where}, ${part}`, part);
-		covered[where] = await wordsUnderDrawings(view);
+		covered[where] = await wordsUnderDrawings(heroOf(view));
 	}
 	expect(covered, "the words a drawing reaches").toEqual(
 		Object.fromEntries(Object.keys(covered).map((where) => [where, []])),
@@ -3170,10 +2990,6 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 	}
 	expect(faults, "the titles of News, Health Content and the Activities").toEqual([]);
 }
-
-/** A Health Topic longer than any the office has. */
-const LONGEST_TOPIC =
-	"ก การส่งเสริมสุขภาพและป้องกันโรคไม่ติดต่อเรื้อรังในผู้สูงอายุและผู้มีภาวะพึ่งพิงในชุมชน";
 
 /** The hero, the first section of the page. */
 const HERO = "main > section:first-child";
@@ -3338,13 +3154,13 @@ test("the hero's words are whole at a browser text size of 200% and with the tex
 	] as const) {
 		await withHomepageMenus(admin, { featured: [...items] }, async () => {
 			await page.goto("/");
-			await expect(page.getByTestId("featured-surface"), hero).toHaveCount(cards);
-			await expect(page.getByTestId("featured-surface").locator("img"), hero).toHaveCount(0);
+			await expect(page.getByTestId("hero-card-surface"), hero).toHaveCount(cards);
+			await expect(page.getByTestId("hero-card-surface").locator("img"), hero).toHaveCount(0);
 			await expectPartsWhole(page, hero, [HERO]);
 			await page.addStyleTag({ content: TEXT_SPACING });
 			await expectPartsWhole(page, `${hero}, with SC 1.4.12's spacing`, [HERO]);
 			await withLargeText({ playwright, baseURL }, async (large) => {
-				await expect(large.getByTestId("featured-surface"), hero).toHaveCount(cards);
+				await expect(large.getByTestId("hero-card-surface"), hero).toHaveCount(cards);
 				await expectPartsWhole(large, `${hero}, at a text size of 32 px`, [HERO]);
 			});
 		});

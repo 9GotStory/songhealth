@@ -1,0 +1,188 @@
+---
+// The page both News lists are (Feature 021 #698; spec #692 "News and Health
+// News"; docs/design/DESIGN.md §7.9): /news and /news/health, which reads the News of its Health
+// Topics alone. The route reads its News and says where it stands; this lays them out.
+//
+// It opens on the light hero (InnerHero.astro) with the two views as chips and, on Health News, a
+// chip for each Health Topic offered, behind "ทุกประเด็น", which leads back to the whole list. The
+// view's own chip stays chosen on every page of it. An address naming a topic no published News
+// carries matches nothing, and no topic chip is chosen.
+//
+// On a first page that no topic narrows the newest News is in the hero's card, and the others
+// follow as picture cards under "ข่าวก่อนหน้านี้", which is left out when the newest is alone. Any
+// other page has the hero centred and every News as a card (src/lib/list-first-page.ts
+// newestApart). A page with none shows the empty state instead, and no pager.
+import type { TaxonomyTerm } from "emdash";
+import SiteLayout from "../layouts/SiteLayout.astro";
+import { newestApart } from "../lib/list-first-page";
+import type { Crumb } from "../lib/navigation";
+import { HEALTH_NEWS_TITLE, healthNewsPath, newsPath, type NewsPage } from "../lib/news";
+import { pageHref } from "../lib/pagination";
+import { termsOf } from "../lib/terms";
+import ChipRow from "./ChipRow.astro";
+import EmptyPanel from "./EmptyPanel.astro";
+import HeroCard from "./HeroCard.astro";
+import InnerHero from "./InnerHero.astro";
+import Pager from "./Pager.astro";
+import PictureCard from "./PictureCard.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+interface Props {
+	/** Which of the two views this is. */
+	view: "all" | "health";
+	/** The page's name in the head and the breadcrumb. */
+	title: string;
+	/** Its H1. */
+	heading: string;
+	lead: string;
+	/** The page's own crumbs; /news, the section's landing page, has none. */
+	crumbs: Crumb[];
+	page: number;
+	news: NewsPage;
+	/** The Health Topics offered, and the one the address names, "" for none. */
+	topics?: TaxonomyTerm[];
+	topic?: string;
+	/** What the list says with no News at all. */
+	none: string;
+}
+
+/** The drawings of each view: at the corners of the hero's card, and around the centred hero. */
+const DRAWINGS = {
+	all: {
+		card: ["megaphone", "heart"],
+		around: {
+			topLeft: "heart",
+			bottomLeft: "leaf",
+			topRight: "shield",
+			bottomRight: "megaphone",
+		},
+	},
+	// Its row of topics can be as wide as the words' column, so only the top corners have one.
+	health: {
+		card: ["heart", "megaphone"],
+		around: { topLeft: "heart", topRight: "megaphone" },
+	},
+} as const;
+
+/** How many pictures of the list load at once: the first row's where three cards make one. */
+const EAGER = 3;
+
+const {
+	view,
+	title,
+	heading,
+	lead,
+	crumbs,
+	page,
+	news,
+	topics = [],
+	topic = "",
+	none,
+} = Astro.props;
+const { entries, hasMore } = news;
+const { newest, others } = newestApart(entries, { page, narrowed: topic !== "" });
+const drawings = DRAWINGS[view];
+const canonical = pageHref(
+	new URL(view === "health" ? healthNewsPath(topic) : "/news", Astro.url),
+	page,
+);
+const views = [
+	{ href: "/news", label: "ข่าวทั้งหมด", chosen: view === "all" },
+	{ href: healthNewsPath(), label: HEALTH_NEWS_TITLE, chosen: view === "health" },
+];
+/**
+ * The Health Topic a card on Health News names: the one that narrows the view, else the News' first
+ * (Product Owner, 2026-12-28: #698 comment 8141557688, item 1).
+ */
+const topicOf = (data: (typeof entries)[number]["data"]) => {
+	const own = termsOf(data, "topic");
+	return (own.find(({ slug }) => slug === topic) ?? own[0])?.label;
+};
+const topicChips = [
+	{ href: healthNewsPath(), label: "ทุกประเด็น", chosen: topic === "" },
+	...topics.map(({ slug, label }) => ({
+		href: healthNewsPath(slug),
+		label,
+		chosen: slug === topic,
+	})),
+];
+const empty =
+	page > 1
+		? {
+				message: "ไม่พบข่าวในหน้านี้",
+				action: {
+					href: pageHref(new URL(canonical, Astro.url), 1),
+					label: "กลับไปหน้าแรกของรายการ",
+				},
+			}
+		: topic !== ""
+			? {
+					message: "ไม่พบข่าวสุขภาพในประเด็นนี้",
+					action: { href: healthNewsPath(), label: "ดูข่าวสุขภาพทุกประเด็น" },
+				}
+			: { message: none };
+const List = newest ? "section" : "div";
+const space = "py-[clamp(1.75rem,4vw,3.5rem)]";
+---
+
+<SiteLayout title={title} section="news" description={lead} canonical={canonical}>
+	<InnerHero
+		section="news"
+		crumbs={crumbs}
+		title={heading}
+		lead={lead}
+		next={others.length > 0 ? "surface-base" : "bg-page"}
+		around={drawings.around}
+		card={newest !== undefined}
+	>
+		<ChipRow label="มุมมองข่าว" chips={views} centred={!newest} class="mt-4" />
+		{topics.length > 0 && (
+			<ChipRow label="ประเด็นสุขภาพ" labelled chips={topicChips} centred={!newest} class="mt-3.5" />
+		)}
+		{newest && (
+			<article slot="card" class="relative min-w-0">
+				<HeroCard
+					href={newsPath(newest.id)}
+					title={newest.data.title}
+					titleId="newest-news"
+					tag="ล่าสุด"
+					date={newest.data.publishedAt}
+					image={newest.data.featured_image}
+					drawings={drawings.card}
+				/>
+			</article>
+		)}
+	</InnerHero>
+	{others.length > 0 ? (
+		<List aria-labelledby={newest && "earlier-news"} class={`bg-surface-base ${space}`}>
+			<div class="page-container">
+				{newest && <SectionTitle id="earlier-news" title="ข่าวก่อนหน้านี้" class="scroll-reveal" />}
+				<ul class="grid sm:grid-cols-2 sm:gap-x-3 sm:gap-y-4.5 md:gap-x-4 md:gap-y-6 lg:grid-cols-3 wide:gap-x-6 wide:gap-y-9">
+					{others.map(({ id, data }, index) => (
+						<li class="scroll-reveal min-w-0 max-sm:border-t max-sm:border-border-default max-sm:py-3.5 max-sm:first:border-t-0">
+							<PictureCard
+								href={newsPath(id)}
+								title={data.title}
+								date={data.publishedAt}
+								label={view === "health" ? topicOf(data) : undefined}
+								level={newest ? 3 : 2}
+								image={data.featured_image}
+								icon="newspaper"
+								eager={index < EAGER}
+							/>
+						</li>
+					))}
+				</ul>
+				<Pager page={page} hasMore={hasMore} />
+			</div>
+		</List>
+	) : newest ? (
+		<div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />
+	) : (
+		<div class={`bg-bg-page ${space}`}>
+			<div class="page-container">
+				<EmptyPanel drawing="news" message={empty.message} action={empty.action} />
+			</div>
+		</div>
+	)}
+</SiteLayout>

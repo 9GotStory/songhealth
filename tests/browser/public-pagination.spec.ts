@@ -1,6 +1,9 @@
 // Two-row phone pagination (Feature 007 #196; spec #190 "Pagination", Seam A; Product Owner,
 // #190 comment 6707205912, Pagination B). The suite's own News make real first, middle, last and
-// single-page results, and each case follows the pager's real links.
+// single-page results, and each case follows the pager's real links. The News lists have the pager
+// of the illustration redesign (Feature 021 #698; spec #692 "News and Health News"), whose number
+// keeps its own row below 640 px; Health Content and search keep the older look until their own
+// tickets.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -25,6 +28,7 @@ import {
 	searchPath,
 	test,
 	thaiWord,
+	tokenColor,
 } from "./public.helpers";
 
 /** The News list's page size (src/lib/news.ts). */
@@ -46,6 +50,9 @@ const ownedTerms: SyntheticTerm[] = [];
 const pager = (page: Page) => page.getByRole("navigation", { name: "การแบ่งหน้า" });
 const listPath = (term: SyntheticTerm, number = 1) =>
 	`/news/health?topic=${term.slug}${number > 1 ? `&page=${number}` : ""}`;
+
+const contentPath = (number = 1) =>
+	`/health/content?topic=${threePages.slug}${number > 1 ? `&page=${number}` : ""}`;
 
 /** What the pager of one page of a list says and links to. */
 interface PagerState {
@@ -99,9 +106,16 @@ async function measurePager(page: Page) {
 	const link = async (name: string) => {
 		const anchor = nav.getByRole("link", { name });
 		if ((await anchor.count()) === 0) return undefined;
-		return { box: await boxOf(anchor, name), label: await textOf(anchor) };
+		const look = await anchor.evaluate((element) => {
+			const { backgroundColor, color, borderTopLeftRadius, fontWeight } = getComputedStyle(element);
+			return { ground: backgroundColor, words: color, radius: borderTopLeftRadius, fontWeight };
+		});
+		return { box: await boxOf(anchor, name), label: await textOf(anchor), look };
 	};
+	const list = page.getByRole("list").filter({ has: page.getByRole("article") });
+	const above = (await list.count()) === 1 ? await boxOf(list, "the list") : undefined;
 	return {
+		above,
 		nav: await boxOf(nav, "the pager"),
 		number: await textOf(nav.getByText(/^หน้า \d+$/)),
 		previous: await link(PREVIOUS),
@@ -170,6 +184,57 @@ function expectLayouts(width: number, layouts: PagerLayouts): void {
 	for (const [label, layout] of measured) expectNumber(layout, label);
 }
 
+/**
+ * The News lists' pager: its buttons filled brand-dark with white words, 48 px high, the whole of
+ * it centred, 24 px apart from 640 px with the number between them, and 12 px below it with the
+ * number on its own row above. It stands 28 to 48 px under the cards by the window's width.
+ */
+async function expectNewsPagers(page: Page, width: number, layouts: PagerLayouts): Promise<void> {
+	const look = {
+		ground: await tokenColor(page, "brand-dark"),
+		words: await tokenColor(page, "surface-base"),
+		radius: "999px",
+		fontWeight: "600",
+	};
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+	for (const [label, { nav, number, previous, next, above }] of layouts) {
+		const links = [previous, next].filter((link) => link !== undefined);
+		const boxes = links.map(({ box }) => ({ left: box.x, right: box.x + box.width }));
+		const row =
+			width < 640
+				? boxes
+				: [...(previous ? boxes.slice(0, 1) : []), number, ...(next ? boxes.slice(-1) : [])];
+		const middle = nav.x + nav.width / 2;
+		seen[label] = {
+			looks: links.map((link) => link.look),
+			tall: links.map(({ box }) => Math.round(box.height)),
+			oneLine: links.map(({ label: words }) => words.lines),
+			number:
+				width < 640
+					? links.every(({ box }) => box.y >= number.bottom) &&
+						near((number.left + number.right) / 2, middle)
+					: links.every(({ box }) =>
+							near((number.top + number.bottom) / 2, box.y + box.height / 2),
+						),
+			gaps: row.slice(1).map(({ left }, index) => Math.round(left - row[index].right)),
+			centred: near((row[0].left + row.at(-1)!.right) / 2, middle),
+			above: above && Math.round(nav.y - (above.y + above.height)),
+		};
+		expected[label] = {
+			looks: links.map(() => look),
+			tall: links.map(() => 48),
+			oneLine: links.map(() => 1),
+			number: true,
+			gaps: row.slice(1).map(() => (width < 640 ? 12 : 24)),
+			centred: true,
+			above: Math.round(Math.min(48, Math.max(28, width * 0.04))),
+		};
+	}
+	expect(seen, `the pagers at ${width} px`).toEqual(expected);
+}
+
 /** Move focus to the pager's link `name` and follow it with Enter. */
 async function pressPagerLink(page: Page, name: string): Promise<void> {
 	const link = pager(page).getByRole("link", { name });
@@ -196,6 +261,16 @@ test.beforeAll(async () => {
 		});
 		await publishEntryAt(admin, "news", item.id);
 		news.push(item);
+		const content = await createSyntheticDraft(
+			admin,
+			"health_content",
+			"ความรู้สุขภาพ",
+			`pager-${index}`,
+			{
+				taxonomies: { topic: [threePages.slug] },
+			},
+		);
+		await publishEntryAt(admin, "health_content", content.id);
 	}
 });
 
@@ -237,6 +312,23 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 			await expectPager(page, state);
 		}
 
+		await expectNewsPagers(page, width, layouts);
+	});
+
+	test(`at ${width} px the older pager holds both links on a middle page, and one on its first and last`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		const layouts: PagerLayouts = [];
+		for (const state of [
+			{ number: 1, next: contentPath(2) },
+			{ number: 2, previous: contentPath(), next: contentPath(3) },
+			{ number: 3, previous: contentPath(2) },
+		]) {
+			await page.goto(contentPath(state.number));
+			await expectPager(page, state);
+			layouts.push([`page ${state.number}`, await measurePager(page)]);
+		}
 		expectLayouts(width, layouts);
 	});
 }
@@ -261,7 +353,7 @@ for (const width of [320, 1440]) {
 	});
 }
 
-for (const width of [320, 640]) {
+for (const width of [320, 639, 640, 1440]) {
 	test(`at ${width} px search results keep their query and group through the pager`, async ({
 		page,
 	}) => {
@@ -321,12 +413,17 @@ test("on a phone the keyboard goes from Previous to Next, and Enter follows the 
 	page,
 }) => {
 	await page.setViewportSize({ width: 320, height: 900 });
-	await page.goto(listPath(threePages, 2));
-	await pager(page).getByRole("link", { name: PREVIOUS }).focus();
-	await page.keyboard.press("Tab");
-	await expect(pager(page).getByRole("link", { name: NEXT })).toBeFocused();
-	await page.keyboard.press("Enter");
-	await expect(page).toHaveURL(listPath(threePages, 3));
+	for (const [middle, last] of [
+		[listPath(threePages, 2), listPath(threePages, 3)],
+		[contentPath(2), contentPath(3)],
+	]) {
+		await page.goto(middle);
+		await pager(page).getByRole("link", { name: PREVIOUS }).focus();
+		await page.keyboard.press("Tab");
+		await expect(pager(page).getByRole("link", { name: NEXT })).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(last);
+	}
 });
 
 test.describe("without client JavaScript", () => {
@@ -336,11 +433,16 @@ test.describe("without client JavaScript", () => {
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
-			const layouts: PagerLayouts = [];
-			for (const [first, second] of [
-				[listPath(threePages), listPath(threePages, 2)],
-				[searchPath({ q: word, group: "news" }), searchPath({ q: word, group: "news", page: "2" })],
-			]) {
+			const newsLayouts: PagerLayouts = [];
+			const searchLayouts: PagerLayouts = [];
+			for (const [first, second, layouts] of [
+				[listPath(threePages), listPath(threePages, 2), newsLayouts],
+				[
+					searchPath({ q: word, group: "news" }),
+					searchPath({ q: word, group: "news", page: "2" }),
+					searchLayouts,
+				],
+			] as const) {
 				await page.goto(first);
 				layouts.push([first, await measurePager(page)]);
 				await pressPagerLink(page, NEXT);
@@ -349,7 +451,9 @@ test.describe("without client JavaScript", () => {
 				await pressPagerLink(page, PREVIOUS);
 				await expect(page).toHaveURL(first);
 			}
-			expectLayouts(width, layouts);
+			expectLayouts(width, searchLayouts);
+			await page.goto(listPath(threePages));
+			await expectNewsPagers(page, width, newsLayouts);
 		});
 	}
 });

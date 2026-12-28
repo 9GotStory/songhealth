@@ -1,5 +1,5 @@
 // Screenshot content for the shared filter form's clear action (#197; spec #190 "FilterForm clear
-// action"): each of the five lists narrowed by an applied filter to a published entry made here,
+// action"): each of the four lists narrowed by an applied filter to a published entry made here,
 // so the clear link shows. Each list is captured whole, since a close-up would draw its selects
 // open (scripts/capture-screenshots.mjs), at the widths the ticket names and both sides of the
 // form's 640 px edge.
@@ -32,18 +32,13 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 			taxonomies: { document_type: [type], topic: [topic] },
 		}),
 	);
-	for (const [collection, title] of [
-		["news", "[ตัวอย่าง] ข่าวตามประเด็นที่เลือก"],
-		["health_content", "[ตัวอย่าง] ความรู้ตามประเด็นที่เลือก"],
-	] as const) {
-		await publish(
-			collection,
-			await helpers.createSyntheticDraft(admin, collection, "ตัวอย่าง", "shot", {
-				data: { title },
-				taxonomies: { topic: [topic] },
-			}),
-		);
-	}
+	await publish(
+		"health_content",
+		await helpers.createSyntheticDraft(admin, "health_content", "ตัวอย่าง", "shot", {
+			data: { title: "[ตัวอย่าง] ความรู้ตามประเด็นที่เลือก" },
+			taxonomies: { topic: [topic] },
+		}),
+	);
 	await publish(
 		"health_services",
 		await helpers.createSyntheticHealthService(admin, "shot", {
@@ -55,7 +50,6 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 	const lists = [
 		{ name: "services", path: `/services?category=${category}` },
 		{ name: "documents", path: `/documents?type=${type}&topic=${topic}&year=${FISCAL_YEAR}` },
-		{ name: "health-news", path: `/news/health?topic=${topic}` },
 		{ name: "health-content", path: `/health/content?topic=${topic}` },
 		{
 			name: "health-services",

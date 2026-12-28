@@ -465,7 +465,7 @@ Product Owner comment 6722771184). Use the existing public HTTP seam and choose 
 what changed. `tests/browser/public-cards.spec.ts` is the worked example for whole-surface pointer
 activation, title-named links, modified-click tabs and hidden controls across breakpoints.
 
-The card example below selects one 320 px News interaction case and its native new-tab case.
+The card example below selects one 320 px Activities interaction case and its native new-tab case.
 The existing cases exercise the actual runtime; a passing click alone does not establish their
 accessibility. Keep JavaScript-enabled axe and JavaScript-disabled navigation in separate cases.
 Run serially through the normal environment wrapper, which honors another session's open
@@ -483,7 +483,7 @@ Run serially through the normal environment wrapper, which honors another sessio
   interaction_status=0
   scripts/dev-runtime-env.sh node node_modules/@playwright/test/cli.js test \
     tests/browser/public-cards.spec.ts \
-    --grep 'News whole-card links.*320px|native modified click' --grep-invert 'Health News' \
+    --grep 'Activities whole-card links.*320px|native modified click' \
     --workers=1 --output="$interaction_dir/artifacts" \
     > "$interaction_dir/test.log" 2>&1 || interaction_status=$?
   printf '%s\n' "$interaction_status" > "$interaction_dir/exit-status.txt"

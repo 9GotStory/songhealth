@@ -1,11 +1,11 @@
 // Shared single-destination cards (#193; spec #190, PO comment 6707205912), and the Homepage's own
 // Service card, News, Activities and Announcement rows, which open from their whole surface as they
-// do (Feature 008 #242, #245; Feature 021 #696). The News, Health News and Health Content lists
-// share one card (Feature 009 #283; spec #280 "The cards"), and so does the Activities
-// list since Feature 010 #313 (spec #311 "The Activities list"): they rise under the pointer
-// with no ring, and their focus ring has a white band on both sides. A first page leads with the
-// newest item as a large card (#284), whose picture grows under the pointer while the
-// card stays.
+// do (Feature 008 #242, #245; Feature 021 #696). The Health Content list and the Activities list
+// share one card (Feature 009 #283; spec #280 "The cards"; Feature 010 #313; spec #311 "The
+// Activities list"): they rise under the pointer with no ring, and their focus ring has a white
+// band on both sides. A first page leads with the newest item as a large card (#284), whose picture
+// grows under the pointer while the card stays. The News lists have the hero's card and picture
+// cards since Feature 021 #698, whose links are read here and whose look public-news.spec.ts reads.
 // The public HTTP/browser seam checks native activation across each card's surface, independent
 // of its markup/classes. Fixtures belong to this suite; Homepage menus restore in finally.
 import type { Locator, Page } from "@playwright/test";
@@ -63,11 +63,12 @@ const LONG_SUMMARY =
 /** A summary longer than the large card's two lines, on a card two columns wide. */
 const LARGE_SUMMARY = `${LONG_SUMMARY} ${LONG_SUMMARY}`;
 /** The collections whose lists show the list card (spec #280 "The cards"; spec #311). */
-type CardCollection = "news" | "health_content" | "activities";
+const CARD_COLLECTIONS = ["health_content", "activities"] as const;
+type CardCollection = (typeof CARD_COLLECTIONS)[number];
 const longEntries: Partial<Record<CardCollection, DraftFixture>> = {};
 const ownedTerms: SyntheticTerm[] = [];
 const extraActivities: DraftFixture[] = [];
-const pictureEntries: Partial<Record<CardCollection, DraftFixture>> = {};
+const pictureEntries: Partial<Record<CardCollection | "news", DraftFixture>> = {};
 
 test.beforeAll(async () => {
 	admin = await devAdminActor();
@@ -101,7 +102,6 @@ test.beforeAll(async () => {
 				featured_image: { id: imageId },
 				...(collection === "activities" ? { activity_at: "2035-01-03T03:00:00.000Z" } : {}),
 			},
-			// A Health Topic puts the News on Health News too.
 			...(collection === "activities" ? {} : { taxonomies: { topic: [topic.slug] } }),
 		});
 		pictureEntries[collection] = entry;
@@ -115,7 +115,7 @@ test.beforeAll(async () => {
 		await publishEntryAt(admin, "activities", entry.id);
 		extraActivities.push(entry);
 	}
-	for (const collection of ["news", "health_content", "activities"] as const) {
+	for (const collection of CARD_COLLECTIONS) {
 		const entry = await createSyntheticDraft(admin, collection, LONG_TITLE, "lines", {
 			// An Activity is listed by when it was held: after the Homepage's five, the suite's four.
 			data:
@@ -131,7 +131,7 @@ test.beforeAll(async () => {
 
 /** The address of an entry of `collection`, from its slug. */
 function entryPath(collection: CardCollection, slug: string): string {
-	return `${{ news: "/news", health_content: "/health/content", activities: "/activities" }[collection]}/${slug}`;
+	return `${{ health_content: "/health/content", activities: "/activities" }[collection]}/${slug}`;
 }
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
@@ -153,7 +153,7 @@ async function pointAtCardSurface(page: Page, target: Locator) {
 }
 
 /**
- * A News, Health News or Health Content list's card (spec #280 "The cards"): the whole-card link,
+ * A Health Content or an Activities list's card (spec #280 "The cards"): the whole-card link,
  * no ring and no change to the title under the pointer, nothing that moves with reduced motion
  * preferred, and keyboard focus as the global 3 px outline with a white band on both sides (Product
  * Owner, 2026-11-13: #283 comment 6854670042).
@@ -203,27 +203,13 @@ async function expectCardDestination(page: Page, path: string, fixture: DraftFix
 }
 
 /**
- * The lists whose cards open from their whole surface. A list card (`listCard`: the News lists'
- * and, since Feature 010 #313, the Activities list's) is a row below 640 px with a 4:3 picture and
- * shows no summary there; its picture is 16:9 from 640 px. The suite's newest News, Health Content
- * and Activity, `news`, `health` and `activity`, are each list's large card (Feature 009 #284), so
- * a small card's case reads the pictured item after them, and its visual is its picture.
+ * The lists whose cards open from their whole surface. A list card (`listCard`: the Health
+ * Content list's and, since Feature 010 #313, the Activities list's) is a row below 640 px with a
+ * 4:3 picture and shows no summary there; its picture is 16:9 from 640 px. The suite's newest
+ * Health Content and Activity, `health` and `activity`, are each list's large card (Feature 009
+ * #284), so a small card's case reads the pictured item after them, and its visual is its picture.
  */
 const listCases = [
-	{
-		name: "News",
-		list: "/news",
-		fixture: () => pictureEntries.news!,
-		visual: "picture",
-		listCard: true,
-	},
-	{
-		name: "Health News",
-		list: "/news/health",
-		fixture: () => pictureEntries.news!,
-		visual: "picture",
-		listCard: true,
-	},
 	{
 		name: "Health Content",
 		list: "/health/content",
@@ -259,10 +245,7 @@ for (const width of [320, 375, 1440]) {
 		}, testInfo) => {
 			await page.setViewportSize({ width, height: 900 });
 			const fixture = context.fixture();
-			const path =
-				context.list === "/news/health"
-					? `/news/${fixture.slug}`
-					: `${context.list}/${fixture.slug}`;
+			const path = `${context.list}/${fixture.slug}`;
 			await page.goto(context.list);
 			const card = listedItem(page, fixture.title);
 			const link = card.getByRole("link", { name: fixture.title, exact: true });
@@ -284,7 +267,7 @@ for (const width of [320, 375, 1440]) {
 			await expectCardDestination(page, path, fixture);
 			for (const target of ["visual", "summary", "metadata", "padding", "title"]) {
 				if (target === "metadata" && context.name === "Services") continue;
-				// A News list's card and a Service card show no summary below 640 px.
+				// No card of a list shows its summary below 640 px.
 				if (target === "summary" && width < 640) continue;
 				await page.goto(context.list);
 				if (target === "visual") await clickCardSurface(page, visual);
@@ -426,10 +409,44 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 	});
 }
 
+/** The News lists show their newest News in the hero's card, and the others as picture cards. */
+for (const width of [375, 1440]) {
+	for (const list of ["/news", "/news/health"]) {
+		test(`the hero's card and a picture card of ${list} each open by one link from its date, its picture or its title, its lower corner and Enter, the picture card's named by its title, at ${width} px`, async ({
+			page,
+		}) => {
+			test.setTimeout(120_000);
+			await page.setViewportSize({ width, height: 900 });
+			const inHero = page.getByTestId("page-hero").getByRole("article");
+			const pictured = pictureEntries.news!;
+			for (const [fixture, parts] of [
+				[pictured, ["img", "time"]],
+				// The suite's newest News has no picture, so its card in the hero is its words.
+				[news, ["h2", "time"]],
+			] as const) {
+				const path = `/news/${fixture.slug}`;
+				const card = listedItem(page, fixture.title);
+				for (const part of parts) {
+					await page.goto(list);
+					await clickCardSurface(page, card.locator(part));
+					await expectCardDestination(page, path, fixture);
+				}
+				await expectLowerCornerAndEnter(page, list, card, fixture, path);
+			}
+			await page.goto(list);
+			const small = listedItem(page, pictured.title);
+			expect({
+				inHero: (await inHero.getByRole("heading").allTextContents()).map((text) => text.trim()),
+				links: await inHero.getByRole("link").count(),
+				small: await small.getByRole("heading", { level: 3, name: pictured.title }).count(),
+			}).toEqual({ inHero: [news.title], links: 1, small: 1 });
+			await expectWholeCardLink(page, small, pictured.title, 3);
+		});
+	}
+}
+
 /** The lists of the list card, with the collection each shows. */
 const cardLists = [
-	{ name: "News", list: "/news", collection: "news" },
-	{ name: "Health News", list: "/news/health", collection: "news" },
 	{ name: "Health Content", list: "/health/content", collection: "health_content" },
 	{ name: "Activities", list: "/activities", collection: "activities" },
 ] as const;
@@ -506,10 +523,7 @@ test("native modified click opens a card in a new tab", async ({ page }) => {
 		["/activities", activity, `/activities/${activity.slug}`],
 	] as const) {
 		await page.goto(list);
-		const link = listedItem(page, fixture.title).getByRole("link", {
-			name: fixture.title,
-			exact: true,
-		});
+		const link = listedItem(page, fixture.title).getByRole("link");
 		const [opened] = await Promise.all([
 			page.context().waitForEvent("page"),
 			link.click({ modifiers: ["ControlOrMeta"] }),
@@ -528,10 +542,7 @@ test.describe("native navigation without JavaScript", () => {
 	test("each shared kind opens by its visual and keyboard", async ({ page }) => {
 		for (const context of listCases) {
 			const fixture = context.fixture();
-			const path =
-				context.list === "/news/health"
-					? `/news/${fixture.slug}`
-					: `${context.list}/${fixture.slug}`;
+			const path = `${context.list}/${fixture.slug}`;
 			await page.goto(context.list);
 			const card = listedItem(page, fixture.title);
 			await clickCardSurface(page, visualOf(context, card));
@@ -575,19 +586,19 @@ async function expectLowerCornerAndEnter(
 	await pressLowerCorner(page, card, "the card");
 	await expectCardDestination(page, path, fixture);
 	await page.goto(list);
-	await card.getByRole("link", { name: fixture.title, exact: true }).press("Enter");
+	await card.getByRole("link").press("Enter");
 	await expectCardDestination(page, path, fixture);
 }
 
-// Until the describe below, the suite's newest News, Health Content and Activity, `news`, `health`
-// and `activity`, lead the lists as the large card, without a picture (Feature 009 #284).
+// Until the describe below, the suite's newest Health Content and Activity, `health` and
+// `activity`, lead the lists as the large card, without a picture (Feature 009 #284).
 for (const width of [375, 1440]) {
 	for (const { name, list, collection } of cardLists) {
 		test(`the large card of ${name} without a picture opens by one link named by its title from the tile of its visual, its lower corner and Enter, at ${width} px`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
-			const fixture = { news, health_content: health, activities: activity }[collection];
+			const fixture = { health_content: health, activities: activity }[collection];
 			const path = entryPath(collection, fixture.slug);
 			await page.goto(list);
 			const card = listedItem(page, fixture.title);
@@ -603,8 +614,8 @@ for (const width of [375, 1440]) {
 	}
 }
 
-// These items are newer than every fixture above, so from here on they lead the News lists, Health
-// Content and the Activities as the large card (Feature 009 #284; spec #280 "The cards"; Feature
+// These items are newer than every fixture above, so from here on they lead Health Content and the
+// Activities as the large card (Feature 009 #284; spec #280 "The cards"; Feature
 // 010 #313).
 test.describe("the large card", () => {
 	const largeEntries: Partial<Record<CardCollection, DraftFixture>> = {};
@@ -612,7 +623,7 @@ test.describe("the large card", () => {
 	test.beforeAll(async () => {
 		const topic = await createOwnedTerm(admin, "topic", "หัวข้อการ์ดใหญ่", ownedTerms);
 		const imageId = await uploadSyntheticPicture(admin, "ภาพสังเคราะห์สำหรับการ์ดใหญ่");
-		for (const collection of ["news", "health_content", "activities"] as const) {
+		for (const collection of CARD_COLLECTIONS) {
 			const entry = await createSyntheticDraft(admin, collection, LONG_TITLE, "large", {
 				// A focal point off the middle, which the picture's crop centres on.
 				data: {
@@ -715,7 +726,8 @@ test.describe("the large card", () => {
 	}
 });
 
-// Last in the suite: newer than the large card's items, so these two lead /news.
+// Last in the suite: newer than the large card's items, so these two lead Health
+// Content.
 test("a picture whose size EmDash could not record keeps to its frame in a list's large and small cards, and to its circle for a person (#696 retro)", async ({
 	page,
 }) => {
@@ -728,11 +740,11 @@ test("a picture whose size EmDash could not record keeps to its frame in a list'
 	});
 	const data = { featured_image: { id: mediaId } };
 	const [large, small] = [
-		await createSyntheticDraft(admin, "news", "ภาพไม่มีขนาด", "unsized-large", { data }),
-		await createSyntheticDraft(admin, "news", "ภาพไม่มีขนาด", "unsized-small", { data }),
+		await createSyntheticDraft(admin, "health_content", "ภาพไม่มีขนาด", "unsized-large", { data }),
+		await createSyntheticDraft(admin, "health_content", "ภาพไม่มีขนาด", "unsized-small", { data }),
 	];
-	await publishEntryAt(admin, "news", large.id, "2037-01-02T03:00:00.000Z");
-	await publishEntryAt(admin, "news", small.id, "2037-01-01T03:00:00.000Z");
+	await publishEntryAt(admin, "health_content", large.id, "2037-01-02T03:00:00.000Z");
+	await publishEntryAt(admin, "health_content", small.id, "2037-01-01T03:00:00.000Z");
 	const person = await createSyntheticPerson(admin, "ภาพไม่มีขนาด", {
 		profile_image: { id: mediaId },
 	});
@@ -741,8 +753,8 @@ test("a picture whose size EmDash could not record keeps to its frame in a list'
 	for (const width of [1440, 320]) {
 		await page.setViewportSize({ width, height: 900 });
 		for (const [name, path, title] of [
-			["the large card", "/news", large.title],
-			["a small card", "/news", small.title],
+			["the large card", "/health/content", large.title],
+			["a small card", "/health/content", small.title],
 			["a person's circle", "/about/personnel", person.title],
 		] as const) {
 			await page.goto(path);

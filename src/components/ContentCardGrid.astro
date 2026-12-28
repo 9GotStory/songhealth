@@ -1,15 +1,14 @@
 ---
-// A page of News or Health Content as a grid of list cards (Feature 003 #54, #59), shared by the
-// News, Health News and Health Content lists (Feature 009 #283; spec #280 "The cards"): each card
-// carries one term of `labelTaxonomy` as its label, its publication date, and links to the address
-// `pathOf` gives the entry's slug. The grid, the large card of a first page and the motion are
-// ListCardGrid's.
+// A page of Health Content as a grid of list cards (Feature 003 #59; Feature 009 #283; spec #280
+// "The cards"): each card carries the entry's first Health Topic as its label, its publication
+// date, and links to the address `pathOf` gives the entry's slug. The grid, the large card of a
+// first page and the motion are ListCardGrid's.
 import type { TaxonomyTerm } from "emdash";
 import type { ImageFieldValue } from "../lib/news";
 import { termsOf } from "../lib/terms";
 import ListCardGrid from "./ListCardGrid.astro";
 
-/** The fields a content card shows, which News and Health Content share. */
+/** The fields a content card shows. */
 interface CardEntry {
 	/** The entry's slug. */
 	id: string;
@@ -24,9 +23,6 @@ interface CardEntry {
 
 interface Props {
 	entries: CardEntry[];
-	labelTaxonomy: string;
-	/** The list's icon: `message-square` on `/news`, `heart-pulse` on the two health lists. */
-	icon: "message-square" | "heart-pulse";
 	/** The entry's own address, from its slug. */
 	pathOf: (slug: string) => string;
 	/** The page's number, from 1. */
@@ -35,15 +31,15 @@ interface Props {
 	narrowed: boolean;
 }
 
-const { entries, labelTaxonomy, icon, pathOf, page, narrowed } = Astro.props;
+const { entries, pathOf, page, narrowed } = Astro.props;
 const cards = entries.map((entry) => ({
 	href: pathOf(entry.id),
 	title: entry.data.title,
-	label: termsOf(entry.data, labelTaxonomy)[0]?.label,
+	label: termsOf(entry.data, "topic")[0]?.label,
 	date: entry.data.publishedAt,
 	summary: entry.data.summary,
 	image: entry.data.featured_image,
 }));
 ---
 
-<ListCardGrid cards={cards} icon={icon} page={page} narrowed={narrowed} />
+<ListCardGrid cards={cards} icon="heart-pulse" page={page} narrowed={narrowed} />

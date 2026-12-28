@@ -6,11 +6,12 @@
 // and their addresses answer the site 404. The topic filter of /news/health offers only the
 // Health Topics that published News carries (spec #174 "Public list filters").
 //
-// /news opens on the deep field (Feature 009 #281; spec #280 "The field under a heading", "List
-// heading"): its breadcrumb, the label ข่าวสาร, the H1 ข่าวประชาสัมพันธ์, its lead and a pill link to
-// Health News, and what follows starts over the field's lower edge. /news/health opens on it too
-// (#282), under the label ข่าวสาร and the H1 ข่าวสุขภาพ, with its filter form first over the edge
-// (public.helpers.ts testFilteredListOnField).
+// Both lists open on the light hero (Feature 021 #698; spec #692 "The hero (every page)", "News and
+// Health News"): the breadcrumb on one line, the H1, the lead, the two views as chips and, on
+// Health News, a chip for each Health Topic. A first page that no topic narrows has its newest
+// News in the hero's card and the others under ข่าวก่อนหน้านี้; any other view has the hero centred
+// and every item as a picture card. The pager's look is public-pagination.spec.ts's, and the
+// breadcrumb's one line public-breadcrumb.spec.ts's.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -33,17 +34,20 @@
 // - Deleting a media item removes its stored file and leaves the News that uses it unchanged
 //   (src/api/handlers/media.ts handleMediaDelete).
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
+	CmsActor,
 	cmsRequest,
 	createOwnedTerm,
 	createSyntheticDraft,
 	deleteMedia,
 	devAdminActor,
+	gradientPng,
 	nativeDataOf,
 	nativeItemsOf,
 	nativeRefusalOf,
+	ONE_PAGE_SIZE,
 	portableTextBlock,
 	portableTextImage,
 	publishEntryAt,
@@ -56,46 +60,67 @@ import {
 	updateEntry,
 	uploadSyntheticMedia,
 	uploadSyntheticPicture,
-	type CmsActor,
 	type DraftFields,
 	type DraftFixture,
 	type SyntheticTerm,
 } from "./cms.helpers";
 import {
-	DESKTOP_VIEWPORT,
-	HOME_CRUMB,
-	LIST_HEADING_WIDTHS,
-	SECTION_CRUMBS,
 	boxOf,
-	cardList,
+	canvasJpeg,
+	deepField,
+	DESKTOP_VIEWPORT,
+	drawingRounds,
+	drawingsShown,
+	entersAfter,
 	expect,
-	expectBlocksOverFieldEdge,
 	expectBreadcrumb,
-	expectEmptyStateUnderForm,
 	expectFilteredEmpty,
 	expectFocusRingWhole,
-	expectHeadingAtWidth,
-	expectHeadingOnField,
 	expectImageLoaded,
-	expectListMovesOnlyWhenAllowed,
+	expectNoAxeViolations,
+	expectNoHorizontalScroll,
+	expectNoTextCutOff,
+	expectPictureWhole,
 	expectPreviewRenders,
 	expectSiteNotFound,
-	expectStartsOverFieldEdge,
-	listHeading,
+	expectVisibleFocusOnEveryStop,
+	heldBack,
+	HERO_WIDTHS,
+	holdsNoLines,
+	HOME_CRUMB,
+	itemsPerRow,
+	keepsEdge,
 	listedItem,
 	listedTitles,
-	offeredLabels,
+	LONGEST_TITLE,
+	LONGEST_TOPIC,
+	OFF_CENTRE_FOCAL_POINT,
+	menuEntry,
 	ownTitles,
+	pageDrawn,
+	PHONE_VIEWPORT,
+	pictureFrame,
+	readFocusBelowWindow,
+	roundsOf,
+	SECTION_CRUMBS,
+	selfRunningEnds,
+	settled,
+	SHOWN_BY_FOCUS_ALONE,
+	shownAddress,
+	shownBox,
+	shownOpacity,
 	siteTitleParts,
 	test,
 	testAccessibilityAndReflow,
-	testFilteredListOnField,
-	testFirstPageByCount,
-	testListCards,
+	TEXT_SPACING,
+	textStyle,
 	thaiDate,
 	tokenColor,
+	unsizedPhoto,
+	waveAndNext,
 	whileNonePublished,
-	menuEntry,
+	withLargeText,
+	wordsUnderDrawings,
 } from "./public.helpers";
 
 /** The fixed number of News a list page shows. */
@@ -113,9 +138,6 @@ const HEALTH_FILTERED_EMPTY = {
 	message: "ไม่พบข่าวสุขภาพในประเด็นนี้",
 	back: { label: "ดูข่าวสุขภาพทุกประเด็น", href: "/news/health" },
 };
-
-/** The name of the filter form of /news/health. */
-const HEALTH_FILTER_FORM = "กรองข่าวสุขภาพ";
 
 let admin: CmsActor;
 let origin: string;
@@ -162,13 +184,218 @@ async function headOf(page: Page) {
 	};
 }
 
-/** The parts of the heading /news opens with, on its deep field. */
-function newsHeading(page: Page) {
-	const heading = listHeading(page, { label: "ข่าวสาร", lead: NEWS_LEAD });
+/** A list of News, as its page reads: /news, or /news/health with News of a Health Topic alone. */
+interface NewsList {
+	path: string;
+	/** The page's H1. */
+	title: string;
+	/** Its name in the breadcrumb, after the crumbs before it. */
+	crumb: string;
+	crumbs: ReadonlyArray<readonly [label: string, href: string]>;
+	lead: string;
+	/** The chip of the two views that is the page's own. */
+	view: string;
+	/** The drawings at the corners of the hero's card, and around the centred hero. */
+	drawings: { card: string[]; centred: string[] };
+	/** What it says with no News at all. */
+	empty: string;
+}
+
+const NEWS_LIST: NewsList = {
+	path: "/news",
+	title: "ข่าวประชาสัมพันธ์",
+	crumb: "ข่าวสาร",
+	crumbs: [HOME_CRUMB],
+	lead: NEWS_LEAD,
+	view: "ข่าวทั้งหมด",
+	drawings: { card: ["megaphone", "heart"], centred: ["heart", "leaf", "shield", "megaphone"] },
+	empty: "ยังไม่มีข่าว",
+};
+const HEALTH_LIST: NewsList = {
+	path: "/news/health",
+	title: "ข่าวสุขภาพ",
+	crumb: "ข่าวสุขภาพ",
+	crumbs: [HOME_CRUMB, SECTION_CRUMBS.news],
+	lead: HEALTH_NEWS_LEAD,
+	view: "ข่าวสุขภาพ",
+	drawings: { card: ["heart", "megaphone"], centred: ["heart", "megaphone"] },
+	empty: "ยังไม่มีข่าวสุขภาพ",
+};
+const NEWS_LISTS = [NEWS_LIST, HEALTH_LIST];
+
+/** The heading over the News that follow the one in the hero's card. */
+const EARLIER = "ข่าวก่อนหน้านี้";
+/** The first chip of the Health Topics, which leads back to the whole list. */
+const ANY_TOPIC = "ทุกประเด็น";
+
+/** The parts of a list of News, as the page shows them now. */
+function listParts(page: Page) {
+	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	const newest = hero.getByRole("article");
 	return {
-		...heading,
-		link: heading.field.getByRole("link", { name: "ข่าวสุขภาพ", exact: true }),
+		main,
+		hero,
+		breadcrumb: hero.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+		title: hero.getByRole("heading", { level: 1 }),
+		lead: hero.locator("h1 + p"),
+		views: hero.getByRole("navigation", { name: "มุมมองข่าว" }),
+		topics: hero.getByRole("navigation", { name: "ประเด็นสุขภาพ" }),
+		newest,
+		card: newest.getByTestId("hero-card-surface"),
+		earlier: main.getByRole("heading", { name: EARLIER, exact: true }),
+		cards: main.locator('[data-testid="page-hero"] ~ *').getByRole("article"),
+		cells: main
+			.locator('[data-testid="page-hero"] ~ *')
+			.getByRole("listitem")
+			.filter({ has: page.getByRole("article") }),
+		pager: page.getByRole("navigation", { name: "การแบ่งหน้า" }),
+		message: main.getByTestId("empty-panel"),
 	};
+}
+
+/** The box of `part`'s own words, since the part's own box fills its column. */
+function wordsBox(part: Locator) {
+	return part.evaluate((element) => {
+		const lines: DOMRect[] = [];
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			if (!walker.currentNode.textContent?.trim()) continue;
+			// A link's words count with the pill around them, which is what stands in the middle.
+			const link = walker.currentNode.parentElement?.closest("a");
+			const range = document.createRange();
+			range.selectNodeContents(walker.currentNode);
+			const boxes = link ? link.getClientRects() : range.getClientRects();
+			lines.push(...[...boxes].filter((line) => line.width > 1));
+		}
+		const x = Math.min(...lines.map(({ left }) => left));
+		const y = Math.min(...lines.map(({ top }) => top));
+		return {
+			x,
+			y,
+			width: Math.max(...lines.map(({ right }) => right)) - x,
+			height: Math.max(...lines.map(({ bottom }) => bottom)) - y,
+		};
+	});
+}
+
+/**
+ * How the hero of a list lies as the page is laid out now: its words one under another in order,
+ * where its card stands, whether its words are centred on the window, its drawings, and the words
+ * they reach.
+ */
+async function heroForm(page: Page) {
+	const parts = listParts(page);
+	const words: Array<{ x: number; y: number; width: number; height: number }> = [];
+	for (const part of [parts.breadcrumb, parts.title, parts.lead, parts.views, parts.topics]) {
+		if (await shownBox(part)) words.push(await wordsBox(part));
+	}
+	const middle = (page.viewportSize()?.width ?? 0) / 2;
+	const under = (box: { y: number; height: number }) => box.y + box.height - 0.5;
+	const card = await shownBox(parts.card);
+	const drawings = await drawingsShown(parts.hero);
+	return {
+		words: words.length,
+		stacked: words.every((box, index) => index === 0 || box.y >= under(words[index - 1])),
+		centred: words.every((box) => Math.abs(box.x + box.width / 2 - middle) <= 1),
+		aligned:
+			(await parts.title.count()) === 1 &&
+			(await parts.title.evaluate((title) => getComputedStyle(title).textAlign === "center")),
+		card: !card
+			? "none"
+			: words.slice(1).every((box) => card.x >= box.x + box.width)
+				? "beside"
+				: card.y >= under(words.at(-1)!)
+					? "under"
+					: "over",
+		drawings: drawings.names,
+		hidden: drawings.hidden,
+		covered: await wordsUnderDrawings(parts.hero),
+	};
+}
+
+/** Each chip of `row`, in order: its words, its address, and whether it shows and says it is on. */
+function chipsOf(row: Locator) {
+	return row.getByRole("link").evaluateAll((links) =>
+		links.map((link) => {
+			const style = getComputedStyle(link);
+			return {
+				label: link.textContent.trim(),
+				href: link.getAttribute("href"),
+				current: link.getAttribute("aria-current"),
+				ground: style.backgroundColor,
+				words: style.color,
+				tall: link.getBoundingClientRect().height >= 44,
+			};
+		}),
+	);
+}
+
+/** The chips `row` should show: the one named `chosen` in brand-dark, any other in white. */
+async function chipsWith(
+	page: Page,
+	chips: ReadonlyArray<readonly [label: string, href: string]>,
+	chosen: string | undefined,
+) {
+	const white = await tokenColor(page, "surface-base");
+	const dark = await tokenColor(page, "brand-dark");
+	const ink = await tokenColor(page, "text-primary");
+	return chips.map(([label, href]) => ({
+		label,
+		href,
+		current: label === chosen ? "true" : null,
+		ground: label === chosen ? dark : white,
+		words: label === chosen ? white : ink,
+		tall: true,
+	}));
+}
+
+/** The two views of the News, which every state of both lists offers. */
+const VIEWS = [
+	["ข่าวทั้งหมด", "/news"],
+	["ข่าวสุขภาพ", "/news/health"],
+] as const;
+
+/** Publish `count` News of `topic` now, oldest first, and give them newest first. */
+async function publishMany(
+	label: string,
+	count: number,
+	topic?: SyntheticTerm,
+	fields: DraftFields = {},
+) {
+	const published: DraftFixture[] = [];
+	for (let index = 0; index < count; index += 1) {
+		const item = await createNews(`${label}-${String(index).padStart(2, "0")}`, {
+			...fields,
+			...(topic ? { taxonomies: { topic: [topic.slug] } } : {}),
+		});
+		await publish(item);
+		published.unshift(item);
+	}
+	return published;
+}
+
+/** A picture of `size` as an image field's value, with a focal point off its middle. */
+async function pictureOf(name: string, size: { width: number; height: number }) {
+	const png = gradientPng("#0b6b57", "#f2d17a", size);
+	return {
+		id: await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพ ${name}`, png),
+		...OFF_CENTRE_FOCAL_POINT,
+	};
+}
+
+const LANDSCAPE = { width: 1200, height: 750 };
+
+/** A picture whose size EmDash could not record, as an image field's value (#696 retro). */
+async function unsizedPicture(page: Page) {
+	const { mediaId } = await uploadSyntheticMedia(admin, {
+		filename: "news-unsized.jpg",
+		file: {
+			bytes: new Uint8Array(unsizedPhoto(await canvasJpeg(page, { width: 400, height: 600 }))),
+			type: "image/jpeg",
+		},
+	});
+	return { id: mediaId! };
 }
 
 test.use({ viewport: DESKTOP_VIEWPORT });
@@ -181,32 +408,172 @@ test.beforeAll(async () => {
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms, movedSlugs }));
 
 // First in the suite, while the runtime holds only its own News: each one is returned to draft
-// for this test and published again at its own date.
-test("with no published News, /news shows ยังไม่มีข่าว over the field's lower edge and /news/health shows ยังไม่มีข่าวสุขภาพ under its filter form, each with no card and no pager", async ({
+// for these two tests and published again at its own date.
+test("with no published News each list opens on the centred hero with its two views and no Health Topic, over a white card with a dashed edge that holds a drawing and the list's message, with no way back, no card and no pager", async ({
 	page,
 }) => {
-	test.setTimeout(90_000);
+	test.setTimeout(180_000);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
 	await whileNonePublished(admin, "news", async () => {
-		const response = await page.goto("/news");
-		expect(response?.status(), "GET /news").toBe(200);
-		const { cards, pager } = cardList(page);
-		await expect(cards).toHaveCount(0);
-		await expect(pager).toHaveCount(0);
-		const message = page.getByRole("main").getByText("ยังไม่มีข่าว", { exact: true });
-		await expect(message).toBeVisible();
-		// The message's white card is the block that follows the heading.
-		await expectStartsOverFieldEdge(page, message.locator("xpath=.."), "the message's card");
-
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-		const health = await page.goto("/news/health");
-		expect(health?.status(), "GET /news/health").toBe(200);
-		await expect(cards).toHaveCount(0);
-		await expectEmptyStateUnderForm(
-			page,
-			page.getByRole("form", { name: HEALTH_FILTER_FORM }),
-			"ยังไม่มีข่าวสุขภาพ",
-		);
+		for (const list of NEWS_LISTS) {
+			const response = await page.goto(list.path);
+			expect(response?.status(), `GET ${list.path}`).toBe(200);
+			const parts = listParts(page);
+			const { words, centred, card, covered } = await heroForm(page);
+			seen[list.path] = {
+				hero: { words, centred, card, covered },
+				views: await chipsOf(parts.views),
+				topics: await parts.topics.count(),
+				articles: await parts.main.getByRole("article").count(),
+				pager: await parts.pager.count(),
+				message: (await parts.message.allTextContents()).map((text) => text.trim()),
+				links: await parts.message.getByRole("link").count(),
+				look: await emptyLook(parts.message),
+			};
+			expected[list.path] = {
+				hero: { words: 4, centred: true, card: "none", covered: [] },
+				views: await chipsWith(page, VIEWS, list.view),
+				topics: 0,
+				articles: 0,
+				pager: 0,
+				message: [list.empty],
+				links: 0,
+				look: await emptyLookAsSpecified(page),
+			};
+		}
 	});
+	expect(seen).toEqual(expected);
+});
+
+/** How the card of an empty list looks: its ground, its edge, and the drawing it holds. */
+async function emptyLook(message: Locator) {
+	if ((await message.count()) !== 1) return "missing";
+	const { names, hidden } = await drawingsShown(message);
+	return {
+		...(await message.evaluate((card) => {
+			const { backgroundColor, borderTopStyle, borderTopWidth } = getComputedStyle(card);
+			return { ground: backgroundColor, edge: `${borderTopStyle} ${borderTopWidth}` };
+		})),
+		drawings: names,
+		hidden,
+	};
+}
+
+const emptyLookAsSpecified = async (page: Page) => ({
+	ground: await tokenColor(page, "surface-base"),
+	edge: "dashed 1px",
+	drawings: ["news"],
+	hidden: true,
+});
+
+/** Where the heading over the earlier News stands: over the cards of the region it names. */
+async function earlierPlace(page: Page) {
+	const { main, earlier } = listParts(page);
+	if ((await earlier.count()) === 0) return "none";
+	const region = main.getByRole("region", { name: EARLIER, exact: true });
+	const cards = region.getByRole("article");
+	const count = await cards.count();
+	if (count === 0) return "over no cards";
+	const heading = await boxOf(earlier, "the heading");
+	const first = await boxOf(cards.first(), "the first card");
+	return heading.y + heading.height <= first.y ? `over ${count} cards` : "beside or under them";
+}
+
+/** The space between the hero's lower edge and the footer, in px. */
+async function roomUnderHero(page: Page) {
+	const hero = await boxOf(listParts(page).hero, "the hero");
+	const footer = await boxOf(page.getByRole("contentinfo"), "the footer");
+	return Math.round(footer.y - hero.y - hero.height);
+}
+
+test("on a first page the newest News is in the hero's card with ล่าสุด, its date, its title, อ่านรายละเอียด and its picture, and is not repeated; the others follow under ข่าวก่อนหน้านี้, twelve News in all, and with one News alone no heading follows, only 28 px of room over the footer on a phone; a second page and a view narrowed to a Health Topic show the centred hero and every item as a card", async ({
+	page,
+}) => {
+	test.setTimeout(180_000);
+	const topic = await createTerm("topic", "วัคซีนผู้สูงอายุ");
+	const published: DraftFixture[] = [];
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const read = async (path: string) => {
+		await page.goto(path);
+		const { hero, newest, card, cards } = listParts(page);
+		return {
+			hero: (await newest.count()) === 1 ? "with a card" : "centred",
+			newest: (await hero.getByRole("article").getByRole("heading").allTextContents()).map((text) =>
+				text.trim(),
+			),
+			// The date is read apart: its words are the day the suite runs.
+			words: (await card.count())
+				? (await card.innerText()).split("\n").filter((line) => line.trim())
+				: [],
+			picture: await card.locator("img").count(),
+			earlier: await earlierPlace(page),
+			level: [
+				...new Set(
+					await cards
+						.getByRole("heading")
+						.evaluateAll((headings) => headings.map((heading) => heading.localName)),
+				),
+			],
+			cards: (await cards.getByRole("heading").allTextContents()).map((text) => text.trim()),
+		};
+	};
+	const picture = await pictureOf("ข่าวล่าสุด", LANDSCAPE);
+	try {
+		await whileNonePublished(admin, "news", async () => {
+			for (const count of [1, 2, PAGE_SIZE, PAGE_SIZE + 1]) {
+				published.unshift(
+					...(await publishMany(`count-${count}`, count - published.length, topic, {
+						data: { featured_image: picture },
+					})),
+				);
+				const titles = published.map(({ title }) => title);
+				const today = thaiDate(new Date().toISOString());
+				for (const { path } of NEWS_LISTS) {
+					const state = `${path} with ${count} News`;
+					seen[state] = await read(path);
+					expected[state] = {
+						hero: "with a card",
+						newest: [titles[0]],
+						words: ["ล่าสุด", today, titles[0], "อ่านรายละเอียด"],
+						picture: 1,
+						earlier: count > 1 ? `over ${Math.min(count, PAGE_SIZE) - 1} cards` : "none",
+						level: count > 1 ? ["h3"] : [],
+						cards: titles.slice(1, PAGE_SIZE),
+					};
+					// On a phone the window's height leaves no room by itself.
+					if (count === 1) {
+						await page.setViewportSize({ width: 375, height: 667 });
+						seen[`${state}, room over the footer`] = await roomUnderHero(page);
+						expected[`${state}, room over the footer`] = 28;
+						await page.setViewportSize(DESKTOP_VIEWPORT);
+					}
+				}
+			}
+			const titles = published.map(({ title }) => title);
+			for (const [path, cards] of [
+				["/news?page=2", titles.slice(PAGE_SIZE)],
+				["/news/health?page=2", titles.slice(PAGE_SIZE)],
+				[`/news/health?topic=${topic.slug}`, titles.slice(0, PAGE_SIZE)],
+				[`/news/health?topic=${topic.slug}&page=2`, titles.slice(PAGE_SIZE)],
+			] as const) {
+				seen[path] = await read(path);
+				expected[path] = {
+					hero: "centred",
+					newest: [],
+					words: [],
+					picture: 0,
+					earlier: "none",
+					level: ["h2"],
+					cards,
+				};
+			}
+		});
+	} finally {
+		for (const item of published) await unpublishEntry(admin, "news", item.id);
+	}
+	expect(seen).toEqual(expected);
 });
 
 test("/news lists only published News, newest first, each with its date and its own address", async ({
@@ -300,358 +667,783 @@ test("/news pages through older News with the page number in the address, and ig
 	).toHaveAttribute("href", "/news");
 });
 
-test("/news opens on the deep field with its breadcrumb, the label ข่าวสาร, the H1 ข่าวประชาสัมพันธ์, its lead and a link ข่าวสุขภาพ to Health News, one under another on a phone and each in surface-base, while the head's title, the menu and the breadcrumb still read ข่าวสาร", async ({
-	page,
-}) => {
-	const { siteTitle, separator } = await siteTitleParts(admin);
-	const main = page.getByRole("main");
+/** The widths a list's cards are read at, on both sides of 640 and 1,024 px. */
+const CARD_WIDTHS = [1440, 1100, 1024, 1023, 768, 640, 639, 375, 320];
 
-	await page.goto("/news");
-	expect(await page.title(), "the head's title").toBe(`ข่าวสาร${separator}${siteTitle}`);
-	await expect(menuEntry(page, "ข่าวสาร")).toHaveAttribute("aria-current", "page");
-	await expectBreadcrumb(page, [HOME_CRUMB], "ข่าวสาร");
-	await expect(main.getByText(NEWS_LEAD, { exact: true })).toBeVisible();
+/** The hero's room over its breadcrumb and the height of its wave, in px. */
+async function heroHeights(page: Page) {
+	const { hero, breadcrumb } = listParts(page);
+	const band = await boxOf(hero, "the hero");
+	const wave = await boxOf(hero.getByTestId("hero-wave"), "the wave");
+	return {
+		over: Math.round((await boxOf(breadcrumb, "the breadcrumb")).y - band.y),
+		wave: Math.round(wave.height),
+	};
+}
 
-	await expect(main.getByRole("heading", { level: 1 })).toHaveText("ข่าวประชาสัมพันธ์");
-	const heading = newsHeading(page);
-	await expect(heading.label, "the label above the H1").toBeVisible();
-	await expect(heading.link).toHaveAttribute("href", "/news/health");
-	await expect(main.getByRole("link", { name: "ดูเฉพาะข่าวสุขภาพ" })).toHaveCount(0);
-
-	await expectHeadingOnField(page, "/news", heading, [["the link to Health News", heading.link]]);
-	await expect(heading.link, "the link is a white pill").toHaveCSS(
-		"background-color",
-		await tokenColor(page, "surface-base"),
-	);
-	await expect(heading.link, "the link's words").toHaveCSS(
-		"color",
-		await tokenColor(page, "brand-primary"),
-	);
-	const arrow = await boxOf(heading.link.locator("svg"), "the link's arrow");
-	expect([arrow.width, arrow.height], "the link's arrow is 16 px").toEqual([16, 16]);
-});
-
-test("from 640 px the link ข่าวสุขภาพ sits at the heading's right, level with its top, and below 640 px it follows the lead; the H1 is 26 px below 640 px, 36 px from 640 px and 42 px from 1,024 px, the field's lower corners 24 px and from 640 px 32 px, the link 44 px high and from 640 px 52 px, the heading 24 px under the breadcrumb and from 640 px 32 px, and nothing is past the window at any of these widths", async ({
-	page,
-}) => {
-	await page.goto("/news");
-	const heading = newsHeading(page);
-	for (const row of LIST_HEADING_WIDTHS) {
-		const [width] = row;
-		const { label, title, lead, column } = await expectHeadingAtWidth(page, "/news", heading, row);
-		const link = await boxOf(heading.link, "the link");
-		const linkHeight = width < 640 ? 44 : 52;
-		expect(link.height, `the link is ${linkHeight} px high at ${width} px`).toBeCloseTo(
-			linkHeight,
-			0,
+/** The words of each link of the page's own part that is under 44 px high or wide. */
+function smallTargets(page: Page) {
+	return listParts(page)
+		.main.getByRole("link")
+		.evaluateAll((links) =>
+			links
+				.filter((link) => {
+					const { width, height } = link.getBoundingClientRect();
+					return width < 44 || height < 44;
+				})
+				.map((link) => link.textContent.trim()),
 		);
-		if (width < 640) {
-			expect(link.y, `the link follows the lead at ${width} px`).toBeGreaterThanOrEqual(
-				lead.y + lead.height,
-			);
-			expect(link.x, `the link starts where the lead starts at ${width} px`).toBeCloseTo(lead.x, 0);
-		} else {
-			// Level with the heading's top, where the label is (Product Owner, 2026-11-13: #281 comment
-			// 6846855734), not on the lead's line.
-			expect(link.y, `the link is level with the heading's top at ${width} px`).toBeCloseTo(
-				label.y,
-				0,
-			);
-			expect(link.x, `the link is right of the H1 at ${width} px`).toBeGreaterThanOrEqual(
-				title.x + title.width,
-			);
-			expect(link.x + link.width, `the link ends at the column's right at ${width} px`).toBeCloseTo(
-				column.x + column.width,
-				0,
-			);
-		}
-	}
-});
+}
 
-test("what follows the heading of /news starts over the field's lower edge, 64 px above it below 640 px and 88 px from 640 px, where the field's own content ends 96 px and 128 px above it: the cards, with the pager 32 px under them", async ({
-	page,
-}) => {
-	const fixtures: DraftFixture[] = [];
-	for (let index = 0; index <= PAGE_SIZE; index += 1) {
-		fixtures.push(await createNews(`edge-${String(index).padStart(2, "0")}`));
-	}
-	for (const news of fixtures) await publish(news);
-
-	await page.goto("/news");
-	const heading = newsHeading(page);
-	const { cards, grid, pager } = cardList(page);
-	await expect(cards).toHaveCount(PAGE_SIZE);
-	await expect(pager.getByRole("link", { name: "หน้าถัดไป" })).toBeVisible();
-	await expectBlocksOverFieldEdge(
+for (const list of NEWS_LISTS) {
+	test(`${list.path} opens on a light hero with its breadcrumb, H1, lead and chips one under another, its card at their right from 1,024 px and under them below, two drawings at the card's corners that reach no word, and a low wave of the next section's white; its second page, and a view narrowed to a Health Topic, have them centred, with drawings around from 1,024 px; each target is 44 px and nothing is past the window`, async ({
 		page,
-		heading.field,
-		[heading.lead, heading.link],
-		[
-			["the cards", grid],
-			["the pager", pager],
-		],
-	);
-});
+	}) => {
+		test.setTimeout(120_000);
+		const topic = await createTerm("topic", "โรคไม่ติดต่อเรื้อรัง");
+		await publishMany("hero", PAGE_SIZE + 1, topic, {
+			data: { featured_image: await pictureOf("ในหัวหน้า", LANDSCAPE) },
+		});
+		const words = list === HEALTH_LIST ? 5 : 4;
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		const paths: Array<[path: string, withCard: boolean]> = [
+			[list.path, true],
+			[`${list.path}?page=2`, false],
+		];
+		if (list === HEALTH_LIST) paths.push([`${list.path}?topic=${topic.slug}`, false]);
+		for (const [path, withCard] of paths) {
+			await page.goto(path);
+			const { hero, title, lead } = listParts(page);
+			await expectBreadcrumb(page, list.crumbs, list.crumb);
+			seen[path] = {
+				title: (await title.allTextContents()).map((text) => text.trim()),
+				lead: await lead.allTextContents(),
+				deepFields: await deepField(page).count(),
+			};
+			expected[path] = { title: [list.title], lead: [list.lead], deepFields: 0 };
+			const white = await tokenColor(page, "surface-base");
+			for (const width of HERO_WIDTHS) {
+				await page.setViewportSize({ width, height: 900 });
+				await expectNoHorizontalScroll(page, `${path} at ${width} px`);
+				const where = `${path} at ${width} px`;
+				seen[where] = {
+					...(await heroForm(page)),
+					wave: (await hero.count()) ? await waveAndNext(hero) : "no hero",
+					heights: await heroHeights(page),
+					smallTargets: await smallTargets(page),
+					size: Math.round((await textStyle(page.getByRole("heading", { level: 1 }))).size),
+				};
+				expected[where] = {
+					words,
+					stacked: true,
+					// Below 1,024 px the words beside no card fill the column, whose middle is the window's.
+					centred: withCard && width >= 1024 ? false : expect.any(Boolean),
+					aligned: !withCard,
+					card: !withCard ? "none" : width >= 1024 ? "beside" : "under",
+					drawings: withCard ? list.drawings.card : width >= 1024 ? list.drawings.centred : [],
+					hidden: true,
+					covered: [],
+					wave: { wave: white, whole: true, next: white },
+					// Lower than the Homepage's, whose words start 36 px or more down, over a 48 px wave.
+					heights: { over: 12, wave: Math.round(Math.min(84, Math.max(36, width * 0.056))) },
+					smallTargets: [],
+					// `text-page-title`, 30 to 52 px by the window's width.
+					size: Math.round(Math.min(52, Math.max(30, width * 0.044))),
+				};
+				if (!withCard) (expected[where] as Record<string, unknown>).centred = true;
+			}
+			await page.setViewportSize(DESKTOP_VIEWPORT);
+		}
+		expect(seen).toEqual(expected);
+	});
+}
 
-testFirstPageByCount({
-	path: "/news",
-	collection: "news",
-	noun: "News",
-	counts: [1, 2, 3, 12],
-	admin: () => admin,
-	publishItem: async (label) => {
-		const news = await createNews(label);
-		await publish(news);
-		return news;
-	},
-});
-
-test("a page past the last of /news shows ไม่พบข่าวในหน้านี้ with its way back over the field's lower edge, and no pager", async ({
+test("each list offers the two views as chips, the page's own chosen in brand-dark with white words and named as current on every page and view of it; the others turn their edge brand-primary under the pointer, and each opens its list", async ({
 	page,
 }) => {
-	await page.goto("/news?page=10000");
-	const main = page.getByRole("main");
-	const message = main.getByText("ไม่พบข่าวในหน้านี้", { exact: true });
-	await expect(message).toBeVisible();
-	await expect(main.getByRole("link", { name: "กลับไปหน้าแรกของรายการ" })).toHaveAttribute(
-		"href",
-		"/news",
-	);
-	await expect(cardList(page).pager).toHaveCount(0);
-	// The message's white card is the block that follows the heading.
-	await expectStartsOverFieldEdge(page, message.locator("xpath=.."), "the message's card");
-});
-
-test("on /news the keyboard goes from the breadcrumb to the link ข่าวสุขภาพ to the first card, the two on the field with its accent-warm focus ring and the card with the page's ring banded in white, and under the pointer ข่าวสุขภาพ turns accent-warm with brand-dark words while a crumb stays as it is", async ({
-	page,
-}) => {
-	const news = await createNews("keyboard");
-	await publish(news);
+	const topic = await createTerm("topic", "อนามัยแม่และเด็ก");
+	await publishMany("views", 1, topic);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [path, chosen] of [
+		["/news", "ข่าวทั้งหมด"],
+		["/news?page=10000", "ข่าวทั้งหมด"],
+		["/news/health", "ข่าวสุขภาพ"],
+		[`/news/health?topic=${topic.slug}`, "ข่าวสุขภาพ"],
+		["/news/health?page=10000", "ข่าวสุขภาพ"],
+	] as const) {
+		await page.goto(path);
+		seen[path] = await chipsOf(listParts(page).views);
+		expected[path] = await chipsWith(page, VIEWS, chosen);
+	}
 	await page.goto("/news");
-	const { cards } = cardList(page);
-	await expect(cards.first().getByRole("link")).toHaveAccessibleName(news.title);
-
-	const heading = newsHeading(page);
-	const accentWarm = await tokenColor(page, "accent-warm");
-	const home = heading.breadcrumb.getByRole("link", { name: "หน้าแรก" });
-	await expectFocusRingWhole(home, "the breadcrumb's link");
-	await expect(home, "the field's focus ring").toHaveCSS("outline-color", accentWarm);
-	await page.keyboard.press("Tab");
-	await expect(heading.link).toBeFocused();
-	await expect(heading.link, "the field's focus ring").toHaveCSS("outline-color", accentWarm);
-	await expect(heading.link, "the link's focus ring").toHaveCSS("outline-width", "3px");
-	await page.keyboard.press("Tab");
-	await expect(cards.first().getByRole("link")).toBeFocused();
-	await expect(cards.first().getByRole("link"), "a card's focus ring").toHaveCSS(
-		"outline-width",
-		"3px",
-	);
-	// The card lies over the field's edge, so its ring has a white band on both sides (Product
-	// Owner, 2026-11-13: #283 comment 6854670042).
-	await expect(cards.first().getByRole("link"), "the band beside a card's ring").toHaveCSS(
-		"box-shadow",
-		new RegExp(`${RegExp.escape(await tokenColor(page, "surface-base"))} 0px 0px 0px 7px`),
-	);
-
-	await heading.link.hover();
-	await expect(heading.link, "the link under the pointer").toHaveCSS(
-		"background-color",
-		accentWarm,
-	);
-	await expect(heading.link, "the link's words under the pointer").toHaveCSS(
-		"color",
-		await tokenColor(page, "brand-dark"),
-	);
-	// accent-warm is no small text on the field, so a crumb keeps its colour and its underline.
-	await home.hover();
-	await expect(home, "the breadcrumb's link under the pointer").toHaveCSS(
-		"color",
-		await tokenColor(page, "surface-base"),
-	);
-	await expect(home, "the breadcrumb's link under the pointer").toHaveCSS(
-		"text-decoration-line",
-		"underline",
-	);
+	const other = listParts(page).views.getByRole("link", { name: "ข่าวสุขภาพ", exact: true });
+	const edge = () =>
+		other.evaluateAll((links) => links.map((link) => getComputedStyle(link).borderTopColor));
+	seen["at rest"] = await edge();
+	expected["at rest"] = [await tokenColor(page, "border-default")];
+	if (await other.count()) await other.hover();
+	const primary = [await tokenColor(page, "brand-primary")];
+	seen["under the pointer"] = await settled(edge, primary);
+	expected["under the pointer"] = primary;
+	if (await other.count()) await other.click();
+	seen.opened = shownAddress(page);
+	expected.opened = "/news/health";
+	expect(seen).toEqual(expected);
 });
 
-test("/news moves only when motion is allowed: the heading and then the lead rise in as the page opens, while the breadcrumb, the link ข่าวสุขภาพ, the pager and an empty state show at once; each card reveals as it comes into the window and shows whole while it holds the keyboard's focus, a picture's box shimmers as the page opens and a missing picture's visual does not, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
+test("Health News offers ทุกประเด็น and then a chip for each Health Topic that published News carries, in the topics' order, and no topic only a draft or another list carries; each opens the list narrowed to it at ?topic=, where it is the chosen one, and the canonical address and the pager keep it; a topic of no News matches nothing, with no topic chosen; ทุกประเด็น leads back, and the old select is gone", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const vaccine = await createTerm("topic", "ก วัคซีน");
+	const dengue = await createTerm("topic", "ข ไข้เลือดออก");
+	const draftOnly = await createTerm("topic", "ค สุขภาพช่องปาก");
+	const contentOnly = await createTerm("topic", "ง การแพทย์แผนไทย");
+	const own = [vaccine, dengue, draftOnly, contentOnly];
+	const vaccineNews = await publishMany("health-vaccine", PAGE_SIZE + 1, vaccine);
+	const [dengueNews] = await publishMany("health-dengue", 1, dengue);
+	const [plainNews] = await publishMany("health-none", 1);
+	const draftNews = await createNews("health-draft", {
+		taxonomies: { topic: [draftOnly.slug, vaccine.slug] },
+	});
+	const content = await createSyntheticDraft(admin, "health_content", "ความรู้สุขภาพ", "topics", {
+		taxonomies: { topic: [contentOnly.slug] },
+	});
+	await publishEntryAt(admin, "health_content", content.id);
+	const all = [...vaccineNews, dengueNews, plainNews, draftNews];
+	const topicPath = (term: SyntheticTerm) => `/news/health?topic=${term.slug}`;
+
+	/** The first chip and the suite's own, since the runtime holds other topics too. */
+	const ownChips = async () => {
+		const chips = await chipsOf(listParts(page).topics);
+		return chips.filter(
+			({ label }, index) => index === 0 || own.some((term) => term.label === label),
+		);
+	};
+	const offered = [
+		[ANY_TOPIC, "/news/health"],
+		[vaccine.label, topicPath(vaccine)],
+		[dengue.label, topicPath(dengue)],
+	] as const;
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+
+	await page.goto("/news/health");
+	seen.whole = {
+		// The words in sight over the row, whose name alone could come from `aria-label`.
+		label: (await listParts(page).topics.innerText()).split("\n")[0].trim(),
+		chips: await ownChips(),
+		forms: await page.getByRole("main").getByRole("form").count(),
+		selects: await page.getByRole("main").getByRole("combobox").count(),
+		listed: ownTitles(await listedTitles(page), all).slice(0, 2),
+	};
+	expected.whole = {
+		label: "ประเด็นสุขภาพ",
+		chips: await chipsWith(page, offered, ANY_TOPIC),
+		forms: 0,
+		selects: 0,
+		listed: [dengueNews.title, vaccineNews[0].title],
+	};
+
+	const chip = listParts(page).topics.getByRole("link", { name: vaccine.label, exact: true });
+	if (await chip.count()) await chip.click();
+	seen.opened = shownAddress(page);
+	expected.opened = topicPath(vaccine);
+	await page.goto(topicPath(vaccine));
+	seen.narrowed = {
+		chips: await ownChips(),
+		listed: ownTitles(await listedTitles(page), all),
+		canonical: (await headOf(page)).canonical,
+		next: await listParts(page)
+			.pager.getByRole("link", { name: "หน้าถัดไป" })
+			.getAttribute("href", { timeout: 1000 })
+			.catch(() => null),
+	};
+	expected.narrowed = {
+		chips: await chipsWith(page, offered, vaccine.label),
+		listed: vaccineNews.slice(0, PAGE_SIZE).map(({ title }) => title),
+		canonical: `${origin}${topicPath(vaccine)}`,
+		next: `${topicPath(vaccine)}&page=2`,
+	};
+	await page.goto(`${topicPath(vaccine)}&page=2`);
+	seen["its second page"] = {
+		chips: await ownChips(),
+		listed: ownTitles(await listedTitles(page), all),
+		canonical: (await headOf(page)).canonical,
+	};
+	expected["its second page"] = {
+		chips: await chipsWith(page, offered, vaccine.label),
+		listed: [vaccineNews.at(-1)!.title],
+		canonical: `${origin}${topicPath(vaccine)}&page=2`,
+	};
+
+	for (const slug of [draftOnly.slug, contentOnly.slug, syntheticSlug("no-such-topic")]) {
+		const path = `/news/health?topic=${slug}`;
+		await expectFilteredEmpty(page, path, HEALTH_FILTERED_EMPTY);
+		seen[path] = {
+			chips: await ownChips(),
+			look: await emptyLook(listParts(page).message),
+			pager: await listParts(page).pager.count(),
+		};
+		expected[path] = {
+			chips: await chipsWith(page, offered, undefined),
+			look: await emptyLookAsSpecified(page),
+			pager: 0,
+		};
+	}
+	const back = listParts(page).topics.getByRole("link", { name: ANY_TOPIC, exact: true });
+	if (await back.count()) await back.click();
+	seen.back = shownAddress(page);
+	expected.back = "/news/health";
+	expect(seen).toEqual(expected);
+});
+
+test("a picture card shows a portrait, a square and a landscape picture whole on surface-soft, 12 px inside a 4:3 frame from 640 px and in a 96 px square below, and the same frame with a newspaper where a picture is missing or deleted; its date, on Health News its Health Topic after a dot, and its whole title stand under the picture, or beside it below 640 px; the cards go three, two and one to a row", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
-	// One more than a page, so the pager shows (Product Owner, 2026-11-13: #282 comment 6851937209);
-	// the newest has a picture.
-	const fixtures: DraftFixture[] = [];
-	for (let index = 0; index < PAGE_SIZE; index += 1) {
-		fixtures.push(await createNews(`motion-${String(index).padStart(2, "0")}`));
+	const topic = await createTerm("topic", "คุ้มครองผู้บริโภค");
+	const unsized = await unsizedPicture(page);
+	const taxonomies = { topic: [topic.slug] };
+	const summary = "สรุปที่การ์ดไม่แสดง";
+	const items: Array<readonly [shape: string, item: DraftFixture, at: string]> = [];
+	for (const [shape, size] of [
+		["portrait", ONE_PAGE_SIZE],
+		["square", { width: 800, height: 800 }],
+		["landscape", LANDSCAPE],
+		["unsized", unsized],
+		["missing", undefined],
+		["deleted", LANDSCAPE],
+	] as const) {
+		const featured_image = size && ("id" in size ? size : await pictureOf(shape, size));
+		const item = await createSyntheticDraft(admin, "news", LONGEST_TITLE, `card-${shape}`, {
+			data: { summary, ...(featured_image && { featured_image }) },
+			taxonomies,
+		});
+		items.unshift([shape, item, await publish(item)]);
+		if (shape === "deleted") {
+			const removed = await deleteMedia(admin, featured_image!.id);
+			expect(removed.ok, `deleting the picture: ${nativeRefusalOf(removed)}`).toBe(true);
+		}
 	}
-	const pictured = await createNews("motion-picture", {
-		data: { featured_image: { id: await uploadSyntheticPicture(admin, "ภาพข่าวสำหรับทดสอบ") } },
+	// The newest is in the hero's card, so every shape is a card under it.
+	await publishMany("card-newest", 1, topic);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const soft = await tokenColorAt(page, "surface-soft");
+	for (const list of NEWS_LISTS) {
+		await page.goto(list.path);
+		const { cards, cells } = listParts(page);
+		for (const width of CARD_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			await expectNoHorizontalScroll(page, `${list.path} at ${width} px`);
+			const rows = await itemsPerRow(cells);
+			seen[`${list.path} at ${width} px`] = rows.slice(0, 1);
+			expected[`${list.path} at ${width} px`] = [width >= 1024 ? 3 : width >= 640 ? 2 : 1];
+			for (const [shape, item, at] of items) {
+				const where = `${list.path}, ${shape}, at ${width} px`;
+				const card = cards.filter({ hasText: item.title });
+				seen[where] = await pictureCardForm(card, item.title);
+				expected[where] = {
+					frame: width >= 640 ? "4:3" : "96 x 96",
+					ground: soft,
+					picture:
+						shape === "missing" || shape === "deleted"
+							? "lucide-newspaper"
+							: `whole, ${width >= 640 ? 12 : 0} px inside`,
+					words: width >= 640 ? "under" : "beside",
+					facts: list === HEALTH_LIST ? `${thaiDate(at)} · ${topic.label}` : thaiDate(at),
+					title: true,
+					summary: 0,
+					links: 1,
+				};
+			}
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("a News of two Health Topics names the first on Health News, and in a view narrowed to either names the one chosen", async ({
+	page,
+}) => {
+	const [one, two] = [await createTerm("topic", "ก หัวใจ"), await createTerm("topic", "ข ไต")];
+	const item = await createNews("two-topics", { taxonomies: { topic: [one.slug, two.slug] } });
+	await publish(item);
+	// The newest is in the hero's card, which names no topic.
+	await publishMany("two-topics-newest", 1, one);
+	const topicOn = async (path: string) => {
+		await page.goto(path);
+		const facts = listParts(page).cards.filter({ hasText: item.title }).locator("p").first();
+		return (await facts.innerText()).split("·").at(-1)?.trim();
+	};
+	expect({
+		// The first by its name, the order EmDash gives an entry's terms.
+		every: await topicOn("/news/health"),
+		one: await topicOn(`/news/health?topic=${one.slug}`),
+		two: await topicOn(`/news/health?topic=${two.slug}`),
+	}).toEqual({ every: one.label, one: one.label, two: two.label });
+});
+
+/** A token's colour, read on a page of the site. */
+async function tokenColorAt(page: Page, name: string): Promise<string> {
+	await page.goto("/news");
+	return tokenColor(page, name);
+}
+
+/** How a picture card named `title` lies: its frame, its picture, and its words. */
+async function pictureCardForm(card: Locator, title: string) {
+	const frame = pictureFrame(card);
+	const heading = card.getByRole("heading", { name: title, exact: true });
+	if ((await frame.count()) !== 1 || (await heading.count()) !== 1) return "missing";
+	await card.scrollIntoViewIfNeeded();
+	const box = await boxOf(frame, title);
+	const words = await boxOf(heading, title);
+	const date = await boxOf(card.locator("time"), title);
+	const picture = card.locator("img");
+	let shown: string | null = await frame
+		.locator("svg")
+		.evaluateAll(
+			(icons) =>
+				icons.flatMap((icon) => [...icon.classList]).find((c) => c.startsWith("lucide-")) ?? "",
+		);
+	if (await picture.count()) {
+		await expectPictureWhole(picture, title);
+		const inside = await boxOf(picture, title);
+		shown = `whole, ${Math.round(inside.x - box.x)} px inside`;
+	}
+	return {
+		frame:
+			Math.abs(box.width / box.height - 4 / 3) < 0.02
+				? "4:3"
+				: `${Math.round(box.width)} x ${Math.round(box.height)}`,
+		ground: await frame.evaluate((element) => getComputedStyle(element).backgroundColor),
+		picture: shown,
+		words:
+			date.y >= box.y + box.height && words.y >= date.y + date.height - 1
+				? "under"
+				: words.x >= box.x + box.width && words.y >= date.y + date.height - 1
+					? "beside"
+					: "elsewhere",
+		facts: (await card.locator("p").first().innerText()).replace(/\s+/g, " ").trim(),
+		title: await holdsNoLines(heading),
+		summary: await card.getByText("สรุปที่การ์ดไม่แสดง").count(),
+		links: await card.getByRole("link", { name: title, exact: true }).count(),
+	};
+}
+
+/** The box of `picture`, whose shape must be its file's own. */
+async function uncroppedBox(picture: Locator) {
+	const { width, height, natural } = await picture.evaluate((image: HTMLImageElement) => {
+		const { width, height } = image.getBoundingClientRect();
+		return { width, height, natural: image.naturalWidth / image.naturalHeight };
 	});
-	for (const news of [...fixtures, pictured]) await publish(news);
-	const heading = newsHeading(page);
-	const { cards, grid, pager } = cardList(page);
-	await expectListMovesOnlyWhenAllowed(
-		page,
-		"/news",
-		heading,
-		[
-			["the link to Health News", heading.link],
-			["the pager", pager],
-		],
-		{
-			grid,
-			cards,
-			pictured: listedItem(page, pictured.title),
-			plain: listedItem(page, fixtures.at(-1)!.title),
-		},
-		{ path: "/news?page=10000", message: "ไม่พบข่าวในหน้านี้" },
-	);
+	expect(width / height, "the picture's own shape").toBeCloseTo(natural, 1);
+	return { width, height };
+}
+
+test("the hero's card shows a landscape, a square and a portrait picture whole, 440 px high at most, in at most 45% of the card from 640 px, in 340 px from 1,280 px and across the card below; without a picture it is its words alone", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [shape, size] of [
+		["landscape", LANDSCAPE],
+		["square", { width: 800, height: 800 }],
+		["portrait", ONE_PAGE_SIZE],
+		["unsized", await unsizedPicture(page)],
+		["none", undefined],
+	] as const) {
+		const featured_image = size && ("id" in size ? size : await pictureOf(`การ์ด ${shape}`, size));
+		const data = featured_image ? { featured_image } : {};
+		const item = await createNews(`hero-${shape}`, { data });
+		await publish(item);
+		await page.goto("/news");
+		const { card } = listParts(page);
+		for (const width of [1440, 1024, 1023, 640, 639, 320]) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `${shape} at ${width} px`;
+			const picture = card.locator("img");
+			expected[where] = size ? { whole: true, high: true, share: true } : "no picture";
+			if ((await picture.count()) === 0) {
+				seen[where] = "no picture";
+				continue;
+			}
+			// Nothing says how wide an unsized picture shows, so its `sizes` is not read.
+			const shown =
+				shape === "unsized"
+					? await uncroppedBox(picture)
+					: await expectPictureWhole(picture, where);
+			const box = await boxOf(card, where);
+			seen[where] = {
+				whole: true,
+				high: shown.height <= 440.5,
+				share: shown.width <= (width >= 1280 ? 340.5 : box.width * (width >= 640 ? 0.46 : 1)),
+			};
+		}
+		seen[shape] = (await card.getByRole("heading", { level: 2 }).allTextContents()).map((text) =>
+			text.trim(),
+		);
+		expected[shape] = [item.title];
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("under the pointer and on the keyboard's focus a picture card's picture grows by 4 % and its title is underlined, where the hero's card rises 4 px on both; with reduced motion preferred neither moves", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const data = { featured_image: await pictureOf("ใต้ตัวชี้", LANDSCAPE) };
+	const [, second] = await publishMany("answers", 2, undefined, { data });
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const motion of ["reduce", "no-preference"] as const) {
+		await page.emulateMedia({ reducedMotion: motion });
+		await page.goto("/news");
+		const { card: hero, cards, newest: heroArticle } = listParts(page);
+		const card = cards.filter({ hasText: second.title });
+		const heading = card.getByRole("heading");
+		const moves = motion === "no-preference";
+		for (const [name, part, read, still, answered] of [
+			[
+				"a picture card",
+				card,
+				async () => ({
+					grown: (await boxOf(card.locator("img"), "its picture")).width,
+					underlined: (await textStyle(heading)).underline,
+				}),
+				(rest: Record<string, unknown>) => ({ ...rest, underlined: false }),
+				(rest: Record<string, unknown>) => ({
+					grown: expect.closeTo((rest.grown as number) * (moves ? 1.04 : 1), 0),
+					underlined: true,
+				}),
+			],
+			[
+				"the hero's card",
+				heroArticle,
+				async () => ({
+					top: Math.round(
+						(await boxOf(hero, "its surface")).y - (await boxOf(heroArticle, "its place")).y,
+					),
+				}),
+				() => ({ top: 0 }),
+				() => ({ top: moves ? -4 : 0 }),
+			],
+		] as const) {
+			const label = `${name}, motion: ${motion}`;
+			if ((await part.count()) === 0) {
+				seen[label] = "missing";
+				continue;
+			}
+			await page.mouse.move(0, 0);
+			await part.scrollIntoViewIfNeeded();
+			await expect.poll(() => shownOpacity(part), { message: `${name} has come in` }).toBe(1);
+			const rest = await read();
+			seen[`${label}, at rest`] = rest;
+			expected[`${label}, at rest`] = still(rest);
+			await part.hover();
+			seen[`${label}, under the pointer`] = await settled(read, answered(rest));
+			expected[`${label}, under the pointer`] = answered(rest);
+			await page.mouse.move(0, 0);
+			await settled(read, rest);
+			await page.keyboard.press("Tab");
+			await expectFocusRingWhole(part.getByRole("link"), label);
+			seen[`${label}, with focus`] = await settled(read, answered(rest));
+			expected[`${label}, with focus`] = answered(rest);
+		}
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("a page past the last of each list keeps the centred hero and shows ไม่พบข่าวในหน้านี้ with its way back in the empty state's card, and no pager", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const { path } of NEWS_LISTS) {
+		await page.goto(`${path}?page=10000`);
+		const { message, newest, pager } = listParts(page);
+		const back = page.getByRole("main").getByRole("link", { name: "กลับไปหน้าแรกของรายการ" });
+		await expect(page.getByText("ไม่พบข่าวในหน้านี้", { exact: true })).toBeVisible();
+		await expect(back).toHaveAttribute("href", path);
+		await expect(pager).toHaveCount(0);
+		seen[path] = {
+			look: await emptyLook(message),
+			newest: await newest.count(),
+			tall: (await boxOf(back, "the way back")).height >= 44,
+			centred: (await heroFormOrNone(page))?.centred,
+		};
+		expected[path] = {
+			look: await emptyLookAsSpecified(page),
+			newest: 0,
+			tall: true,
+			centred: true,
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+/** The hero's form, or undefined where the page has no light hero. */
+const heroFormOrNone = async (page: Page) =>
+	(await listParts(page).hero.count()) ? heroForm(page) : undefined;
+
+test("on each list every text is whole from 320 to 1,440 px with the longest title and topic, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line but at that size, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(180_000);
+	const topic = await createTerm("topic", LONGEST_TOPIC);
+	const longest = [];
+	for (const index of [1, 2, 3]) {
+		const item = await createSyntheticDraft(admin, "news", LONGEST_TITLE, `whole-${index}`, {
+			data: { featured_image: await pictureOf(`ชื่อยาว ${index}`, LANDSCAPE) },
+			taxonomies: { topic: [topic.slug] },
+		});
+		await publish(item);
+		longest.unshift(item);
+	}
+	const faults: string[] = [];
+	const read = async (view: Page, state: string) => {
+		for (const path of [
+			"/news",
+			"/news/health",
+			`/news/health?topic=${topic.slug}`,
+			"/news?page=10000",
+		]) {
+			await view.goto(path);
+			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
+			for (const width of HERO_WIDTHS) {
+				await view.setViewportSize({ width, height: 900 });
+				const where = `${path}, ${state}, at ${width} px`;
+				for (const check of [
+					() => expectNoHorizontalScroll(view, where),
+					() => expectNoTextCutOff(view, where, "main"),
+				]) {
+					await check().catch((error: Error) => faults.push(error.message.slice(0, 600)));
+				}
+				const { hero, main } = listParts(view);
+				// A date is one line; a text size of 200% may leave its column no room for that.
+				const broken = await main
+					.locator("time")
+					.evaluateAll((dates) => dates.filter((date) => date.getClientRects().length > 1).length);
+				if (broken && state !== "200%") faults.push(`${where}: ${broken} dates on two lines`);
+				if (await hero.count()) {
+					for (const words of await wordsUnderDrawings(hero)) {
+						faults.push(`${where}: a drawing over ${words}`);
+					}
+				}
+				for (const [index, title] of (
+					await main.getByRole("article").getByRole("heading").all()
+				).entries()) {
+					if (!(await holdsNoLines(title))) faults.push(`${where}: title ${index + 1} held`);
+				}
+			}
+		}
+	};
+	await page.goto("/news");
+	expect(ownTitles(await listedTitles(page), longest), "the three lead the list").toHaveLength(3);
+	await read(page, "as it is");
+	await read(page, "spacing");
+	await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
+	expect(faults).toEqual([]);
+});
+
+test("under forced colours the hero's card, each chip, a picture card, the pager's button and the empty state's card and button keep an edge, the chosen chip's thicker than another's, and the hero draws no light", async ({
+	page,
+}) => {
+	const topic = await createTerm("topic", "สีบังคับ");
+	await publishMany("forced", PAGE_SIZE + 1, topic);
+	await page.emulateMedia({ forcedColors: "active" });
+	await page.goto("/news/health");
+	const { hero, card, cards, views, topics, pager } = listParts(page);
+	const edge = (part: Locator) =>
+		part.evaluateAll((parts) =>
+			parts.map((one) => parseFloat(getComputedStyle(one).borderTopWidth)),
+		);
+	const chosen = views.getByRole("link", { name: "ข่าวสุขภาพ", exact: true });
+	const other = views.getByRole("link", { name: "ข่าวทั้งหมด", exact: true });
+	const seen: Record<string, unknown> = {
+		"the hero's card": await keepsEdge(card),
+		"the chosen view": await keepsEdge(chosen),
+		"the other view": await keepsEdge(other),
+		"a topic": await keepsEdge(topics.getByRole("link", { name: topic.label, exact: true })),
+		"a picture card": await keepsEdge(cards.first()),
+		"the pager's button": await keepsEdge(pager.getByRole("link", { name: "หน้าถัดไป" })),
+		"the chosen one stands out":
+			((await edge(chosen))[0] ?? 0) > ((await edge(other))[0] ?? Number.POSITIVE_INFINITY),
+		lights: await hero.evaluateAll((heroes) =>
+			heroes.flatMap((one) =>
+				[one, ...one.querySelectorAll("*")]
+					.map((part) => getComputedStyle(part).backgroundImage)
+					.filter((image) => image.includes("gradient")),
+			),
+		),
+	};
+	await page.goto("/news?page=10000");
+	seen["the empty state's card"] = await keepsEdge(listParts(page).message);
+	seen["the empty state's button"] = await keepsEdge(listParts(page).message.getByRole("link"));
+	expect(seen).toEqual({
+		"the hero's card": true,
+		"the chosen view": true,
+		"the other view": true,
+		"a topic": true,
+		"a picture card": true,
+		"the pager's button": true,
+		"the chosen one stands out": true,
+		lights: [],
+		"the empty state's card": true,
+		"the empty state's button": true,
+	});
+});
+
+test("each list moves only when motion is allowed: its hero, its pager and an empty state show at once, each drawing plays one round, a card below the window waits and shows as it comes in or takes the keyboard's focus, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page is as high either way", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const topic = await createTerm("topic", "การเคลื่อนไหว");
+	await publishMany("motion", PAGE_SIZE + 1, topic, {
+		data: { featured_image: await pictureOf("การเคลื่อนไหว", LANDSCAPE) },
+	});
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+	const running = () => page.evaluate(() => document.getAnimations().length);
+	for (const list of NEWS_LISTS) {
+		const { hero, main, cards, pager, message, title, lead, views } = listParts(page);
+		await page.emulateMedia({ reducedMotion: "reduce", media: "screen" });
+		await page.goto(list.path);
+		if ((await cards.count()) === 0) {
+			seen[list.path] = "no card under the hero";
+			expected[list.path] = "cards";
+			continue;
+		}
+		const still = { running: await running(), held: await heldBack(main), height: await height() };
+		await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+		await page.goto(list.path);
+		const paper = { running: await running(), held: await heldBack(main) };
+		await page.emulateMedia({ media: "screen" });
+		await page.goto(list.path);
+		await pageDrawn(page);
+		const last = cards.last();
+		const atOnce: Record<string, number> = {};
+		for (const [name, part] of Object.entries({ title, lead, views, pager })) {
+			atOnce[name] = (await part.count()) === 1 ? await entersAfter(part) : NaN;
+		}
+		const moving = {
+			atOnce,
+			drawings: (await hero.count()) ? await drawingRounds(hero) : "no hero",
+			waits: await shownOpacity(last),
+			height: await height(),
+			longest: Math.max(0, ...(await selfRunningEnds(page.locator("html")))) <= 5_000,
+		};
+		await last.scrollIntoViewIfNeeded();
+		const comes = await settled(() => shownOpacity(last), 1);
+		await page.goto(list.path);
+		const focused = await readFocusBelowWindow(last);
+		await page.goto(`${list.path}?page=10000`);
+		const empty = {
+			enters: (await message.count()) ? await entersAfter(message) : NaN,
+			drawings: (await hero.count()) ? await drawingRounds(hero) : "no hero",
+		};
+		seen[list.path] = { still, paper, moving, comes, focused, empty };
+		expected[list.path] = {
+			still: { running: 0, held: [], height: still.height },
+			paper: { running: 0, held: [] },
+			moving: {
+				atOnce: { title: -1, lead: -1, views: -1, pager: -1 },
+				drawings: roundsOf(list.drawings.card),
+				waits: 0,
+				height: still.height,
+				longest: true,
+			},
+			comes: 1,
+			focused: SHOWN_BY_FOCUS_ALONE,
+			empty: { enters: -1, drawings: roundsOf(list.drawings.centred) },
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("on each list the keyboard goes from the breadcrumb to the views, the topics, the hero's card, the other cards and the pager, each stop's ring whole, and axe finds nothing at 375 and 1,440 px, on a first page, a narrowed one and an empty one", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const topic = await createTerm("topic", "ก แป้นพิมพ์");
+	const published = await publishMany("keyboard", PAGE_SIZE + 1, topic);
+	const narrowed = `/news/health?topic=${topic.slug}`;
+	for (const path of ["/news", "/news/health", narrowed, "/news?page=10000"]) {
+		await page.goto(path);
+		for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
+			await page.setViewportSize(viewport);
+			await expectNoAxeViolations(page, `${path} at ${viewport.width} px`);
+			await expectVisibleFocusOnEveryStop(page, `${path} at ${viewport.width} px`);
+		}
+	}
+	const seen: Record<string, unknown> = {};
+	const titles = published.map(({ title }) => title);
+	for (const path of ["/news", narrowed]) {
+		await page.goto(path);
+		await page.getByRole("navigation", { name: "เส้นทางนำทาง" }).getByRole("link").last().focus();
+		const stops: string[] = [];
+		// Well past the stops, whose number grows with the runtime's topics.
+		for (let step = 0; step < 100; step += 1) {
+			await page.keyboard.press("Tab");
+			const stop = await page.evaluate(() => {
+				const link = document.activeElement;
+				if (!link?.closest("main")) return null;
+				const name = link.getAttribute("aria-labelledby");
+				const title = name ? document.getElementById(name) : link.querySelector("h2");
+				return (title ?? link).textContent?.trim() ?? "";
+			});
+			if (stop === null) break;
+			stops.push(stop);
+		}
+		// The runtime's own topics are left out.
+		const known = [...VIEWS.map(([label]) => label), ANY_TOPIC, topic.label, "หน้าถัดไป"];
+		seen[path] = stops.filter((stop) => known.includes(stop) || titles.includes(stop));
+	}
+	const views = VIEWS.map(([label]) => label);
+	const items = titles.slice(0, PAGE_SIZE);
+	expect(seen).toEqual({
+		"/news": [...views, ...items, "หน้าถัดไป"],
+		[narrowed]: [...views, ANY_TOPIC, topic.label, ...items, "หน้าถัดไป"],
+	});
 });
 
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("/news shows its heading, its lead and its News, and ข่าวสุขภาพ opens Health News", async ({
+	test("each list shows its hero and its News, and its chips, a topic's too, open the view they name", async ({
 		page,
 	}) => {
-		const news = await createNews("no-js");
-		await publish(news);
+		const topic = await createTerm("topic", "ไม่ใช้สคริปต์");
+		const [older, newest] = (await publishMany("no-js", 2, topic)).toReversed();
 		await page.goto("/news");
-		await expect(page.getByRole("article").filter({ hasText: news.title })).toBeVisible();
+		for (const item of [newest, older]) await expect(listedItem(page, item.title)).toBeVisible();
 		await expect(page.getByRole("main").getByText(NEWS_LEAD, { exact: true })).toBeVisible();
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText("ข่าวประชาสัมพันธ์");
-		await newsHeading(page).link.click();
-		await expect(page).toHaveURL(/\/news\/health$/);
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText("ข่าวสุขภาพ");
+		const press = async (row: Locator, name: string) => {
+			const chip = row.getByRole("link", { name, exact: true });
+			if (await chip.count()) await chip.click();
+			return shownAddress(page);
+		};
+		expect([
+			await press(listParts(page).views, "ข่าวสุขภาพ"),
+			await press(listParts(page).topics, topic.label),
+			ownTitles(await listedTitles(page), [older, newest]),
+			await press(listParts(page).topics, ANY_TOPIC),
+			await press(listParts(page).views, "ข่าวทั้งหมด"),
+		]).toEqual([
+			"/news/health",
+			`/news/health?topic=${topic.slug}`,
+			[newest.title, older.title],
+			"/news/health",
+			"/news",
+		]);
 	});
-});
-
-test("/news/health lists News with any topic, ?topic= narrows it, and an unknown topic shows the empty state", async ({
-	page,
-}) => {
-	const vaccine = await createTerm("topic", "วัคซีน");
-	const dengue = await createTerm("topic", "ไข้เลือดออก");
-	const vaccineNews = await createNews("health-vaccine", { taxonomies: { topic: [vaccine.slug] } });
-	const dengueNews = await createNews("health-dengue", { taxonomies: { topic: [dengue.slug] } });
-	const plainNews = await createNews("health-none");
-	const draftNews = await createNews("health-draft", { taxonomies: { topic: [vaccine.slug] } });
-	await publish(plainNews);
-	await publish(vaccineNews);
-	await publish(dengueNews);
-	const all = [vaccineNews, dengueNews, plainNews, draftNews];
-
-	const response = await page.goto("/news/health");
-	expect(response?.status(), "GET /news/health").toBe(200);
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("ข่าวสุขภาพ");
-	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.news], "ข่าวสุขภาพ");
-	expect(ownTitles(await listedTitles(page), all), "News with a topic, newest first").toEqual([
-		dengueNews.title,
-		vaccineNews.title,
-	]);
-
-	// The filter is a plain GET form: it works without JavaScript and keeps the topic in the address.
-	const filter = page.getByRole("form", { name: HEALTH_FILTER_FORM });
-	await filter.getByLabel("ประเด็นสุขภาพ").selectOption({ label: vaccine.label });
-	await filter.getByRole("button", { name: "แสดงผล" }).click();
-	await expect(page).toHaveURL(`/news/health?topic=${vaccine.slug}`);
-	await expect(filter.getByLabel("ประเด็นสุขภาพ")).toHaveValue(vaccine.slug);
-	expect(ownTitles(await listedTitles(page), all)).toEqual([vaccineNews.title]);
-	expect((await headOf(page)).canonical).toBe(`${origin}/news/health?topic=${vaccine.slug}`);
-
-	await expectFilteredEmpty(
-		page,
-		`/news/health?topic=${syntheticSlug("no-such-topic")}`,
-		HEALTH_FILTERED_EMPTY,
-	);
-});
-
-test("the /news/health topic filter offers only the Health Topics that published News carries, and an address naming another shows the empty state", async ({
-	page,
-}) => {
-	const offered = await createTerm("topic", "วัณโรค");
-	const draftOnly = await createTerm("topic", "สุขภาพช่องปาก");
-	const contentOnly = await createTerm("topic", "การแพทย์แผนไทย");
-	const news = await createNews("topics-published", { taxonomies: { topic: [offered.slug] } });
-	await createNews("topics-draft", { taxonomies: { topic: [draftOnly.slug] } });
-	const content = await createSyntheticDraft(
-		admin,
-		"health_content",
-		"ความรู้สุขภาพ",
-		"topics-content",
-		{ taxonomies: { topic: [contentOnly.slug] } },
-	);
-	await publish(news);
-	await publishEntryAt(admin, "health_content", content.id);
-
-	await page.goto("/news/health");
-	expect(
-		await offeredLabels(
-			page.getByRole("form", { name: HEALTH_FILTER_FORM }).getByLabel("ประเด็นสุขภาพ"),
-			[offered, draftOnly, contentOnly],
-		),
-		"a topic that only a draft or another list carries is not offered",
-	).toEqual([offered.label]);
-
-	for (const term of [draftOnly, contentOnly]) {
-		await expectFilteredEmpty(page, `/news/health?topic=${term.slug}`, HEALTH_FILTERED_EMPTY);
-	}
-});
-
-testFilteredListOnField({
-	path: "/news/health",
-	crumbs: [HOME_CRUMB, SECTION_CRUMBS.news],
-	heading: { label: "ข่าวสาร", title: "ข่าวสุขภาพ", lead: HEALTH_NEWS_LEAD },
-	icon: "heart-pulse",
-	form: HEALTH_FILTER_FORM,
-	pageSize: PAGE_SIZE,
-	pastLast: "ไม่พบข่าวในหน้านี้",
-	filteredEmpty: HEALTH_FILTERED_EMPTY,
-	createTopic: (label) => createTerm("topic", label),
-	publishItem: async (label, topic, picture) => {
-		const news = await createNews(label, {
-			...(picture ? { data: { featured_image: { id: picture } } } : {}),
-			taxonomies: { topic: [topic.slug] },
-		});
-		await publish(news);
-		return news;
-	},
-	uploadPicture: () => uploadSyntheticPicture(admin, "ภาพข่าวสุขภาพสำหรับทดสอบ"),
-});
-
-/** A News item with the parts a list's card shows, labelled by `taxonomy`. */
-async function publishCardNews(
-	taxonomy: string,
-	label: string,
-	{ term, summary, picture }: { term?: SyntheticTerm; summary?: string; picture?: string },
-) {
-	const item = await createNews(label, {
-		data: {
-			...(summary ? { summary } : {}),
-			...(picture ? { featured_image: { id: picture } } : {}),
-		},
-		...(term ? { taxonomies: { [taxonomy]: [term.slug] } } : {}),
-	});
-	return { item, at: await publish(item) };
-}
-
-testListCards({
-	path: "/news",
-	icon: "message-square",
-	unlabelled: true,
-	createLabel: (label) => createTerm("news_category", label),
-	uploadPicture: () => uploadSyntheticPicture(admin, "ภาพข่าวสำหรับทดสอบการ์ด"),
-	pageSize: PAGE_SIZE,
-	publishItem: (label, parts) => publishCardNews("news_category", label, parts),
-});
-
-testListCards({
-	path: "/news/health",
-	icon: "heart-pulse",
-	unlabelled: false,
-	createLabel: (label) => createTerm("topic", label),
-	uploadPicture: () => uploadSyntheticPicture(admin, "ภาพข่าวสุขภาพสำหรับทดสอบการ์ด"),
-	pageSize: PAGE_SIZE,
-	publishItem: (label, parts) => publishCardNews("topic", label, parts),
 });
 
 test("a News page shows its title, Thai date, category, topics, image with its alt text, body and breadcrumb", async ({
@@ -717,18 +1509,13 @@ test("a News item whose featured image was deleted from the media library shows 
 	const removed = await deleteMedia(admin, media.mediaId!);
 	expect(removed.ok, `deleting the media item: ${nativeRefusalOf(removed)}`).toBe(true);
 
-	for (const [list, icon] of [
-		["/news", "message-square"],
-		[`/news/health?topic=${topic.slug}`, "heart-pulse"],
-	]) {
+	const icons: Record<string, number> = {};
+	for (const list of ["/news", `/news/health?topic=${topic.slug}`]) {
 		await page.goto(list);
 		const card = page.getByRole("article").filter({ hasText: news.title });
 		await expect(card, `${list} still lists the News`).toHaveCount(1);
 		await expect(card.locator("img"), `${list} shows no picture for it`).toHaveCount(0);
-		await expect(
-			card.getByTestId("news-visual").locator(`svg.lucide-${icon}`),
-			`${list} shows the plain visual with its icon`,
-		).toHaveCount(1);
+		icons[list] = await card.locator("svg.lucide-newspaper").count();
 	}
 
 	const response = await page.goto(`/news/${news.slug}`);
@@ -737,6 +1524,8 @@ test("a News item whose featured image was deleted from the media library shows 
 	await expect(page.getByRole("main").locator("img"), "the page leaves the image out").toHaveCount(
 		0,
 	);
+	// The newest News is the words alone of the hero's card; a picture card keeps its frame.
+	expect(icons).toEqual({ "/news": 0, [`/news/health?topic=${topic.slug}`]: 1 });
 });
 
 test("an image in a News body whose media item was deleted is left out, and the body's other image still shows", async ({
@@ -905,21 +1694,21 @@ test.describe("the head of each News page", () => {
 			expect(ogImageUrl, "the settings resolve the OG image").toBeTruthy();
 			const absoluteOgImage = new URL(ogImageUrl!, origin).toString();
 
-			for (const [path, title] of [
-				["/news", "ข่าวสาร"],
-				["/news/health", "ข่าวสุขภาพ"],
+			for (const [path, title, description] of [
+				["/news", "ข่าวสาร", NEWS_LEAD],
+				["/news/health", "ข่าวสุขภาพ", HEALTH_NEWS_LEAD],
 			]) {
 				await page.goto(path);
 				const head = await headOf(page);
 				expect(head).toMatchObject({
 					title: `${title}${separator}${siteTitle}`,
+					description,
 					canonical: `${origin}${path}`,
 					ogUrl: `${origin}${path}`,
 					ogTitle: title,
 					ogType: "website",
 					ogImage: absoluteOgImage,
 				});
-				expect(head.description, `${path} has a description`).toBeTruthy();
 			}
 			await page.goto("/news?page=2");
 			expect((await headOf(page)).canonical).toBe(`${origin}/news?page=2`);

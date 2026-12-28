@@ -131,8 +131,9 @@ for (const path of LIST_PAGES) {
 		await page.goto(path);
 		const [first] = (await listedTitles(page)).filter((title) => title.startsWith(MARK));
 		expect(first, `${path} lists an entry titled "${MARK} …"`).toBeDefined();
-		// Exactly the title: a Document row's download names it too (#315).
-		await listedItem(page, first).getByRole("link", { name: first, exact: true }).click();
+		// A link whose name holds the title: a hero's card is named by all it shows (#698). The first
+		// of them: a Document row's download, after its title, names it too (#315).
+		await listedItem(page, first).getByRole("link", { name: first }).first().click();
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(first);
 	});
 }

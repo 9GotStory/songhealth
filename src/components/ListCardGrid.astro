@@ -1,6 +1,6 @@
 ---
 // A page of a list as a grid of list cards (Feature 009 #283, #284; spec #280 "The cards"): the
-// News, Health News and Health Content lists' (ContentCardGrid) and, since Feature 010 #313, the
+// Health Content list's (ContentCardGrid) and, since Feature 010 #313, the
 // Activities list's (ActivityCardGrid; spec #311 "The Activities list"). Each card is ContentCard,
 // shows `icon` in place of a missing picture and, with `clampLabel`, holds its
 // label to its lines, as an Activity's place. The cards go three to a row from `lg`, two from `sm`
@@ -19,10 +19,7 @@ type CardProps = ComponentProps<typeof ContentCard>;
 interface Props {
 	/** What each card shows, in the list's order. */
 	cards: Array<Pick<CardProps, "href" | "title" | "date" | "label" | "summary" | "image">>;
-	/**
-	 * The list's icon: `message-square` on `/news`, `heart-pulse` on the two health lists, `heart`
-	 * on `/activities`.
-	 */
+	/** The list's icon: `heart-pulse` on the Health Content list, `heart` on `/activities`. */
 	icon: CardProps["icon"];
 	/** The page's number, from 1. */
 	page: number;

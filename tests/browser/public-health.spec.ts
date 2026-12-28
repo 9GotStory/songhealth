@@ -582,7 +582,6 @@ testFilteredListOnField({
 testListCards({
 	path: "/health/content",
 	icon: "heart-pulse",
-	unlabelled: true,
 	createLabel: (label) => createTerm("topic", label),
 	uploadPicture: () => uploadSyntheticPicture(admin, "ภาพความรู้สุขภาพสำหรับทดสอบการ์ด"),
 	pageSize: CONTENT_PAGE_SIZE,

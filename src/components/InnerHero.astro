@@ -1,0 +1,94 @@
+---
+// The hero an inner page opens on (Feature 021 #698; spec #692 "The hero (every page)"), on
+// HeroBand's light band, in its lower form: the breadcrumb on one line at every width, the page's
+// H1 and its lead, then what the page adds, such as chips (ChipRow.astro).
+//
+// It has two forms. With a card in the slot `card` the words stand at the left and the card at
+// their right from `lg`, and the card under them below it. Without one the words are one centred
+// column, with a drawing at each of the hero's corners `around` names from `lg`, where the window
+// has room for them.
+import type { ComponentProps } from "astro/types";
+import { breadcrumbTrail, type Crumb, type NavigationSection } from "../lib/navigation";
+import type { DrawingName } from "../lib/drawing-choice";
+import Breadcrumb from "./Breadcrumb.astro";
+import ChosenDrawing from "./ChosenDrawing.astro";
+import HeroBand from "./HeroBand.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	/** The page's section, which the breadcrumb names. */
+	section: NavigationSection;
+	/** The page's own crumbs; a section's landing page has none. */
+	crumbs: Crumb[];
+	title: string;
+	lead: string;
+	/** The ground of the section under the hero, which its wave takes. */
+	next: ComponentProps<typeof HeroBand>["next"];
+	/** Whether the slot `card` holds a card. */
+	card: boolean;
+	/** The drawings around the centred words, by the corner each stands at. */
+	around: {
+		topLeft: DrawingName;
+		bottomLeft?: DrawingName;
+		topRight: DrawingName;
+		bottomRight?: DrawingName;
+	};
+}
+
+const { section, crumbs, title, lead, next, card: withCard, around } = Astro.props;
+---
+
+<div data-testid="page-hero">
+	<HeroBand next={next} inner>
+		{!withCard && (
+			<>
+				<ChosenDrawing
+					name={around.topLeft}
+					class="absolute top-[16%] left-[7%] size-23 -rotate-8 max-lg:hidden"
+				/>
+				{around.bottomLeft && (
+					<ChosenDrawing
+						name={around.bottomLeft}
+						class="absolute bottom-[32%] left-[15%] size-23 max-lg:hidden"
+					/>
+				)}
+				<ChosenDrawing
+					name={around.topRight}
+					class="absolute top-[14%] right-[8%] size-23 rotate-8 max-lg:hidden"
+				/>
+				{around.bottomRight && (
+					<ChosenDrawing
+						name={around.bottomRight}
+						class="absolute right-[15%] bottom-[30%] size-23 max-lg:hidden"
+					/>
+				)}
+			</>
+		)}
+		<div class="page-container relative">
+			<Breadcrumb items={breadcrumbTrail(section, crumbs)} onHero={withCard ? "start" : "center"} />
+			<div
+				class:list={[
+					"mt-[clamp(0.5rem,1.4vw,1rem)]",
+					withCard &&
+						"grid gap-9 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:items-center lg:gap-14",
+				]}
+			>
+				<div
+					class:list={[
+						"@container min-w-0",
+						!withCard && "mx-auto text-center lg:max-w-[min(54rem,66vw)]",
+					]}
+				>
+					<h1 class="text-page-title wrap-anywhere text-brand-dark @max-[12rem]:[&_span]:whitespace-normal">
+						<ThaiTitle text={title} />
+					</h1>
+					<p class={`mt-2 max-w-[42ch] text-copy text-text-primary ${withCard ? "" : "mx-auto"}`}>
+						{lead}
+					</p>
+					<slot />
+				</div>
+				<slot name="card" />
+			</div>
+		</div>
+	</HeroBand>
+</div>

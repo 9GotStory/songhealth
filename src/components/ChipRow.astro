@@ -1,0 +1,45 @@
+---
+// A row of chips in an inner page's hero (Feature 021 #698; spec #692 "Chips"): the views of a
+// list, or the values that narrow it, each a link to its own address, so a choice works without
+// JavaScript and can be shared. The row is a navigation landmark named by `label`, which shows
+// before the chips where `labelled` asks for it. The chips wrap as the window needs.
+//
+// The chosen chip stands for the page or the view it is on (aria-current; Chip.astro).
+import Chip from "./Chip.astro";
+
+interface Props {
+	label: string;
+	/** Show the label before the chips. */
+	labelled?: boolean;
+	chips: { href: string; label: string; chosen: boolean }[];
+	/** The row is centred, as a centred hero's words are. */
+	centred: boolean;
+	class: string;
+}
+
+const { label, labelled = false, chips, centred, class: className } = Astro.props;
+const labelId = `chips-${crypto.randomUUID()}`;
+---
+
+<nav
+	aria-label={labelled ? undefined : label}
+	aria-labelledby={labelled ? labelId : undefined}
+	class:list={[
+		"flex flex-wrap items-center gap-x-3 gap-y-2",
+		centred && "justify-center",
+		className,
+	]}
+>
+	{labelled && (
+		<span id={labelId} class="text-15 font-semibold text-text-primary">
+			{label}
+		</span>
+	)}
+	<ul class:list={["flex min-w-0 flex-wrap gap-2", centred && "justify-center"]}>
+		{chips.map((chip) => (
+			<li class="flex min-w-0">
+				<Chip href={chip.href} label={chip.label} chosen={chip.chosen} ground="surface-base" />
+			</li>
+		))}
+	</ul>
+</nav>

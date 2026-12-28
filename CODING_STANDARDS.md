@@ -75,8 +75,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - Icons are Lucide's (Product Owner, 2026-10-31: #51 comments 6536026977, 6536052180). An onward
   link on this site ends in `chevron-right` and a link that leaves it in `arrow-up-right`; on the
   Homepage a section heading's link and a card take `arrow-right` (Product Owner,
-  2026-11-11: #241 comment 6791096480), a text card aside, which has no icon (#697), and so does the link of a list's heading on the deep field
-  (spec #280 "List heading"). An icon
+  2026-11-11: #241 comment 6791096480), a text card aside, which has no icon (#697), and so does a hero's card (#698). An icon
   is decorative: Lucide hides it from assistive technology, and the text names the link or button
   (`docs/agents/lucide-astro-1.59.0.md`). Its size follows its role (Product Owner, 2026-10-31:
   #105 comment 6536890963): 16 px for a direction icon beside label or small text, 20 px for an
@@ -172,7 +171,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   when a picture is first opened (spec #551; Feature 019 #552; §9.13), as
   `tests/browser/public-activity-photos.spec.ts` and `public-posts.spec.ts` read.
 - A list or detail page reuses the shared pieces in `src/components/` and follows the shape of
-  `src/pages/news/`. That shape covers reads through EmDash's query functions, `?page=` and GET
+  `src/pages/documents/`, or once Feature 021's ticket has reached it of `src/pages/news/`, whose two
+  lists share `NewsListPage` with chips in place of a form. That shape covers reads through EmDash's query functions, `?page=` and GET
   filters, `Astro.rewrite("/404")` for anything not visible, and the SiteLayout head props. A
   piece that two pages need moves into `src/components/` or `src/lib/`, as the search pill
   `/search` and the 404 page share (`SearchPill`; spec #432 "Scope of the change"). So

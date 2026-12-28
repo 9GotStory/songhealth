@@ -1,5 +1,9 @@
-// The first page of the News, Health News and Health Content lists (Feature 009 #284; spec #280
-// "The first page"; docs/design/DESIGN.md §7.3).
+// The first page of a list: the News lists', Health Content's and the Activities' (Feature 009
+// #284; spec #280 "The first page"; docs/design/DESIGN.md §7.3).
+//
+// The News lists show the newest item of such a page in their hero's card, apart from the others
+// (`newestApart`; Feature 021 #698; spec #692 "News and Health News"). What follows is the other
+// lists'.
 //
 // A first page that no Health Topic narrows shows its newest item as the large card, laid out by
 // the number of items the page shows. From `lg`, where the grid has three columns, one item spans
@@ -35,6 +39,19 @@ export function firstPageLargeCard(
 	if (count === 2)
 		return { columnsFromLg: 2, rowsFromLg: 1, minHeight: { base: 300, sm: 380, lg: 380 } };
 	return { columnsFromLg: 2, rowsFromLg: 2, minHeight: { base: 300, sm: 380, lg: 520 } };
+}
+
+/**
+ * The newest of a News list's `entries`, for the hero's card, and the others in their order. A
+ * later page, a list narrowed by a Health Topic and a page with no entry have none apart.
+ */
+export function newestApart<Entry>(
+	entries: Entry[],
+	{ page, narrowed }: ListPage,
+): { newest: Entry | undefined; others: Entry[] } {
+	if (page > 1 || narrowed) return { newest: undefined, others: entries };
+	const [newest, ...others] = entries;
+	return { newest, others };
 }
 
 /** The page container's width from `lg`, in rem (src/styles/global.css --container-content). */

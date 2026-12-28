@@ -24,6 +24,8 @@
 //   another or side by side in rows; and how a word of a title lies in its
 //   lines and its box; the deep field, and what an entrance or a reveal holds
 //   back, when a part enters and when what runs by itself ends.
+// - A light hero (Feature 021): the drawings it shows, how each moves, the words they reach and
+//   its wave; `withLargeText`, a second browser at a text size of 200%.
 // - `expectPreviewRenders`: a draft's signed preview link (cms.helpers.ts
 //   mintPreviewLink) at the draft's address, rendering it out of search engines.
 // - `sitemapLocations`: the addresses a sitemap document lists.
@@ -43,8 +45,11 @@ import {
 	type BrowserContext,
 	type Locator,
 	type Page,
+	type PlaywrightTestOptions,
+	type PlaywrightWorkerArgs,
 } from "@playwright/test";
 
+import { SYNTHETIC_REFERRER } from "../../playwright.config.ts";
 import {
 	cmsRequest,
 	listPublishedEntries,
@@ -514,8 +519,8 @@ export async function searchPillRings(page: Page) {
 
 /**
  * Whether `part` keeps an edge under forced colours, where its ground and its shadow are gone: a
- * solid border of 1 px or more in a colour that shows on the page (#383), "missing" for a part the
- * page does not show once.
+ * solid or dashed border of 1 px or more in a colour that shows on the page (#383), "missing" for a
+ * part the page does not show once.
  */
 export async function keepsEdge(part: Locator): Promise<boolean | "missing"> {
 	if ((await part.count()) !== 1) return "missing";
@@ -524,7 +529,7 @@ export async function keepsEdge(part: Locator): Promise<boolean | "missing"> {
 		const ground = getComputedStyle(document.body).backgroundColor;
 		return (
 			Number.parseFloat(borderTopWidth) >= 1 &&
-			borderTopStyle === "solid" &&
+			/^(solid|dashed)$/.test(borderTopStyle) &&
 			!/^rgba.*, 0\)$/.test(borderTopColor) &&
 			borderTopColor !== ground
 		);
@@ -2076,7 +2081,7 @@ type ListHeadingParts = ReturnType<typeof listHeading>;
 
 /**
  * The cards a list page shows, the list that holds them, and the page's pager. `large` is the large
- * card a News list's first page leads with: the one whose picture covers it, with no white surface
+ * card a list's first page leads with: the one whose picture covers it, with no white surface
  * of a small card's (spec #280 "The cards").
  */
 export function cardList(page: Page) {
@@ -2154,7 +2159,7 @@ export function ringedCircle(frame: Locator) {
  * of the heading in surface-base. `name` names the page in the failures. The viewport ends at
  * 375 px.
  */
-export async function expectHeadingOnField(
+async function expectHeadingOnField(
 	page: Page,
 	name: string,
 	heading: ListHeadingParts,
@@ -2196,7 +2201,7 @@ export async function expectHeadingOnField(
  * The widths a list's heading is read at, on both sides of 640 and 1,024 px, each with the H1's
  * size, the radius of the field's lower corners and how far the heading is under the breadcrumb.
  */
-export const LIST_HEADING_WIDTHS = [
+const LIST_HEADING_WIDTHS = [
 	[320, "26px", "24px", 24],
 	[375, "26px", "24px", 24],
 	[639, "26px", "24px", 24],
@@ -2212,7 +2217,7 @@ export const LIST_HEADING_WIDTHS = [
  * the H1, the lead and the breadcrumb, which spans the page's column, lie. The viewport stays at
  * the width.
  */
-export async function expectHeadingAtWidth(
+async function expectHeadingAtWidth(
 	page: Page,
 	name: string,
 	heading: ListHeadingParts,
@@ -2838,7 +2843,7 @@ export function testHeadingOnField(list: HeadingOnField): void {
 
 /**
  * A list page that opens on the deep field with a filter form before its cards (Feature 009 #282;
- * spec #280 "List heading", "What follows a list's heading"): Health News and Health Content.
+ * spec #280 "List heading", "What follows a list's heading"): Health Content.
  */
 export interface FilteredListOnField extends HeadingOnField {
 	/** The filter form's accessible name. */
@@ -3301,12 +3306,7 @@ export type CardLabel = Pick<SyntheticTerm, "label">;
 export interface ListCards<Label extends CardLabel = CardLabel> {
 	path: string;
 	/** The Lucide icon of the plain visual that stands in for a missing picture. */
-	icon: "message-square" | "heart-pulse" | "heart";
-	/**
-	 * Whether an item of the list can have no label: every item on Health News has a Health Topic,
-	 * which labels its card.
-	 */
-	unlabelled: boolean;
+	icon: "heart-pulse" | "heart";
 	/**
 	 * A new label of the list's cards, `label` behind the synthetic mark with a unique ending: a
 	 * term of the taxonomy that labels them, or an Activity's place.
@@ -3341,15 +3341,15 @@ export interface ListCards<Label extends CardLabel = CardLabel> {
  */
 export function testListCards<Label extends CardLabel>(list: ListCards<Label>): void {
 	const SUMMARY = "สรุปข่าวสำหรับทดสอบการ์ดของรายการ ซึ่งแสดงใต้ชื่อเรื่องตั้งแต่ 640 พิกเซล";
-	test(`on ${list.path} a card shows its picture, then its date, a dot and its label on one line, its title as an H2 and from 640 px its summary; below 640 px it is a row with a 120 px picture at 4:3 beside its text, its label on the line under its date with no dot, and no summary; a card without ${list.unlabelled ? "a label writes its date alone, " : ""}a summary shows none, and one without a picture shows the plain visual with the ${list.icon} icon in a 48 px tile`, async ({
+	test(`on ${list.path} a card shows its picture, then its date, a dot and its label on one line, its title as an H2 and from 640 px its summary; below 640 px it is a row with a 120 px picture at 4:3 beside its text, its label on the line under its date with no dot, and no summary; a card without a label writes its date alone, one without a summary shows none, and one without a picture shows the plain visual with the ${list.icon} icon in a 48 px tile`, async ({
 		page,
 	}) => {
 		const term = await list.createLabel("สุขภาพชุมชน");
 		const picture = await list.uploadPicture();
-		const bare = await list.publishItem("card-bare", list.unlabelled ? {} : { term });
+		const bare = await list.publishItem("card-bare", {});
 		const full = await list.publishItem("card-full", { term, summary: SUMMARY, picture });
 		// The newest item is the large card of the first page (Feature 009 #284), so a newer one leads.
-		await list.publishItem("card-lead", list.unlabelled ? {} : { term });
+		await list.publishItem("card-lead", {});
 		await page.goto(list.path);
 		const fullCard = listedItem(page, full.item.title);
 		const bareCard = listedItem(page, bare.item.title);
@@ -3376,13 +3376,9 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 			await tokenColor(page, "brand-primary"),
 		);
 		await expect(shownDate, "the date semibold").toHaveCSS("font-weight", "600");
-		await expect(lineOf(bareCard), "the date with its label, or alone").toHaveText(
-			list.unlabelled ? bareDate : new RegExp(`^\\s*${bareDate}\\s*·\\s*${term.label}\\s*$`),
-		);
+		await expect(lineOf(bareCard), "the date alone").toHaveText(bareDate);
 		await expect(bareCard, "a card without a summary: its line and its title").toHaveText(
-			new RegExp(
-				`^\\s*${bareDate}${list.unlabelled ? "" : `\\s*·\\s*${term.label}`}\\s*${RegExp.escape(bare.item.title)}\\s*$`,
-			),
+			new RegExp(`^\\s*${bareDate}\\s*${RegExp.escape(bare.item.title)}\\s*$`),
 		);
 		await expect(bareCard.locator("img"), "no picture").toHaveCount(0);
 		const visual = bareCard.getByTestId("news-visual");
@@ -3453,10 +3449,9 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 		page,
 	}) => {
 		test.setTimeout(90_000);
-		const parts = list.unlabelled ? {} : { term: await list.createLabel("แถวการ์ด") };
 		// A first page and four more, so the second page has a row and the next row's first card.
 		for (let index = 0; index < list.pageSize + 4; index += 1) {
-			await list.publishItem(`card-row-${String(index).padStart(2, "0")}`, parts);
+			await list.publishItem(`card-row-${String(index).padStart(2, "0")}`, {});
 		}
 		// The suite's reduced motion leaves each cell at its resting place.
 		await page.goto(`${list.path}?page=2`);
@@ -3506,7 +3501,7 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 		}
 	});
 
-	test(`on the first page of ${list.path} the newest item is the large card: its picture covers it from its middle, and over the gradient at its foot its date in an accent-warm pill, its label in an outlined pill filled brand-dark at 40 %, its title as an H2 at H3 size, body-large below 640 px, and from 640 px its summary, each in surface-base; ${list.unlabelled ? "without a label its date alone; " : ""}without a picture the deep green visual with the ${list.icon} icon in a 72 px accent-warm tile`, async ({
+	test(`on the first page of ${list.path} the newest item is the large card: its picture covers it from its middle, and over the gradient at its foot its date in an accent-warm pill, its label in an outlined pill filled brand-dark at 40 %, its title as an H2 at H3 size, body-large below 640 px, and from 640 px its summary, each in surface-base; without a label its date alone; without a picture the deep green visual with the ${list.icon} icon in a 72 px accent-warm tile`, async ({
 		page,
 	}) => {
 		const term = await list.createLabel("ข่าวเด่น");
@@ -3624,7 +3619,7 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 			await expectNoHorizontalScroll(page, `${list.path} at ${width} px`);
 		}
 
-		const bare = await list.publishItem("large-bare", list.unlabelled ? {} : { term });
+		const bare = await list.publishItem("large-bare", {});
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto(list.path);
 		const bareCard = listedItem(page, bare.item.title);
@@ -3632,10 +3627,8 @@ export function testListCards<Label extends CardLabel>(list: ListCards<Label>): 
 			new RegExp(RegExp.escape(bare.item.title)),
 		);
 		await expect(bareCard.locator("img"), "no picture").toHaveCount(0);
-		await expect(bareCard, "its date, its label if it has one, and its title").toHaveText(
-			new RegExp(
-				`^\\s*${thaiDate(bare.at)}\\s*${list.unlabelled ? "" : `${term.label}\\s*`}${RegExp.escape(bare.item.title)}\\s*$`,
-			),
+		await expect(bareCard, "its date and its title").toHaveText(
+			new RegExp(`^\\s*${thaiDate(bare.at)}\\s*${RegExp.escape(bare.item.title)}\\s*$`),
 		);
 		const visual = bareCard.getByTestId("news-visual");
 		const cardBox = await boxOf(bareCard, "the large card");
@@ -4804,6 +4797,199 @@ export class LeadingEntries {
 				refused.push(`${collection}/${fixture.slug}: ${nativeRefusalOf(unpublished)}`);
 		}
 		expect(refused, "every leading entry unpublished").toEqual([]);
+	}
+}
+
+/**
+ * The drawings `scope` shows (src/components/drawings), in order, by name, and whether assistive
+ * technology is kept from each.
+ */
+export function drawingsShown(scope: Locator): Promise<{ names: string[]; hidden: boolean }> {
+	return scope.evaluate((root) => {
+		const shown = [...root.querySelectorAll('[data-testid^="drawing-"]')].filter((drawing) =>
+			drawing.checkVisibility(),
+		);
+		return {
+			names: shown.map((drawing) => drawing.getAttribute("data-testid")!.slice("drawing-".length)),
+			hidden: shown.every((drawing) => drawing.closest('[aria-hidden="true"]') !== null),
+		};
+	});
+}
+
+/** The hero's words, and its search pill, that a drawing's box reaches as the page is laid out. */
+export function wordsUnderDrawings(hero: Locator): Promise<string[]> {
+	return hero.evaluate((hero) => {
+		const drawings = [...hero.querySelectorAll('[data-testid^="drawing-"]')]
+			.filter((drawing) => drawing.checkVisibility())
+			.map((drawing) => drawing.getBoundingClientRect());
+		const reached = (box: DOMRect) =>
+			drawings.some(
+				(drawing) =>
+					box.left < drawing.right &&
+					box.right > drawing.left &&
+					box.top < drawing.bottom &&
+					box.bottom > drawing.top,
+			);
+		const found: string[] = [];
+		const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			const text = walker.currentNode;
+			const words = text.textContent?.trim();
+			if (!words || text.parentElement?.closest(".sr-only")) continue;
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			if ([...range.getClientRects()].some(reached)) found.push(words);
+		}
+		const search = hero.querySelector("form");
+		if (search && reached(search.getBoundingClientRect())) found.push("the search");
+		return found;
+	});
+}
+
+/**
+ * How each drawing of `scope` moves, read from the stylesheet as it applies now: how many rounds,
+ * whether its last part ends within five seconds of the page's opening, and the properties its
+ * keyframes change. A drawing that stands still is left out.
+ */
+export function drawingRounds(scope: Locator) {
+	return scope.evaluate((root) => {
+		const properties = new Map<string, string[]>();
+		const collect = (rules: CSSRuleList) => {
+			for (const rule of rules) {
+				if (rule instanceof CSSKeyframesRule) {
+					properties.set(
+						rule.name,
+						[...rule.cssRules].flatMap((frame) => [...(frame as CSSKeyframeRule).style]),
+					);
+				} else if ("cssRules" in rule) collect(rule.cssRules as CSSRuleList);
+			}
+		};
+		for (const sheet of document.styleSheets) collect(sheet.cssRules);
+		const rounds: Record<
+			string,
+			{ rounds: string[]; waits: string[]; ended: boolean; moves: string[] }
+		> = {};
+		for (const drawing of root.querySelectorAll('[data-testid^="drawing-"]')) {
+			if (!drawing.checkVisibility()) continue;
+			const moving = [...drawing.querySelectorAll("*")]
+				.map((part) => getComputedStyle(part))
+				.filter((style) => style.animationName !== "none");
+			if (moving.length === 0) continue;
+			rounds[drawing.getAttribute("data-testid")!.slice("drawing-".length)] = {
+				rounds: [...new Set(moving.map((style) => style.animationIterationCount))],
+				// Before its round starts a part stands as the round's first frame, so it does not jump
+				// there.
+				waits: [...new Set(moving.map((style) => style.animationFillMode))],
+				ended: moving.every(
+					(style) => parseFloat(style.animationDelay) + parseFloat(style.animationDuration) <= 5,
+				),
+				moves: [
+					...new Set(moving.flatMap((style) => properties.get(style.animationName) ?? ["unknown"])),
+				].sort(),
+			};
+		}
+		return rounds;
+	});
+}
+
+/** How each drawing moves where motion is allowed: one round of transforms alone. */
+const DRAWING_MOVES: Record<string, string[]> = {
+	heart: ["scale", "translate"],
+	leaf: ["rotate", "translate"],
+	shield: ["scale"],
+	megaphone: ["scale"],
+	bulb: ["scale"],
+	folder: ["translate"],
+};
+
+/** The one round of each drawing named, as the page opens unless `waits` says otherwise. */
+export const roundsOf = (names: readonly string[], waits = "backwards") =>
+	Object.fromEntries(
+		names.map((name) => [
+			name,
+			{ rounds: ["1"], waits: [waits], ended: true, moves: DRAWING_MOVES[name] },
+		]),
+	);
+
+/**
+ * The colour the hero's wave ends in, whether the wave reaches the hero's lower edge and both
+ * sides of the window, and the colour of the section under the hero.
+ */
+export function waveAndNext(hero: Locator) {
+	return hero.evaluate((hero) => {
+		const wave = hero.querySelector('[data-testid="hero-wave"]');
+		const last = wave?.querySelector("path:last-of-type");
+		const box = wave?.getBoundingClientRect();
+		return {
+			wave: last ? getComputedStyle(last).fill : "no wave",
+			whole:
+				!!box &&
+				box.bottom >= hero.getBoundingClientRect().bottom &&
+				box.left <= 0 &&
+				box.right >= document.documentElement.clientWidth,
+			next: getComputedStyle(hero.nextElementSibling!).backgroundColor,
+		};
+	});
+}
+
+/**
+ * Whether `title` is held to no number of lines and cuts nothing off. Its scroll height says
+ * nothing here: Mitr's letters reach past a line of 1.3 to 1.45, so a whole title's is 1 or 2 px
+ * over its box.
+ */
+export function holdsNoLines(title: Locator): Promise<boolean> {
+	return title.evaluate((element) => {
+		const { overflowY, webkitLineClamp } = getComputedStyle(element);
+		return overflowY === "visible" && webkitLineClamp === "none";
+	});
+}
+
+/** The frame that holds a News' or an Activity's picture, or what stands in for a missing one. */
+export const pictureFrame = (item: Locator) => item.getByTestId("card-picture");
+
+/** The widths the ticket's screenshots take, and the edges the hero changes its form at. */
+export const HERO_WIDTHS = [1440, 1280, 1279, 1024, 1023, 768, 640, 639, 375, 320];
+
+/** A title as long as the longest the office has published, in words a title can hold. */
+export const LONGEST_TITLE =
+	"การประชุมเชิงปฏิบัติการพัฒนาศักยภาพอาสาสมัครสาธารณสุขประจำหมู่บ้านเพื่อการคัดกรองความดันโลหิตสูงและเบาหวานในชุมชน "
+		.repeat(3)
+		.slice(0, PUBLISHED_TITLE_LENGTH)
+		.trim();
+
+/** A Health Topic longer than any the office has. */
+export const LONGEST_TOPIC =
+	"ก การส่งเสริมสุขภาพและป้องกันโรคไม่ติดต่อเรื้อรังในผู้สูงอายุและผู้มีภาวะพึ่งพิงในชุมชน";
+
+/**
+ * Run `use` with a page of a second browser whose text size is 32 px, 200% of the usual one: the
+ * visitor's own text size, which the breakpoints follow too, as the header's case reads it
+ * (public-shell.spec.ts). A style on the page would leave them at 16 px.
+ */
+export async function withLargeText(
+	{
+		playwright,
+		baseURL,
+	}: Pick<PlaywrightWorkerArgs & PlaywrightTestOptions, "playwright" | "baseURL">,
+	use: (large: Page) => Promise<void>,
+): Promise<void> {
+	const enlarged = await playwright.chromium.launch({
+		args: ["--blink-settings=defaultFontSize=32"],
+	});
+	try {
+		const large = await enlarged.newPage({
+			baseURL,
+			reducedMotion: "reduce",
+			extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
+		});
+		await large.goto("/");
+		expect(
+			await large.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+			"the second browser's text size",
+		).toBe("32px");
+		await use(large);
+	} finally {
+		await enlarged.close();
 	}
 }
 

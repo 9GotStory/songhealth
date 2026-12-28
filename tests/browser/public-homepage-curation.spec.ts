@@ -376,7 +376,7 @@ test("the Featured card rises 4 px under the pointer and while it has focus, its
 		await page.emulateMedia({ reducedMotion: "no-preference" });
 		await page.goto("/");
 		const card = featuredCard(page, featured).getByRole("link");
-		const surface = card.getByTestId("featured-surface");
+		const surface = card.getByTestId("hero-card-surface");
 		const place = await boxOf(card, "the card's place");
 		// The card comes just after the search in the keyboard's order.
 		await searchPill(page).button.focus();
