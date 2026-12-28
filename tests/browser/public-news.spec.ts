@@ -1389,7 +1389,8 @@ test("on each list the keyboard goes from the breadcrumb to the views, the topic
 		await page.goto(path);
 		await page.getByRole("navigation", { name: "เส้นทางนำทาง" }).getByRole("link").last().focus();
 		const stops: string[] = [];
-		for (let step = 0; step < 30; step += 1) {
+		// Well past the stops, whose number grows with the runtime's topics.
+		for (let step = 0; step < 100; step += 1) {
 			await page.keyboard.press("Tab");
 			const stop = await page.evaluate(() => {
 				const link = document.activeElement;
