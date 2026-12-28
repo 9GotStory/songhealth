@@ -116,6 +116,7 @@ import {
 	thaiDate,
 	tokenColor,
 	menuEntry,
+	nameWithoutRoom,
 	waveAndNext,
 	withLargeText,
 	wordsUnderDrawings,
@@ -1299,6 +1300,7 @@ test.describe("a Basic Page", () => {
 					for (const words of await wordsUnderDrawings(hero)) {
 						faults.push(`${where}: a drawing over ${words}`);
 					}
+					for (const fault of await nameWithoutRoom(hero)) faults.push(`${where}: ${fault}`);
 				}
 			}
 		};

@@ -13,7 +13,7 @@
 // Leadership in Leadership order (Feature 021 #695); the Frequently Used Services; the five newest
 // published News, the newest as the lead with its picture whole and four rows (Feature 021 #696);
 // four current Announcements as dated rows, three below 640 px (Feature 008 #245; spec #239
-// "Current Announcements"); a chip for each Health Topic the Health Content list's filter offers
+// "Current Announcements"); a chip for each Health Topic the Health Content list has a chip for
 // and the latest 4 Health Content items as text cards (Feature 021 #697); the latest five
 // Activities by Activity date, one large tile and four small cards (Feature 021 #696); Quick
 // Access; and the Contact Summary from Office Contact and the official channels, one panel with its

@@ -1,9 +1,10 @@
 ---
 // Health Content as cards of words (Feature 021 #700; spec #692 "Health Content list", "Health
-// Content page"): the list's page, and "ความรู้สุขภาพอื่น" at the foot of an item's
-// (OtherHealthContent.astro). Each shows its Health Topic, date, title and summary at every width,
-// two to a row from `md` and one below; a last row of one leaves the place at its right empty. The
-// cards rise in as they come into the window, where motion is allowed.
+// Content page"): on the Homepage, on the list's page, and as "ความรู้สุขภาพอื่น" at the foot of an
+// item's (OtherHealthContent.astro). Each shows its Health Topic, date, title and summary, the
+// Homepage's its topic and title alone below `md` (`whole`), two to a row from `md` and one below;
+// a last row of one leaves the place at its right empty. The cards rise in as they come into the
+// window, where motion is allowed.
 import { healthContentPath, type HealthContentEntry } from "../lib/health-content";
 import { shownTopic } from "../lib/terms";
 import TextCard from "./TextCard.astro";
@@ -16,9 +17,11 @@ interface Props {
 	level: 2 | 3;
 	/** The cards' ground, the one their section does not stand on. */
 	ground: "bg-surface-base" | "bg-bg-page";
+	/** Show the date and the summary below `md` too. */
+	whole?: boolean;
 }
 
-const { entries, topic, level, ground } = Astro.props;
+const { entries, topic, level, ground, whole = false } = Astro.props;
 ---
 
 <ul class="grid gap-3 md:grid-cols-2 md:gap-4 wide:gap-6">
@@ -31,7 +34,7 @@ const { entries, topic, level, ground } = Astro.props;
 				topic={shownTopic(data, topic)}
 				date={data.publishedAt}
 				level={level}
-				whole
+				whole={whole}
 				class={ground}
 			/>
 		</li>

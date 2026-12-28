@@ -92,12 +92,18 @@ const others = othersAtFoot(await latestHealthContent(OTHERS + 1), content.id, O
 		>
 			{content.publishedAt && (
 				<p slot="over-title" class="mb-2 text-14 text-text-secondary-on-soft">
-					เผยแพร่ <DateText value={content.publishedAt} />
+					เผยแพร่{" "}
+					<span class="whitespace-nowrap">
+						<DateText value={content.publishedAt} />
+					</span>
 				</p>
 			)}
 			{content.reviewed_at && (
 				<p class="mt-2 text-14 text-text-secondary-on-soft">
-					ทบทวนล่าสุด <DateText value={content.reviewed_at} />
+					ทบทวนล่าสุด{" "}
+					<span class="whitespace-nowrap">
+						<DateText value={content.reviewed_at} />
+					</span>
 				</p>
 			)}
 			{topics.length > 0 && (

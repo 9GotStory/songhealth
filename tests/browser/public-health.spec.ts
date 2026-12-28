@@ -681,13 +681,17 @@ async function ownTopicChips(page: Page, terms: readonly SyntheticTerm[]) {
 async function publishContents(
 	label: string,
 	count: number,
-	{ topic, data }: { topic?: SyntheticTerm; data?: Record<string, unknown> } = {},
+	{
+		topic,
+		topics = topic ? [topic] : [],
+		data,
+	}: { topic?: SyntheticTerm; topics?: SyntheticTerm[]; data?: Record<string, unknown> } = {},
 ) {
 	const published: DraftFixture[] = [];
 	for (let index = 0; index < count; index += 1) {
 		const item = await createContent(`${label}-${index}`, {
 			...(data ? { data } : {}),
-			...(topic ? { taxonomies: { topic: [topic.slug] } } : {}),
+			...(topics.length > 0 ? { taxonomies: { topic: topics.map(({ slug }) => slug) } } : {}),
 		});
 		await publishContent(item);
 		published.unshift(item);
@@ -1062,6 +1066,7 @@ test.describe("a Health Content item's page on the light hero", () => {
 	const SUMMARY = `${SYNTHETIC_FIXTURE_MARK} สรุปบรรทัดแรก\nสรุปบรรทัดที่สอง`;
 	const LANDSCAPE = { width: 1000, height: 560 };
 	const text = { body: [portableTextBlock(BODY)], source_text: SOURCE };
+	const BODY_PICTURE = `${SYNTHETIC_FIXTURE_MARK} ภาพท้ายเนื้อหา`;
 
 	/** A published item and what its page shows: its title, and its picture's name if it has one. */
 	interface Item {
@@ -1130,7 +1135,10 @@ test.describe("a Health Content item's page on the light hero", () => {
 		await make("gone", { data: { ...about, featured_image: { id: deleted } }, taxonomies });
 		const removed = await deleteMedia(admin, deleted);
 		expect(removed.ok, `deleting the picture: ${nativeRefusalOf(removed)}`).toBe(true);
-		await make("body", { data: { body: text.body } });
+		const inBody = await uploadSyntheticMedia(admin);
+		await make("body", {
+			data: { body: [...text.body, portableTextImage(inBody, BODY_PICTURE)] },
+		});
 		await make("source", { data: { source_text: SOURCE } });
 		await make("title", {});
 	});
@@ -1142,7 +1150,10 @@ test.describe("a Health Content item's page on the light hero", () => {
 		const small = {
 			color: await (async () => {
 				await page.goto(items.plain.path);
-				return tokenColor(page, "text-secondary-on-soft");
+				const color = await tokenColor(page, "text-secondary-on-soft");
+				// The lightest that keeps 4.5:1 on the hero (DESIGN.md §3.2; #700 comment 8157518684).
+				expect(color).toBe("rgb(90, 103, 97)");
+				return color;
 			})(),
 			fontSize: "14px",
 		};
@@ -1247,7 +1258,7 @@ test.describe("a Health Content item's page on the light hero", () => {
 		expect(seen).toEqual(expected);
 	});
 
-	test("the body is one centred column on white, 960 px wide at most, and แหล่งที่มา follows it at 15 px under a rule; a source without a body has no rule, and an item with neither has no white section, so the hero's wave takes the page's colour", async ({
+	test("the body is one centred column on white, 960 px wide at most, a picture at its end included, and แหล่งที่มา follows it at 15 px under a rule; a source without a body has no rule, and an item with neither has no white section, so the hero's wave takes the page's colour", async ({
 		page,
 	}) => {
 		const seen: Record<string, unknown> = {};
@@ -1260,12 +1271,15 @@ test.describe("a Health Content item's page on the light hero", () => {
 		] as const) {
 			const shows = (part: string) => (has as readonly string[]).includes(part);
 			await page.goto(items[name].path);
-			const { hero, body, source } = contentParts(page);
+			const { main, hero, body, source } = contentParts(page);
+			const inText = page.locator("div").filter({ has: page.getByText(BODY, { exact: true }) });
 			const white = await tokenColor(page, "surface-base");
 			const tint = await tokenColor(page, "bg-page");
 			const ground = has.length > 0 ? white : tint;
 			seen[name] = {
 				parts: [await body.count(), await source.count()],
+				pictures: await inText.last().getByRole("img", { name: BODY_PICTURE }).count(),
+				morePictures: await main.getByRole("heading", { name: "ภาพเพิ่มเติม" }).count(),
 				wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
 				source: await source.evaluateAll((all) =>
 					all.map((one) => {
@@ -1281,6 +1295,8 @@ test.describe("a Health Content item's page on the light hero", () => {
 			};
 			expected[name] = {
 				parts: [Number(shows("body")), Number(shows("source"))],
+				pictures: Number(name === "body"),
+				morePictures: 0,
 				wave: { wave: ground, whole: true, next: ground },
 				source: shows("source")
 					? [
@@ -1422,8 +1438,12 @@ test("at a Health Content page's foot ความรู้สุขภาพอ
 	page,
 }) => {
 	const topic = await createTerm("topic", "ก การนอน");
+	const later = await createTerm("topic", "ข การพักผ่อน");
 	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปของการ์ดท้ายหน้า`;
-	const [newest, second, third] = await publishContents("foot", 3, { topic, data: { summary } });
+	const [newest, second, third] = await publishContents("foot", 3, {
+		topics: [topic, later],
+		data: { summary },
+	});
 	const today = thaiDate(new Date().toISOString());
 	const others = page.getByRole("main").getByRole("region", { name: OTHER_CONTENT, exact: true });
 	const cards = others.getByRole("article");
@@ -1587,7 +1607,7 @@ test("on the Health Content list and an item's page every text is whole from 320
 				const broken = await main
 					.locator("time")
 					.evaluateAll((dates) => dates.filter((date) => date.getClientRects().length > 1).length);
-				if (broken && state !== "200%") found.push(`${where}: ${broken} dates on two lines`);
+				if (broken) found.push(`${where}: ${broken} dates on two lines`);
 				for (const [index, title] of (await main.getByRole("heading").all()).entries()) {
 					if (!(await holdsNoLines(title))) found.push(`${where}: heading ${index + 1} held`);
 				}

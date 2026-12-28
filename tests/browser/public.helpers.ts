@@ -4931,6 +4931,17 @@ export const LONGEST_TOPIC =
 	"ก การส่งเสริมสุขภาพและป้องกันโรคไม่ติดต่อเรื้อรังในผู้สูงอายุและผู้มีภาวะพึ่งพิงในชุมชน";
 
 /**
+ * What is wrong with the room of the breadcrumb's last name on `hero`, or nothing: at 100 px it
+ * shows some of its words, where an ellipsis alone would be all of it (#700 comment 8156577440).
+ * `expectNoTextCutOff` passes a name cut with an ellipsis at any width.
+ */
+export async function nameWithoutRoom(hero: Locator): Promise<string[]> {
+	const box = await shownBox(hero.locator('nav [aria-current="page"]'));
+	const width = Math.round(box?.width ?? 0);
+	return width >= 100 ? [] : [`the breadcrumb's last name has ${width} px`];
+}
+
+/**
  * Run `use` with a page of a second browser whose text size is 32 px, 200% of the usual one: the
  * visitor's own text size, which the breakpoints follow too, as the header's case reads it
  * (public-shell.spec.ts). A style on the page would leave them at 16 px.

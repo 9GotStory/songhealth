@@ -111,6 +111,7 @@ import {
 	textStyle,
 	thaiDate,
 	tokenColor,
+	nameWithoutRoom,
 	unsizedPhoto,
 	waveAndNext,
 	withLargeText,
@@ -1907,6 +1908,7 @@ test.describe("a News item's page", () => {
 						for (const reached of await wordsUnderDrawings(hero)) {
 							faults.push(`${where}: a drawing over ${reached}`);
 						}
+						for (const fault of await nameWithoutRoom(hero)) faults.push(`${where}: ${fault}`);
 					}
 				}
 			}
