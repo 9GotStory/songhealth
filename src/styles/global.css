@@ -52,12 +52,12 @@
 	--color-hero-secondary-border: rgb(255 255 255 / 0.28);
 
 	/*
-	 * Contrast fixes (#51). Figma's text-secondary on surface-soft is 4.45:1,
-	 * below the 4.5:1 text minimum, and border-default on white is 1.27:1,
-	 * below the 3:1 minimum for an input boundary (WCAG 2.2 SC 1.4.3, 1.4.11).
+	 * Contrast fixes (#51; readings in DESIGN.md §3.2). Figma's text-secondary on surface-soft
+	 * is below the 4.5:1 text minimum, and border-default on white is below the 3:1 minimum for
+	 * an input boundary (WCAG 2.2 SC 1.4.3, 1.4.11).
 	 */
-	--color-text-secondary-on-soft: #5d6a64; /* DESIGN.md §3.2 */
-	--color-border-input: #7a8a83; /* 3.63:1 on surface-base, 3.42:1 on bg-page, 3.25:1 on surface-soft */
+	--color-text-secondary-on-soft: #5d6a64;
+	--color-border-input: #7a8a83;
 
 	/*
 	 * Feature 008's colours, from the prototype the Product Owner chose (spec #239 "Tokens"; the blue
@@ -702,8 +702,8 @@
 }
 
 /*
- * Focus ring on dark surfaces: accent-warm, 7.75:1 against brand-dark and 4.10:1 against
- * brand-primary, above the 3:1 a focus indicator needs.
+ * Focus ring on dark surfaces: accent-warm, above the 3:1 a focus indicator needs against
+ * brand-dark and brand-primary (DESIGN.md §3.2).
  */
 @utility focus-ring-on-dark {
 	--focus-ring-color: var(--color-accent-warm);
