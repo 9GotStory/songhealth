@@ -8,9 +8,41 @@ import { describe, it } from "node:test";
 import {
 	fixturePath,
 	foldedLines,
+	insideBorder,
 	lowestReadings,
 	summaryLines,
 } from "../../scripts/contrast/plan.ts";
+
+describe("insideBorder", () => {
+	it("leaves out a button's curved border, and keeps its words and an element without one", () => {
+		// The Contact panel's button to /contact, and the pixels that read under 3:1 there.
+		const button = { width: 207, height: 48, border: 2, radius: 33554400 };
+		for (const [x, y] of [
+			[3, 15],
+			[4, 34],
+			[0, 27],
+			[203, 15],
+			[100, 3],
+			[100, 45],
+		]) {
+			assert.equal(insideBorder(x, y, button), false, `${x}, ${y}`);
+			assert.equal(insideBorder(x, y, { ...button, border: 0 }), true, `${x}, ${y}, no border`);
+		}
+		// Its words start 26 px from its side, 10 px under its top.
+		for (const [x, y] of [
+			[26, 10],
+			[26, 37],
+			[180, 24],
+		]) {
+			assert.equal(insideBorder(x, y, button), true, `${x}, ${y}`);
+		}
+		const square = { width: 100, height: 40, border: 1, radius: 0 };
+		assert.deepEqual(
+			[insideBorder(2, 20, square), insideBorder(3, 3, square), insideBorder(97, 20, square)],
+			[false, true, false],
+		);
+	});
+});
 
 describe("lowestReadings", () => {
 	it("gives each text its lowest reading and the widths it was read at, in the order first seen", () => {

@@ -416,6 +416,9 @@ node scripts/changed-tests.ts <base>
 # each suite the change edits, run whole, before /code-review: a case can pass by itself and fail on
 # what an earlier one of its file left (#696 retro)
 scripts/whole-suites.sh <runs-dir> <base>
+# whether a suite's cases fail for the styles they are for: each named case against the page with
+# one wrong style in it, before /code-review of a change to a page (#697 retro)
+scripts/dev-runtime-env.sh node scripts/style-mutants.ts <suite> <list.json> <out-dir>
 # after a red run saved to a file: each field a failed toEqual already passes on the old runtime,
 # kept behaviour or a read that cannot fail (#394 retro)
 node scripts/red-run-unchanged.ts <run output>
@@ -427,7 +430,8 @@ scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 # refuses a workstation short of memory, and --wait reads the memory until there is room (#682
 # retro). It refuses a ticket with no review report, or with a changed suite that has not passed
 # whole, unless given --before-review, and --suites runs the suites it names with those of the
-# shared parts, in place of the full suite (#693 retro)
+# shared parts, in place of the full suite (#693 retro), but for those whole-suites.sh has passed at
+# the same commit (#697 retro)
 scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]
 # each time an evidence log states for a run file, against the file's own time (#682 retro)
 node scripts/log-times.ts <evidence log>

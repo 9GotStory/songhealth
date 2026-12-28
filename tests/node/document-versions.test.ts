@@ -7,6 +7,7 @@
 // back every file that cites its version. The Feature 001 and 002 records in specs/ are left out.
 // DESIGN.md also names, in its Updated line and a change-history entry, the ticket whose branch
 // commits a change to it (#286 retro). It names the blueprint without a version (#681 retro).
+// A current document such a commit changes has that day in its Last Updated line (#697 retro).
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -237,6 +238,58 @@ describe("DESIGN.md's version on a feature's ticket branch", () => {
 			versionMissingFor(design("1.3", [f009, "v1.3 d (Feature 009 #282)"]), "009"),
 			[],
 		);
+	});
+});
+
+/** What a current document staged on a ticket's branch lacks in its Last Updated line. */
+function undatedFor(text: string, branch: string, day: string): string[] {
+	const line = /^> \*\*Last Updated:\*\* .*$/m.exec(text)?.[0] ?? "";
+	const [ticket, feature] = [ticketOfBranch(branch), featureOfBranch(branch)];
+	const named =
+		new RegExp(`#${ticket}\\b`).test(line) ||
+		(feature !== undefined && line.includes(`Feature ${feature}`));
+	return [
+		...(line.includes(`(${day})`) ? [] : [`the date (${day})`]),
+		...(named ? [] : [feature ? `Feature ${feature} or #${ticket}` : `#${ticket}`]),
+	];
+}
+
+describe("a current document amended on a ticket's branch", () => {
+	it("has the day of the commit and its feature or ticket in Last Updated when a commit stages it", () => {
+		// CODING_STANDARDS "Documents", Amendments (#697 retro: three sections of the Homepage's
+		// document changed under the date of the ticket before). CI stages nothing, so there the check
+		// holds by itself, as it does for a branch that builds no ticket.
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+		const branch = git("rev-parse", "--abbrev-ref", "HEAD").trim();
+		if (ticketOfBranch(branch) === undefined) return;
+		const folder = "docs/website-modernization-docs/current/";
+		const staged = git("diff", "--cached", "--name-only", "--diff-filter=d", "--", folder);
+		const now = new Date();
+		const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+			.map((part) => String(part).padStart(2, "0"))
+			.join("-");
+		const lacking = staged
+			.split("\n")
+			.filter((file) => /\/\d{2}-[a-z-]+\.md$/.test(file))
+			.map((file) => ({ file, lacks: undatedFor(git("show", `:${file}`), branch, day) }))
+			.filter(({ lacks }) => lacks.length > 0);
+		assert.deepEqual(lacking, [], "Last Updated of each staged document");
+	});
+
+	it("finds the date of an earlier ticket and a line that names neither the feature nor the ticket", () => {
+		const line = (words: string) =>
+			`# Homepage\n\n> **Last Updated:** ${words}\n> **Version:** 2.8\n`;
+		const branch = "feat/021-697-homepage-health-contact";
+		for (const [text, on, lacks] of [
+			[line("28 ธันวาคม 2569 (2026-12-28): Feature 021, x"), branch, []],
+			[line("28 ธันวาคม 2569 (2026-12-28): #697, x"), branch, []],
+			[line("27 ธันวาคม 2569 (2026-12-27): Feature 021, x"), branch, ["the date (2026-12-28)"]],
+			[line("28 ธันวาคม 2569 (2026-12-28): #6970, x"), branch, ["Feature 021 or #697"]],
+			[line("28 ธันวาคม 2569 (2026-12-28): Feature 021, x"), "feat/600-moit", ["#600"]],
+			["# Homepage\n", branch, ["the date (2026-12-28)", "Feature 021 or #697"]],
+		] as const) {
+			assert.deepEqual(undatedFor(text, on, "2026-12-28"), lacks, `${on}: ${text}`);
+		}
 	});
 });
 

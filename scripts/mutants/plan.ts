@@ -29,8 +29,8 @@ export interface Copy {
 /** The name of the copy that changes nothing: it shows the copies themselves pass. */
 export const UNCHANGED = "none";
 
-/** The mutants of a list file: an object, each name to its `[from, to]` pair of texts. */
-export function parseMutants(json: string): Mutant[] | { error: string } {
+/** The entries of a list file: an object, each name one that makes a file name. */
+export function namedEntries(json: string): [string, unknown][] | { error: string } {
 	let list: unknown;
 	try {
 		list = JSON.parse(json);
@@ -40,11 +40,21 @@ export function parseMutants(json: string): Mutant[] | { error: string } {
 	if (typeof list !== "object" || list === null || Array.isArray(list)) {
 		return { error: "the list is not an object of names" };
 	}
-	const mutants: Mutant[] = [];
-	for (const [name, pair] of Object.entries(list)) {
+	const entries = Object.entries(list);
+	for (const [name] of entries) {
 		if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || name === UNCHANGED) {
 			return { error: `"${name}" is not a name of small letters, digits and hyphens` };
 		}
+	}
+	return entries;
+}
+
+/** The mutants of a list file: an object, each name to its `[from, to]` pair of texts. */
+export function parseMutants(json: string): Mutant[] | { error: string } {
+	const entries = namedEntries(json);
+	if ("error" in entries) return entries;
+	const mutants: Mutant[] = [];
+	for (const [name, pair] of entries) {
 		if (
 			!Array.isArray(pair) ||
 			pair.length !== 2 ||

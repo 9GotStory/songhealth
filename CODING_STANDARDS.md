@@ -227,6 +227,11 @@ Read "Every test", then the heading that fits the ticket's tests.
   it builds. A mutant of each kind stands beside the one that removes the line (#644 retro: the
   ticket's nine mutants were all caught, and six of the reviewer's passed: a line moved, an
   argument shifted, a member dropped).
+- A browser case fails without the style it is for: `scripts/style-mutants.ts <suite> <list.json>
+  <out-dir>` runs each named case with one wrong style in the page and prints the styles no check
+  notices (#697 retro: a date that may wrap passed at the three widths its case read). Each clause
+  of a ticket that sets a look has one: a colour, a gap, a line kept whole, a title held to no lines,
+  a part that stays still with reduced motion preferred.
 - A case for a refusal reads the refusal's own message, such as the file and line it names, beside
   its exit status: a command that crashes, or is not there yet, exits 1 too (#527 retro: "stops where
   Gitleaks alone passes" passed in the red run, before the command existed).
@@ -621,7 +626,8 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   already uses it. In #127 the media-usage setup, and in #150 an Author's own-media limit and alt
   text copied at the pick, were missing from the first draft.
 - **Amendments.** A feature or a standalone ticket that amends a current document bumps its
-  Version, names the feature or the ticket and the date in Last Updated, and adds a decision banner
+  Version, names the feature or the ticket and the date in Last Updated, which the pre-commit hook
+  holds to the commit's day (#697 retro), and adds a decision banner
   after the earlier ones: "Feature N decision (Product Owner, date)", as Feature 003 (`c2ac189`)
   and Feature 004 (#127) did, or "<subject> decision (Product Owner, date; #<ticket> comment
   <id>)", as #169 did. It bumps the version once: a later change in the same feature, before the
