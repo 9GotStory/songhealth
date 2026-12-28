@@ -1,13 +1,15 @@
 ---
-// A card of words alone (Feature 021 #697; spec #692 "Text card"), first for the Homepage's Health
-// Content: the first Health Topic and the date on one line, the title, and the whole summary where
-// there is one. It shows no picture, icon or drawing, also when the entry has a picture (Product
-// Owner: #692 comment 8062454817). The Health Content list takes it with its own ticket, #700.
+// A card of words alone (Feature 021 #697; spec #692 "Text card") for Health Content, on the
+// Homepage, its list and the foot of an item's page: a Health Topic and the date on one line, the
+// title, and the whole summary where there is one. It shows no picture, icon or drawing, also when
+// the entry has a picture (Product Owner: #692 comment 8062454817).
 //
-// Below `md` the Homepage's card shows its topic and its title alone (spec #692 "The Homepage").
+// Below `md` the Homepage's card shows its topic and its title alone (spec #692 "The Homepage"); a
+// `whole` one shows every part at every width (#700).
 // The date keeps to one line with the dot before it, so neither starts or ends a line alone.
 //
-// The title is an H3 under the section's H2, and a native link named by it covers the whole card;
+// The title is an H3 under a section's H2, or an H2 on the list, whose cards follow its H1
+// (`level`). A native link named by it covers the whole card;
 // the topic, the date and the summary stay readable outside the link's name (WCAG 2.2 SC 2.5.3;
 // #193; #190 comment 6707205912).
 //
@@ -22,14 +24,28 @@ interface Props {
 	href: string;
 	title: string;
 	summary?: string | null;
-	/** The first Health Topic's label. */
+	/** The Health Topic's label. */
 	topic?: string;
 	date?: Date | string | null;
+	/** The level of the title's heading. */
+	level?: 2 | 3;
+	/** Show the date and the summary below `md` too. */
+	whole?: boolean;
 	/** The card's ground, the one its section does not stand on. */
 	class?: string;
 }
 
-const { href, title, summary, topic, date, class: className } = Astro.props;
+const {
+	href,
+	title,
+	summary,
+	topic,
+	date,
+	level = 3,
+	whole = false,
+	class: className,
+} = Astro.props;
+const Heading = level === 2 ? "h2" : "h3";
 const titleId = `text-card-${crypto.randomUUID()}`;
 ---
 
@@ -42,25 +58,32 @@ const titleId = `text-card-${crypto.randomUUID()}`;
 		]}
 	>
 		{(topic || date) && (
-			<p class:list={["text-14 wrap-anywhere text-text-secondary", !topic && "max-md:hidden"]}>
+			<p
+				class:list={[
+					"text-14 wrap-anywhere text-text-secondary",
+					!topic && !whole && "max-md:hidden",
+				]}
+			>
 				{topic}
 				{topic && " "}
 				{date && (
-					<span class="whitespace-nowrap max-md:hidden">
+					<span class:list={["whitespace-nowrap", !whole && "max-md:hidden"]}>
 						{topic && <span aria-hidden="true">{"· "}</span>}
 						<DateText value={date} />
 					</span>
 				)}
 			</p>
 		)}
-		<h3
+		<Heading
 			id={titleId}
 			class="mt-0.5 text-card-title-fluid wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline @max-[8rem]:[&_span]:whitespace-normal"
 		>
 			<ThaiTitle text={title} />
-		</h3>
+		</Heading>
 		{summary && (
-			<p class="mt-2 text-copy wrap-anywhere text-text-primary max-md:hidden">{summary}</p>
+			<p class:list={["mt-2 text-copy wrap-anywhere text-text-primary", !whole && "max-md:hidden"]}>
+				{summary}
+			</p>
 		)}
 		<a
 			href={href}

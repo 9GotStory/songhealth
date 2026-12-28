@@ -2,17 +2,17 @@
 // Activity and Health Content" and "Testing Decisions", Seam A).
 //
 // A News item's page has the illustration-led look (Feature 021 #699; spec #692 "A News item") and
-// cases of its own, "a News item's page", by the shape of its picture; what follows here is the
-// Activity's and Health Content's, which keep the deep field until their tickets. The lightbox is
-// the same on all three.
+// cases of its own, "a News item's page", by the shape of its picture. A Health Content page has it
+// too (#700), and its cases are in public-health.spec.ts. What follows here is the Activity's,
+// which keeps the deep field until its ticket. The lightbox is the same on all three.
 //
 // A post states its story in words: a News or Health Content post shows its summary under its
 // title, as an Activity post does (grill Q14), so a story told only in its One Page still reaches a
 // citizen who cannot see the picture.
 //
-// A post opens on the deep field (Feature 009 #285; spec #280 "Post page: the header", "Post page:
-// the picture", "Post page: the text"): its breadcrumb in white, a row of "เผยแพร่" and the date in
-// an accent-warm pill, the title as the one H1, the summary and Health Content's review date. Its
+// An Activity opens on the deep field (Feature 009 #285; spec #280 "Post page: the header", "Post
+// page: the picture", "Post page: the text"): its breadcrumb in white, a row of "เผยแพร่" and the
+// date in an accent-warm pill, the title as the one H1 and the summary. Its
 // picture shows whole in a white frame with "เปิดภาพขนาดเต็ม" under it, one link that opens the
 // picture over the page in the lightbox (Feature 019 #552; spec #551), alone and zoomable, and its
 // file where the lightbox cannot. From lg, 1024 px, a post with a picture reads in two columns: the
@@ -25,22 +25,11 @@
 // is allowed. Each template, with a picture and without, passes the axe, focus and reflow checks at
 // the harness's widths and at 375 px.
 //
-// A Health Content post ends with what it holds (#198; spec #190 "Empty trailing content
-// on News/Health Content Post pages", #190 comment 6707205912, Empty Post page row B): its body,
-// its source and its Health Topics show only when it has them, in that order, 2 rem apart and the
-// first 32 px under the field below lg and 40 px from lg, or 32 px under the frame where the frame
-// comes before it (#285 comment 6877659654, item 2); a post with none of the three ends with its
-// field, or with its frame where the frame is the taller, with no empty row after it. Each case
-// (none, each alone, all three) is checked with a picture and without, at 320, 375 and 1023 px in
-// one column and at 1024 and 1440 px in two. A post whose long summary makes its header taller
-// than its picture shows where the empty row was, and its frame stops where its field ends.
-//
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness. Its fixtures are synthetic News, Activities and Health Content, a News category and a
 // Health Topic made through the native API and removed afterwards, each post with a summary, and
-// those with a picture carry a portrait A4 stand-in for a One Page. The News with a picture has a
-// category and two Health Topics, it and the Health Content post with one a summary of two lines,
-// and each Health Content post a review date. The Activity's
+// those with a picture carry a portrait A4 stand-in for a One Page and a summary of two lines. The
+// News with a picture has a category and two Health Topics. The Activity's
 // participants run to many lines, so its left column outlasts the picture on a 1440 × 900 window
 // and the picture follows it for a while.
 
@@ -100,12 +89,14 @@ import {
 	expectPictureWhole,
 	expectStacked,
 	expectVisibleFocusOnEveryStop,
+	fluid,
 	gutterAt,
 	heldBack,
 	heroFormOf,
 	holdsNoLines,
 	itemsPerRow,
 	keepsEdge,
+	lightsOf,
 	pageDrawn,
 	readFocusBelowWindow,
 	roundsOf,
@@ -120,6 +111,7 @@ import {
 	textStyle,
 	thaiDate,
 	tokenColor,
+	nameOnOwnLine,
 	unsizedPhoto,
 	waveAndNext,
 	withLargeText,
@@ -159,7 +151,7 @@ type Template = keyof typeof TEMPLATES;
 const ALL_TEMPLATES = Object.keys(TEMPLATES) as Template[];
 
 /** The templates whose posts open on the deep field. */
-const FIELD_TEMPLATES = ["activities", "health_content"] as const;
+const FIELD_TEMPLATES = ["activities"] as const;
 
 /** The body of a News or Health Content fixture, and the source it names. */
 const BODY = `${SYNTHETIC_FIXTURE_MARK} เนื้อหาของโพสต์`;
@@ -168,39 +160,8 @@ const SOURCE = `${SYNTHETIC_FIXTURE_MARK} สำนักงานสาธา�
 /** The words of the picture's link, under the picture. */
 const FULL_SIZE = "เปิดภาพขนาดเต็ม";
 
-/** The heading over a post's Health Topics (TopicPills.astro). */
+/** The name of the row of a post's Health Topics. */
 const TOPICS_HEADING = "ประเด็นสุขภาพ";
-
-/**
- * The templates on the field whose posts hold a body, a source and Health Topics after the header.
- */
-const TEXT_TEMPLATES = ["health_content"] as const;
-
-type TextTemplate = (typeof TEXT_TEMPLATES)[number];
-
-/** What a Health Content post can hold after its header and picture, in its order. */
-type TrailingPart = "body" | "source" | "topic";
-
-/**
- * The trailing parts of each case: each one alone, all three, and none, last, so a test reaches the
- * cases with parts before the one with none.
- */
-const TRAILING_CASES: ReadonlyArray<readonly TrailingPart[]> = [
-	["body"],
-	["source"],
-	["topic"],
-	["body", "source", "topic"],
-	[],
-];
-
-/** The widths a post's layout is checked at: one column up to 1023 px, two columns from 1024. */
-const LAYOUT_VIEWPORTS = [
-	MOBILE_VIEWPORT,
-	PHONE_VIEWPORT,
-	{ width: 1023, height: 900 },
-	{ width: 1024, height: 900 },
-	DESKTOP_VIEWPORT,
-];
 
 /** A window the One Page stand-in, 600 × 848 px, is larger than both ways at its full size. */
 const ZOOM_VIEWPORT = { width: 375, height: 500 };
@@ -229,11 +190,8 @@ const FRAME_OVER_EDGE = 48;
 /** The frame's widest below lg, 48 rem. */
 const FRAME_WIDEST = 768;
 
-/** The space between a post's trailing parts, 2 rem. */
-const TRAILING_GAP = 32;
-
-/** How far under the field a post's text starts, below lg and from lg. */
-const TEXT_UNDER_FIELD = { belowLg: 32, fromLg: 40 };
+/** How far under the field a post's text starts from lg. */
+const TEXT_UNDER_FIELD = 40;
 
 /** How far under the frame a post's text starts below lg, where the frame comes before it. */
 const TEXT_UNDER_FRAME = 32;
@@ -243,15 +201,6 @@ const FIELD_UNDER_HEADER = { belowSm: 40, fromSm: 48, withFrame: 80 };
 
 /** The breadcrumb's accessible name (Breadcrumb.astro). */
 const BREADCRUMB = "เส้นทางนำทาง";
-
-/** When the Health Content fixtures were last reviewed, so their header ends with ทบทวนล่าสุด. */
-const REVIEWED_AT = "2026-09-23T17:30:00.000Z";
-
-/** A summary of 48 lines, which staff's line breaks keep, so its header outlasts the picture. */
-const LONG_SUMMARY = Array.from(
-	{ length: 48 },
-	(_, index) => `${SYNTHETIC_FIXTURE_MARK} สรุปบรรทัดที่ ${index + 1}`,
-).join("\n");
 
 /** A published fixture post: its address, title and summary. */
 interface Post {
@@ -274,15 +223,6 @@ type NamedPart = [name: string, part: Locator];
 
 /** A part's box in the window. */
 type Box = Awaited<ReturnType<typeof boxOf>>;
-
-/**
- * A published Health Content fixture: its trailing parts, and its picture if it has one.
- */
-interface TrailingPost extends Post {
-	template: TextTemplate;
-	parts: readonly TrailingPart[];
-	picture?: Picture;
-}
 
 let admin: CmsActor;
 /** The category of the News with a picture, and its two Health Topics. */
@@ -326,21 +266,17 @@ function overlap(a: Box, b: Box): boolean {
 const pictureOf = (page: Page, picture: Picture) =>
 	page.getByRole("main").getByRole("img", { name: picture.alt });
 
-/** A post's title, the page's one H1. */
-const titleOf = (page: Page, post: Post) =>
-	page.getByRole("main").getByRole("heading", { level: 1, name: post.title });
-
 /** The white frame around the one link of a post's picture and its words, a part with no role. */
 const frameOf = (page: Page) => page.getByTestId("picture-frame");
 
 /** The page's breadcrumb, on the field. */
 const breadcrumbOf = (page: Page) => deepField(page).getByRole("navigation", { name: BREADCRUMB });
 
-/** An Activity's photos, which follow the columns, as a part to place; none for another kind. */
-const photosOf = (page: Page, template: Template): NamedPart[] =>
-	template === "activities"
-		? [["the photos", page.getByRole("main").getByRole("region", { name: "ภาพกิจกรรม" })]]
-		: [];
+/** An Activity's photos, which follow the columns, as a part to place. */
+const photosOf = (page: Page): NamedPart => [
+	"the photos",
+	page.getByRole("main").getByRole("region", { name: "ภาพกิจกรรม" }),
+];
 
 /** The one link a post's picture and เปิดภาพขนาดเต็ม under it make. */
 const pictureLink = (page: Page) => frameOf(page).getByRole("link", { name: FULL_SIZE });
@@ -548,68 +484,18 @@ async function expectFrameFollows(
 	}));
 }
 
-/**
- * How far the post runs on below the lowest of `parts`, as the page is laid out now: from that
- * part's bottom to the end of the article's content, inside its padding. 0 means nothing empty
- * follows the post's last part.
- */
-async function spaceAfter(page: Page, parts: NamedPart[], label: string): Promise<number> {
-	let lowest = -Infinity;
-	for (const [name, part] of parts) {
-		const box = await boxOf(part, `${label}: ${name}`);
-		lowest = Math.max(lowest, box.y + box.height);
-	}
-	const end = await page
-		.getByRole("main")
-		.getByRole("article")
-		.evaluate(
-			(article) =>
-				article.getBoundingClientRect().bottom -
-				Number.parseFloat(getComputedStyle(article).paddingBottom),
-		);
-	return end - lowest;
-}
-
-/**
- * A post's header as it reads on its field: the publication date, the title, the summary and, on
- * Health Content, the review date.
- */
-function headerOf(page: Page, post: Post, template: Template): NamedPart[] {
+/** An Activity's header as it reads on its field: the publication date, the title, the summary. */
+function headerOf(page: Page, post: Post): NamedPart[] {
 	const field = deepField(page);
-	const header: NamedPart[] = [
+	return [
 		["the date", field.getByText(/^เผยแพร่ /)],
 		["the title", field.getByRole("heading", { level: 1, name: post.title })],
 		["the summary", field.getByText(post.summary, { exact: true })],
 	];
-	if (template === "health_content") {
-		header.push(["the review date", field.getByText(/^ทบทวนล่าสุด /)]);
-	}
-	return header;
 }
 
-/** A post's text after its header and frame, as `expectStacked` reads it: its first part. */
-function textOf(page: Page, template: Template): NamedPart {
-	const main = page.getByRole("main");
-	return template === "activities"
-		? ["the details", main.locator("dl")]
-		: ["the body", main.getByText(BODY, { exact: true })];
-}
-
-/** What each trailing part shows, in its order: the topic's are its heading, then its list. */
-function trailingOf(page: Page, topic: SyntheticTerm): Record<TrailingPart, NamedPart[]> {
-	const main = page.getByRole("main");
-	return {
-		body: [["the body", main.getByText(BODY, { exact: true })]],
-		source: [["the source", main.getByText(`แหล่งที่มา: ${SOURCE}`, { exact: true })]],
-		topic: [
-			["the topics' heading", main.getByRole("heading", { name: TOPICS_HEADING })],
-			[
-				"the topics",
-				main.getByRole("list").filter({ has: page.getByRole("link", { name: topic.label }) }),
-			],
-		],
-	};
-}
+/** An Activity's text after its header and frame: its details card. */
+const textOf = (page: Page): NamedPart => ["the details", page.getByRole("main").locator("dl")];
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
@@ -640,14 +526,9 @@ test.beforeAll(async () => {
 				...content(),
 				featured_image: { id: await uploadSyntheticPicture(admin, alt, png) },
 				...(template === "activities" ? { gallery: photos } : {}),
-				...(template === "health_content" ? { reviewed_at: REVIEWED_AT } : {}),
 			},
 			{
-				...(template === "activities"
-					? {}
-					: {
-							summary: `${SYNTHETIC_FIXTURE_MARK} สรุป${kind}บรรทัดแรก\n${SYNTHETIC_FIXTURE_MARK} บรรทัดที่สอง`,
-						}),
+				summary: `${SYNTHETIC_FIXTURE_MARK} สรุป${kind}บรรทัดแรก\n${SYNTHETIC_FIXTURE_MARK} บรรทัดที่สอง`,
 				...(template === "news"
 					? {
 							taxonomies: {
@@ -659,10 +540,7 @@ test.beforeAll(async () => {
 			},
 		);
 		pictured[template] = { ...post, alt, png };
-		plain[template] = await publishPost(template, "plain", {
-			...content(),
-			...(template === "health_content" ? { reviewed_at: REVIEWED_AT } : {}),
-		});
+		plain[template] = await publishPost(template, "plain", content());
 	}
 	const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพแนวนอน`;
 	const png = gradientPng("#123c33", "#f2d17a", WIDE_SIZE);
@@ -673,7 +551,7 @@ test.beforeAll(async () => {
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
-test("an Activity and a Health Content post open on the deep field: the breadcrumb in white, 24 px under it เผยแพร่ and the date in an accent-warm pill, the title as the page's one H1, the summary with its line breaks and Health Content's ทบทวนล่าสุด, in that order, each on the field in surface-base, at 375 and 1440 px; a part the post lacks is left out", async ({
+test("an Activity post opens on the deep field: the breadcrumb in white, 24 px under it เผยแพร่ and the date in an accent-warm pill, the title as the page's one H1 and the summary with its line breaks, in that order, each on the field in surface-base, at 375 and 1440 px; a part the post lacks is left out", async ({
 	page,
 }) => {
 	const colours = {} as Record<"white" | "warm" | "dark", string>;
@@ -685,7 +563,7 @@ test("an Activity and a Health Content post open on the deep field: the breadcru
 		colours.dark ??= await tokenColor(page, "brand-dark");
 		const field = deepField(page);
 		const breadcrumb = breadcrumbOf(page);
-		const header = headerOf(page, post, template);
+		const header = headerOf(page, post);
 		const [[, date], [, title], [, summary]] = header;
 		await expect(page.getByRole("heading", { level: 1 }), `${template}: one H1`).toHaveCount(1);
 		for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
@@ -721,7 +599,7 @@ test("an Activity and a Health Content post open on the deep field: the breadcru
 			await expect(date, `${label}: the date's 20 px line`).toHaveCSS("line-height", "20px");
 			await expect(date, `${label}: the date semibold`).toHaveCSS("font-weight", "600");
 			// Staff's line break keeps the summary's second line; at 1440 px each line fits.
-			if (template === "health_content" && viewport === DESKTOP_VIEWPORT) {
+			if (viewport === DESKTOP_VIEWPORT) {
 				expect((await shownLines(summary)).lines, `${label}: the summary's two lines`).toBe(2);
 			}
 		}
@@ -765,10 +643,9 @@ test("an Activity and a Health Content post open on the deep field: the breadcru
 test("a Post page's field has the small glow in its upper right corner from 640 px and the phone glow below, no ring or other decoration, lower corners of 32 and 24 px, and reaches 48 px under the header from 640 px and 40 px below, or 80 px below 1,024 px where the frame follows; its focus ring is accent-warm, and the frame's link keeps the page's", async ({
 	page,
 }) => {
-	for (const [post, template, widths] of [
-		[plain.health_content, "health_content", [375, 639, 640, 1024, 1440]],
-		[pictured.health_content, "health_content", [375, 1023, 1024, 1440]],
-		[plain.activities, "activities", [375, 1440]],
+	for (const [post, widths] of [
+		[plain.activities, [375, 639, 640, 1024, 1440]],
+		[pictured.activities, [375, 1023, 1024, 1440]],
 	] as const) {
 		await page.goto(post.path);
 		const field = deepField(page);
@@ -776,7 +653,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 			field.locator(':scope > [aria-hidden="true"] > *'),
 			`${post.title}: no ring or other decoration`,
 		).toHaveCount(0);
-		const header = headerOf(page, post, template);
+		const header = headerOf(page, post);
 		for (const width of widths) {
 			await page.setViewportSize({ width, height: 900 });
 			const label = `${post.title} at ${width} px`;
@@ -795,7 +672,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 			const last = await boxOf(header.at(-1)![1], `${label}: the header's last part`);
 			const fieldBox = await boxOf(field, `${label}: the field`);
 			const room =
-				post === pictured.health_content && width < 1024
+				post === pictured.activities && width < 1024
 					? FIELD_UNDER_HEADER.withFrame
 					: width < 640
 						? FIELD_UNDER_HEADER.belowSm
@@ -808,7 +685,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 	}
 
 	await page.setViewportSize(DESKTOP_VIEWPORT);
-	await page.goto(pictured.health_content.path);
+	await page.goto(pictured.activities.path);
 	const crumbs = breadcrumbOf(page).getByRole("link");
 	await expectFocusRingWhole(crumbs.first(), "the breadcrumb's first link");
 	await expect(crumbs.first(), "the field's focus ring").toHaveCSS(
@@ -826,7 +703,7 @@ test("a Post page's field has the small glow in its upper right corner from 640 
 	await expect(link, "a whole focus ring").toHaveCSS("outline-width", "3px");
 });
 
-test("from 1,024 px an Activity and a Health Content post with a picture read in two columns: the text column at most 44 rem, 3 rem from the frame's 28 rem column; the frame, white with the picture whole 10 px inside it and เปิดภาพขนาดเต็ม under the picture, starts on the field 4.25 rem under its top, level with the date's row, and runs over the field's lower edge; the field is as high as the header, the text starts 40 px under it, and เปิดภาพขนาดเต็ม links to the picture's file", async ({
+test("from 1,024 px an Activity post with a picture reads in two columns: the text column at most 44 rem, 3 rem from the frame's 28 rem column; the frame, white with the picture whole 10 px inside it and เปิดภาพขนาดเต็ม under the picture, starts on the field 4.25 rem under its top, level with the date's row, and runs over the field's lower edge; the field is as high as the header, the text starts 40 px under it, and เปิดภาพขนาดเต็ม links to the picture's file", async ({
 	page,
 }) => {
 	let levelRead = 0;
@@ -835,8 +712,8 @@ test("from 1,024 px an Activity and a Health Content post with a picture read in
 		await page.goto(post.path);
 		const field = deepField(page);
 		const breadcrumb = breadcrumbOf(page);
-		const header = headerOf(page, post, template);
-		const text = textOf(page, template);
+		const header = headerOf(page, post);
+		const text = textOf(page);
 		const { shown, frame } = pictureParts(page, post);
 		for (const width of [1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
@@ -881,7 +758,7 @@ test("from 1,024 px an Activity and a Health Content post with a picture read in
 			expect(
 				(await boxOf(text[1], `${label}: ${text[0]}`)).y - fieldBox.y - fieldBox.height,
 				`${label}: ${text[0]} 40 px under the field`,
-			).toBeCloseTo(TEXT_UNDER_FIELD.fromLg, 0);
+			).toBeCloseTo(TEXT_UNDER_FIELD, 0);
 		}
 		await expectFullSizeLinks(page, post.png, `${post.title} at 1440 px`);
 	}
@@ -890,7 +767,7 @@ test("from 1,024 px an Activity and a Health Content post with a picture read in
 	);
 });
 
-test("at 1440 px an Activity and a Health Content post without a picture keep one column, the text wider than beside a picture", async ({
+test("at 1440 px an Activity post without a picture keeps one column, the text wider than beside a picture", async ({
 	page,
 }) => {
 	for (const template of FIELD_TEMPLATES) {
@@ -952,15 +829,15 @@ test("while an Activity post with photos scrolls at 1440 px, its frame stays in 
 	);
 });
 
-test("below 1,024 px an Activity and a Health Content post with a picture read in one column: the header on the field, the frame at most 48 rem wide starting 48 px above the field's lower edge with the picture whole and เปิดภาพขนาดเต็ม inside it, then the text 32 px under the frame, an Activity's details card first and its photos after, at 320, 375, 768 and 1023 px", async ({
+test("below 1,024 px an Activity post with a picture reads in one column: the header on the field, the frame at most 48 rem wide starting 48 px above the field's lower edge with the picture whole and เปิดภาพขนาดเต็ม inside it, then its details card 32 px under the frame and its photos after, at 320, 375, 768 and 1023 px", async ({
 	page,
 }) => {
 	for (const template of FIELD_TEMPLATES) {
 		const post = pictured[template];
 		await page.goto(post.path);
 		const field = deepField(page);
-		const header = headerOf(page, post, template);
-		const text = textOf(page, template);
+		const header = headerOf(page, post);
+		const text = textOf(page);
 		const { shown, words, frame } = pictureParts(page, post);
 		for (const width of [320, 375, 768, 1023]) {
 			await page.setViewportSize({ width, height: 900 });
@@ -971,7 +848,7 @@ test("below 1,024 px an Activity and a Health Content post with a picture read i
 				["the picture", shown],
 				[FULL_SIZE, words],
 				text,
-				...photosOf(page, template),
+				photosOf(page),
 			]);
 			const box = await expectFramed(page, frame, shown, label);
 			const fieldBox = await boxOf(field, `${label}: the field`);
@@ -991,7 +868,7 @@ test("below 1,024 px an Activity and a Health Content post with a picture read i
 	}
 });
 
-test("an Activity and a Health Content post move only when motion is allowed: the header rises in as the page opens and the frame after it, while the breadcrumb, the text, an Activity's details card and its photos show at once, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
+test("an Activity post moves only when motion is allowed: the header rises in as the page opens and the frame after it, while the breadcrumb, its details card and its photos show at once, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
 	page,
 }) => {
 	const main = page.getByRole("main");
@@ -999,12 +876,12 @@ test("an Activity and a Health Content post move only when motion is allowed: th
 	for (const template of FIELD_TEMPLATES) {
 		const post = pictured[template];
 		const field = deepField(page);
-		const header = headerOf(page, post, template);
+		const header = headerOf(page, post);
 		const frame = frameOf(page);
 		const atOnce: NamedPart[] = [
 			["the breadcrumb", breadcrumbOf(page)],
-			textOf(page, template),
-			...photosOf(page, template),
+			textOf(page),
+			photosOf(page),
 		];
 		const parts: NamedPart[] = [["the field", field], ...header, ["the frame", frame], ...atOnce];
 		const layouts = async () => {
@@ -1103,7 +980,7 @@ test.describe("the lightbox", () => {
 		}
 
 		await page.goto(pictured.activities.path);
-		await photosOf(page, "activities")[0][1].getByRole("link").first().click();
+		await photosOf(page)[1].getByRole("link").first().click();
 		await expect(counter, "the photos without the picture").toHaveText("1 / 4");
 	});
 
@@ -1279,7 +1156,7 @@ test.describe("the lightbox", () => {
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("an Activity and a Health Content post show their header on the field, the frame with its picture and เปิดภาพขนาดเต็ม, and their text, at 375 and 1440 px, and the link opens the picture's file", async ({
+	test("an Activity post shows its header on the field, the frame with its picture and เปิดภาพขนาดเต็ม, and its details, at 375 and 1440 px, and the link opens the picture's file", async ({
 		page,
 	}) => {
 		for (const template of FIELD_TEMPLATES) {
@@ -1290,10 +1167,10 @@ test.describe("without JavaScript", () => {
 				await page.setViewportSize(viewport);
 				const label = `${post.title} without JavaScript at ${viewport.width} px`;
 				for (const [name, part] of [
-					...headerOf(page, post, template),
+					...headerOf(page, post),
 					["the picture", shown],
 					[FULL_SIZE, words],
-					textOf(page, template),
+					textOf(page),
 				] as NamedPart[]) {
 					await expect(part, `${label}: ${name}`).toBeVisible();
 				}
@@ -1322,341 +1199,6 @@ function testPostAccessibility(pages: string, paths: () => readonly string[]): v
 		}
 	});
 }
-
-test.describe("a Health Content post's body, source and topics", () => {
-	let topic: SyntheticTerm;
-	/** A post of each template for each trailing case, with a picture and without. */
-	const posts: TrailingPost[] = [];
-	/** Each template's post with no trailing part whose long summary outlasts its picture. */
-	const tallHeader = {} as Record<TextTemplate, TrailingPost>;
-	/** A Health Content post with two Health Topics, whose chips share a row. */
-	let twoTopics: Post;
-
-	/** Publish a `template` post holding `parts`, with `picture` and `summary` when given. */
-	async function publishTrailingPost(
-		template: TextTemplate,
-		parts: readonly TrailingPart[],
-		picture?: Picture & { id: string },
-		summary?: string,
-	): Promise<TrailingPost> {
-		const label = [parts.join("-") || "none", picture && "pictured", summary && "tall"]
-			.filter(Boolean)
-			.join("-");
-		const post = await publishPost(
-			template,
-			label,
-			{
-				...(parts.includes("body") ? { body: [portableTextBlock(BODY)] } : {}),
-				...(parts.includes("source") ? { source_text: SOURCE } : {}),
-				reviewed_at: REVIEWED_AT,
-				...(picture ? { featured_image: { id: picture.id } } : {}),
-			},
-			{ summary, ...(parts.includes("topic") ? { taxonomies: { topic: [topic.slug] } } : {}) },
-		);
-		return { ...post, template, parts, ...(picture ? { picture } : {}) };
-	}
-
-	/** The paths of the posts with no body, source or topics. */
-	const emptyPaths = () => [
-		...posts.filter(({ parts }) => parts.length === 0).map(({ path }) => path),
-		...TEXT_TEMPLATES.map((template) => tallHeader[template].path),
-	];
-
-	test.beforeAll(async () => {
-		topic = await createOwnedTerm(admin, "topic", "ผู้สูงอายุ", ownedTerms);
-		const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพ One Page ของโพสต์`;
-		const png = gradientPng("#0b6b57", "#f2d17a", ONE_PAGE_SIZE);
-		const picture = { alt, png, id: await uploadSyntheticPicture(admin, alt, png) };
-		for (const template of TEXT_TEMPLATES) {
-			for (const withPicture of [true, false]) {
-				for (const parts of TRAILING_CASES) {
-					posts.push(await publishTrailingPost(template, parts, withPicture ? picture : undefined));
-				}
-			}
-			tallHeader[template] = await publishTrailingPost(template, [], picture, LONG_SUMMARY);
-		}
-		const second = await createOwnedTerm(admin, "topic", "ไข้เลือดออก", ownedTerms);
-		twoTopics = await publishPost(
-			"health_content",
-			"two-topics",
-			{},
-			{
-				taxonomies: { topic: [topic.slug, second.slug] },
-			},
-		);
-	});
-
-	for (const template of TEXT_TEMPLATES) {
-		const { kind } = TEMPLATES[template];
-		for (const withPicture of [true, false]) {
-			test(`a ${kind} post ${withPicture ? "with" : "without"} a picture shows its body, source and topics only when it has them, in their order 2 rem apart, the first 32 px under the field below 1,024 px and 40 px from it, or 32 px under the frame where it follows the frame, and ends with its last part, at 320, 375, 1023, 1024 and 1440 px`, async ({
-				page,
-			}) => {
-				const cases = posts.filter(
-					(post) => post.template === template && (post.picture !== undefined) === withPicture,
-				);
-				for (const post of cases) {
-					await page.goto(post.path);
-					const field = deepField(page);
-					const trailing = trailingOf(page, topic);
-					const shown = post.parts.flatMap((part) => trailing[part]);
-					const pictureShown = post.picture && pictureParts(page, post.picture);
-					const picture = pictureShown?.named ?? [];
-					const framed: NamedPart[] = pictureShown ? [["the frame", pictureShown.frame]] : [];
-					for (const viewport of LAYOUT_VIEWPORTS) {
-						await page.setViewportSize(viewport);
-						const label = `${post.title} at ${viewport.width} px`;
-						const header = headerOf(page, post, template);
-						const twoColumns = pictureShown !== undefined && viewport.width >= 1024;
-						// From lg the frame is beside the text; below it, it comes after the header.
-						const column = twoColumns ? [...header, ...shown] : [...header, ...picture, ...shown];
-						await expectStacked(label, column);
-						if (twoColumns) {
-							await expectPictureBeside(
-								pictureShown.shown,
-								titleOf(page, post),
-								[...header, ...shown],
-								label,
-							);
-							expect(
-								(await boxOf(pictureShown.frame, `${label}: the frame`)).width,
-								`${label}: the frame fills its 28 rem column`,
-							).toBeCloseTo(FRAME_COLUMN, 0);
-						}
-						for (const part of (["body", "source", "topic"] as const).filter(
-							(part) => !post.parts.includes(part),
-						)) {
-							const [name, absent] = trailing[part][0];
-							await expect(absent, `${label}: no ${name}`).toHaveCount(0);
-						}
-						if (shown.length > 0) {
-							// The text starts under the frame where the frame comes before it, else under the
-							// field (Product Owner, 2026-11-14: #285 comment 6877659654, item 2).
-							const [aboveName, above] =
-								pictureShown && !twoColumns ? framed[0] : (["the field", field] as NamedPart);
-							const under =
-								pictureShown && !twoColumns
-									? TEXT_UNDER_FRAME
-									: viewport.width >= 1024
-										? TEXT_UNDER_FIELD.fromLg
-										: TEXT_UNDER_FIELD.belowLg;
-							const [firstName, first] = shown[0];
-							const aboveBox = await boxOf(above, `${label}: ${aboveName}`);
-							const firstBox = await boxOf(first, `${label}: ${firstName}`);
-							const gap = firstBox.y - aboveBox.y - aboveBox.height;
-							if (post.parts[0] === "topic") {
-								// The topics' heading sits under their own divider and padding (TopicPills.astro),
-								// so the space before the section is a lower bound on the heading's space.
-								expect(
-									gap,
-									`${label}: ${firstName} is at least ${under} px under ${aboveName}`,
-								).toBeGreaterThanOrEqual(under - 0.5);
-							} else {
-								expect(gap, `${label}: ${firstName} is ${under} px under ${aboveName}`).toBeCloseTo(
-									under,
-									0,
-								);
-							}
-							for (const [index, [name, part]] of shown.entries()) {
-								if (index === 0 || name === "the topics") continue;
-								const [prevName, prev] = shown[index - 1];
-								const prevBox = await boxOf(prev, `${label}: ${prevName}`);
-								const box = await boxOf(part, `${label}: ${name}`);
-								const apart = box.y - prevBox.y - prevBox.height;
-								if (name === "the topics' heading") {
-									expect(
-										apart,
-										`${label}: ${name} at least 2 rem under ${prevName}`,
-									).toBeGreaterThanOrEqual(TRAILING_GAP - 0.5);
-								} else {
-									expect(apart, `${label}: ${name} 2 rem under ${prevName}`).toBeCloseTo(
-										TRAILING_GAP,
-										0,
-									);
-								}
-							}
-						}
-						expect(
-							await spaceAfter(
-								page,
-								[["the field", field], ...header, ...framed, ...picture, ...shown],
-								label,
-							),
-							`${label}: nothing empty follows the post's last part`,
-						).toBeCloseTo(0, 0);
-					}
-				}
-			});
-		}
-	}
-
-	test("at 1440 px a Health Content post with no body, source or topics ends with the frame where the frame is the taller, and with the field where the header is, with no empty row after it; เปิดภาพขนาดเต็ม links to the file", async ({
-		page,
-	}) => {
-		for (const template of TEXT_TEMPLATES) {
-			const pictureTaller = posts.find(
-				(post) => post.template === template && post.parts.length === 0 && post.picture,
-			)!;
-			for (const [post, taller] of [
-				[pictureTaller, "frame"],
-				[tallHeader[template], "field"],
-			] as const) {
-				await page.goto(post.path);
-				const label = `${post.title} at 1440 px, its ${taller} the taller`;
-				const field = deepField(page);
-				const header = headerOf(page, post, template);
-				const picture = pictureParts(page, post.picture!);
-				await expectStacked(label, header);
-				await expectPictureBeside(picture.shown, titleOf(page, post), header, label);
-				const fieldEnd = await boxOf(field, label);
-				const frameEnd = await boxOf(picture.frame, label);
-				expect(
-					taller === "field"
-						? fieldEnd.y + fieldEnd.height > frameEnd.y + frameEnd.height
-						: frameEnd.y + frameEnd.height > fieldEnd.y + fieldEnd.height,
-					`${label}: the ${taller} is the taller`,
-				).toBe(true);
-				const space = await spaceAfter(
-					page,
-					[["the field", field], ...header, ["the frame", picture.frame], ...picture.named],
-					label,
-				);
-				await expectFullSizeLinks(page, post.picture!.png, label);
-				expect(
-					space,
-					`${label}: the post ends with its ${taller}, with no empty row after it`,
-				).toBeCloseTo(0, 0);
-			}
-		}
-	});
-
-	test("while a Health Content post whose header is taller than its picture scrolls at 1440 px, the frame stays in view beside the header and stops where the field ends", async ({
-		page,
-	}) => {
-		for (const template of TEXT_TEMPLATES) {
-			const post = tallHeader[template];
-			await page.goto(post.path);
-			await expectImageLoaded(pictureOf(page, post.picture!), `${post.title}: the picture`);
-			await expectFrameFollows(page, titleOf(page, post), deepField(page));
-		}
-	});
-
-	test("a Health Content post's Health Topics are chips under ประเด็นสุขภาพ: white with a 1.5 px border-default edge and brand-primary words, brand-primary with white words under the pointer, 44 px high at 320, 375 and 1440 px, 13 / 20 then 14 / 22 from 640 px and 8 then 10 px apart, each opening the list it narrows, shown at once with no effect and nothing past the window; a post without a topic shows neither the heading nor a chip", async ({
-		page,
-	}) => {
-		const colours = {} as Record<"white" | "edge" | "primary", string>;
-		for (const template of TEXT_TEMPLATES) {
-			const { kind } = TEMPLATES[template];
-			const withTopic = posts.find(
-				(post) =>
-					post.template === template && post.parts.length === 1 && post.parts[0] === "topic",
-			)!;
-			const withoutTopic = posts.find(
-				(post) => post.template === template && !post.parts.includes("topic"),
-			)!;
-			await page.goto(withoutTopic.path);
-			const absent = page.getByRole("main");
-			await expect(
-				absent.getByRole("heading", { name: TOPICS_HEADING }),
-				`${kind}: no heading`,
-			).toHaveCount(0);
-			await expect(absent.getByRole("link", { name: topic.label }), `${kind}: no chip`).toHaveCount(
-				0,
-			);
-
-			await page.goto(withTopic.path);
-			colours.white ??= await tokenColor(page, "surface-base");
-			colours.edge ??= await tokenColor(page, "border-default");
-			colours.primary ??= await tokenColor(page, "brand-primary");
-			const chip = page.getByRole("main").getByRole("link", { name: topic.label, exact: true });
-			const list = "/health/content";
-			await expect(chip, `${kind}: the chip's address`).toHaveAttribute(
-				"href",
-				`${list}?topic=${topic.slug}`,
-			);
-			// The heading and the chips show at once, with no effect, even where motion is allowed.
-			await page.emulateMedia({ reducedMotion: "no-preference" });
-			await page.reload();
-			const heading = page.getByRole("main").getByRole("heading", { name: TOPICS_HEADING });
-			const chips = page
-				.getByRole("main")
-				.getByRole("list")
-				.filter({ has: page.getByRole("link", { name: topic.label, exact: true }) });
-			expect(await heldBack(chips), `${kind}: no chip held back`).toEqual([]);
-			expect(await heldBack(heading), `${kind}: the heading not held back`).toEqual([]);
-			expect(await entersAfter(chip), `${kind}: the chip has no entrance`).toBe(-1);
-			expect(await entersAfter(heading), `${kind}: the heading has no entrance`).toBe(-1);
-			await page.emulateMedia({ reducedMotion: "reduce" });
-			for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-				await page.setViewportSize(viewport);
-				const label = `${kind} at ${viewport.width} px`;
-				await expectNoHorizontalScroll(page, label);
-				expect((await boxOf(chip, label)).height, `${label}: the chip is 44 px high`).toBeCloseTo(
-					44,
-					0,
-				);
-				await page.mouse.move(0, 0);
-				await expect(chip, `${label}: white`).toHaveCSS("background-color", colours.white);
-				// Chromium draws the 1.5 px edge on a whole CSS pixel and reads it 1px
-				// (docs/agents/playwright-test-1.63.0.md "Computed styles").
-				await expect(chip, `${label}: the 1.5 px edge`).toHaveCSS("border-top-width", "1px");
-				await expect(chip, `${label}: a border-default edge`).toHaveCSS(
-					"border-top-color",
-					colours.edge,
-				);
-				await expect(chip, `${label}: brand-primary words`).toHaveCSS("color", colours.primary);
-				await chip.hover();
-				await expect(chip, `${label}, under the pointer: brand-primary`).toHaveCSS(
-					"background-color",
-					colours.primary,
-				);
-				await expect(chip, `${label}, under the pointer: white words`).toHaveCSS(
-					"color",
-					colours.white,
-				);
-			}
-			await chip.click();
-			await expect(page, `${kind}: the chip opens the list it narrows`).toHaveURL(
-				`${list}?topic=${topic.slug}`,
-			);
-			await expect(page.getByLabel(TOPICS_HEADING), `${kind}: the list's topic`).toHaveValue(
-				topic.slug,
-			);
-		}
-
-		// The chip changes its type, side padding and spacing at 640 px (Product Owner,
-		// #286 comment 6876267675, item 1).
-		await page.goto(twoTopics.path);
-		const pair = page
-			.getByRole("main")
-			.getByRole("list")
-			.filter({ has: page.getByRole("link", { name: topic.label, exact: true }) })
-			.getByRole("link");
-		await expect(pair, "the post's two chips").toHaveCount(2);
-		for (const [width, font, padding, gap] of [
-			[639, "13px", "12px", 8],
-			[640, "14px", "16px", 10],
-		] as const) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `two chips at ${width} px`;
-			for (const chip of await pair.all()) {
-				await expect(chip, `${at}: the chip's type`).toHaveCSS("font-size", font);
-				await expect(chip, `${at}: the chip's side padding`).toHaveCSS("padding-left", padding);
-			}
-			const first = await boxOf(pair.nth(0), `${at}: the first`);
-			const next = await boxOf(pair.nth(1), `${at}: the second`);
-			// A synthetic label is long, so the second chip may wrap: the gap is the same across rows.
-			const sameRow = Math.abs(next.y - first.y) < 0.5;
-			const apart = sameRow ? next.x - first.x - first.width : next.y - first.y - first.height;
-			expect(apart, `${at}: the chips are ${gap} px apart`).toBeCloseTo(gap, 0);
-		}
-	});
-
-	testPostAccessibility("the post pages with no body, source or topics", emptyPaths);
-	testPostAccessibility("the post pages with a body, a source and Health Topics", () =>
-		posts.filter(({ parts }) => parts.length === 3).map(({ path }) => path),
-	);
-});
 
 // A News item's page (Feature 021 #699; spec #692 "A News item"; Product Owner, 2026-12-28: #699
 // comment 8145570671): the light hero with the picture whole in its card, or centred without one;
@@ -1731,10 +1273,6 @@ test.describe("a News item's page", () => {
 			card,
 		});
 	}
-
-	/** `share` of the window's width, in px, held between `least` and `most`. */
-	const fluid = (width: number, least: number, share: number, most: number) =>
-		Math.min(most, Math.max(least, width * share));
 
 	/** The box of the section `part` stands in, and the section's ground. */
 	const sectionOf = (part: Locator) =>
@@ -2332,7 +1870,10 @@ test.describe("a News item's page", () => {
 		const words = `${SYNTHETIC_FIXTURE_MARK} ${address}`;
 		const own = await bodyPicture({ caption: words }, gradientPng("#0b6b57", "#f2d17a", BROAD));
 		const paths: string[] = [];
-		for (const image of [{ featured_image: { id: own.mediaId } }, {}]) {
+		// Beside a sheet's shape the card starts at its highest, close under the breadcrumb.
+		const sheet = gradientPng("#0b6b57", "#f2d17a", ONE_PAGE_SIZE);
+		const id = await uploadSyntheticPicture(admin, "ภาพของชื่อยาว", sheet);
+		for (const image of [{ featured_image: { id } }, {}]) {
 			const draft = await createSyntheticDraft(admin, "news", LONGEST_TITLE, "long-page", {
 				data: {
 					summary: words,
@@ -2367,6 +1908,9 @@ test.describe("a News item's page", () => {
 						for (const reached of await wordsUnderDrawings(hero)) {
 							faults.push(`${where}: a drawing over ${reached}`);
 						}
+						if (state === "200%" && width < 480 && !(await nameOnOwnLine(hero))) {
+							faults.push(`${where}: the breadcrumb's last name beside its links`);
+						}
 					}
 				}
 			}
@@ -2386,13 +1930,7 @@ test.describe("a News item's page", () => {
 		const seen: Record<string, unknown> = {
 			card: await keepsEdge(card),
 			chip: await keepsEdge(topics.getByRole("link").first()),
-			lights: await hero.evaluateAll((heroes) =>
-				heroes.flatMap((one) =>
-					[one, ...one.querySelectorAll("*")]
-						.map((part) => getComputedStyle(part).backgroundImage)
-						.filter((image) => image.includes("gradient")),
-				),
-			),
+			lights: await lightsOf(hero),
 		};
 		await page.goto(gallery.path);
 		seen.picture = await keepsEdge(newsParts(page, gallery).pictures.first());

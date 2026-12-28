@@ -1,14 +1,13 @@
 // The shared filter form's clear action (Feature 007 #197; spec #190 "FilterForm clear action",
-// Seam A; Product Owner, #190 comment 6707205912, FilterForm B), in the four lists the form serves:
-// Health News has chips for its topics since Feature 021 #698.
-// The suite's own terms and entries make each list's real filtered results.
+// Seam A; Product Owner, #190 comment 6707205912, FilterForm B), in the three lists the form
+// serves: Health News and Health Content have chips for their topics since Feature 021 #698 and
+// #700. The suite's own terms and entries make each list's real filtered results.
 
 import type { Locator, Page } from "@playwright/test";
 
 import {
 	createOwnedTerm,
 	createSyntheticDocument,
-	createSyntheticDraft,
 	createSyntheticHealthService,
 	createSyntheticService,
 	devAdminActor,
@@ -79,13 +78,6 @@ const DOCUMENTS: ListForm = {
 	crumbs: [HOME_CRUMB],
 	unapplied: ["year=not-a-year"],
 };
-const HEALTH_CONTENT: ListForm = {
-	name: "Health Content",
-	path: "/health/content",
-	form: "กรองความรู้สุขภาพ",
-	heading: "ความรู้สุขภาพ",
-	crumbs: [HOME_CRUMB, SECTION_CRUMBS.health],
-};
 const DIRECTORY: ListForm = {
 	name: "Health Service Directory",
 	path: "/health-services",
@@ -93,7 +85,7 @@ const DIRECTORY: ListForm = {
 	heading: "หน่วยบริการสุขภาพที่เกี่ยวข้อง",
 	crumbs: [HOME_CRUMB, SECTION_CRUMBS.services],
 };
-const LIST_FORMS = [SERVICES, DOCUMENTS, HEALTH_CONTENT, DIRECTORY];
+const LIST_FORMS = [SERVICES, DOCUMENTS, DIRECTORY];
 
 /** One filter as a person sets it. A select's filter names the option; a text field has none. */
 interface AppliedFilter {
@@ -310,19 +302,6 @@ test.beforeAll(async () => {
 	await document("clear-other-topic", { ...matchingFields, topic: otherTopic.slug });
 	await document("clear-other-year", { ...matchingFields, year: FISCAL_YEAR - 1 });
 
-	const content = (label: string, slug: string) =>
-		published(
-			"health_content",
-			createSyntheticDraft(admin, "health_content", HEALTH_CONTENT.name, label, {
-				taxonomies: { topic: [slug] },
-			}),
-		);
-	fixtures.set(HEALTH_CONTENT, {
-		filters: [topicFilter],
-		matching: await content("clear-matching", topic.slug),
-	});
-	await content("clear-other", otherTopic.slug);
-
 	const area = await term("area", "ตำบลที่กรอง");
 	const otherArea = await term("area", "ตำบลอื่น");
 	const nameWord = thaiWord();
@@ -344,9 +323,8 @@ test.beforeAll(async () => {
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
-// Documents opens on the deep field (Feature 010 #312; DESIGN.md §7.7), as Health
-// Content does, whose suite reads its form there (testFilteredListOnField); Services and
-// the Health Service Directory since Feature 011 #339 (spec #338 "Decisions", 6).
+// Documents opens on the deep field (Feature 010 #312; DESIGN.md §7.7); Services and the Health
+// Service Directory since Feature 011 #339 (spec #338 "Decisions", 6).
 for (const list of [DOCUMENTS, SERVICES, DIRECTORY]) {
 	test(`${list.name}: the form keeps its white card and the page's brand-primary focus ring, and is the first block over the deep field's lower edge, 64 px above it below 640 px and 88 px from 640 px`, async ({
 		page,
@@ -527,9 +505,9 @@ for (const list of LIST_FORMS) {
 	});
 }
 
-testAccessibilityAndReflow("the four filtered lists", () => LIST_FORMS.map(filteredPath));
+testAccessibilityAndReflow("the three filtered lists", () => LIST_FORMS.map(filteredPath));
 
-test("the four filtered lists stay accessible and keep visible focus at 375 px", async ({
+test("the three filtered lists stay accessible and keep visible focus at 375 px", async ({
 	page,
 }) => {
 	await page.setViewportSize(PHONE_VIEWPORT);

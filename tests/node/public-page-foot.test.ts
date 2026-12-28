@@ -1,6 +1,7 @@
 // What a page of one item shows of its list at its foot (Feature 021 #699; spec #692 "New rules"
 // 4): the first of the list, in the list's order, without the page's own item, first for a News
-// page's "ข่าวล่าสุด", its four newest.
+// page's "ข่าวล่าสุด", its four newest, then for a Health Content page's "ความรู้สุขภาพอื่น", its two
+// newest (#700).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -34,6 +35,23 @@ describe("the items at a page's foot", () => {
 				`the page's own item is ${own}`,
 			);
 		}
+	});
+
+	it("are two for a page that shows two, without the page's own item, the third taking its place", () => {
+		for (const [own, expected] of [
+			["z", ["c", "b"]],
+			["c", ["b", "a"]],
+			["b", ["c", "a"]],
+			["a", ["c", "b"]],
+		] as const) {
+			assert.deepEqual(
+				idsOf(othersAtFoot(listOf("c", "b", "a"), own, 2)),
+				expected,
+				`the page's own item is ${own}`,
+			);
+		}
+		assert.deepEqual(idsOf(othersAtFoot(listOf("b", "a"), "b", 2)), ["a"]);
+		assert.deepEqual(othersAtFoot(listOf("a"), "a", 2), []);
 	});
 
 	it("are as many as there are when the list holds fewer", () => {

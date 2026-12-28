@@ -1,6 +1,6 @@
 ---
 // The hero an inner page opens on (Feature 021 #698; spec #692 "The hero (every page)"), on
-// HeroBand's light band, in its lower form: the breadcrumb on one line at every width, the page's
+// HeroBand's light band, in its lower form: the breadcrumb (Breadcrumb.astro `onHero`), the page's
 // H1 and its lead, then what the page adds, such as chips (ChipRow.astro). An item's page gives the
 // date its item was published in the slot `over-title`, and in the lead's place the summary staff
 // wrote, whose line breaks show and whose long web address wraps (#699).
@@ -86,7 +86,13 @@ const {
 			</>
 		)}
 		<div class="page-container relative">
-			<Breadcrumb items={breadcrumbTrail(section, crumbs)} onHero={withCard ? "start" : "center"} />
+			{/* Beside a card a long name ends before the drawing at the card's upper right corner. */}
+			<div class:list={[withCard && "lg:pr-27"]}>
+				<Breadcrumb
+					items={breadcrumbTrail(section, crumbs)}
+					onHero={withCard ? "start" : "center"}
+				/>
+			</div>
 			<div
 				class:list={[
 					"mt-[clamp(0.5rem,1.4vw,1rem)]",

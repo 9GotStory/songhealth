@@ -19,6 +19,19 @@ export function termsOf(
 	return data.terms?.[taxonomy] ?? [];
 }
 
+/**
+ * The label of the Health Topic an item's card names: the one that narrows the view, by its slug,
+ * else the item's first (Product Owner, 2026-12-28: #698 comment 8141557688, item 1, and #700
+ * comment 8154288090, item 2).
+ */
+export function shownTopic(
+	data: { terms?: Record<string, TaxonomyTerm[]> },
+	narrowing = "",
+): string | undefined {
+	const own = termsOf(data, "topic");
+	return (own.find(({ slug }) => slug === narrowing) ?? own[0])?.label;
+}
+
 /** Every term of `taxonomy`, flattened and sorted by label in Thai order. */
 async function listTerms(taxonomy: string): Promise<TaxonomyTerm[]> {
 	const flatten = (terms: TaxonomyTerm[]): TaxonomyTerm[] =>

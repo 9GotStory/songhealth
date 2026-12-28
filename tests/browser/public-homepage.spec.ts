@@ -13,7 +13,7 @@
 // Leadership in Leadership order (Feature 021 #695); the Frequently Used Services; the five newest
 // published News, the newest as the lead with its picture whole and four rows (Feature 021 #696);
 // four current Announcements as dated rows, three below 640 px (Feature 008 #245; spec #239
-// "Current Announcements"); a chip for each Health Topic the Health Content list's filter offers
+// "Current Announcements"); a chip for each Health Topic the Health Content list has a chip for
 // and the latest 4 Health Content items as text cards (Feature 021 #697); the latest five
 // Activities by Activity date, one large tile and four small cards (Feature 021 #696); Quick
 // Access; and the Contact Summary from Office Contact and the official channels, one panel with its
@@ -1856,7 +1856,7 @@ test("a text card's date stays whole on one line with the dot before it, under t
 	);
 });
 
-test("a chip shows for each Health Topic the Health Content list's filter offers, in the filter's order, and each opens the list narrowed to its topic, which shows only that topic's items", async ({
+test("a chip shows for each Health Topic the Health Content list offers, in the list's order, and each opens the list narrowed to its topic, which shows only that topic's items", async ({
 	page,
 }) => {
 	const dengue = await createTerm("topic", "ก ไข้เลือดออก");
@@ -1869,24 +1869,23 @@ test("a chip shows for each Health Topic the Health Content list's filter offers
 		taxonomies: { topic: [diabetes.slug] },
 	});
 	await publish("health_content", aboutDengue, aboutDiabetes);
-	// A Health Topic that only a News carries is not in the Health Content list's filter.
+	// A Health Topic that only a News carries is not among the Health Content list's.
 	await publish(
 		"news",
 		await create("news", "chip-news-only", { taxonomies: { topic: [newsOnly.slug] } }),
 	);
 
-	await page.goto("/health/content");
-	const offered = (
-		await page.getByLabel("ประเด็นสุขภาพ").locator("option:not([value=''])").allTextContents()
-	).map((label) => label.trim());
-	expect(offered, "the list's filter offers both topics").toEqual(
-		expect.arrayContaining([dengue.label, diabetes.label]),
-	);
-	expect(offered, "and not the News' topic").not.toContain(newsOnly.label);
-
 	await page.goto("/");
 	const chips = healthSection(page).getByRole("list", { name: "ประเด็นสุขภาพ" }).getByRole("link");
-	await expect(chips).toHaveText(offered);
+	const labelsOf = async (links: Locator) =>
+		(await links.allTextContents()).map((label) => label.trim());
+	const onHomepage = await labelsOf(chips);
+	expect(onHomepage, "a chip for each of the two topics").toEqual(
+		expect.arrayContaining([dengue.label, diabetes.label]),
+	);
+	expect(onHomepage, "and not for the News' topic").not.toContain(newsOnly.label);
+	const listChips = page.getByRole("main").getByRole("navigation", { name: "ประเด็นสุขภาพ" });
+	const chosen: string[][] = [];
 	for (const [topic, shown, other] of [
 		[dengue, aboutDengue, aboutDiabetes],
 		[diabetes, aboutDiabetes, aboutDengue],
@@ -1900,7 +1899,7 @@ test("a chip shows for each Health Topic the Health Content list's filter offers
 			ownTitles(await listedTitles(page), [shown, other]),
 			`the list narrowed to ${topic.label}`,
 		).toEqual([shown.title]);
-		await expect(page.getByLabel("ประเด็นสุขภาพ")).toHaveValue(topic.slug);
+		chosen.push(await labelsOf(listChips.locator('[aria-current="true"]')));
 	}
 	// A pill on surface-soft whose edge turns green under the pointer.
 	await page.goto("/");
@@ -1936,6 +1935,15 @@ test("a chip shows for each Health Topic the Health Content list's filter offers
 		"at rest": atRest,
 		"under the pointer": pointedAt,
 		"under 44 px high": { 1440: [], 768: [], 375: [], 320: [] },
+	});
+	// The list's chips open with ทุกประเด็น, which the Homepage has not.
+	await page.goto("/health/content");
+	expect(
+		{ offered: await labelsOf(listChips.getByRole("link")), chosen },
+		"the list's chips, and the one chosen after each of the two was pressed",
+	).toEqual({
+		offered: ["ทุกประเด็น", ...onHomepage],
+		chosen: [[dengue.label], [diabetes.label]],
 	});
 });
 

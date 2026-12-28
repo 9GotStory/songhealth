@@ -1,16 +1,15 @@
 // Screenshot content for the public list filters (#176; spec #174 "Public list filters"): for each
-// filtered list, a term that one of its published entries carries; a Document Type, a Service
-// Category and a Health Topic that only drafts carry; and Health Topics that only one list's
-// published entries carry. Captures each list's filter form at 1440 and 375 px, its selects shown
-// as the lists of their options (scripts/capture-screenshots.mjs), so a choice that leads to an
-// empty list shows before the change and is gone after it.
+// list with the filter form, a term that one of its published entries carries; a Document Type, a
+// Service Category and a Health Topic that only drafts carry; and Health Topics that only one
+// list's published entries carry. Captures each list's filter form at 1440 and 375 px, its selects
+// shown as the lists of their options (scripts/capture-screenshots.mjs), so a choice that leads to
+// an empty list shows before the change and is gone after it.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 
-/** Each filtered list's address and the file-name base of its captures. */
+/** Each such list's address and the file-name base of its captures. */
 const LISTS = [
 	{ name: "documents", path: "/documents" },
-	{ name: "health-content", path: "/health/content" },
 	{ name: "services", path: "/services" },
 ];
 

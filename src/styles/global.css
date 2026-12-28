@@ -54,9 +54,11 @@
 	/*
 	 * Contrast fixes (#51; readings in DESIGN.md §3.2). Figma's text-secondary on surface-soft
 	 * is below the 4.5:1 text minimum, and border-default on white is below the 3:1 minimum for
-	 * an input boundary (WCAG 2.2 SC 1.4.3, 1.4.11).
+	 * an input boundary (WCAG 2.2 SC 1.4.3, 1.4.11). text-secondary-on-soft
+	 * keeps the minimum on the light hero too, where the blue and the green lights mix (#700
+	 * comment 8157518684).
 	 */
-	--color-text-secondary-on-soft: #5d6a64;
+	--color-text-secondary-on-soft: #5a6761;
 	--color-border-input: #7a8a83;
 
 	/*

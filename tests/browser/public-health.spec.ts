@@ -9,16 +9,17 @@
 // (ADR 0004); each report's page at /health/reports/{slug} shows its summary, reporting period,
 // fiscal year and source, and links to its report Document. Health Reports never appear among
 // Health Content. Drafts, unpublished and trashed entries never show, and their addresses answer
-// the site 404. An image in a body whose media item was deleted is left out. The topic filter of
-// /health/content offers only the Health Topics that published Health Content carries (spec #174
+// the site 404. An image in a body whose media item was deleted is left out. The topic chips of
+// /health/content offer only the Health Topics that published Health Content carries (spec #174
 // "Public list filters").
 //
-// /health/content opens on the deep field (Feature 009 #282; spec #280 "List heading", "What
-// follows a list's heading"): its breadcrumb, the label สุขภาพ, the H1 ความรู้สุขภาพ and its lead, with
-// its filter form first over the field's lower edge (public.helpers.ts testFilteredListOnField).
-// /health and /health/reports open on it too (Feature 011 #339; spec #338 "Decisions", 5 and 13):
-// /health under the label สุขภาพ with its two destinations over the field's lower edge, as the
-// Service catalog's cards since Feature 014 (#420; spec #417 "The cards"), and /health/reports
+// /health/content and an item's page open on the light hero (Feature 021 #700; spec #692 "Health
+// Content list", "Health Content page"): the list with its Health Topics as chips and its items as
+// text cards, the page with its picture whole in the hero's card, its text in one column and the
+// two newest others under it.
+// /health and /health/reports open on the deep field (Feature 011 #339; spec #338 "Decisions", 5
+// and 13): /health under the label สุขภาพ with its two destinations over the field's lower edge, as
+// the Service catalog's cards since Feature 014 (#420; spec #417 "The cards"), and /health/reports
 // under the same label with its rows and pager there (testListOnField), each report a white row
 // with the report's tile and one link over the whole row (#342; spec #338 "The Health Reports
 // list"). A Health Report's page opens on the field with the Post page's header and one white card
@@ -60,7 +61,9 @@ import {
 	createSyntheticHealthReport,
 	deleteMedia,
 	devAdminActor,
+	gradientPng,
 	nativeRefusalOf,
+	ONE_PAGE_SIZE,
 	portableTextBlock,
 	portableTextImage,
 	publishEntryAt,
@@ -85,64 +88,98 @@ import {
 	LIST_END,
 	LeadingEntries,
 	SECTION_CRUMBS,
+	HERO_WIDTHS,
+	LONGEST_TITLE,
+	LONGEST_TOPIC,
+	MOBILE_VIEWPORT,
+	PHONE_VIEWPORT,
+	SHOWN_BY_FOCUS_ALONE,
+	TEXT_SPACING,
 	boxOf,
-	cardList,
 	cardOverFieldEdge,
 	cardOverFieldEdgeAsSpecified,
+	chipsOf,
+	chipsWith,
 	detailOf,
+	drawingRounds,
+	emptyLook,
+	emptyLookAsSpecified,
 	entersAfter,
 	expect,
 	expectBlocksOverFieldEdge,
 	expectBreadcrumb,
-	expectEmptyStateUnderForm,
 	expectFilteredEmpty,
 	expectFocusRingWhole,
 	expectImageLoaded,
 	expectGridRevealsBelowShortWindow,
+	expectLiftsAlike,
 	expectListMovesOnlyWhenAllowed,
+	expectNoAxeViolations,
+	expectNoHorizontalScroll,
+	expectNoTextCutOff,
+	expectPictureWhole,
 	expectPostTitleSizes,
 	expectPreviewRenders,
 	expectDestinationCardsUnderPointer,
 	expectSiteNotFound,
+	expectVisibleFocusOnEveryStop,
 	fieldParts,
 	fileBlockAsSpecified,
 	fileBlockAt,
 	fileBlockLook,
 	fileBlockLookAsSpecified,
 	fileBlockOf,
+	fluid,
+	gutterAt,
+	heldBack,
+	heroFormOf,
+	holdsNoLines,
 	isoDay,
+	itemsPerRow,
+	keepsEdge,
 	keyboardHrefsFrom,
 	lightRowTile,
 	lightRowTileStates,
+	lightsOf,
 	listedItem,
 	listedTitles,
 	listHeading,
 	movingSurface,
-	offeredLabels,
 	ownTitles,
+	pageDrawn,
 	pointAtRowEdge,
 	pressInside,
 	readDestinationCards,
+	readFocusBelowWindow,
 	readHeaderOnField,
+	roomUnderHero,
+	roundsOf,
 	rowShadow,
 	rowTileLook,
 	rowTileShape,
 	rowTileShapeAt,
 	rowTileStates,
+	settled,
+	shownAddress,
+	shownBox,
 	shownLines,
+	shownOpacity,
 	shownWhole,
 	siteTitleParts,
+	smallTargets,
 	test,
 	testAccessibilityAndReflow,
-	testFilteredListOnField,
 	testHeadingOnField,
-	testListCards,
 	testListOnField,
 	textStyle,
 	thaiDate,
 	tokenColor,
 	unavailableNoticeIn,
+	unsizedPicture,
+	waveAndNext,
 	whileNonePublished,
+	withLargeText,
+	wordsUnderDrawings,
 	linkCoversRow,
 	menuEntry,
 } from "./public.helpers";
@@ -188,8 +225,10 @@ const HEALTH_CARDS = [
 	},
 ] as const satisfies readonly DestinationCard[];
 
-/** The name of the filter form of /health/content. */
-const CONTENT_FILTER_FORM = "กรองความรู้สุขภาพ";
+/** The name of a row of Health Topics as chips, on the list and on an item's page. */
+const TOPICS_ROW = "ประเด็นสุขภาพ";
+/** The heading over the other Health Content at the foot of an item's page. */
+const OTHER_CONTENT = "ความรู้สุขภาพอื่น";
 
 /** What /health/content shows when its Health Topic matches nothing. */
 const CONTENT_FILTERED_EMPTY = {
@@ -251,19 +290,30 @@ test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
 // First in the suite, while the runtime holds only its own Health Content: each item is returned to
 // draft for this test and published again at its own date.
-test("with no published Health Content, /health/content shows ยังไม่มีความรู้สุขภาพ under its filter form over the field's lower edge, with no card and no pager", async ({
+test("with no published Health Content, /health/content opens on the centred hero with no row of Health Topics, over the empty state's card with its drawing and ยังไม่มีความรู้สุขภาพ, with no way back, no card and no pager", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
 	await whileNonePublished(admin, "health_content", async () => {
 		const response = await page.goto("/health/content");
 		expect(response?.status(), "GET /health/content").toBe(200);
-		await expect(cardList(page).cards).toHaveCount(0);
-		await expectEmptyStateUnderForm(
-			page,
-			page.getByRole("form", { name: CONTENT_FILTER_FORM }),
-			"ยังไม่มีความรู้สุขภาพ",
-		);
+		const { topics, cards, pager, message, hero } = contentListParts(page);
+		const tint = await tokenColor(page, "bg-page");
+		expect({
+			form: await contentListForm(page),
+			counts: [await topics.count(), await cards.count(), await pager.count()],
+			message: (await message.allTextContents()).map((words) => words.trim()),
+			links: await message.getByRole("link").count(),
+			look: await emptyLook(message),
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+		}).toEqual({
+			form: centredForm(3, 1440),
+			counts: [0, 0, 0],
+			message: ["ยังไม่มีความรู้สุขภาพ"],
+			links: 0,
+			look: await emptyLookAsSpecified(page, "book"),
+			wave: { wave: tint, whole: true, next: tint },
+		});
 	});
 });
 
@@ -486,12 +536,11 @@ test("/health/content narrows to one Health Topic with ?topic=, keeps it in the 
 	const newestFirst = fixtures.toReversed().map((content) => content.title);
 
 	await page.goto("/health/content");
-	// The filter is a plain GET form: it works without JavaScript and keeps the topic in the address.
-	const filter = page.getByRole("form", { name: CONTENT_FILTER_FORM });
-	await filter.getByLabel("ประเด็นสุขภาพ").selectOption({ label: topic.label });
-	await filter.getByRole("button", { name: "แสดงผล" }).click();
+	// A chip is a plain link: it works without JavaScript and keeps the topic in the address.
+	const { topics } = contentListParts(page);
+	await topics.getByRole("link", { name: topic.label, exact: true }).click();
 	await expect(page).toHaveURL(`/health/content?topic=${topic.slug}`);
-	await expect(filter.getByLabel("ประเด็นสุขภาพ")).toHaveValue(topic.slug);
+	await expect(topics.locator('[aria-current="true"]')).toHaveText(topic.label);
 	expect(await listedTitles(page), "the topic's first page").toEqual(
 		newestFirst.slice(0, CONTENT_PAGE_SIZE),
 	);
@@ -528,7 +577,7 @@ test("/health/content narrows to one Health Topic with ?topic=, keeps it in the 
 	).toHaveAttribute("href", "/health/content");
 });
 
-test("the /health/content topic filter offers only the Health Topics that published Health Content carries, and an address naming another shows the empty state", async ({
+test("/health/content offers ทุกประเด็น and then a chip for each Health Topic that published Health Content carries, in the topics' order, the one the address names chosen in brand-dark with white words; a topic only a draft or another list carries is not offered, and an address naming one shows the empty state with no chip chosen; the form is gone", async ({
 	page,
 }) => {
 	const offered = await createTerm("topic", "การแพทย์แผนไทย");
@@ -544,57 +593,415 @@ test("the /health/content topic filter offers only the Health Topics that publis
 	await publishContent(content);
 	await publishEntryAt(admin, "news", news.id);
 
+	const own = [offered, draftOnly, newsOnly];
+	const offers = [
+		["ทุกประเด็น", "/health/content"],
+		[offered.label, `/health/content?topic=${offered.slug}`],
+	] as const;
 	await page.goto("/health/content");
-	expect(
-		await offeredLabels(
-			page.getByRole("form", { name: CONTENT_FILTER_FORM }).getByLabel("ประเด็นสุขภาพ"),
-			[offered, draftOnly, newsOnly],
+	const { main, topics, message, pager } = contentListParts(page);
+	const seen: Record<string, unknown> = {
+		controls: await main.locator("form, select, button").count(),
+		// The row's name is for assistive technology alone.
+		named: await topics.evaluateAll((rows) =>
+			rows.map((row) => [row.getAttribute("aria-label"), row.querySelectorAll("span").length]),
 		),
-		"a topic that only a draft or another list carries is not offered",
-	).toEqual([offered.label]);
-
-	for (const term of [draftOnly, newsOnly]) {
-		await expectFilteredEmpty(page, `/health/content?topic=${term.slug}`, CONTENT_FILTERED_EMPTY);
+		whole: await ownTopicChips(page, own),
+	};
+	const expected: typeof seen = {
+		controls: 0,
+		named: [[TOPICS_ROW, 0]],
+		whole: await chipsWith(page, offers, "ทุกประเด็น"),
+	};
+	await page.goto(`/health/content?topic=${offered.slug}`);
+	seen.narrowed = await ownTopicChips(page, own);
+	expected.narrowed = await chipsWith(page, offers, offered.label);
+	for (const slug of [draftOnly.slug, newsOnly.slug, syntheticSlug("no-such-topic")]) {
+		const path = `/health/content?topic=${slug}`;
+		await expectFilteredEmpty(page, path, CONTENT_FILTERED_EMPTY);
+		seen[path] = {
+			chips: await ownTopicChips(page, own),
+			look: await emptyLook(message),
+			pager: await pager.count(),
+		};
+		expected[path] = {
+			chips: await chipsWith(page, offers, undefined),
+			look: await emptyLookAsSpecified(page, "book"),
+			pager: 0,
+		};
 	}
+	expect(seen).toEqual(expected);
 });
 
-testFilteredListOnField({
-	path: "/health/content",
-	crumbs: [HOME_CRUMB, SECTION_CRUMBS.health],
-	heading: { label: "สุขภาพ", title: "ความรู้สุขภาพ", lead: CONTENT_LEAD },
-	icon: "heart-pulse",
-	form: CONTENT_FILTER_FORM,
-	pageSize: CONTENT_PAGE_SIZE,
-	pastLast: "ไม่พบความรู้สุขภาพในหน้านี้",
-	filteredEmpty: CONTENT_FILTERED_EMPTY,
-	createTopic: (label) => createTerm("topic", label),
-	publishItem: async (label, topic, picture) => {
-		const content = await createContent(label, {
-			...(picture ? { data: { featured_image: { id: picture } } } : {}),
-			taxonomies: { topic: [topic.slug] },
-		});
-		await publishContent(content);
-		return content;
-	},
-	uploadPicture: () => uploadSyntheticPicture(admin, "ภาพความรู้สุขภาพสำหรับทดสอบ"),
+/** The parts of the Health Content list, as the page shows them now. */
+function contentListParts(page: Page) {
+	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	return {
+		main,
+		hero,
+		title: hero.getByRole("heading", { level: 1, name: "ความรู้สุขภาพ", exact: true }),
+		lead: hero.getByText(CONTENT_LEAD, { exact: true }),
+		topics: hero.getByRole("navigation", { name: TOPICS_ROW, exact: true }),
+		cards: main.getByRole("article"),
+		pager: page.getByRole("navigation", { name: "การแบ่งหน้า" }),
+		message: main.getByTestId("empty-panel"),
+	};
+}
+
+/** How the hero of the Health Content list lies as the page is laid out now. */
+async function contentListForm(page: Page) {
+	const { hero, title, lead, topics } = contentListParts(page);
+	const breadcrumb = hero.getByRole("navigation", { name: "เส้นทางนำทาง" });
+	const card = hero.getByTestId("picture-frame");
+	return heroFormOf(page, { hero, words: [breadcrumb, title, lead, topics], title, card });
+}
+
+/** A Health Content hero with no card, of `words` parts, in a window of `width`. */
+const centredForm = (words: number, width: number) => ({
+	words,
+	stacked: true,
+	centred: true,
+	aligned: true,
+	card: "none",
+	drawings: width >= 1024 ? ["heart", "syringe"] : [],
+	hidden: true,
+	covered: [],
 });
 
-testListCards({
-	path: "/health/content",
-	icon: "heart-pulse",
-	createLabel: (label) => createTerm("topic", label),
-	uploadPicture: () => uploadSyntheticPicture(admin, "ภาพความรู้สุขภาพสำหรับทดสอบการ์ด"),
-	pageSize: CONTENT_PAGE_SIZE,
-	publishItem: async (label, { term, summary, picture }) => {
-		const item = await createContent(label, {
-			data: {
-				...(summary ? { summary } : {}),
-				...(picture ? { featured_image: { id: picture } } : {}),
-			},
-			...(term ? { taxonomies: { topic: [term.slug] } } : {}),
+/** The first chip of the list's Health Topics and those of `terms`: the runtime holds others. */
+async function ownTopicChips(page: Page, terms: readonly SyntheticTerm[]) {
+	const chips = await chipsOf(contentListParts(page).topics);
+	return chips.filter(
+		({ label }, index) => index === 0 || terms.some((term) => term.label === label),
+	);
+}
+
+/** Publish `count` Health Content of `topic` now, oldest first, and give them newest first. */
+async function publishContents(
+	label: string,
+	count: number,
+	{
+		topic,
+		topics = topic ? [topic] : [],
+		data,
+	}: { topic?: SyntheticTerm; topics?: SyntheticTerm[]; data?: Record<string, unknown> } = {},
+) {
+	const published: DraftFixture[] = [];
+	for (let index = 0; index < count; index += 1) {
+		const item = await createContent(`${label}-${index}`, {
+			...(data ? { data } : {}),
+			...(topics.length > 0 ? { taxonomies: { topic: topics.map(({ slug }) => slug) } } : {}),
 		});
-		return { item, at: await publishContent(item) };
-	},
+		await publishContent(item);
+		published.unshift(item);
+	}
+	return published;
+}
+
+/** The lines a text card shows, from its top down. */
+const linesOf = (card: Locator) =>
+	card.evaluate((element) =>
+		[...element.querySelectorAll<HTMLElement>("p, h2, h3")]
+			.filter((line) => line.checkVisibility())
+			.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+			.map((line) => line.innerText.replace(/\s+/g, " ").trim()),
+	);
+
+/** How text cards lie in the window now: how many to a row, and the px between two of them. */
+async function cardsLie(cards: Locator, width: number) {
+	const [first, second, third] = [cards.nth(0), cards.nth(1), cards.nth(2)];
+	const at = await boxOf(first, `the first card at ${width} px`);
+	const beside = await boxOf(second, `the second card at ${width} px`);
+	const under = width < 768 ? second : third;
+	return {
+		rows: await itemsPerRow(cards),
+		across: width < 768 ? "under" : Math.round(beside.x - at.x - at.width),
+		down: (await under.count())
+			? Math.round((await boxOf(under, "the card under it")).y - at.y - at.height)
+			: "one row",
+	};
+}
+
+/** The same as DESIGN.md §7.9 has it, for `count` cards. */
+const cardsLieAsSpecified = (count: number, width: number) => {
+	const gap = width >= 1100 ? 24 : width >= 768 ? 16 : 12;
+	const perRow = width < 768 ? 1 : 2;
+	return {
+		rows: Array.from({ length: Math.ceil(count / perRow) }, (_, row) =>
+			Math.min(perRow, count - row * perRow),
+		),
+		across: width < 768 ? "under" : gap,
+		down: count > perRow ? gap : "one row",
+	};
+};
+
+test("the Health Content list opens on the centred hero: its breadcrumb, H1, lead and Health Topics one under another in the middle, a heart and a syringe at its top corners from 1,024 px that reach no word, and none below; its H1 is 52 px at most", async ({
+	page,
+}) => {
+	await publishContents("hero", 1, { topic: await createTerm("topic", "ก สุขภาพใจ") });
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	await page.goto("/health/content");
+	const { title } = contentListParts(page);
+	for (const width of HERO_WIDTHS) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = {
+			form: await contentListForm(page),
+			size: (await title.count()) === 1 && Math.round((await textStyle(title)).size) <= 52,
+		};
+		expected[width] = { form: centredForm(4, width), size: true };
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("each Health Content is a text card with no picture, icon or drawing: its first Health Topic and its date on one line, its title as an H2, which alone names its one link, and its whole summary, at every width; two to a row from 768 px and one below; one without a topic or a summary shows its date and title", async ({
+	page,
+}) => {
+	const first = await createTerm("topic", "ก โภชนาการ");
+	const second = await createTerm("topic", "ข การออกกำลังกาย");
+	const summary = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปความรู้ที่ยาวหลายบรรทัดและแสดงครบทุกความกว้าง ".repeat(6).trim()}`;
+	await publishContents("card-under", 1);
+	const [bare] = await publishContents("card-bare", 1);
+	const full = await createContent("card-full", {
+		data: {
+			summary,
+			featured_image: { id: await uploadSyntheticPicture(admin, "ภาพที่การ์ดไม่แสดง") },
+		},
+		taxonomies: { topic: [second.slug, first.slug] },
+	});
+	const at = thaiDate(await publishContent(full));
+
+	await page.goto("/health/content");
+	const { cards, main } = contentListParts(page);
+	const surface = cards.first().getByTestId("text-card-surface");
+	const groundOf = (parts: Locator) =>
+		parts.evaluateAll((all) => all.map((part) => getComputedStyle(part).backgroundColor));
+	const seen: Record<string, unknown> = {
+		pictures: await cards.locator("img, svg").count(),
+		levels: await cards
+			.getByRole("heading")
+			.evaluateAll((all) => [...new Set(all.map((heading) => heading.localName))]),
+		link: await cards
+			.first()
+			.getByRole("link")
+			.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+		named: await cards.first().getByRole("link", { name: full.title, exact: true }).count(),
+		card: await groundOf(surface),
+		section: await groundOf(main.locator('[data-testid="page-hero"] + *')),
+	};
+	const expected: typeof seen = {
+		pictures: 0,
+		levels: ["h2"],
+		link: [`/health/content/${full.slug}`],
+		named: 1,
+		card: [await tokenColor(page, "bg-page")],
+		section: [await tokenColor(page, "surface-base")],
+	};
+	const count = await cards.count();
+	for (const width of [1440, 1100, 1099, 1024, 768, 767, 640, 375, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = {
+			lie: await cardsLie(cards, width),
+			full: await linesOf(cards.nth(0)),
+			bare: await linesOf(cards.nth(1)),
+		};
+		expected[width] = {
+			lie: cardsLieAsSpecified(count, width),
+			full: [`${first.label} · ${at}`, full.title, summary],
+			bare: [at, bare.title],
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("a Health Content of two Health Topics names its first, and in a view narrowed to either names the one chosen", async ({
+	page,
+}) => {
+	const first = await createTerm("topic", "ก ฟันและช่องปาก");
+	const second = await createTerm("topic", "ข เด็กเล็ก");
+	const item = await createContent("two-topics", {
+		taxonomies: { topic: [first.slug, second.slug] },
+	});
+	const at = thaiDate(await publishContent(item));
+	const seen: string[] = [];
+	for (const query of ["", `?topic=${first.slug}`, `?topic=${second.slug}`]) {
+		await page.goto(`/health/content${query}`);
+		seen.push((await linesOf(listedItem(page, item.title)))[0]);
+	}
+	expect(seen).toEqual([first, first, second].map(({ label }) => `${label} · ${at}`));
+});
+
+test("under the pointer and on the keyboard's focus a card of the Health Content list rises 4 px with the lifted shadow, a green edge and its title underlined, and stays in its place with reduced motion preferred", async ({
+	page,
+}) => {
+	const [item] = await publishContents("lift", 1);
+	await page.goto("/health/content");
+	const card = contentListParts(page).cards.first();
+	const title = card.getByRole("heading", { level: 2 });
+	await expect(title).toHaveText(item.title);
+	const surface = card.getByTestId("text-card-surface");
+	await expectLiftsAlike(
+		page,
+		{ card, surface, link: card.getByRole("link"), title },
+		"a card of the list",
+	);
+});
+
+test("a page past the last of the Health Content list keeps the centred hero and shows ไม่พบความรู้สุขภาพในหน้านี้ in the empty state's card, whose way back keeps the Health Topic, with no pager", async ({
+	page,
+}) => {
+	const topic = await createTerm("topic", "ก หน้าเกิน");
+	await publishContents("past", 1, { topic });
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [path, back] of [
+		["/health/content?page=10000", "/health/content"],
+		[`/health/content?topic=${topic.slug}&page=2`, `/health/content?topic=${topic.slug}`],
+	]) {
+		const response = await page.goto(path);
+		const { cards, message, pager } = contentListParts(page);
+		seen[path] = {
+			status: response?.status(),
+			cards: await cards.count(),
+			words: await page.getByText("ไม่พบความรู้สุขภาพในหน้านี้", { exact: true }).count(),
+			back: await message
+				.getByRole("link", { name: "กลับไปหน้าแรกของรายการ", exact: true })
+				.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+			look: await emptyLook(message),
+			pager: await pager.count(),
+			form: await contentListForm(page),
+		};
+		expected[path] = {
+			status: 200,
+			cards: 0,
+			words: 1,
+			back: [back],
+			look: await emptyLookAsSpecified(page, "book"),
+			pager: 0,
+			form: centredForm(4, 1440),
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("the Health Content list moves only when motion is allowed: its hero, its pager and an empty state show at once, each drawing plays one round, and a card below the window waits and shows as it comes in or takes the keyboard's focus; with reduced motion preferred, and on paper, nothing moves", async ({
+	page,
+}) => {
+	const topic = await createTerm("topic", "ก เคลื่อนไหว");
+	await publishContents("motion", CONTENT_PAGE_SIZE + 1, { topic });
+	const path = `/health/content?topic=${topic.slug}`;
+	const { hero, main, cards, title, lead, topics, pager, message } = contentListParts(page);
+	const running = () => page.evaluate(() => document.getAnimations().length);
+	await page.goto(path);
+	const still = { running: await running(), held: await heldBack(main) };
+	await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+	await page.goto(path);
+	const paper = { running: await running(), held: await heldBack(main) };
+	await page.emulateMedia({ media: "screen" });
+	await page.goto(path);
+	await pageDrawn(page);
+	const last = cards.last();
+	const entersOf = async (part: Locator) =>
+		(await part.count()) === 1 ? entersAfter(part) : "missing";
+	const drawings = async () => ((await hero.count()) ? drawingRounds(hero) : "no hero");
+	const moving = {
+		atOnce: [
+			await entersOf(title),
+			await entersOf(lead),
+			await entersOf(topics),
+			await entersOf(pager),
+		],
+		drawings: await drawings(),
+		waits: await shownOpacity(last),
+	};
+	await last.scrollIntoViewIfNeeded();
+	const comes = await settled(() => shownOpacity(last), 1);
+	await page.goto(path);
+	const focused = await readFocusBelowWindow(last);
+	await page.goto("/health/content?page=10000");
+	const empty = { enters: await entersOf(message), drawings: await drawings() };
+	const rounds = roundsOf(["heart", "syringe"]);
+	expect({ still, paper, moving, comes, focused, empty }).toEqual({
+		still: { running: 0, held: [] },
+		paper: { running: 0, held: [] },
+		moving: { atOnce: [-1, -1, -1, -1], drawings: rounds, waits: 0 },
+		comes: 1,
+		focused: SHOWN_BY_FOCUS_ALONE,
+		empty: { enters: -1, drawings: rounds },
+	});
+});
+
+test("on the Health Content list the keyboard goes from the breadcrumb to the Health Topics, the cards and the pager, each stop's ring whole; every target is 44 px high and wide at least, and axe finds nothing at 375 and 1,440 px, on a first page, a narrowed one and an empty one", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const topic = await createTerm("topic", "ก แป้นพิมพ์");
+	const items = await publishContents("keyboard", CONTENT_PAGE_SIZE + 1, { topic });
+	const narrowed = `/health/content?topic=${topic.slug}`;
+	const small: Record<string, string[]> = {};
+	for (const path of ["/health/content", narrowed, "/health/content?page=10000"]) {
+		await page.goto(path);
+		for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
+			await page.setViewportSize(viewport);
+			const where = `${path} at ${viewport.width} px`;
+			await expectNoAxeViolations(page, where);
+			await expectVisibleFocusOnEveryStop(page, where);
+			const targets = await smallTargets(page.getByRole("main"));
+			if (targets.length > 0) small[where] = targets;
+		}
+	}
+	await page.goto(narrowed);
+	const { topics, cards, pager } = contentListParts(page);
+	await page.getByRole("navigation", { name: "เส้นทางนำทาง" }).getByRole("link").last().focus();
+	const stops = [
+		...(await topics.getByRole("link").all()),
+		...(await cards.getByRole("link").all()),
+		pager.getByRole("link", { name: "หน้าถัดไป" }),
+	];
+	const missed: number[] = [];
+	for (const [index, stop] of stops.entries()) {
+		await page.keyboard.press("Tab");
+		if (!(await stop.evaluate((element) => element === document.activeElement))) {
+			missed.push(index);
+		}
+	}
+	expect({ small, missed, cards: await cards.count(), chips: await topics.count() }).toEqual({
+		small: {},
+		missed: [],
+		cards: items.length - 1,
+		chips: 1,
+	});
+});
+
+test.describe("the Health Content list without JavaScript", () => {
+	test.use({ javaScriptEnabled: false });
+
+	test("it shows its hero and its cards, and a Health Topic's chip, ทุกประเด็น and the pager each open their view", async ({
+		page,
+	}) => {
+		const topic = await createTerm("topic", "ก ไม่ใช้สคริปต์");
+		const items = await publishContents("no-js", CONTENT_PAGE_SIZE + 1, { topic });
+		await page.goto("/health/content");
+		const { lead, topics, cards, pager } = contentListParts(page);
+		await expect(cards.first()).toContainText(items[0].title);
+		const press = async (row: Locator, name: string) => {
+			const link = row.getByRole("link", { name, exact: true });
+			if (await link.count()) await link.click();
+			return [shownAddress(page), ownTitles(await listedTitles(page), items).length];
+		};
+		expect([
+			await lead.count(),
+			await press(topics, topic.label),
+			await press(pager, "หน้าถัดไป"),
+			await press(topics, "ทุกประเด็น"),
+		]).toEqual([
+			1,
+			[`/health/content?topic=${topic.slug}`, CONTENT_PAGE_SIZE],
+			[`/health/content?topic=${topic.slug}&page=2`, 1],
+			["/health/content", CONTENT_PAGE_SIZE],
+		]);
+	});
 });
 
 test("a Health Content page shows its topics, source, last review date, picture with its alt text and body under its breadcrumb", async ({
@@ -652,26 +1059,627 @@ test("a Health Content page shows its topics, source, last review date, picture 
 	).toHaveCount(0);
 });
 
-test("a Health Content item whose featured image was deleted from the media library shows the plain visual with the heart-pulse icon on its list, and no broken image", async ({
+test.describe("a Health Content item's page on the light hero", () => {
+	const FULL_SIZE = "เปิดภาพขนาดเต็ม";
+	const BODY = `${SYNTHETIC_FIXTURE_MARK} เนื้อหาของความรู้สุขภาพ`;
+	const SOURCE = `${SYNTHETIC_FIXTURE_MARK} กรมควบคุมโรค กระทรวงสาธารณสุข`;
+	const SUMMARY = `${SYNTHETIC_FIXTURE_MARK} สรุปบรรทัดแรก\nสรุปบรรทัดที่สอง`;
+	const LANDSCAPE = { width: 1000, height: 560 };
+	const text = { body: [portableTextBlock(BODY)], source_text: SOURCE };
+	const BODY_PICTURE = `${SYNTHETIC_FIXTURE_MARK} ภาพท้ายเนื้อหา`;
+
+	/** A published item and what its page shows: its title, and its picture's name if it has one. */
+	interface Item {
+		path: string;
+		title: string;
+		alt?: string;
+	}
+	const items = {} as Record<
+		"portrait" | "landscape" | "unsized" | "plain" | "gone" | "body" | "source" | "title",
+		Item
+	>;
+	let topics: SyntheticTerm[];
+
+	/** The parts of a Health Content item's page, as the page shows them now. */
+	function contentParts(page: Page) {
+		const main = page.getByRole("main");
+		const hero = main.getByTestId("page-hero");
+		const others = main.getByRole("region", { name: OTHER_CONTENT, exact: true });
+		return {
+			main,
+			hero,
+			breadcrumb: hero.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+			date: hero.getByText(/^เผยแพร่ /),
+			title: hero.getByRole("heading", { level: 1 }),
+			summary: hero.getByText(SUMMARY),
+			reviewed: hero.getByText(/^ทบทวนล่าสุด /),
+			topics: hero.getByRole("navigation", { name: TOPICS_ROW, exact: true }),
+			card: hero.getByTestId("picture-frame"),
+			body: main.getByText(BODY, { exact: true }),
+			source: main.getByText(`แหล่งที่มา: ${SOURCE}`, { exact: true }),
+			others,
+			cards: others.getByRole("article"),
+		};
+	}
+
+	/** How the hero of an item's page lies as the page is laid out now. */
+	function contentForm(page: Page) {
+		const { hero, breadcrumb, date, title, summary, reviewed, topics, card } = contentParts(page);
+		const words = [breadcrumb, date, title, summary, reviewed, topics];
+		return heroFormOf(page, { hero, words, title, card });
+	}
+
+	test.beforeAll(async ({ browser }) => {
+		topics = [await createTerm("topic", "ก เบาหวาน"), await createTerm("topic", "ข ความดัน")];
+		const about = { summary: SUMMARY, reviewed_at: "2026-09-23T17:30:00.000Z" };
+		const taxonomies = { topic: topics.map(({ slug }) => slug) };
+		const make = async (name: keyof typeof items, fields: DraftFields, alt?: string) => {
+			const item = await createContent(`page-${name}`, fields);
+			await publishContent(item);
+			items[name] = { path: `/health/content/${item.slug}`, title: item.title, alt };
+		};
+		for (const [name, size] of [
+			["portrait", ONE_PAGE_SIZE],
+			["landscape", LANDSCAPE],
+		] as const) {
+			const alt = `${SYNTHETIC_FIXTURE_MARK} ภาพ ${name}`;
+			const id = await uploadSyntheticPicture(admin, alt, gradientPng("#0b6b57", "#f2d17a", size));
+			await make(name, { data: { ...about, ...text, featured_image: { id } }, taxonomies }, alt);
+		}
+		const canvas = await browser.newPage();
+		const unsized = await unsizedPicture(admin, canvas);
+		await canvas.close();
+		await make("unsized", { data: { featured_image: unsized } });
+		await make("plain", { data: { ...about, ...text }, taxonomies });
+		const deleted = await uploadSyntheticPicture(admin, `${SYNTHETIC_FIXTURE_MARK} ภาพที่ถูกลบ`);
+		await make("gone", { data: { ...about, featured_image: { id: deleted } }, taxonomies });
+		const removed = await deleteMedia(admin, deleted);
+		expect(removed.ok, `deleting the picture: ${nativeRefusalOf(removed)}`).toBe(true);
+		const inBody = await uploadSyntheticMedia(admin);
+		await make("body", {
+			data: { body: [...text.body, portableTextImage(inBody, BODY_PICTURE)] },
+		});
+		await make("source", { data: { source_text: SOURCE } });
+		await make("title", {});
+	});
+
+	test("it opens on the light hero: the breadcrumb, เผยแพร่ and the date, the title as the page's one H1, the summary with its line breaks, ทบทวนล่าสุด and the Health Topics as chips to the list each narrows, none of them chosen, one under another; with a picture its card stands at their right from 1,024 px and under them below, and without one, or with one whose file was deleted, the words are one centred column, with a heart and a syringe either way that reach no word", async ({
+		page,
+	}) => {
+		test.setTimeout(90_000);
+		const small = {
+			color: await (async () => {
+				await page.goto(items.plain.path);
+				const color = await tokenColor(page, "text-secondary-on-soft");
+				// What keeps 4.5:1 on the hero (DESIGN.md §3.2; #700 comment 8157518684).
+				expect(color).toBe("rgb(90, 103, 97)");
+				return color;
+			})(),
+			fontSize: "14px",
+		};
+		const chips = await chipsWith(
+			page,
+			topics.map(({ label, slug }) => [label, `/health/content?topic=${slug}`] as const),
+			undefined,
+		);
+		const look = (part: Locator) =>
+			part.evaluateAll((parts) =>
+				parts.map((one) => {
+					const { color, fontSize } = getComputedStyle(one);
+					return { color, fontSize };
+				}),
+			);
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const name of ["portrait", "landscape", "plain", "gone"] as const) {
+			await page.goto(items[name].path);
+			const parts = contentParts(page);
+			const withCard = name === "portrait" || name === "landscape";
+			seen[name] = {
+				headings: await page.getByRole("heading", { level: 1 }).allTextContents(),
+				date: await look(parts.date),
+				reviewed: await look(parts.reviewed),
+				reviewedOn: await parts.reviewed.allInnerTexts(),
+				breaks: await parts.summary.evaluateAll((all) =>
+					all.map((one) => getComputedStyle(one).whiteSpaceCollapse),
+				),
+				topics: await chipsOf(parts.topics),
+				pictures: await parts.hero.getByRole("img").count(),
+				links: await parts.hero.getByRole("link", { name: FULL_SIZE }).count(),
+			};
+			expected[name] = {
+				headings: [items[name].title],
+				date: [small],
+				reviewed: [small],
+				reviewedOn: ["ทบทวนล่าสุด 24 ก.ย. 2569"],
+				breaks: ["preserve-breaks"],
+				topics: chips,
+				pictures: withCard ? 1 : 0,
+				links: withCard ? 1 : 0,
+			};
+			for (const width of HERO_WIDTHS) {
+				await page.setViewportSize({ width, height: 900 });
+				seen[`${name} at ${width} px`] = {
+					form: await contentForm(page),
+					size: Math.round((await textStyle(page.getByRole("heading", { level: 1 }))).size),
+				};
+				expected[`${name} at ${width} px`] = {
+					form: withCard
+						? {
+								words: 6,
+								stacked: true,
+								centred: false,
+								aligned: false,
+								card: width >= 1024 ? "beside" : "under",
+								drawings: ["syringe", "heart"],
+								hidden: true,
+								covered: [],
+							}
+						: centredForm(6, width),
+					size: Math.round(fluid(width, 26, 0.034, 44)),
+				};
+			}
+		}
+		expect(seen).toEqual(expected);
+	});
+
+	test("the hero's card holds the picture whole, a portrait one 620 px high at most, a landscape one 480 px, and one whose size EmDash could not record as a landscape one", async ({
+		page,
+	}) => {
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const [name, size, most] of [
+			["portrait", ONE_PAGE_SIZE, 620],
+			["landscape", LANDSCAPE, 480],
+			["unsized", { width: 400, height: 600 }, 480],
+		] as const) {
+			await page.goto(items[name].path);
+			const card = contentParts(page).card;
+			for (const width of [1440, 1024, 768, 375, 320]) {
+				await page.setViewportSize({ width, height: 900 });
+				const key = `${name} at ${width} px`;
+				if (!(await card.count())) {
+					seen[key] = "no card";
+					expected[key] = "a card";
+					continue;
+				}
+				const shown = await expectPictureWhole(card.locator("img"), key);
+				const room = (await boxOf(card, key)).width - 28;
+				const share = name === "portrait" ? 0.78 : 0.66;
+				const high = Math.min(most, 900 * share);
+				const scale = Math.min(1, high / size.height, room / size.width);
+				// EmDash's smaller copies of a picture have whole sides, so its shape is 1 px off at most.
+				const [wide, tall] = [size.width * scale, size.height * scale];
+				const near = Math.abs(shown.width - wide) <= 1 && Math.abs(shown.height - tall) <= 1;
+				seen[key] = near ? [wide, tall] : [shown.width, shown.height];
+				expected[key] = [wide, tall];
+			}
+		}
+		expect(seen).toEqual(expected);
+	});
+
+	test("the body is one centred column on white, 960 px wide at most, a picture at its end included, and แหล่งที่มา follows it at 15 px under a rule; a source without a body has no rule, and an item with neither has no white section, so the hero's wave takes the page's colour", async ({
+		page,
+	}) => {
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const [name, has] of [
+			["plain", ["body", "source"]],
+			["body", ["body"]],
+			["source", ["source"]],
+			["title", []],
+		] as const) {
+			const shows = (part: string) => (has as readonly string[]).includes(part);
+			await page.goto(items[name].path);
+			const { main, hero, body, source } = contentParts(page);
+			const inText = page.locator("div").filter({ has: page.getByText(BODY, { exact: true }) });
+			const white = await tokenColor(page, "surface-base");
+			const tint = await tokenColor(page, "bg-page");
+			const ground = has.length > 0 ? white : tint;
+			seen[name] = {
+				parts: [await body.count(), await source.count()],
+				pictures: await inText.last().getByRole("img", { name: BODY_PICTURE }).count(),
+				morePictures: await main.getByRole("heading", { name: "ภาพเพิ่มเติม" }).count(),
+				wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+				source: await source.evaluateAll((all) =>
+					all.map((one) => {
+						const { fontSize, color, borderTopWidth, borderTopColor, paddingTop } =
+							getComputedStyle(one);
+						const rule =
+							borderTopWidth === "0px"
+								? "none"
+								: `${borderTopWidth} ${borderTopColor}, ${paddingTop} over it`;
+						return { fontSize, color, rule };
+					}),
+				),
+			};
+			expected[name] = {
+				parts: [Number(shows("body")), Number(shows("source"))],
+				pictures: Number(name === "body"),
+				morePictures: 0,
+				wave: { wave: ground, whole: true, next: ground },
+				source: shows("source")
+					? [
+							{
+								fontSize: "15px",
+								color: await tokenColor(page, "text-secondary"),
+								rule: shows("body")
+									? `1px ${await tokenColor(page, "border-default")}, 16px over it`
+									: "none",
+							},
+						]
+					: [],
+			};
+			if (has.length === 0) continue;
+			for (const width of [320, 768, 1007, 1008, 1440]) {
+				await page.setViewportSize({ width, height: 900 });
+				const key = `${name} at ${width} px`;
+				const over = await shownBox(hero);
+				const first = await boxOf(shows("body") ? body : source, key);
+				const under = await boxOf(shows("source") ? source : body, key);
+				seen[key] = {
+					under: over && Math.round(first.y - over.y - over.height),
+					width: Math.round(first.width),
+					centred: Math.abs(first.x + first.width / 2 - width / 2) <= 1,
+					apart: has.length === 2 && Math.round(under.y - first.y - first.height),
+				};
+				expected[key] = {
+					under: Math.round(fluid(width, 12, 0.02, 28)),
+					width: Math.min(960, width - 2 * gutterAt(width)),
+					centred: true,
+					apart: has.length === 2 && 32,
+				};
+			}
+		}
+		expect(seen).toEqual(expected);
+	});
+
+	test("nothing of the hero or the text waits as the page opens and its drawings play one round, where a card of ความรู้สุขภาพอื่น shows as it comes into the window or takes the keyboard's focus; with reduced motion preferred nothing moves", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 500 });
+		await page.goto(items.plain.path);
+		const { main, hero, title, summary, topics, body, cards } = contentParts(page);
+		const still = {
+			running: await page.evaluate(() => document.getAnimations().length),
+			held: await heldBack(main),
+		};
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await page.goto(items.plain.path);
+		await pageDrawn(page);
+		const atOnce: number[] = [];
+		for (const part of [title, summary, topics, body]) atOnce.push(await entersAfter(part));
+		const last = cards.last();
+		const moving = {
+			atOnce,
+			drawings: await drawingRounds(hero),
+			waits: await shownOpacity(last),
+		};
+		await last.scrollIntoViewIfNeeded();
+		const comes = await settled(() => shownOpacity(last), 1);
+		await page.goto(items.plain.path);
+		const focused = await readFocusBelowWindow(last);
+		expect({ cards: await cards.count(), still, moving, comes, focused }).toEqual({
+			cards: 2,
+			still: { running: 0, held: [] },
+			moving: {
+				atOnce: [-1, -1, -1, -1],
+				drawings: roundsOf(["heart", "syringe"]),
+				waits: 0,
+			},
+			comes: 1,
+			focused: SHOWN_BY_FOCUS_ALONE,
+		});
+	});
+
+	test("on the keyboard the focus goes from the breadcrumb to the chips, the picture's link, the list's link and the two cards, each ring whole; every target is 44 px high and wide at least, and axe finds nothing at 375 and 1,440 px", async ({
+		page,
+	}) => {
+		test.setTimeout(90_000);
+		await page.goto(items.portrait.path);
+		const { breadcrumb, hero, others, cards } = contentParts(page);
+		await breadcrumb.getByRole("link").last().focus();
+		const missed: string[] = [];
+		for (const stop of [
+			...(await contentParts(page).topics.getByRole("link").all()),
+			hero.getByRole("link", { name: FULL_SIZE }),
+			others.getByRole("link", { name: "ความรู้สุขภาพทั้งหมด", exact: true }),
+			...(await cards.getByRole("link").all()),
+		]) {
+			await page.keyboard.press("Tab");
+			if (!(await stop.evaluate((element) => element === document.activeElement))) {
+				missed.push(await stop.innerText());
+			}
+			await expectFocusRingWhole(stop, "a stop of the page");
+		}
+		const small: string[][] = [];
+		for (const { path } of [items.portrait, items.plain, items.title]) {
+			await page.goto(path);
+			for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
+				await page.setViewportSize(viewport);
+				small.push(await smallTargets(page.getByRole("main")));
+				await expectNoAxeViolations(page, `${path} at ${viewport.width} px`);
+			}
+		}
+		expect({ missed, small: small.flat() }).toEqual({ missed: [], small: [] });
+	});
+
+	test.describe("without JavaScript", () => {
+		test.use({ javaScriptEnabled: false });
+
+		test("the page shows its hero, its picture whole, its text and ความรู้สุขภาพอื่น", async ({
+			page,
+		}) => {
+			await page.goto(items.portrait.path);
+			const { date, title, summary, reviewed, topics, body, source, card, cards } =
+				contentParts(page);
+			const parts = { body, source, title, date, summary, reviewed, topics };
+			const missing: string[] = [];
+			for (const [name, part] of Object.entries(parts)) {
+				if (!(await part.isVisible())) missing.push(name);
+			}
+			const others: boolean[] = [];
+			for (const one of await cards.all()) {
+				await one.scrollIntoViewIfNeeded();
+				others.push(await one.getByRole("heading", { level: 3 }).isVisible());
+			}
+			const picture = (await card.count()) === 1;
+			if (picture) await expectPictureWhole(card.locator("img"), "the hero's picture");
+			expect({ missing, others, picture }).toEqual({
+				missing: [],
+				others: [true, true],
+				picture: true,
+			});
+		});
+	});
+});
+
+test("at a Health Content page's foot ความรู้สุขภาพอื่น shows the two newest others in the list's order, also where the page's own is among them, as white text cards on the page's colour with their first Health Topic, date and summary at every width, two to a row from 768 px, under a link to the whole list", async ({
 	page,
 }) => {
-	const media = await uploadSyntheticMedia(admin);
-	expect(media.mediaId, "the synthetic image must upload").toBeDefined();
-	const content = await createContent("image-gone", {
-		data: { featured_image: { id: media.mediaId } },
+	const topic = await createTerm("topic", "ก การนอน");
+	const later = await createTerm("topic", "ข การพักผ่อน");
+	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปของการ์ดท้ายหน้า`;
+	const [newest, second, third] = await publishContents("foot", 3, {
+		topics: [topic, later],
+		data: { summary },
 	});
-	await publishContent(content);
-	const removed = await deleteMedia(admin, media.mediaId!);
-	expect(removed.ok, `deleting the media item: ${nativeRefusalOf(removed)}`).toBe(true);
+	const today = thaiDate(new Date().toISOString());
+	const others = page.getByRole("main").getByRole("region", { name: OTHER_CONTENT, exact: true });
+	const cards = others.getByRole("article");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [own, shown] of [
+		[third, [newest, second]],
+		[newest, [second, third]],
+	] as const) {
+		await page.goto(`/health/content/${own.slug}`);
+		seen[own.title] = await cards.evaluateAll((articles) =>
+			articles.map((article) => ({
+				title: article.querySelector("h3")?.textContent?.trim(),
+				links: [...article.querySelectorAll("a")].map((link) => link.getAttribute("href")),
+			})),
+		);
+		expected[own.title] = shown.map(({ title, slug }) => ({
+			title,
+			links: [`/health/content/${slug}`],
+		}));
+	}
+	seen.place = await others.evaluateAll((all) =>
+		all.map((section) => ({
+			inArticle: section.closest("article") !== null,
+			last: section.closest("main")!.lastElementChild!.contains(section),
+			ground: getComputedStyle(section).backgroundColor,
+			cards: [...section.querySelectorAll('[data-testid="text-card-surface"]')].map(
+				(card) => getComputedStyle(card).backgroundColor,
+			),
+			list: section.querySelector("a")?.getAttribute("href"),
+		})),
+	);
+	const white = await tokenColor(page, "surface-base");
+	expected.place = [
+		{
+			inArticle: false,
+			last: true,
+			ground: await tokenColor(page, "bg-page"),
+			cards: [white, white],
+			list: "/health/content",
+		},
+	];
+	for (const width of [1440, 1100, 1099, 768, 767, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] =
+			(await cards.count()) > 0
+				? { lie: await cardsLie(cards, width), lines: await linesOf(cards.first()) }
+				: "no card";
+		expected[width] = {
+			lie: cardsLieAsSpecified(2, width),
+			lines: [`${topic.label} · ${today}`, second.title, summary],
+		};
+	}
+	expect(seen).toEqual(expected);
+});
 
+test("one, two or three Health Content show as many cards of half the row, the free place at the right left empty; one other leaves the same at a page's foot, and with no other ความรู้สุขภาพอื่น is left out, with room over the footer", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	await whileNonePublished(admin, "health_content", async () => {
+		const seen: Record<string, unknown> = {};
+		const cards = page.getByRole("main").getByRole("article");
+		const lie = async (shown: Locator) => ({
+			rows: await itemsPerRow(shown),
+			places: await shown.evaluateAll((all) =>
+				all.map((card) => {
+					const { left, width } = card.getBoundingClientRect();
+					return [Math.round(left), Math.round(width)];
+				}),
+			),
+		});
+		const items: DraftFixture[] = [];
+		for (const count of [1, 2, 3]) {
+			items.push(...(await publishContents(`few-${count}`, 1)));
+			await page.goto("/health/content");
+			seen[count] = {
+				...(await lie(cards)),
+				wave: await waveAndNextOf(page),
+			};
+			if (count > 2) continue;
+			// A window this low leaves no room under the hero by itself.
+			await page.setViewportSize({ width: 1440, height: 300 });
+			await page.goto(`/health/content/${items[0].slug}`);
+			const others = page
+				.getByRole("main")
+				.getByRole("region", { name: OTHER_CONTENT, exact: true });
+			const wave = await waveAndNextOf(page);
+			seen[`${count - 1} others`] =
+				count === 1
+					? { section: await others.count(), wave, room: wave && (await roomUnderHero(page)) }
+					: await lie(others.getByRole("article"));
+			await page.setViewportSize(DESKTOP_VIEWPORT);
+		}
+		const white = await tokenColor(page, "surface-base");
+		const tint = await tokenColor(page, "bg-page");
+		const onWhite = { wave: white, whole: true, next: white };
+		const [left, right] = [
+			[120, 588],
+			[732, 588],
+		];
+		expect(seen).toEqual({
+			1: { rows: [1], places: [left], wave: onWhite },
+			"0 others": { section: 0, wave: { wave: tint, whole: true, next: tint }, room: 56 },
+			2: { rows: [2], places: [left, right], wave: onWhite },
+			"1 others": { rows: [1], places: [left] },
+			3: { rows: [2, 1], places: [left, right, left], wave: onWhite },
+		});
+	});
+});
+
+/** The colour of the hero's wave and of what follows it, or undefined with no light hero. */
+async function waveAndNextOf(page: Page) {
+	const hero = page.getByRole("main").getByTestId("page-hero");
+	return (await hero.count()) === 1 ? waveAndNext(hero) : undefined;
+}
+
+test("on the Health Content list and an item's page every text is whole from 320 to 1,440 px with the longest title and topic, a long summary and a long web address, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(240_000);
+	const topic = await createTerm("topic", LONGEST_TOPIC);
+	const words = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปความรู้ที่ยาว ".repeat(8)}https://example.invalid/health/content/annual-health-service-plan-of-the-district-2570.pdf`;
+	const sheet = gradientPng("#0b6b57", "#f2d17a", ONE_PAGE_SIZE);
+	const image = { id: await uploadSyntheticPicture(admin, "ภาพของชื่อยาว", sheet) };
+	const longest: DraftFixture[] = [];
+	for (const featured_image of [undefined, undefined, image]) {
+		const item = await createSyntheticDraft(admin, "health_content", LONGEST_TITLE, "whole", {
+			data: {
+				summary: words,
+				source_text: words,
+				reviewed_at: "2026-09-23T17:30:00.000Z",
+				body: [portableTextBlock(words)],
+				...(featured_image ? { featured_image } : {}),
+			},
+			taxonomies: { topic: [topic.slug] },
+		});
+		await publishContent(item);
+		longest.unshift(item);
+	}
+	const paths = [
+		"/health/content",
+		`/health/content?topic=${topic.slug}`,
+		"/health/content?page=10000",
+		...longest.slice(0, 2).map(({ slug }) => `/health/content/${slug}`),
+	];
+	const faults: string[] = [];
+	const read = async (view: Page, state: string) => {
+		for (const path of paths) {
+			await view.goto(path);
+			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
+			const main = view.getByRole("main");
+			const hero = main.getByTestId("page-hero");
+			if (!(await hero.count())) faults.push(`${path}: no light hero`);
+			for (const width of HERO_WIDTHS) {
+				await view.setViewportSize({ width, height: 900 });
+				const where = `${path}, ${state}, at ${width} px`;
+				const found = await textFaults(view, where);
+				const broken = await main
+					.locator("time")
+					.evaluateAll((dates) => dates.filter((date) => date.getClientRects().length > 1).length);
+				if (broken) found.push(`${where}: ${broken} dates on two lines`);
+				for (const [index, title] of (await main.getByRole("heading").all()).entries()) {
+					if (!(await holdsNoLines(title))) found.push(`${where}: heading ${index + 1} held`);
+				}
+				if (await hero.count()) {
+					for (const under of await wordsUnderDrawings(hero)) {
+						found.push(`${where}: a drawing over ${under}`);
+					}
+				}
+				faults.push(...found);
+			}
+		}
+	};
+	await read(page, "as it is");
+	await read(page, "spacing");
+	await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
+	expect(faults).toEqual([]);
+});
+
+/** What `view` cuts off or scrolls sideways for, as the page is laid out now. */
+async function textFaults(view: Page, where: string): Promise<string[]> {
+	const found: string[] = [];
+	const note = (error: Error) => found.push(error.message.slice(0, 600));
+	await expectNoHorizontalScroll(view, where).catch(note);
+	await expectNoTextCutOff(view, where, "main").catch(note);
+	return found;
+}
+
+test("under forced colours each chip, text card and button of the Health Content list, and the card and chips of an item's page, keep an edge, the chosen chip's thicker than another's, and the hero draws no light", async ({
+	page,
+}) => {
+	const topic = await createTerm("topic", "ก สีบังคับ");
+	const featured_image = { id: await uploadSyntheticPicture(admin, "ภาพสำหรับสีบังคับ") };
+	const [item] = await publishContents("forced", CONTENT_PAGE_SIZE + 1, {
+		topic,
+		data: { featured_image },
+	});
+	await page.emulateMedia({ forcedColors: "active" });
 	await page.goto("/health/content");
-	const card = listedItem(page, content.title);
-	await expect(card, "the list still lists the item").toHaveCount(1);
-	await expect(card.locator("img"), "no picture for it").toHaveCount(0);
-	await expect(
-		card.getByTestId("news-visual").locator("svg.lucide-heart-pulse"),
-		"the plain visual with the list's icon",
-	).toHaveCount(1);
+	const { hero, topics, cards, pager, message } = contentListParts(page);
+	const chip = (name: string) => topics.getByRole("link", { name, exact: true });
+	const thickness = (part: Locator) =>
+		part.evaluateAll((all) => all.map((one) => parseFloat(getComputedStyle(one).borderTopWidth)));
+	const [chosen] = await thickness(chip("ทุกประเด็น"));
+	const [other] = await thickness(chip(topic.label));
+	const seen: Record<string, unknown> = {
+		chosen: await keepsEdge(chip("ทุกประเด็น")),
+		other: await keepsEdge(chip(topic.label)),
+		thicker: chosen > other,
+		card: await keepsEdge(cards.first().getByTestId("text-card-surface")),
+		pager: await keepsEdge(pager.getByRole("link", { name: "หน้าถัดไป" })),
+		lights: await lightsOf(hero),
+	};
+	await page.goto("/health/content?page=10000");
+	seen.empty = [await keepsEdge(message), await keepsEdge(message.getByRole("link"))];
+	await page.goto(`/health/content/${item.slug}`);
+	const others = page.getByRole("main").getByRole("region", { name: OTHER_CONTENT, exact: true });
+	seen.page = [
+		await keepsEdge(hero.getByTestId("picture-frame")),
+		await keepsEdge(chip(topic.label)),
+		await keepsEdge(others.getByTestId("text-card-surface").first()),
+		await lightsOf(hero),
+	];
+	expect(seen).toEqual({
+		chosen: true,
+		other: true,
+		thicker: true,
+		card: true,
+		pager: true,
+		lights: [],
+		empty: [true, true],
+		page: [true, true, true, []],
+	});
 });
 
 test("an image or gallery picture in a Health Content body whose media item was deleted is left out, and the rest of the body still shows", async ({
@@ -1553,6 +2561,7 @@ test("a signed preview link renders a draft Health Content or Health Report, kep
 		["health_reports", await createReport("preview"), "/health/reports"],
 	] as const) {
 		await expectPreviewRenders(page, admin, collection, draft, `${path}/${draft.slug}`);
+		await expect(page.getByRole("main").getByText(/^เผยแพร่/), "no date yet").toHaveCount(0);
 	}
 });
 

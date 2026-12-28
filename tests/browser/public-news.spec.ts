@@ -66,11 +66,13 @@ import {
 } from "./cms.helpers";
 import {
 	boxOf,
-	canvasJpeg,
+	chipsOf,
+	chipsWith,
 	deepField,
 	DESKTOP_VIEWPORT,
 	drawingRounds,
-	drawingsShown,
+	emptyLook,
+	emptyLookAsSpecified,
 	entersAfter,
 	expect,
 	expectBreadcrumb,
@@ -91,6 +93,7 @@ import {
 	HOME_CRUMB,
 	itemsPerRow,
 	keepsEdge,
+	lightsOf,
 	listedItem,
 	listedTitles,
 	LONGEST_TITLE,
@@ -102,6 +105,7 @@ import {
 	PHONE_VIEWPORT,
 	pictureFrame,
 	readFocusBelowWindow,
+	roomUnderHero,
 	roundsOf,
 	SECTION_CRUMBS,
 	selfRunningEnds,
@@ -117,7 +121,7 @@ import {
 	textStyle,
 	thaiDate,
 	tokenColor,
-	unsizedPhoto,
+	unsizedPicture,
 	waveAndNext,
 	whileNonePublished,
 	withLargeText,
@@ -261,42 +265,6 @@ async function heroForm(page: Page) {
 	return heroFormOf(page, { hero, words: [breadcrumb, title, lead, views, topics], title, card });
 }
 
-/** Each chip of `row`, in order: its words, its address, and whether it shows and says it is on. */
-function chipsOf(row: Locator) {
-	return row.getByRole("link").evaluateAll((links) =>
-		links.map((link) => {
-			const style = getComputedStyle(link);
-			return {
-				label: link.textContent.trim(),
-				href: link.getAttribute("href"),
-				current: link.getAttribute("aria-current"),
-				ground: style.backgroundColor,
-				words: style.color,
-				tall: link.getBoundingClientRect().height >= 44,
-			};
-		}),
-	);
-}
-
-/** The chips `row` should show: the one named `chosen` in brand-dark, any other in white. */
-async function chipsWith(
-	page: Page,
-	chips: ReadonlyArray<readonly [label: string, href: string]>,
-	chosen: string | undefined,
-) {
-	const white = await tokenColor(page, "surface-base");
-	const dark = await tokenColor(page, "brand-dark");
-	const ink = await tokenColor(page, "text-primary");
-	return chips.map(([label, href]) => ({
-		label,
-		href,
-		current: label === chosen ? "true" : null,
-		ground: label === chosen ? dark : white,
-		words: label === chosen ? white : ink,
-		tall: true,
-	}));
-}
-
 /** The two views of the News, which every state of both lists offers. */
 const VIEWS = [
 	["ข่าวทั้งหมด", "/news"],
@@ -332,18 +300,6 @@ async function pictureOf(name: string, size: { width: number; height: number }) 
 }
 
 const LANDSCAPE = { width: 1200, height: 750 };
-
-/** A picture whose size EmDash could not record, as an image field's value (#696 retro). */
-async function unsizedPicture(page: Page) {
-	const { mediaId } = await uploadSyntheticMedia(admin, {
-		filename: "news-unsized.jpg",
-		file: {
-			bytes: new Uint8Array(unsizedPhoto(await canvasJpeg(page, { width: 400, height: 600 }))),
-			type: "image/jpeg",
-		},
-	});
-	return { id: mediaId! };
-}
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
@@ -386,32 +342,11 @@ test("with no published News each list opens on the centred hero with its two vi
 				pager: 0,
 				message: [list.empty],
 				links: 0,
-				look: await emptyLookAsSpecified(page),
+				look: await emptyLookAsSpecified(page, "news"),
 			};
 		}
 	});
 	expect(seen).toEqual(expected);
-});
-
-/** How the card of an empty list looks: its ground, its edge, and the drawing it holds. */
-async function emptyLook(message: Locator) {
-	if ((await message.count()) !== 1) return "missing";
-	const { names, hidden } = await drawingsShown(message);
-	return {
-		...(await message.evaluate((card) => {
-			const { backgroundColor, borderTopStyle, borderTopWidth } = getComputedStyle(card);
-			return { ground: backgroundColor, edge: `${borderTopStyle} ${borderTopWidth}` };
-		})),
-		drawings: names,
-		hidden,
-	};
-}
-
-const emptyLookAsSpecified = async (page: Page) => ({
-	ground: await tokenColor(page, "surface-base"),
-	edge: "dashed 1px",
-	drawings: ["news"],
-	hidden: true,
 });
 
 /** Where the heading over the earlier News stands: over the cards of the region it names. */
@@ -425,13 +360,6 @@ async function earlierPlace(page: Page) {
 	const heading = await boxOf(earlier, "the heading");
 	const first = await boxOf(cards.first(), "the first card");
 	return heading.y + heading.height <= first.y ? `over ${count} cards` : "beside or under them";
-}
-
-/** The space between the hero's lower edge and the footer, in px. */
-async function roomUnderHero(page: Page) {
-	const hero = await boxOf(listParts(page).hero, "the hero");
-	const footer = await boxOf(page.getByRole("contentinfo"), "the footer");
-	return Math.round(footer.y - hero.y - hero.height);
 }
 
 test("on a first page the newest News is in the hero's card with ล่าสุด, its date, its title, อ่านรายละเอียด and its picture, and is not repeated; the others follow under ข่าวก่อนหน้านี้, twelve News in all, and with one News alone no heading follows, only 28 px of room over the footer on a phone; a second page and a view narrowed to a Health Topic show the centred hero and every item as a card", async ({
@@ -822,7 +750,7 @@ test("Health News offers ทุกประเด็น and then a chip for each
 		};
 		expected[path] = {
 			chips: await chipsWith(page, offered, undefined),
-			look: await emptyLookAsSpecified(page),
+			look: await emptyLookAsSpecified(page, "news"),
 			pager: 0,
 		};
 	}
@@ -838,7 +766,7 @@ test("a picture card shows a portrait, a square and a landscape picture whole on
 }) => {
 	test.setTimeout(120_000);
 	const topic = await createTerm("topic", "คุ้มครองผู้บริโภค");
-	const unsized = await unsizedPicture(page);
+	const unsized = await unsizedPicture(admin, page);
 	const taxonomies = { topic: [topic.slug] };
 	const summary = "สรุปที่การ์ดไม่แสดง";
 	const items: Array<readonly [shape: string, item: DraftFixture, at: string]> = [];
@@ -987,7 +915,7 @@ test("the hero's card shows a landscape, a square and a portrait picture whole, 
 		["landscape", LANDSCAPE],
 		["square", { width: 800, height: 800 }],
 		["portrait", ONE_PAGE_SIZE],
-		["unsized", await unsizedPicture(page)],
+		["unsized", await unsizedPicture(admin, page)],
 		["none", undefined],
 	] as const) {
 		const featured_image = size && ("id" in size ? size : await pictureOf(`การ์ด ${shape}`, size));
@@ -1110,7 +1038,7 @@ test("a page past the last of each list keeps the centred hero and shows ไม�
 			centred: (await heroFormOrNone(page))?.centred,
 		};
 		expected[path] = {
-			look: await emptyLookAsSpecified(page),
+			look: await emptyLookAsSpecified(page, "news"),
 			newest: 0,
 			tall: true,
 			centred: true,
@@ -1208,13 +1136,7 @@ test("under forced colours the hero's card, each chip, a picture card, the pager
 		"the pager's button": await keepsEdge(pager.getByRole("link", { name: "หน้าถัดไป" })),
 		"the chosen one stands out":
 			((await edge(chosen))[0] ?? 0) > ((await edge(other))[0] ?? Number.POSITIVE_INFINITY),
-		lights: await hero.evaluateAll((heroes) =>
-			heroes.flatMap((one) =>
-				[one, ...one.querySelectorAll("*")]
-					.map((part) => getComputedStyle(part).backgroundImage)
-					.filter((image) => image.includes("gradient")),
-			),
-		),
+		lights: await lightsOf(hero),
 	};
 	await page.goto("/news?page=10000");
 	seen["the empty state's card"] = await keepsEdge(listParts(page).message);
@@ -1585,7 +1507,7 @@ test("at a News page's foot ข่าวล่าสุด shows the four newest
 }) => {
 	const landscape = { featured_image: await pictureOf("แนวนอน", LANDSCAPE) };
 	const portrait = { featured_image: await pictureOf("แนวตั้ง", { width: 600, height: 848 }) };
-	const unsized = { featured_image: await unsizedPicture(page) };
+	const unsized = { featured_image: await unsizedPicture(admin, page) };
 	const items: DraftFixture[] = [];
 	for (const [index, data] of [{}, {}, unsized, portrait, landscape].entries()) {
 		const item = await createNews(`foot-${index}`, { data });

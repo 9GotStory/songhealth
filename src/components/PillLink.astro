@@ -1,0 +1,24 @@
+---
+// The filled link on an inner page's light hero or under it (Feature 021 #698, #700; spec #692
+// "Shared pieces"): brand-dark with white words, 48 px high or more, for the pager's two ways
+// (Pager.astro) and an empty state's way on (EmptyPanel.astro). An icon beside the words stands
+// 8 px from them.
+interface Props {
+	href: string;
+	rel?: "prev" | "next";
+	class?: string;
+}
+
+const { href, rel, class: className } = Astro.props;
+---
+
+<a
+	href={href}
+	rel={rel}
+	class:list={[
+		"inline-flex min-h-12 items-center gap-2 rounded-pill border border-transparent bg-brand-dark px-6 py-2 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors",
+		className,
+	]}
+>
+	<slot />
+</a>

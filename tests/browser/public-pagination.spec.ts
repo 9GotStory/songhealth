@@ -2,17 +2,19 @@
 // #190 comment 6707205912, Pagination B). The suite's own News make real first, middle, last and
 // single-page results, and each case follows the pager's real links. The News lists have the pager
 // of the illustration redesign (Feature 021 #698; spec #692 "News and Health News"), whose number
-// keeps its own row below 640 px; Health Content and search keep the older look until their own
-// tickets.
+// keeps its own row below 640 px, and Health Content too (#700; public-health.spec.ts); the
+// Documents and search keep the older look until their own tickets, and are read for it here.
 
 import type { Locator, Page } from "@playwright/test";
 
 import {
 	createOwnedTerm,
+	createSyntheticDocument,
 	createSyntheticDraft,
 	devAdminActor,
 	publishEntryAt,
 	removeSuiteFixtures,
+	uploadSyntheticPdf,
 	type CmsActor,
 	type DraftFixture,
 	type SyntheticTerm,
@@ -33,6 +35,8 @@ import {
 
 /** The News list's page size (src/lib/news.ts). */
 const PAGE_SIZE = 12;
+/** The Documents list's page size (src/lib/documents.ts). */
+const DOCUMENTS_PAGE_SIZE = 20;
 /** The search results' page size (src/lib/search-matcher.ts). */
 const SEARCH_PAGE_SIZE = 20;
 const PREVIOUS = "หน้าก่อนหน้า";
@@ -51,8 +55,8 @@ const pager = (page: Page) => page.getByRole("navigation", { name: "การแ
 const listPath = (term: SyntheticTerm, number = 1) =>
 	`/news/health?topic=${term.slug}${number > 1 ? `&page=${number}` : ""}`;
 
-const contentPath = (number = 1) =>
-	`/health/content?topic=${threePages.slug}${number > 1 ? `&page=${number}` : ""}`;
+const documentsPath = (number = 1) =>
+	`/documents?topic=${threePages.slug}${number > 1 ? `&page=${number}` : ""}`;
 
 /** What the pager of one page of a list says and links to. */
 interface PagerState {
@@ -261,16 +265,14 @@ test.beforeAll(async () => {
 		});
 		await publishEntryAt(admin, "news", item.id);
 		news.push(item);
-		const content = await createSyntheticDraft(
-			admin,
-			"health_content",
-			"ความรู้สุขภาพ",
-			`pager-${index}`,
-			{
-				taxonomies: { topic: [threePages.slug] },
-			},
-		);
-		await publishEntryAt(admin, "health_content", content.id);
+	}
+	const file = await uploadSyntheticPdf(admin);
+	for (let index = 0; index <= 2 * DOCUMENTS_PAGE_SIZE; index += 1) {
+		const item = await createSyntheticDocument(admin, `pager-${index}`, {
+			file,
+			taxonomies: { topic: [threePages.slug] },
+		});
+		await publishEntryAt(admin, "documents", item.id);
 	}
 });
 
@@ -321,11 +323,11 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		const layouts: PagerLayouts = [];
 		for (const state of [
-			{ number: 1, next: contentPath(2) },
-			{ number: 2, previous: contentPath(), next: contentPath(3) },
-			{ number: 3, previous: contentPath(2) },
+			{ number: 1, next: documentsPath(2) },
+			{ number: 2, previous: documentsPath(), next: documentsPath(3) },
+			{ number: 3, previous: documentsPath(2) },
 		]) {
-			await page.goto(contentPath(state.number));
+			await page.goto(documentsPath(state.number));
 			await expectPager(page, state);
 			layouts.push([`page ${state.number}`, await measurePager(page)]);
 		}
@@ -415,7 +417,7 @@ test("on a phone the keyboard goes from Previous to Next, and Enter follows the 
 	await page.setViewportSize({ width: 320, height: 900 });
 	for (const [middle, last] of [
 		[listPath(threePages, 2), listPath(threePages, 3)],
-		[contentPath(2), contentPath(3)],
+		[documentsPath(2), documentsPath(3)],
 	]) {
 		await page.goto(middle);
 		await pager(page).getByRole("link", { name: PREVIOUS }).focus();
