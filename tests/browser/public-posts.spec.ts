@@ -59,7 +59,6 @@ import {
 	expectPictureFillsBox,
 	expectPictureWhole,
 	expectStacked,
-	expectVisibleFocusOnEveryStop,
 	fluid,
 	gutterAt,
 	heldBack,
@@ -74,7 +73,6 @@ import {
 	MOBILE_VIEWPORT,
 	nameOnOwnLine,
 	pageDrawn,
-	PHONE_VIEWPORT,
 	readFocusBelowWindow,
 	roundsOf,
 	selfRunningEnds,
@@ -515,26 +513,6 @@ test.describe("the lightbox", () => {
 		expect(requests.filter(isLibrary).length, "asked for when opened").toBeGreaterThan(0);
 	});
 });
-
-/**
- * Declare testAccessibilityAndReflow's tests of `pages`, and its axe and focus checks at 375 px,
- * which spec #144 names for the post pages.
- */
-function testPostAccessibility(pages: string, paths: () => readonly string[]): void {
-	testAccessibilityAndReflow(pages, paths);
-
-	test(`axe reports no WCAG 2.2 AA violation and focus stays visible on ${pages} at 375 px`, async ({
-		page,
-	}) => {
-		await page.setViewportSize(PHONE_VIEWPORT);
-		for (const path of paths()) {
-			const response = await page.goto(path);
-			expect(response?.status(), `GET ${path}`).toBe(200);
-			await expectNoAxeViolations(page, `${path} at 375 px`);
-			await expectVisibleFocusOnEveryStop(page, `${path} at 375 px`);
-		}
-	});
-}
 
 // A News item's page (Feature 021 #699; spec #692 "A News item"; Product Owner, 2026-12-28: #699
 // comment 8145570671): the light hero with the picture whole in its card, or centred without one;
@@ -1330,7 +1308,7 @@ test.describe("a News item's page", () => {
 		});
 	});
 
-	testPostAccessibility("the News pages with chips, a source and further pictures", () => [
+	testAccessibilityAndReflow("the News pages with chips, a source and further pictures", () => [
 		pictured.news.path,
 		topical.path,
 		gallery.path,
@@ -1343,5 +1321,5 @@ test.describe("accessibility and reflow", () => {
 	const paths = () =>
 		ALL_TEMPLATES.flatMap((template) => [pictured[template].path, plain[template].path]);
 
-	testPostAccessibility("the post pages", paths);
+	testAccessibilityAndReflow("the post pages", paths);
 });

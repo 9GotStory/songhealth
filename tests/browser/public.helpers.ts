@@ -9,13 +9,13 @@
 //   has run.
 // - `expectNoAxeViolations`: axe-core with the WCAG 2.2 AA tag set and its page-structure rules,
 //   and every icon hidden from assistive technology.
-// - `DESKTOP_VIEWPORT` / `MOBILE_VIEWPORT`: the two widths every template is
-//   checked at. The mobile width is 320 CSS px, the narrowest width the site
-//   must reflow to without horizontal scrolling (WCAG 2.2 SC 1.4.10).
-//   `PHONE_VIEWPORT`, 375 px, is where spec #144 measures the phone Homepage.
+// - `VIEWPORTS`: the three widths every template is checked at: `DESKTOP_VIEWPORT`,
+//   `PHONE_VIEWPORT`, 375 px, which specs and tickets name for axe (#704 retro), and
+//   `MOBILE_VIEWPORT`, 320 CSS px, the narrowest width the site must reflow to without
+//   horizontal scrolling (WCAG 2.2 SC 1.4.10).
 // - `testAccessibilityAndReflow`: the axe, focus and reflow tests of a
 //   template's pages at those widths; `expectAccessibleAtEachWidth` checks
-//   the page as it is now at both.
+//   the page as it is now at each.
 // - What the shell shows every page: the 404 page, the default site title, the
 //   breadcrumb, Thai dates, the titles and items a list shows, the terms its
 //   filter offers and its filtered empty state, and a record page's details;
@@ -95,7 +95,11 @@ export const MOBILE_VIEWPORT = { width: 320, height: 640 };
 /** A common phone, the width spec #144 measures the phone Homepage at. */
 export const PHONE_VIEWPORT = { width: 375, height: 812 };
 
-export const VIEWPORTS = { desktop: DESKTOP_VIEWPORT, mobile: MOBILE_VIEWPORT };
+export const VIEWPORTS = {
+	desktop: DESKTOP_VIEWPORT,
+	phone: PHONE_VIEWPORT,
+	mobile: MOBILE_VIEWPORT,
+};
 
 const NETWORK_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 

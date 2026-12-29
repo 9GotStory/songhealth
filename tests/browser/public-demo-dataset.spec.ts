@@ -9,7 +9,7 @@
 // Services each under an icon of its own (#248); and the ITA landing leads to the
 // dataset's fiscal year, whose page lists its MOITs, one of them with a file removed from the
 // library (#126). Every public template but the 404 page, as the dataset fills it, passes the axe
-// and focus checks at both widths and does not scroll sideways at 320 px (#67). The suite only
+// and focus checks at each width and does not scroll sideways at 320 px (#67). The suite only
 // reads. It skips while the dataset is not installed, and fails while it is installed in part.
 
 import { demoDataset } from "../../scripts/demo-dataset/content.ts";
