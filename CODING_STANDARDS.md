@@ -154,9 +154,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
   `surface-soft`, its icon, a MOIT's number or an
   Announcement's day `brand-primary`, its type, "MOIT", a report's year or an Announcement's month
-  and year `brand-dark`; a closed Announcement's white with a `border-default` edge and
-  `text-secondary` lines; §3.2; spec #417 decisions 12 and 13; spec #432 decision 10), which
-  holds no `accent-warm`.
+  and year `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
+  holds no `accent-warm`. The Announcements list's date tile is its own (`DateTileRow`: §7.3;
+  Feature 021 #702).
 - Pages work without client JavaScript. Something that opens without JavaScript opens in the flow of
   the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what

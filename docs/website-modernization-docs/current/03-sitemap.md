@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 29 ธันวาคม 2569 (2026-12-29): Feature 021 #698 to #701, the breadcrumb in the light hero of an inner page
+> **Last Updated:** 29 ธันวาคม 2569 (2026-12-29): Feature 021 #698 to #702, the breadcrumb in the light hero of an inner page, and `/announcements?type=` (§6)
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -163,6 +163,8 @@ Featured/priority content เป็น presentation ไม่ใช่ content t
 ```
 
 `/news/health` เป็น filtered News view ไม่ใช่ content type ใหม่.
+
+`/announcements?type=<slug>` เป็น filtered view ของ `/announcements` แสดงเฉพาะประกาศที่มี `announcement_type` ตาม slug นั้น ในลำดับเดียวกับรายการทั้งหมด. ค่าที่ไม่ตรงกับประเภทของประกาศที่เผยแพร่อยู่แสดงรายการว่าง ส่วน `?type=` ที่ไม่มีค่าแสดงประกาศทุกประเภท. Canonical URL เก็บ `type` และเลขหน้าที่ถูกต้องไว้ (Feature 021 #702; spec #692 "New rules" 2).
 
 Activity/Announcement ที่ถูกนำไปแสดงใน hub อื่นยังคง canonical URL ของตัวเอง.
 

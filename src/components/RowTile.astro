@@ -12,29 +12,22 @@
 //
 // It is decorative where the words beside it say what it says: hidden from assistive technology.
 // An Announcement's date is said nowhere else on its row, so its tile stays read (`read`; Product
-// Owner, 2026-11-23: #419 comment 7100237929). A closed Announcement's tile (`closed`, which only
-// the Announcements list shows) is `surface-base` with a 1 px `border-default` edge inside its
-// size, its lines in `text-secondary` (spec #417 "A closed Announcement's tile", decision 13).
+// Owner, 2026-11-23: #419 comment 7100237929).
 
 interface Props {
 	/** The gap between its lines, such as `gap-1`; none where its lines touch. */
 	class?: string;
 	/** Read by assistive technology, for a tile whose words show nowhere else on its row. */
 	read?: boolean;
-	/** A closed Announcement's tile: white with an edge, its lines in `text-secondary`. */
-	closed?: boolean;
 }
 
-const { class: className, read = false, closed = false } = Astro.props;
+const { class: className, read = false } = Astro.props;
 ---
 
 <p
 	aria-hidden={read ? undefined : "true"}
 	class:list={[
-		"flex size-17 shrink-0 flex-col items-center justify-center rounded-14 sm:size-23 sm:rounded-18",
-		closed
-			? "border border-border-default bg-surface-base text-text-secondary"
-			: "bg-surface-soft text-brand-primary",
+		"flex size-17 shrink-0 flex-col items-center justify-center rounded-14 bg-surface-soft text-brand-primary sm:size-23 sm:rounded-18",
 		className,
 	]}
 >

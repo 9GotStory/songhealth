@@ -7,11 +7,11 @@
 // It opens on the deep field with the Post page's header, though it is not a Post page (Feature 010
 // #316; spec #311 "An Announcement's page and a Document's page: the header"): "เผยแพร่" and its
 // publication date in an accent-warm pill and its type in an outlined white pill, then its title.
-// Its details lie in one white card over the field's lower edge, the status as the Announcements
-// list's dotted label, and an Announcement with no details row has none; then its details text and
-// "เอกสารที่เกี่ยวข้อง" with each Document's download (spec #311 "The card over the field's edge";
-// src/components/CardOverField.astro). The page gives the shell no crumbs, since the header shows
-// them on the field.
+// Its details lie in one white card over the field's lower edge, the status as a dotted
+// label (AnnouncementStatus), and an Announcement with no details row has none; then its details
+// text and "เอกสารที่เกี่ยวข้อง" with each Document's download (spec #311 "The card over the field's
+// edge"; src/components/CardOverField.astro). The page gives the shell no crumbs, since the header
+// shows them on the field.
 //
 // The attached Documents are read through the reference field in the order staff attached them.
 // EmDash resolves a target only while it is published, or a draft in preview, so a draft,
@@ -37,8 +37,8 @@ import PostHeader from "../../components/PostHeader.astro";
 import RelatedDocuments from "../../components/RelatedDocuments.astro";
 import RichText from "../../components/RichText.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { ANNOUNCEMENTS_PATH } from "../../lib/announcement-types";
 import {
-	ANNOUNCEMENTS_PATH,
 	ANNOUNCEMENTS_TITLE,
 	announcementPath,
 	detailsExcerpt,

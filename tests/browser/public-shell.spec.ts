@@ -97,6 +97,7 @@ const MENU: ReadonlyArray<{ name: string; href: string; pages: Array<[string, st
 			["ข่าวประชาสัมพันธ์", "/news"],
 			["กิจกรรม", "/activities"],
 			["ประกาศ", "/announcements"],
+			["จัดซื้อจัดจ้าง", "/announcements?type=procurement"],
 		],
 	},
 	{
@@ -1276,6 +1277,9 @@ test.describe("keyboard", () => {
 	test("the Tab order is the header's visual order, then the page; with the menu open its entries, each before its pages, and its foot come between", async ({
 		page,
 	}) => {
+		const named: (string | undefined)[][] = [];
+		const stops = MENU.flatMap(({ name, pages }) => [name, ...pages.map(([label]) => label)]);
+		stops.push("ติดต่อเรา");
 		for (const viewport of [DESKTOP_VIEWPORT, PHONE_VIEWPORT]) {
 			await page.setViewportSize(viewport);
 			await page.goto("/");
@@ -1293,14 +1297,15 @@ test.describe("keyboard", () => {
 
 			await menu.focus();
 			await page.keyboard.press("Enter");
-			const stops = MENU.flatMap(({ name, pages }) => [name, ...pages.map(([label]) => label)]);
-			const links = panel.getByRole("link");
-			for (const [index, name] of [...stops, "ติดต่อเรา"].entries()) {
+			const focused = panel.locator("a:focus");
+			const names: (string | undefined)[] = [];
+			for (let stop = 0; stop < stops.length; stop += 1) {
 				await page.keyboard.press("Tab");
-				await expect(links.nth(index)).toBeFocused();
-				await expect(links.nth(index)).toHaveText(name);
+				names.push((await focused.allTextContents())[0]?.trim());
 			}
+			named.push(names);
 		}
+		expect(named, "the open menu's stops at 1,440 and 375 px").toEqual([stops, stops]);
 	});
 
 	test("the focus ring is brand green on the light header and accent-warm on the deep footer", async ({

@@ -47,6 +47,8 @@ let service: DraftFixture;
 let activity: DraftFixture;
 let health: DraftFixture;
 let announcement: DraftFixture;
+/** An Announcement with a type and a closing date, whose row on the list shows every part. */
+let datedAnnouncement: DraftFixture;
 const SUMMARY = "สรุปสำหรับทดสอบพื้นที่ลิงก์ โดยไม่ใช้สรุปเป็นชื่อลิงก์";
 const ownedTerms: SyntheticTerm[] = [];
 const extraActivities: DraftFixture[] = [];
@@ -72,6 +74,15 @@ test.beforeAll(async () => {
 		data: { announcement_at: "2035-01-01T03:00:00.000Z" },
 	});
 	await publishEntryAt(admin, "announcements", announcement.id);
+	datedAnnouncement = await createSyntheticDraft(admin, "announcements", "ประกาศ", "whole-row", {
+		data: {
+			announcement_at: "2034-12-31T03:00:00.000Z",
+			opens_at: "2026-01-05T03:00:00.000Z",
+			closes_at: "2036-03-31T03:00:00.000Z",
+		},
+		taxonomies: { announcement_type: ["general"] },
+	});
+	await publishEntryAt(admin, "announcements", datedAnnouncement.id);
 	health = await createSyntheticDraft(admin, "health_content", "ความรู้สุขภาพ", "whole-card", {
 		data: { summary: SUMMARY },
 	});
@@ -353,6 +364,32 @@ for (const width of [375, 1440]) {
 	});
 }
 
+/** The Announcements list shows its items as date-tile rows in one panel. */
+for (const width of [375, 1440]) {
+	test(`a row of /announcements opens by one link named by its title from its date tile, its type, its title, its state, its lower corner and Enter, at ${width} px`, async ({
+		page,
+	}) => {
+		test.setTimeout(90_000);
+		await page.setViewportSize({ width, height: 900 });
+		const list = "/announcements";
+		const path = `${list}/${datedAnnouncement.slug}`;
+		const row = listedItem(page, datedAnnouncement.title);
+		for (const part of [
+			row.locator("time").first(),
+			row.getByText("ประกาศทั่วไป", { exact: true }),
+			row.getByRole("heading", { level: 2 }),
+			row.getByText("เปิดอยู่", { exact: true }),
+		]) {
+			await page.goto(list);
+			await clickCardSurface(page, part);
+			await expectCardDestination(page, path, datedAnnouncement);
+		}
+		await expectLowerCornerAndEnter(page, list, row, datedAnnouncement, path);
+		await page.goto(list);
+		await expectWholeCardLink(page, row, datedAnnouncement.title, 2);
+	});
+}
+
 test("native modified click opens a card in a new tab", async ({ page }) => {
 	for (const [list, fixture, path] of [
 		["/services", service, `/services/${service.slug}`],
@@ -360,6 +397,7 @@ test("native modified click opens a card in a new tab", async ({ page }) => {
 		["/news/health", news, `/news/${news.slug}`],
 		["/health/content", health, `/health/content/${health.slug}`],
 		["/activities", activity, `/activities/${activity.slug}`],
+		["/announcements", announcement, `/announcements/${announcement.slug}`],
 	] as const) {
 		await page.goto(list);
 		const link = listedItem(page, fixture.title).getByRole("link");

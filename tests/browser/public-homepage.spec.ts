@@ -1408,7 +1408,7 @@ test("under the pointer and on the keyboard's focus a News' and an Activity's pi
 	expect(focused, "each with the keyboard's focus").toEqual(wanted);
 });
 
-test("four current Announcements show as rows from 640 px and three below, newest first by announcement date, each with its date on the light tile, the day large in brand-primary over the month and year in brand-dark whatever its status, its title as the row's one link and the status the list states after a dot, and never a fifth, a closed one or a draft", async ({
+test("four current Announcements show as rows from 640 px and three below, newest first by announcement date, each with its date on the light tile, the day large in brand-primary over the month and year in brand-dark whatever its status, its title as the row's one link and its status after a dot, and never a fifth, a closed one or a draft", async ({
 	page,
 }) => {
 	const at = (day: number) => `2032-01-${String(day).padStart(2, "0")}T03:00:00.000Z`;
@@ -1463,7 +1463,7 @@ test("four current Announcements show as rows from 640 px and three below, newes
 		expect(day.size, `row ${index}'s day is the larger`).toBeGreaterThan(monthAndYear.size);
 		expect(day.top, `row ${index}'s day is above the month`).toBeLessThan(monthAndYear.top);
 	}
-	// Each states its status and dates as the Announcements list does, after a dot, so the status
+	// Each states its status after a dot, and its dates, so the status
 	// is not told by colour alone; one without dates states none.
 	for (const index of [0, 3]) {
 		await expect(rows.nth(index)).not.toContainText(/ยังไม่เปิด|เปิดอยู่|วันที่/);

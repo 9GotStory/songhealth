@@ -1,0 +1,118 @@
+---
+// The date-tile row (Feature 021 #702; spec #692 "Shared pieces"): an Announcement as a row of a
+// white panel, which the page draws with the lines between its rows (docs/design/DESIGN.md §7.3).
+// A tile with the date the list orders by (src/lib/announcements.ts announcementDate), the day
+// large over the month and the year; the whole title; and, when the Announcement has an open or a
+// close date, its state in a pill with its dates beside it, every state with one pair of words,
+// "เปิดรับ" and "ปิดรับ" (Product Owner, 2026-12-29: #702 comment 8177526607, item 1). A closed
+// one's tile and pill are outlined. With `showType` it names its first `announcement_type` term in
+// plain words, over the title below `md` and at the row's right from it.
+//
+// A native link named by the title covers the whole row. The date, the type and the state stay
+// readable outside its name (WCAG 2.2 SC 2.5.3), and the tile is read by assistive technology,
+// since the row gives the date nowhere else (Product Owner, 2026-11-23: #419 comment 7100237929).
+//
+// Under the pointer and on the keyboard's focus the row takes the page's tint and its title is
+// underlined; it keeps its place. The focus ring lies inside the row, along its edge, since the
+// panel clips its rows.
+//
+// In a panel narrower than 14 times the visitor's text size, a phone with text at 200 %, the tile
+// stands over the words, and a word that ThaiTitle keeps whole may break. The panel is the
+// container that measures it.
+import {
+	STATUS_LABELS,
+	announcementDate,
+	announcementPath,
+	statusOf,
+	type AnnouncementEntry,
+} from "../lib/announcements";
+import { termsOf } from "../lib/terms";
+import { thaiDateParts } from "../lib/thai-date";
+import DateText from "./DateText.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	announcement: AnnouncementEntry;
+	/** The instant the page decides every Announcement's state at. */
+	now: Date;
+	/** Name the Announcement's type. */
+	showType: boolean;
+}
+
+const { announcement, now, showType } = Astro.props;
+const { data } = announcement;
+const type = showType ? termsOf(data, "announcement_type")[0]?.label : undefined;
+const listedAt = announcementDate(data);
+const date = listedAt ? new Date(listedAt) : undefined;
+const dateParts = date && thaiDateParts(date);
+const status = statusOf(data, now);
+const pill =
+	status &&
+	{
+		open: "border-brand-dark bg-brand-dark text-surface-base",
+		upcoming: "border-accent-warm bg-accent-warm text-brand-dark",
+		closed: "border-text-secondary-on-soft text-text-secondary-on-soft",
+	}[status];
+const titleId = `date-tile-row-${crypto.randomUUID()}`;
+---
+
+<article class="group relative flex items-center gap-4 px-4 py-3.5 hover:bg-bg-page has-focus-visible:bg-bg-page motion-safe:transition-colors md:gap-5 md:px-6 md:py-4 @max-[14rem]:flex-col @max-[14rem]:items-start">
+	{dateParts && (
+		<p
+			class:list={[
+				"flex min-h-15 min-w-15 shrink-0 flex-col items-center justify-center rounded-16 border",
+				status === "closed"
+					? "border-border-default bg-surface-base"
+					: "border-surface-soft bg-surface-soft",
+			]}
+		>
+			<time datetime={date?.toISOString()} class="flex flex-col items-center whitespace-nowrap">
+				<span class="text-tile-day text-brand-dark">{dateParts.day}</span>{" "}
+				<span class="text-tile-month text-text-primary">{dateParts.monthAndYear}</span>
+			</time>
+		</p>
+	)}
+	<div class="min-w-0 flex-1 md:flex md:items-center md:gap-8">
+		{type && (
+			<p class="mb-0.5 text-14 wrap-anywhere text-text-secondary-on-soft md:order-last md:mb-0 md:w-32 md:shrink-0">
+				{type}
+			</p>
+		)}
+		<div class="min-w-0 md:flex-1">
+			<h2
+				id={titleId}
+				class="text-small-card-title wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline @max-[14rem]:[&_span]:whitespace-normal"
+			>
+				<ThaiTitle text={data.title} />
+			</h2>
+			{status && (
+				<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-14 text-text-primary">
+					<span class:list={["rounded-pill border px-2.75 font-semibold", pill]}>
+						{STATUS_LABELS[status]}
+					</span>{" "}
+					{status === "upcoming" && data.opens_at && (
+						<span>
+							เปิดรับ{" "}
+							<span class="whitespace-nowrap">
+								<DateText value={data.opens_at} />
+							</span>
+						</span>
+					)}{" "}
+					{data.closes_at && (
+						<span class:list={[status === "open" && "font-semibold"]}>
+							ปิดรับ{" "}
+							<span class="whitespace-nowrap">
+								<DateText value={data.closes_at} />
+							</span>
+						</span>
+					)}
+				</p>
+			)}
+		</div>
+	</div>
+	<a
+		href={announcementPath(announcement.id)}
+		aria-labelledby={titleId}
+		class="absolute inset-0 rounded-24 -outline-offset-3"
+	></a>
+</article>

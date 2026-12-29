@@ -965,8 +965,8 @@ export async function pointAtRowEdge(page: Page, row: Locator) {
 }
 
 /**
- * Whether a row's one link covers the whole row (`LinkRow`: an Announcement's, a Health Report's
- * and a search result's row), as the page is laid out now.
+ * Whether a row's one link covers the whole row (`LinkRow`, `DateTileRow`), as the page is laid out
+ * now.
  */
 export const linkCoversRow = (row: Locator) =>
 	row.evaluate((article) => {
@@ -1085,35 +1085,29 @@ export async function lightRowTile(page: Page, lines: readonly ExpectedTileLine[
  * An Announcement's date tile as spec #417 sets it (#419), for the date `shown` ("4 ม.ค. 2574",
  * as thaiDate gives it) at the window's `width`: read by assistive technology (Product Owner,
  * 2026-11-23: #419 comment 7100237929); the day bold at H3 size below `sm` and H2 size from `sm`,
- * over the month and year regular at small size. A current Announcement's is the light tile, its
- * day `brand-primary` and its month and year `brand-dark` (decision 12); a closed one's is
- * `surface-base` with a 1 px `border-default` edge, both lines `text-secondary` (decision 13).
+ * over the month and year regular at small size. It is the light tile, its
+ * day `brand-primary` and its month and year `brand-dark` (decision 12).
  */
-export async function announcementDateTile(
-	page: Page,
-	shown: string,
-	width: number,
-	closed = false,
-) {
+export async function announcementDateTile(page: Page, shown: string, width: number) {
 	const [day = "", ...monthAndYear] = shown.split(" ");
 	const lines: ExpectedTileLine[] = [
 		{
 			line: day,
-			token: closed ? "text-secondary" : "brand-primary",
+			token: "brand-primary",
 			size: width >= 640 ? 34 : 24,
 			weight: "700",
 		},
 		{
 			line: monthAndYear.join(" "),
-			token: closed ? "text-secondary" : "brand-dark",
+			token: "brand-dark",
 			size: 13,
 			weight: "400",
 		},
 	];
 	return {
 		decorative: false,
-		ground: [await tokenColor(page, closed ? "surface-base" : "surface-soft"), "none"],
-		edge: closed ? `1px solid ${await tokenColor(page, "border-default")}` : "none",
+		ground: [await tokenColor(page, "surface-soft"), "none"],
+		edge: "none",
 		lines: await tileLinesIn(page, lines),
 	};
 }
@@ -1122,13 +1116,10 @@ export async function announcementDateTile(
 export const announcementDateTileOf = (row: Locator) =>
 	row.locator("time").first().locator("xpath=..");
 
-/**
- * An Announcement row's date tile, the date it shows (as thaiDate gives it) and whether it closed.
- */
-interface DateTileRow {
+/** An Announcement's row and the date its tile shows, as thaiDate gives it. */
+interface DatedRow {
 	row: Locator;
 	shown: string;
-	closed?: boolean;
 }
 
 /**
@@ -1139,7 +1130,7 @@ interface DateTileRow {
  */
 export async function announcementDateTilesAcross(
 	page: Page,
-	rows: DateTileRow[],
+	rows: DatedRow[],
 	shownAt = (_width: number) => rows.length,
 ) {
 	const size = page.viewportSize();
@@ -1148,11 +1139,11 @@ export async function announcementDateTilesAcross(
 		await page.setViewportSize({ width, height: 900 });
 		seen[width] = [];
 		expected[width] = [];
-		for (const { row, shown, closed } of rows.slice(0, shownAt(width))) {
+		for (const { row, shown } of rows.slice(0, shownAt(width))) {
 			const tile = announcementDateTileOf(row);
 			seen[width].push({ look: await rowTileLook(tile), shape: await rowTileShape(tile) });
 			expected[width].push({
-				look: await announcementDateTile(page, shown, width, closed),
+				look: await announcementDateTile(page, shown, width),
 				shape: rowTileShapeAt(width),
 			});
 		}
@@ -2666,8 +2657,7 @@ export const LIST_END = "2001-01-01T03:00:00.000Z";
 
 /**
  * A Feature 010 list page that opens on the deep field (Feature 010 #312; spec #311 "Decisions", 3
- * and 4): the Activities, the Announcements and the Documents lists, the last with its filter form
- * before its rows.
+ * and 4): the Documents list, with its filter form before its rows.
  */
 export interface ListOnField extends HeadingOnField {
 	/** The collection the list shows. */
@@ -4318,6 +4308,54 @@ export const emptyLookAsSpecified = async (page: Page, drawing: string) => ({
 	drawings: [drawing],
 	hidden: true,
 });
+
+/** The empty state of a list whose collection holds nothing, and the wave its `hero` ends in. */
+export async function emptyStateShown(message: Locator, hero: Locator) {
+	return {
+		message: (await message.allTextContents()).map((words) => words.trim()),
+		links: await message.getByRole("link").count(),
+		look: await emptyLook(message),
+		wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+	};
+}
+
+/** The same as DESIGN.md §7.9 has it: `words` alone, with no way back, on the page's tint. */
+export async function emptyStateAsSpecified(page: Page, words: string, drawing: string) {
+	const tint = await tokenColor(page, "bg-page");
+	return {
+		message: [words],
+		links: 0,
+		look: await emptyLookAsSpecified(page, drawing),
+		wave: { wave: tint, whole: true, next: tint },
+	};
+}
+
+/** The places in `stops`, from 0, that Tab does not reach in turn from what has focus now. */
+export async function stopsMissed(page: Page, stops: readonly Locator[]): Promise<number[]> {
+	const missed: number[] = [];
+	for (const [index, stop] of stops.entries()) {
+		await page.keyboard.press("Tab");
+		if (!(await stop.evaluate((element) => element === document.activeElement))) {
+			missed.push(index);
+		}
+	}
+	return missed;
+}
+
+/**
+ * Press the link `name` in `row`, where it holds one, and give the address the page then shows
+ * and how many of `fixtures` it lists.
+ */
+export async function pressedView(
+	row: Locator,
+	name: string,
+	fixtures: ReadonlyArray<{ title: string }>,
+) {
+	const page = row.page();
+	const link = row.getByRole("link", { name, exact: true });
+	if (await link.count()) await link.click();
+	return [shownAddress(page), ownTitles(await listedTitles(page), fixtures).length];
+}
 
 /** The space between an inner page's hero and the footer, in px. */
 export async function roomUnderHero(page: Page) {

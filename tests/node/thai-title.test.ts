@@ -63,6 +63,14 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps ทันตกรรม whole inside a longer title (#702 comment 8180236982)", () => {
+		assert.deepEqual(titleRuns("งดให้บริการคลินิกทันตกรรมชั่วคราว"), [
+			plain("งดให้บริการคลินิก"),
+			kept("ทันตกรรม"),
+			plain("ชั่วคราว"),
+		]);
+	});
+
 	it("keeps สุขภาพ whole, alone and inside a longer name (#696 comment 8122510523, item 1)", () => {
 		assert.deepEqual(titleRuns("โรงพยาบาลส่งเสริมสุขภาพตำบล"), [
 			plain("โรงพยาบาลส่งเสริม"),

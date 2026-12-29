@@ -92,6 +92,7 @@ describe("the main navigation", () => {
 						["ข่าวประชาสัมพันธ์", "/news"],
 						["กิจกรรม", "/activities"],
 						["ประกาศ", "/announcements"],
+						["จัดซื้อจัดจ้าง", "/announcements?type=procurement"],
 					],
 				],
 				[
