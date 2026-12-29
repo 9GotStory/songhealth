@@ -16,7 +16,8 @@
 // sight, with the title, the kind and the size (WCAG 2.2 SC 2.4.4, 2.5.3).
 //
 // In a row narrower than 12 times the visitor's text size, a phone with text at 200 %, the tile
-// stands over the words, and a word that ThaiTitle keeps whole may break.
+// stands over the words, a word that ThaiTitle keeps whole may break, and the button's icon stands
+// over its word.
 import Download from "@lucide/astro/icons/download";
 import { documentRowParts, type DocumentEntry } from "../lib/documents";
 import { FILE_UNAVAILABLE } from "../lib/media";
@@ -43,21 +44,20 @@ const action = "@max-[12rem]:col-span-1 max-sm:col-span-2";
 
 <article class="@container rounded-20 bg-bg-page p-4 sm:px-6 sm:py-4.5 forced-colors:border">
 	<div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] @max-[12rem]:grid-cols-1">
-		<p
+		<span
 			data-testid="file-kind"
 			aria-hidden="true"
 			class="flex min-h-15 w-fit min-w-13 items-center justify-center rounded-14 rounded-tr-18 bg-surface-soft px-1 text-14 font-semibold text-brand-dark forced-colors:border"
 		>
 			{file?.type ?? "ไฟล์"}
-		</p>
+		</span>
 		<div class="min-w-0">
 			{facts.length > 0 && (
 				<p class="text-14 wrap-anywhere text-text-secondary-on-soft">
 					{facts.map((fact, index) => (
 						<>
 							<span class="inline-block max-w-full">
-								{fact}
-								{index < facts.length - 1 && <span aria-hidden="true">·</span>}
+								{fact} {index < facts.length - 1 && <span aria-hidden="true">·</span>}
 							</span>{" "}
 						</>
 					))}
@@ -81,11 +81,11 @@ const action = "@max-[12rem]:col-span-1 max-sm:col-span-2";
 			<PillLink
 				href={file.href}
 				download={file.filename}
-				class={`justify-center text-center ${action}`}
+				class={`justify-center text-center @max-[12rem]:flex-wrap @max-[12rem]:px-2 ${action}`}
 			>
 				<Download class="shrink-0" size={20} />
 				<span>
-					ดาวน์โหลด
+					ดาวน์โหลด{" "}
 					<span class="sr-only">
 						{data.title} ({file.label})
 					</span>

@@ -145,9 +145,13 @@ const hasText = details.length > 0;
 					<HeroCardDrawings upper="document" lower="megaphone" />
 					<section
 						aria-labelledby="announcement-files"
-						class="rounded-28 bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift forced-colors:border"
+						class="@container rounded-28 bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift forced-colors:border"
 					>
-						<h2 id="announcement-files" class="mb-3.5 text-card-title-large text-brand-dark">
+						{/* With text at 200 % on a phone the heading starts under the drawing at the corner. */}
+						<h2
+							id="announcement-files"
+							class="mb-3.5 text-card-title-large text-brand-dark @max-[12rem]:pt-4"
+						>
 							<ThaiTitle text="เอกสารที่เกี่ยวข้อง" />
 						</h2>
 						<ul class="grid gap-3">

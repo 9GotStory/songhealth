@@ -1501,6 +1501,8 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 						style.fontSize,
 						style.fontWeight,
 						style.borderTopLeftRadius,
+						// A line of 18 px text whole, its low vowels too, and the edge.
+						Math.round(pill.getBoundingClientRect().height),
 					];
 				}),
 			),
@@ -1522,7 +1524,7 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 					)
 				: "none",
 			chip: types.length ? "1px" : "none",
-			state: state ? [[...look[state], "18px", "600", "999px"]] : [],
+			state: state ? [[...look[state], "18px", "600", "999px", 32]] : [],
 			card: files ? 1 : 0,
 		};
 		const words = [parts.breadcrumb, parts.types, parts.published, parts.title, parts.state];
@@ -1820,7 +1822,8 @@ test("at the foot of an Announcement's page its first type's name heads the firs
 	const expected: typeof seen = {};
 	for (const [own, name, others] of [
 		[last, type, [first, second, third]],
-		[second, other, [outside, first]],
+		// Its types come in the order of their names, whichever staff picked first.
+		[second, type, [first, third, last]],
 		[first, type, [second, third, last]],
 		[done, type, [first, second, third]],
 		[third, type, [first, second, last]],

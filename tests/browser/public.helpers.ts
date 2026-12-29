@@ -4362,6 +4362,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	megaphone: ["scale"],
 	bulb: ["scale"],
 	folder: ["translate"],
+	document: ["scale"],
 	syringe: ["scale", "translate"],
 };
 
