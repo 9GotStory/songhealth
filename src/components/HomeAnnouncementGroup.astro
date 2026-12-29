@@ -9,7 +9,7 @@
 //
 // On white the panel has a 1 px edge, and on the page's colour none (Product Owner, 2026-12-29:
 // #703 comment 8182471285, item 2). It clips its rows to its corners and is the container that
-// tells a row of the visitor's larger text size; a word the name keeps whole may break there too.
+// tells a row of the visitor's larger text size.
 import type { AnnouncementEntry } from "../lib/announcements";
 import DateTileRow from "./DateTileRow.astro";
 import ListLink from "./ListLink.astro";
@@ -37,7 +37,7 @@ const { name, href, announcements, now, onWhite } = Astro.props;
 	]}
 >
 	<div class="flex flex-wrap items-center justify-between gap-x-4 px-4 pt-3.5 pb-2.5 md:px-6 md:pt-4.5 md:pb-3">
-		<h3 class="min-w-0 text-card-title wrap-anywhere text-brand-dark @max-[14rem]:[&_span]:whitespace-normal">
+		<h3 class="min-w-0 text-card-title wrap-anywhere text-brand-dark">
 			<ThaiTitle text={name} />
 		</h3>
 		<ListLink href={href} text="ดูทั้งหมด" of={name} />

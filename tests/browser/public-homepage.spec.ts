@@ -1509,7 +1509,7 @@ test("the current Announcements stand in two groups, จัดซื้อจั
 		const titles = await listed.allTextContents();
 		opened.push({
 			address: new URL(page.url()).pathname + new URL(page.url()).search,
-			chosen: await page.locator("main [aria-current]:not(nav *)").allTextContents(),
+			chosen: await page.locator('main [aria-current="true"]').allTextContents(),
 			others: others.filter(({ title }) => titles.includes(title)).length,
 			procurement: procurement.filter(({ title }) => titles.includes(title)).length,
 		});
