@@ -2,7 +2,8 @@
 // #190 comment 6707205912, Pagination B). The suite's own News make real first, middle, last and
 // single-page results, and each case follows the pager's real links. The News lists have the pager
 // of the illustration redesign (Feature 021 #698; spec #692 "News and Health News"), whose number
-// keeps its own row below 640 px, and Health Content too (#700; public-health.spec.ts); the
+// keeps its own row below 640 px, and Health Content too (#700; public-health.spec.ts), and the
+// Announcements, whose pager keeps the type that narrows them (#702); the
 // Documents and search keep the older look until their own tickets, and are read for it here.
 
 import type { Locator, Page } from "@playwright/test";
@@ -37,6 +38,8 @@ import {
 const PAGE_SIZE = 12;
 /** The Documents list's page size (src/lib/documents.ts). */
 const DOCUMENTS_PAGE_SIZE = 20;
+/** The Announcements list's page size (src/lib/announcements.ts). */
+const ANNOUNCEMENTS_PAGE_SIZE = 20;
 /** The search results' page size (src/lib/search-matcher.ts). */
 const SEARCH_PAGE_SIZE = 20;
 const PREVIOUS = "หน้าก่อนหน้า";
@@ -192,8 +195,14 @@ function expectLayouts(width: number, layouts: PagerLayouts): void {
  * The News lists' pager: its buttons filled brand-dark with white words, 48 px high, the whole of
  * it centred, 24 px apart from 640 px with the number between them, and 12 px below it with the
  * number on its own row above. It stands 28 to 48 px under the cards by the window's width.
+ * `listed` is what the pages list, read with the pagers.
  */
-async function expectNewsPagers(page: Page, width: number, layouts: PagerLayouts): Promise<void> {
+async function expectNewsPagers(
+	page: Page,
+	width: number,
+	layouts: PagerLayouts,
+	listed: { seen: string[][]; expected: string[][] } = { seen: [], expected: [] },
+): Promise<void> {
 	const look = {
 		ground: await tokenColor(page, "brand-dark"),
 		words: await tokenColor(page, "surface-base"),
@@ -236,6 +245,8 @@ async function expectNewsPagers(page: Page, width: number, layouts: PagerLayouts
 			above: Math.round(Math.min(48, Math.max(28, width * 0.04))),
 		};
 	}
+	seen.listed = listed.seen;
+	expected.listed = listed.expected;
 	expect(seen, `the pagers at ${width} px`).toEqual(expected);
 }
 
@@ -334,6 +345,49 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 		expectLayouts(width, layouts);
 	});
 }
+
+test.describe("the Announcements of one type", () => {
+	const announcements: DraftFixture[] = [];
+	let type: SyntheticTerm;
+
+	test.beforeAll(async () => {
+		type = await createOwnedTerm(admin, "announcement_type", "ประเภททดสอบการแบ่งหน้า", ownedTerms);
+		for (let index = 0; index <= ANNOUNCEMENTS_PAGE_SIZE; index += 1) {
+			const item = await createSyntheticDraft(admin, "announcements", "ประกาศ", `pager-${index}`, {
+				taxonomies: { announcement_type: [type.slug] },
+			});
+			await publishEntryAt(admin, "announcements", item.id);
+			announcements.unshift(item);
+		}
+	});
+
+	for (const width of [320, 639, 640, 1440]) {
+		test(`at ${width} px the pager of a type's Announcements keeps the type to its last page and back`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			const first = `/announcements?type=${type.slug}`;
+			const last = `${first}&page=2`;
+			const titles = announcements.map(({ title }) => title);
+			await page.goto(first);
+			await expectPager(page, { number: 1, next: last });
+			const layouts: PagerLayouts = [["page 1", await measurePager(page)]];
+			const listed = [await listedTitles(page)];
+			await pager(page).getByRole("link", { name: NEXT }).click();
+			await expect(page).toHaveURL(last);
+			await expectPager(page, { number: 2, previous: first });
+			layouts.push(["page 2", await measurePager(page)]);
+			listed.push(await listedTitles(page));
+			await pager(page).getByRole("link", { name: PREVIOUS }).click();
+			await expect(page).toHaveURL(first);
+			// The type's own Announcements, twenty and then the last.
+			await expectNewsPagers(page, width, layouts, {
+				seen: listed,
+				expected: [titles.slice(0, ANNOUNCEMENTS_PAGE_SIZE), titles.slice(ANNOUNCEMENTS_PAGE_SIZE)],
+			});
+		});
+	}
+});
 
 for (const width of [320, 1440]) {
 	test(`at ${width} px exactly one full page has no pager, and one News more brings it`, async ({

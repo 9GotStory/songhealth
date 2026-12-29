@@ -1,8 +1,8 @@
 ---
 // An Announcement's status with the dates it turns on (Feature 003 #56, #64): the status as a label
 // (ยังไม่เปิด, เปิดอยู่ or ปิดแล้ว), its open date while it is not open yet, and its close date, or
-// nothing for an Announcement with neither date. An Announcement row shows it, on the Homepage and
-// on the Announcements list. The caller passes the one instant it decides every Announcement at,
+// nothing for an Announcement with neither date. The Homepage's Announcement row shows it
+// (AnnouncementRow). The caller passes the one instant it decides every Announcement at,
 // so the statuses agree with its order. The label is the one after a dot (AnnouncementStatus
 // `dotted`; Feature 008 #245, Feature 010 #314).
 import { statusOf, type AnnouncementData } from "../lib/announcements";

@@ -8,10 +8,11 @@
 // src/astro/routes/sitemap-[collection].xml.ts). This suite drives those native surfaces over
 // HTTP on the development runtime and checks the addresses against `03` §15.
 //
-// The suite reads no page, so it takes Playwright's own `test`: the third-party request guard
-// of public.helpers.ts watches page loads. Fixtures are synthetic entries made through the
-// native API. They are removed afterwards, together with the redirects their slug changes
-// created, which deleting an entry leaves in place.
+// The suite opens no page in a browser, so it takes Playwright's own `test`: the third-party
+// request guard of public.helpers.ts watches page loads. The canonical address of a view of the
+// Announcements list (#702) is read from the served HTML. Fixtures are synthetic entries made
+// through the native API. They are removed afterwards, together with the redirects their slug
+// changes created, which deleting an entry leaves in place.
 
 import { expect, test } from "@playwright/test";
 
@@ -176,6 +177,31 @@ test("the sitemap lists published entries at their canonical absolute addresses,
 			`${sitemap} must not list Personnel`,
 		).toEqual([]);
 	}
+});
+
+test("a view of /announcements names itself as canonical, with its type and a valid page: page 1, a page that is no number and an empty type are left out, and the first of two types counts", async ({
+	request,
+}) => {
+	const canonicalOf = async (query: string) => {
+		const response = await request.get(`/announcements${query}`);
+		expect(response.status(), `GET /announcements${query}`).toBe(200);
+		const [, href] = /<link rel="canonical" href="([^"]*)"/.exec(await response.text()) ?? [];
+		return href?.replace(/&(?:amp|#38);/g, "&").replace(`${origin}/announcements`, "");
+	};
+	const views = [
+		["", ""],
+		["?page=2", "?page=2"],
+		["?type=", ""],
+		["?type=procurement", "?type=procurement"],
+		["?type=procurement&page=2", "?type=procurement&page=2"],
+		["?page=2&type=procurement", "?type=procurement&page=2"],
+		["?type=procurement&page=1", "?type=procurement"],
+		["?type=procurement&page=abc", "?type=procurement"],
+		["?type=procurement&type=general", "?type=procurement"],
+	];
+	const seen: Record<string, string | undefined> = {};
+	for (const [view] of views) seen[view] = await canonicalOf(view);
+	expect(seen).toEqual(Object.fromEntries(views));
 });
 
 test("robots.txt is served and points crawlers to the sitemap", async ({ request }) => {

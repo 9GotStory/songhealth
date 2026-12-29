@@ -4319,6 +4319,54 @@ export const emptyLookAsSpecified = async (page: Page, drawing: string) => ({
 	hidden: true,
 });
 
+/** The empty state of a list whose collection holds nothing, and the wave its `hero` ends in. */
+export async function emptyStateShown(message: Locator, hero: Locator) {
+	return {
+		message: (await message.allTextContents()).map((words) => words.trim()),
+		links: await message.getByRole("link").count(),
+		look: await emptyLook(message),
+		wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+	};
+}
+
+/** The same as DESIGN.md §7.9 has it: `words` alone, with no way back, on the page's tint. */
+export async function emptyStateAsSpecified(page: Page, words: string, drawing: string) {
+	const tint = await tokenColor(page, "bg-page");
+	return {
+		message: [words],
+		links: 0,
+		look: await emptyLookAsSpecified(page, drawing),
+		wave: { wave: tint, whole: true, next: tint },
+	};
+}
+
+/** The places in `stops`, from 0, that Tab does not reach in turn from what has focus now. */
+export async function stopsMissed(page: Page, stops: readonly Locator[]): Promise<number[]> {
+	const missed: number[] = [];
+	for (const [index, stop] of stops.entries()) {
+		await page.keyboard.press("Tab");
+		if (!(await stop.evaluate((element) => element === document.activeElement))) {
+			missed.push(index);
+		}
+	}
+	return missed;
+}
+
+/**
+ * Press the link `name` in `row`, where it holds one, and give the address the page then shows
+ * and how many of `fixtures` it lists.
+ */
+export async function pressedView(
+	row: Locator,
+	name: string,
+	fixtures: ReadonlyArray<{ title: string }>,
+) {
+	const page = row.page();
+	const link = row.getByRole("link", { name, exact: true });
+	if (await link.count()) await link.click();
+	return [shownAddress(page), ownTitles(await listedTitles(page), fixtures).length];
+}
+
 /** The space between an inner page's hero and the footer, in px. */
 export async function roomUnderHero(page: Page) {
 	const hero = await boxOf(page.getByRole("main").getByTestId("page-hero"), "the hero");

@@ -93,11 +93,8 @@ import {
 	latestActivities,
 	type ActivityEntry,
 } from "../lib/activities";
-import {
-	ANNOUNCEMENTS_PATH,
-	ANNOUNCEMENTS_TITLE,
-	currentAnnouncements,
-} from "../lib/announcements";
+import { ANNOUNCEMENTS_PATH } from "../lib/announcement-types";
+import { ANNOUNCEMENTS_TITLE, currentAnnouncements } from "../lib/announcements";
 import { HEALTH_CONTENT_PATH, HEALTH_CONTENT_TITLE } from "../lib/health";
 import { healthContentListPath, latestHealthContent } from "../lib/health-content";
 import { drawingForIcon } from "../lib/drawing-choice";
@@ -266,7 +263,7 @@ const space = "py-9 md:py-16 wide:py-20";
 				<ul class="flex flex-col gap-3.5">
 					{announcements.map((announcement, index) => (
 						<li class:list={["scroll-reveal", index === 3 && "max-sm:hidden"]}>
-							<AnnouncementRow announcement={announcement} now={now} kind="home" />
+							<AnnouncementRow announcement={announcement} now={now} />
 						</li>
 					))}
 				</ul>

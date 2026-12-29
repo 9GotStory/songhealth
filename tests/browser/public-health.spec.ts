@@ -92,6 +92,10 @@ import {
 	drawingRounds,
 	emptyLook,
 	emptyLookAsSpecified,
+	emptyStateAsSpecified,
+	emptyStateShown,
+	pressedView,
+	stopsMissed,
 	entersAfter,
 	expect,
 	expectBlocksOverFieldEdge,
@@ -158,7 +162,6 @@ import {
 	SECTION_CRUMBS,
 	settled,
 	SHOWN_BY_FOCUS_ALONE,
-	shownAddress,
 	shownBox,
 	shownLines,
 	shownOpacity,
@@ -293,21 +296,14 @@ test("with no published Health Content, /health/content opens on the centred her
 		const response = await page.goto("/health/content");
 		expect(response?.status(), "GET /health/content").toBe(200);
 		const { topics, cards, pager, message, hero } = contentListParts(page);
-		const tint = await tokenColor(page, "bg-page");
 		expect({
 			form: await contentListForm(page),
 			counts: [await topics.count(), await cards.count(), await pager.count()],
-			message: (await message.allTextContents()).map((words) => words.trim()),
-			links: await message.getByRole("link").count(),
-			look: await emptyLook(message),
-			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+			...(await emptyStateShown(message, hero)),
 		}).toEqual({
 			form: centredForm(3, 1440),
 			counts: [0, 0, 0],
-			message: ["ยังไม่มีความรู้สุขภาพ"],
-			links: 0,
-			look: await emptyLookAsSpecified(page, "book"),
-			wave: { wave: tint, whole: true, next: tint },
+			...(await emptyStateAsSpecified(page, "ยังไม่มีความรู้สุขภาพ", "book")),
 		});
 	});
 });
@@ -954,13 +950,7 @@ test("on the Health Content list the keyboard goes from the breadcrumb to the He
 		...(await cards.getByRole("link").all()),
 		pager.getByRole("link", { name: "หน้าถัดไป" }),
 	];
-	const missed: number[] = [];
-	for (const [index, stop] of stops.entries()) {
-		await page.keyboard.press("Tab");
-		if (!(await stop.evaluate((element) => element === document.activeElement))) {
-			missed.push(index);
-		}
-	}
+	const missed = await stopsMissed(page, stops);
 	expect({ small, missed, cards: await cards.count(), chips: await topics.count() }).toEqual({
 		small: {},
 		missed: [],
@@ -980,11 +970,7 @@ test.describe("the Health Content list without JavaScript", () => {
 		await page.goto("/health/content");
 		const { lead, topics, cards, pager } = contentListParts(page);
 		await expect(cards.first()).toContainText(items[0].title);
-		const press = async (row: Locator, name: string) => {
-			const link = row.getByRole("link", { name, exact: true });
-			if (await link.count()) await link.click();
-			return [shownAddress(page), ownTitles(await listedTitles(page), items).length];
-		};
+		const press = (row: Locator, name: string) => pressedView(row, name, items);
 		expect([
 			await lead.count(),
 			await press(topics, topic.label),
