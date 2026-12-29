@@ -21,7 +21,8 @@
 // the directory stands at /health-services.
 //
 // Each section opens with its H2, with no icon tile and no label between slashes, and a section
-// with a list of its own has a link to it at the heading's right. The sections stand on white and
+// with a list of its own has a link to it at the heading's right, each group of Announcements its
+// own. The sections stand on white and
 // on the page's colour in turn, whichever of them show, and the hero's wave takes the first one's
 // colour. The hero's search shows a spinner after submit (spec #239 "Motion and loading"), and the
 // hero's drawings play one round as the page opens, where motion is allowed. An optional section
@@ -1464,8 +1465,8 @@ test("the current Announcements stand in two groups, จัดซื้อจั
 }) => {
 	await borrowPublished("announcements");
 	const at = (day: number) => `2032-01-${String(day).padStart(2, "0")}T03:00:00.000Z`;
-	// EmDash gives an entry's categories by label: one marked as synthetic comes before
-	// "จัดซื้อจัดจ้าง", and "รับสมัครงาน" after it.
+	// EmDash gives an entry's categories by label (emdash 1.1.0 src/loader.ts; src/lib/terms.ts): one
+	// marked as synthetic comes before "จัดซื้อจัดจ้าง", and "รับสมัครงาน" after it.
 	const added = await createTerm("announcement_type", "รับฟังความคิดเห็น");
 	const make = (label: string, day: number, categories: string[], dates = {}) =>
 		create("announcements", label, {
@@ -1747,7 +1748,9 @@ test("a group of Announcements is a white panel, radius 24 with the soft shadow,
 			together:
 				second &&
 				(beside
-					? first.top === second.top && Math.abs(first.bottom - second.bottom) < 1
+					? first.top === second.top &&
+						Math.abs(first.bottom - second.bottom) < 1 &&
+						Math.abs(first.right - first.left - (second.right - second.left)) < 1
 					: first.left === second.left && first.right === second.right),
 			heads: await groups.evaluateAll((parts) =>
 				parts.map((part) => {

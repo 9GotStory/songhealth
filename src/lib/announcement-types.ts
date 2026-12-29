@@ -12,7 +12,7 @@
 /** The query parameter that narrows the Announcements list to one type, by its term's slug. */
 export const TYPE_PARAM = "type";
 
-/** The procurement type's slug, as the seed gives it (seed/seed.json). */
+/** The procurement type's slug (seed/seed.json), which every e-GP Announcement has. */
 export const PROCUREMENT_TYPE = "procurement";
 
 /** The Announcements list's address. */

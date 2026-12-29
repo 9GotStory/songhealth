@@ -135,16 +135,16 @@ const featuredIn = (collection: string) =>
 /** The five newest News that are not Featured: the lead and its rows. */
 const news = newestNews.filter(({ data }) => data.id !== featuredIn("news")).slice(0, 5);
 const [leadNews, ...newsRows] = news;
-/** The groups of Announcements that have one to show, in their order. */
 const groups = homepageGroups(announcements, featuredIn("announcements"));
+/** The groups of Announcements that have one to show, in their order. */
 const announcementGroups = [
-	{ name: "รับสมัครงานและประกาศทั่วไป", href: announcementListPath(), shown: groups.others },
+	{ name: "รับสมัครงานและประกาศทั่วไป", href: announcementListPath(), current: groups.others },
 	{
 		name: "จัดซื้อจัดจ้าง",
 		href: announcementListPath(PROCUREMENT_TYPE),
-		shown: groups.procurement,
+		current: groups.procurement,
 	},
-].filter(({ shown }) => shown.length > 0);
+].filter(({ current }) => current.length > 0);
 /** The newest of five Activities, the large tile; fewer are all small cards. */
 const largeActivity: ActivityEntry | undefined =
 	activities.length === 5 ? activities[0] : undefined;
@@ -264,12 +264,12 @@ const space = "py-9 md:py-16 wide:py-20";
 						announcementGroups.length === 2 && "lg:grid-cols-2",
 					]}
 				>
-					{announcementGroups.map(({ name, href, shown }) => (
+					{announcementGroups.map(({ name, href, current }) => (
 						<div class="scroll-reveal min-w-0">
 							<HomeAnnouncementGroup
 								name={name}
 								href={href}
-								announcements={shown}
+								announcements={current}
 								now={now}
 								onWhite={groundOf("announcements") === "bg-surface-base"}
 							/>

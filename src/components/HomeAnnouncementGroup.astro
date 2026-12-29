@@ -3,13 +3,15 @@
 // 1; docs/design/DESIGN.md §8.7): a white panel that opens with the group's name, an H3, and the
 // link to its list (ListLink), under the name where both do not fit one line; then its
 // Announcements as date-tile rows (DateTileRow), each with a line above it and an H4 as its title.
+// An open one shows "เปิดอยู่" before "ปิดรับ", as on the list, where the spec has the date alone
+// (Product Owner, 2026-12-29: #703 comment 8182471285, item 1).
 //
 // The link says "ดูทั้งหมด" in both groups, so the group's name follows it out of sight and a
 // screen reader hears two different links (WCAG 2.2 SC 2.4.4).
 //
 // On white the panel has a 1 px edge, and on the page's colour none (Product Owner, 2026-12-29:
-// #703 comment 8182471285, item 2). It clips its rows to its corners and is the container that
-// tells a row of the visitor's larger text size.
+// the same comment, item 2), and under forced colours always. It clips its rows to its corners and
+// is the container that tells a row of the visitor's larger text size.
 import type { AnnouncementEntry } from "../lib/announcements";
 import DateTileRow from "./DateTileRow.astro";
 import ListLink from "./ListLink.astro";
