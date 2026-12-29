@@ -25,8 +25,9 @@ const KEPT_WORD_MAX = 15;
 
 /**
  * The Thai compound words a title keeps on one line: the 26 spec #144 lists, "ร้องเรียน" (spec #190
- * "Thai-title word"), "เสนอแนะ" (Product Owner, #513 comment 7568283528, item 2) and "สุขภาพ"
- * (Product Owner, 2026-12-27: #696 comment 8122510523, item 1).
+ * "Thai-title word"), "เสนอแนะ" (Product Owner, #513 comment 7568283528, item 2), "สุขภาพ"
+ * (Product Owner, 2026-12-27: #696 comment 8122510523, item 1) and "ทันตกรรม" (Product Owner,
+ * 2026-12-29: #702 comment 8180236982).
  * scripts/thai-title-widths.ts measures how wide each one is on the page.
  */
 export const KEPT_WORDS = [
@@ -59,6 +60,7 @@ export const KEPT_WORDS = [
 	"ร้องเรียน",
 	"เสนอแนะ",
 	"สุขภาพ",
+	"ทันตกรรม",
 ];
 
 /** A part of a title: a listed word kept together, or the plain text around it. */

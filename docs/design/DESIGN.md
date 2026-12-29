@@ -573,9 +573,9 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 29 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
-  "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2) and "สุขภาพ" (#696 comment
-  8122510523, item 1).
+- **The list:** 30 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+  "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
+  8122510523, item 1) and "ทันตกรรม" (#702 comment 8180236982).
 - **Matching:**
   - the longest listed word wins at each place ("ความดันโลหิตสูง" over "ความดันโลหิต");
   - every occurrence is kept;
@@ -4617,6 +4617,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   and the menu's panel leads to the procurement Announcements. A row states "เปิดรับ" and "ปิดรับ", its
   type is plain words in place of a coloured badge, and a closed one is outlined. `AnnouncementRow` is the
   Homepage's alone and `RowTile` loses its closed look. §3.1 gains `tile-day` and `tile-month`, §3.2 the
-  list's readings. §2, §3.1, §3.2, §4, §5, §7.1, §7.3, §7.6, §7.8, §8.7, §8.12 and §9.4 follow. No token changes
-  its value. Authority: spec #692 "The hero (every page)", "Chips", "Shared pieces", "Announcements list" and
-  "New rules" 2, #693 comment 8097453330 and #702 comment 8177526607.
+  list's readings, and §4.1's list "ทันตกรรม". §2, §3.1, §3.2, §4, §5, §7.1, §7.3, §7.6, §7.8, §8.7, §8.12 and
+  §9.4 follow. No token changes its value. Authority: spec #692 "The hero (every page)", "Chips", "Shared
+  pieces", "Announcements list" and "New rules" 2, #693 comment 8097453330 and #702 comments 8177526607 and
+  8180236982.
