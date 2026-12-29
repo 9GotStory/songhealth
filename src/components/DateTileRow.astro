@@ -1,7 +1,8 @@
 ---
 // The date-tile row (Feature 021 #702; spec #692 "Shared pieces"): an Announcement as a row of a
-// white panel on the Announcements list and on the Homepage (HomeAnnouncementGroup; #703), which
-// draws the lines between its rows (docs/design/DESIGN.md §7.3).
+// white panel on the Announcements list, on the Homepage (HomeAnnouncementGroup; #703) and at the
+// foot of an Announcement's page (AnnouncementsAtFoot; #704), which draws the lines between its
+// rows (docs/design/DESIGN.md §7.3).
 // A tile with the date the list orders by (src/lib/announcements.ts announcementDate), the day
 // large over the month and the year; the whole title; and, when the Announcement has an open or a
 // close date, its state in a pill with its dates beside it, every state with one pair of words,
@@ -21,7 +22,6 @@
 // stands over the words, and a word that ThaiTitle keeps whole may break. The panel is the
 // container that measures it.
 import {
-	STATUS_LABELS,
 	announcementDate,
 	announcementPath,
 	statusOf,
@@ -29,6 +29,7 @@ import {
 } from "../lib/announcements";
 import { termsOf } from "../lib/terms";
 import { thaiDateParts } from "../lib/thai-date";
+import AnnouncementStatePill from "./AnnouncementStatePill.astro";
 import DateText from "./DateText.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
@@ -39,7 +40,7 @@ interface Props {
 	/** Name the Announcement's type. */
 	showType?: boolean;
 	/** The title's heading level, one under the heading its panel stands under. */
-	level?: 2 | 4;
+	level?: 2 | 3 | 4;
 }
 
 const { announcement, now, showType, level = 2 } = Astro.props;
@@ -50,13 +51,6 @@ const listedAt = announcementDate(data);
 const date = listedAt ? new Date(listedAt) : undefined;
 const dateParts = date && thaiDateParts(date);
 const status = statusOf(data, now);
-const pill =
-	status &&
-	{
-		open: "border-brand-dark bg-brand-dark text-surface-base",
-		upcoming: "border-accent-warm bg-accent-warm text-brand-dark",
-		closed: "border-text-secondary-on-soft text-text-secondary-on-soft",
-	}[status];
 const titleId = `date-tile-row-${crypto.randomUUID()}`;
 ---
 
@@ -91,9 +85,7 @@ const titleId = `date-tile-row-${crypto.randomUUID()}`;
 			</Title>
 			{status && (
 				<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-14 text-text-primary">
-					<span class:list={["rounded-pill border px-2.75 font-semibold", pill]}>
-						{STATUS_LABELS[status]}
-					</span>{" "}
+					<AnnouncementStatePill status={status} />{" "}
 					{status === "upcoming" && data.opens_at && (
 						<span>
 							เปิดรับ{" "}

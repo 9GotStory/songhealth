@@ -61,12 +61,12 @@ const pathOf = (location: string) => new URL(location, "http://target.invalid").
 const timeOf = (instant: string | null) => (instant === null ? Number.NaN : Date.parse(instant));
 
 /**
- * The slugs of the Documents a page lists in its related Documents section, in its order
- * (src/components/RelatedDocuments.astro, src/components/SectionHeading.astro,
- * src/components/DocumentDownloadRow.astro): each row's title links to its Document's page, and
- * its download to the file under /_emdash/api/media/.
+ * The slugs of the Documents an Announcement's page lists in the section whose heading has the id
+ * "related-documents", in its order (src/pages/announcements/[slug].astro,
+ * src/components/FileRow.astro): each row's title links to its Document's page, and its download
+ * to the file under /_emdash/api/media/.
  */
-function listedDocuments(html: string): string[] {
+export function listedDocuments(html: string): string[] {
 	const section = /id="related-documents"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
 	return [...section.matchAll(/href="\/documents\/([^"#?]+)"/g)].map(([, slug]) =>
 		decodeURIComponent(slug),

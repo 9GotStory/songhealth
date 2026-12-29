@@ -142,6 +142,8 @@ export interface DownloadableFile {
 	label: string;
 	/** The file's type alone, such as "PDF", when its name or stored key has an extension. */
 	type?: string;
+	/** The file's size alone, such as "1.2 MB". */
+	size: string;
 	/** The name the file was uploaded with, offered as the saved file's name. */
 	filename?: string;
 }
@@ -175,10 +177,10 @@ export async function downloadableFile(
 ): Promise<DownloadableFile | undefined> {
 	const key = localKeyOf(value);
 	if (key === undefined || !runtime?.storage || !runtime.getPublicMediaUrl) return undefined;
-	let size: number;
+	let size: string;
 	try {
 		const stored = await runtime.storage.download(key);
-		size = stored.size;
+		size = formatFileSize(stored.size);
 		await stored.body.cancel();
 	} catch (error) {
 		if ((error as { code?: unknown }).code === "NOT_FOUND") return undefined;
@@ -188,7 +190,8 @@ export async function downloadableFile(
 	const type = (EXTENSION.exec(filename ?? "")?.[1] ?? EXTENSION.exec(key)?.[1])?.toUpperCase();
 	return {
 		href: runtime.getPublicMediaUrl(key),
-		label: [type, formatFileSize(size)].filter(Boolean).join(", "),
+		label: [type, size].filter(Boolean).join(", "),
+		size,
 		...(type ? { type } : {}),
 		...(filename ? { filename } : {}),
 	};

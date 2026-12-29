@@ -45,11 +45,21 @@ const SITE = "https://songhealth.example";
 const LIBRARY = new Map<string, DownloadableFile>([
 	[
 		"memo.pdf",
-		{ href: "/_emdash/api/media/file/memo.pdf", label: "PDF, 245 KB", filename: "memo.pdf" },
+		{
+			href: "/_emdash/api/media/file/memo.pdf",
+			label: "PDF, 245 KB",
+			size: "245 KB",
+			filename: "memo.pdf",
+		},
 	],
 	[
 		"form.pdf",
-		{ href: "/_emdash/api/media/file/form.pdf", label: "PDF, 2 KB", filename: "form.pdf" },
+		{
+			href: "/_emdash/api/media/file/form.pdf",
+			label: "PDF, 2 KB",
+			size: "2 KB",
+			filename: "form.pdf",
+		},
 	],
 ]);
 

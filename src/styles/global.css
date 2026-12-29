@@ -65,7 +65,6 @@
 	 * accepted in the session, the others on #239 comment 6786536858).
 	 */
 	--color-procurement-border: #c9dbf3; /* A card's `blue` ground in Feature 021 */
-	--color-status-closed: #e7ecea; /* A closed Announcement status label's fill */
 	/*
 	 * Feature 018's colours, from the prototype the Product Owner chose (spec #512, P2): a refusal's
 	 * message under its field, the required mark, and the failed send's alert, whose edge, icon and

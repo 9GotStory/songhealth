@@ -1,0 +1,44 @@
+---
+// The dates and the like of an item, in its page's light hero (Feature 021 #701, #704; spec #692
+// "Activities", "An Announcement's page"): when and where an Activity was held, or when an
+// Announcement was announced, opens and closes. Each is a label over its words behind a green rule,
+// beside the next where the window has room. A centred hero has them in its middle, on a
+// phone one under another on one left edge (Product Owner, 2026-12-29: #701 comment 8172815977). A
+// fact without words is left out, and so is the row without any.
+import type { Instant } from "../lib/dated-lists";
+import DateText from "./DateText.astro";
+
+interface Props {
+	/** Each fact's label, with its date or its words. */
+	facts: ReadonlyArray<{ label: string; date?: Instant; text?: string | null }>;
+	/** The hero's words are centred, as they are without a card. */
+	centred: boolean;
+}
+
+const { facts, centred } = Astro.props;
+const shown = facts.filter(({ date, text }) => date || text);
+---
+
+{shown.length > 0 && (
+	<dl
+		class:list={[
+			"mt-[clamp(1rem,2vw,1.5rem)] flex flex-wrap gap-x-7 gap-y-3 text-left",
+			centred && "max-sm:mx-auto max-sm:w-fit max-sm:flex-col sm:justify-center",
+		]}
+	>
+		{shown.map(({ label, date, text }) => (
+			<div class="min-w-0 border-l-3 border-brand-primary pl-3.5">
+				<dt class="text-14 text-text-secondary-on-soft">{label}</dt>
+				<dd class="text-copy font-semibold wrap-anywhere text-brand-dark">
+					{date ? (
+						<span class="whitespace-nowrap">
+							<DateText value={date} />
+						</span>
+					) : (
+						text
+					)}
+				</dd>
+			</div>
+		))}
+	</dl>
+)}

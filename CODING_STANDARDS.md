@@ -143,7 +143,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   #436's frontend gate found the reset applied everywhere).
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
   the one under a list's heading, `/search`'s and the 404 page's among them,
-  or an Announcement's, a
+  or a
   Document's, a Health Report's, a Service's, a Health Service's or a MOIT's header (spec #280
   "The field under a heading"; spec #311 "An Announcement's page and a Document's page: the
   header"; spec #338 "The three pages: the header"; spec #392 decision 8; spec #432 decisions 2
@@ -154,8 +154,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
   `surface-soft`, its icon or a MOIT's number `brand-primary`, its type, "MOIT" or a report's year
   `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
-  holds no `accent-warm`. An Announcement's date tile, on the list and on the Homepage, is
-  its own (`DateTileRow`: §7.3; Feature 021 #702, #703).
+  holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
+  #704), and so is a file row's (`FileRow`: §7.3; #704).
 - Pages work without client JavaScript. Something that opens without JavaScript opens in the flow of
   the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what

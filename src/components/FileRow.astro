@@ -1,0 +1,101 @@
+---
+// A file as a row (Feature 021 #704; spec #692 "Shared pieces"): a Document in the hero's card of
+// an Announcement's page. A tile with the file's kind; its type, its fiscal year, the kind and the
+// size in one line over the title, without what it lacks; the title to the Document's page; and
+// "ดาวน์โหลด" for the file itself, at the row's right from `sm` and across the row below it. A
+// superseded or expired Document has its label under the title, and a file that cannot be served
+// has FILE_UNAVAILABLE in the button's place (src/lib/media.ts).
+//
+// The tile holds the kind's word alone, with no icon (Product Owner, 2026-12-29: #704 comment
+// 8187103682, item 4). Assistive technology hears the kind in the line and in the button's name,
+// so the tile is hidden from it.
+//
+// The title and the button are the row's two links and its two keyboard stops, and the row answers
+// no pointer. The title's link reaches over and under its line, for a target as high as DESIGN.md
+// §7.3 has it, and its focus ring lies inside that room, clear of the line above. The button's name
+// goes on, out of sight, with the title, the kind and the size (WCAG 2.2 SC 2.4.4, 2.5.3).
+//
+// In a row with less room inside it than 12 times the visitor's text size, a phone with text at 200
+// %, the tile stands over the words, a word that ThaiTitle keeps whole may break, and the button's
+// icon stands over its word.
+import Download from "@lucide/astro/icons/download";
+import { documentRowParts, type DocumentEntry } from "../lib/documents";
+import { FILE_UNAVAILABLE } from "../lib/media";
+import { termsOf } from "../lib/terms";
+import DocumentStatus from "./DocumentStatus.astro";
+import PillLink from "./PillLink.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	document: DocumentEntry;
+}
+
+const { data } = Astro.props.document;
+const { href, file, status } = await documentRowParts(Astro.props.document, Astro.locals.emdash);
+const facts = [
+	termsOf(data, "document_type")[0]?.label,
+	data.fiscal_year && `ปีงบประมาณ ${data.fiscal_year}`,
+	file?.type,
+	file?.size,
+].filter(Boolean);
+/** The button's place, or that of the words in its stead. */
+const action = "@max-[12rem]:col-span-1 max-sm:col-span-2";
+---
+
+<article class="@container rounded-20 bg-bg-page p-4 sm:px-6 sm:py-4.5 forced-colors:border">
+	<div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] @max-[12rem]:grid-cols-1">
+		<span
+			data-testid="file-kind"
+			aria-hidden="true"
+			class="flex min-h-15 w-fit min-w-13 items-center justify-center rounded-14 rounded-tr-18 bg-surface-soft px-1 text-14 font-semibold text-brand-dark forced-colors:border"
+		>
+			{file?.type ?? "ไฟล์"}
+		</span>
+		<div class="min-w-0">
+			{facts.length > 0 && (
+				<p class="text-14 wrap-anywhere text-text-secondary-on-soft">
+					{facts.map((fact, index) => (
+						<>
+							<span class="inline-block max-w-full">
+								{fact}
+								{index < facts.length - 1 && <span aria-hidden="true">&nbsp;·</span>}
+							</span>{" "}
+						</>
+					))}
+				</p>
+			)}
+			<h3 class="flow-root text-row-title wrap-anywhere text-brand-dark">
+				<a
+					href={href}
+					class="-mx-3 -my-2.75 block w-fit px-3 py-2.75 decoration-2 underline-offset-4 -outline-offset-11 hover:underline @max-[12rem]:[&_span]:whitespace-normal"
+				>
+					<ThaiTitle text={data.title} />
+				</a>
+			</h3>
+			{status && (
+				<p class="mt-1.5 flex">
+					<DocumentStatus status={status} />
+				</p>
+			)}
+		</div>
+		{file ? (
+			<PillLink
+				href={file.href}
+				download={file.filename}
+				class={`justify-center text-center @max-[12rem]:flex-wrap @max-[12rem]:px-2 ${action}`}
+			>
+				<Download class="shrink-0" size={20} />
+				<span>
+					ดาวน์โหลด{" "}
+					<span class="sr-only">
+						{data.title} ({file.label})
+					</span>
+				</span>
+			</PillLink>
+		) : (
+			<p class:list={["text-copy font-semibold text-text-secondary-on-soft", action]}>
+				{FILE_UNAVAILABLE}
+			</p>
+		)}
+	</div>
+</article>

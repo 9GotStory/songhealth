@@ -28,8 +28,9 @@ const KEPT_WORD_MAX = 15;
  * "Thai-title word"), "เสนอแนะ" (Product Owner, #513 comment 7568283528, item 2), "สุขภาพ"
  * (Product Owner, 2026-12-27: #696 comment 8122510523, item 1), "ทันตกรรม" (Product Owner,
  * 2026-12-29: #702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง", "เฉพาะเจาะจง" and "ความคิดเห็น"
- * (Product Owner, 2026-12-29: #703 comment 8184443850).
- * scripts/thai-title-widths.ts measures how wide each one is on the page.
+ * (Product Owner, 2026-12-29: #703 comment 8184443850), and "จ้างเหมา", "สอบราคา", "ห้องประชุม",
+ * "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", each seen broken on an Announcement's page (#704, by #703
+ * comment 8186308163). scripts/thai-title-widths.ts measures how wide each one is on the page.
  */
 export const KEPT_WORDS = [
 	"เบาหวาน",
@@ -66,6 +67,12 @@ export const KEPT_WORDS = [
 	"จัดจ้าง",
 	"เฉพาะเจาะจง",
 	"ความคิดเห็น",
+	"จ้างเหมา",
+	"สอบราคา",
+	"ห้องประชุม",
+	"ส่งเสริม",
+	"คัดเลือก",
+	"ข้อเสนอ",
 ];
 
 /** A part of a title: a listed word kept together, or the plain text around it. */

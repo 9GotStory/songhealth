@@ -52,10 +52,8 @@ import {
 	boxOf,
 	DESKTOP_VIEWPORT,
 	detailOf,
-	drawingRounds,
 	emptyLook,
 	emptyLookAsSpecified,
-	entersAfter,
 	expect,
 	expectBreadcrumb,
 	expectFocusRingWhole,
@@ -69,7 +67,6 @@ import {
 	fluid,
 	footCardsLie,
 	gutterAt,
-	heldBack,
 	HERO_WIDTHS,
 	heroFormOf,
 	holdsNoLines,
@@ -87,15 +84,11 @@ import {
 	OFF_CENTRE_CROP,
 	OFF_CENTRE_FOCAL_POINT,
 	ownTitles,
-	pageDrawn,
 	PHONE_VIEWPORT,
 	pictureFrame,
-	readFocusBelowWindow,
 	roomUnderHero,
-	roundsOf,
 	SECTION_CRUMBS,
 	settled,
-	SHOWN_BY_FOCUS_ALONE,
 	shownAddress,
 	shownBox,
 	shownLines,
@@ -111,6 +104,10 @@ import {
 	unsizedPicture,
 	waveAndNext,
 	whileNonePublished,
+	heroFactsForm,
+	heroFactsAsSpecified,
+	itemPageMotion,
+	itemPageMotionAsSpecified,
 } from "./public.helpers";
 
 /** The fixed number of Activities a list page shows. */
@@ -937,53 +934,6 @@ function pageParts(page: Page, title: string) {
 	};
 }
 
-/** When and where the hero says an Activity was held, how it looks and where it stands. */
-async function factsForm(page: Page, title: string) {
-	const { facts, title: heading } = pageParts(page, title);
-	if (!(await shownBox(facts))) return "none";
-	const name = await boxOf(heading, "the title");
-	const row = await facts.evaluate((list) => {
-		const items = [...list.children].map((item) => {
-			const style = getComputedStyle(item);
-			const [term, value] = [item.querySelector("dt")!, item.querySelector("dd")!];
-			const [label, said] = [getComputedStyle(term), getComputedStyle(value)];
-			return {
-				words: [term.textContent.trim(), value.textContent.replace(/\s+/g, " ").trim()],
-				rule: [style.borderLeftWidth, style.borderLeftColor, style.paddingLeft],
-				label: label.fontSize,
-				value: [said.fontSize, said.fontWeight, said.color],
-			};
-		});
-		const boxes = [...list.children].map((item) => item.getBoundingClientRect());
-		const left = Math.min(...boxes.map((box) => box.left));
-		const right = Math.max(...boxes.map((box) => box.right));
-		const texts = [...list.querySelectorAll("dt, dd")].map((part) => {
-			const words = document.createRange();
-			words.selectNodeContents(part);
-			return [...words.getClientRects()];
-		});
-		const wraps = texts.some(
-			(lines) => new Set(lines.map((line) => Math.round(line.top))).size > 1,
-		);
-		const end = Math.max(...texts.flat().map((line) => line.right));
-		const hugs = wraps || right - end <= 1;
-		const edges = new Set(boxes.map((box) => Math.round(box.left))).size;
-		return { items, top: boxes[0].top, left, middle: (left + right) / 2, edges, hugs };
-	});
-	return {
-		items: row.items,
-		under: Math.round(row.top - name.y - name.height),
-		centred: Math.abs(row.middle - page.viewportSize()!.width / 2) <= 1,
-		fromTitle: Math.round(row.left - name.x),
-		/** How many lines from top to bottom the facts' green rules stand on. */
-		edges: row.edges,
-		/**
-		 * Whether their boxes end with their words, unless a line wraps, so the middle is the words'.
-		 */
-		hugs: row.hugs,
-	};
-}
-
 test("an Activity's page opens on the light hero: the breadcrumb, เผยแพร่ and the date, the title as the page's one H1, 44 px at most, then when and where it was held, each behind a green rule and only when it is set, and never its story; with a picture the card stands at their right from 1,024 px and under them below, a camera and a heart at its corners; without one, or with one deleted, the words are centred, the two facts' rules on one line below 640 px, with a heart and a camera at the hero's top corners from 1,024 px", async ({
 	page,
 }) => {
@@ -1059,7 +1009,7 @@ test("an Activity's page opens on the light hero: the breadcrumb, เผยแ�
 					title,
 					card,
 				}),
-				facts: await factsForm(page, activity.title),
+				facts: await heroFactsForm(page, { facts: row, title }),
 				size: (await title.count()) ? Math.round((await textStyle(title)).size) : "no title",
 				wave: (await hero.count()) ? await waveAndNext(hero) : "no hero",
 			};
@@ -1074,22 +1024,12 @@ test("an Activity's page opens on the light hero: the breadcrumb, เผยแ�
 					hidden: true,
 					covered: [],
 				},
-				facts:
-					facts.length === 0
-						? "none"
-						: {
-								items: facts.map((words) => ({
-									words,
-									rule: ["3px", primary, "14px"],
-									label: "14px",
-									value: ["16px", "600", dark],
-								})),
-								under: Math.round(fluid(width, 16, 0.02, 24)),
-								centred: withCard ? (expect.any(Boolean) as unknown) : true,
-								fromTitle: withCard ? 0 : (expect.any(Number) as unknown),
-								hugs: withCard ? (expect.any(Boolean) as unknown) : true,
-								edges: withCard ? (expect.any(Number) as unknown) : width < 640 ? 1 : facts.length,
-							},
+				facts: heroFactsAsSpecified(facts, {
+					width,
+					centred: !withCard,
+					rule: primary,
+					value: dark,
+				}),
 				size: Math.round(fluid(width, 26, 0.034, 44)),
 				wave: { wave: white, whole: true, next: white },
 			};
@@ -1294,50 +1234,22 @@ test("nothing of an Activity's hero or story waits as its page opens and its dra
 	});
 	const path = `/activities/${own.slug}`;
 	const { main, hero, title, facts, card, cards } = pageParts(page, own.title);
-	const running = () => page.evaluate(() => document.getAnimations().length);
-	await page.setViewportSize({ width: 1440, height: 300 });
-	await page.goto(path);
-	const still = [await running(), await heldBack(main)];
-	await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
-	await page.goto(path);
-	const paper = [await running(), await heldBack(main)];
-	await page.emulateMedia({ media: "screen" });
-	await page.goto(path);
-	await pageDrawn(page);
-	const atOnce: unknown[] = [];
-	for (const part of [title, facts, main.getByText(LONG_STORY, { exact: true })]) {
-		atOnce.push((await part.count()) === 1 ? await entersAfter(part) : "missing");
-	}
-	const drawings = (await hero.count()) ? await drawingRounds(hero) : "no hero";
-	const drawn = (await cards.count()) > 1;
-	const waits = drawn && (await shownOpacity(cards.last()));
-	if (drawn) await cards.last().scrollIntoViewIfNeeded();
-	const comes = drawn && (await settled(() => shownOpacity(cards.last()), 1));
-	await page.goto(path);
-	const focused = drawn && (await readFocusBelowWindow(cards.last()));
+	const motion = await itemPageMotion(page, path, {
+		hero,
+		parts: [title, facts, main.getByText(LONG_STORY, { exact: true })],
+		last: cards.last(),
+	});
 	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
 	await page.goto(path);
 	const rules = await facts
 		.locator("> div")
 		.evaluateAll((all) => all.map((fact) => getComputedStyle(fact).borderLeftWidth));
 	expect({
-		still,
-		paper,
-		atOnce,
-		drawings,
-		waits,
-		comes,
-		focused,
+		...motion,
 		edges: [await keepsEdge(card), await keepsEdge(cards.first()), rules],
 		lights: await lightsOf(hero),
 	}).toEqual({
-		still: [0, []],
-		paper: [0, []],
-		atOnce: [-1, -1, -1],
-		drawings: roundsOf(DRAWINGS.card),
-		waits: 0,
-		comes: 1,
-		focused: SHOWN_BY_FOCUS_ALONE,
+		...itemPageMotionAsSpecified(DRAWINGS.card, 3),
 		edges: [true, true, ["3px", "3px"]],
 		lights: [],
 	});

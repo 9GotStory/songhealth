@@ -1,0 +1,51 @@
+---
+// Others of an Announcement's type at the foot of its page (Feature 021 #704; spec #692 "New rules"
+// 4): the type's name, with "ดูทั้งหมด" to the list narrowed to it, over a white panel of date-tile
+// rows (DateTileRow). The page chooses them (src/lib/announcement-types.ts) and leaves the section
+// out without any.
+//
+// After a text the section stands on the page's colour, and without one on white, where the panel
+// has a 1 px edge (Product Owner, 2026-12-29: #703 comment 8182471285, item 2). The heading and the
+// panel rise in as they come into the window, where motion is allowed.
+import { announcementListPath, type AnnouncementType } from "../lib/announcement-types";
+import type { AnnouncementEntry } from "../lib/announcements";
+import DateTileRow from "./DateTileRow.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+interface Props {
+	type: AnnouncementType;
+	announcements: AnnouncementEntry[];
+	/** The instant the page decides every Announcement's state at. */
+	now: Date;
+	/** Whether the section stands on white. */
+	onWhite: boolean;
+}
+
+const { type, announcements, now, onWhite } = Astro.props;
+---
+
+<section
+	aria-labelledby="same-type"
+	class:list={["py-[clamp(1.75rem,4vw,3.5rem)]", onWhite ? "bg-surface-base" : "bg-bg-page"]}
+>
+	<div class="page-container">
+		<SectionTitle
+			id="same-type"
+			title={type.label}
+			link={{ href: announcementListPath(type.slug), text: "ดูทั้งหมด", of: type.label }}
+			class="scroll-reveal"
+		/>
+		<ul
+			class:list={[
+				"scroll-reveal @container overflow-clip rounded-24 bg-surface-base shadow-soft",
+				onWhite ? "border border-border-default" : "forced-colors:border",
+			]}
+		>
+			{announcements.map((announcement) => (
+				<li class="border-border-default not-first:border-t">
+					<DateTileRow announcement={announcement} now={now} level={3} />
+				</li>
+			))}
+		</ul>
+	</div>
+</section>
