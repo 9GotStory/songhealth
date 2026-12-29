@@ -710,7 +710,11 @@ test("the list moves only when motion is allowed: its hero, its pager and an emp
 		cards,
 		atOnce: { title, lead, pager },
 		message,
-		drawings: { card: DRAWINGS.card, centred: DRAWINGS.list },
+		// The people stand still: that drawing has no part that moves.
+		drawings: {
+			card: DRAWINGS.card,
+			centred: DRAWINGS.list.filter((name) => name !== "people"),
+		},
 	});
 	expect(seen).toEqual(expected);
 });
@@ -786,7 +790,8 @@ test("an Activity page shows its date, place, description, participants, picture
 	await expect(main.getByText(summary)).toBeVisible();
 	await expect(detailOf(page, "วันที่จัดกิจกรรม")).toHaveText("24 ก.ย. 2569");
 	await expect(detailOf(page, "สถานที่จัดกิจกรรม")).toHaveText(location);
-	await expect(detailOf(page, "ผู้เข้าร่วม")).toHaveText(participants);
+	const tookPart = main.getByRole("term").filter({ hasText: /^ผู้เข้าร่วม$/ });
+	await expect(tookPart.locator("+ dd")).toHaveText(participants);
 	await expect(main.getByRole("img", { name: featuredAlt })).toBeVisible();
 
 	const gallery = main.getByRole("region", { name: "ภาพกิจกรรม" });

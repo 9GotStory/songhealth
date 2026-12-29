@@ -4203,6 +4203,7 @@ export function drawingRounds(scope: Locator) {
 /** How each drawing moves where motion is allowed: one round of transforms alone. */
 const DRAWING_MOVES: Record<string, string[]> = {
 	heart: ["scale", "translate"],
+	camera: ["scale"],
 	care: ["scale"],
 	leaf: ["rotate", "translate"],
 	shield: ["scale"],
