@@ -612,7 +612,9 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   installs dependencies", and `wordpress-cutover.md`'s `npm ci --include=dev` reached the review.
 - **Owners.** A rule that another section owns is pointed to, or restated with its owner's scope
   and conditions. In #127, `02` §18 widened `03` §11's slug rule, and `05` §7 said search finds a
-  file where `08` §8 shows its MOIT.
+  file where `08` §8 shows its MOIT. A look or a measure that another part shares cites the section
+  that owns it ("§9.1's sizes"), in a code comment too: "as a Post page's" turned untrue in five
+  places once those pages changed (#701 retro).
 - **History.** The body states the current answer; history lives in the decision banners, and in
   `docs/design/DESIGN.md`'s change history.
 - **Facts.** `docs/design/DESIGN.md` states what the code does at its head: each size, count,
