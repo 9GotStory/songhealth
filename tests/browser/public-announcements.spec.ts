@@ -1512,6 +1512,7 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 						// No dot: neither a part of its own nor one its style draws.
 						pill.childElementCount,
 						getComputedStyle(pill, "::before").content,
+						getComputedStyle(pill, "::after").content,
 						style.backgroundColor,
 						style.color,
 						style.borderTopColor,
@@ -1526,9 +1527,9 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 			card: await parts.card.count(),
 		};
 		const look = {
-			open: ["เปิดอยู่", 0, "none", dark, white, dark],
-			upcoming: ["ยังไม่เปิด", 0, "none", warm, dark, warm],
-			closed: ["ปิดแล้ว", 0, "none", "rgba(0, 0, 0, 0)", soft, soft],
+			open: ["เปิดอยู่", 0, "none", "none", dark, white, dark],
+			upcoming: ["ยังไม่เปิด", 0, "none", "none", warm, dark, warm],
+			closed: ["ปิดแล้ว", 0, "none", "none", "rgba(0, 0, 0, 0)", soft, soft],
 		};
 		expected[name] = {
 			headings: [announcement.title],
@@ -1669,7 +1670,7 @@ const fileRowsLie = (card: Locator) =>
 		};
 	});
 
-test("the hero's card lists its files as rows 12 px apart: each radius 20 on the page's tint, a 52 by 60 px tile with the kind alone, its words 16 px from it, the facts over the title, and the button in brand-dark, 48 px high, across the row up to 639 px and at its right from 640 px", async ({
+test("the hero's card lists its files as rows 12 px apart: each radius 20 on the page's tint, a 52 by 60 px tile with the kind alone, its words 16 px from it, the facts over the title, in one line where there is room, each whole with its mark, and the button in brand-dark, 48 px high, across the row up to 639 px and at its right from 640 px", async ({
 	page,
 }) => {
 	const type = await createTerm("document_type", "ใบสมัคร");
@@ -1723,6 +1724,23 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 		};
 	}
 	expect(seen).toEqual(expected);
+
+	// The kind and the size have room at every one of these widths, and break at none.
+	const broken = await card.evaluate((card) => {
+		const line = card.querySelector<HTMLElement>("article p")!;
+		const facts = [...line.children].slice(-2);
+		const most = parseFloat(getComputedStyle(line).lineHeight) + 1;
+		const at: number[] = [];
+		for (let width = 60; width <= 300; width += 4) {
+			line.style.width = `${width}px`;
+			if (facts.some((fact) => fact.getBoundingClientRect().height > most)) at.push(width);
+		}
+		return { facts: facts.map((fact) => fact.textContent.trim()), at };
+	});
+	expect(broken).toEqual({
+		facts: [expect.stringMatching(/^PDF\s·$/), expect.stringMatching(/^\d+ KB$/)],
+		at: [],
+	});
 });
 
 test("beside up to three files the words stand in the middle of the card's height from 1,024 px, and beside more they start 16 to 44 px under its top", async ({

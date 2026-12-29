@@ -1,7 +1,8 @@
 // Screenshot content for an Announcement's page (Feature 021 #704; spec #692 "The pages"): one
 // closed with three files, one without a file and with a text, one open with a closing date, a file
 // and a long title, one without a type, a file or a text, and one not open yet, without an
-// announcement date and with a superseded file. The first three have a type, so each has others of
+// announcement date and with a superseded file, and one with more files than its words are centred
+// beside. The first three have a type, so each has others of
 // its type for the page's foot. Captures each at the five widths the feature's tickets name, as
 // announcement-page-<case>-<width>.
 //
@@ -126,12 +127,24 @@ const fixtures: Fixtures = async ({ admin, helpers, block }) => {
 		[await document("[ตัวอย่าง] คุณสมบัติผู้สมัครฉบับเดิม", "order", 2569, 52_000, "superseded")],
 	);
 
+	const many = await announcement(
+		"[ตัวอย่าง] ประกาศผลการคัดเลือกผู้รับจ้างตัวอย่าง",
+		"procurement",
+		{ announcement_at: days(-8) },
+		await Promise.all(
+			["ประกาศผล", "รายชื่อผู้ยื่นข้อเสนอ", "รายงานการพิจารณา", "ขอบเขตของงาน"].map((title) =>
+				document(`[ตัวอย่าง] ${title}`, "order", 2570, 60_000),
+			),
+		),
+	);
+
 	return [
 		...atWidths("announcement-page-files", files),
 		...atWidths("announcement-page-none", none),
 		...atWidths("announcement-page-closing", closing),
 		...atWidths("announcement-page-bare", bare),
 		...atWidths("announcement-page-undated", undated),
+		...atWidths("announcement-page-many", many),
 	];
 };
 
