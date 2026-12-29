@@ -144,9 +144,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
   the one under a list's heading, `/search`'s and the 404 page's among them,
   or a
-  Document's, a Health Report's, a Service's, a Health Service's or a MOIT's header (spec #280
-  "The field under a heading"; spec #311 "An Announcement's page and a Document's page: the
-  header"; spec #338 "The three pages: the header"; spec #392 decision 8; spec #432 decisions 2
+  Health Report's, a Service's, a Health Service's or a MOIT's header (spec #280
+  "The field under a heading"; spec #338 "The three pages: the header"; spec #392 decision 8; spec #432 decisions 2
   and 11), it is 4.10:1 or less,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
   #242 comment 6797113372, item 1). "MOIT n" opening a MOIT's H1 there is large text, measured at
@@ -169,9 +168,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   photos and a Post page with a picture or a News' further pictures, whose links open the files without it; its library loads
   when a picture is first opened (spec #551; Feature 019 #552; §9.13), as
   `tests/browser/public-activity-photos.spec.ts` and `public-posts.spec.ts` read.
-- A list or detail page reuses the shared pieces in `src/components/` and follows the shape of
-  `src/pages/documents/`, or once Feature 021's ticket has reached it of `src/pages/news/`, whose two
-  lists share `NewsListPage` with chips in place of a form. That shape covers reads through EmDash's query functions, `?page=` and GET
+- A list or detail page reuses the shared pieces in `src/components/` and, once Feature 021's ticket
+  has reached it, follows the shape of `src/pages/documents/`, whose list has a form in the hero's
+  card, or of `src/pages/news/`, whose two lists share `NewsListPage` with chips in place of a form. That shape covers reads through EmDash's query functions, `?page=` and GET
   filters, `Astro.rewrite("/404")` for anything not visible, and the SiteLayout head props. A
   piece that two pages need moves into `src/components/` or `src/lib/`, as the search pill
   `/search` and the 404 page share (`SearchPill`; spec #432 "Scope of the change"). So

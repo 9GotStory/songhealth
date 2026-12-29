@@ -1,0 +1,20 @@
+---
+// The tile that says a file's kind, "PDF", in a file row (FileRow.astro) and beside the file in the
+// card of a Document's page (Feature 021 #704, #705; spec #692 "Shared pieces"). It holds the word
+// alone, with no icon (Product Owner, 2026-12-29: #704 comment 8187103682, item 4), and "ไฟล์" for a
+// file that cannot be served. The words beside it say the kind too, so it is hidden from assistive
+// technology.
+interface Props {
+	kind?: string;
+}
+
+const { kind = "ไฟล์" } = Astro.props;
+---
+
+<span
+	data-testid="file-kind"
+	aria-hidden="true"
+	class="flex min-h-15 w-fit min-w-13 items-center justify-center rounded-14 rounded-tr-18 bg-surface-soft px-1 text-14 font-semibold text-brand-dark forced-colors:border"
+>
+	{kind}
+</span>

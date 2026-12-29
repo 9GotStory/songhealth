@@ -41,10 +41,11 @@ describe("headings on public pages", () => {
 			"components/HomeActivityTile.astro",
 			"components/HomeNewsLead.astro",
 			"components/SmallCard.astro",
-			// A Basic Page's and a MOIT's H1 and a Basic Page's related Documents' H3s (Feature 012
-			// #368; Feature 013 #395), and a MOIT's Requirements' H2s and H3s (#396).
+			// A MOIT's H1 (Feature 013 #395), a Document's title in each of its rows (Feature 021 #704,
+			// #705), and a MOIT's Requirements' H2s and H3s (#396).
 			"components/PostHeader.astro",
 			"components/DocumentDownloadRow.astro",
+			"components/FileRow.astro",
 			"components/RequirementCard.astro",
 			BODY_HEADING,
 		]) {

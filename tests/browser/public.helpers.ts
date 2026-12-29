@@ -1639,6 +1639,34 @@ export function heldBack(scope: Locator): Promise<string[]> {
 }
 
 /**
+ * The addresses of the first `stops` links the keyboard reaches after an item's breadcrumb, and
+ * what is smaller than 44 px in `main` at four widths, where the ring of every link of `parts` is
+ * whole. At 1,023 px a file's title keeps to one line, where its link is at its lowest.
+ */
+export async function itemPageKeyboard(
+	page: Page,
+	{
+		main,
+		breadcrumb,
+		parts,
+		stops,
+	}: { main: Locator; breadcrumb: Locator; parts: Locator[]; stops: number },
+) {
+	const order = await keyboardHrefsFrom(page, breadcrumb.getByRole("link").last(), stops);
+	const small: string[][] = [];
+	for (const width of [320, 375, 1023, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		small.push(await smallTargets(main));
+		for (const part of parts) {
+			for (const link of await part.getByRole("link").all()) {
+				await expectFocusRingWhole(link, `a stop at ${width} px`);
+			}
+		}
+	}
+	return { order, small };
+}
+
+/**
  * How an item's page at `path` moves in a window 300 px high: how many animations run and what is
  * held back with reduced motion preferred, and on paper; then, with motion allowed, when each of
  * `parts` enters, the rounds of the hero's drawings, and `last`, a part at the page's foot, before
@@ -3825,6 +3853,9 @@ export async function unavailableNoticeIn(card: Locator, heading: string, messag
 		noticeUnderHeading: (await boxOf(notice, "the notice")).y > (await boxOf(title, "the H2")).y,
 		asks: await card.getByText("หากต้องการเอกสารนี้ โปรดติดต่อสำนักงาน", { exact: true }).count(),
 		contact: await card.getByRole("link", { name: "ติดต่อเรา", exact: true }).getAttribute("href"),
+		contactHigh: Math.round(
+			(await boxOf(card.getByRole("link", { name: "ติดต่อเรา", exact: true }), "ติดต่อเรา")).height,
+		),
 	};
 }
 
@@ -4304,7 +4335,7 @@ export function wordsUnderDrawings(hero: Locator): Promise<string[]> {
 			const shown = cut ? [holder.getBoundingClientRect()] : [...range.getClientRects()];
 			if (shown.some(reached)) found.push(`<${holder.localName}> ${words}`);
 		}
-		const search = hero.querySelector("form");
+		const search = hero.querySelector('form[role="search"]');
 		if (search && reached(search.getBoundingClientRect())) found.push("the search");
 		return found;
 	});
@@ -4620,6 +4651,201 @@ export const heroFactsAsSpecified = (
 				hugs: centred ? true : expect.any(Boolean),
 				edges: !centred ? expect.any(Number) : width < 640 ? 1 : facts.length,
 			};
+
+/** What each file row of `rows` says and opens, in order (FileRow.astro). */
+export const fileRowsOf = (rows: Locator) =>
+	rows.evaluateAll((all) =>
+		all.map((row) => {
+			const said = (part: Element | null | undefined) =>
+				part?.textContent.replace(/\s+/g, " ").trim();
+			const kind = row.querySelector('[data-testid="file-kind"]');
+			const download = row.querySelector<HTMLAnchorElement>("a[download]");
+			return {
+				kind: [said(kind), kind?.closest('[aria-hidden="true"]') !== null],
+				lines: [...row.querySelectorAll("p, h2, h3")].map(said),
+				page: row.querySelector(":is(h2, h3) a")?.getAttribute("href"),
+				download: download && [
+					said(download),
+					download.getAttribute("href"),
+					download.getAttribute("download"),
+				],
+				links: row.querySelectorAll("a").length,
+			};
+		}),
+	);
+
+/** How the first file row in `part` lies as the page is laid out now, its look and the next's. */
+export const fileRowsLie = (part: Locator) =>
+	part.evaluate((part) => {
+		const px = (length: number) => Math.round(length);
+		const box = (part: Element | null | undefined) => part?.getBoundingClientRect();
+		const bottom = (rect: DOMRect) => rect.top + rect.height;
+		const [first, second] = part.querySelectorAll("article");
+		if (!first) return "no row";
+		const inside = getComputedStyle(first);
+		const place = box(first)!;
+		const tile = first.querySelector('[data-testid="file-kind"]');
+		const [kind, title, get] = [
+			box(tile),
+			box(first.querySelector("h2, h3")),
+			box(first.querySelector("a[download]")),
+		];
+		const facts = box(first.querySelector("p"));
+		const link = first.querySelector(":is(h2, h3) a");
+		if (!tile || !kind || !title || !link || !get || !facts) return "a part is missing";
+		const [left, right] = [
+			place.left + parseFloat(inside.paddingLeft),
+			place.right - parseFloat(inside.paddingRight),
+		];
+		const words = getComputedStyle(tile);
+		const button = getComputedStyle(first.querySelector("a[download]")!);
+		const typeOf = (selector: string) => {
+			const { fontSize, fontWeight, color } = getComputedStyle(first.querySelector(selector)!);
+			return [fontSize, fontWeight, color];
+		};
+		return {
+			type: ["p", "h2, h3", "a[download]"].map(typeOf),
+			row: [inside.borderTopLeftRadius, inside.backgroundColor, inside.boxShadow],
+			inside: [inside.paddingTop, inside.paddingLeft],
+			apart: second ? px(box(second)!.top - bottom(place)) : "one row",
+			tile: [px(kind.width), px(kind.height), words.borderRadius, words.backgroundColor],
+			kind: [words.color, words.fontSize, words.fontWeight],
+			atStart: px(kind.left - left),
+			toWords: px(title.left - kind.right),
+			factsOverTitle: bottom(facts) <= title.top + 1,
+			factLines: px(
+				facts.height / parseFloat(getComputedStyle(first.querySelector("p")!).lineHeight),
+			),
+			// A mark stays on the line of the fact it follows.
+			marksAtStart: [...first.querySelectorAll('p [aria-hidden="true"]')].filter(
+				(mark) => box(mark)!.left <= facts.left + 1,
+			).length,
+			// The title's ring, 3 px wide, stays in the room under the facts line's letters.
+			ringClear:
+				box(link)!.top - parseFloat(getComputedStyle(link).outlineOffset) - 3 >= bottom(facts) - 4,
+			button: [button.backgroundColor, button.borderTopLeftRadius, px(get.height)],
+			buttonAt:
+				px(get.width) === px(right - left)
+					? { across: px(get.top - Math.max(bottom(kind), bottom(title))) }
+					: {
+							right: px(right - get.right),
+							beside: get.left >= title.right,
+							middle: Math.abs(get.top + get.height / 2 - place.top - place.height / 2) <= 1,
+						},
+		};
+	});
+
+/**
+ * The same as DESIGN.md §7.3 has it at a width, for rows `onWhite`, such as a card, on the page's
+ * tint, and for rows on the tint in white with the soft shadow.
+ */
+export async function fileRowsAsSpecified(page: Page, { onWhite }: { onWhite: boolean }) {
+	const [white, dark, tint, soft, quiet] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "bg-page"),
+		await tokenColor(page, "surface-soft"),
+		await tokenColor(page, "text-secondary-on-soft"),
+	];
+	const shadow: unknown = onWhite ? "none" : await tokenShadow(page, "soft");
+	return (width: number, rows = 2) => {
+		const wide = width >= 640;
+		return {
+			type: [
+				["14px", "400", quiet],
+				["17px", "500", dark],
+				["16px", "600", white],
+			],
+			row: ["20px", onWhite ? tint : white, shadow],
+			inside: wide ? ["18px", "24px"] : ["16px", "16px"],
+			apart: rows > 1 ? 12 : "one row",
+			tile: [52, 60, "14px 18px 14px 14px", soft],
+			kind: [dark, "14px", "600"],
+			atStart: 0,
+			toWords: 16,
+			factsOverTitle: true,
+			factLines: expect.any(Number) as unknown,
+			marksAtStart: 0,
+			ringClear: true,
+			button: [dark, "999px", 48],
+			buttonAt: wide
+				? { right: 0, beside: true, middle: true }
+				: { across: expect.any(Number) as unknown },
+		};
+	};
+}
+
+/**
+ * How the first of the file rows `rows`, on the page as it is, answers the pointer over its title
+ * and over its button, and how it should (DESIGN.md §7.3): the title is underlined and the button
+ * turns brand-primary, each alone, while the row and what holds it stay as they are.
+ */
+export async function fileRowAnswers(page: Page, rows: Locator, holder: Locator) {
+	const row = rows.first();
+	const title = row.getByRole("heading").getByRole("link");
+	const button = row.getByRole("link", { name: /^ดาวน์โหลด / });
+	const read = async () =>
+		(await title.count()) === 1 && (await button.count()) === 1
+			? {
+					title: await title.evaluate((link) => {
+						const { textDecorationLine, textDecorationThickness, textUnderlineOffset } =
+							getComputedStyle(link);
+						return [textDecorationLine, textDecorationThickness, textUnderlineOffset];
+					}),
+					button: await button.evaluate((link) => getComputedStyle(link).backgroundColor),
+					row: await row.evaluate((row) => {
+						const { backgroundColor, boxShadow } = getComputedStyle(row);
+						return [backgroundColor, boxShadow, Math.round(row.getBoundingClientRect().y)];
+					}),
+					holder: await holder.evaluate((holder) => [
+						getComputedStyle(holder).boxShadow,
+						Math.round(holder.getBoundingClientRect().y),
+					]),
+				}
+			: undefined;
+	const rest = await read();
+	const seen: Record<string, unknown> = { rest: rest && [rest.title[0], rest.button] };
+	for (const [name, part] of [
+		["title", title],
+		["button", button],
+	] as const) {
+		if (!rest) break;
+		await part.hover();
+		await page.waitForTimeout(400);
+		seen[name] = await read();
+		await page.mouse.move(0, 0);
+		await page.waitForTimeout(400);
+	}
+	const [dark, primary] = [
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "brand-primary"),
+	];
+	const expected: Record<string, unknown> = {
+		rest: ["none", dark],
+		title: { ...rest, title: ["underline", "2px", "4px"] },
+		button: { ...rest, button: primary },
+	};
+	return { seen, expected };
+}
+
+/**
+ * Whether each drawing of `hero`, and its waves, takes a press, read at nine points over it, since
+ * its strokes alone would answer.
+ */
+export const drawingsPressed = (hero: Locator) =>
+	hero.evaluate((hero) =>
+		[...hero.querySelectorAll("svg")]
+			.filter((svg) => !svg.closest("a, nav") && svg.getBoundingClientRect().width > 0)
+			.map((svg) => {
+				svg.scrollIntoView({ block: "center" });
+				const { left, top, width, height } = svg.getBoundingClientRect();
+				return [0.25, 0.5, 0.75].some((x) =>
+					[0.25, 0.5, 0.75].some((y) =>
+						svg.contains(svg.ownerDocument.elementFromPoint(left + width * x, top + height * y)),
+					),
+				);
+			}),
+	);
 
 /** A picture whose size EmDash could not record, as an image field's value (#696 retro). */
 export async function unsizedPicture(admin: CmsActor, page: Page) {

@@ -5,15 +5,23 @@
 // 49).
 interface Props {
 	message: string;
+	/** Its link is 44 px high, as every target of a page on the light hero is (Feature 021 #705). */
+	tallLink?: boolean;
 }
 
-const { message } = Astro.props;
+const { message, tallLink = false } = Astro.props;
 ---
 
 <div class="flex flex-col items-start gap-2 rounded-24 bg-surface-soft p-5">
 	<p class="font-semibold text-brand-dark">{message}</p>
 	<p class="text-text-secondary-on-soft">หากต้องการเอกสารนี้ โปรดติดต่อสำนักงาน</p>
-	<a class="text-label text-brand-primary underline underline-offset-4" href="/contact">
+	<a
+		class:list={[
+			"text-label text-brand-primary underline underline-offset-4",
+			tallLink && "inline-flex min-h-11 items-center",
+		]}
+		href="/contact"
+	>
 		ติดต่อเรา
 	</a>
 </div>

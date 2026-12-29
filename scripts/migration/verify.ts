@@ -74,7 +74,8 @@ export function listedDocuments(html: string): string[] {
 }
 
 /**
- * The name a page's download link gives its file (src/components/FileDownloadLink.astro). Astro
+ * The name the first download link of a page gives its file: a Document's own, which stands before
+ * those of the Documents at its foot (src/pages/documents/[slug].astro). Astro
  * writes `&` and `"` in an attribute as entities (astro 7.4.14's @astrojs/runtime 0.1.4
  * dist/internal/server/render/util.js toAttributeString).
  */

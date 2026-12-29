@@ -1,22 +1,31 @@
 ---
-// The dates and the like of an item, in its page's light hero (Feature 021 #701, #704; spec #692
-// "Activities", "An Announcement's page"): when and where an Activity was held, or when an
-// Announcement was announced, opens and closes. Each is a label over its words behind a green rule,
-// beside the next where the window has room. A centred hero has them in its middle, on a
-// phone one under another on one left edge (Product Owner, 2026-12-29: #701 comment 8172815977). A
-// fact without words is left out, and so is the row without any.
+// The dates and the like of an item, in its page's light hero (Feature 021 #701, #704, #705; spec
+// #692 "Activities", "An Announcement's page", "Documents"): when and where an Activity was held,
+// when an Announcement was announced, opens and closes, or a Document's date, fiscal year, owner,
+// status and Health Topics. Each is a label over its words behind a green rule, beside the next
+// where the window has room. A centred hero has them in its middle, on a phone one under another on
+// one left edge (Product Owner, 2026-12-29: #701 comment 8172815977). A fact without words is left
+// out, and so is the row without any.
+//
+// A fact's words can be links, each to the list narrowed to it (#705). A link's target is higher
+// than its line, and takes the room over and under the line.
 import type { Instant } from "../lib/dated-lists";
 import DateText from "./DateText.astro";
 
 interface Props {
-	/** Each fact's label, with its date or its words. */
-	facts: ReadonlyArray<{ label: string; date?: Instant; text?: string | null }>;
+	/** Each fact's label, with its date, its words or its links. */
+	facts: ReadonlyArray<{
+		label: string;
+		date?: Instant;
+		text?: string | number | null;
+		links?: ReadonlyArray<{ href: string; label: string }>;
+	}>;
 	/** The hero's words are centred, as they are without a card. */
 	centred: boolean;
 }
 
 const { facts, centred } = Astro.props;
-const shown = facts.filter(({ date, text }) => date || text);
+const shown = facts.filter(({ date, text, links }) => date || text || links?.length);
 ---
 
 {shown.length > 0 && (
@@ -26,7 +35,7 @@ const shown = facts.filter(({ date, text }) => date || text);
 			centred && "max-sm:mx-auto max-sm:w-fit max-sm:flex-col sm:justify-center",
 		]}
 	>
-		{shown.map(({ label, date, text }) => (
+		{shown.map(({ label, date, text, links }) => (
 			<div class="min-w-0 border-l-3 border-brand-primary pl-3.5">
 				<dt class="text-14 text-text-secondary-on-soft">{label}</dt>
 				<dd class="text-copy font-semibold wrap-anywhere text-brand-dark">
@@ -34,6 +43,19 @@ const shown = facts.filter(({ date, text }) => date || text);
 						<span class="whitespace-nowrap">
 							<DateText value={date} />
 						</span>
+					) : links?.length ? (
+						<ul class="-my-2 flex flex-wrap gap-x-4">
+							{links.map((link) => (
+								<li class="min-w-0">
+									<a
+										href={link.href}
+										class="inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 hover:decoration-2"
+									>
+										{link.label}
+									</a>
+								</li>
+							))}
+						</ul>
 					) : (
 						text
 					)}

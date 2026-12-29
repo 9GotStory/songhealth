@@ -112,11 +112,15 @@ import {
 	heroFactsForm,
 	waveAndNext,
 	fluid,
+	drawingsPressed,
+	fileRowAnswers,
+	fileRowsAsSpecified,
+	fileRowsLie,
+	fileRowsOf,
 	heroFactsAsSpecified,
 	roomUnderHero,
-	keyboardHrefsFrom,
-	expectFocusRingWhole,
 	shownWhole,
+	itemPageKeyboard,
 	itemPageMotion,
 	itemPageMotionAsSpecified,
 	pressLowerCorner,
@@ -1288,28 +1292,6 @@ function pageParts(page: Page) {
 /** The drawings of the page's hero, beside a card and around the centred words. */
 const PAGE_DRAWINGS = { card: ["document", "megaphone"], page: ["megaphone", "document"] };
 
-/** What each file row of `rows` says and opens, in order. */
-const fileRowsOf = (rows: Locator) =>
-	rows.evaluateAll((all) =>
-		all.map((row) => {
-			const said = (part: Element | null | undefined) =>
-				part?.textContent.replace(/\s+/g, " ").trim();
-			const kind = row.querySelector('[data-testid="file-kind"]');
-			const download = row.querySelector<HTMLAnchorElement>("a[download]");
-			return {
-				kind: [said(kind), kind?.closest('[aria-hidden="true"]') !== null],
-				lines: [...row.querySelectorAll("p, h3")].map(said),
-				page: row.querySelector("h3 a")?.getAttribute("href"),
-				download: download && [
-					said(download),
-					download.getAttribute("href"),
-					download.getAttribute("download"),
-				],
-				links: row.querySelectorAll("a").length,
-			};
-		}),
-	);
-
 test("an Announcement's page shows its type, title, state, dates and text, and in the hero's card its published Documents in the order they were attached, each a file row: its kind, a line of its type, fiscal year, kind and size without what it lacks, its title to the Document's page, the label of a superseded one, and ดาวน์โหลด, or ไฟล์ไม่พร้อมให้บริการ for a file that is gone", async ({
 	page,
 }) => {
@@ -1602,74 +1584,6 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 	expect(seen).toEqual(expected);
 });
 
-/** How the file rows of `card` lie as the page is laid out now, and their look. */
-const fileRowsLie = (card: Locator) =>
-	card.evaluate((card) => {
-		const px = (length: number) => Math.round(length);
-		const box = (part: Element | null | undefined) => part?.getBoundingClientRect();
-		const bottom = (rect: DOMRect) => rect.top + rect.height;
-		const [first, second] = card.querySelectorAll("article");
-		if (!first || !second) return "no two rows";
-		const inside = getComputedStyle(first);
-		const place = box(first)!;
-		const tile = first.querySelector('[data-testid="file-kind"]');
-		const [kind, title, get] = [
-			box(tile),
-			box(first.querySelector("h3")),
-			box(first.querySelector("a[download]")),
-		];
-		const facts = box(first.querySelector("p"));
-		const heading = box(card.querySelector("h2"));
-		const link = first.querySelector("h3 a");
-		if (!tile || !kind || !title || !link || !get || !facts || !heading) return "a part is missing";
-		const [left, right] = [
-			place.left + parseFloat(inside.paddingLeft),
-			place.right - parseFloat(inside.paddingRight),
-		];
-		const words = getComputedStyle(tile);
-		const button = getComputedStyle(first.querySelector("a[download]")!);
-		const typeOf = (selector: string) => {
-			const { fontSize, fontWeight, color } = getComputedStyle(card.querySelector(selector)!);
-			return [fontSize, fontWeight, color];
-		};
-		return {
-			card: [
-				getComputedStyle(card).borderTopLeftRadius,
-				px(place.left - box(card)!.left),
-				px(place.top - bottom(heading)),
-				getComputedStyle(card).boxShadow,
-			],
-			type: ["h2", "article p", "article h3", "article a[download]"].map(typeOf),
-			row: [inside.borderTopLeftRadius, inside.backgroundColor, inside.boxShadow],
-			inside: [inside.paddingTop, inside.paddingLeft],
-			apart: px(box(second)!.top - bottom(place)),
-			tile: [px(kind.width), px(kind.height), words.borderRadius, words.backgroundColor],
-			kind: [words.color, words.fontSize, words.fontWeight],
-			atStart: px(kind.left - left),
-			toWords: px(title.left - kind.right),
-			factsOverTitle: bottom(facts) <= title.top + 1,
-			factLines: px(
-				facts.height / parseFloat(getComputedStyle(first.querySelector("p")!).lineHeight),
-			),
-			// A mark stays on the line of the fact it follows.
-			marksAtStart: [...first.querySelectorAll('p [aria-hidden="true"]')].filter(
-				(mark) => box(mark)!.left <= facts.left + 1,
-			).length,
-			// The title's ring, 3 px wide, stays in the room under the facts line's letters.
-			ringClear:
-				box(link)!.top - parseFloat(getComputedStyle(link).outlineOffset) - 3 >= bottom(facts) - 4,
-			button: [button.backgroundColor, button.borderTopLeftRadius, px(get.height)],
-			buttonAt:
-				px(get.width) === px(right - left)
-					? { across: px(get.top - Math.max(bottom(kind), bottom(title))) }
-					: {
-							right: px(right - get.right),
-							beside: get.left >= title.right,
-							middle: Math.abs(get.top + get.height / 2 - place.top - place.height / 2) <= 1,
-						},
-		};
-	});
-
 test("the hero's card lists its files as rows 12 px apart: each radius 20 on the page's tint, a 52 by 60 px tile with the kind alone, its words 16 px from it, the facts over the title, in one line where there is room, each whole with its mark, and the button in brand-dark, 48 px high, across the row up to 639 px and at its right from 640 px", async ({
 	page,
 }) => {
@@ -1686,41 +1600,36 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 	await publish(announcement);
 	await page.goto(`/announcements/${announcement.slug}`);
 	const { card } = pageParts(page);
-	const lift = await tokenShadow(page, "lift");
-	const [white, dark, tint, soft, quiet] = [
-		await tokenColor(page, "surface-base"),
-		await tokenColor(page, "brand-dark"),
-		await tokenColor(page, "bg-page"),
-		await tokenColor(page, "surface-soft"),
-		await tokenColor(page, "text-secondary-on-soft"),
-	];
+	const [lift, dark] = [await tokenShadow(page, "lift"), await tokenColor(page, "brand-dark")];
+	const rowsAt = await fileRowsAsSpecified(page, { onWhite: true });
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
 	for (const width of HERO_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
-		seen[width] = (await card.count()) ? await fileRowsLie(card) : "no card";
-		const wide = width >= 640;
+		seen[width] = (await card.count()) && {
+			...(await card.evaluate((card) => {
+				const heading = card.querySelector("h2")!;
+				const [holder, first] = [card, card.querySelector("article")!].map((part) =>
+					part.getBoundingClientRect(),
+				);
+				const { fontSize, fontWeight, color } = getComputedStyle(heading);
+				return {
+					card: [
+						getComputedStyle(card).borderTopLeftRadius,
+						Math.round(first.left - holder.left),
+						Math.round(first.top - heading.getBoundingClientRect().bottom),
+						getComputedStyle(card).boxShadow,
+					],
+					heading: [fontSize, fontWeight, color],
+				};
+			})),
+			rows: await fileRowsLie(card),
+		};
+		const rows = rowsAt(width);
 		expected[width] = {
 			card: ["28px", Math.round(fluid(width, 16, 0.024, 28)), 14, lift],
-			type: [
-				["22px", "500", dark],
-				["14px", "400", quiet],
-				["17px", "500", dark],
-				["16px", "600", white],
-			],
-			row: ["20px", tint, "none"],
-			inside: wide ? ["18px", "24px"] : ["16px", "16px"],
-			apart: 12,
-			tile: [52, 60, "14px 18px 14px 14px", soft],
-			kind: [dark, "14px", "600"],
-			atStart: 0,
-			toWords: 16,
-			factsOverTitle: true,
-			factLines: width === 1023 ? 1 : expect.any(Number),
-			marksAtStart: 0,
-			ringClear: true,
-			button: [dark, "999px", 48],
-			buttonAt: wide ? { right: 0, beside: true, middle: true } : { across: expect.any(Number) },
+			heading: ["22px", "500", dark],
+			rows: width === 1023 ? { ...rows, factLines: 1 } : rows,
 		};
 	}
 	expect(seen).toEqual(expected);
@@ -1797,64 +1706,10 @@ test("in a file row the title is underlined under the pointer and the button tur
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.goto(`/announcements/${announcement.slug}`);
 	const { hero, card, rows } = pageParts(page);
-	const title = rows.getByRole("link", { name: document.title, exact: true });
-	const button = rows.getByRole("link", { name: /^ดาวน์โหลด / });
-	const read = async () =>
-		(await title.count()) === 1 && (await button.count()) === 1
-			? {
-					title: await title.evaluate((link) => {
-						const { textDecorationLine, textDecorationThickness, textUnderlineOffset } =
-							getComputedStyle(link);
-						return [textDecorationLine, textDecorationThickness, textUnderlineOffset];
-					}),
-					button: await button.evaluate((link) => getComputedStyle(link).backgroundColor),
-					row: await rows.first().evaluate((row) => {
-						const { backgroundColor, boxShadow } = getComputedStyle(row);
-						return [backgroundColor, boxShadow, Math.round(row.getBoundingClientRect().y)];
-					}),
-					card: await card.evaluate((card) => [
-						getComputedStyle(card).boxShadow,
-						Math.round(card.getBoundingClientRect().y),
-					]),
-				}
-			: undefined;
-	const rest = await read();
-	const seen: Record<string, unknown> = { rest: rest && [rest.title[0], rest.button] };
-	for (const [name, part] of [
-		["title", title],
-		["button", button],
-	] as const) {
-		if (!rest) break;
-		await part.hover();
-		await page.waitForTimeout(400);
-		seen[name] = await read();
-		await page.mouse.move(0, 0);
-		await page.waitForTimeout(400);
-	}
-	const [dark, primary] = [
-		await tokenColor(page, "brand-dark"),
-		await tokenColor(page, "brand-primary"),
-	];
-	expect(seen).toEqual({
-		rest: ["none", dark],
-		title: { ...rest, title: ["underline", "2px", "4px"] },
-		button: { ...rest, button: primary },
-	});
+	const { seen, expected } = await fileRowAnswers(page, rows, card);
+	expect(seen).toEqual(expected);
 
-	// Nine points over each drawing, since its strokes alone would answer.
-	const pressed = await hero.evaluate((hero) =>
-		[...hero.querySelectorAll("svg")]
-			.filter((svg) => !svg.closest("a, nav") && svg.getBoundingClientRect().width > 0)
-			.map((svg) => {
-				svg.scrollIntoView({ block: "center" });
-				const { left, top, width, height } = svg.getBoundingClientRect();
-				return [0.25, 0.5, 0.75].some((x) =>
-					[0.25, 0.5, 0.75].some((y) =>
-						svg.contains(svg.ownerDocument.elementFromPoint(left + width * x, top + height * y)),
-					),
-				);
-			}),
-	);
+	const pressed = await drawingsPressed(hero);
 	expect(pressed.length, "the drawings and the hero's waves").toBeGreaterThanOrEqual(2);
 	expect(pressed, "a drawing that takes the press").not.toContain(true);
 });
@@ -2164,27 +2019,17 @@ test("on an Announcement's page the keyboard goes from the breadcrumb to the typ
 	const { own, type, documents, others, file } = await publishWhole("page-keyboard");
 	await page.goto(`/announcements/${own.slug}`);
 	const { main, hero, breadcrumb, foot } = pageParts(page);
-	const order = await keyboardHrefsFrom(page, breadcrumb.getByRole("link").last(), 8);
-	const small: string[][] = [];
-	// At 1,023 px a file's title keeps to one line, where its link is at its lowest.
-	for (const width of [320, 375, 1023, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		small.push(await smallTargets(main));
-		for (const part of [hero, foot]) {
-			for (const link of await part.getByRole("link").all()) {
-				await expectFocusRingWhole(link, `a stop at ${width} px`);
-			}
-		}
-	}
-	expect({ order, small }).toEqual({
-		order: [
-			listPath(type),
-			...documents.flatMap(({ slug }) => [`/documents/${slug}`, file]),
-			listPath(type),
-			...others.map(({ slug }) => `/announcements/${slug}`),
-		],
-		small: [[], [], [], []],
-	});
+	expect(await itemPageKeyboard(page, { main, breadcrumb, parts: [hero, foot], stops: 8 })).toEqual(
+		{
+			order: [
+				listPath(type),
+				...documents.flatMap(({ slug }) => [`/documents/${slug}`, file]),
+				listPath(type),
+				...others.map(({ slug }) => `/announcements/${slug}`),
+			],
+			small: [[], [], [], []],
+		},
+	);
 });
 
 test("on an Announcement's page every text is whole from 320 to 1,440 px with the longest title and type, for its files and at its foot too, with files and without, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({

@@ -2,13 +2,11 @@
 // A page's header on the deep field (Feature 006 #147; Feature 009 #285; spec #280 "Post page: the
 // header"), 48 rem wide at most: the page's breadcrumb in white, then 24 px under it a
 // row of pills, accent-warm or outlined in white, each with a 1 px edge so they are as high and
-// share a line, the title as the page's one H1, and the summary under it. A Post page and an
-// Announcement's have the light hero instead (InnerHero.astro; Feature 021 #699 to #701, #704).
-// What else a page's header holds follows in the default slot. A Document's page takes this header
-// (Feature 010 #317; spec #311 "An Announcement's page and a Document's page: the header",
-// decision 9): a Document's type in the outlined pill, then
-// "ถูกแทนที่แล้ว" or "หมดอายุแล้ว" in an accent-warm pill, and no publication date
-// (src/pages/documents/[slug].astro). A Health Report's page takes it too (Feature 011 #343; spec
+// share a line, the title as the page's one H1, and the summary under it. A Post page, an
+// Announcement's and a Document's have the light hero instead (InnerHero.astro; Feature 021 #699 to
+// #701, #704, #705).
+// What else a page's header holds follows in the default slot. A Health Report's page takes this
+// header (Feature 011 #343; spec
 // #338 "The three pages: the header", decision 9): "วันที่รายงาน" and its report date in the
 // accent-warm pill, never its publication date, then its Report Type outlined, and its summary
 // (src/pages/health/reports/[slug].astro). A Service's page takes it too (#344; spec #338 decision

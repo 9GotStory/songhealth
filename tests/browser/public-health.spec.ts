@@ -2407,6 +2407,8 @@ test.describe("a Health Report's page on the field", () => {
 					noticeUnderHeading: true,
 					asks: 1,
 					contact: "/contact",
+					// A line of its text: only a Document's page has it 44 px high (#705).
+					contactHigh: 22,
 					rule: 1,
 					fiscalYear: 1,
 				},

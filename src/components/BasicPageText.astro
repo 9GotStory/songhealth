@@ -21,6 +21,6 @@ const hasBody = body && body.length > 0;
 {(hasBody || documents.length > 0) && (
 	<div class="flex max-w-3xl flex-col gap-12">
 		{hasBody && <RichText value={body} />}
-		<RelatedDocuments documents={documents} />
+		<RelatedDocuments documents={documents} look="on-tint" />
 	</div>
 )}

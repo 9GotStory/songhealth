@@ -1,8 +1,10 @@
 ---
-// The filled link on an inner page's light hero or under it (Feature 021 #698, #700; spec #692
-// "Shared pieces"): brand-dark with white words, 48 px high or more, for the pager's two ways
-// (Pager.astro), an empty state's way on (EmptyPanel.astro) and a file's "ดาวน์โหลด" (FileRow.astro;
-// #704). An icon beside the words stands 8 px from them.
+// The filled link on an inner page's light hero or under it (FILLED_PILL of src/lib/pill.ts;
+// Feature 021 #698, #700; spec #692 "Shared pieces"), for the pager's two ways (Pager.astro), an
+// empty state's way on (EmptyPanel.astro) and a file's download (FileRow.astro; #704, #705). An
+// icon beside the words stands 8 px from them.
+import { FILLED_PILL } from "../lib/pill";
+
 interface Props {
 	href: string;
 	rel?: "prev" | "next";
@@ -14,14 +16,6 @@ interface Props {
 const { href, rel, download, class: className } = Astro.props;
 ---
 
-<a
-	href={href}
-	rel={rel}
-	download={download}
-	class:list={[
-		"inline-flex min-h-12 items-center gap-2 rounded-pill border border-transparent bg-brand-dark px-6 py-2 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors",
-		className,
-	]}
->
+<a href={href} rel={rel} download={download} class:list={[FILLED_PILL, className]}>
 	<slot />
 </a>

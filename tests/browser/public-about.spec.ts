@@ -62,6 +62,9 @@ import {
 	LIST_FIELD_LOOK,
 	LONGEST_TITLE,
 	SECTION_CRUMBS,
+	fileRowsAsSpecified,
+	fileRowsLie,
+	fileRowsOf,
 	fileTileLines,
 	lightRowTile,
 	rowTileLook,
@@ -868,7 +871,7 @@ test.describe("/about on the field", () => {
 		expect(seen, "/about's header on the field, with and without its Basic Page").toEqual(expected);
 	});
 
-	test("on /about the body follows 48 px under the cards in the 48 rem column, a body that opens with a heading 32 px lower (#380), then 48 px under it เอกสารที่เกี่ยวข้อง with each row's download, in the same column, then the page's own 64 px, 80 px from 1,024 px, at 320, 639, 640, 1,023, 1,024 and 1,440 px", async ({
+	test("on /about the body follows 48 px under the cards in the 48 rem column, a body that opens with a heading 32 px lower (#380), then 48 px under it เอกสารที่เกี่ยวข้อง as file rows in white with the soft shadow, under the heading it had, in the same column, then the page's own 64 px, 80 px from 1,024 px, at 320, 639, 640, 1,023, 1,024 and 1,440 px", async ({
 		page,
 	}) => {
 		const published = await publishedAbout();
@@ -879,18 +882,17 @@ test.describe("/about on the field", () => {
 		const rows = text.related.getByRole("article");
 		const shown = (await text.first.count()) === 1 && (await text.related.count()) === 1;
 		const seen: Record<string, unknown> = {
-			rows: await rows.evaluateAll((articles) =>
-				articles.map(
-					(row) =>
-						[...row.querySelectorAll("a")].filter((link) =>
-							link.textContent?.replace(/\s+/g, " ").trim().startsWith("ดาวน์โหลด"),
-						).length,
-				),
+			downloads: await rows.evaluateAll((articles) =>
+				articles.map((row) => row.querySelectorAll("a[download]").length),
 			),
+			// The heading keeps its look until /about's own ticket (#712).
+			label: await text.related.getByText("เอกสารเผยแพร่").count(),
 		};
 		const expected: Record<string, unknown> = {
-			rows: Array.from({ length: Math.max(1, await rows.count()) }, () => 1),
+			downloads: Array.from({ length: Math.max(1, await rows.count()) }, () => 1),
+			label: 1,
 		};
+		const rowsAt = await fileRowsAsSpecified(page, { onWhite: false });
 		for (const width of [320, 639, 640, 1023, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			const at = `at ${width} px`;
@@ -907,6 +909,7 @@ test.describe("/about on the field", () => {
 					relatedUnderBody: Math.round(related.y - last.y - last.height),
 					relatedWidth: Math.round(related.width),
 					roomAfter: Math.round((await pageEnd(page)) - related.y - related.height),
+					rows: await fileRowsLie(text.related),
 				};
 			}
 			const column = Math.min(HEADER_WIDEST, width - 2 * gutterAt(width));
@@ -917,6 +920,7 @@ test.describe("/about on the field", () => {
 				relatedUnderBody: 48,
 				relatedWidth: column,
 				roomAfter: width < 1024 ? 64 : 80,
+				rows: rowsAt(width, await rows.count()),
 			};
 		}
 		expect(seen, "/about's body and เอกสารที่เกี่ยวข้อง after the cards").toEqual(expected);
@@ -1069,7 +1073,7 @@ test("/about/organization renders the published organization Basic Page under �
 });
 
 // A Basic Page opens on the light hero, centred, its text in one column on white under it, then its
-// related Documents as every page shows them (Feature 021 #699; spec #692 "Basic Pages").
+// related Documents as file rows (Feature 021 #699, #705; spec #692 "Basic Pages").
 // /about/organization keeps the deep field until its own ticket.
 test.describe("a Basic Page", () => {
 	/** The summary, with the line break staff typed. */
@@ -1203,7 +1207,7 @@ test.describe("a Basic Page", () => {
 		expect(seen, "a Basic Page's hero").toEqual(expected);
 	});
 
-	test("the text is one centred column on white, 960 px wide at most, 12 to 28 px under the hero; 48 px under it เอกสารที่เกี่ยวข้อง in the same column, its rows 14 px apart, each with its light file tile, an H3 and its download; then 28 to 56 px; without a body the Documents start where it would, and a page with its title alone ends with its hero and that room", async ({
+	test("the text is one centred column on white, 960 px wide at most, 12 to 28 px under the hero; 48 px under it เอกสารที่เกี่ยวข้อง in the same column with no label over it, its file rows 12 px apart on the page's tint, the superseded one's label under its title, each title an H3; then 28 to 56 px; without a body the Documents start where it would, and a page with its title alone ends with its hero and that room", async ({
 		page,
 	}) => {
 		const { hero, start, end, region, rows } = basicParts(page);
@@ -1216,24 +1220,27 @@ test.describe("a Basic Page", () => {
 		await page.goto(pathOf(full));
 		seen.related = {
 			headings: await region.getByRole("heading", { level: 2 }).allTextContents(),
-			titles: (await rows.getByRole("heading", { level: 3 }).allTextContents()).map((title) =>
-				title.trim(),
-			),
-			downloads: await Promise.all(
-				related.map((document) =>
-					region
-						.getByRole("link", { name: `ดาวน์โหลด (PDF, 11.8 KB) ${document.title}`, exact: true })
-						.count(),
-				),
-			),
-			tile: await rowTileLook(documentRowParts(rows.first(), 3).tile),
+			label: await region.getByText("เอกสารเผยแพร่").count(),
+			levels: await rows
+				.getByRole("heading")
+				.evaluateAll((titles) => titles.map((title) => title.localName)),
+			rows: (await fileRowsOf(rows)).map(({ lines, page, download }) => [
+				lines,
+				page,
+				download?.[0],
+			]),
 		};
 		expected.related = {
 			headings: [RELATED],
-			titles: related.map(({ title }) => title),
-			downloads: [1, 1],
-			tile: await lightRowTile(page, fileTileLines("PDF")),
+			label: 0,
+			levels: ["h3", "h3"],
+			rows: related.map(({ title, slug }, index) => [
+				["ปีงบประมาณ 2569 · PDF · 11.8 KB", title, ...(index === 0 ? ["ถูกแทนที่แล้ว"] : [])],
+				`/documents/${slug}`,
+				`ดาวน์โหลด ${title} (PDF, 11.8 KB)`,
+			]),
 		};
+		const rowsAt = await fileRowsAsSpecified(page, { onWhite: true });
 		for (const width of [320, 639, 640, 767, 768, 1007, 1008, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			const at = `at ${width} px`;
@@ -1241,13 +1248,13 @@ test.describe("a Basic Page", () => {
 			const first = await boxOf(start, `${at}: the text`);
 			const last = await boxOf(end, `${at}: the text's end`);
 			const documents = await boxOf(region, `${at}: ${RELATED}`);
-			const [one, two] = [await boxOf(rows.first(), at), await boxOf(rows.nth(1), at)];
+			const two = await boxOf(rows.nth(1), at);
 			seen[width] = heroBox && {
 				under: Math.round(first.y - heroBox.y - heroBox.height),
 				widths: [Math.round(first.width), Math.round(documents.width)],
 				centred: Math.abs(first.x + first.width / 2 - width / 2) <= 1,
 				related: Math.round(documents.y - last.y - last.height),
-				apart: Math.round(two.y - one.y - one.height),
+				rows: await fileRowsLie(region),
 				after: Math.round((await footerTop()) - two.y - two.height),
 			};
 			const column = Math.min(960, width - 2 * gutterAt(width));
@@ -1256,7 +1263,7 @@ test.describe("a Basic Page", () => {
 				widths: [column, column],
 				centred: true,
 				related: 48,
-				apart: 14,
+				rows: rowsAt(width),
 				after: fluid(width, 28, 0.04, 56),
 			};
 		}
@@ -1397,7 +1404,7 @@ test.describe("a Basic Page", () => {
 					(document) =>
 						[
 							`${document.title}'s download`,
-							region.getByRole("link", { name: `ดาวน์โหลด (PDF, 11.8 KB) ${document.title}` }),
+							region.getByRole("link", { name: `ดาวน์โหลด ${document.title} (PDF, 11.8 KB)` }),
 						] as [string, Locator],
 				),
 			]);

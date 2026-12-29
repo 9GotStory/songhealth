@@ -1,0 +1,73 @@
+---
+// A list's filter form as the card of its light hero (Feature 021 #705; spec #692 "The hero (every
+// page)", "Documents"), in the place of FilterForm.astro as the lists' own tickets reach them. It
+// is a plain GET form, so it works without JavaScript and the chosen filters stay in the address.
+// Submitting starts the list again from its first page, since the form carries no page number.
+//
+// Its fields stand one under another, each as wide as the card, then the button, then the link that
+// clears the filters. That link shows while the server has a filter applied, whichever fields show
+// and never for a draft change (Feature 007 #197; Product Owner, #190 comment 6707205912). The card
+// has room under its last line for the drawing at its lower left corner (HeroCardDrawings.astro).
+import { FILLED_PILL } from "../lib/pill";
+
+interface Props {
+	/** The form's accessible name. */
+	label: string;
+	/** The list's address. */
+	action: string;
+	fields: ReadonlyArray<{
+		/** The query parameter the field sets. */
+		name: string;
+		label: string;
+		options: ReadonlyArray<{ value: string; label: string }>;
+		/** The current value; empty means no filter. */
+		value: string;
+		/** The label of the empty "any" choice. */
+		anyLabel: string;
+	}>;
+	/** Whether the server has a filter applied. */
+	filtered: boolean;
+}
+
+const { label, action, fields, filtered } = Astro.props;
+---
+
+<form
+	method="get"
+	action={action}
+	aria-label={label}
+	class="grid gap-3.5 rounded-28 bg-surface-base p-[clamp(1.25rem,3vw,2rem)] pb-[clamp(2rem,3.6vw,3rem)] text-copy shadow-lift forced-colors:border"
+>
+	{fields.map((field) => (
+		<div class="grid min-w-0 gap-1.5">
+			<label class="font-medium text-text-primary" for={`filter-${field.name}`}>
+				{field.label}
+			</label>
+			<select
+				id={`filter-${field.name}`}
+				name={field.name}
+				class="min-h-12 w-full min-w-0 rounded-14 border border-border-input bg-surface-base px-3.5 text-text-primary"
+			>
+				<option value="">{field.anyLabel}</option>
+				{field.options.map((option) => (
+					<option value={option.value} selected={option.value === field.value}>
+						{option.label}
+					</option>
+				))}
+			</select>
+		</div>
+	))}
+	<button type="submit" class:list={[FILLED_PILL, "cursor-pointer justify-center"]}>
+		แสดงผล
+	</button>
+	{filtered && (
+		<a
+			href={action}
+			class="group inline-flex min-h-11 items-center justify-self-center font-semibold text-brand-dark"
+		>
+			<span class="border-b-2 border-brand-dark/30 group-hover:border-brand-dark motion-safe:transition-colors">
+				ล้างตัวกรอง
+			</span>
+		</a>
+	)}
+</form>
