@@ -26,7 +26,7 @@
 > tickets; v1.13 is its version, and §13 names the blueprint without one (#681 and its retro).
 > Feature 021's illustration-led redesign of every public page follows spec #692, built from #693:
 > v2.0 is its version, rewritten section by section with its tickets.
-> **Updated:** 2026-12-29 (Feature 021 #704); first drafted 2026-10-30
+> **Updated:** 2026-12-30 (Feature 021 #705); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -565,17 +565,20 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 40 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+- **The list:** 73 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
   "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
   8122510523, item 1), "ทันตกรรม" (#702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง",
   "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850), and "จ้างเหมา", "สอบราคา",
-  "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704).
+  "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
+  and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
+  one step (Product Owner, 2026-12-30: #705 comment 8201292271).
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
   page. Any other word is asked (Product Owner, 2026-12-29: #703 comment 8186308163).
 - **Matching:**
-  - the longest listed word wins at each place ("ความดันโลหิตสูง" over "ความดันโลหิต");
+  - the longest listed word wins at each place ("ความดันโลหิตสูง" over "ความดันโลหิต"), so
+    "ประจำวันที่" keeps "วันที่" and a line can break before it;
   - every occurrence is kept;
   - two listed words side by side stay two runs, so a line can still break between them;
   - a listed word is 1 to 15 characters (Unicode code points), so it fits the narrowest card
@@ -4644,3 +4647,5 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   §7.9, §8.12, §9.5 to §9.9 and §10 follow. No other token changes. §4.1's list gains four words. Authority: spec #692 "An Announcement's page", "Shared
   pieces" and "New rules" 4, and #704 comment 8187103682. Beside more than three files the title, the state and
   the dates start at the top of the card, from `lg` (#704 comment 8189375787).
+- **v2.0 the Documents list and a Document's page (2026-12-30, Feature 021 #705):** §4.1's list gains 33
+  words in one step (#705 comment 8201292271).

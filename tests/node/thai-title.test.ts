@@ -44,7 +44,7 @@ describe("titleRuns", () => {
 	});
 
 	it("leaves a title with no listed word as one plain run, and an empty title with none", () => {
-		assert.deepEqual(titleRuns("ประชุมคณะกรรมการบริหาร"), [plain("ประชุมคณะกรรมการบริหาร")]);
+		assert.deepEqual(titleRuns("ประชุมประชาคมตำบล"), [plain("ประชุมประชาคมตำบล")]);
 		assert.deepEqual(titleRuns(""), []);
 	});
 
@@ -94,6 +94,29 @@ describe("titleRuns", () => {
 			plain("ผู้ยื่น"),
 			kept("ข้อเสนอ"),
 			plain("ราคา"),
+		]);
+	});
+
+	it("keeps each of the 33 words of #705 comment 8201292271 whole", () => {
+		const words =
+			"หน่วยงาน เจ้าหน้าที่ งบประมาณ คณะกรรมการ เสนอราคา ผู้ชนะ จิตอาสา ปฏิบัติการ เฝ้าระวัง ขับเคลื่อน คำแนะนำ ผู้ป่วย ความรู้ ยาเสพติด กลุ่มเสี่ยง สถานพยาบาล ปฐมภูมิ เผยแพร่ ผู้บริหาร ดำเนินงาน แห่งชาติ เข้มแข็ง เปราะบาง สถานที่ กำลังใจ ปีใหม่ ประกอบการ ลงพื้นที่ วันที่ เกี่ยวกับ ปราบปราม ความเสี่ยง ตรวจเยี่ยม".split(
+				" ",
+			);
+		assert.equal(new Set(words).size, 33);
+		const split = words.filter(
+			(word) =>
+				titleRuns(`งาน${word}ใน`).filter((run) => run.keep && run.text === word).length !== 1,
+		);
+		assert.deepEqual(split, []);
+	});
+
+	it("keeps วันที่ whole inside ประจำวันที่, a line free to break before it (#705 comment 8201292271)", () => {
+		assert.deepEqual(titleRuns("ผลการเสนอราคาประจำวันที่ 5"), [
+			plain("ผลการ"),
+			kept("เสนอราคา"),
+			plain("ประจำ"),
+			kept("วันที่"),
+			plain(" 5"),
 		]);
 	});
 
