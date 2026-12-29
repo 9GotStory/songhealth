@@ -19,9 +19,6 @@ export const EGP_IMPORTER_PLUGIN = { id: "songhealth-egp-importer", version: "1.
 export const RUN_KEY = "state:run";
 export const PAUSE_SETTING = "paused";
 
-/** The Announcement type every e-GP Announcement has, by its term's slug (seed/seed.json). */
-export const PROCUREMENT_TYPE = "procurement";
-
 /**
  * The kinds of e-GP Notice the importer takes, by the type e-GP's feed gives each, with the stage
  * a kind belongs to and the words that open the title. They stand in the order of a procurement's

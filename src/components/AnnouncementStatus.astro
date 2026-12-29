@@ -2,21 +2,19 @@
 // An Announcement's status as a label (Feature 003 #56; spec #51 "Shared building blocks"): not
 // open yet, open or closed, stated in text. Undotted, a closed one needs attention.
 //
-// An Announcement row shows it after a dot, in the status's own fill (Feature 008 #245; spec #239
-// "Current Announcements"): open in surface-base on brand-primary, closed in text-primary on
-// status-closed, not open yet in brand-dark on accent-warm (docs/design/DESIGN.md §3.2 has each
-// ratio). The text and the
-// dot state the status, and the colour supports them. The closed fill shows in an Announcement's
-// details card on its page (Feature 010 #316; spec #311 "The card over the field's edge"): the
-// Homepage lists current Announcements only, and the Announcements list has pills of its own
-// (DateTileRow; #702). A search result shows the label without a dot, a
-// closed one in its attention fill.
+// An Announcement's page shows it after a dot in its details card (Feature 010 #316; spec #311
+// "The card over the field's edge"), in the status's own fill (Feature 008 #245): open in
+// surface-base on brand-primary, closed in text-primary on status-closed, not open yet in
+// brand-dark on accent-warm (docs/design/DESIGN.md §3.2 has each ratio). The text and the dot state
+// the status, and the colour supports them. A row of Announcements has pills of its own
+// (DateTileRow; #702). A search result shows the label without a dot, a closed one in its attention
+// fill.
 import { STATUS_LABELS, type AnnouncementStatus } from "../lib/announcements";
 import StatusLabel from "./StatusLabel.astro";
 
 interface Props {
 	status: AnnouncementStatus;
-	/** An Announcement row's label: the status after a dot, in its own fill. */
+	/** The status after a dot, in its own fill. */
 	dotted?: boolean;
 }
 

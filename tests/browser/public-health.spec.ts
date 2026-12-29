@@ -1867,7 +1867,6 @@ test("each /health/reports row: the light tile, surface-soft with file-chart-col
 		factsParts: [type.label, "•", thaiDate(in2032(1, 2)), "•", "ปีงบประมาณ 2569"],
 		factsStyle: { size: 13, weight: "400", colour: secondary, underline: false },
 		bareFacts: [thaiDate(bareAt)],
-		// The title's colour as the Announcement row's.
 		titleColour: primary,
 		summaryStyle: { size: 14, weight: "500", colour: secondary, underline: false },
 		period: { size: 13, weight: "400", colour: secondary, underline: false },
@@ -1915,7 +1914,7 @@ test("each /health/reports row: the light tile, surface-soft with file-chart-col
 		expected[width] = {
 			tile: rowTileShapeAt(width),
 			yearUnderIcon: true,
-			// The Announcement row's.
+			// LinkRow's.
 			padding: wide ? ["18px", "22px", "18px", "18px"] : ["12px", "12px", "12px", "12px"],
 			titleSize: wide ? 18 : 16,
 			title: { lines: 2, clamped: true },

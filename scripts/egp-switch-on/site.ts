@@ -3,7 +3,8 @@
 // (tests/browser/cms.helpers.ts). What to do comes from scripts/egp-switch-on/plan.ts; this module
 // carries it out, a step at a time, and stops at the first refusal.
 
-import { EGP_IMPORTER_PLUGIN, PROCUREMENT_TYPE } from "../../src/lib/egp-announcements.ts";
+import { PROCUREMENT_TYPE } from "../../src/lib/announcement-types.ts";
+import { EGP_IMPORTER_PLUGIN } from "../../src/lib/egp-announcements.ts";
 import type { EgpNotice } from "../../src/lib/egp-announcements.ts";
 import * as helpers from "../../tests/browser/cms.helpers.ts";
 import { OwnWords } from "../command-failure.ts";

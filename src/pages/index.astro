@@ -15,10 +15,10 @@
 // - News (Feature 021 #696; HomeNewsLead, SmallCard): the five newest published News, the
 //   Featured one left out (`04` §7): the newest as the lead, then the others as rows, beside it
 //   from `lg` and under it below. With fewer, the lead has as many rows as there are;
-// - the Current Announcements (Feature 008 #245; spec #239 "Current Announcements";
-//   AnnouncementRow): the four newest current Announcements by announcement date, the Featured
-//   one left out (`04` §7), three below `sm`, as rows with a date tile, the category, the title and
-//   the status with its dates (AnnouncementStatusLine), across the page;
+// - the Announcements (Feature 021 #703; HomeAnnouncementGroup): the current ones in two groups,
+//   those of procurement and every other one (src/lib/announcement-types.ts), the Featured one left
+//   out (`04` §7), each with its three newest by announcement date as date-tile rows and a link to
+//   its list. Side by side from `lg` and one under the other below; one alone takes the row;
 // - Health Information (Feature 021 #697; Chip, HealthContentCards): a row of chips, one for each
 //   Health Topic the Health Content list has one for (src/lib/terms.ts offeredTerms), each a link
 //   to that list narrowed to the topic; then the latest 4 Health Content items as cards of words
@@ -38,10 +38,9 @@
 //   /contact, and beside them from `lg` its address with the "เปิดแผนที่" link, its email and the
 //   official channels, each only when set. No map is embedded or stood in for.
 //
-// The Announcements keep Feature 008's rows until their own ticket of Feature 021, #703.
-//
 // Each section after the hero, the Leadership strip and the Contact Summary aside, opens with the
-// section heading (SectionTitle), whose link goes to the section's list; Quick Access has none. The
+// section heading (SectionTitle), whose link goes to the section's list; Quick Access has none, nor
+// do the Announcements, whose groups have their own (#694 comment 8110346911, item 2). The
 // sections stand on white and on the page's colour in turn, whichever of them show, the first of
 // them on white, which the hero's wave takes. The spaces above and below a section are its own.
 //
@@ -55,7 +54,8 @@
 // page opens, and a section's heading and each of its cards, rows or tiles reveal as they come
 // into the window (`scroll-reveal`, src/styles/global.css), where the browser has scroll-driven
 // animation: on the `li`, never on the article that takes a card's hover. The Leadership strip,
-// the Health Topic chips and the Contact panel reveal as one piece each. Motion adds no script.
+// the Health Topic chips, each group of Announcements and the Contact panel reveal as one piece.
+// Motion adds no script.
 //
 // Below 640 px every section keeps its order (Feature 006 #146; spec #144 "Homepage (`04`)").
 //
@@ -64,18 +64,17 @@
 // sight in the hero, whose headline shows in its place.
 //
 // Beyond the Figma frame, on the Product Owner's decision (2026-10-30: #64 comment 6526131459):
-// the links to the News, Announcements and Health Content lists (each in its section's heading);
-// each Announcement's status; and the office summary as the page's description, since a tagline
-// is a slogan and EmDash's site settings hold no description (emdash 1.1.0
-// src/api/schemas/settings.ts).
+// the links to the News, Announcements and Health Content lists; each Announcement's status; and
+// the office summary as the page's description, since a tagline is a slogan and EmDash's site
+// settings hold no description (emdash 1.1.0 src/api/schemas/settings.ts).
 //
 // The meta element named "songhealth-foundation" with content "public-runtime" is the Feature 001
 // public-runtime marker (T011): tests/browser/foundation.spec.ts, the development runtime's verify
 // script and container health check, and the T016/T022 production verification all read it from
 // the server-rendered HTML of `/`. Keep it exactly as written.
-import AnnouncementRow from "../components/AnnouncementRow.astro";
 import Chip from "../components/Chip.astro";
 import HomeActivityTile from "../components/HomeActivityTile.astro";
+import HomeAnnouncementGroup from "../components/HomeAnnouncementGroup.astro";
 import HomeContactCard from "../components/HomeContactCard.astro";
 import HealthContentCards from "../components/HealthContentCards.astro";
 import HomeHero from "../components/HomeHero.astro";
@@ -93,7 +92,7 @@ import {
 	latestActivities,
 	type ActivityEntry,
 } from "../lib/activities";
-import { ANNOUNCEMENTS_PATH } from "../lib/announcement-types";
+import { PROCUREMENT_TYPE, announcementListPath, homepageGroups } from "../lib/announcement-types";
 import { ANNOUNCEMENTS_TITLE, currentAnnouncements } from "../lib/announcements";
 import { HEALTH_CONTENT_PATH, HEALTH_CONTENT_TITLE } from "../lib/health";
 import { healthContentListPath, latestHealthContent } from "../lib/health-content";
@@ -114,7 +113,7 @@ const [
 	{ featured, services, quickAccess },
 	leaders,
 	newestNews,
-	newestAnnouncements,
+	announcements,
 	healthContent,
 	healthTopics,
 	activities,
@@ -124,24 +123,28 @@ const [
 	readHomepageCuration(ownSiteOrigin(Astro.url), now),
 	listHomepageLeadership(),
 	latestNews(6),
-	currentAnnouncements(5, now),
+	currentAnnouncements(now),
 	latestHealthContent(4),
 	offeredTerms("health_content", "topic"),
 	latestActivities(5),
 	readOfficeContact(),
 ]);
-/**
- * Whether an entry of `collection` is other than the Featured item, which the page already shows.
- */
-const notFeatured =
-	(collection: string) =>
-	({ data }: { data: { id: string } }) =>
-		!(featured?.collection === collection && featured.id === data.id);
+/** The Featured item's id when it is of `collection`: the page already shows that entry. */
+const featuredIn = (collection: string) =>
+	featured?.collection === collection ? featured.id : undefined;
 /** The five newest News that are not Featured: the lead and its rows. */
-const news = newestNews.filter(notFeatured("news")).slice(0, 5);
+const news = newestNews.filter(({ data }) => data.id !== featuredIn("news")).slice(0, 5);
 const [leadNews, ...newsRows] = news;
-/** The Current Announcements: the four newest current ones that are not Featured. */
-const announcements = newestAnnouncements.filter(notFeatured("announcements")).slice(0, 4);
+const groups = homepageGroups(announcements, featuredIn("announcements"));
+/** The groups of Announcements that have one to show, in their order. */
+const announcementGroups = [
+	{ name: "รับสมัครงานและประกาศทั่วไป", href: announcementListPath(), current: groups.others },
+	{
+		name: "จัดซื้อจัดจ้าง",
+		href: announcementListPath(PROCUREMENT_TYPE),
+		current: groups.procurement,
+	},
+].filter(({ current }) => current.length > 0);
 /** The newest of five Activities, the large tile; fewer are all small cards. */
 const largeActivity: ActivityEntry | undefined =
 	activities.length === 5 ? activities[0] : undefined;
@@ -152,7 +155,7 @@ const sections = {
 	leadership: leaders.length > 0,
 	services: services.length > 0,
 	news: news.length > 0,
-	announcements: announcements.length > 0,
+	announcements: announcementGroups.length > 0,
 	health: healthContent.length > 0,
 	activities: activities.length > 0,
 	quickAccess: quickAccess.length > 0,
@@ -254,19 +257,25 @@ const space = "py-9 md:py-16 wide:py-20";
 	{sections.announcements && (
 		<section aria-labelledby="home-announcements" class:list={[space, groundOf("announcements")]}>
 			<div class="page-container">
-				<SectionTitle
-					id="home-announcements"
-					title={ANNOUNCEMENTS_TITLE}
-					link={{ href: ANNOUNCEMENTS_PATH, text: "ประกาศทั้งหมด" }}
-					class="scroll-reveal"
-				/>
-				<ul class="flex flex-col gap-3.5">
-					{announcements.map((announcement, index) => (
-						<li class:list={["scroll-reveal", index === 3 && "max-sm:hidden"]}>
-							<AnnouncementRow announcement={announcement} now={now} />
-						</li>
+				<SectionTitle id="home-announcements" title={ANNOUNCEMENTS_TITLE} class="scroll-reveal" />
+				<div
+					class:list={[
+						"grid gap-3 md:gap-4 wide:gap-6",
+						announcementGroups.length === 2 && "lg:grid-cols-2",
+					]}
+				>
+					{announcementGroups.map(({ name, href, current }) => (
+						<div class="scroll-reveal min-w-0">
+							<HomeAnnouncementGroup
+								name={name}
+								href={href}
+								announcements={current}
+								now={now}
+								onWhite={groundOf("announcements") === "bg-surface-base"}
+							/>
+						</div>
 					))}
-				</ul>
+				</div>
 			</div>
 		</section>
 	)}

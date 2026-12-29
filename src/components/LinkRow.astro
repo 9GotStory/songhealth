@@ -1,20 +1,18 @@
 ---
 // The row that is one link (Feature 015 #434; spec #432 "Scope of the change", "A result's row";
-// Product Owner, 2026-11-24: #434 comment 7124814084, item 2), which three rows share, each with
-// its own tile and text in its slot: an Announcement's on the Homepage (AnnouncementRow, its
-// Current Announcements), a Health Report's (HealthReportRow) and a search
-// result's (SearchResultRow). A white row, radius 22, the `card` shadow, 12 px of padding, and
+// Product Owner, 2026-11-24: #434 comment 7124814084, item 2), which two rows share, each with
+// its own tile and text in its slot: a Health Report's (HealthReportRow) and a search result's
+// (SearchResultRow). A white row, radius 22, the `card` shadow, 12 px of padding, and
 // from `sm` 18 px above and below, 22 px at the right and 18 px at the left; its parts in one line,
 // centred on each other, 14 px apart and 22 px from `sm`. From `sm` it ends in the 20 px
 // arrow-right in brand-primary on a 40 px round surface-soft circle, decorative; below `sm` it has
 // none.
 //
 // A native link named by the row's title, the element `titleId` names, covers the whole row; the
-// rest of the row stays readable outside the link's name (WCAG 2.2 SC 2.5.3). A list's row, which
-// may lie over the deep field's lower edge, has a white band on both sides of its focus ring
+// rest of the row stays readable outside the link's name (WCAG 2.2 SC 2.5.3). A list's row may
+// lie over the deep field's lower edge, so its focus ring has a white band on both sides
 // (`focus-ring-banded`; Product Owner, 2026-11-13: #283 comment 6854670042), and a search result's
-// row has the lists' ring (spec #432 "A result's row"); the Homepage's Announcement rows have the
-// global ring alone.
+// row has the lists' ring (spec #432 "A result's row").
 //
 // Under the pointer the arrow's circle turns accent-warm with a brand-dark arrow, and the row moves
 // 10 px to the right with the `deep` shadow, the movement and the shadow only under
@@ -31,11 +29,9 @@ interface Props {
 	titleId: string;
 	/** The test id of the row's moving surface, by which the suites read it. */
 	surfaceTestId: string;
-	/** The lists' focus ring, with its white band (a list's row and a search result's). */
-	banded?: boolean;
 }
 
-const { href, titleId, surfaceTestId, banded = true } = Astro.props;
+const { href, titleId, surfaceTestId } = Astro.props;
 ---
 
 <article class="group">
@@ -53,10 +49,7 @@ const { href, titleId, surfaceTestId, banded = true } = Astro.props;
 		<a
 			href={href}
 			aria-labelledby={titleId}
-			class:list={[
-				"absolute inset-0 rounded-22 after:absolute after:inset-y-0 after:right-full after:hidden after:w-2.5 motion-safe:group-hover:after:block",
-				banded && "focus-ring-banded",
-			]}
+			class="focus-ring-banded absolute inset-0 rounded-22 after:absolute after:inset-y-0 after:right-full after:hidden after:w-2.5 motion-safe:group-hover:after:block"
 		></a>
 	</div>
 </article>

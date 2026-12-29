@@ -21,7 +21,11 @@ import {
 	ORGANIZATION_PATH,
 	PERSONNEL_PAGE,
 } from "./about.ts";
-import { ANNOUNCEMENTS_PATH, announcementListPath } from "./announcement-types.ts";
+import {
+	ANNOUNCEMENTS_PATH,
+	PROCUREMENT_TYPE,
+	announcementListPath,
+} from "./announcement-types.ts";
 import {
 	HEALTH_CONTENT_PATH,
 	HEALTH_CONTENT_TITLE,
@@ -53,7 +57,7 @@ export const MAIN_NAVIGATION = [
 			{ label: "ข่าวประชาสัมพันธ์", href: "/news" },
 			{ label: "กิจกรรม", href: "/activities" },
 			{ label: "ประกาศ", href: ANNOUNCEMENTS_PATH },
-			{ label: "จัดซื้อจัดจ้าง", href: announcementListPath("procurement") },
+			{ label: "จัดซื้อจัดจ้าง", href: announcementListPath(PROCUREMENT_TYPE) },
 		],
 	},
 	{

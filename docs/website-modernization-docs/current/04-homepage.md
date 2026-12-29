@@ -3,7 +3,7 @@
 > **Document ID:** 04-homepage
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT
 > **Version:** 2.8
-> **Last Updated:** 28 ธันวาคม 2569 (2026-12-28): Feature 021, Health Content without a picture, and the email, the official channels and the Feedback page in the Contact Summary
+> **Last Updated:** 29 ธันวาคม 2569 (2026-12-29): Feature 021, the Current Announcements in two groups
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`
 > **Purpose:** กำหนด homepage information priority, sections, curation, responsive/accessibility behavior โดยไม่กำหนด component implementation หรือสร้าง homepage CMS subsystem
 
@@ -32,9 +32,9 @@
 > every page, and "ติดต่อเรา" is in the footer on every page and in the Contact Summary (§4, §11;
 > spec #239 "Header (every page)", #239 comment 6786536858; #240, #250).
 
-> **Feature 021 decision (Product Owner, 2026-12-26 to 2026-12-28; #692 comments
+> **Feature 021 decision (Product Owner, 2026-12-24 to 2026-12-29; #692 comments
 > 8097192458 and 8097715583, #692 comment 8062454817, #693 comment 8099520843, #694 comment 8110346911, #695 comment
-> 8115974934, #697 comment 8132826995):** the
+> 8115974934, #697 comment 8132826995, #703 comment 8182471285):** the
 > header holds the logo, the office's name, the search link and one button, "เมนู", whose panel
 > shows the main navigation and "ติดต่อเรา", which leaves the footer (§4, §12; `03` §2; #693).
 > The Homepage opens on the office's headline, the search and the Featured
@@ -45,7 +45,8 @@
 > 6538358352, item 4), and says that it does (§10.1); its tiles go one to a row on a phone, in place
 > of Feature 007's two; and a Service's summary shows at every width (§15; #695). Health Content shows
 > as cards of words alone, without a picture (§8), and the Contact Summary also shows the email, the
-> official channels and a link to the Feedback page (§11; #697).
+> official channels and a link to the Feedback page (§11; #697). The Current Announcements stand in two
+> groups, procurement and every other one, each with its own link (§7; #703).
 
 ---
 
@@ -167,6 +168,12 @@ Link ไป canonical Service route หรือ approved external journeyผ่
 
 ### Current Announcements
 แสดง announcement ที่ยัง relevant/current ตาม domain dates/status.
+
+แสดงเป็น 2 กลุ่ม (Product Owner, 2026-12-24 และ 2026-12-29: spec #692 "New rules" 1, #692 comment 8062454817, #703 comment 8182471285):
+"รับสมัครงานและประกาศทั่วไป" และ "จัดซื้อจัดจ้าง". ประกาศอยู่ในกลุ่ม "จัดซื้อจัดจ้าง" เมื่อประเภทแรกเป็น
+procurement; ประเภทอื่นหรือไม่มีประเภทอยู่ในอีกกลุ่ม. แต่ละกลุ่มแสดงไม่เกิน 3 รายการ ใหม่สุดก่อน
+โดยไม่รวมรายการ Featured และมีลิงก์ "ดูทั้งหมด" ของตัวเอง: กลุ่มจัดซื้อจัดจ้างไป `/announcements?type=procurement`
+อีกกลุ่มไป `/announcements`. กลุ่มที่ไม่มีรายการไม่แสดง; ไม่มีทั้งสองกลุ่ม section นี้ไม่แสดง.
 
 Deduplicate itemที่ถูกใช้เป็น Featuredเมื่อทำได้ง่าย; ไม่สร้าง deduplication subsystemเพื่อ homepage.
 

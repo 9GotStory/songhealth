@@ -8,8 +8,9 @@
 // reads every published Announcement (a query without a `limit` has none: emdash 1.1.0
 // src/loader.ts `fetchLimit`) and sorts it in src/lib/dated-lists.ts (ADR 0004), which also holds
 // the current-or-closed rule and the status an Announcement states: not open yet, open or closed,
-// by the Bangkok day (Product Owner, 2026-10-29). The Homepage shows the newest current ones in the
-// same order (#64). `?type=` narrows the list by src/lib/announcement-types.ts.
+// by the Bangkok day (Product Owner, 2026-10-29). The Homepage takes the current ones in the same
+// order (#64). src/lib/announcement-types.ts narrows the list by `?type=` and groups the
+// Homepage's.
 //
 // An Announcement has no summary, so where a summary would show, the start of its details does: its
 // page's description.
@@ -146,9 +147,7 @@ export async function listAnnouncements(
 	};
 }
 
-/** The newest current Announcements at `now`, at most `count`: the Homepage's (#64). */
-export async function currentAnnouncements(count: number, now: Date): Promise<AnnouncementEntry[]> {
-	return (await announcementsNewestFirst())
-		.filter((entry) => !isClosed(entry.data, now))
-		.slice(0, count);
+/** Every current Announcement at `now`, the newest first: the Homepage's (#64). */
+export async function currentAnnouncements(now: Date): Promise<AnnouncementEntry[]> {
+	return (await announcementsNewestFirst()).filter((entry) => !isClosed(entry.data, now));
 }

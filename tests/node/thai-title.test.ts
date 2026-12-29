@@ -63,6 +63,18 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps จัดซื้อ, จัดจ้าง, เฉพาะเจาะจง and ความคิดเห็น whole, a line free to break between จัดซื้อ and จัดจ้าง (#703 comment 8184443850)", () => {
+		assert.deepEqual(titleRuns("แผนการจัดซื้อจัดจ้างโดยวิธีเฉพาะเจาะจงและรับฟังความคิดเห็น"), [
+			plain("แผนการ"),
+			kept("จัดซื้อ"),
+			kept("จัดจ้าง"),
+			plain("โดยวิธี"),
+			kept("เฉพาะเจาะจง"),
+			plain("และรับฟัง"),
+			kept("ความคิดเห็น"),
+		]);
+	});
+
 	it("keeps ทันตกรรม whole inside a longer title (#702 comment 8180236982)", () => {
 		assert.deepEqual(titleRuns("งดให้บริการคลินิกทันตกรรมชั่วคราว"), [
 			plain("งดให้บริการคลินิก"),

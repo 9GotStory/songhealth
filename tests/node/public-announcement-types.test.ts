@@ -1,11 +1,13 @@
 // The Announcements list by type (Feature 021 #702; spec #692 "New rules" 2): the type an address
-// names, the Announcements of a type, the types the chips offer, and a view's address.
+// names, the Announcements of a type, the types the chips offer, and a view's address; and the
+// Homepage's two groups (Feature 021 #703; spec #692 "New rules" 1).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
 	announcementListPath,
+	homepageGroups,
 	namedType,
 	ofType,
 	offeredTypes,
@@ -15,12 +17,20 @@ const RECRUITMENT = { slug: "recruitment", label: "รับสมัครง�
 const PROCUREMENT = { slug: "procurement", label: "จัดซื้อจัดจ้าง" };
 const GENERAL = { slug: "general", label: "ประกาศทั่วไป" };
 
+interface Entry {
+	id: string;
+	data: { id: string; terms?: Record<string, { slug: string; label: string }[]> };
+}
+
 /** An Announcement called `id` that carries `types`, as the query functions give it. */
-const announcement = (id: string, ...types: { slug: string; label: string }[]) => ({
+const announcement = (id: string, ...types: { slug: string; label: string }[]): Entry => ({
 	id,
-	data: { terms: { announcement_type: types, topic: [{ slug: "vaccine", label: "วัคซีน" }] } },
+	data: {
+		id: `db-${id}`,
+		terms: { announcement_type: types, topic: [{ slug: "vaccine", label: "วัคซีน" }] },
+	},
 });
-const bare = { id: "bare", data: {} };
+const bare: Entry = { id: "bare", data: { id: "db-bare" } };
 const idsOf = (entries: { id: string }[]) => entries.map(({ id }) => id);
 
 const listed = [
@@ -92,5 +102,91 @@ describe("a view's address", () => {
 		assert.equal(announcementListPath(""), "/announcements");
 		assert.equal(announcementListPath("procurement"), "/announcements?type=procurement");
 		assert.equal(announcementListPath("a&page=2"), "/announcements?type=a%26page%3D2");
+	});
+});
+
+describe("the Homepage's two groups", () => {
+	/** The ids of each group of `entries`, with the entry whose id is `featured` in the hero. */
+	const groupsOf = (entries: readonly Entry[], featured?: string) => {
+		const { others, procurement } = homepageGroups(entries, featured && `db-${featured}`);
+		return { others: idsOf(others), procurement: idsOf(procurement) };
+	};
+
+	it("are procurement, and every other category with those that have none", () => {
+		const later = { slug: "added-later", label: "จัดซื้อจัดจ้าง" };
+		assert.deepEqual(
+			groupsOf([
+				announcement("recruitment", RECRUITMENT),
+				announcement("procurement", PROCUREMENT),
+				bare,
+			]),
+			{ others: ["recruitment", "bare"], procurement: ["procurement"] },
+		);
+		assert.deepEqual(
+			groupsOf([announcement("general", GENERAL), announcement("later", later)]),
+			{ others: ["general", "later"], procurement: [] },
+			"known by the slug, not by the label",
+		);
+	});
+
+	it("take an Announcement of two categories by its first", () => {
+		assert.deepEqual(
+			groupsOf([
+				announcement("first", PROCUREMENT, GENERAL),
+				announcement("second", GENERAL, PROCUREMENT),
+			]),
+			{ others: ["second"], procurement: ["first"] },
+		);
+	});
+
+	it("show the first three of each, in the order they came in", () => {
+		assert.deepEqual(
+			groupsOf([
+				announcement("p1", PROCUREMENT),
+				announcement("p3", PROCUREMENT),
+				announcement("p2", PROCUREMENT),
+				announcement("p4", PROCUREMENT),
+				announcement("p5", PROCUREMENT),
+				announcement("o2", GENERAL),
+				announcement("o1", RECRUITMENT),
+				announcement("o3"),
+				announcement("o4", GENERAL),
+			]),
+			{ others: ["o2", "o1", "o3"], procurement: ["p1", "p3", "p2"] },
+		);
+	});
+
+	it("leave the Featured Announcement out before the three are counted", () => {
+		const entries = [
+			announcement("p1", PROCUREMENT),
+			announcement("o1", GENERAL),
+			announcement("p2", PROCUREMENT),
+			announcement("o2"),
+			announcement("p3", PROCUREMENT),
+			announcement("o3", RECRUITMENT),
+			announcement("p4", PROCUREMENT),
+			announcement("o4", GENERAL),
+		];
+		assert.deepEqual(groupsOf(entries, "p2"), {
+			others: ["o1", "o2", "o3"],
+			procurement: ["p1", "p3", "p4"],
+		});
+		assert.deepEqual(groupsOf(entries, "o1"), {
+			others: ["o2", "o3", "o4"],
+			procurement: ["p1", "p2", "p3"],
+		});
+	});
+
+	it("are empty where no Announcement belongs, one alone and both", () => {
+		assert.deepEqual(groupsOf([announcement("p", PROCUREMENT)]), {
+			others: [],
+			procurement: ["p"],
+		});
+		assert.deepEqual(groupsOf([bare]), { others: ["bare"], procurement: [] });
+		assert.deepEqual(groupsOf([announcement("p", PROCUREMENT)], "p"), {
+			others: [],
+			procurement: [],
+		});
+		assert.deepEqual(groupsOf([]), { others: [], procurement: [] });
 	});
 });

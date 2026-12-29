@@ -4,14 +4,14 @@
 // and the step after a save or a publication of one. The plugin (src/plugins/egp-importer.ts)
 // hands each what it calls of EmDash, `ImporterAccess`, so that node:test can hand them a
 // stand-in that fails a step part-way (tests/node/egp-importer.helpers.ts), which the shared
-// development runtime cannot. The module has no runtime import but its neighbour's, so node:test
+// development runtime cannot. The module has no runtime import but its neighbours', so node:test
 // loads it directly.
 //
 // What the sequences rest on in EmDash 1.1.0 is in the plugin's header, each line with its
 // source.
 
+import { PROCUREMENT_TYPE } from "./announcement-types.ts";
 import {
-	PROCUREMENT_TYPE,
 	addressOf,
 	countNotices,
 	egpAnnouncement,

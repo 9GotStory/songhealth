@@ -1,7 +1,7 @@
 ---
 // A Health Report as a row in the Health Reports list (Feature 003 #59; spec #51 "Public reads"
 // (Health Reports), user story 45; Feature 011 #342, spec #338 "The Health Reports list",
-// decisions 1 and 12): the Announcement row (AnnouncementRow, §8.7) without its badge, a white row
+// decisions 1 and 12): a white row
 // with the report's tile, the facts line, the title in two lines at most, from `sm` the summary,
 // the reporting period, and from `sm` the round arrow.
 //
@@ -14,11 +14,11 @@
 // summary is at label size in text-secondary, two lines at most, and none below `sm`; the period at
 // small size in text-secondary.
 //
-// The row is the one the Announcement's and a search result's rows share (LinkRow; Feature 015
-// #434): a native link named by the title covers the whole row; the facts and the period stay
-// readable outside the link's name (WCAG 2.2 SC 2.5.3). A report row has no download: the list
-// does not read its Document (decision 1). The row lies over the deep field's lower edge in the
-// first place, so its focus ring has a white band on both sides (`focus-ring-banded`).
+// The row is the one a search result's row shares (LinkRow; Feature 015 #434): a native link named
+// by the title covers the whole row; the facts and the period stay readable outside the link's name
+// (WCAG 2.2 SC 2.5.3). A report row has no download: the list does not read its Document (decision
+// 1). The row lies over the deep field's lower edge in the first place, so its focus ring has a
+// white band on both sides (`focus-ring-banded`).
 //
 // Under the pointer the title turns brand-primary, the arrow's circle accent-warm, and with motion
 // allowed the row moves 10 px to the right with the `deep` shadow; a press on the 10 px it left

@@ -25,8 +25,8 @@
 	 * heading (spec #280): the heading's icon tile and the search pill's
 	 * submit button. On
 	 * the gradient tile of a fiscal year's card on the ITA landing (its calendar-check; Feature 013
-	 * #393); the rows' light tile (Feature 014 #418, #419), an Announcement's date tile among them,
-	 * holds none. The ring of the featured first leader on /about/leadership (Feature 012
+	 * #393); the rows' light tile (Feature 014 #418) and an Announcement's date tile (#702) hold
+	 * none. The ring of the featured first leader on /about/leadership (Feature 012
 	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
 	 * (#693), a hero's card's label and the drawings' `sun` (#694, #698), and the ground of a card
 	 * with a drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a
@@ -41,7 +41,6 @@
 	--color-border-default: #dce7e2;
 
 	/* Colours the Figma frame uses without a variable */
-	--color-topic-blue: #f0f5fc; /* The procurement Announcement badge's fill */
 	--color-divider: #dbe8e3; /* Separators inside a white box */
 	/*
 	 * The label over the feedback form's heading (spec #512), and the fill and border of a secondary
@@ -65,8 +64,7 @@
 	 * Feature 008's colours, from the prototype the Product Owner chose (spec #239 "Tokens"; the blue
 	 * accepted in the session, the others on #239 comment 6786536858).
 	 */
-	--color-procurement-text: #1d4f91; /* The procurement Announcement badge's text, on topic-blue */
-	--color-procurement-border: #c9dbf3; /* and its border; a card's `blue` ground in Feature 021 */
+	--color-procurement-border: #c9dbf3; /* A card's `blue` ground in Feature 021 */
 	--color-status-closed: #e7ecea; /* A closed Announcement status label's fill */
 	/*
 	 * Feature 018's colours, from the prototype the Product Owner chose (spec #512, P2): a refusal's
