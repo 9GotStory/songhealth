@@ -87,6 +87,16 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps คัดเลือก and ข้อเสนอ whole (#704, by #703 comment 8186308163)", () => {
+		assert.deepEqual(titleRuns("ผลการคัดเลือกผู้ยื่นข้อเสนอราคา"), [
+			plain("ผลการ"),
+			kept("คัดเลือก"),
+			plain("ผู้ยื่น"),
+			kept("ข้อเสนอ"),
+			plain("ราคา"),
+		]);
+	});
+
 	it("keeps ทันตกรรม whole inside a longer title (#702 comment 8180236982)", () => {
 		assert.deepEqual(titleRuns("งดให้บริการคลินิกทันตกรรมชั่วคราว"), [
 			plain("งดให้บริการคลินิก"),
