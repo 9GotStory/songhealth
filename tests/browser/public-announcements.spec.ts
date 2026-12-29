@@ -118,6 +118,8 @@ import {
 	shownWhole,
 	itemPageMotion,
 	itemPageMotionAsSpecified,
+	pressLowerCorner,
+	pressInside,
 } from "./public.helpers";
 
 /** The fixed number of Announcements a list page shows. */
@@ -1915,6 +1917,26 @@ test("at the foot of an Announcement's page its first type's name heads the firs
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 	}
+
+	// The whole row opens its Announcement: a press on its tile, on its lower corner, and Enter.
+	const opened: string[] = [];
+	for (const open of [
+		async (row: Locator) => {
+			await row.scrollIntoViewIfNeeded();
+			const { x, y, width, height } = await boxOf(row.locator("time"), "the tile's date");
+			await pressInside(page, row, { x: x + width / 2, y: y + height / 2 }, "the tile");
+		},
+		(row: Locator) => pressLowerCorner(page, row, "the row"),
+		(row: Locator) => row.getByRole("link").press("Enter"),
+	]) {
+		await page.goto(`/announcements/${last.slug}`);
+		const row = pageParts(page).others.last();
+		if ((await row.count()) === 1) await open(row);
+		await page.waitForURL(`**/${third.slug}`, { timeout: 5_000 }).catch(() => undefined);
+		opened.push(shownAddress(page));
+	}
+	seen["a row opened"] = opened;
+	expected["a row opened"] = opened.map(() => `/announcements/${third.slug}`);
 
 	// Without a type, and as the only one of its type, the page has no such section.
 	const lonely = await publishAtFoot(

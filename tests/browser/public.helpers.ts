@@ -3681,7 +3681,7 @@ export interface HeaderOnField {
 
 /**
  * A page's header on the deep field as it is now and as spec #311 and #338 "The three pages: the
- * header" set it (docs/design/DESIGN.md §9.4): at 320, 375 and 1,440 px the breadcrumb in white;
+ * header" set it (docs/design/DESIGN.md §9.1): at 320, 375 and 1,440 px the breadcrumb in white;
  * 24 px under it the row of pills, each with its 1 px edge in its look, the next 8 px beside the
  * one before it or, where the row wraps, at the row's start 8 px under it; the title under them, or
  * 24 px under the breadcrumb without a pill, its words in `surface-base` after the `titlePrefix`
