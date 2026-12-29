@@ -1,0 +1,24 @@
+---
+// An Announcement's state in a pill without a dot (Feature 021 #702, #704; spec #692 "Shared
+// pieces"): "เปิดอยู่" in white on brand-dark, "ยังไม่เปิด" in brand-dark on accent-warm and
+// "ปิดแล้ว" outlined. The words say the state and the colour supports them (docs/design/DESIGN.md
+// §3.2 has each ratio). It takes the size of the text it stands in: a row's (DateTileRow) or, on
+// the Announcement's page, the hero's. A search result has a label of its own
+// (AnnouncementStatus).
+import { STATUS_LABELS, type AnnouncementStatus } from "../lib/announcements";
+
+interface Props {
+	status: AnnouncementStatus;
+}
+
+const { status } = Astro.props;
+const look = {
+	open: "border-brand-dark bg-brand-dark text-surface-base",
+	upcoming: "border-accent-warm bg-accent-warm text-brand-dark",
+	closed: "border-text-secondary-on-soft text-text-secondary-on-soft",
+}[status];
+---
+
+<span class:list={["rounded-pill border px-2.75 font-semibold", look]}>
+	{STATUS_LABELS[status]}
+</span>

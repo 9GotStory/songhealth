@@ -16,8 +16,8 @@ interface Props {
 	title: string;
 	/** A sentence under the heading. */
 	lead?: string;
-	/** The section's own list: its address and the link's words. */
-	link?: { href: string; text: string };
+	/** The section's own list: its address, the link's words and, out of sight, `of` (ListLink). */
+	link?: { href: string; text: string; of?: string };
 	/** The heading's own classes, such as its reveal as it comes into the window. */
 	class?: string;
 }
@@ -41,5 +41,5 @@ const { id, title, lead, link, class: className } = Astro.props;
 		</h2>
 		{lead && <p class="mt-1 text-copy text-text-secondary">{lead}</p>}
 	</div>
-	{link && <ListLink href={link.href} text={link.text} />}
+	{link && <ListLink {...link} />}
 </div>

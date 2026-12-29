@@ -1134,10 +1134,10 @@ export function dateTileRowLies(row: Locator, type: string | undefined) {
 		const boxOf = (part: Element | null | undefined) => part?.getBoundingClientRect();
 		const place = article.getBoundingClientRect();
 		const tile = boxOf(article.querySelector("time")?.parentElement);
-		const title = boxOf(article.querySelector("h2, h4"));
+		const title = boxOf(article.querySelector("h2, h3, h4"));
 		const paragraphs = [...article.querySelectorAll("p")];
 		const typeBox = boxOf(paragraphs.find((part) => part.textContent.trim() === type));
-		const words = boxOf(article.querySelector("h2, h4")?.parentElement);
+		const words = boxOf(article.querySelector("h2, h3, h4")?.parentElement);
 		const state = boxOf(
 			paragraphs.find((part) => /เปิดอยู่|ยังไม่เปิด|ปิดแล้ว/.test(part.textContent)),
 		);
@@ -1633,6 +1633,59 @@ export function heldBack(scope: Locator): Promise<string[]> {
 			.map((part) => `<${part.localName}> ${part.textContent?.trim().slice(0, 40)}`),
 	);
 }
+
+/**
+ * How an item's page at `path` moves in a window 300 px high: how many animations run and what is
+ * held back with reduced motion preferred, and on paper; then, with motion allowed, when each of
+ * `parts` enters, the rounds of the hero's drawings, and `last`, a part at the page's foot, before
+ * it comes into the window, once it has, and when the keyboard's focus reaches it below the window.
+ */
+export async function itemPageMotion(
+	page: Page,
+	path: string,
+	{ hero, parts, last }: { hero: Locator; parts: Locator[]; last: Locator },
+) {
+	const main = page.getByRole("main");
+	const moves = async () => [
+		await page.evaluate(() => document.getAnimations().length),
+		await heldBack(main),
+	];
+	await page.setViewportSize({ width: 1440, height: 300 });
+	await page.goto(path);
+	const still = await moves();
+	await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+	await page.goto(path);
+	const paper = await moves();
+	await page.emulateMedia({ media: "screen" });
+	await page.goto(path);
+	await pageDrawn(page);
+	const atOnce: unknown[] = [];
+	for (const part of parts) {
+		atOnce.push((await part.count()) === 1 ? await entersAfter(part) : "missing");
+	}
+	const drawings = (await hero.count()) ? await drawingRounds(hero) : "no hero";
+	const drawn = (await last.count()) === 1;
+	const waits = drawn && (await shownOpacity(last));
+	if (drawn) await last.scrollIntoViewIfNeeded();
+	const comes = drawn && (await settled(() => shownOpacity(last), 1));
+	await page.goto(path);
+	const focused = drawn && (await readFocusBelowWindow(last));
+	return { still, paper, atOnce, drawings, waits, comes, focused };
+}
+
+/** The same as an item's page should give it: the drawings `names` alone move by themselves. */
+export const itemPageMotionAsSpecified = (
+	names: Parameters<typeof roundsOf>[0],
+	parts: number,
+) => ({
+	still: [0, []],
+	paper: [0, []],
+	atOnce: Array.from({ length: parts }, () => -1),
+	drawings: roundsOf(names),
+	waits: 0,
+	comes: 1,
+	focused: SHOWN_BY_FOCUS_ALONE,
+});
 
 /**
  * After how many seconds `part` starts to enter when the page opens: the delay of the entrance
@@ -4487,6 +4540,81 @@ export function lightsOf(hero: Locator): Promise<string[]> {
 /** `share` of the window's width, in px, held between `least` and `most`, as a CSS clamp(). */
 export const fluid = (width: number, least: number, share: number, most: number) =>
 	Math.min(most, Math.max(least, width * share));
+
+/**
+ * The facts of an item in its hero, such as when and where an Activity was held (HeroFacts.astro):
+ * their words, their look and where the row of them stands under `over`, the title by itself or the
+ * part between the two.
+ */
+export async function heroFactsForm(
+	page: Page,
+	{ facts, title, over = title }: { facts: Locator; title: Locator; over?: Locator },
+) {
+	if (!(await shownBox(facts))) return "none";
+	const name = await boxOf(title, "the title");
+	const above = await boxOf(over, "the part over the facts");
+	const row = await facts.evaluate((list) => {
+		const items = [...list.children].map((item) => {
+			const style = getComputedStyle(item);
+			const [term, value] = [item.querySelector("dt")!, item.querySelector("dd")!];
+			const [label, said] = [getComputedStyle(term), getComputedStyle(value)];
+			return {
+				words: [term.textContent.trim(), value.textContent.replace(/\s+/g, " ").trim()],
+				rule: [style.borderLeftWidth, style.borderLeftColor, style.paddingLeft],
+				label: label.fontSize,
+				value: [said.fontSize, said.fontWeight, said.color],
+			};
+		});
+		const boxes = [...list.children].map((item) => item.getBoundingClientRect());
+		const left = Math.min(...boxes.map((box) => box.left));
+		const right = Math.max(...boxes.map((box) => box.right));
+		const texts = [...list.querySelectorAll("dt, dd")].map((part) => {
+			const words = document.createRange();
+			words.selectNodeContents(part);
+			return [...words.getClientRects()];
+		});
+		const wraps = texts.some(
+			(lines) => new Set(lines.map((line) => Math.round(line.top))).size > 1,
+		);
+		const end = Math.max(...texts.flat().map((line) => line.right));
+		const hugs = wraps || right - end <= 1;
+		const edges = new Set(boxes.map((box) => Math.round(box.left))).size;
+		return { items, top: boxes[0].top, left, middle: (left + right) / 2, edges, hugs };
+	});
+	return {
+		items: row.items,
+		under: Math.round(row.top - above.y - above.height),
+		centred: Math.abs(row.middle - page.viewportSize()!.width / 2) <= 1,
+		fromTitle: Math.round(row.left - name.x),
+		/** How many lines from top to bottom the facts' green rules stand on. */
+		edges: row.edges,
+		/**
+		 * Whether their boxes end with their words, unless a line wraps, so the middle is the words'.
+		 */
+		hugs: row.hugs,
+	};
+}
+
+/** The same as DESIGN.md §9.2 has it, for `facts`, each a label and its words. */
+export const heroFactsAsSpecified = (
+	facts: ReadonlyArray<readonly string[]>,
+	{ width, centred, rule, value }: { width: number; centred: boolean; rule: string; value: string },
+): unknown =>
+	facts.length === 0
+		? "none"
+		: {
+				items: facts.map((words) => ({
+					words,
+					rule: ["3px", rule, "14px"],
+					label: "14px",
+					value: ["16px", "600", value],
+				})),
+				under: Math.round(fluid(width, 16, 0.02, 24)),
+				centred: centred ? true : expect.any(Boolean),
+				fromTitle: centred ? expect.any(Number) : 0,
+				hugs: centred ? true : expect.any(Boolean),
+				edges: !centred ? expect.any(Number) : width < 640 ? 1 : facts.length,
+			};
 
 /** A picture whose size EmDash could not record, as an image field's value (#696 retro). */
 export async function unsizedPicture(admin: CmsActor, page: Page) {

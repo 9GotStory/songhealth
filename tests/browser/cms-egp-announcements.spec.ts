@@ -262,16 +262,18 @@ async function shownAt(page: Page, slug: string): Promise<Shown | undefined> {
 	if ((await entryAt(slug))?.status !== "published") return undefined;
 	const response = await page.goto(`/announcements/${slug}`);
 	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	const types = hero.getByRole("navigation", { name: "ประเภทประกาศ", exact: true });
 	const others = await Promise.all([
-		detailOf(page, "วันที่เริ่มต้น").count(),
-		detailOf(page, "วันที่สิ้นสุด").count(),
-		detailOf(page, "สถานะ").count(),
+		detailOf(page, "เปิดรับ").count(),
+		detailOf(page, "ปิดรับ").count(),
+		hero.getByText(/^(ยังไม่เปิด|เปิดอยู่|ปิดแล้ว)$/).count(),
 		main.getByRole("region", { name: "เอกสารที่เกี่ยวข้อง" }).count(),
 	]);
 	return {
 		status: response?.status(),
 		title: (await main.getByRole("heading", { level: 1 }).textContent())?.trim(),
-		type: (await detailOf(page, "ประเภทประกาศ").allTextContents()).join("|").trim(),
+		type: (await types.getByRole("link").allTextContents()).map((text) => text.trim()).join("|"),
 		date: (await detailOf(page, "วันที่ประกาศ").allTextContents()).join("|").trim(),
 		others: others.reduce((sum, count) => sum + count, 0),
 		paragraphs: (await main.locator(".rich-text > p").allTextContents()).map((text) => text.trim()),

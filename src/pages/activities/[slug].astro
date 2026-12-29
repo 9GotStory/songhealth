@@ -18,6 +18,7 @@
 import { getEmDashEntry } from "emdash";
 import ActivityPhotos from "../../components/ActivityPhotos.astro";
 import DateText from "../../components/DateText.astro";
+import HeroFacts from "../../components/HeroFacts.astro";
 import HeroPicture from "../../components/HeroPicture.astro";
 import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
@@ -56,9 +57,6 @@ const latest = othersAtFoot(await latestActivities(LATEST + 1), activity.id, LAT
 const { activity_at: heldAt, location_text: place, summary, participants_text: people } = activity;
 const hasText = Boolean(summary || people);
 const next = hasText || (photos.length === 0 && latest.length > 0) ? "surface-base" : "bg-page";
-const fact = "border-l-3 border-brand-primary pl-3.5";
-const label = "text-14 text-text-secondary-on-soft";
-const value = "text-copy font-semibold wrap-anywhere text-brand-dark";
 ---
 
 <SiteLayout
@@ -90,29 +88,13 @@ const value = "text-copy font-semibold wrap-anywhere text-brand-dark";
 					เผยแพร่ <DateText value={activity.publishedAt} />
 				</p>
 			)}
-			{(heldAt || place) && (
-				<dl
-					class:list={[
-						"mt-[clamp(1rem,2vw,1.5rem)] flex flex-wrap gap-x-7 gap-y-3 text-left",
-						!image && "max-sm:mx-auto max-sm:w-fit max-sm:flex-col sm:justify-center",
-					]}
-				>
-					{heldAt && (
-						<div class={fact}>
-							<dt class={label}>วันที่จัดกิจกรรม</dt>
-							<dd class={value}>
-								<DateText value={heldAt} />
-							</dd>
-						</div>
-					)}
-					{place && (
-						<div class={`min-w-0 ${fact}`}>
-							<dt class={label}>สถานที่จัดกิจกรรม</dt>
-							<dd class={value}>{place}</dd>
-						</div>
-					)}
-				</dl>
-			)}
+			<HeroFacts
+				facts={[
+					{ label: "วันที่จัดกิจกรรม", date: heldAt },
+					{ label: "สถานที่จัดกิจกรรม", text: place },
+				]}
+				centred={!image}
+			/>
 			{image && (
 				<div slot="card" class="relative min-w-0">
 					<HeroPicture image={image} drawings={["camera", "heart"]} />

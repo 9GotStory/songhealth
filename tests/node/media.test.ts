@@ -109,7 +109,7 @@ describe("downloadableFile", () => {
 		};
 	}
 
-	it("offers a stored file at EmDash's media URL, labelled with its file type and size, under its original name, and names its type alone", async () => {
+	it("offers a stored file at EmDash's media URL, labelled with its file type and size, under its original name, and names its type and its size alone", async () => {
 		const { runtime } = runtimeWith({ "01JX0010.pdf": 1_258_291 });
 		assert.deepEqual(
 			await downloadableFile(pickedFile("01JX0010.pdf", "แผนปฏิบัติการ 2569.pdf"), runtime),
@@ -117,6 +117,7 @@ describe("downloadableFile", () => {
 				href: "/_emdash/api/media/file/01JX0010.pdf",
 				label: "PDF, 1.2 MB",
 				type: "PDF",
+				size: "1.2 MB",
 				filename: "แผนปฏิบัติการ 2569.pdf",
 			},
 		);

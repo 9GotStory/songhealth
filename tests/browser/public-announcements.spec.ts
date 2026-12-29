@@ -6,8 +6,9 @@
 // place by its publication. An Announcement is current when it has no close date, or its close
 // date is today or later in Bangkok. One with open or close dates states in text whether it is not
 // open yet, open or closed (ยังไม่เปิด, เปิดอยู่, ปิดแล้ว), by the Bangkok day. Each Announcement's page
-// at /announcements/{slug} shows its type, its announcement, open and close dates, its details and
-// the Documents attached to it, each linking to its Document page. Drafts, unpublished and trashed
+// at /announcements/{slug} opens on the light hero with its type, its state and its dates, and the
+// Documents attached to it as file rows in the hero's card, then its details and three others of
+// its type (Feature 021 #704; `docs/design/DESIGN.md` §9.4). Drafts, unpublished and trashed
 // Announcements never show, and attached Documents that are not published are left out. The list
 // opens on the light hero, whose chips narrow it to one type (`?type=`), and shows its
 // Announcements as date-tile rows in one panel (Feature 021 #702; `docs/design/DESIGN.md` §7.3 and
@@ -29,7 +30,6 @@ import {
 	createSyntheticDocument,
 	createSyntheticDraft,
 	devAdminActor,
-	mintPreviewLink,
 	portableTextBlock,
 	publishEntryAt,
 	removeSuiteFixtures,
@@ -43,10 +43,10 @@ import {
 	type DraftFixture,
 	type SyntheticPdf,
 	type SyntheticTerm,
+	deleteMedia,
 } from "./cms.helpers";
 import {
 	DESKTOP_VIEWPORT,
-	HEADER_WIDEST,
 	HOME_CRUMB,
 	HERO_WIDTHS,
 	LONGEST_TITLE,
@@ -67,10 +67,7 @@ import {
 	emptyStateShown,
 	pressedView,
 	stopsMissed,
-	documentRowParts,
-	fileTileLines,
 	isoDay,
-	lightRowTile,
 	expectNoAxeViolations,
 	expectTextsWhole,
 	expectVisibleFocusOnEveryStop,
@@ -91,13 +88,8 @@ import {
 	MOBILE_VIEWPORT,
 	PHONE_VIEWPORT,
 	boxOf,
-	cardOverFieldEdge,
-	cardOverFieldEdgeAsSpecified,
 	detailOf,
 	entersAfter,
-	expectStacked,
-	fieldEdge,
-	fieldParts,
 	gutterAt,
 	heldBack,
 	expect,
@@ -107,10 +99,7 @@ import {
 	listedItem,
 	listedTitles,
 	ownTitles,
-	pillStyle,
 	rowTileLook,
-	rowTileShapeAcross,
-	rowTileShapeAcrossAsSpecified,
 	siteTitleParts,
 	test,
 	testAccessibilityAndReflow,
@@ -118,6 +107,17 @@ import {
 	tokenColor,
 	linkCoversRow,
 	menuEntry,
+	shownBox,
+	heroFactsForm,
+	waveAndNext,
+	fluid,
+	heroFactsAsSpecified,
+	roomUnderHero,
+	keyboardHrefsFrom,
+	expectFocusRingWhole,
+	shownWhole,
+	itemPageMotion,
+	itemPageMotionAsSpecified,
 } from "./public.helpers";
 
 /** The fixed number of Announcements a list page shows. */
@@ -127,8 +127,8 @@ const PAGE_SIZE = 20;
 const ANNOUNCEMENTS_LEAD = "ประกาศของสำนักงานสาธารณสุขอำเภอสองที่ประชาชนควรทราบหรือต้องดำเนินการ";
 /** The name of the row of types in the list's hero, for assistive technology. */
 const TYPES_ROW = "ประเภทประกาศ";
-/** The label and the heading over an Announcement's related Documents. */
-const RELATED = { label: "เอกสารเผยแพร่", title: "เอกสารที่เกี่ยวข้อง" };
+/** The heading of the card that lists an Announcement's Documents. */
+const RELATED = "เอกสารที่เกี่ยวข้อง";
 
 /** The first and last paragraphs of an Announcement's details in the page's fixtures. */
 const DETAILS_TEXT = `${SYNTHETIC_FIXTURE_MARK} ผู้สนใจยื่นใบสมัครได้ที่สำนักงานสาธารณสุขอำเภอสอง`;
@@ -397,17 +397,24 @@ test("an Announcement closing today is current and open, one that closed yesterd
 	await expect(listedItem(page, today.title)).toContainText("เปิดอยู่");
 	await expect(listedItem(page, none.title)).not.toContainText("ปิดแล้ว");
 
-	await page.goto(`/announcements/${yesterday.slug}`);
-	await expect(detailOf(page, "สถานะ")).toHaveText("ปิดแล้ว");
-	await expect(detailOf(page, "วันที่สิ้นสุด")).toHaveText(thaiDate(closes.yesterday));
-	await page.goto(`/announcements/${today.slug}`);
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText(today.title);
-	await expect(detailOf(page, "สถานะ")).toHaveText("เปิดอยู่");
-	await page.goto(`/announcements/${none.slug}`);
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText(none.title);
-	await expect(page.getByRole("main").getByRole("term").filter({ hasText: "สถานะ" })).toHaveCount(
-		0,
-	);
+	const own: Record<string, unknown> = {};
+	for (const [name, { slug }] of Object.entries({ today, yesterday, none })) {
+		await page.goto(`/announcements/${slug}`);
+		own[name] = {
+			title: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
+			state: await pageParts(page).state.allTextContents(),
+			closes: await detailOf(page, "ปิดรับ").allInnerTexts(),
+		};
+	}
+	expect(own).toEqual({
+		today: { title: [today.title], state: ["เปิดอยู่"], closes: [thaiDate(closes.today)] },
+		yesterday: {
+			title: [yesterday.title],
+			state: ["ปิดแล้ว"],
+			closes: [thaiDate(closes.yesterday)],
+		},
+		none: { title: [none.title], state: [], closes: [] },
+	});
 });
 
 /** The `day`th of `month` 2031, after any real Announcement, so the row leads its group. */
@@ -1251,485 +1258,837 @@ test("/announcements pages through its Announcements, current ones before closed
 	);
 });
 
-test("an Announcement page shows its type, dates, details and its published attached Documents, each on the light file tile and linking to its Document page", async ({
+/** The parts of an Announcement's page, as the page shows them now. */
+function pageParts(page: Page) {
+	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	const card = hero.getByRole("region", { name: RELATED, exact: true });
+	const foot = main.getByTestId("announcements-foot");
+	return {
+		main,
+		hero,
+		breadcrumb: hero.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+		types: hero.getByRole("navigation", { name: TYPES_ROW, exact: true }),
+		published: hero.getByText(/^เผยแพร่ /),
+		title: hero.getByRole("heading", { level: 1 }),
+		state: hero.getByText(/^(ยังไม่เปิด|เปิดอยู่|ปิดแล้ว)$/),
+		facts: hero.locator("dl"),
+		card,
+		rows: card.getByRole("article"),
+		foot,
+		others: foot.getByRole("article"),
+	};
+}
+
+/** The drawings of the page's hero, beside a card and around the centred words. */
+const PAGE_DRAWINGS = { card: ["document", "megaphone"], page: ["megaphone", "document"] };
+
+/** What each file row of `rows` says and opens, in order. */
+const fileRowsOf = (rows: Locator) =>
+	rows.evaluateAll((all) =>
+		all.map((row) => {
+			const said = (part: Element | null | undefined) =>
+				part?.textContent.replace(/\s+/g, " ").trim();
+			const kind = row.querySelector('[data-testid="file-kind"]');
+			const download = row.querySelector<HTMLAnchorElement>("a[download]");
+			return {
+				kind: [said(kind), kind?.closest('[aria-hidden="true"]') !== null],
+				lines: [...row.querySelectorAll("p, h3")].map(said),
+				page: row.querySelector("h3 a")?.getAttribute("href"),
+				download: download && [
+					said(download),
+					download.getAttribute("href"),
+					download.getAttribute("download"),
+				],
+				links: row.querySelectorAll("a").length,
+			};
+		}),
+	);
+
+test("an Announcement's page shows its type, title, state, dates and text, and in the hero's card its published Documents in the order they were attached, each a file row: its kind, a line of its type, fiscal year, kind and size without what it lacks, its title to the Document's page, the label of a superseded one, and ดาวน์โหลด, or ไฟล์ไม่พร้อมให้บริการ for a file that is gone", async ({
 	page,
 }) => {
 	const type = await createTerm("announcement_type", "รับสมัคร");
 	const documentType = await createTerm("document_type", "ใบสมัคร");
 	const file = await uploadSyntheticPdf(admin);
-	const first = await createDocument("attached-first", file, {
-		document_type: [documentType.slug],
+	const gone = await uploadSyntheticPdf(admin);
+	const typed = { document_type: [documentType.slug] };
+	const attach = (label: string, fields: Parameters<typeof createSyntheticDocument>[2]) =>
+		createSyntheticDocument(admin, label, { file, ...fields });
+	const full = await attach("attached-full", { data: { fiscal_year: 2570 }, taxonomies: typed });
+	const bare = await attach("attached-bare", {});
+	const old = await attach("attached-old", {
+		data: { fiscal_year: 2569, domain_status: "superseded" },
 	});
-	const second = await createDocument("attached-second", file);
-	const draft = await createDocument("attached-draft", file);
-	const unpublished = await createDocument("attached-unpublished", file);
-	const trashed = await createDocument("attached-trashed", file);
-	for (const document of [first, second, unpublished, trashed]) {
+	const lost = await attach("attached-lost", { file: gone, taxonomies: typed });
+	const draft = await attach("attached-draft", {});
+	const unpublished = await attach("attached-unpublished", {});
+	const trashed = await attach("attached-trashed", {});
+	for (const document of [full, bare, old, lost, unpublished, trashed]) {
 		await publish(document, undefined, "documents");
 	}
-	const detailsText = DETAILS_TEXT;
 	const announcement = await createAnnouncement("detail", {
 		data: {
-			details: [portableTextBlock(detailsText)],
+			details: [portableTextBlock(DETAILS_TEXT)],
 			// 23 Sep 2026 17:30 UTC is already 24 Sep in Bangkok.
 			announcement_at: "2026-09-23T17:30:00.000Z",
 			opens_at: "2026-10-01T02:00:00.000Z",
 			closes_at: "2030-10-31T10:00:00.000Z",
 		},
 		taxonomies: { announcement_type: [type.slug] },
-		references: { documents: [second.id, draft.id, first.id, unpublished.id, trashed.id] },
+		references: {
+			documents: [bare, draft, full, unpublished, old, trashed, lost].map(({ id }) => id),
+		},
 	});
 	await publish(announcement);
 	expect((await unpublishEntry(admin, "documents", unpublished.id)).ok, "unpublish").toBe(true);
 	expect((await trashEntry(admin, "documents", trashed.id)).ok, "trash").toBe(true);
+	expect((await deleteMedia(admin, gone.mediaId)).ok, "deleting the file").toBe(true);
 
 	const response = await page.goto(`/announcements/${announcement.slug}`);
 	expect(response?.status(), "GET the Announcement page").toBe(200);
-	const main = page.getByRole("main");
-	await expect(main.getByRole("heading", { level: 1 })).toHaveText(announcement.title);
-	await expect(detailOf(page, "ประเภทประกาศ")).toHaveText(type.label);
-	await expect(detailOf(page, "วันที่ประกาศ")).toHaveText("24 ก.ย. 2569");
-	await expect(detailOf(page, "วันที่เริ่มต้น")).toHaveText("1 ต.ค. 2569");
-	await expect(detailOf(page, "วันที่สิ้นสุด")).toHaveText("31 ต.ค. 2573");
-	await expect(detailOf(page, "สถานะ"), "opened on 1 Oct 2026, closing in 2030").toHaveText(
-		"เปิดอยู่",
-	);
-	await expect(main.getByText(detailsText)).toBeVisible();
-
-	const attached = main.getByRole("region", { name: "เอกสารที่เกี่ยวข้อง" });
-	expect(
-		(await attached.getByRole("article").getByRole("heading", { level: 3 }).allTextContents()).map(
-			(text) => text.trim(),
-		),
-		"the published Documents, in the order they were attached, each titled with an H3",
-	).toEqual([second.title, first.title]);
-	const firstRow = attached.getByRole("article").filter({ hasText: first.title });
-	await expect(firstRow, "a related Document's row names its type").toContainText(
-		documentType.label,
-	);
-	await expect(firstRow).toContainText("PDF, 2 KB");
-	for (const hidden of [draft, unpublished, trashed]) {
-		await expect(main.getByText(hidden.title), hidden.title).toHaveCount(0);
-	}
-
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(announcement.title);
+	await expect(page.getByRole("main").getByText(DETAILS_TEXT, { exact: true })).toBeVisible();
 	await expectBreadcrumb(
 		page,
 		[HOME_CRUMB, SECTION_CRUMBS.news, ["ประกาศ", "/announcements"]],
 		announcement.title,
 	);
-
-	// Each row is the Document row with its own download, named by its Document, and the title lies
-	// on the deep field (Feature 010 #316; spec #311 decisions 9, 16).
-	const rows = [];
-	for (const document of [second, first]) {
-		const download = attached.getByRole("link", {
-			name: `ดาวน์โหลด (PDF, 2 KB) ${document.title}`,
-			exact: true,
-		});
-		const row = attached.getByRole("article").filter({ hasText: document.title });
-		rows.push({
-			title: await attached
-				.getByRole("link", { name: document.title, exact: true })
-				.getAttribute("href"),
-			// The light file tile (Feature 014 #418; spec #417 decision 12, P1 A).
-			tile: await rowTileLook(documentRowParts(row, 3).tile),
-			tileShape: await rowTileShapeAcross(documentRowParts(row, 3).tile),
-			download:
-				(await download.count()) === 1
-					? {
-							href: await download.getAttribute("href"),
-							file: await download.getAttribute("download"),
-						}
-					: "no download",
-		});
-	}
-	await expect(fieldParts(page).title, "the title on the deep field").toHaveText(
-		announcement.title,
-	);
-	const lightFileTile = await lightRowTile(page, fileTileLines("PDF"));
-	expect(rows, "each row's title link, its tile and its download").toEqual(
-		[second, first].map((document) => ({
-			title: `/documents/${document.slug}`,
-			tile: lightFileTile,
-			tileShape: rowTileShapeAcrossAsSpecified(),
-			download: { href: `/_emdash/api/media/file/${file.storageKey}`, file: file.filename },
-		})),
-	);
+	const { state, card, rows, types } = pageParts(page);
+	const download = (document: DraftFixture) => [
+		`ดาวน์โหลด ${document.title} (PDF, 2 KB)`,
+		`/_emdash/api/media/file/${file.storageKey}`,
+		file.filename,
+	];
+	expect({
+		types: await chipsOf(types),
+		state: await state.allTextContents(),
+		dates: [
+			await detailOf(page, "วันที่ประกาศ").allInnerTexts(),
+			await detailOf(page, "เปิดรับ").allInnerTexts(),
+			await detailOf(page, "ปิดรับ").allInnerTexts(),
+		],
+		heading: await card.getByRole("heading", { level: 2 }).allTextContents(),
+		rows: await fileRowsOf(rows),
+		list: await rows.evaluateAll((all) => all.every((row) => row.closest("li") !== null)),
+	}).toEqual({
+		types: await chipsWith(page, [[type.label, listPath(type)]], undefined),
+		state: ["เปิดอยู่"],
+		dates: [["24 ก.ย. 2569"], ["1 ต.ค. 2569"], ["31 ต.ค. 2573"]],
+		heading: [RELATED],
+		rows: [
+			{
+				kind: ["PDF", true],
+				lines: ["PDF · 2 KB", bare.title],
+				page: `/documents/${bare.slug}`,
+				download: download(bare),
+				links: 2,
+			},
+			{
+				kind: ["PDF", true],
+				lines: [`${documentType.label} · ปีงบประมาณ 2570 · PDF · 2 KB`, full.title],
+				page: `/documents/${full.slug}`,
+				download: download(full),
+				links: 2,
+			},
+			{
+				kind: ["PDF", true],
+				lines: ["ปีงบประมาณ 2569 · PDF · 2 KB", old.title, "ถูกแทนที่แล้ว"],
+				page: `/documents/${old.slug}`,
+				download: download(old),
+				links: 2,
+			},
+			{
+				kind: ["ไฟล์", true],
+				lines: [documentType.label, lost.title, "ไฟล์ไม่พร้อมให้บริการ"],
+				page: `/documents/${lost.slug}`,
+				download: null,
+				links: 1,
+			},
+		],
+		list: true,
+	});
 });
 
-test("an Announcement page leaves out the details and Documents it does not have", async ({
+test("an Announcement's page opens on the light hero: the breadcrumb, a chip for each of its types to the list narrowed to it, its title as the page's one H1, 44 px at most, its state in a pill without a dot, and วันที่ประกาศ, เปิดรับ and ปิดรับ behind green rules, each once and only when it is set; เผยแพร่ shows only without วันที่ประกาศ; with files the card stands at their right from 1,024 px and under them below, a document and a megaphone at its corners; without one the words are centred, with a megaphone and a document at the hero's top corners from 1,024 px", async ({
 	page,
 }) => {
-	const announcement = await createAnnouncement("minimal");
-	const publishedAt = await publish(announcement);
-
-	await page.goto(`/announcements/${announcement.slug}`);
-	const main = page.getByRole("main");
-	await expect(main.getByRole("heading", { level: 1 })).toHaveText(announcement.title);
-	await expect(main.getByText(`เผยแพร่ ${thaiDate(publishedAt)}`)).toBeVisible();
-	await expect(fieldParts(page).card, "no details card").toHaveCount(0);
-	for (const name of ["ประเภทประกาศ", "วันที่ประกาศ", "วันที่เริ่มต้น", "วันที่สิ้นสุด", "สถานะ"]) {
-		await expect(main.getByRole("term").filter({ hasText: name }), name).toHaveCount(0);
+	test.setTimeout(180_000);
+	const first = await createTerm("announcement_type", "ก ประชุม");
+	const second = await createTerm("announcement_type", "ข อบรม");
+	const document = await createDocument("hero-file", await uploadSyntheticPdf(admin));
+	await publish(document, undefined, "documents");
+	const announced = { announcement_at: "2026-09-23T17:30:00.000Z" };
+	const ANNOUNCED = ["วันที่ประกาศ", "24 ก.ย. 2569"];
+	const yesterday = closeDates().yesterday;
+	const cases: Array<{
+		name: string;
+		data: Record<string, unknown>;
+		types?: SyntheticTerm[];
+		files?: boolean;
+		state?: "open" | "upcoming" | "closed";
+		facts: string[][];
+	}> = [
+		{
+			name: "files",
+			data: { ...announced, opens_at: "2026-10-01T02:00:00.000Z", closes_at: isoDay(2030, 10, 31) },
+			types: [first],
+			files: true,
+			state: "open",
+			facts: [ANNOUNCED, ["เปิดรับ", "1 ต.ค. 2569"], ["ปิดรับ", "31 ต.ค. 2573"]],
+		},
+		{
+			name: "closed, of two types, without an announcement date",
+			data: { closes_at: yesterday },
+			types: [first, second],
+			state: "closed",
+			facts: [["ปิดรับ", thaiDate(yesterday)]],
+		},
+		{
+			name: "not open yet",
+			data: { ...announced, opens_at: isoDay(2030, 2, 3), closes_at: isoDay(2030, 2, 28) },
+			types: [first],
+			state: "upcoming",
+			facts: [ANNOUNCED, ["เปิดรับ", "3 ก.พ. 2573"], ["ปิดรับ", "28 ก.พ. 2573"]],
+		},
+		{
+			name: "open without a closing date",
+			data: { ...announced, opens_at: "2026-10-01T02:00:00.000Z" },
+			state: "open",
+			facts: [ANNOUNCED, ["เปิดรับ", "1 ต.ค. 2569"]],
+		},
+		{ name: "its announcement date alone", data: announced, facts: [ANNOUNCED] },
+		{ name: "neither a type nor a date", data: {}, facts: [] },
+	];
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [index, { name, data, types = [], files = false, state, facts }] of cases.entries()) {
+		const announcement = await createAnnouncement(`hero-${index}`, {
+			data,
+			taxonomies: { announcement_type: types.map(({ slug }) => slug) },
+			...(files ? { references: { documents: [document.id] } } : {}),
+		});
+		const at = await publish(announcement);
+		await page.goto(`/announcements/${announcement.slug}`);
+		const parts = pageParts(page);
+		const { hero } = parts;
+		const token = (color: string) => tokenColor(page, color);
+		const white = await token("surface-base");
+		const dark = await token("brand-dark");
+		const soft = await token("text-secondary-on-soft");
+		const warm = await token("accent-warm");
+		seen[name] = {
+			headings: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
+			published: (await parts.published.allTextContents()).map((text) =>
+				text.replace(/\s+/g, " ").trim(),
+			),
+			types: (await parts.types.count()) ? await chipsOf(parts.types) : "none",
+			chip:
+				types.length > 0 && (await parts.types.count())
+					? await parts.types
+							.getByRole("link")
+							.first()
+							.evaluate((link) => getComputedStyle(link).borderTopWidth)
+					: "none",
+			state: await parts.state.evaluateAll((pills) =>
+				pills.map((pill) => {
+					const style = getComputedStyle(pill);
+					return [
+						pill.textContent.trim(),
+						style.backgroundColor,
+						style.color,
+						style.borderTopColor,
+						style.fontSize,
+						style.fontWeight,
+						style.borderTopLeftRadius,
+					];
+				}),
+			),
+			card: await parts.card.count(),
+		};
+		const look = {
+			open: ["เปิดอยู่", dark, white, dark],
+			upcoming: ["ยังไม่เปิด", warm, dark, warm],
+			closed: ["ปิดแล้ว", "rgba(0, 0, 0, 0)", soft, soft],
+		};
+		expected[name] = {
+			headings: [announcement.title],
+			published: "announcement_at" in data ? [] : [`เผยแพร่ ${thaiDate(at)}`],
+			types: types.length
+				? await chipsWith(
+						page,
+						types.map((type) => [type.label, listPath(type)] as const),
+						undefined,
+					)
+				: "none",
+			chip: types.length ? "1px" : "none",
+			state: state ? [[...look[state], "18px", "600", "999px"]] : [],
+			card: files ? 1 : 0,
+		};
+		const words = [parts.breadcrumb, parts.types, parts.published, parts.title, parts.state];
+		const shown = words.length - (types.length ? 0 : 1) - (state ? 0 : 1);
+		for (const width of HERO_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `${name} at ${width} px`;
+			const title = await shownBox(parts.title);
+			const chips = await shownBox(parts.types);
+			const over = (await shownBox(parts.published)) ?? title;
+			const pill = await shownBox(parts.state.locator("xpath=.."));
+			seen[where] = {
+				form: await heroFormOf(page, {
+					hero,
+					// The row of dates starts its words at the left in both forms, so it is read apart.
+					words: files ? [...words, parts.facts] : words,
+					title: parts.title,
+					card: parts.card,
+				}),
+				chips: chips && over && [chips.height >= 44, Math.round(over.y - chips.y - chips.height)],
+				state: pill && title && Math.round(pill.y - title.y - title.height),
+				facts: await heroFactsForm(page, {
+					facts: parts.facts,
+					title: parts.title,
+					over: state ? parts.state.locator("xpath=..") : parts.title,
+				}),
+				size: (await parts.title.count())
+					? Math.round((await textStyle(parts.title)).size)
+					: "no title",
+				wave: (await hero.count()) ? (await waveAndNext(hero)).whole : "no hero",
+			};
+			expected[where] = {
+				form: {
+					words: shown - ("announcement_at" in data ? 1 : 0) + (files ? 1 : 0),
+					stacked: true,
+					centred: files ? (expect.any(Boolean) as unknown) : true,
+					aligned: !files,
+					card: !files ? "none" : width >= 1024 ? "beside" : "under",
+					drawings: files ? PAGE_DRAWINGS.card : width >= 1024 ? PAGE_DRAWINGS.page : [],
+					hidden: true,
+					covered: [],
+				},
+				chips: types.length ? [true, 12] : undefined,
+				state: state ? Math.round(fluid(width, 16, 0.02, 24)) : undefined,
+				facts: heroFactsAsSpecified(facts, {
+					width,
+					centred: !files,
+					rule: await token("brand-primary"),
+					value: dark,
+				}),
+				size: Math.round(fluid(width, 26, 0.034, 44)),
+				wave: true,
+			};
+		}
 	}
-	await expect(main.getByRole("region", { name: "เอกสารที่เกี่ยวข้อง" })).toHaveCount(0);
+	expect(seen).toEqual(expected);
 });
 
-// An Announcement's page opens on the deep field with the Post page's header and lays its details
-// card over the field's lower edge (Feature 010 #316; spec #311 "An Announcement's page and a
-// Document's page: the header", "The card over the field's edge", "Motion").
-test.describe("an Announcement's page on the field", () => {
-	/** Type, three dates, details with a heading, and two attached Documents. */
-	let full: DraftFixture & { publishedAt: string; type: SyntheticTerm; documents: DraftFixture[] };
-	/** An announcement date and no type: its date's pill alone, and a card of one row. */
-	let untyped: DraftFixture & { publishedAt: string };
-	/** Neither a type nor a date: no card, its details under the field. */
-	let bare: DraftFixture;
-	/** Closed yesterday, and not open yet. */
-	let closed: DraftFixture;
-	let upcoming: DraftFixture;
-	const pathOf = (fixture: DraftFixture) => `/announcements/${fixture.slug}`;
-
-	test.beforeAll(async () => {
-		const type = await createTerm("announcement_type", "รับสมัคร");
-		const file = await uploadSyntheticPdf(admin);
-		const documents = [
-			await createDocument("field-first", file),
-			await createDocument("field-second", file),
+/** How the file rows of `card` lie as the page is laid out now, and their look. */
+const fileRowsLie = (card: Locator) =>
+	card.evaluate((card) => {
+		const px = (length: number) => Math.round(length);
+		const box = (part: Element | null | undefined) => part?.getBoundingClientRect();
+		const bottom = (rect: DOMRect) => rect.top + rect.height;
+		const [first, second] = card.querySelectorAll("article");
+		if (!first || !second) return "no two rows";
+		const inside = getComputedStyle(first);
+		const place = box(first)!;
+		const tile = first.querySelector('[data-testid="file-kind"]');
+		const [kind, title, get] = [
+			box(tile),
+			box(first.querySelector("h3")),
+			box(first.querySelector("a[download]")),
 		];
-		for (const document of documents) await publish(document, undefined, "documents");
-		const created = await createAnnouncement("field-full", {
+		const facts = box(first.querySelector("p"));
+		const heading = box(card.querySelector("h2"));
+		if (!tile || !kind || !title || !get || !facts || !heading) return "a part is missing";
+		const [left, right] = [
+			place.left + parseFloat(inside.paddingLeft),
+			place.right - parseFloat(inside.paddingRight),
+		];
+		const words = getComputedStyle(tile);
+		const button = getComputedStyle(first.querySelector("a[download]")!);
+		return {
+			card: [
+				getComputedStyle(card).borderTopLeftRadius,
+				px(place.left - box(card)!.left),
+				px(place.top - bottom(heading)),
+			],
+			row: [inside.borderTopLeftRadius, inside.backgroundColor, inside.boxShadow],
+			inside: [inside.paddingTop, inside.paddingLeft],
+			apart: px(box(second)!.top - bottom(place)),
+			tile: [px(kind.width), px(kind.height), words.borderRadius, words.backgroundColor],
+			kind: [words.color, words.fontSize, words.fontWeight],
+			atStart: px(kind.left - left),
+			toWords: px(title.left - kind.right),
+			factsOverTitle: bottom(facts) <= title.top + 1,
+			button: [button.backgroundColor, button.color, px(get.height)],
+			buttonAt:
+				px(get.width) === px(right - left)
+					? { across: px(get.top - Math.max(bottom(kind), bottom(title))) }
+					: {
+							right: px(right - get.right),
+							beside: get.left >= title.right,
+							middle: Math.abs(get.top + get.height / 2 - place.top - place.height / 2) <= 1,
+						},
+		};
+	});
+
+test("the hero's card lists its files as rows 12 px apart: each radius 20 on the page's tint, a 52 by 60 px tile with the kind alone, its words 16 px from it, the facts over the title, and the button in brand-dark, 48 px high, across the row up to 639 px and at its right from 640 px", async ({
+	page,
+}) => {
+	const type = await createTerm("document_type", "ใบสมัคร");
+	const file = await uploadSyntheticPdf(admin);
+	const documents = [
+		await createDocument("lies-first", file, { document_type: [type.slug] }),
+		await createDocument("lies-second", file),
+	];
+	for (const document of documents) await publish(document, undefined, "documents");
+	const announcement = await createAnnouncement("lies", {
+		references: { documents: documents.map(({ id }) => id) },
+	});
+	await publish(announcement);
+	await page.goto(`/announcements/${announcement.slug}`);
+	const { card } = pageParts(page);
+	const [white, dark, tint, soft] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "bg-page"),
+		await tokenColor(page, "surface-soft"),
+	];
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of HERO_WIDTHS) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = (await card.count()) ? await fileRowsLie(card) : "no card";
+		const wide = width >= 640;
+		expected[width] = {
+			card: ["28px", Math.round(fluid(width, 16, 0.024, 28)), 14],
+			row: ["20px", tint, "none"],
+			inside: wide ? ["18px", "24px"] : ["16px", "16px"],
+			apart: 12,
+			tile: [52, 60, "14px 18px 14px 14px", soft],
+			kind: [dark, "14px", "600"],
+			atStart: 0,
+			toWords: 16,
+			factsOverTitle: true,
+			button: [dark, white, 48],
+			buttonAt: wide ? { right: 0, beside: true, middle: true } : { across: expect.any(Number) },
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("in a file row the title is underlined under the pointer and the button turns brand-primary, each alone, and the row, the card and their places stay as they are with motion allowed", async ({
+	page,
+}) => {
+	const document = await createDocument("answers", await uploadSyntheticPdf(admin));
+	await publish(document, undefined, "documents");
+	const announcement = await createAnnouncement("answers", {
+		references: { documents: [document.id] },
+	});
+	await publish(announcement);
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.goto(`/announcements/${announcement.slug}`);
+	const { card, rows } = pageParts(page);
+	const title = rows.getByRole("link", { name: document.title, exact: true });
+	const button = rows.getByRole("link", { name: /^ดาวน์โหลด / });
+	const read = async () =>
+		(await title.count()) === 1 && (await button.count()) === 1
+			? {
+					title: await title.evaluate((link) => {
+						const { textDecorationLine, textDecorationThickness, textUnderlineOffset } =
+							getComputedStyle(link);
+						return [textDecorationLine, textDecorationThickness, textUnderlineOffset];
+					}),
+					button: await button.evaluate((link) => getComputedStyle(link).backgroundColor),
+					row: await rows.first().evaluate((row) => {
+						const { backgroundColor, boxShadow } = getComputedStyle(row);
+						return [backgroundColor, boxShadow, Math.round(row.getBoundingClientRect().y)];
+					}),
+					card: await card.evaluate((card) => [
+						getComputedStyle(card).boxShadow,
+						Math.round(card.getBoundingClientRect().y),
+					]),
+				}
+			: undefined;
+	const rest = await read();
+	const seen: Record<string, unknown> = { rest: rest && [rest.title[0], rest.button] };
+	for (const [name, part] of [
+		["title", title],
+		["button", button],
+	] as const) {
+		if (!rest) break;
+		await part.hover();
+		await page.waitForTimeout(400);
+		seen[name] = await read();
+		await page.mouse.move(0, 0);
+		await page.waitForTimeout(400);
+	}
+	const [dark, primary] = [
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "brand-primary"),
+	];
+	expect(seen).toEqual({
+		rest: ["none", dark],
+		title: { ...rest, title: ["underline", "2px", "4px"] },
+		button: { ...rest, button: primary },
+	});
+});
+
+test("an Announcement's text is one centred column on white, 960 px wide at most and 12 to 28 px under the hero, at once with a heading of its own; without a text the page has no section for it", async ({
+	page,
+}) => {
+	const announcement = await createAnnouncement("text", {
+		data: {
+			details: [
+				portableTextBlock(DETAILS_TEXT),
+				portableTextBlock("ขั้นตอนการสมัคร", "h2"),
+				portableTextBlock(DETAILS_END),
+			],
+		},
+	});
+	await publish(announcement);
+	await page.goto(`/announcements/${announcement.slug}`);
+	const { main, hero } = pageParts(page);
+	const start = main.getByText(DETAILS_TEXT, { exact: true });
+	const seen: Record<string, unknown> = {
+		heading: await main.getByRole("heading", { level: 2 }).allInnerTexts(),
+	};
+	const white = await tokenColor(page, "surface-base");
+	const expected: typeof seen = { heading: ["ขั้นตอนการสมัคร"] };
+	for (const width of [320, 768, 1007, 1008, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const [band, words] = [await shownBox(hero), await shownBox(start)];
+		const column = Math.min(960, width - 2 * gutterAt(width));
+		seen[width] = band &&
+			words && {
+				under: Math.round(words.y - band.y - band.height),
+				left: Math.round(words.x),
+				wide: Math.round(words.width),
+				ground: await waveAndNext(hero),
+			};
+		expected[width] = {
+			under: Math.round(fluid(width, 12, 0.02, 28)),
+			left: Math.round((width - column) / 2),
+			wide: column,
+			ground: { wave: white, whole: true, next: white },
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+/** An Announcement of `type` with a date in 2031, published until the test ends. */
+async function publishAtFoot(
+	label: string,
+	types: SyntheticTerm[],
+	data: Record<string, unknown>,
+	fields: DraftFields = {},
+) {
+	const item = await createAnnouncement(label, {
+		...fields,
+		data,
+		taxonomies: { announcement_type: types.map(({ slug }) => slug) },
+	});
+	await publishLeading(item);
+	return item;
+}
+
+test("at the foot of an Announcement's page its first type's name heads the first three others of that type in the list's order, the current ones before the closed, the page's own left out, each a date-tile row titled with an H3 that names no type, in one white panel under ดูทั้งหมด to the list narrowed to the type; on white the panel has a 1 px edge, and after a text it stands on the page's tint without one", async ({
+	page,
+}) => {
+	const type = await createTerm("announcement_type", "ก อบรม");
+	const other = await createTerm("announcement_type", "ข ประชุม");
+	const text = { details: [portableTextBlock(DETAILS_TEXT)] };
+	const closed = { closes_at: closeDates().yesterday };
+	const last = await publishAtFoot("foot-last", [type], { announcement_at: in2031(1, 1), ...text });
+	const third = await publishAtFoot("foot-third", [type], { announcement_at: in2031(1, 2) });
+	// The type second among its own, which the narrowed list holds too.
+	const second = await publishAtFoot("foot-second", [other, type], {
+		announcement_at: in2031(1, 3),
+		closes_at: isoDay(2031, 12, 31),
+	});
+	const first = await publishAtFoot("foot-first", [type, other], {
+		announcement_at: in2031(1, 4),
+	});
+	const done = await publishAtFoot("foot-closed", [type], {
+		announcement_at: in2031(1, 5),
+		...closed,
+	});
+	const outside = await publishAtFoot("foot-outside", [other], { announcement_at: in2031(1, 6) });
+	const untyped = await publishAtFoot("foot-untyped", [], { announcement_at: in2031(1, 7) });
+	const row = ({ title, slug }: DraftFixture) => [title, `/announcements/${slug}`];
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [own, name, others] of [
+		[last, type, [first, second, third]],
+		[second, other, [outside, first]],
+		[first, type, [second, third, last]],
+		[done, type, [first, second, third]],
+		[third, type, [first, second, last]],
+		[outside, other, [first, second]],
+	] as const) {
+		await page.goto(`/announcements/${own.slug}`);
+		const { foot, others: rows } = pageParts(page);
+		seen[own.title] = {
+			name: await foot.getByRole("heading", { level: 2 }).allInnerTexts(),
+			region: await page.getByRole("region", { name: name.label, exact: true }).count(),
+			list: await foot
+				.getByRole("link", { name: `ดูทั้งหมด ${name.label}`, exact: true })
+				.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+			rows: await rows.evaluateAll((all) =>
+				all.map((row) => [
+					row.querySelector("h3")?.textContent.trim(),
+					row.querySelector("a")?.getAttribute("href"),
+				]),
+			),
+			types: await rows.getByText(name.label, { exact: true }).count(),
+		};
+		expected[own.title] = {
+			name: [name.label],
+			region: 1,
+			list: [listPath(name)],
+			rows: others.map(row),
+			types: 0,
+		};
+	}
+	// Three current ones come before a closed one that is newer; with two, the closed one is third.
+	const few = await createTerm("announcement_type", "ค ประกวด");
+	const old = await publishAtFoot("foot-few-closed", [few], {
+		announcement_at: in2031(2, 5),
+		...closed,
+	});
+	const current = await publishAtFoot("foot-few-current", [few], { announcement_at: in2031(2, 1) });
+	const alone = await publishAtFoot("foot-few-own", [few], { announcement_at: in2031(2, 2) });
+	await page.goto(`/announcements/${alone.slug}`);
+	seen["the closed one last"] = await pageParts(page)
+		.others.getByRole("heading", { level: 3 })
+		.allInnerTexts();
+	expected["the closed one last"] = [current.title, old.title];
+
+	const [white, tint, line] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "bg-page"),
+		await tokenColor(page, "border-default"),
+	];
+	for (const [own, ground, edge] of [
+		[last, tint, "0px"],
+		[third, white, "1px"],
+	] as const) {
+		await page.goto(`/announcements/${own.slug}`);
+		const { hero, foot, others } = pageParts(page);
+		for (const width of [320, 767, 768, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `${own.title} at ${width} px`;
+			seen[where] = (await others.count()) === 3 && {
+				row: await dateTileRowLies(others.first(), undefined),
+				...(await foot.evaluate((foot) => {
+					const panel = foot.querySelector("ul")!;
+					const style = getComputedStyle(panel);
+					const second = getComputedStyle(foot.querySelectorAll("li")[1]);
+					const band = foot.getBoundingClientRect();
+					const title = foot.querySelector("h2")!;
+					return {
+						inArticle: foot.closest("article") !== null,
+						ground: getComputedStyle(foot).backgroundColor,
+						panel: [style.backgroundColor, style.borderTopLeftRadius, style.borderTopWidth],
+						line: [second.borderTopWidth, second.borderTopColor],
+						room: Math.round(band.bottom - panel.getBoundingClientRect().bottom),
+						title: Math.round(parseFloat(getComputedStyle(title).fontSize)),
+					};
+				})),
+				shadow: await foot.locator("ul").evaluate((panel) => getComputedStyle(panel).boxShadow),
+				wave: (await waveAndNext(hero)).wave,
+			};
+			expected[where] = {
+				row: dateTileRowLiesAsSpecified(width, { type: false, state: false }),
+				inArticle: false,
+				ground,
+				panel: [white, "24px", edge],
+				line: ["1px", line],
+				room: Math.round(fluid(width, 28, 0.04, 56)),
+				title: Math.round(fluid(width, 26, 0.032, 38)),
+				shadow: await tokenShadow(page, "soft"),
+				wave: white,
+			};
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+	}
+
+	// Without a type, and as the only one of its type, the page has no such section.
+	const lonely = await publishAtFoot(
+		"foot-lonely",
+		[await createTerm("announcement_type", "ง เดี่ยว")],
+		{ announcement_at: in2031(3, 1) },
+	);
+	// A window this low leaves no room under the hero by itself.
+	await page.setViewportSize({ width: 1440, height: 300 });
+	for (const own of [untyped, lonely]) {
+		await page.goto(`/announcements/${own.slug}`);
+		const { hero, foot } = pageParts(page);
+		seen[own.title] = {
+			foot: await foot.count(),
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+			room: (await hero.count()) === 1 && (await roomUnderHero(page)),
+		};
+		expected[own.title] = {
+			foot: 0,
+			wave: { wave: tint, whole: true, next: tint },
+			room: 56,
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+/** An Announcement of `type` with every part: a file or two, all its dates, a text, two others. */
+async function publishWhole(label: string, title?: string) {
+	const type = await createTerm("announcement_type", title ? LONGEST_TOPIC : "ก แป้นพิมพ์");
+	const documentType = await createTerm("document_type", title ? LONGEST_TOPIC : "ใบสมัคร");
+	const file = await uploadSyntheticPdf(admin);
+	const documents: DraftFixture[] = [];
+	for (const name of [`${label}-first`, `${label}-second`]) {
+		const document = await createSyntheticDraft(admin, "documents", title ?? "เอกสาร", name, {
+			data: { file: file.value, fiscal_year: 2570 },
+			taxonomies: { document_type: [documentType.slug] },
+		});
+		await publish(document, undefined, "documents");
+		documents.push(document);
+	}
+	const others: DraftFixture[] = [];
+	const dates = { opens_at: in2031(11, 20), closes_at: in2031(12, 28) };
+	for (const day of [2, 3]) {
+		const other = await createSyntheticDraft(admin, "announcements", title ?? "ประกาศ", label, {
+			data: { announcement_at: in2031(11, day), ...dates },
+			taxonomies: { announcement_type: [type.slug] },
+		});
+		await publishLeading(other);
+		others.unshift(other);
+	}
+	const make = async (fields: DraftFields) => {
+		const own = await createSyntheticDraft(admin, "announcements", title ?? "ประกาศ", label, {
+			...fields,
 			data: {
-				details: [
-					portableTextBlock(DETAILS_TEXT),
-					portableTextBlock("ขั้นตอนการสมัคร", "h2"),
-					portableTextBlock(DETAILS_END),
-				],
-				announcement_at: "2026-09-23T17:30:00.000Z",
-				opens_at: "2026-10-01T02:00:00.000Z",
-				closes_at: "2030-10-31T10:00:00.000Z",
+				announcement_at: in2031(11, 1),
+				...dates,
+				details: [portableTextBlock(DETAILS_TEXT)],
 			},
 			taxonomies: { announcement_type: [type.slug] },
-			references: { documents: documents.map((document) => document.id) },
 		});
-		full = { ...created, publishedAt: await publish(created), type, documents };
-		const dated = await createAnnouncement("field-untyped", {
-			data: { announcement_at: "2026-09-23T17:30:00.000Z" },
-		});
-		untyped = { ...dated, publishedAt: await publish(dated) };
-		bare = await createAnnouncement("field-bare", {
-			data: { details: [portableTextBlock(DETAILS_TEXT)] },
-		});
-		closed = await createAnnouncement("field-closed", {
-			data: { closes_at: closeDates().yesterday },
-		});
-		upcoming = await createAnnouncement("field-upcoming", {
-			data: { opens_at: "2030-02-03T03:00:00.000Z" },
-		});
-		for (const fixture of [bare, closed, upcoming]) await publish(fixture);
-	});
+		await publishLeading(own);
+		return own;
+	};
+	const own = await make({ references: { documents: documents.map(({ id }) => id) } });
+	return { own, make, type, documents, others, file: `/_emdash/api/media/file/${file.storageKey}` };
+}
 
-	test("the page opens on the deep field without a ring: the breadcrumb in white, 24 px under it เผยแพร่ and the publication date in an accent-warm pill and the type in an outlined white pill, then the title as the page's one H1 in today's sizes, each on the field, 48 rem wide at most; a pill the Announcement lacks is left out, and so is the row without a pill", async ({
-		page,
-	}) => {
-		await page.goto(pathOf(full));
-		const parts = fieldParts(page);
-		const date = parts.field.getByText(`เผยแพร่ ${thaiDate(full.publishedAt)}`, { exact: true });
-		const type = parts.field.getByText(full.type.label, { exact: true });
-		await expect(page.getByRole("heading", { level: 1 }), "one H1").toHaveCount(1);
-		await expect(
-			parts.field.locator(':scope > [aria-hidden="true"] > *'),
-			"the field has no ring or other decoration",
-		).toHaveCount(0);
-		const white = await tokenColor(page, "surface-base");
-		const expectedPills = {
-			date: {
-				fill: await tokenColor(page, "accent-warm"),
-				colour: await tokenColor(page, "brand-dark"),
-				type: ["13px", "20px", "600"],
-				edge: "1px",
-			},
-			type: { fill: "rgba(0, 0, 0, 0)", colour: white, type: ["13px", "20px", "600"], edge: "1px" },
-		};
-		for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-			await page.setViewportSize(viewport);
-			const label = `at ${viewport.width} px`;
-			await expectStacked(label, [
-				["the breadcrumb", parts.breadcrumb],
-				["the date's pill", date],
-				["the title", parts.title],
-			]);
-			const field = await boxOf(parts.field, `${label}: the field`);
-			for (const [name, part] of [
-				["the breadcrumb", parts.breadcrumb],
-				["the date's pill", date],
-				["the type's pill", type],
-				["the title", parts.title],
-			] as const) {
-				const box = await boxOf(part, `${label}: ${name}`);
-				expect(box.y, `${label}: ${name} starts on the field`).toBeGreaterThanOrEqual(field.y);
-				expect(box.y + box.height, `${label}: ${name} ends on the field`).toBeLessThanOrEqual(
-					field.y + field.height,
-				);
-			}
-			const crumbs = await boxOf(parts.breadcrumb, `${label}: the breadcrumb`);
-			const dateBox = await boxOf(date, `${label}: the date's pill`);
-			const typeBox = await boxOf(type, `${label}: the type's pill`);
-			expect(
-				dateBox.y - crumbs.y - crumbs.height,
-				`${label}: the pills 24 px under the breadcrumb`,
-			).toBeCloseTo(24, 0);
-			// The type follows the date on its row, or, too long for what is left of it, starts the
-			// next row 8 px under it.
-			const sameRow = Math.abs(typeBox.y - dateBox.y) <= 1;
-			expect(
-				sameRow
-					? typeBox.x > dateBox.x + dateBox.width
-					: Math.round(typeBox.x - dateBox.x) === 0 &&
-							Math.round(typeBox.y - dateBox.y - dateBox.height) === 8,
-				`${label}: the type after the date, or 8 px under it at the row's start`,
-			).toBe(true);
-			expect(
-				(await boxOf(parts.header, `${label}: the header`)).width,
-				`${label}: the header 48 rem wide at most`,
-			).toBeCloseTo(Math.min(HEADER_WIDEST, viewport.width - 2 * gutterAt(viewport.width)), 0);
-			expect(
-				{ date: await pillStyle(date), type: await pillStyle(type) },
-				`${label}: the pills`,
-			).toEqual(expectedPills);
-			for (const [name, part] of [
-				["a breadcrumb's link", parts.breadcrumb.getByRole("link").first()],
-				["the breadcrumb's current page", parts.breadcrumb.locator('[aria-current="page"]')],
-				["the title", parts.title],
-			] as const) {
-				await expect(part, `${label}: ${name} in surface-base`).toHaveCSS("color", white);
+test("nothing of an Announcement's hero, files or text waits as its page opens and its drawings play one round, where the rows at its foot show as they come into the window or take the keyboard's focus; with reduced motion preferred, and on paper, nothing moves; under forced colours the chip, the state, the card, a file's row, tile and button and the foot's panel keep an edge", async ({
+	page,
+}) => {
+	const { own } = await publishWhole("page-motion");
+	const path = `/announcements/${own.slug}`;
+	const { main, hero, types, title, state, facts, card, rows, foot } = pageParts(page);
+	const panel = foot.getByRole("list");
+	const motion = await itemPageMotion(page, path, {
+		hero,
+		parts: [types, title, facts, card, main.getByText(DETAILS_TEXT, { exact: true })],
+		last: panel,
+	});
+	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+	await page.goto(path);
+	const edges: unknown[] = [];
+	for (const part of [
+		types.getByRole("link").first(),
+		state,
+		card,
+		rows.first(),
+		rows.first().getByTestId("file-kind"),
+		rows.first().getByRole("link", { name: /^ดาวน์โหลด / }),
+		panel,
+	]) {
+		edges.push(await keepsEdge(part));
+	}
+	expect({ ...motion, edges, lights: await lightsOf(hero) }).toEqual({
+		...itemPageMotionAsSpecified(PAGE_DRAWINGS.card, 5),
+		edges: [true, true, true, true, true, true, true],
+		lights: [],
+	});
+});
+
+test("on an Announcement's page the keyboard goes from the breadcrumb to the type, each file's title and button, the list's link and the rows at its foot, each ring whole, and every target is 44 px high and wide at least at 320, 375 and 1,440 px", async ({
+	page,
+}) => {
+	const { own, type, documents, others, file } = await publishWhole("page-keyboard");
+	await page.goto(`/announcements/${own.slug}`);
+	const { main, hero, breadcrumb, foot } = pageParts(page);
+	const order = await keyboardHrefsFrom(page, breadcrumb.getByRole("link").last(), 8);
+	const small: string[][] = [];
+	for (const width of [320, 375, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		small.push(await smallTargets(main));
+		for (const part of [hero, foot]) {
+			for (const link of await part.getByRole("link").all()) {
+				await expectFocusRingWhole(link, `a stop at ${width} px`);
 			}
 		}
-		// The title in today's sizes: H3 below 640 px, H2 from 640 px and H1 from 1,024 px.
-		for (const [width, size] of [
-			[639, "24px"],
-			[640, "34px"],
-			[1023, "34px"],
-			[1024, "46px"],
-		] as const) {
-			await page.setViewportSize({ width, height: 900 });
-			await expect(parts.title, `the title at ${width} px`).toHaveCSS("font-size", size);
+	}
+	expect({ order, small }).toEqual({
+		order: [
+			listPath(type),
+			...documents.flatMap(({ slug }) => [`/documents/${slug}`, file]),
+			listPath(type),
+			...others.map(({ slug }) => `/announcements/${slug}`),
+		],
+		small: [[], [], []],
+	});
+});
+
+test("on an Announcement's page every text is whole from 320 to 1,440 px with the longest title and type, for its files and at its foot too, with files and without, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(240_000);
+	const { own, make } = await publishWhole("page-whole", LONGEST_TITLE);
+	const without = await make({});
+	await expectTextsWhole(
+		{ page, playwright, baseURL },
+		[own, without].map(({ slug }) => `/announcements/${slug}`),
+	);
+});
+
+test.describe("an Announcement's page without JavaScript", () => {
+	test.use({ javaScriptEnabled: false });
+
+	test("it shows whole, and the type's chip, a file's title, the foot's link and a row there each open their page", async ({
+		page,
+	}) => {
+		const { own, type, documents, others } = await publishWhole("page-no-js");
+		const { main, types, facts, card, foot } = pageParts(page);
+		const path = `/announcements/${own.slug}`;
+		await page.goto(path);
+		const shown: boolean[] = [];
+		for (const part of [facts, card, main.getByText(DETAILS_TEXT, { exact: true }), foot]) {
+			if ((await part.count()) === 1) await part.scrollIntoViewIfNeeded();
+			shown.push((await part.count()) === 1 && (await shownWhole(part)));
 		}
-
-		// Without a type, the date's pill is alone on its row.
-		await page.goto(pathOf(untyped));
-		const alone = fieldParts(page).field.getByText(/^เผยแพร่ /);
-		await expect(alone.locator("xpath=.."), "the row holds the date alone").toHaveText(
-			`เผยแพร่ ${thaiDate(untyped.publishedAt)}`,
-		);
-
-		// A draft has no publication date: with a type its preview's row holds the type alone, and
-		// without one it has no row, its title following the breadcrumb.
-		const typedDraft = await createAnnouncement("field-typed-draft", {
-			taxonomies: { announcement_type: [full.type.slug] },
+		const opened: string[] = [];
+		for (const link of [
+			types.getByRole("link"),
+			card.getByRole("link", { name: documents[0].title, exact: true }),
+			foot.getByRole("link", { name: /^ดูทั้งหมด / }),
+			foot.getByRole("article").first().getByRole("link"),
+		]) {
+			await page.goto(path);
+			if ((await link.count()) === 1) await link.click();
+			opened.push(shownAddress(page));
+		}
+		expect({ shown, opened }).toEqual({
+			shown: [true, true, true, true],
+			opened: [
+				listPath(type),
+				`/documents/${documents[0].slug}`,
+				listPath(type),
+				`/announcements/${others[0].slug}`,
+			],
 		});
-		await page.goto((await mintPreviewLink(admin, "announcements", typedDraft.id)).toString());
-		const typedPill = fieldParts(page).field.getByText(full.type.label, { exact: true });
-		await expect(
-			typedPill.locator("xpath=.."),
-			"the typed draft's row holds its type alone",
-		).toHaveText(full.type.label);
-		const draft = await createAnnouncement("field-draft");
-		await page.goto((await mintPreviewLink(admin, "announcements", draft.id)).toString());
-		const drafted = fieldParts(page);
-		await expect(drafted.title, "the draft's title").toHaveText(draft.title);
-		await expect(drafted.field.getByText(/เผยแพร่/), "no publication date").toHaveCount(0);
-		const crumbs = await boxOf(drafted.breadcrumb, "the draft's breadcrumb");
-		expect(
-			(await boxOf(drafted.title, "the draft's title")).y - crumbs.y - crumbs.height,
-			"the draft's title 24 px under the breadcrumb, with no row of pills between",
-		).toBeCloseTo(24, 0);
-	});
-
-	test("the details card starts 48 px above the field's lower edge below 640 px and 56 px from 640 px, where the header ends 80 and 96 px above it: white, radius 24, the deep shadow, 20 px inside, in the text column at most 48 rem wide, with the status as the dotted label; an Announcement with no details row has no card, and its field reaches 40 px under the header below 640 px and 48 px from 640 px", async ({
-		page,
-	}) => {
-		const widths = [320, 375, 639, 640, 1440];
-		for (const fixture of [full, untyped]) {
-			await page.goto(pathOf(fixture));
-			expect(
-				await cardOverFieldEdge(page, widths),
-				`${fixture.title}: the card over the field's edge`,
-			).toEqual(await cardOverFieldEdgeAsSpecified(page, widths));
-		}
-
-		// The status as a dotted label, in its own fill.
-		for (const [fixture, words, fill, colour] of [
-			[full, "เปิดอยู่", "brand-primary", "surface-base"],
-			[closed, "ปิดแล้ว", "status-closed", "text-primary"],
-			[upcoming, "ยังไม่เปิด", "accent-warm", "brand-dark"],
-		] as const) {
-			await page.goto(pathOf(fixture));
-			const status = detailOf(page, "สถานะ");
-			const label = status.getByText(words, { exact: true });
-			await expect(status, `${words}: in words`).toHaveText(words);
-			await expect(status.getByTestId("status-dot"), `${words}: after a dot`).toHaveCount(1);
-			await expect(label, `${words}: its fill`).toHaveCSS(
-				"background-color",
-				await tokenColor(page, fill),
-			);
-			await expect(label, `${words}: its words`).toHaveCSS("color", await tokenColor(page, colour));
-			await expect(fieldParts(page).card, `${words}: the card over the field's edge`).toBeVisible();
-		}
-
-		// No type and no date: no card; the field is as high as the header, and the details follow it
-		// (Product Owner, #316 comment 6912742335).
-		await page.goto(pathOf(bare));
-		const parts = fieldParts(page);
-		await expect(parts.card, "no card").toHaveCount(0);
-		const details = page.getByRole("main").getByText(DETAILS_TEXT, { exact: true });
-		for (const width of [375, 639, 640, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const label = `${bare.title} at ${width} px`;
-			const edge = await fieldEdge(parts.field, label);
-			const title = await boxOf(parts.title, `${label}: the title`);
-			expect(
-				{
-					fieldUnderHeader: Math.round(edge - title.y - title.height),
-					detailsUnderField: Math.round((await boxOf(details, `${label}: the details`)).y - edge),
-				},
-				`${label}: the field and the details without a card`,
-			).toEqual({
-				fieldUnderHeader: width < 640 ? 40 : 48,
-				detailsUnderField: width < 1024 ? 32 : 40,
-			});
-		}
-	});
-
-	test("under the card the details follow 32 px below 1,024 px and 40 px from 1,024 px, then เอกสารที่เกี่ยวข้อง 32 px under them with the section heading of Feature 008 (the folder-open tile, the label เอกสารเผยแพร่ and the H2), its rows 24 px under the heading below 640 px and 28 px from 640 px and 14 px apart, each titled with an H3", async ({
-		page,
-	}) => {
-		await page.goto(pathOf(full));
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const detailsStart = main.getByText(DETAILS_TEXT, { exact: true });
-		const detailsEnd = main.getByText(DETAILS_END, { exact: true });
-		const related = main.getByRole("region", { name: RELATED.title });
-		const heading = related.getByRole("heading", { level: 2, name: RELATED.title });
-		const label = related.getByText(RELATED.label, { exact: true });
-		const tile = related.locator("svg.lucide-folder-open").locator("xpath=..");
-		const rows = related.getByRole("article");
-		await expect(rows, "a row for each attached Document").toHaveCount(2);
-		await expect(
-			rows.getByRole("heading", { level: 3 }),
-			"each row's title an H3 under the section's H2",
-		).toHaveCount(2);
-		await expect(tile, "the folder-open tile is decorative").toHaveAttribute("aria-hidden", "true");
-		await expect(label, "the label in brand-primary").toHaveCSS(
-			"color",
-			await tokenColor(page, "brand-primary"),
-		);
-		await expect(tile, "the tile's gradient, as a section heading on the page's colour").toHaveCSS(
-			"background-image",
-			/linear-gradient/,
-		);
-		for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			const card = await boxOf(parts.card, `${at}: the card`);
-			const start = await boxOf(detailsStart, `${at}: the details`);
-			const end = await boxOf(detailsEnd, `${at}: the details' end`);
-			const region = await boxOf(related, `${at}: เอกสารที่เกี่ยวข้อง`);
-			const tileBox = await boxOf(tile, `${at}: the tile`);
-			const headingBox = await boxOf(heading, `${at}: the H2`);
-			const labelBox = await boxOf(label, `${at}: the label`);
-			const first = await boxOf(rows.first(), `${at}: the first row`);
-			const second = await boxOf(rows.nth(1), `${at}: the second row`);
-			expect(
-				{
-					detailsUnderCard: Math.round(start.y - card.y - card.height),
-					relatedUnderDetails: Math.round(region.y - end.y - end.height),
-					labelAboveHeading: labelBox.y < headingBox.y,
-					tileBeforeHeading: tileBox.x + tileBox.width <= headingBox.x,
-					rowsUnderHeading: Math.round(
-						first.y - Math.max(tileBox.y + tileBox.height, headingBox.y + headingBox.height),
-					),
-					rowsApart: Math.round(second.y - first.y - first.height),
-				},
-				`${at}: the details and เอกสารที่เกี่ยวข้อง`,
-			).toEqual({
-				detailsUnderCard: width < 1024 ? 32 : 40,
-				relatedUnderDetails: 32,
-				labelAboveHeading: true,
-				tileBeforeHeading: true,
-				rowsUnderHeading: width < 640 ? 24 : 28,
-				rowsApart: 14,
-			});
-		}
-	});
-
-	test("with motion allowed the header rises in as the page opens and the card after it, while the breadcrumb, the details and the related Documents show at once; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
-		page,
-	}) => {
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const date = parts.field.getByText(/^เผยแพร่ /);
-		const details = main.getByText(DETAILS_TEXT, { exact: true });
-		const related = main.getByRole("region", { name: RELATED.title });
-		const atOnce: Array<[string, Locator]> = [
-			["the breadcrumb", parts.breadcrumb],
-			["the details", details],
-			["เอกสารที่เกี่ยวข้อง", related],
-			["a related Document's row", related.getByRole("article").first()],
-		];
-		const placed: Array<[string, Locator]> = [
-			["the field", parts.field],
-			["the title", parts.title],
-			["the card", parts.card],
-			...atOnce,
-		];
-		const running = () => page.evaluate(() => document.getAnimations().length);
-		const layouts = async () => {
-			const read = [];
-			for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-				await page.setViewportSize(viewport);
-				await page.evaluate(() => window.scrollTo(0, 0));
-				const places = [];
-				for (const [name, part] of placed) places.push([name, await boxOf(part, name)]);
-				read.push({
-					height: await page.evaluate(() => document.documentElement.scrollHeight),
-					places,
-				});
-			}
-			return read;
-		};
-
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		await page.goto(pathOf(full));
-		expect(await running(), "reduced: nothing is mid-animation").toBe(0);
-		expect(await heldBack(main), "reduced: nothing waits for an effect").toEqual([]);
-		const still = await layouts();
-
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.goto(pathOf(full), { waitUntil: "commit" });
-		await expect(parts.title).toBeVisible();
-		const headerEnters = await entersAfter(parts.title);
-		expect(
-			{
-				title: headerEnters,
-				date: await entersAfter(date),
-				cardAfterHeader: (await entersAfter(parts.card)) > headerEnters,
-			},
-			"the header rises in as the page opens, the card after it",
-		).toEqual({ title: 0, date: 0, cardAfterHeader: true });
-		for (const [name, part] of atOnce) {
-			expect(await entersAfter(part), `${name} shows at once`).toBe(-1);
-		}
-		await expect
-			.poll(() => heldBack(main), { message: "the page shows whole after the entrance" })
-			.toEqual([]);
-		expect(await layouts(), "the page with motion, after its entrance").toEqual(still);
-
-		await page.emulateMedia({ media: "print", reducedMotion: "no-preference" });
-		await page.goto(pathOf(full));
-		await expect(parts.title).toBeVisible();
-		expect(await running(), "on paper: nothing is mid-animation").toBe(0);
-		expect(await heldBack(main), "on paper: nothing waits for an effect").toEqual([]);
-		await page.emulateMedia({ media: "screen", reducedMotion: "reduce" });
 	});
 });
 
@@ -1763,6 +2122,11 @@ test("a signed preview link renders a draft Announcement, and the same address w
 		draft,
 		`/announcements/${draft.slug}`,
 	);
+
+	await expect(
+		pageParts(page).published,
+		"a draft that was never published gives no publication date",
+	).toHaveCount(0);
 
 	await expectSiteNotFound(page, link.pathname, "the draft without a token");
 });
