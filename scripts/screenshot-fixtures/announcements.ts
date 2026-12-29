@@ -42,6 +42,7 @@ const fixtures: Fixtures = async ({ admin, helpers }) => {
 			title: "[ตัวอย่าง] แจ้งปิดปรับปรุงอาคารสำนักงานชั่วคราว",
 			type: "general",
 			announcement_at: days(-4),
+			closes_at: days(8),
 		},
 		{
 			title: "[ตัวอย่าง] เชิญร่วมแสดงความคิดเห็นต่อร่างแผนสุขภาพอำเภอ",

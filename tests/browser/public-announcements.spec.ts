@@ -83,6 +83,7 @@ import {
 	textStyle,
 	tokenShadow,
 	whileNonePublished,
+	withLargeText,
 	SECTION_CRUMBS,
 	MOBILE_VIEWPORT,
 	PHONE_VIEWPORT,
@@ -451,22 +452,29 @@ async function ownTypeChips(page: Page, terms: readonly { label: string }[]) {
 	);
 }
 
-test("the Announcements list opens on the centred hero: its breadcrumb, H1, lead and types one under another in the middle, a megaphone and a shield at its top corners from 1,024 px that reach no word, and none below; its H1 is 52 px at most, and nothing says แจ้งให้ทราบ", async ({
+test("the Announcements list opens on the centred hero: its breadcrumb, H1, lead and types one under another in the middle, a megaphone and a shield at its top corners from 1,024 px that reach no word, and none below; its H1 is 30 to 52 px, its types stand 16 px under the lead, and nothing says แจ้งให้ทราบ", async ({
 	page,
 }) => {
+	const under = ({ y, height }: { y: number; height: number }) => y + height;
 	await publishOfType("hero", await createTerm("announcement_type", "ก ประชุม"), 1);
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
 	await page.goto("/announcements");
-	const { title, main } = listParts(page);
+	const { title, main, lead, types } = listParts(page);
 	for (const width of HERO_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
 		seen[width] = {
 			form: await listForm(page),
-			size: (await title.count()) === 1 && Math.round((await textStyle(title)).size) <= 52,
+			size: Math.round((await textStyle(title)).size),
+			chips: Math.round((await boxOf(types, "the types")).y - under(await boxOf(lead, "the lead"))),
 			label: await main.getByText("แจ้งให้ทราบ").count(),
 		};
-		expected[width] = { form: centredForm(4, width), size: true, label: 0 };
+		expected[width] = {
+			form: centredForm(4, width),
+			size: Math.round(Math.min(52, Math.max(30, width * 0.044))),
+			chips: 16,
+			label: 0,
+		};
 	}
 	expect(seen).toEqual(expected);
 });
@@ -497,17 +505,16 @@ test("?type= narrows /announcements to one type, the current ones first and then
 	const other = await make("other", { announcement_at: in2031(5, 4) }, [second]);
 	const bare = await make("bare", { announcement_at: in2031(5, 5) }, []);
 	const all = [closedNew, closedOld, both, newest, other, bare];
-	// Each comes to be before one the list puts ahead of it.
-	for (const item of [closedOld, closedNew, both, newest, other, bare]) await publishLeading(item);
+	// Published in the order the views list them, so the newest publication comes first nowhere.
+	for (const item of [bare, other, newest, both, closedNew, closedOld]) await publishLeading(item);
 
 	const titles = (...items: DraftFixture[]) => items.map((item) => item.title);
 	await page.goto("/announcements");
 	expect(ownTitles(await listedTitles(page), [both, newest, other, bare]), "every type").toEqual(
 		titles(bare, other, newest, both),
 	);
-	const chip = listParts(page).types.getByRole("link", { name: type.label, exact: true });
-	if (await chip.count()) await chip.click();
-	else await page.goto(listPath(type));
+	await listParts(page).types.getByRole("link", { name: type.label, exact: true }).click();
+	await expect(page).toHaveURL(listPath(type));
 	const seen = {
 		address: shownAddress(page),
 		first: await listedTitles(page),
@@ -607,7 +614,8 @@ test("/announcements offers ทั้งหมด and then a chip for each type 
 
 /**
  * How `row` lies as the page is laid out now, read in one pass: the space inside it, its tile, the
- * tile's space from the words, the title, and where its `type` and its state stand.
+ * tile's space from the words, the title and what its column leaves free, and where its `type` and
+ * its state stand.
  */
 function rowLies(row: Locator, type: string | undefined) {
 	return row.evaluate((article, type) => {
@@ -618,10 +626,11 @@ function rowLies(row: Locator, type: string | undefined) {
 		const title = boxOf(article.querySelector("h2"));
 		const paragraphs = [...article.querySelectorAll("p")];
 		const typeBox = boxOf(paragraphs.find((part) => part.textContent.trim() === type));
+		const words = boxOf(article.querySelector("h2")?.parentElement);
 		const state = boxOf(
 			paragraphs.find((part) => /เปิดอยู่|ยังไม่เปิด|ปิดแล้ว/.test(part.textContent)),
 		);
-		if (!tile || !title) return "no tile or title";
+		if (!tile || !title || !words) return "no tile or title";
 		const { paddingTop, paddingRight } = getComputedStyle(article);
 		const radius = getComputedStyle(article.querySelector("time")!.parentElement!).borderRadius;
 		return {
@@ -629,6 +638,8 @@ function rowLies(row: Locator, type: string | undefined) {
 			tile: [px(tile.width), px(tile.height), radius],
 			middle: Math.abs(tile.top + tile.height / 2 - (place.top + place.height / 2)) <= 1,
 			toWords: px(title.left - tile.right),
+			// What the row keeps at the right of the title's column.
+			kept: px(place.right - parseFloat(paddingRight) - words.right),
 			type: !typeBox
 				? "none"
 				: typeBox.left >= title.right
@@ -654,6 +665,7 @@ function rowLiesAsSpecified(
 		tile: [60, 60, "16px"],
 		middle: true,
 		toWords: wide ? 20 : 16,
+		kept: wide && type ? 160 : 0,
 		type: !type ? "none" : wide ? { right: [128, 32], middle: true } : { over: 2, start: 0 },
 		state: state ? 6 : "none",
 	};
@@ -680,8 +692,7 @@ test("the Announcements list is one white panel, radius 24 with the soft shadow,
 	for (const item of fixtures) await publishLeading(item);
 
 	await page.goto("/announcements");
-	// What today's rows already show: the order, the title as an H2 that names the row's one link
-	// and the date the list orders by.
+	// The order, the title as an H2 that names the row's one link and the date the list orders by.
 	expect(ownTitles(await listedTitles(page), fixtures), "newest first").toEqual(
 		fixtures.map(({ title }) => title),
 	);
@@ -695,18 +706,19 @@ test("the Announcements list is one white panel, radius 24 with the soft shadow,
 	}
 
 	const { panel, rows, main, hero } = listParts(page);
+	const section = main.locator('[data-testid="page-hero"] + *');
 	const white = await tokenColor(page, "surface-base");
 	const line = await tokenColor(page, "border-default");
 	const seen: Record<string, unknown> = {
 		panel: await panel.evaluateAll((lists) =>
 			lists.map((list) => {
 				const style = getComputedStyle(list);
-				return [style.backgroundColor, style.borderTopLeftRadius, style.boxShadow];
+				return [style.backgroundColor, style.borderTopLeftRadius, style.boxShadow, style.overflow];
 			}),
 		),
-		section: await main
-			.locator('[data-testid="page-hero"] + *')
-			.evaluateAll((parts) => parts.map((part) => getComputedStyle(part).backgroundColor)),
+		section: await section.evaluateAll((parts) =>
+			parts.map((part) => getComputedStyle(part).backgroundColor),
+		),
 		lines: await panel.locator(":scope > li").evaluateAll((items) => [
 			...new Set(
 				items.map((item, index) => {
@@ -726,7 +738,7 @@ test("the Announcements list is one white panel, radius 24 with the soft shadow,
 		),
 	};
 	const expected: typeof seen = {
-		panel: [[white, "24px", await tokenShadow(page, "soft")]],
+		panel: [[white, "24px", await tokenShadow(page, "soft"), "clip"]],
 		section: [await tokenColor(page, "bg-page")],
 		lines: ["first: none, under: 0px", `later: 1px ${line}, under: 0px`],
 		icons: 0,
@@ -743,15 +755,25 @@ test("the Announcements list is one white panel, radius 24 with the soft shadow,
 		}
 		const heading = listedItem(page, tall.title).getByRole("heading", { level: 2 });
 		const under = await boxOf(hero, "the hero");
+		const room = Math.round(Math.min(56, Math.max(28, width * 0.04)));
 		seen[where] = {
-			room: Math.round((await boxOf(panel, "the panel")).y - under.y - under.height),
+			room: [
+				Math.round((await boxOf(panel, "the panel")).y - under.y - under.height),
+				// Under the panel, or under the pager when the list has one.
+				await section.evaluate((part) =>
+					Math.round(
+						part.getBoundingClientRect().bottom -
+							part.firstElementChild!.lastElementChild!.getBoundingClientRect().bottom,
+					),
+				),
+			],
 			lie,
 			covers,
 			whole: await holdsNoLines(heading),
 			title: await textStyle(heading),
 		};
 		expected[where] = {
-			room: Math.round(Math.min(56, Math.max(28, width * 0.04))),
+			room: [room, room],
 			lie: inPath.map((item) =>
 				rowLiesAsSpecified(width, {
 					type: named !== undefined && item !== bare,
@@ -821,7 +843,7 @@ async function listTile(page: Page, shown: string, closed: boolean) {
 	};
 }
 
-test("a row of the Announcements list states its Announcement's state in a pill without a dot and its dates beside it: เปิดอยู่ in white on brand-dark with ปิดรับ in bold when it closes, ยังไม่เปิด on accent-warm with เปิดรับ and ปิดรับ, ปิดแล้ว outlined with ปิดรับ and an outlined tile, and nothing without dates; its type is plain words", async ({
+test("a row of the Announcements list states its Announcement's state in a pill without a dot and its dates beside it: เปิดอยู่ in white on brand-dark with ปิดรับ in bold when it closes, ยังไม่เปิด on accent-warm with เปิดรับ and ปิดรับ, ปิดแล้ว outlined with ปิดรับ and an outlined tile, and nothing without dates; its type is plain words, and one of each type the office starts with says when it closes", async ({
 	page,
 }) => {
 	const closes = closeDates();
@@ -909,7 +931,23 @@ test("a row of the Announcements list states its Announcement's state in a pill 
 		);
 	seen.spaces = [await spacesOf(open), await spacesOf(soon), await spacesOf(closed)];
 	expected.spaces = [[12], [12, 12], [12]];
+	const seeded: DraftFixture[] = [];
+	for (const slug of ["procurement", "recruitment", "general"]) {
+		const item = await createAnnouncement(slug, {
+			data: { announcement_at: in2031(7, 1), closes_at: ends },
+			taxonomies: { announcement_type: [slug] },
+		});
+		await publishLeading(item);
+		seeded.push(item);
+	}
 	await page.goto("/announcements");
+	const chips = await chipsOf(listParts(page).types);
+	for (const [index, slug] of ["procurement", "recruitment", "general"].entries()) {
+		const label = chips.find(({ href }) => href === listPath({ slug }))?.label ?? "no chip";
+		const words = await listedItem(page, seeded[index].title).locator("p").allTextContents();
+		seen[slug] = words.map((text) => text.replace(/\s+/g, " ").trim()).slice(1);
+		expected[slug] = [label, `เปิดอยู่ ปิดรับ ${thaiDate(ends)}`];
+	}
 	seen.type = await lookOf(listedItem(page, fixtures[0].title), type.label);
 	expected.type = {
 		fill: "rgba(0, 0, 0, 0)",
@@ -1116,8 +1154,10 @@ test("on the Announcements list every text is whole from 320 to 1,440 px with th
 	]);
 });
 
-test("in every month a row's tile holds its date on one line, inside its 60 px with every row's title at one place, and with SC 1.4.12's spacing inside a tile as wide as the date needs", async ({
+test("in every month a row's tile holds its date on one line, inside its 60 px with every row's title at one place, and with SC 1.4.12's spacing inside a tile as wide as the date needs; at a text size of 200% it is inside a tile twice the size, which stands over the words on a phone", async ({
 	page,
+	playwright,
+	baseURL,
 }) => {
 	const type = await createTerm("announcement_type", "ก ทุกเดือน");
 	for (let month = 1; month <= 12; month += 1) {
@@ -1128,8 +1168,8 @@ test("in every month a row's tile holds its date on one line, inside its 60 px w
 		await publishLeading(item);
 	}
 	await page.goto(listPath(type));
-	const read = () =>
-		listParts(page).rows.evaluateAll((rows) =>
+	const read = (view = page) =>
+		listParts(view).rows.evaluateAll((rows) =>
 			rows.map((row) => {
 				const date = row.querySelector("time")!;
 				const tile = date.parentElement!.getBoundingClientRect();
@@ -1154,13 +1194,44 @@ test("in every month a row's tile holds its date on one line, inside its 60 px w
 	expect(spaced.map(({ lines, inside, title }) => ({ lines, inside, title }))).toEqual(
 		Array.from({ length: 12 }, () => ({ lines: 1, inside: true, title: 20 })),
 	);
+	await withLargeText({ playwright, baseURL }, async (large) => {
+		await large.goto(listPath(type));
+		// The breakpoints follow the text size, so the window is narrower than `md`.
+		expect(await read(large), "at 200%").toEqual(
+			Array.from({ length: 12 }, () => ({ lines: 1, inside: true, tile: 120, title: 32 })),
+		);
+		await large.setViewportSize({ width: 375, height: 900 });
+		expect(
+			(await read(large)).map(({ lines, inside, tile }) => ({ lines, inside, tile })),
+			"at 200% on a phone",
+		).toEqual(Array.from({ length: 12 }, () => ({ lines: 1, inside: true, tile: 120 })));
+		expect(
+			await listParts(large).rows.evaluateAll((rows) =>
+				rows.every(
+					(row) =>
+						row.querySelector("h2")!.getBoundingClientRect().top >=
+						row.querySelector("time")!.parentElement!.getBoundingClientRect().bottom,
+				),
+			),
+			"the tile over the words",
+		).toBe(true);
+	});
 });
 
-test("under forced colours each chip, tile, state and button of the Announcements list and its panel keep an edge, the chosen chip's thicker than another's, and the hero draws no light", async ({
+test("under forced colours each chip, tile, state and button of the Announcements list and its panel keep an edge, the chosen chip's thicker than another's, a row in focus has its ring, and the hero draws no light", async ({
 	page,
 }) => {
 	const type = await createTerm("announcement_type", "ก สีบังคับ");
-	const [current] = await publishOfType("forced", type, PAGE_SIZE);
+	const [current] = await publishOfType("forced", type, PAGE_SIZE - 2);
+	const dated: DraftFixture[] = [];
+	for (const dates of [{ closes_at: in2031(12, 31) }, { opens_at: in2031(11, 1) }]) {
+		const item = await createAnnouncement(`forced-${Object.keys(dates)[0]}`, {
+			data: { announcement_at: in2031(5, 1), ...dates },
+			taxonomies: { announcement_type: [type.slug] },
+		});
+		await publishLeading(item);
+		dated.push(item);
+	}
 	const closed = await createAnnouncement("forced-closed", {
 		data: { announcement_at: in2031(4, 1), closes_at: closeDates().yesterday },
 		taxonomies: { announcement_type: [type.slug] },
@@ -1182,7 +1253,17 @@ test("under forced colours each chip, tile, state and button of the Announcement
 		tile: await keepsEdge(announcementDateTileOf(listedItem(page, current.title))),
 		pager: await keepsEdge(pager.getByRole("link", { name: "หน้าถัดไป" })),
 		lights: await lightsOf(hero),
+		states: [
+			await keepsEdge(listedItem(page, dated[0].title).getByText("เปิดอยู่", { exact: true })),
+			await keepsEdge(listedItem(page, dated[1].title).getByText("ยังไม่เปิด", { exact: true })),
+		],
 	};
+	const link = listedItem(page, current.title).getByRole("link");
+	await link.focus();
+	seen.focused = await link.evaluate((element) => {
+		const { outlineStyle, outlineWidth } = getComputedStyle(element);
+		return `${outlineWidth} ${outlineStyle}`;
+	});
 	await page.goto(listPath(type, 2));
 	const last = listedItem(page, closed.title);
 	seen.closed = [
@@ -1199,6 +1280,8 @@ test("under forced colours each chip, tile, state and button of the Announcement
 		tile: true,
 		pager: true,
 		lights: [],
+		states: [true, true],
+		focused: "3px solid",
 		closed: [true, true],
 		empty: [true, true],
 	});
@@ -1588,7 +1671,7 @@ test.describe("an Announcement's page on the field", () => {
 		).toBeCloseTo(24, 0);
 	});
 
-	test("the details card starts 48 px above the field's lower edge below 640 px and 56 px from 640 px, where the header ends 80 and 96 px above it: white, radius 24, the deep shadow, 20 px inside, in the text column at most 48 rem wide, with the status as the list's dotted label; an Announcement with no details row has no card, and its field reaches 40 px under the header below 640 px and 48 px from 640 px", async ({
+	test("the details card starts 48 px above the field's lower edge below 640 px and 56 px from 640 px, where the header ends 80 and 96 px above it: white, radius 24, the deep shadow, 20 px inside, in the text column at most 48 rem wide, with the status as the dotted label; an Announcement with no details row has no card, and its field reaches 40 px under the header below 640 px and 48 px from 640 px", async ({
 		page,
 	}) => {
 		const widths = [320, 375, 639, 640, 1440];

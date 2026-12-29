@@ -965,8 +965,8 @@ export async function pointAtRowEdge(page: Page, row: Locator) {
 }
 
 /**
- * Whether a row's one link covers the whole row (`LinkRow`: an Announcement's, a Health Report's
- * and a search result's row), as the page is laid out now.
+ * Whether a row's one link covers the whole row (`LinkRow`, `DateTileRow`), as the page is laid out
+ * now.
  */
 export const linkCoversRow = (row: Locator) =>
 	row.evaluate((article) => {
@@ -2657,8 +2657,7 @@ export const LIST_END = "2001-01-01T03:00:00.000Z";
 
 /**
  * A Feature 010 list page that opens on the deep field (Feature 010 #312; spec #311 "Decisions", 3
- * and 4): the Activities, the Announcements and the Documents lists, the last with its filter form
- * before its rows.
+ * and 4): the Documents list, with its filter form before its rows.
  */
 export interface ListOnField extends HeadingOnField {
 	/** The collection the list shows. */

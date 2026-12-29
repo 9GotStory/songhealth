@@ -192,17 +192,11 @@ function expectLayouts(width: number, layouts: PagerLayouts): void {
 }
 
 /**
- * The News lists' pager: its buttons filled brand-dark with white words, 48 px high, the whole of
- * it centred, 24 px apart from 640 px with the number between them, and 12 px below it with the
- * number on its own row above. It stands 28 to 48 px under the cards by the window's width.
- * `listed` is what the pages list, read with the pagers.
+ * Feature 021's pager (`Pager`): its buttons filled brand-dark with white words, 48 px high, the
+ * whole of it centred, 24 px apart from 640 px with the number between them, and 12 px below it
+ * with the number on its own row above. It stands 28 to 48 px under the list by the window's width.
  */
-async function expectNewsPagers(
-	page: Page,
-	width: number,
-	layouts: PagerLayouts,
-	listed: { seen: string[][]; expected: string[][] } = { seen: [], expected: [] },
-): Promise<void> {
+async function expectFilledPagers(page: Page, width: number, layouts: PagerLayouts): Promise<void> {
 	const look = {
 		ground: await tokenColor(page, "brand-dark"),
 		words: await tokenColor(page, "surface-base"),
@@ -245,8 +239,6 @@ async function expectNewsPagers(
 			above: Math.round(Math.min(48, Math.max(28, width * 0.04))),
 		};
 	}
-	seen.listed = listed.seen;
-	expected.listed = listed.expected;
 	expect(seen, `the pagers at ${width} px`).toEqual(expected);
 }
 
@@ -325,7 +317,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 			await expectPager(page, state);
 		}
 
-		await expectNewsPagers(page, width, layouts);
+		await expectFilledPagers(page, width, layouts);
 	});
 
 	test(`at ${width} px the older pager holds both links on a middle page, and one on its first and last`, async ({
@@ -380,11 +372,11 @@ test.describe("the Announcements of one type", () => {
 			listed.push(await listedTitles(page));
 			await pager(page).getByRole("link", { name: PREVIOUS }).click();
 			await expect(page).toHaveURL(first);
-			// The type's own Announcements, twenty and then the last.
-			await expectNewsPagers(page, width, layouts, {
-				seen: listed,
-				expected: [titles.slice(0, ANNOUNCEMENTS_PAGE_SIZE), titles.slice(ANNOUNCEMENTS_PAGE_SIZE)],
-			});
+			expect(listed, "the type's own Announcements, twenty and then the last").toEqual([
+				titles.slice(0, ANNOUNCEMENTS_PAGE_SIZE),
+				titles.slice(ANNOUNCEMENTS_PAGE_SIZE),
+			]);
+			await expectFilledPagers(page, width, layouts);
 		});
 	}
 });
@@ -509,7 +501,7 @@ test.describe("without client JavaScript", () => {
 			}
 			expectLayouts(width, searchLayouts);
 			await page.goto(listPath(threePages));
-			await expectNewsPagers(page, width, newsLayouts);
+			await expectFilledPagers(page, width, newsLayouts);
 		});
 	}
 });

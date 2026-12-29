@@ -881,8 +881,8 @@ this document names:
   14 below `sm` and 92 px with radius 18 from `sm`, on flat `surface-soft`, with the 24 px
   `file-text` in `brand-primary` and under it the file's type ("PDF") at small size, semibold, in
   `brand-dark` (§3.2), or "ไฟล์" when the file cannot be served or carries no type in its name; it
-  is decorative, and stays as it is under the pointer and under focus. An Announcement row's date
-  tile is the same tile (§8.7; Feature 014 #419), read by assistive technology since the row says
+  is decorative, and stays as it is under the pointer and under focus. On the Homepage an Announcement
+  row's date tile is the same tile (§8.7; Feature 014 #419), read by assistive technology since the row says
   its date nowhere else (Product Owner, 2026-11-23: #419 comment 7100237929). Beside the
   tile: the facts line as before (`MetaLine`: type, Document date, "ปีงบประมาณ" and the year);
   a superseded or expired Document's `accent-warm` attention label on its own line; the title,
@@ -1453,7 +1453,7 @@ without a breadcrumb.
   #370). The
   breadcrumb, the links under the lead and the 404 page's links, the filter form, the
   empty state and the pager show at once; `/services`' cards reveal as the other lists' cards do (#340), `/health-services`'
-  rows as the Documents' (#341), `/health/reports`' rows as the Homepage's Announcements' (#342), and
+  rows as the Documents' (#341), `/health/reports`' rows as those of §8.7 (#342), and
   `/search`'s result rows as the Health Reports' (Feature 015 #434).
 - **Measured** on the development runtime at `fb11b3e`, the head of `009-news-post-redesign`,
   with the demo dataset's six News and five Health Content (#287,
@@ -1689,7 +1689,7 @@ rules" 2):
   narrows it, then a chip for each type that a published Announcement carries, by name in Thai order
   (`src/lib/announcement-types.ts`), at `/announcements?type=<slug>`. The row's name, "ประเภทประกาศ", is
   for assistive technology and not in sight. With no type offered the row is left out. A type no
-  Announcement carries matches nothing, and then no type is chosen.
+  Announcement carries matches nothing, and then no type is chosen; an empty `?type=` is the whole list.
 - **The Announcements** are date-tile rows (§7.3) in one panel on `bg-page`, the current ones first and
   then the closed ones, twenty to a page, with 28 to 56 px over and under it. A row names its type only
   under "ทั้งหมด".
@@ -2199,7 +2199,7 @@ page's one script stays the submit state (§8.1).
   or row reveals as a section's card does and shows whole while it holds the keyboard's focus. The
   breadcrumb, the filter form, the empty state and the pager show at once
   (`testListOnField`'s motion case for the
-  Documents list, whose rows reveal as the Homepage's Announcements do since #315; `/health`'s
+  Documents list, whose rows reveal as those of §8.7 since #315; `/health`'s
   tiles reveal since Feature 011 #339, its cards since Feature 014 #420 (`public-health.spec.ts`
   "/health moves only when motion is
   allowed: …"), `/services`' cards without a picture since #340, `/health-services`' rows since

@@ -164,7 +164,7 @@ Featured/priority content เป็น presentation ไม่ใช่ content t
 
 `/news/health` เป็น filtered News view ไม่ใช่ content type ใหม่.
 
-`/announcements?type=<slug>` เป็น filtered view ของ `/announcements` แสดงเฉพาะประกาศที่มี `announcement_type` ตาม slug นั้น ในลำดับเดียวกับรายการทั้งหมด. ค่าที่ไม่ตรงกับประเภทของประกาศที่เผยแพร่อยู่แสดงรายการว่าง. Canonical URL เก็บ `type` และเลขหน้าที่ถูกต้องไว้ (Feature 021 #702; spec #692 "New rules" 2).
+`/announcements?type=<slug>` เป็น filtered view ของ `/announcements` แสดงเฉพาะประกาศที่มี `announcement_type` ตาม slug นั้น ในลำดับเดียวกับรายการทั้งหมด. ค่าที่ไม่ตรงกับประเภทของประกาศที่เผยแพร่อยู่แสดงรายการว่าง ส่วน `?type=` ที่ไม่มีค่าแสดงประกาศทุกประเภท. Canonical URL เก็บ `type` และเลขหน้าที่ถูกต้องไว้ (Feature 021 #702; spec #692 "New rules" 2).
 
 Activity/Announcement ที่ถูกนำไปแสดงใน hub อื่นยังคง canonical URL ของตัวเอง.
 
