@@ -539,8 +539,9 @@ test("under the pointer and on the keyboard's focus a photo grows by 4 % inside 
 		const left = await settled(grown, "1.00");
 		await page.keyboard.press("Tab");
 		await expectFocusRingWhole(link, "a thumbnail");
-		seen[motion] = [rest, pointed, left, await settled(grown, answered)];
-		expected[motion] = ["1.00", answered, "1.00", answered];
+		const cut = await link.evaluate((frame) => getComputedStyle(frame).overflow);
+		seen[motion] = [rest, pointed, left, await settled(grown, answered), cut];
+		expected[motion] = ["1.00", answered, "1.00", answered, "hidden"];
 	}
 	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
 	await page.goto(many.path);

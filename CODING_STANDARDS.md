@@ -143,7 +143,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   #436's frontend gate found the reset applied everywhere).
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
   the one under a list's heading, `/search`'s and the 404 page's among them,
-  or a Post page's, an Announcement's, a
+  or an Announcement's, a
   Document's, a Health Report's, a Service's, a Health Service's or a MOIT's header (spec #280
   "The field under a heading"; spec #311 "An Announcement's page and a Document's page: the
   header"; spec #338 "The three pages: the header"; spec #392 decision 8; spec #432 decisions 2

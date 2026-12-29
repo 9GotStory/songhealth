@@ -563,7 +563,7 @@ async function photoCardForm(card: Locator, title: string) {
 	};
 }
 
-test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a landscape, a square and an unsized one cropped around its focal point, a portrait one whole on surface-soft, and a camera where a picture is missing or deleted; under it its date and, after a dot, its place, then its whole title, and from 640 px the first two lines of its story; the cards go three, two and one to a row, 28 px apart below 640 px and 36 px from it", async ({
+test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a landscape, a square and an unsized one cropped around its focal point, a portrait one whole on surface-soft, and a camera where a picture is missing or deleted; under it its date and, after a dot, its place, then its whole title, and from 640 px the first two lines of its story; the cards go three, two and one to a row, 28 px apart below 640 px and 36 px from it, and the pictures of the first three load at once", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -591,6 +591,11 @@ test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a
 	const expected: typeof seen = {};
 	await page.goto("/activities");
 	const { cards, cells } = listParts(page);
+	// The first two cards are of the deleted picture and the missing one.
+	seen.loads = await cards
+		.locator("img")
+		.evaluateAll((all) => all.slice(0, 4).map((image) => (image as HTMLImageElement).loading));
+	expected.loads = ["eager", "lazy", "lazy", "lazy"];
 	const soft = await tokenColor(page, "surface-soft");
 	for (const width of CARD_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
@@ -672,13 +677,15 @@ test("under the pointer and on the keyboard's focus a photo card's picture grows
 			const [place, frame] = [await boxOf(card, motion), await boxOf(pictureFrame(card), motion)];
 			return {
 				grown: ((await boxOf(card.locator("img"), motion)).width / frame.width).toFixed(2),
+				inside: await pictureFrame(card).evaluate((part) => getComputedStyle(part).overflow),
 				underlined: (await textStyle(card.getByRole("heading"))).underline,
 				place: Math.round(place.y - frame.y),
 			};
 		};
-		const still = { grown: "1.00", underlined: false, place: 0 };
+		const still = { grown: "1.00", inside: "hidden", underlined: false, place: 0 };
 		const answered = {
 			grown: motion === "reduce" ? "1.00" : "1.04",
+			inside: "hidden",
 			underlined: true,
 			place: 0,
 		};
