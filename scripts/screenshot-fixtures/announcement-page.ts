@@ -1,8 +1,9 @@
 // Screenshot content for an Announcement's page (Feature 021 #704; spec #692 "The pages"): one
 // closed with three files, one without a file and with a text, one open with a closing date, a file
-// and a long title, and one without a type, a file or a text. The first three have a type, so each
-// has others of its type for the page's foot. Captures each at the five widths the feature's
-// tickets name, as announcement-page-<case>-<width>.
+// and a long title, one without a type, a file or a text, and one not open yet, without an
+// announcement date and with a superseded file. The first three have a type, so each has others of
+// its type for the page's foot. Captures each at the five widths the feature's tickets name, as
+// announcement-page-<case>-<width>.
 //
 //   scripts/dev-runtime-env.sh node scripts/capture-with-fixtures.ts \
 //     scripts/screenshot-fixtures/announcement-page.ts <out-dir>
@@ -29,6 +30,7 @@ const fixtures: Fixtures = async ({ admin, helpers, block }) => {
 		type: string | undefined,
 		fiscalYear: number | undefined,
 		size: number,
+		domainStatus?: "superseded",
 	): Promise<string> => {
 		const slug = helpers.syntheticSlug("shot");
 		const file = await helpers.uploadSyntheticPdf(admin, `${slug}.pdf`, size);
@@ -38,6 +40,7 @@ const fixtures: Fixtures = async ({ admin, helpers, block }) => {
 				title,
 				file: file.value,
 				...(fiscalYear === undefined ? {} : { fiscal_year: fiscalYear }),
+				...(domainStatus === undefined ? {} : { domain_status: domainStatus }),
 			},
 			...(type === undefined ? {} : { taxonomies: { document_type: [type] } }),
 		});
@@ -116,11 +119,19 @@ const fixtures: Fixtures = async ({ admin, helpers, block }) => {
 		{ announcement_at: days(-5) },
 	);
 
+	const undated = await announcement(
+		"[ตัวอย่าง] รับสมัครผู้ดูแลอาคารตัวอย่าง",
+		"recruitment",
+		{ opens_at: days(5), closes_at: days(25) },
+		[await document("[ตัวอย่าง] คุณสมบัติผู้สมัครฉบับเดิม", "order", 2569, 52_000, "superseded")],
+	);
+
 	return [
 		...atWidths("announcement-page-files", files),
 		...atWidths("announcement-page-none", none),
 		...atWidths("announcement-page-closing", closing),
 		...atWidths("announcement-page-bare", bare),
+		...atWidths("announcement-page-undated", undated),
 	];
 };
 

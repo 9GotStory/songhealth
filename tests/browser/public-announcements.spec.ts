@@ -1607,7 +1607,8 @@ const fileRowsLie = (card: Locator) =>
 		];
 		const facts = box(first.querySelector("p"));
 		const heading = box(card.querySelector("h2"));
-		if (!tile || !kind || !title || !get || !facts || !heading) return "a part is missing";
+		const link = first.querySelector("h3 a");
+		if (!tile || !kind || !title || !link || !get || !facts || !heading) return "a part is missing";
 		const [left, right] = [
 			place.left + parseFloat(inside.paddingLeft),
 			place.right - parseFloat(inside.paddingRight),
@@ -1634,6 +1635,9 @@ const fileRowsLie = (card: Locator) =>
 			atStart: px(kind.left - left),
 			toWords: px(title.left - kind.right),
 			factsOverTitle: bottom(facts) <= title.top + 1,
+			// The title's ring, 3 px wide, stays in the room under the facts line's letters.
+			ringClear:
+				box(link)!.top - parseFloat(getComputedStyle(link).outlineOffset) - 3 >= bottom(facts) - 4,
 			button: [button.backgroundColor, button.borderTopLeftRadius, px(get.height)],
 			buttonAt:
 				px(get.width) === px(right - left)
@@ -1692,6 +1696,7 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 			atStart: 0,
 			toWords: 16,
 			factsOverTitle: true,
+			ringClear: true,
 			button: [dark, "999px", 48],
 			buttonAt: wide ? { right: 0, beside: true, middle: true } : { across: expect.any(Number) },
 		};
@@ -2055,7 +2060,7 @@ test("nothing of an Announcement's hero, files or text waits as its page opens a
 	});
 });
 
-test("on an Announcement's page the keyboard goes from the breadcrumb to the type, each file's title and button, the list's link and the rows at its foot, each ring whole, and every target is 44 px high and wide at least at 320, 375 and 1,440 px", async ({
+test("on an Announcement's page the keyboard goes from the breadcrumb to the type, each file's title and button, the list's link and the rows at its foot, each ring whole, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
 	page,
 }) => {
 	const { own, type, documents, others, file } = await publishWhole("page-keyboard");
@@ -2063,7 +2068,8 @@ test("on an Announcement's page the keyboard goes from the breadcrumb to the typ
 	const { main, hero, breadcrumb, foot } = pageParts(page);
 	const order = await keyboardHrefsFrom(page, breadcrumb.getByRole("link").last(), 8);
 	const small: string[][] = [];
-	for (const width of [320, 375, 1440]) {
+	// At 1,023 px a file's title keeps to one line, where its link is at its lowest.
+	for (const width of [320, 375, 1023, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		small.push(await smallTargets(main));
 		for (const part of [hero, foot]) {
@@ -2079,7 +2085,7 @@ test("on an Announcement's page the keyboard goes from the breadcrumb to the typ
 			listPath(type),
 			...others.map(({ slug }) => `/announcements/${slug}`),
 		],
-		small: [[], [], []],
+		small: [[], [], [], []],
 	});
 });
 

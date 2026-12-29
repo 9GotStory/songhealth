@@ -517,6 +517,9 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `brand-primary` focus ring on the Announcements list: of a chip, on the hero; of the first row and the last, inside the row; of the empty state's link, on `surface-base`: the same run, with `scripts/measure-focus-contrast.ts` (§7.3, §7.9, #702) | under the ring 5.53:1, 6.22:1 and 6.45:1 or more. Beside it none of a row's neighbours is under 3:1, and 3 % of a chip's and the link's or less are, blended pixels at the fractional edges |
 | In the Homepage's two groups of Announcements, on `surface-base`: `brand-dark` (a group's name, "ดูทั้งหมด", a row's title), `text-primary` (its dates); `brand-dark` (the day) and `text-primary` (the month and year) on the tile's `surface-soft`; `surface-base` on `brand-dark` ("เปิดอยู่") and `brand-dark` on `accent-warm` ("ยังไม่เปิด"): measured at `46481e5` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/homepage-announcements.ts` at the five widths (§8.7, #703) | 12.21:1 and 16.54:1; 10.94:1 and 14.82:1; 12.21:1 and 7.75:1 |
 | `brand-primary` focus ring in those groups: of each group's link, on `surface-base`, and of the first row and the last, inside the row: the same run, with `scripts/measure-focus-contrast.ts` (§8.7, #703) | under the ring 6.45:1 and 5.94:1 or more; beside it under 0.5 % of a row's neighbours are under 3:1, blended pixels at the fractional edges |
+| On the light hero of an Announcement's page, in both forms, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name) and `brand-dark` (the H1, a date); `text-secondary-on-soft` (a date's name, "ปิดแล้ว"); a chip's words; `surface-base` on `brand-dark` ("เปิดอยู่"): measured at `cc9b0c6` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/announcement-page.ts` at the five widths (§9.4, #704) | 5.15:1 (1,024 px), 13.43:1 (375 px), 9.75:1 (320 px) and 10.18:1 or more; 4.93:1 and 4.85:1 or more (375 px); 16.54:1; 12.21:1 |
+| In the card of its files, `brand-dark` (the heading) on `surface-base`; on a file row's `bg-page`, `text-secondary-on-soft` (the facts line) and `brand-dark` (the title); `brand-dark` (the kind) on the tile's `surface-soft`; `surface-base` on `brand-dark` ("ดาวน์โหลด"). At the page's foot, `brand-dark` (the type's name, "ดูทั้งหมด") on `surface-base` and on `bg-page`: the same run (§7.3, §9.4, #704) | 12.21:1; 5.58:1 and 11.52:1; 10.94:1; 12.21:1. 12.21:1 and 11.52:1 |
+| `brand-primary` focus ring on an Announcement's page: of a breadcrumb link and a chip, on the hero; of a file row's title and button, on `bg-page`; of the foot's link, on `surface-base`, and of its first row, inside the row: the same run, with `scripts/measure-focus-contrast.ts` (§9.4, #704) | under the ring 5.15:1 and 5.12:1; 6.09:1; 6.45:1 and 6.09:1 or more. Beside it 8 % or less of a title's neighbours are under 3:1, its own letters inside the ring, and 3 % or less of the others', blended pixels at the fractional edges |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -564,10 +567,11 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 34 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+- **The list:** 38 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
   "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
   8122510523, item 1), "ทันตกรรม" (#702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง",
-  "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850).
+  "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850), and "จ้างเหมา", "สอบราคา",
+  "ห้องประชุม" and "ส่งเสริม", seen broken on an Announcement's page (#704).
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -4637,5 +4641,5 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   name (§9.4, §9). `HeroFacts` and `AnnouncementStatePill` are shared with an Activity's page and the
   date-tile row. The dotted status label leaves, and the token `status-closed` with it. What §9.4 said of the
   header and the card on the field is §9.1's, and of the related Documents §9.7's. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.8,
-  §7.9, §8.12, §9.5 to §9.9 and §10 follow. No other token changes. Authority: spec #692 "An Announcement's page", "Shared
+  §7.9, §8.12, §9.5 to §9.9 and §10 follow. No other token changes. §4.1's list gains four words. Authority: spec #692 "An Announcement's page", "Shared
   pieces" and "New rules" 4, and #704 comment 8187103682.
