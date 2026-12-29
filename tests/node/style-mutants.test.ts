@@ -47,6 +47,7 @@ describe("the wrong styles of a browser suite", () => {
 		assert.equal(copy.path, "tests/browser/mut-flat.spec.ts");
 		assert.ok(copy.text.startsWith(SUITE.text));
 		assert.ok(copy.text.includes(JSON.stringify('a[href="/"] { color: red }')));
+		assert.ok(copy.text.includes("playwright.chromium.launch"), "a browser the case opens itself");
 		assert.deepEqual(styleCopy(SUITE, "none"), {
 			path: "tests/browser/mut-none.spec.ts",
 			text: SUITE.text,

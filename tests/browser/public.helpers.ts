@@ -205,12 +205,27 @@ export const TEXT_SPACING =
  * meant to be so and pass. A link or button shaped as a pill also fails when its words come
  * within 4 px of its top or bottom edge, as Impeccable's `cramped-padding` reads it: #369's
  * outlined button wrapped at 320 px with its words on the pill's edge, and only the frontend gate
- * saw it (#369 retro). `part` is a selector of the one part of the page to read.
+ * saw it (#369 retro). A text also fails when it reaches past the side of the painted box behind
+ * it, one with a background or a border: with SC 1.4.12's spacing #702's month was wider than its
+ * tile, inside a box of its own as wide as it (#702 retro). `part` is a selector of the one part of
+ * the page to read.
  */
 export async function expectNoTextCutOff(page: Page, label: string, part = "body"): Promise<void> {
 	const cut = await page.evaluate((part) => {
 		const scrolls = (element: Element) => /auto|scroll/.test(getComputedStyle(element).overflowX);
 		const found: string[] = [];
+		/** The nearest painted box around `element`'s text; none where the text is meant to be cut. */
+		const paintedBox = (element: Element): DOMRect | undefined => {
+			for (let up: Element | null = element; up && up !== document.body; up = up.parentElement) {
+				const style = getComputedStyle(up);
+				if (style.display === "inline") continue;
+				if (style.textOverflow === "ellipsis") return undefined;
+				if (parseFloat(style.borderLeftWidth) > 0 || style.backgroundColor !== "rgba(0, 0, 0, 0)") {
+					return up.getBoundingClientRect();
+				}
+			}
+			return undefined;
+		};
 		for (const element of document.querySelectorAll(`${part} *`)) {
 			const ownText = [...element.childNodes]
 				.filter((node) => node.nodeType === Node.TEXT_NODE)
@@ -238,17 +253,24 @@ export async function expectNoTextCutOff(page: Page, label: string, part = "body
 			const ownCut = style.display !== "inline" && element.scrollWidth > element.clientWidth + 1;
 			const past = box.right > window.innerWidth + 1 || box.left < -1;
 			if (ownCut || past) found.push(`<${element.localName}> ${ownText.slice(0, 40)}`);
+			const range = document.createRange();
+			const lines = [...element.childNodes]
+				.filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())
+				.flatMap((node) => {
+					range.selectNodeContents(node);
+					return [...range.getClientRects()];
+				});
+			const painted = paintedBox(element);
+			if (
+				painted &&
+				lines.some((line) => line.left < painted.left - 1 || line.right > painted.right + 1)
+			) {
+				found.push(`<${element.localName}> ${ownText.slice(0, 40)} (past its painted box)`);
+			}
 			const pill = element.closest("a, button");
 			if (pill) {
 				const edge = pill.getBoundingClientRect();
 				const corner = parseFloat(getComputedStyle(pill).borderTopLeftRadius);
-				const range = document.createRange();
-				const lines = [...element.childNodes]
-					.filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())
-					.flatMap((node) => {
-						range.selectNodeContents(node);
-						return [...range.getClientRects()];
-					});
 				const top = Math.min(...lines.map((line) => line.top));
 				const bottom = Math.max(...lines.map((line) => line.bottom));
 				if (corner >= edge.height / 2 - 0.5 && (top - edge.top < 4 || edge.bottom - bottom < 4)) {
@@ -262,7 +284,7 @@ export async function expectNoTextCutOff(page: Page, label: string, part = "body
 	}, part);
 	expect(
 		cut,
-		`${label}: a text cut off at its own edge or past the window, or on its pill's edge`,
+		`${label}: a text cut off at its own edge, past the window or its painted box, or on its pill's edge`,
 	).toEqual([]);
 }
 

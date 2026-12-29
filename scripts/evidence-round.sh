@@ -19,6 +19,9 @@
 # commit nothing there until it ends: the public-read suite compares HEAD with the served commit. It
 # refuses a HEAD the runtime does not serve, and a worktree with changes, before the long suite
 # starts. Every step runs whatever the one before it did. Exits 1 when any step failed.
+# It refuses too while the runtime holds what an earlier run left (#702 retro: a run that timed out
+# had left 15 Documents, which the round found at its end, two hours later): the count is in
+# <out-dir>/residue-before.txt.
 # It also refuses a workstation short of memory, exit 3 (scripts/memory-room.sh; #682 retro).
 # `--wait` waits for room instead, for 45 minutes at most, then reads HEAD and the worktree again.
 # Each reading is in <out-dir>/room.txt.
@@ -110,6 +113,11 @@ else
 fi
 # A wait can outlast a promotion or an edit.
 [[ -z $waited ]] || served_and_clean
+if ! scripts/dev-runtime-residue.sh >"$out/residue-before.txt" 2>&1; then
+  cat "$out/residue-before.txt" >&2
+  echo "evidence-round: the runtime is not clean: scripts/dev-runtime-env.sh node scripts/remove-synthetic.ts --apply, then scripts/dev-runtime-residue.sh" >&2
+  exit 2
+fi
 # Chromium keeps its shared memory in the temp folder, and /tmp is a tmpfs with a quota for each
 # user: at Release 1.2.2 a suite's pages crashed there while `df` still showed space. /var/tmp is on
 # disk.

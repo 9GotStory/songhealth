@@ -18,8 +18,9 @@
 // run, and each whole output goes to <out-dir>/mutant-<name>.txt. It exits 1 when a style is not
 // caught, and 2 when it cannot start.
 //
-// The style reaches the pages of the `page` fixture. A page the case opens in a browser of its own,
-// as the cases at a text size of 200 % do, and a page without JavaScript stay as they are.
+// The style reaches the pages of the `page` fixture and those a browser the case launches itself
+// opens by `newPage`, as the cases at a text size of 200 % do. A page of a new context and a page
+// without JavaScript stay as they are.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
