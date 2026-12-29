@@ -6,9 +6,8 @@
 
 import { request } from "node:https";
 
+import { SITE_NAME } from "../stack-check/plan.ts";
 import { isNotice } from "./plan.ts";
-
-const SITE_NAME = "songhealth.moph.go.th";
 
 /**
  * Asks `https://songhealth.moph.go.th/` at 127.0.0.1:443 with the given User-Agent: its status, and

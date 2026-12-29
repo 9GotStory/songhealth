@@ -574,6 +574,10 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
   8122510523, item 1), "ทันตกรรม" (#702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง",
   "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850).
+- **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
+  a rendered page, has at most 15 characters, and at every title size is no wider than the widest
+  word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
+  page. Any other word is asked (Product Owner, 2026-12-29: #703 comment 8186308163).
 - **Matching:**
   - the longest listed word wins at each place ("ความดันโลหิตสูง" over "ความดันโลหิต");
   - every occurrence is kept;

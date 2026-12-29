@@ -20,8 +20,7 @@
 import { EGP_IMPORTER_PLUGIN, PAUSE_SETTING, RUN_KEY } from "../../src/lib/egp-announcements.ts";
 import { isSetName, STEPS } from "../nightly-recovery-set/plan.ts";
 
-/** The units the watch reads, by systemd's names. */
-export const APP_SERVICE = "songhealth-app.service";
+/** The units the watch reads beside the application's, by systemd's names. */
 export const DB_SERVICE = "songhealth-db.service";
 export const NIGHT_SERVICE = "songhealth-recovery-set.service";
 

@@ -52,6 +52,7 @@ import { dirname, join } from "node:path";
 
 import { outputLost, spawnErrorCode, thrownWhere } from "./command-failure.ts";
 import {
+	APP_SERVICE,
 	isSetName,
 	parseHostConfig,
 	paths as nightPaths,
@@ -63,7 +64,6 @@ import {
 	alertMessage,
 	announcedAfter,
 	APP_JOURNAL_FIELDS,
-	APP_SERVICE,
 	appErrorsFinding,
 	feedbackFinding,
 	feedbackPendingAfter,
