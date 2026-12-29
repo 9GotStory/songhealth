@@ -387,9 +387,11 @@ test("/documents lists only published Documents, newest first, each a file row: 
 	const unpublished = await createDocument("row-unpublished");
 	const trashed = await createDocument("row-trashed");
 	const shown = [full, bare, superseded, expired, gone];
-	for (const [index, document] of [...shown, unpublished, trashed].entries()) {
+	for (const [index, document] of [...shown, unpublished].entries()) {
 		await publishLeading(document, in2031(3, 28 - index));
 	}
+	// Not held for the clean-up, which reads each entry again.
+	await publishEntryAt(admin, "documents", trashed.id, in2031(3, 1));
 	for (const [document, taken] of [
 		[unpublished, await unpublishEntry(admin, "documents", unpublished.id)],
 		[trashed, await trashEntry(admin, "documents", trashed.id)],
@@ -1049,7 +1051,7 @@ test("a Document's page opens on the light hero: the breadcrumb, a white label o
 				YEAR,
 				["เจ้าของ/แหล่งที่มา", owner],
 				["สถานะเอกสาร", "ฉบับปัจจุบัน"],
-				["ประเด็นสุขภาพ", topics.map(({ label }) => label).join(" ")],
+				["ประเด็นสุขภาพ", topics.map(({ label }) => label).join("")],
 			],
 		},
 		{
@@ -1160,7 +1162,8 @@ test("a Document's page opens on the light hero: the breadcrumb, a white label o
 							"400",
 							"999px",
 							"16px",
-							40,
+							// The two long names of the second case take two lines.
+							types.length > 1 ? 65 : 40,
 						],
 					]
 				: [],
