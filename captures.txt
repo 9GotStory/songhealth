@@ -1,0 +1,15 @@
+announcements-all-1024.png	/announcements@1024
+announcements-all-1440.png	/announcements@1440
+announcements-all-320.png	/announcements@320
+announcements-all-375.png	/announcements@375
+announcements-all-768.png	/announcements@768
+announcements-none-1024.png	/announcements?type=no-such-type@1024
+announcements-none-1440.png	/announcements?type=no-such-type@1440
+announcements-none-320.png	/announcements?type=no-such-type@320
+announcements-none-375.png	/announcements?type=no-such-type@375
+announcements-none-768.png	/announcements?type=no-such-type@768
+announcements-recruitment-1024.png	/announcements?type=recruitment@1024
+announcements-recruitment-1440.png	/announcements?type=recruitment@1440
+announcements-recruitment-320.png	/announcements?type=recruitment@320
+announcements-recruitment-375.png	/announcements?type=recruitment@375
+announcements-recruitment-768.png	/announcements?type=recruitment@768
