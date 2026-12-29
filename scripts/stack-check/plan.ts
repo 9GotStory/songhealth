@@ -29,7 +29,10 @@
 //   same checks at its public address, without the outside's P* (Product Owner, #470 comment
 //   7671351632).
 
-/** The name the site answers, and the only one the proxy passes to the application. */
+/**
+ * The name the site answers, and the only one the proxy passes to the application. Every passkey is
+ * bound to it.
+ */
 export const SITE_NAME = "songhealth.moph.go.th";
 
 /** The largest upload EmDash takes with no `maxUploadSize` set, which `astro.config.mjs` does not

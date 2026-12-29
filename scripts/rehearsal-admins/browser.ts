@@ -21,7 +21,8 @@ import {
 	type Page,
 } from "@playwright/test";
 
-import { type Peer, SITE_NAME } from "./plan.ts";
+import { SITE_NAME } from "../stack-check/plan.ts";
+import { type Peer } from "./plan.ts";
 
 export const ORIGIN = `https://${SITE_NAME}`;
 

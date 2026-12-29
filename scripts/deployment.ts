@@ -102,9 +102,10 @@ import {
 	versionOf,
 	wayBack,
 } from "./deployment/plan.ts";
-import { paths as nightPaths } from "./nightly-recovery-set/plan.ts";
+import { APP_SERVICE, paths as nightPaths } from "./nightly-recovery-set/plan.ts";
 import { DATABASE_FILE, MANIFEST_FILE, MEDIA_FILE } from "./recovery-set/plan.ts";
 import { pinnedImage, type ReleaseRecord } from "./release/plan.ts";
+import { NIGHT_SERVICE } from "./watch/plan.ts";
 import { siteAnswer } from "./watch/site-answer.ts";
 
 const HOME = homedir();
@@ -113,8 +114,6 @@ const QUADLET_DIR = join(HOME, ".config/containers/systemd");
 const SYSTEMD_DIR = join(HOME, ".config/systemd/user");
 const STATE_PATH = join(HOME, ".local/state/songhealth/deployment.json");
 const NIGHT = nightPaths(HOME);
-const APP_SERVICE = "songhealth-app.service";
-const NIGHT_SERVICE = "songhealth-recovery-set.service";
 const APP_CONTAINER = "systemd-songhealth-app";
 const AGENT = "songhealth-deployment";
 const ENV = { ...process.env, LC_ALL: "C" };

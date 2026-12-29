@@ -4,8 +4,7 @@
 
 import { isIP } from "node:net";
 
-/** The name the site keeps after the DNS switch, which every passkey is bound to. */
-export const SITE_NAME = "songhealth.moph.go.th";
+import { SITE_NAME } from "../stack-check/plan.ts";
 
 /** The rehearsal machine's Internal Test CA (scripts/rehearsal/stand-in.sh `test-ca`). */
 const REHEARSAL_CA = "Songhealth Rehearsal Internal Test CA (not for production)";

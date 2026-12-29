@@ -24,7 +24,7 @@ export interface Done {
 /** How many sets the host keeps, the night's own included (spec #450). */
 export const KEEP = 7;
 
-/** The application's unit, which the run stops and starts. */
+/** The application's unit, which the run stops and starts, and the watch and a deployment read. */
 export const APP_SERVICE = "songhealth-app.service";
 
 /** The three files of a complete set, in name order. */

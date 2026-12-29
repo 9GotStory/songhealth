@@ -40,8 +40,8 @@ ticket (or `/implement-spec`), which drives `/tdd` and closes with `/code-review
 - **Scope:** an authorized ticket covers its own fixes, tests, refactors and re-reviews. Ask the
   Product Owner before new scope, an architecture change, a destructive or sensitive operation,
   production deployment or runtime provisioning, or a security exception.
-- **Language:** chat replies to the Product Owner are in Thai; the repository, commits, pull
-  requests and issue comments stay English.
+- **Language:** every line the Product Owner reads in the chat is in Thai, a one-line status note
+  between tool calls too; the repository, commits, pull requests and issue comments stay English.
 - **Review:** report self-review as self-review; a Claude Code session or subagent is never an
   independent reviewer.
 - **Acceptance:** evidence-based (passing tests, CI where configured, runtime evidence where the

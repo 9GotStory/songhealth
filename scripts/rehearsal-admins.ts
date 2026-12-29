@@ -42,7 +42,8 @@ import {
 	signIn,
 	whoAmI,
 } from "./rehearsal-admins/browser.ts";
-import { type Command, parseCommand, SITE_NAME, targetRefusal } from "./rehearsal-admins/plan.ts";
+import { type Command, parseCommand, targetRefusal } from "./rehearsal-admins/plan.ts";
+import { SITE_NAME } from "./stack-check/plan.ts";
 import { closedAfterHandshake } from "./stack-check/plan.ts";
 
 /** A source outside the allowed network: the workstation's loopback forward to the machine's 443
