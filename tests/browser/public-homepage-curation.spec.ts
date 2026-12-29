@@ -275,6 +275,44 @@ test("where the card is narrowest, on the smallest phone and from 640 and 1,024 
 	});
 });
 
+test("a Featured Announcement is left out of its own group of the Announcements before the group's three are counted, in รับสมัครงานและประกาศทั่วไป and in จัดซื้อจัดจ้าง alike", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [group, category, month] of [
+		["รับสมัครงานและประกาศทั่วไป", "recruitment", "03"],
+		["จัดซื้อจัดจ้าง", "procurement", "04"],
+	] as const) {
+		const items: DraftFixture[] = [];
+		for (const day of [4, 3, 2, 1]) {
+			const item = await create("announcements", `${category}-${day}`, {
+				data: { announcement_at: `2036-${month}-0${day}T03:00:00.000Z` },
+				taxonomies: { announcement_type: [category] },
+			});
+			await publish("announcements", item);
+			items.push(item);
+		}
+		const [first, featured, ...later] = items;
+		await withHomepageMenus(
+			admin,
+			{ featured: [pickedMenuItem("announcements", featured)] },
+			async () => {
+				await page.goto("/");
+				await expect(featuredCard(page, featured)).toBeVisible();
+				seen[group] = await homepageSection(page, HOMEPAGE_HEADINGS.announcements)
+					.getByTestId("announcement-group")
+					.filter({ has: page.getByRole("heading", { level: 3, name: group, exact: true }) })
+					.getByRole("article")
+					.getByRole("heading", { level: 4 })
+					.allTextContents();
+				expected[group] = [first, ...later].map(({ title }) => title);
+			},
+		);
+	}
+	expect(seen).toEqual(expected);
+});
+
 test("an Announcement without a picture is Featured as its words alone across the card, with its announcement date, is not repeated among the current Announcements, and its Thai address opens it", async ({
 	page,
 }) => {

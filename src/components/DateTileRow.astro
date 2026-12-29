@@ -1,6 +1,7 @@
 ---
 // The date-tile row (Feature 021 #702; spec #692 "Shared pieces"): an Announcement as a row of a
-// white panel, which the page draws with the lines between its rows (docs/design/DESIGN.md §7.3).
+// white panel on the Announcements list and on the Homepage (HomeAnnouncementGroup; #703), which
+// draws the lines between its rows (docs/design/DESIGN.md §7.3).
 // A tile with the date the list orders by (src/lib/announcements.ts announcementDate), the day
 // large over the month and the year; the whole title; and, when the Announcement has an open or a
 // close date, its state in a pill with its dates beside it, every state with one pair of words,
@@ -36,10 +37,13 @@ interface Props {
 	/** The instant the page decides every Announcement's state at. */
 	now: Date;
 	/** Name the Announcement's type. */
-	showType: boolean;
+	showType?: boolean;
+	/** The title's heading level, one under the heading its panel stands under. */
+	level?: 2 | 4;
 }
 
-const { announcement, now, showType } = Astro.props;
+const { announcement, now, showType, level = 2 } = Astro.props;
+const Title = `h${level}` as const;
 const { data } = announcement;
 const type = showType ? termsOf(data, "announcement_type")[0]?.label : undefined;
 const listedAt = announcementDate(data);
@@ -79,12 +83,12 @@ const titleId = `date-tile-row-${crypto.randomUUID()}`;
 			</p>
 		)}
 		<div class="min-w-0 md:flex-1">
-			<h2
+			<Title
 				id={titleId}
 				class="text-small-card-title wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline @max-[14rem]:[&_span]:whitespace-normal"
 			>
 				<ThaiTitle text={data.title} />
-			</h2>
+			</Title>
 			{status && (
 				<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-14 text-text-primary">
 					<span class:list={["rounded-pill border px-2.75 font-semibold", pill]}>

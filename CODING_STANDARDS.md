@@ -152,11 +152,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   #242 comment 6797113372, item 1). "MOIT n" opening a MOIT's H1 there is large text, measured at
   3:1 or more (§3.1, §9.11; spec #392 decision 8). Every
   row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
-  `surface-soft`, its icon, a MOIT's number or an
-  Announcement's day `brand-primary`, its type, "MOIT", a report's year or an Announcement's month
-  and year `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
-  holds no `accent-warm`. The Announcements list's date tile is its own (`DateTileRow`: §7.3;
-  Feature 021 #702).
+  `surface-soft`, its icon or a MOIT's number `brand-primary`, its type, "MOIT" or a report's year
+  `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
+  holds no `accent-warm`. An Announcement's date tile, on the list and on the Homepage, is
+  its own (`DateTileRow`: §7.3; Feature 021 #702, #703).
 - Pages work without client JavaScript. Something that opens without JavaScript opens in the flow of
   the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what

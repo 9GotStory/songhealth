@@ -1,6 +1,6 @@
 // Shared single-destination cards (#193; spec #190, PO comment 6707205912), and the Homepage's own
 // Service card, News, Activities and Announcement rows, which open from their whole surface as they
-// do (Feature 008 #242, #245; Feature 021 #696). The News lists and the Activities list have the
+// do (Feature 008 #242; Feature 021 #696, #703). The News lists and the Activities list have the
 // hero's card and cards with a picture since Feature 021 (#698, #701), and the Health Content list
 // text cards since #700: their links are read here, and their look in public-news.spec.ts,
 // public-activities.spec.ts and public-health.spec.ts.
@@ -211,11 +211,11 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 				await expect(latestNews.getByRole("heading", { level: 3 }).first()).toHaveText(news.title);
 				await expectWholeCardLink(page, leadNews, news.title, 3);
 				await expectWholeCardLink(page, newsRow, pictureEntries.news!.title, 3);
-				// The Current Announcements' own rows (Feature 008 #245).
+				// The Announcements' date-tile rows (Feature 021 #703), titled under their group's H3.
 				const announcementRow = homepageSection(page, HOMEPAGE_HEADINGS.announcements)
 					.getByRole("article")
 					.filter({ hasText: announcement.title });
-				await expectWholeCardLink(page, announcementRow, announcement.title, 3);
+				await expectWholeCardLink(page, announcementRow, announcement.title, 4);
 				// Health Information's text cards (Feature 021 #697): the newest Health Content, and
 				// the one after it, whose picture the card leaves out.
 				const healthCards = homepageSection(page, HOMEPAGE_HEADINGS.health).getByRole("article");

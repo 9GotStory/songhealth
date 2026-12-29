@@ -12,13 +12,13 @@
 // card holds is in public-homepage-curation.spec.ts); the Leadership strip, the first three
 // Leadership in Leadership order (Feature 021 #695); the Frequently Used Services; the five newest
 // published News, the newest as the lead with its picture whole and four rows (Feature 021 #696);
-// four current Announcements as dated rows, three below 640 px (Feature 008 #245; spec #239
-// "Current Announcements"); a chip for each Health Topic the Health Content list has a chip for
-// and the latest 4 Health Content items as text cards (Feature 021 #697); the latest five
-// Activities by Activity date, one large tile and four small cards (Feature 021 #696); Quick
-// Access; and the Contact Summary from Office Contact and the official channels, one panel with its
-// heading in it (Feature 021 #697). No Health Service Discovery section shows: the directory stands
-// at /health-services.
+// the current Announcements in two groups of three rows at most, procurement and every other
+// category (Feature 021 #703; spec #692 "New rules" 1); a chip for each Health Topic the Health
+// Content list has a chip for and the latest 4 Health Content items as text cards (Feature 021
+// #697); the latest five Activities by Activity date, one large tile and four small cards (Feature
+// 021 #696); Quick Access; and the Contact Summary from Office Contact and the official channels,
+// one panel with its heading in it (Feature 021 #697). No Health Service Discovery section shows:
+// the directory stands at /health-services.
 //
 // Each section opens with its H2, with no icon tile and no label between slashes, and a section
 // with a list of its own has a link to it at the heading's right. The sections stand on white and
@@ -91,11 +91,13 @@ import {
 	PHONE_VIEWPORT,
 	pressInside,
 	VIEWPORTS,
-	announcementDateTile,
 	announcementDateTileOf,
-	announcementDateTilesAcross,
 	boxOf,
 	canvasJpeg,
+	dateTile,
+	dateTileRowAnswers,
+	dateTileRowLies,
+	dateTileRowLiesAsSpecified,
 	detailOf,
 	drawingRounds,
 	drawingsShown,
@@ -118,13 +120,14 @@ import {
 	homepageSection,
 	itemsPerRow,
 	keepsEdge,
+	linkCoversRow,
 	listedTitles,
 	ownTitles,
 	pictureFrame,
 	readFocusBelowWindow,
 	roundsOf,
 	settled,
-	rowTileStates,
+	rowTileLook,
 	searchPill,
 	searchPillRings,
 	selfRunningEnds,
@@ -132,6 +135,7 @@ import {
 	shownLines,
 	SHOWN_BY_FOCUS_ALONE,
 	shownOpacity,
+	smallTargets,
 	siteTitleParts,
 	test,
 	textStyle,
@@ -139,7 +143,7 @@ import {
 	TEXT_SPACING,
 	thaiDate,
 	tokenColor,
-	unchangedTileStates,
+	tokenShadow,
 	unsizedPhoto,
 	waveAndNext,
 	withLargeText,
@@ -170,6 +174,8 @@ type Collection = (typeof AUTOMATIC_COLLECTIONS)[number];
 /** A close date long past, and one far ahead, on any calendar. */
 const CLOSED_AT = "2026-01-31T10:00:00.000Z";
 const CLOSES_LATER = "2034-12-31T10:00:00.000Z";
+/** What puts an Announcement in the procurement group: the seed's category (seed/seed.json). */
+const OF_PROCUREMENT = { taxonomies: { announcement_type: ["procurement"] } };
 /** An open date far ahead, so the Announcement is not open yet. */
 const OPENS_LATER = "2033-06-01T03:00:00.000Z";
 
@@ -224,12 +230,15 @@ async function borrowPersonnel(): Promise<void> {
 async function borrowAllContent(): Promise<void> {
 	await test.step("Return the runtime's content to draft", async () => {
 		await borrowPersonnel();
-		for (const collection of AUTOMATIC_COLLECTIONS) {
-			const entries = await listPublishedEntries(admin, collection);
-			await test.step(`${collection}: ${entries.length} entries`, async () => {
-				for (const { id } of entries) await borrowed.borrow(admin, collection, id);
-			});
-		}
+		for (const collection of AUTOMATIC_COLLECTIONS) await borrowPublished(collection);
+	});
+}
+
+/** Return every published entry of `collection` to draft, for the running test. */
+async function borrowPublished(collection: Collection): Promise<void> {
+	const entries = await listPublishedEntries(admin, collection);
+	await test.step(`${collection}: ${entries.length} entries`, async () => {
+		for (const { id } of entries) await borrowed.borrow(admin, collection, id);
 	});
 }
 
@@ -284,6 +293,11 @@ function activityTiles(page: Page) {
 /** The current Announcements' section. */
 function announcementsSection(page: Page) {
 	return homepageSection(page, HOMEPAGE_HEADINGS.announcements);
+}
+
+/** The groups the current Announcements stand in, each a white panel with no role of its own. */
+function announcementGroups(page: Page) {
+	return announcementsSection(page).getByTestId("announcement-group");
 }
 
 /** The current Announcements' rows, in order. */
@@ -373,12 +387,6 @@ function sectionGrounds(page: Page) {
 			}),
 		);
 }
-
-/** The seed's Announcement categories with a colour of their own (seed/seed.json), by slug. */
-const ANNOUNCEMENT_CATEGORIES = {
-	procurement: "จัดซื้อจัดจ้าง",
-	recruitment: "รับสมัครงาน",
-} as const;
 
 /** The News, in order: the lead, then its rows. */
 function newsCards(page: Page) {
@@ -1408,259 +1416,418 @@ test("under the pointer and on the keyboard's focus a News' and an Activity's pi
 	expect(focused, "each with the keyboard's focus").toEqual(wanted);
 });
 
-test("four current Announcements show as rows from 640 px and three below, newest first by announcement date, each with its date on the light tile, the day large in brand-primary over the month and year in brand-dark whatever its status, its title as the row's one link and its status after a dot, and never a fifth, a closed one or a draft", async ({
-	page,
-}) => {
-	const at = (day: number) => `2032-01-${String(day).padStart(2, "0")}T03:00:00.000Z`;
-	const fifth = await create("announcements", "fifth", { data: { announcement_at: at(1) } });
-	const fourth = await create("announcements", "fourth", { data: { announcement_at: at(2) } });
-	const third = await create("announcements", "third", {
-		data: { announcement_at: at(3), closes_at: CLOSES_LATER },
-	});
-	const second = await create("announcements", "second", {
-		data: { announcement_at: at(4), opens_at: OPENS_LATER, closes_at: CLOSES_LATER },
-	});
-	const first = await create("announcements", "first", { data: { announcement_at: at(5) } });
-	// Announced last, but closed or a draft: neither shows.
-	const closed = await create("announcements", "closed", {
-		data: { announcement_at: at(6), closes_at: CLOSED_AT },
-	});
-	const draft = await create("announcements", "draft", { data: { announcement_at: at(7) } });
-	await publish("announcements", first, closed, fifth, second, fourth, third);
-	const shown = [first, second, third, fourth];
+/** The Announcements' two groups in the page's order: the name and the list its link opens. */
+const ANNOUNCEMENT_GROUPS = {
+	others: ["รับสมัครงานและประกาศทั่วไป", "/announcements"],
+	procurement: ["จัดซื้อจัดจ้าง", "/announcements?type=procurement"],
+} as const;
 
-	await page.goto("/");
-	const announcements = announcementsSection(page);
-	// The heading's link to the list comes first, then each Announcement's own.
-	const sectionLinks = announcements.getByRole("link");
-	await expect(sectionLinks.first()).toHaveAccessibleName("ประกาศทั้งหมด");
-	await expect(sectionLinks.first()).toHaveAttribute("href", "/announcements");
-	for (const hidden of [fifth, closed, draft]) {
-		await expect(page.getByRole("main"), hidden.title).not.toContainText(hidden.title);
-	}
-	const rows = announcementRows(page);
-	await expect(rows.getByRole("heading", { level: 3 })).toHaveText(shown.map(({ title }) => title));
-	await expect(sectionLinks).toHaveCount(1 + shown.length);
-	for (const [index, announcement] of shown.entries()) {
-		const row = rows.nth(index);
-		await expect(row.getByRole("link")).toHaveAccessibleName(announcement.title);
-		await expect(row.getByRole("link")).toHaveAttribute(
-			"href",
-			`/announcements/${announcement.slug}`,
-		);
-		// The date tile: the day large, the month and the year under it.
-		const date = row.locator("time").first();
-		await expect(date).toHaveText(thaiDate(at(5 - index)));
-		await expect(date).toHaveAttribute("datetime", at(5 - index));
-		const [day, monthAndYear] = await date.locator("span").evaluateAll((parts) =>
-			parts.map((part) => ({
-				text: part.textContent,
-				size: parseFloat(getComputedStyle(part).fontSize),
-				top: part.getBoundingClientRect().top,
-			})),
-		);
-		expect(day.text, `row ${index}'s day`).toBe(String(5 - index));
-		expect(day.size, `row ${index}'s day is the larger`).toBeGreaterThan(monthAndYear.size);
-		expect(day.top, `row ${index}'s day is above the month`).toBeLessThan(monthAndYear.top);
-	}
-	// Each states its status after a dot, and its dates, so the status
-	// is not told by colour alone; one without dates states none.
-	for (const index of [0, 3]) {
-		await expect(rows.nth(index)).not.toContainText(/ยังไม่เปิด|เปิดอยู่|วันที่/);
-		await expect(rows.nth(index).getByTestId("status-dot")).toHaveCount(0);
-	}
-	await expect(rows.nth(1)).toContainText("ยังไม่เปิด");
-	await expect(rows.nth(1)).toContainText(`วันที่เริ่มต้น ${thaiDate(OPENS_LATER)}`);
-	await expect(rows.nth(1)).toContainText(`วันที่สิ้นสุด ${thaiDate(CLOSES_LATER)}`);
-	await expect(rows.nth(2)).toContainText("เปิดอยู่");
-	await expect(rows.nth(2)).toContainText(`วันที่สิ้นสุด ${thaiDate(CLOSES_LATER)}`);
-	for (const [index, label, fill, text] of [
-		[1, "ยังไม่เปิด", "accent-warm", "brand-dark"],
-		[2, "เปิดอยู่", "brand-primary", "surface-base"],
-	] as const) {
-		const status = rows.nth(index).getByText(label, { exact: true });
-		await expect(status.getByTestId("status-dot")).toBeVisible();
-		await expect(status).toHaveCSS("background-color", await tokenColor(page, fill));
-		await expect(status).toHaveCSS("color", await tokenColor(page, text));
-	}
-
-	// Four rows from 640 px, three below.
-	for (const [width, count] of [
-		[1024, 4],
-		[640, 4],
-		[639, 3],
-		[375, 3],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		await expect(announcementLinks(page), `the rows at ${width} px`).toHaveCount(count);
-		expect(await itemsPerRow(rows.locator("visible=true")), `one to a row at ${width} px`).toEqual(
-			shown.slice(0, count).map(() => 1),
-		);
-	}
-	await expect(
-		announcements.getByRole("article", { includeHidden: true }).nth(3),
-		"the fourth Announcement below 640 px",
-	).toBeHidden();
-
-	// The date tile (spec #417 decisions 1, 3 and 12; #419): the light one for the undated (first
-	// and fourth), the not-yet-open (second) and the open (third) Announcement, at the tile's edge
-	// (639, 640 px) and at 320 and 1,440 px, the fourth row shown from 640 px; the open one's stays
-	// as it is under the pointer and under focus.
-	const tiles = await announcementDateTilesAcross(
-		page,
-		shown.map((_, index) => ({ row: rows.nth(index), shown: thaiDate(at(5 - index)) })),
-		(width) => (width >= 640 ? 4 : 3),
-	);
-	await page.setViewportSize(DESKTOP_VIEWPORT);
-	const states = await rowTileStates(
-		announcementDateTileOf(rows.nth(2)),
-		rows.nth(2).getByRole("link"),
-	);
-	expect({ tiles: tiles.seen, states }, "the rows' date tiles").toEqual({
-		tiles: tiles.expected,
-		states: unchangedTileStates(
-			await announcementDateTile(page, thaiDate(at(3)), DESKTOP_VIEWPORT.width),
-		),
-	});
-});
-
-test("an Announcement's row shows its category as a badge: procurement in blue on topic-blue, recruitment in brand-dark on accent-warm, any other in brand-primary on surface-soft, and none without a category; a long title keeps to two lines", async ({
-	page,
-}) => {
-	const long =
-		"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของแถวประกาศในทุกความกว้างของหน้าจอ เพื่อดูว่าชื่อเรื่องถูกตัดให้เหลือสองบรรทัดและยังอ่านได้ครบถ้วนในหน้าประกาศเอง ไม่ว่าแถวประกาศจะกว้างเต็มหน้าเพียงใด และไม่มีส่วนใดของชื่อเรื่องล้นออกนอกแถว";
-	// A category added later, and one that follows it in label order.
-	const other = await createTerm("announcement_type", "ก รับฟังความคิดเห็น");
-	const later = await createTerm("announcement_type", "ข แจ้งเตือน");
-	const at = (day: number) => `2032-02-${String(day).padStart(2, "0")}T03:00:00.000Z`;
-	const none = await create("announcements", "no-category", { data: { announcement_at: at(1) } });
-	const added = await create("announcements", "added-category", {
-		data: { announcement_at: at(2) },
-		// Its first category shows, in the order EmDash gives them, by label.
-		taxonomies: { announcement_type: [later.slug, other.slug] },
-	});
-	const recruitment = await createSyntheticDraft(admin, "announcements", `ประกาศ ${long}`, "long", {
-		data: { announcement_at: at(3) },
-		taxonomies: { announcement_type: ["recruitment"] },
-	});
-	const procurement = await create("announcements", "procurement", {
-		data: { announcement_at: at(4) },
-		taxonomies: { announcement_type: ["procurement"] },
-	});
-	await publish("announcements", none, added, recruitment, procurement);
-
-	await page.goto("/");
-	const rows = announcementRows(page);
-	await expect(rows.getByRole("heading", { level: 3 })).toHaveText(
-		[procurement, recruitment, added, none].map(({ title }) => title),
-	);
-	const labels = [ANNOUNCEMENT_CATEGORIES.procurement, ANNOUNCEMENT_CATEGORIES.recruitment];
-	await expect(rows.nth(2), "the first category alone").not.toContainText(later.label);
-	for (const label of [...labels, other.label]) {
-		await expect(rows.nth(3), "a row without a category").not.toContainText(label);
-	}
-	for (const [index, label, text, fill] of [
-		[2, other.label, "brand-primary", "surface-soft"],
-		[1, ANNOUNCEMENT_CATEGORIES.recruitment, "brand-dark", "accent-warm"],
-		[0, ANNOUNCEMENT_CATEGORIES.procurement, "procurement-text", "topic-blue"],
-	] as const) {
-		const badge = rows.nth(index).getByText(label, { exact: true });
-		await expect(badge, label).toBeVisible();
-		await expect(badge, label).toHaveCSS("color", await tokenColor(page, text));
-		await expect(badge, label).toHaveCSS("background-color", await tokenColor(page, fill));
-		if (index === 0) {
-			// The procurement badge alone has an edge, a 1 px line inside it.
-			const edge = await tokenColor(page, "procurement-border");
-			await expect(badge, label).toHaveCSS("box-shadow", new RegExp(RegExp.escape(edge)));
+/** What the Announcements show: each group's names, its links by name and address, and its rows. */
+async function groupsShown(page: Page) {
+	const shown = [];
+	for (const group of await announcementGroups(page).all()) {
+		const links = [];
+		for (const link of await group.getByRole("link").all()) {
+			links.push([
+				(await link.ariaSnapshot()).match(/link "([^"]+)"/)?.[1],
+				await link.getAttribute("href"),
+			]);
 		}
-		// The category stays outside the link's name.
-		await expect(rows.nth(index).getByRole("link")).toHaveAccessibleName(
-			[procurement, recruitment, added][index].title,
-		);
-	}
-	for (const width of [1440, 1024, 768, 375, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		expect(
-			await shownLines(rows.nth(1).getByRole("heading", { level: 3 })),
-			`a long title at ${width} px`,
-		).toEqual({ lines: 2, clamped: true });
-		await expectNoHorizontalScroll(page, `/ with a long Announcement title at ${width} px`);
-	}
-});
-
-test("the Announcements' heading and its link stand above the rows at every width, with no lead beside or under them, and the rows take the section's whole width", async ({
-	page,
-}) => {
-	for (const day of [1, 2, 3, 4]) {
-		await publish(
-			"announcements",
-			await create("announcements", `in-view-${day}`, {
-				data: {
-					announcement_at: `2032-03-0${day}T03:00:00.000Z`,
-					closes_at: CLOSES_LATER,
-				},
-			}),
-		);
-	}
-	await page.goto("/");
-	const announcements = announcementsSection(page);
-	await expect(announcementRows(page)).toHaveCount(4);
-	const seen: Record<number, unknown> = {};
-	const widths = [1440, 1024, 1023, 640, 639, 375, 320];
-	for (const width of widths) {
-		await page.setViewportSize({ width, height: 900 });
-		seen[width] = await announcements.evaluate((section) => {
-			const box = (selector: string) => section.querySelector(selector)!.getBoundingClientRect();
-			const column = section.firstElementChild!;
-			const { paddingLeft, paddingRight } = getComputedStyle(column);
-			const [heading, link, list] = [box("h2"), box("a"), box("ul")];
-			return {
-				headingAbove: heading.bottom <= list.top && link.bottom <= list.top,
-				room: Math.round(
-					column.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - list.width,
-				),
-				words: section.querySelectorAll("p").length - section.querySelectorAll("li p").length,
-				stays: [...section.querySelectorAll("*")].some(
-					(part) => getComputedStyle(part).position === "sticky",
-				),
-			};
+		shown.push({
+			names: await group.getByRole("heading", { level: 3 }).allTextContents(),
+			links,
+			rows: await group.getByRole("article").getByRole("heading", { level: 4 }).allTextContents(),
 		});
 	}
-	expect(seen).toEqual(
-		Object.fromEntries(
-			widths.map((width) => [width, { headingAbove: true, room: 0, words: 0, stays: false }]),
-		),
-	);
-});
+	return shown.map(({ names, links, rows }) => ({
+		names: names.map((name) => name.trim()),
+		links,
+		rows: rows.map((title) => title.trim()),
+	}));
+}
 
-test("under the pointer an Announcement's row moves 10 px to the right, and a press on the strip it left still opens the Announcement", async ({
+/** The same as spec #692 has it, for a group that shows `items`. */
+const groupWith = (group: keyof typeof ANNOUNCEMENT_GROUPS, items: readonly DraftFixture[]) => {
+	const [name, href] = ANNOUNCEMENT_GROUPS[group];
+	return {
+		names: [name],
+		links: [
+			[`ดูทั้งหมด ${name}`, href],
+			...items.map(({ title, slug }) => [title, `/announcements/${slug}`]),
+		],
+		rows: items.map(({ title }) => title),
+	};
+};
+
+test("the current Announcements stand in two groups, จัดซื้อจัดจ้าง with those whose first category is procurement and before it รับสมัครงานและประกาศทั่วไป with every other one, each with its three newest by announcement date and a link to its own list: newer procurement pushes no other off the page, and a fourth, a closed one and a draft never show", async ({
 	page,
 }) => {
-	const announcement = await create("announcements", "hover", {
-		data: { announcement_at: "2032-04-01T03:00:00.000Z" },
-	});
-	await publish("announcements", announcement);
-	// The row moves only where motion is allowed.
-	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await borrowPublished("announcements");
+	const at = (day: number) => `2032-01-${String(day).padStart(2, "0")}T03:00:00.000Z`;
+	// EmDash gives an entry's categories by label: one marked as synthetic comes before
+	// "จัดซื้อจัดจ้าง", and "รับสมัครงาน" after it.
+	const added = await createTerm("announcement_type", "รับฟังความคิดเห็น");
+	const make = (label: string, day: number, categories: string[], dates = {}) =>
+		create("announcements", label, {
+			data: { announcement_at: at(day), ...dates },
+			...(categories.length > 0 ? { taxonomies: { announcement_type: categories } } : {}),
+		});
+	const closed = await make("closed", 30, ["procurement"], { closes_at: CLOSED_AT });
+	const draft = await make("draft", 29, ["procurement"]);
+	const procurement = [
+		await make("p1", 28, ["procurement"]),
+		await make("p2", 27, ["recruitment", "procurement"]),
+		await make("p3", 26, ["procurement"], { closes_at: CLOSES_LATER }),
+		await make("p4", 25, ["procurement"]),
+		await make("p5", 24, ["procurement"]),
+	];
+	const others = [
+		await make("o1", 10, ["recruitment"]),
+		await make("o2", 9, []),
+		await make("o3", 8, ["procurement", added.slug]),
+		await make("o4", 7, ["general"]),
+	];
+	// Published in an order the announcement date must overturn.
+	await publish("announcements", procurement[1], others[2], others[0], others[3], others[1]);
+	await publish("announcements", procurement[0], procurement[4], closed);
+	await publish("announcements", procurement[2], procurement[3]);
+
 	await page.goto("/");
-	const row = announcementRows(page).first();
-	await expect(row.getByRole("heading", { level: 3 })).toHaveText(announcement.title);
-	// The row's white surface, a box with no role of its own.
-	const surface = row.getByTestId("announcement-surface");
-	await row.scrollIntoViewIfNeeded();
-	// With motion the row's reveal is over a frame after the scroll.
-	await expect.poll(() => shownOpacity(row), { message: "the row has come in" }).toBe(1);
-	const place = await boxOf(row, "the row's place");
-	expect((await boxOf(surface, "the row's surface")).x, "the row at rest").toBeCloseTo(place.x, 0);
-	const edge = { x: place.x + 3, y: place.y + place.height / 2 };
-	await page.mouse.move(edge.x, edge.y);
-	await expect
-		.poll(async () => (await boxOf(surface, "the row's surface")).x, {
-			message: "the row under the pointer has moved 10 px",
-		})
-		.toBeCloseTo(place.x + 10, 0);
-	await pressInside(page, row, edge, "the part the row left");
-	await expect(page).toHaveURL(`/announcements/${announcement.slug}`);
+	const text = await page.getByRole("main").innerText();
+	const beyond = [closed, draft, procurement[3], others[3]].filter(({ title }) =>
+		text.includes(title),
+	);
+	const shown = await groupsShown(page);
+	// Each group's link opens its list: every type, or procurement alone, its chip the chosen one.
+	const opened: unknown[] = [];
+	for (const index of [0, 1]) {
+		await page.goto("/");
+		const link = announcementGroups(page).nth(index).getByRole("link").first();
+		if ((await link.count()) === 1) await link.click();
+		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+		const listed = page.getByRole("main").getByRole("article").getByRole("heading", { level: 2 });
+		const titles = await listed.allTextContents();
+		opened.push({
+			address: new URL(page.url()).pathname + new URL(page.url()).search,
+			chosen: await page.locator("main [aria-current]:not(nav *)").allTextContents(),
+			others: others.filter(({ title }) => titles.includes(title)).length,
+			procurement: procurement.filter(({ title }) => titles.includes(title)).length,
+		});
+	}
+	const { others: other, procurement: buying } = ANNOUNCEMENT_GROUPS;
+	expect({ beyond, shown, opened }).toEqual({
+		beyond: [],
+		shown: [
+			groupWith("others", others.slice(0, 3)),
+			groupWith("procurement", procurement.slice(0, 3)),
+		],
+		opened: [
+			{ address: other[1], chosen: ["ทั้งหมด"], others: 4, procurement: 5 },
+			// The list's own rule: an Announcement of two categories is in the view of each (#702).
+			{ address: buying[1], chosen: [buying[0]], others: 1, procurement: 5 },
+		],
+	});
+});
+
+test("whatever the counts, a group with no current Announcement is left out and the other takes the whole row, two stand side by side from 1,024 px and one under the other below, and with neither the section is left out; on white each panel has a 1 px edge, and on the page's colour none", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await borrowAllContent();
+	const made = { others: [] as DraftFixture[], procurement: [] as DraftFixture[] };
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	await withHomepageMenus(admin, EMPTY_MENUS, async () => {
+		await page.goto("/");
+		const line = `1px solid ${await tokenColor(page, "border-default")}`;
+		const grounds = {
+			white: { section: await tokenColor(page, "surface-base"), edge: line },
+			tint: { section: await tokenColor(page, "bg-page"), edge: "none" },
+		};
+		const read = async (state: string, on: keyof typeof grounds) => {
+			await page.goto("/");
+			const section = announcementsSection(page);
+			const groups = announcementGroups(page);
+			const places: Record<number, unknown> = {};
+			const wanted: typeof places = {};
+			const kept = (["others", "procurement"] as const).filter((group) => made[group].length > 0);
+			for (const width of [1440, 1024, 1023, 375]) {
+				await page.setViewportSize({ width, height: 900 });
+				const room = await section.evaluateAll((sections) =>
+					sections.map((part) => {
+						const { paddingLeft, paddingRight } = getComputedStyle(part.firstElementChild!);
+						return (
+							part.firstElementChild!.clientWidth -
+							Number.parseFloat(paddingLeft) -
+							Number.parseFloat(paddingRight)
+						);
+					}),
+				);
+				const boxes = await groups.evaluateAll((panels) =>
+					panels.map((panel) => panel.getBoundingClientRect().width),
+				);
+				places[width] = {
+					perRow: await itemsPerRow(groups),
+					// Each takes the row, or half of it but for the space between the two.
+					share: boxes.map((box) => Math.round((100 * box) / (room[0] ?? 0) / 10) * 10),
+				};
+				const beside = kept.length === 2 && width >= 1024;
+				wanted[width] = {
+					perRow: beside ? [2] : kept.map(() => 1),
+					share: kept.map(() => (beside ? 50 : 100)),
+				};
+			}
+			await page.setViewportSize(DESKTOP_VIEWPORT);
+			seen[state] = {
+				groups: await groupsShown(page),
+				places,
+				section: await section.evaluateAll((parts) =>
+					parts.map((part) => getComputedStyle(part).backgroundColor),
+				),
+				edges: await groups.evaluateAll((panels) =>
+					panels.map((panel) => {
+						const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(panel);
+						return borderTopWidth === "0px"
+							? "none"
+							: `${borderTopWidth} ${borderTopStyle} ${borderTopColor}`;
+					}),
+				),
+			};
+			expected[state] = {
+				groups: kept.map((group) => groupWith(group, made[group].slice(0, 3))),
+				places: wanted,
+				section: kept.length > 0 ? [grounds[on].section] : [],
+				edges: kept.map(() => grounds[on].edge),
+			};
+		};
+		/** Publish one more in `group`, newer than those before it. */
+		const add = async (group: keyof typeof made) => {
+			const count = made.others.length + made.procurement.length;
+			const next = await create("announcements", `${group}-${made[group].length + 1}`, {
+				data: { announcement_at: `2032-02-${String(count + 1).padStart(2, "0")}T03:00:00.000Z` },
+				...(group === "procurement" ? OF_PROCUREMENT : {}),
+			});
+			await publish("announcements", next);
+			made[group].unshift(next);
+		};
+		const clear = async (group: keyof typeof made) => {
+			for (const { id } of made[group].splice(0)) await unpublishEntry(admin, "announcements", id);
+		};
+		await read("none", "white");
+		await add("procurement");
+		await read("one of procurement", "white");
+		await add("others");
+		await read("one and one", "white");
+		await clear("procurement");
+		await read("one of the others", "white");
+		// News before the section puts it on the page's colour.
+		await publish("news", await create("news", "announcement-counts"));
+		await add("others");
+		await read("two of the others", "tint");
+		await add("procurement");
+		await read("two and one", "tint");
+		await add("others");
+		await add("procurement");
+		await add("procurement");
+		await read("three and three", "tint");
+		await add("others");
+		await add("procurement");
+		await read("four and four", "tint");
+		await clear("others");
+		await read("four of procurement", "tint");
+	});
+	expect(seen).toEqual(expected);
+});
+
+test("a group of Announcements is a white panel, radius 24 with the soft shadow, that opens with its name at 20 px and its link at the name's right or under it, over date-tile rows with a line above each; both panels are as tall as the longer; a row says เปิดอยู่ with ปิดรับ, or ยังไม่เปิด with เปิดรับ and ปิดรับ, or nothing without dates, and never its category", async ({
+	page,
+}) => {
+	await borrowPublished("announcements");
+	const at = (day: number) => `2032-03-${String(day).padStart(2, "0")}T03:00:00.000Z`;
+	const past = "2026-01-05T03:00:00.000Z";
+	const long = `ประกาศ ${"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของแถวประกาศในทุกความกว้างของหน้าจอ ".repeat(3).trim()}`;
+	const make = (title: string, day: number, category: string, dates = {}) =>
+		createSyntheticDraft(admin, "announcements", title, "group-row", {
+			data: { announcement_at: at(day), ...dates },
+			taxonomies: { announcement_type: [category] },
+		});
+	const [closing, coming] = [
+		`ปิดรับ ${thaiDate(CLOSES_LATER)}`,
+		`เปิดรับ ${thaiDate(OPENS_LATER)}`,
+	];
+	const rows: [item: DraftFixture, day: number, state: string | undefined][] = [
+		[await make(long, 9, "recruitment", { closes_at: CLOSES_LATER }), 9, `เปิดอยู่ ${closing}`],
+		[
+			await make("ประกาศ", 8, "general", { opens_at: OPENS_LATER, closes_at: CLOSES_LATER }),
+			8,
+			`ยังไม่เปิด ${coming} ${closing}`,
+		],
+		[await make("ประกาศ", 7, "recruitment"), 7, undefined],
+		[await make("ประกาศ", 6, "procurement", { opens_at: past }), 6, "เปิดอยู่"],
+	];
+	await publish("announcements", ...rows.map(([item]) => item));
+
+	await page.goto("/");
+	const groups = announcementGroups(page);
+	const rowOf = ({ title }: DraftFixture) =>
+		announcementsSection(page).getByRole("article").filter({ hasText: title });
+	const line = `1px ${await tokenColor(page, "border-default")}`;
+	const dark = await tokenColor(page, "brand-dark");
+	const words = (text: string) => text.replace(/\s+/g, " ").trim();
+	const seen: Record<string, unknown> = {
+		panels: await groups.evaluateAll((panels) =>
+			panels.map((panel) => {
+				const style = getComputedStyle(panel);
+				return [style.backgroundColor, style.borderTopLeftRadius, style.boxShadow, style.overflow];
+			}),
+		),
+		lines: await groups.getByRole("listitem").evaluateAll((items) =>
+			items.map((item) => {
+				const { borderTopWidth, borderTopColor, borderBottomWidth } = getComputedStyle(item);
+				return `${borderTopWidth} ${borderTopColor}, under: ${borderBottomWidth}`;
+			}),
+		),
+		// Every word of a row outside its tile and its title.
+		words: await Promise.all(
+			rows.map(async ([item]) =>
+				(await rowOf(item).locator("p:not(:has(> time)), h4 ~ *").allTextContents())
+					.map(words)
+					.filter((text, index, all) => all.indexOf(text) === index),
+			),
+		),
+		tiles: await Promise.all(
+			rows.map(([item]) => rowTileLook(announcementDateTileOf(rowOf(item)))),
+		),
+		arrows: await groups
+			.locator("svg")
+			.evaluateAll((icons) =>
+				icons.map((icon) => [
+					icon.classList.contains("lucide-arrow-right"),
+					icon.getBoundingClientRect().width,
+					icon.closest("article") === null && icon.getAttribute("aria-hidden") === "true",
+				]),
+			),
+	};
+	const expected: typeof seen = {
+		panels: Array(2).fill([
+			await tokenColor(page, "surface-base"),
+			"24px",
+			await tokenShadow(page, "soft"),
+			"clip",
+		]),
+		lines: rows.map(() => `${line}, under: 0px`),
+		words: rows.map(([, , state]) => (state ? [state] : [])),
+		tiles: await Promise.all(rows.map(([, day]) => dateTile(page, thaiDate(at(day))))),
+		arrows: Array(2).fill([true, 16, true]),
+	};
+	for (const [width, gap] of [
+		[1440, 24],
+		[1100, 24],
+		[1099, 16],
+		[1024, 16],
+		[1023, 16],
+		[768, 16],
+		[767, 12],
+		[640, 12],
+		[639, 12],
+		[375, 12],
+		[320, 12],
+	] as const) {
+		await page.setViewportSize({ width, height: 900 });
+		const [beside, wide] = [width >= 1024, width >= 768];
+		const panels = await groups.evaluateAll((parts) =>
+			parts.map((part) => {
+				const { left, right, top, bottom } = part.getBoundingClientRect();
+				return { left, right, top, bottom };
+			}),
+		);
+		const [first, second] = panels;
+		seen[`at ${width} px`] = {
+			gap: second && Math.round(beside ? second.left - first.right : second.top - first.bottom),
+			together:
+				second &&
+				(beside
+					? first.top === second.top && Math.abs(first.bottom - second.bottom) < 1
+					: first.left === second.left && first.right === second.right),
+			heads: await groups.evaluateAll((parts) =>
+				parts.map((part) => {
+					const title = part.querySelector("h3")!;
+					const head = title.parentElement!;
+					const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(head);
+					const [name, link] = [title, head.querySelector("a")!].map((element) =>
+						element.getBoundingClientRect(),
+					);
+					const right = part.getBoundingClientRect().right - Number.parseFloat(paddingRight);
+					const centred = Math.abs(name.top + name.height / 2 - link.top - link.height / 2) <= 1;
+					return {
+						inside: [paddingTop, paddingRight, paddingBottom, paddingLeft],
+						link:
+							link.top >= name.bottom && Math.abs(link.left - name.left) <= 1
+								? "under"
+								: centred && Math.abs(link.right - right) <= 1 && link.left - name.right >= 16
+									? "at the right"
+									: "elsewhere",
+					};
+				}),
+			),
+			names: await Promise.all(
+				(await groups.getByRole("heading", { level: 3 }).all()).map((name) => textStyle(name)),
+			),
+			rows: await Promise.all(
+				rows.map(async ([item]) =>
+					(await rowOf(item).count()) === 1 ? dateTileRowLies(rowOf(item), undefined) : "no row",
+				),
+			),
+			covers: await Promise.all(
+				rows.map(async ([item]) => (await rowOf(item).count()) === 1 && linkCoversRow(rowOf(item))),
+			),
+			small: await smallTargets(announcementsSection(page)),
+		};
+		const inside = wide ? ["18px", "24px", "12px", "24px"] : ["14px", "16px", "10px", "16px"];
+		expected[`at ${width} px`] = {
+			gap,
+			together: true,
+			heads: [
+				{ inside, link: width >= 639 ? "at the right" : "under" },
+				{ inside, link: "at the right" },
+			],
+			names: Array(2).fill({ size: 20, weight: "500", colour: dark, underline: false }),
+			rows: rows.map(([, , state]) =>
+				dateTileRowLiesAsSpecified(width, { type: false, state: state !== undefined }),
+			),
+			covers: rows.map(() => true),
+			small: [],
+		};
+		if (width === 320) await expectNoHorizontalScroll(page, "/ with a long Announcement title");
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("under the pointer and on the keyboard's focus an Announcement's row takes the page's tint and its title is underlined, and it keeps its place with motion allowed; the focus ring of the first row, the last and each group's link lies whole inside the panel", async ({
+	page,
+}) => {
+	const of = async (label: string, day: number, fields: DraftFields = {}) => {
+		const item = await create("announcements", label, {
+			data: { announcement_at: `2032-04-0${day}T03:00:00.000Z` },
+			...fields,
+		});
+		await publish("announcements", item);
+		return item;
+	};
+	const [last, , first] = [
+		await of("answers-1", 1),
+		await of("answers-2", 2),
+		await of("answers-3", 3),
+	];
+	const bought = await of("answers-procurement", 4, OF_PROCUREMENT);
+	const rows = Object.entries({ "the first row": first, "the last row": last, bought }).map(
+		([name, { title }]) => ({ name, row: announcementRows(page).filter({ hasText: title }) }),
+	);
+	const { seen, expected } = await dateTileRowAnswers(page, () => page.goto("/"), rows);
+	for (const group of await announcementGroups(page).all()) {
+		await expectFocusRingWhole(group.getByRole("link").first(), "a group's link");
+	}
+	expect(seen).toEqual(expected);
 });
 
 test("Health Information shows the latest 4 published Health Content as text cards without a picture: from 768 px two to a row, each with its first Health Topic and its date on one line, its title and its summary, and below 768 px one to a row with the topic and the title alone", async ({
@@ -2682,7 +2849,11 @@ async function withEverySection(
 			},
 		});
 		await publish("news", featured, pictured, await create("news", label));
-		await publish("announcements", await create("announcements", label));
+		await publish(
+			"announcements",
+			await create("announcements", label),
+			await create("announcements", `${label}-procurement`, OF_PROCUREMENT),
+		);
 		await publish("health_services", await createSyntheticHealthService(admin, label));
 		await publish(
 			"personnel",
@@ -2788,17 +2959,19 @@ test("with every section showing, the sections follow the Homepage's order on a 
 	});
 });
 
-/** Each section's link to its list, in its heading: its words and its address. */
+/**
+ * Each section's link to its list, in its heading: its words and its address. The Announcements
+ * have none: each of their groups has its own.
+ */
 const HEADING_LINKS: Record<string, [name: string, href: string] | undefined> = {
 	[HOMEPAGE_HEADINGS.leadership]: ["ผู้บริหารทั้งหมด", "/about/leadership"],
 	[HOMEPAGE_HEADINGS.services]: ["บริการทั้งหมด", "/services"],
 	[HOMEPAGE_HEADINGS.news]: ["ข่าวทั้งหมด", "/news"],
-	[HOMEPAGE_HEADINGS.announcements]: ["ประกาศทั้งหมด", "/announcements"],
 	[HOMEPAGE_HEADINGS.health]: ["ความรู้สุขภาพทั้งหมด", "/health/content"],
 	[HOMEPAGE_HEADINGS.activities]: ["กิจกรรมทั้งหมด", "/activities"],
 };
 
-test("each section opens with its H2, with no icon tile, label or typed slash, and with a link to its list at the heading's right that ends in arrow-right, 44 px high at every width", async ({
+test("each section opens with its H2, with no icon tile, label or typed slash, and with a link to its list at the heading's right that ends in arrow-right, 44 px high at every width, but for the Announcements, whose groups have their own", async ({
 	page,
 }) => {
 	await withEverySection("headings", async ({ order }) => {
@@ -2811,8 +2984,11 @@ test("each section opens with its H2, with no icon tile, label or typed slash, a
 		for (const heading of headings) {
 			const section = homepageSection(page, heading);
 			const wanted = HEADING_LINKS[heading];
-			// The heading's own link: the one that is no card's, tile's or row's, nor the lead News'.
-			const link = section.locator("a:not(li a, article a, [data-testid='contact-card'] a)");
+			// The heading's own link: the one that is no card's, tile's, row's or group's, nor the lead
+			// News'.
+			const link = section.locator(
+				"a:not(li a, article a, [data-testid='contact-card'] a, [data-testid='announcement-group'] a)",
+			);
 			const shown = (await link.count()) === 1;
 			const places: Record<number, unknown> = {};
 			for (const width of [1440, 640, 375, 320]) {
@@ -2902,7 +3078,8 @@ test("under forced colours each card, row, tile and button of the page keeps an 
 			"a Service card": page.getByTestId("service-surface").first(),
 			"the lead News": newsCards(page).first(),
 			"a News row": newsCards(page).nth(1),
-			"an Announcement's row": announcementRows(page).first().getByTestId("announcement-surface"),
+			"a group of Announcements": announcementGroups(page).first(),
+			"an Announcement's date tile": announcementDateTileOf(announcementRows(page).first()),
 			"a Health Topic chip": healthSection(page)
 				.getByRole("list")
 				.first()
@@ -2954,10 +3131,10 @@ async function expectPartsWhole(view: Page, state: string, parts: readonly strin
 }
 
 /**
- * Fail when the title of a News, a Health Content or an Activity on `view`, the Homepage in the
- * state `state` names, is held to a number of lines or ends under its item's foot at a width from
- * 320 to 1440 px, or when the large tile's gradient leaves less than 80 px of its picture clear
- * above it.
+ * Fail when the title of a News, a Health Content, an Activity or an Announcement on `view`, the
+ * Homepage in the state `state` names, is held to a number of lines or ends under its item's foot
+ * at a width from 320 to 1440 px, or when the large tile's gradient leaves less than 80 px of its
+ * picture clear above it.
  */
 async function expectOwnTitlesWhole(view: Page, state: string) {
 	const faults: string[] = [];
@@ -2970,6 +3147,7 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 			["News", newsCards(view)],
 			["Health Content", healthSection(view).getByRole("article")],
 			["Activity", activityTiles(view)],
+			["Announcement", announcementRows(view)],
 		] as const) {
 			for (const [index, item] of (await items.all()).entries()) {
 				const where = `the ${name} in place ${index + 1} ${state} at ${width} px`;
@@ -2996,28 +3174,29 @@ async function expectOwnTitlesWhole(view: Page, state: string) {
 			}
 		}
 	}
-	expect(faults, "the titles of News, Health Content and the Activities").toEqual([]);
+	expect(
+		faults,
+		"the titles of News, Health Content, the Activities and the Announcements",
+	).toEqual([]);
 }
 
 /** The hero, the first section of the page. */
 const HERO = "main > section:first-child";
 
-test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero, each section's heading, the Leadership strip, the Service cards, News, Health Information, the Activities, Quick Access and the Contact panel are whole", async ({
+test("with the longest title in every section nothing is past the window or cut off from 320 to 1440 px and no drawing reaches the hero's words; with the text spacing of WCAG 2.2 SC 1.4.12 the page still does not scroll sideways, and then and at a browser text size of 200% the hero, each section's heading, the Leadership strip, the Service cards, News, the Announcements, Health Information, the Activities, Quick Access and the Contact panel are whole", async ({
 	page,
 	playwright,
 	baseURL,
 }) => {
 	test.setTimeout(180_000);
-	// At that text size and with SC 1.4.12's spacing the case reads the hero and the section
-	// headings (#694), the Leadership strip, the Service cards and Quick Access (#695), News and the
-	// Activities (#696), Health Information and the Contact panel (#697): Feature 008's Announcement
-	// rows wait for their ticket (#703).
+	// What the case reads at that text size and with SC 1.4.12's spacing.
 	const own = [
 		HERO,
 		'[data-testid="section-title"]',
 		'section[aria-labelledby="home-leadership"]',
 		'section[aria-labelledby="home-services"]',
 		'section[aria-labelledby="home-news"]',
+		'section[aria-labelledby="home-announcements"]',
 		'section[aria-labelledby="home-health"]',
 		'section[aria-labelledby="home-activities"]',
 		'section[aria-labelledby="home-quick-access"]',
@@ -3043,7 +3222,15 @@ test("with the longest title in every section nothing is past the window or cut 
 	// Two of each, so the lead, a row, the large tile and a small card all hold it.
 	await longest("news");
 	await longest("news");
-	await longest("announcements", { announcement_at: "2033-01-01T03:00:00.000Z" });
+	// One in each group, with the longest state line.
+	const dates = { opens_at: OPENS_LATER, closes_at: CLOSES_LATER };
+	for (const types of [undefined, OF_PROCUREMENT.taxonomies]) {
+		await longest(
+			"announcements",
+			{ announcement_at: "2033-01-01T03:00:00.000Z", ...dates },
+			types,
+		);
+	}
 	await longest(
 		"health_content",
 		{ summary: LONGEST_TITLE },
@@ -3298,11 +3485,13 @@ test("the page moves only when motion is allowed: the hero's drawings play one r
 			const titles = order
 				.slice(1)
 				.map((heading) => page.getByRole("heading", { level: 2, name: heading, exact: true }));
-			// An item shows in a list, but for the lead News, which stands beside its own.
-			const itemsOf = (heading: string) =>
-				heading === HOMEPAGE_HEADINGS.news
-					? newsCards(page)
-					: homepageSection(page, heading).getByRole("listitem");
+			// An item shows in a list, but for the lead News, which stands beside its own, and a group
+			// of Announcements, which comes in whole.
+			const itemsOf = (heading: string) => {
+				if (heading === HOMEPAGE_HEADINGS.news) return newsCards(page);
+				if (heading === HOMEPAGE_HEADINGS.announcements) return announcementGroups(page);
+				return homepageSection(page, heading).getByRole("listitem");
+			};
 			// The page is at its top: every section below the window waits there, the last one too.
 			const waiting: string[] = [];
 			for (const [index, title] of titles.entries()) {

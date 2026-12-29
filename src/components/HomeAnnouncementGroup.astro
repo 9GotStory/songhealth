@@ -1,0 +1,52 @@
+---
+// One of the two groups of Announcements on the Homepage (Feature 021 #703; spec #692 "New rules"
+// 1; docs/design/DESIGN.md §8.7): a white panel that opens with the group's name, an H3, and the
+// link to its list (ListLink), under the name where both do not fit one line; then its
+// Announcements as date-tile rows (DateTileRow), each with a line above it and an H4 as its title.
+//
+// The link says "ดูทั้งหมด" in both groups, so the group's name follows it out of sight and a
+// screen reader hears two different links (WCAG 2.2 SC 2.4.4).
+//
+// On white the panel has a 1 px edge, and on the page's colour none (Product Owner, 2026-12-29:
+// #703 comment 8182471285, item 2). It clips its rows to its corners and is the container that
+// tells a row of the visitor's larger text size; a word the name keeps whole may break there too.
+import type { AnnouncementEntry } from "../lib/announcements";
+import DateTileRow from "./DateTileRow.astro";
+import ListLink from "./ListLink.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	name: string;
+	/** The address of the group's own list. */
+	href: string;
+	announcements: AnnouncementEntry[];
+	/** The instant the page decides every Announcement's status at. */
+	now: Date;
+	/** Whether the panel stands on white. */
+	onWhite: boolean;
+}
+
+const { name, href, announcements, now, onWhite } = Astro.props;
+---
+
+<div
+	data-testid="announcement-group"
+	class:list={[
+		"@container h-full overflow-clip rounded-24 bg-surface-base shadow-soft",
+		onWhite ? "border border-border-default" : "forced-colors:border",
+	]}
+>
+	<div class="flex flex-wrap items-center justify-between gap-x-4 px-4 pt-3.5 pb-2.5 md:px-6 md:pt-4.5 md:pb-3">
+		<h3 class="min-w-0 text-card-title wrap-anywhere text-brand-dark @max-[14rem]:[&_span]:whitespace-normal">
+			<ThaiTitle text={name} />
+		</h3>
+		<ListLink href={href} text="ดูทั้งหมด" of={name} />
+	</div>
+	<ul>
+		{announcements.map((announcement) => (
+			<li class="border-t border-border-default">
+				<DateTileRow announcement={announcement} now={now} level={4} />
+			</li>
+		))}
+	</ul>
+</div>

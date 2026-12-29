@@ -1,6 +1,8 @@
-// The Announcements list by type (Feature 021 #702; spec #692 "New rules" 2):
-// `/announcements?type=<slug>` narrows the list to the Announcements that carry one
-// `announcement_type` term.
+// Announcements by type, their `announcement_type` terms.
+//
+// The list (Feature 021 #702; spec #692 "New rules" 2): `/announcements?type=<slug>` narrows it to
+// the Announcements that carry one term. The Homepage (#703; "New rules" 1): the current ones stand
+// in two groups by their category, the first term they carry, procurement and every other one.
 //
 // The list reads every published Announcement with its terms, since EmDash cannot sort it
 // (src/lib/announcements.ts; ADR 0004), so it is narrowed here, and the types its chips offer are
@@ -9,6 +11,9 @@
 
 /** The query parameter that narrows the Announcements list to one type, by its term's slug. */
 export const TYPE_PARAM = "type";
+
+/** The procurement type's slug, as the seed gives it (seed/seed.json). */
+export const PROCUREMENT_TYPE = "procurement";
 
 /** The Announcements list's address. */
 export const ANNOUNCEMENTS_PATH = "/announcements";
@@ -42,6 +47,26 @@ export function offeredTypes(entries: readonly Typed[]): AnnouncementType[] {
 	return [...labels]
 		.map(([slug, label]) => ({ slug, label }))
 		.sort((a, b) => a.label.localeCompare(b.label, "th"));
+}
+
+/** The most Announcements a group on the Homepage shows. */
+const GROUP_SIZE = 3;
+
+/**
+ * The Homepage's two groups of `current`, the current Announcements in the order they came in: the
+ * first three whose category is procurement, and the first three of every other category or none.
+ * The one the hero shows, by its database id, is left out before they are counted.
+ */
+export function homepageGroups<E extends Typed & { data: { id: string } }>(
+	current: readonly E[],
+	featuredId: string | undefined,
+): { others: E[]; procurement: E[] } {
+	const listed = current.filter(({ data }) => data.id !== featuredId);
+	const isProcurement = (entry: E) => typesOf(entry)[0]?.slug === PROCUREMENT_TYPE;
+	return {
+		others: listed.filter((entry) => !isProcurement(entry)).slice(0, GROUP_SIZE),
+		procurement: listed.filter(isProcurement).slice(0, GROUP_SIZE),
+	};
 }
 
 /** The list's address, narrowed to one type by its slug when given. */

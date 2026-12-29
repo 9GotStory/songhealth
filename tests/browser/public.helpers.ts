@@ -958,10 +958,10 @@ export function textStyle(part: Locator) {
 }
 
 /**
- * The white surface of a row that moves inside its place under the pointer (the Announcement row,
- * the Health Report row), found by its test id: its left edge and its shadow as `rowShadow` reads
- * it, so a surface with no shadow reads as neither `card` nor `deep` (#342 retro); or nothing when
- * the row has no such surface.
+ * The white surface of a row that moves inside its place under the pointer (a Health Report's
+ * row, a search result's row), found by its test id: its left edge and its shadow as `rowShadow`
+ * reads it, so a surface with no shadow reads as neither `card` nor `deep` (#342 retro); or nothing
+ * when the row has no such surface.
  */
 export async function movingSurface(row: Locator, testId: string) {
 	const surface = row.getByTestId(testId);
@@ -1103,76 +1103,158 @@ export async function lightRowTile(page: Page, lines: readonly ExpectedTileLine[
 	};
 }
 
-/**
- * An Announcement's date tile as spec #417 sets it (#419), for the date `shown` ("4 ม.ค. 2574",
- * as thaiDate gives it) at the window's `width`: read by assistive technology (Product Owner,
- * 2026-11-23: #419 comment 7100237929); the day bold at H3 size below `sm` and H2 size from `sm`,
- * over the month and year regular at small size. It is the light tile, its
- * day `brand-primary` and its month and year `brand-dark` (decision 12).
- */
-export async function announcementDateTile(page: Page, shown: string, width: number) {
+/** A date-tile row's tile as DESIGN.md §7.3 has it, for the date `shown`. */
+export async function dateTile(page: Page, shown: string, closed = false) {
 	const [day = "", ...monthAndYear] = shown.split(" ");
-	const lines: ExpectedTileLine[] = [
-		{
-			line: day,
-			token: "brand-primary",
-			size: width >= 640 ? 34 : 24,
-			weight: "700",
-		},
-		{
-			line: monthAndYear.join(" "),
-			token: "brand-dark",
-			size: 13,
-			weight: "400",
-		},
-	];
+	const colour = (name: string) => tokenColor(page, name);
 	return {
 		decorative: false,
-		ground: [await tokenColor(page, "surface-soft"), "none"],
-		edge: "none",
-		lines: await tileLinesIn(page, lines),
+		ground: [await colour(closed ? "surface-base" : "surface-soft"), "none"],
+		edge: `1px solid ${await colour(closed ? "border-default" : "surface-soft")}`,
+		lines: [
+			{ line: day, colour: await colour("brand-dark"), size: 22, weight: "600" },
+			{
+				line: monthAndYear.join(" "),
+				colour: await colour("text-primary"),
+				size: 12,
+				weight: "400",
+			},
+		],
 	};
 }
 
-/** An Announcement row's date tile: the parent of its first `time`. */
-export const announcementDateTileOf = (row: Locator) =>
-	row.locator("time").first().locator("xpath=..");
+/**
+ * How `row`, a date-tile row (DateTileRow.astro), lies as the page is laid out now, read in one
+ * pass: the space inside it, its tile, the tile's space from the words, the title and what its
+ * column leaves free, and where its `type` and its state stand.
+ */
+export function dateTileRowLies(row: Locator, type: string | undefined) {
+	return row.evaluate((article, type) => {
+		const px = (length: number) => Math.round(length);
+		const boxOf = (part: Element | null | undefined) => part?.getBoundingClientRect();
+		const place = article.getBoundingClientRect();
+		const tile = boxOf(article.querySelector("time")?.parentElement);
+		const title = boxOf(article.querySelector("h2, h4"));
+		const paragraphs = [...article.querySelectorAll("p")];
+		const typeBox = boxOf(paragraphs.find((part) => part.textContent.trim() === type));
+		const words = boxOf(article.querySelector("h2, h4")?.parentElement);
+		const state = boxOf(
+			paragraphs.find((part) => /เปิดอยู่|ยังไม่เปิด|ปิดแล้ว/.test(part.textContent)),
+		);
+		if (!tile || !title || !words) return "no tile or title";
+		const { paddingTop, paddingRight } = getComputedStyle(article);
+		const radius = getComputedStyle(article.querySelector("time")!.parentElement!).borderRadius;
+		return {
+			inside: [paddingTop, paddingRight, `${px(tile.left - place.left)}px`],
+			tile: [px(tile.width), px(tile.height), radius],
+			middle: Math.abs(tile.top + tile.height / 2 - (place.top + place.height / 2)) <= 1,
+			toWords: px(title.left - tile.right),
+			// What the row keeps at the right of the title's column.
+			kept: px(place.right - parseFloat(paddingRight) - words.right),
+			type: !typeBox
+				? "none"
+				: typeBox.left >= title.right
+					? {
+							right: [px(typeBox.width), px(typeBox.left - title.right)],
+							middle:
+								Math.abs(typeBox.top + typeBox.height / 2 - (place.top + place.height / 2)) <= 1,
+						}
+					: { over: px(title.top - typeBox.bottom), start: px(typeBox.left - title.left) },
+			state: state ? px(state.top - title.bottom) : "none",
+		};
+	}, type);
+}
 
-/** An Announcement's row and the date its tile shows, as thaiDate gives it. */
-interface DatedRow {
-	row: Locator;
-	shown: string;
+/** The same as DESIGN.md §7.3 has it, for a row with the parts named. */
+export function dateTileRowLiesAsSpecified(
+	width: number,
+	{ type, state }: { type: boolean; state: boolean },
+): unknown {
+	const wide = width >= 768;
+	return {
+		inside: wide ? ["16px", "24px", "24px"] : ["14px", "16px", "16px"],
+		tile: [60, 60, "16px"],
+		middle: true,
+		toWords: wide ? 20 : 16,
+		kept: wide && type ? 160 : 0,
+		type: !type ? "none" : wide ? { right: [128, 32], middle: true } : { over: 2, start: 0 },
+		state: state ? 6 : "none",
+	};
 }
 
 /**
- * The date tiles of `rows` at each side of `sm` (639, 640 px), at 320 and at 1,440 px, the window's
- * height 900, then the window back at its size: what rowTileLook and rowTileShape read (`seen`)
- * beside what announcementDateTile and rowTileShapeAt give (`expected`), by width. `shownAt` gives
- * how many of the rows a width shows (the Homepage shows three below `sm`).
+ * How the date-tile rows of `items` answer the pointer and the keyboard's focus (DESIGN.md §7.3),
+ * with reduced motion preferred and with motion allowed: `seen` beside `expected`, by motion and
+ * row. `open` opens the page, and an item's `row` may wait for its reveal. A row whose focus ring
+ * is not whole fails here.
  */
-export async function announcementDateTilesAcross(
+export async function dateTileRowAnswers(
 	page: Page,
-	rows: DatedRow[],
-	shownAt = (_width: number) => rows.length,
+	open: () => Promise<unknown>,
+	items: readonly { name: string; row: Locator }[],
 ) {
-	const size = page.viewportSize();
-	const [seen, expected] = [{} as Record<number, unknown[]>, {} as Record<number, unknown[]>];
-	for (const width of [1440, 640, 639, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		seen[width] = [];
-		expected[width] = [];
-		for (const { row, shown } of rows.slice(0, shownAt(width))) {
-			const tile = announcementDateTileOf(row);
-			seen[width].push({ look: await rowTileLook(tile), shape: await rowTileShape(tile) });
-			expected[width].push({
-				look: await announcementDateTile(page, shown, width),
-				shape: rowTileShapeAt(width),
+	const none = "rgba(0, 0, 0, 0)";
+	const read = async (row: Locator) => {
+		const heading = row.getByRole("heading");
+		return {
+			ground: await row.evaluate((article) => getComputedStyle(article).backgroundColor),
+			underlined:
+				(await textStyle(heading)).underline &&
+				(await heading.evaluate((title) => {
+					const { textDecorationThickness, textUnderlineOffset } = getComputedStyle(title);
+					return `${textDecorationThickness}, ${textUnderlineOffset} off`;
+				})),
+			place: await row.evaluate((article) => {
+				const { x, y } = article.getBoundingClientRect();
+				return [Math.round(x), Math.round(y)];
+			}),
+		};
+	};
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const motion of ["reduce", "no-preference"] as const) {
+		await page.emulateMedia({ reducedMotion: motion });
+		await open();
+		const tint = await tokenColor(page, "bg-page");
+		for (const { name, row } of items) {
+			const link = row.getByRole("link");
+			await page.mouse.move(0, 0);
+			await row.evaluate((article) => article.scrollIntoView({ block: "center" }));
+			await expect.poll(() => shownOpacity(row), { message: `${name} has come in` }).toBe(1);
+			const rest = await read(row);
+			await row.hover();
+			await page.waitForTimeout(400);
+			const pointed = await read(row);
+			await page.mouse.move(0, 0);
+			await page.waitForTimeout(400);
+			const left = await read(row);
+			// A key first: after a press, a script's focus is not the keyboard's.
+			await page.keyboard.press("Tab");
+			await expectFocusRingWhole(link, name);
+			await page.waitForTimeout(400);
+			const focused = await read(row);
+			const ring = await link.evaluate((element) => {
+				const { outlineOffset, borderTopLeftRadius } = getComputedStyle(element);
+				return [outlineOffset, borderTopLeftRadius];
 			});
+			await link.blur();
+			const { place } = rest;
+			seen[`${name}, motion: ${motion}`] = { rest, pointed, left, focused, ring };
+			expected[`${name}, motion: ${motion}`] = {
+				rest: { ground: none, underlined: false, place },
+				pointed: { ground: tint, underlined: "2px, 4px off", place },
+				left: { ground: none, underlined: false, place },
+				focused: { ground: tint, underlined: "2px, 4px off", place },
+				ring: ["-3px", "24px"],
+			};
 		}
 	}
-	if (size) await page.setViewportSize(size);
 	return { seen, expected };
 }
+
+/** A date-tile row's tile: the parent of its first `time`. */
+export const announcementDateTileOf = (row: Locator) =>
+	row.locator("time").first().locator("xpath=..");
 
 /** The file tile's lines (FileTile.astro): file-text over the file's type, or "ไฟล์". */
 export const fileTileLines = (type: string) =>
@@ -1248,7 +1330,7 @@ export async function rowTileStates(tile: Locator, link: Locator) {
 }
 
 /** What rowTileStates reads of a tile that looks as `look` at rest, under the pointer and focus. */
-export const unchangedTileStates = <Look>(look: Look) => ({
+const unchangedTileStates = <Look>(look: Look) => ({
 	rest: look,
 	pointer: look,
 	focus: look,
@@ -3450,7 +3532,12 @@ export async function expectPostTitleSizes(page: Page): Promise<void> {
 }
 
 /** One title-named native target over the card's whole surface, and one keyboard stop. */
-export async function expectWholeCardLink(page: Page, card: Locator, title: string, level: 2 | 3) {
+export async function expectWholeCardLink(
+	page: Page,
+	card: Locator,
+	title: string,
+	level: 2 | 3 | 4,
+) {
 	const link = card.getByRole("link", { name: title, exact: true });
 	const heading = card.getByRole("heading", { name: title, level, exact: true });
 	await expect(card.getByRole("link")).toHaveCount(1);
