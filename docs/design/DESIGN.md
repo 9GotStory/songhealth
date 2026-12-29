@@ -2310,21 +2310,21 @@ Feature 021 #701 (spec #692 "Activities"; Product Owner, 2026-12-29: #701 commen
   one centred column on white, 960 px wide at most, 12 to 28 px under the hero, with 28 to 56 px under it.
   Every Activity states its story in words there, since a One Page's text is an image (grill Q14; `05` §5.1).
   **"ผู้เข้าร่วม"** follows 32 px under it: the name in `14`, `text-secondary`, over what staff wrote, in
-  `copy`, with its line breaks; it stands alone where there is no story (the same comment, item 1).
+  `copy`, with its line breaks; it stands alone where there is no story (comment 8169369954, item 1).
 - **"ภาพกิจกรรม"** (`ActivityPhotos`) shows the photo set, the gallery field, on `bg-page` under its heading
   and "N รูป".
   - The photographs are 4:3, radius 18, cropped from the middle or around the focal point (§7.3), three to
     a row from `sm` and two below, 8 px apart, 12 px from `sm` and 16 px from `lg`; below `sm` the rows are
     16 px apart, so that a caption, 6 px under its photograph, reads as that one's (comment 8172815977, item 1). Under the pointer and on
     the keyboard's focus one grows by 4 % inside its frame, where motion is allowed, and under forced
-    colours the frame has a 1 px edge. Each has its caption under it, `14` in `text-secondary`, whole (the
-    same comment, item 2).
+    colours the frame has a 1 px edge. Each has its caption under it, `14` in `text-secondary`, whole (comment
+    8169369954, item 2).
   - **A set of more than nine folds.** Its first nine show from `sm`, three whole rows, and its first eight
     below, four rows of two. The rest are in the same list, so they carry on its rows, and show while the
     control in the middle under them is open: a pill 44 px high with a 1 px `border-input` edge that reads
     "ดูรูปทั้งหมด (N รูป)" while closed and "ซ่อนรูป M รูป" while open, M being how many fold at that
     width. A set of nine or fewer is whole at every width, with no control. On paper every set is whole
-    (item 3).
+    (the same comment, item 3).
   - They fold and unfold without JavaScript: a native `<details>` and a `:has()` rule. A browser without
     `:has()` shows every photograph and no control (#148 comment 6649367649).
   - A photograph is a link to its file, which opens it in the lightbox as one of the set, the folded ones
@@ -4588,7 +4588,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   becomes `LatestAtFoot`, which both pages share, and `PostColumns`, without its picture and its two columns,
   `TextUnderField`. The utilities `plain-visual` and `deep-visual` leave with the cards that used them. The
   lightbox gives the focus back to its link also after the skip link was followed (§9.13). §2, §3, §3.1, §3.2,
-  §4, §5, §6, §7.1, §7.6, §7.8, §8.12, §9.1, §9.9, §9.11, §9.13 and §10 follow. No token changes its value. Authority: spec
+  §4, §5, §6, §7.1, §7.4, §7.6, §7.8, §8.12, §9.1, §9.9, §9.11, §9.13 and §10 follow. No token changes its value. Authority: spec
   #692 "The hero (every page)", "Activities", "Shared pieces" and "New rules" 4, and #701 comments
   8168702766, 8169369954 and 8172815977 (on a phone, the photographs' rows 16 px apart, and when and
   where on one edge in the hero without a picture).

@@ -957,8 +957,18 @@ async function factsForm(page: Page, title: string) {
 		const boxes = [...list.children].map((item) => item.getBoundingClientRect());
 		const left = Math.min(...boxes.map((box) => box.left));
 		const right = Math.max(...boxes.map((box) => box.right));
+		const texts = [...list.querySelectorAll("dt, dd")].map((part) => {
+			const words = document.createRange();
+			words.selectNodeContents(part);
+			return [...words.getClientRects()];
+		});
+		const wraps = texts.some(
+			(lines) => new Set(lines.map((line) => Math.round(line.top))).size > 1,
+		);
+		const end = Math.max(...texts.flat().map((line) => line.right));
+		const hugs = wraps || right - end <= 1;
 		const edges = new Set(boxes.map((box) => Math.round(box.left))).size;
-		return { items, top: boxes[0].top, left, middle: (left + right) / 2, edges };
+		return { items, top: boxes[0].top, left, middle: (left + right) / 2, edges, hugs };
 	});
 	return {
 		items: row.items,
@@ -967,6 +977,10 @@ async function factsForm(page: Page, title: string) {
 		fromTitle: Math.round(row.left - name.x),
 		/** How many lines from top to bottom the facts' green rules stand on. */
 		edges: row.edges,
+		/**
+		 * Whether their boxes end with their words, unless a line wraps, so the middle is the words'.
+		 */
+		hugs: row.hugs,
 	};
 }
 
@@ -1073,6 +1087,7 @@ test("an Activity's page opens on the light hero: the breadcrumb, เผยแ�
 								under: Math.round(fluid(width, 16, 0.02, 24)),
 								centred: withCard ? (expect.any(Boolean) as unknown) : true,
 								fromTitle: withCard ? 0 : (expect.any(Number) as unknown),
+								hugs: withCard ? (expect.any(Boolean) as unknown) : true,
 								edges: withCard ? (expect.any(Number) as unknown) : width < 640 ? 1 : facts.length,
 							},
 				size: Math.round(fluid(width, 26, 0.034, 44)),

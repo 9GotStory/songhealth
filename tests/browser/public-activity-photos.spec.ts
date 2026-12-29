@@ -500,7 +500,7 @@ test("an Activity's photos stand on the page's colour under the H2 ภาพก�
 			icons: await photos.locator("svg:not(a svg)").count(),
 			ground: await photos.evaluate((section) => getComputedStyle(section).backgroundColor),
 			middle: Math.abs(box.x + box.width / 2 - width / 2) <= 1,
-			control: [box.height >= 44, (await textStyle(control)).size],
+			control: [box.height >= 44 && box.width >= 44, (await textStyle(control)).size],
 			small: await smallTargets(photos),
 		};
 		expected[width] = {
