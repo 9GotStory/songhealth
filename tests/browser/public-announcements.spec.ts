@@ -365,7 +365,10 @@ test("/announcements lists current Announcements first and closed ones after, ea
 		closesToday: await datesOf(currentRecent),
 		undated: await datesOf(currentOld),
 	}).toEqual({
-		upcoming: [`เปิดรับ ${thaiDate(closes.tomorrow)}`],
+		upcoming: [
+			`เปิดรับ ${thaiDate(closes.tomorrow)}`,
+			`ปิดรับ ${thaiDate("2030-11-30T10:00:00.000Z")}`,
+		],
 		closed: [`ปิดรับ ${thaiDate(closes.yesterday)}`],
 		closesToday: [`ปิดรับ ${thaiDate(closes.today)}`],
 		undated: [],

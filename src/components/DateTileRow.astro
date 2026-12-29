@@ -89,7 +89,7 @@ const titleId = `date-tile-row-${crypto.randomUUID()}`;
 				<p class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-14 text-text-primary">
 					<span class:list={["rounded-pill border px-2.75 font-semibold", pill]}>
 						{STATUS_LABELS[status]}
-					</span>
+					</span>{" "}
 					{status === "upcoming" && data.opens_at && (
 						<span>
 							เปิดรับ{" "}
@@ -97,7 +97,7 @@ const titleId = `date-tile-row-${crypto.randomUUID()}`;
 								<DateText value={data.opens_at} />
 							</span>
 						</span>
-					)}
+					)}{" "}
 					{data.closes_at && (
 						<span class:list={[status === "open" && "font-semibold"]}>
 							ปิดรับ{" "}
