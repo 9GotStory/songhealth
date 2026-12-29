@@ -1,14 +1,14 @@
 // Screenshot content for the crop around a picture's focal point (#298): an Activity with four
-// photos, a Health Content and a Leadership. Every picture is tall, 600 × 1800, with an
+// photos and a Leadership. Every picture is tall, 600 × 1800, with an
 // accent-warm disc, a quarter of its width across, on the focal point its field's value carries.
 // The focal point is a quarter of the way across and three quarters of the way down. In a box no
 // taller than a square, the widest being 16:9, the picture's middle and its top both leave that
 // disc out, so the disc shows only when the crop keeps the focal point in view. The Activity's own
 // picture has it a quarter of the way down, which the picture's middle leaves out too, because the
 // Homepage's tile lays its gradient over the picture's lower part. Captures a close-up of each of
-// the six cropped pictures at 1440 and 375 px: the Activity's card on /activities, its photos on
-// its page and its tile on the Homepage, the Health Content's card and the Leadership's portrait
-// on the Homepage, and the Leadership's card on /about/leadership.
+// the five cropped pictures at 1440 and 375 px: the Activity's card on /activities, its photos on
+// its page and its tile on the Homepage, the Leadership's portrait on the Homepage, and the
+// Leadership's card on /about/leadership.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 
@@ -59,13 +59,6 @@ const fixtures: Fixtures = async ({ admin, helpers, picture }) => {
 		gallery,
 	});
 
-	const health = "[ตัวอย่าง] ดูแลสุขภาพช่วงอากาศเปลี่ยน";
-	await publish("health_content", {
-		title: health,
-		summary: "ดื่มน้ำให้เพียงพอ พักผ่อน และสวมหน้ากากเมื่อมีอาการไอหรือจาม",
-		featured_image: await focused(`ภาพ ${health}`, "#123c33", "#d1ebde"),
-	});
-
 	const person = "[ตัวอย่าง] ธนพล รักษ์ดี";
 	await publish("personnel", {
 		title: person,
@@ -90,7 +83,6 @@ const fixtures: Fixtures = async ({ admin, helpers, picture }) => {
 			name: `focal-home-activity-tile-${width}`,
 			path: `/@${width}>${titled("article", activity)}`,
 		},
-		{ name: `focal-home-health-card-${width}`, path: `/@${width}>${titled("article", health)}` },
 		{ name: `focal-home-leadership-${width}`, path: `/@${width}>${titled("li", person)}` },
 		{
 			name: `focal-person-card-${width}`,
