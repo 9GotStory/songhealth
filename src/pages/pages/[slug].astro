@@ -16,6 +16,7 @@
 // page, which EmDash records in its 404 log. A slug that changed is redirected by EmDash's
 // middleware before this page runs. A Basic Page belongs to no main-navigation section, so its
 // breadcrumb goes from หน้าแรก to its title.
+import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
 import RelatedDocuments from "../../components/RelatedDocuments.astro";
 import RichText from "../../components/RichText.astro";
@@ -62,7 +63,7 @@ const around =
 				<RelatedDocuments documents={documents} />
 			</StoryText>
 		) : (
-			<div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />
+			<HeroSpacer />
 		)}
 	</article>
 </SiteLayout>

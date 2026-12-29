@@ -41,9 +41,12 @@ const IMAGE_ALIAS = /import\s*\{[^}]*\bImage\s+as\s+(\w+)[^}]*\}\s*from\s*["']em
 /** An import of EmDash's rich-text renderer. */
 const IMPORTS_PORTABLE_TEXT = /import\s*\{[^}]*\bPortableText\b[^}]*\}\s*from\s*["']emdash\/ui["']/;
 
-/** An import of the pictures src/lib/further-pictures.ts gives, each checked there. */
+/**
+ * An import of the pictures src/lib/further-pictures.ts or activity-photos.ts gives, each checked
+ * there.
+ */
 const IMPORTS_CHECKED_PICTURES =
-	/import\s+type\s*\{\s*FurtherPicture\s*\}\s*from\s*["'][./]*lib\/further-pictures["']/;
+	/import\s+type\s*\{\s*(FurtherPicture|ActivityPhoto)\s*\}\s*from\s*["'][./]*lib\/(further-pictures|activity-photos)["']/;
 
 /** An import of the media check named `checkName` from src/lib/media.ts. */
 function importsCheck(checkName: string): RegExp {
@@ -85,7 +88,7 @@ const bodyRenderers = () => renderersOf(IMPORTS_PORTABLE_TEXT, "availableBody");
 describe("CMS images on public pages", () => {
 	it("finds the files that render EmDash's Image", async () => {
 		const files = (await imageRenderers()).map(({ file }) => file);
-		for (const file of ["components/ContentCard.astro", "components/CardPicture.astro"]) {
+		for (const file of ["components/ActivityPhotos.astro", "components/CardPicture.astro"]) {
 			assert.ok(files.includes(file), files.join(", "));
 		}
 	});
@@ -203,7 +206,7 @@ describe("a CMS picture cropped to its box", () => {
 		}
 		// A class written in the tag, and one in a list beside a constant: a person's portrait in its
 		// ring, which the Homepage's Leadership strip and the Leadership page share (#367).
-		for (const file of ["components/ContentCard.astro", "components/PersonPicture.astro"]) {
+		for (const file of ["components/ActivityPhotos.astro", "components/PersonPicture.astro"]) {
 			assert.ok(cropped.includes(file), `${file} is not among ${cropped.join(", ")}`);
 		}
 	});

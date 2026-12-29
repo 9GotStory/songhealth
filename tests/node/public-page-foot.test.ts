@@ -1,7 +1,7 @@
 // What a page of one item shows of its list at its foot (Feature 021 #699; spec #692 "New rules"
-// 4): the first of the list, in the list's order, without the page's own item, first for a News
-// page's "ข่าวล่าสุด", its four newest, then for a Health Content page's "ความรู้สุขภาพอื่น", its two
-// newest (#700).
+// 4): the first of the list, in the list's order, without the page's own item: four for a News
+// page's "ข่าวล่าสุด" and for an Activity's "กิจกรรมล่าสุด" (#701), and two for a Health Content
+// page's "ความรู้สุขภาพอื่น" (#700).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

@@ -358,7 +358,7 @@ Read "Every test", then the heading that fits the ticket's tests.
   every earlier test's fixtures and returns them to draft when it ends, so a later test's own
   fixtures lead in turn: `LeadingEntries` in `tests/browser/public.helpers.ts` holds them for the
   suite's `test.afterEach` (#314 retro: 2031 Announcements left published pushed the paging
-  test's own off the first page, as #313's left `testFirstPageByCount`'s).
+  test's own off the first page, as #313's left the first page's by count).
 - A gap that a margin on one item makes ("32 px under the featured card") is also read at the
   count where nothing follows that item: the list ends at its last item's box (#367 retro: the
   featured card's margin left 16 px under it with one leader, and only the review read the case).

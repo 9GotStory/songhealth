@@ -3,9 +3,9 @@
 // spec #51 "Public reads" (Basic Pages), `02` §3); /pages/{slug} has the illustration-led look
 // (Feature 021 #699), which this page takes with its own ticket. It opens on the deep field with
 // the Post page's header (Feature 012 #368; spec #365 "A Basic Page", decision 2; PostHeader.astro,
-// PostColumns.astro): the breadcrumb in white, the page's title as its one H1 in the Post page's
-// sizes and its summary at body-large, with no pill, icon tile or frame; the field is a Post
-// page's, the small glow and no ring, and reaches 40 px under the header below `sm` and 48 px from
+// TextUnderField.astro): the breadcrumb in white, the page's title as its one H1 in the Post page's
+// sizes and its summary at body-large, with no pill or icon tile; the field
+// has the small glow and no ring, and reaches 40 px under the header below `sm` and 48 px from
 // `sm`. Its body and related Documents follow on the page's colour, 32 px under the field below
 // `lg` and 40 px from `lg` (BasicPageText.astro), then the page's own 64 px, 80 px from `lg`,
 // before the footer. A page with neither ends with its field (spec #365 decision 9).
@@ -16,8 +16,8 @@
 import type { BasicPage } from "../lib/basic-pages";
 import type { NavigationSection } from "../lib/navigation";
 import BasicPageText from "./BasicPageText.astro";
-import PostColumns from "./PostColumns.astro";
 import PostHeader from "./PostHeader.astro";
+import TextUnderField from "./TextUnderField.astro";
 
 interface Props {
 	page: BasicPage;
@@ -30,7 +30,7 @@ const { title, summary } = page.entry.data;
 ---
 
 <article class="pb-16 lg:pb-20">
-	<PostColumns image={null}>
+	<TextUnderField>
 		<PostHeader
 			slot="header"
 			section={section}
@@ -39,5 +39,5 @@ const { title, summary } = page.entry.data;
 			summary={summary}
 		/>
 		<BasicPageText page={page} />
-	</PostColumns>
+	</TextUnderField>
 </article>

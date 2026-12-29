@@ -1,130 +1,112 @@
 ---
-// An Activity's photos, its gallery field (Feature 006 #148; spec #144 "An Activity's photos (its
-// gallery field)"), under the heading ภาพกิจกรรม. Each photo is a square thumbnail, four to a row
-// from lg and three below, that links to the photo's file, with its caption under it on at most
-// two lines. The first eight show, and the rest show while a native disclosure after them is open,
-// so its control sits under the photos it opens (the Product Owner's finding of 2026-11-04, spec
-// #144 Further Notes). The control reads "ดูรูปทั้งหมด (N รูป)" while closed and "ซ่อนรูป M รูป" while
-// open, and an Activity with eight photos or fewer has none.
+// "ภาพกิจกรรม" on an Activity's page (Feature 006 #148; Feature 021 #701; spec #692 "Activities"):
+// its photographs on the page's colour, under their heading and count, as 4:3 thumbnails, three to
+// a row from `sm` and two below, each with its whole caption under it. The page leaves the section
+// out when it has none.
 //
-// The heading is a page's section heading in Feature 008's look (SectionHeading): the gradient tile
-// with the `images` icon, the label กิจกรรม and the H2, 24 px above the photos and 28 px from sm
-// (Feature 009 #286; spec #280 "Post page: the text"; Product Owner,
-// 2026-11-14: #286 comment 6876267675, item 2). The section shows at once, with no effect, and the
-// Activity page places it under the columns (src/pages/activities/[slug].astro).
+// A set of more than nine folds: it shows its first nine from `sm`, three whole rows, and its first
+// eight below, four rows of two. The rest show while a native disclosure after them is open, so its
+// control sits under the photographs it opens. It reads "ดูรูปทั้งหมด (N รูป)" while closed and "ซ่อนรูป
+// M รูป" while open, where M is how many fold at that width. A set of nine or fewer is whole at
+// every width and has no control. On paper every set is whole (Product Owner, 2026-12-28: #701
+// comment 8169369954).
 //
-// A photo opens over the page in the lightbox, as one set with the folded ones, and the captions
-// stay under the thumbnails (Feature 019 #552; spec #551 decisions 2 and 8; Lightbox.astro). Where
-// the lightbox cannot open it, the link opens the file.
+// Folding needs no JavaScript: the photographs come before a <details> that holds only its
+// <summary>, and a :has() rule on the section shows the folded ones while it is open. The
+// photographs are one list, so the folded ones carry on the rows of the first (Product Owner,
+// 2026-11-05: #148 comment 6649367649). A browser without :has() would open the control and show
+// nothing, so there every photograph shows and the control does not (#144 user story 25: an old
+// phone; same comment). Chromium exposes the summary to assistive technology as a disclosure that
+// is expanded or collapsed and controls the list (tests/browser/public-activity-photos.spec.ts).
 //
-// Folding needs no JavaScript: the photos come before a <details> that holds only its <summary>,
-// and a :has() rule on the section shows the folded ones while it is open (the prototype's
-// mechanism, 7fde03e). The photos are one list, so the folded ones carry on the rows of the first
-// eight, where the prototype had two (Product Owner, 2026-11-05: #148 comment 6649367649). A
-// browser without :has() would open the control and show nothing, so there every photo shows and
-// the control does not (#144 user story 25: an old phone; same comment). Chromium exposes the
-// summary to assistive technology as a disclosure that is expanded or collapsed and controls the
-// list (tests/browser/public-activity-photos.spec.ts).
+// A photograph opens over the page in the lightbox, as one set with the folded ones (Feature 019
+// #552; spec #551 decisions 2 and 8; Lightbox.astro). Where the lightbox cannot open it, the link
+// opens the file.
 //
-// Each photo takes its alt text from the media library, as EmDash saves an image inside a repeater
-// the way it saves an image field (emdash 1.1.0 src/emdash-runtime.ts, the repeater sub-field
-// normalisation), and the alt text names its link. A photo without alt text is named by its
-// caption, else by its place, "ภาพที่ N", so no link goes without a name (WCAG 2.2 SC 2.4.4 and
-// 4.1.2; Product Owner, 2026-11-05: #148 comment 6649367649). A photo whose media item was deleted
-// in Admin is left out and not counted (src/lib/media.ts), and the link opens the file as it was
-// uploaded (src/components/PostColumns.astro says how).
-//
-// A thumbnail crops its photo around the middle, or around the focal point the photo had in the
-// media library when staff picked it in the Admin, which the field's value keeps and EmDash's Image
-// applies while it takes no placeholder (emdash 1.1.0 src/components/EmDashImage.astro,
-// src/media/focal-point.ts; docs/agents/emdash-1.1.0.md "Media"), as
-// src/components/ContentCard.astro and src/components/CardPicture.astro crop their pictures,
-// where the spec says "centre crop" (Product Owner, 2026-11-05: #148 comment 6649367649).
-import Images from "@lucide/astro/icons/images";
+// A thumbnail crops its photograph around the middle, or around the focal point staff set, which
+// EmDash's Image applies while it takes no placeholder (emdash 1.1.0
+// src/components/EmDashImage.astro, src/media/focal-point.ts; docs/agents/emdash-1.1.0.md "Media";
+// Product Owner, 2026-11-05: #148 comment 6649367649). Under the pointer and on the keyboard's
+// focus it grows by 4 % inside its frame, where motion is allowed, and under forced colours the
+// frame keeps an edge. The heading and the photographs that show at first rise in as they come into
+// the window; those the control opens show at once.
 import { Image } from "emdash/ui";
-import type { ActivityData } from "../lib/activities";
-import { availableMedia, lightboxData, mediaFileHref } from "../lib/media";
+import type { ActivityPhoto } from "../lib/activity-photos";
+import { lightboxData } from "../lib/media";
 import Lightbox from "./Lightbox.astro";
-import SectionHeading from "./SectionHeading.astro";
+import SectionTitle from "./SectionTitle.astro";
 
 interface Props {
-	/** The Activity's gallery field's value. */
-	gallery: ActivityData["gallery"];
-	/** The section's place on the page, such as the page's column. */
-	class?: string;
+	photos: readonly ActivityPhoto[];
 }
 
-/** How many photos show before the rest fold away. */
-const SHOWN = 8;
+/** How many photographs of a set that folds show before it is opened: below `sm`, and from it. */
+const SHOWN = { base: 8, sm: 9 };
 
-/** A thumbnail's width: a quarter of the 75 rem page container from lg, a third below it. */
-const THUMBNAIL_SIZES = "(min-width: 64rem) 18rem, 33vw";
+const { photos } = Astro.props;
+const folds = photos.length > SHOWN.sm;
 
-const runtime = Astro.locals.emdash;
-const photos = (
-	await Promise.all(
-		(Astro.props.gallery ?? []).map(async ({ image, caption }) => {
-			const available = await availableMedia(image, runtime);
-			const href = available && mediaFileHref(available, runtime);
-			return available && href ? { image: available, href, caption } : undefined;
-		}),
-	)
-).filter((photo) => photo !== undefined);
-const folded = photos.length - SHOWN;
+/** What the photograph at `index` does: it rises in, or waits for the control. */
+function showing(index: number): string {
+	const opened = "group-has-[details[open]]/photos:block print:block";
+	if (!folds || index < SHOWN.base) return "scroll-reveal";
+	return index < SHOWN.sm
+		? `sm:scroll-reveal max-sm:supports-[selector(:has(a))]:hidden ${opened}`
+		: `supports-[selector(:has(a))]:hidden ${opened}`;
+}
 ---
 
-{photos.length > 0 && (
-	<section
-		aria-labelledby="activity-gallery"
-		class:list={["group/photos flex flex-col gap-6 sm:gap-7", Astro.props.class]}
-	>
-		<SectionHeading id="activity-gallery" label="กิจกรรม" title="ภาพกิจกรรม">
-			<Images slot="icon" class="shrink-0" size={24} />
-		</SectionHeading>
-		<div class="flex flex-col gap-4">
-			<ul id="activity-photos" class="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
-				{photos.map((photo, index) => (
-					<li
-						class:list={[
-							index >= SHOWN &&
-								"group-has-[details[open]]/photos:block supports-[selector(:has(a))]:hidden",
-						]}
-					>
-						<figure class="flex flex-col gap-1">
-							<a
-								class="block overflow-hidden rounded-14"
-								href={photo.href}
-								{...lightboxData("photos", photo.image)}
-							>
-								<Image
-									image={photo.image}
-									alt={photo.image.alt || photo.caption || `ภาพที่ ${index + 1}`}
-									sizes={THUMBNAIL_SIZES}
-									placeholder={false}
-									class="aspect-square w-full bg-surface-soft object-cover"
-								/>
-							</a>
-							{photo.caption && (
-								<figcaption class="line-clamp-2 text-small wrap-anywhere text-text-secondary">
-									{photo.caption}
-								</figcaption>
-							)}
-						</figure>
-					</li>
-				))}
-			</ul>
-			{folded > 0 && (
-				<details class="group/control hidden supports-[selector(:has(a))]:block">
-					<summary
-						aria-controls="activity-photos"
-						class="inline-flex min-h-11 w-fit cursor-pointer list-none items-center rounded-pill border border-border-input bg-surface-base px-5 text-label text-brand-primary hover:bg-surface-soft [&::-webkit-details-marker]:hidden"
-					>
-						<span class="group-open/control:hidden">ดูรูปทั้งหมด ({photos.length} รูป)</span>
-						<span class="hidden group-open/control:inline">ซ่อนรูป {folded} รูป</span>
-					</summary>
-				</details>
-			)}
-		</div>
-		<Lightbox />
-	</section>
-)}
+<section
+	aria-labelledby="activity-gallery"
+	class="group/photos bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]"
+>
+	<div class="page-container">
+		<SectionTitle
+			id="activity-gallery"
+			title="ภาพกิจกรรม"
+			lead={`${photos.length} รูป`}
+			class="scroll-reveal"
+		/>
+		<ul id="activity-photos" class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:gap-4">
+			{photos.map(({ image, href, alt, caption }, index) => (
+				<li class={`min-w-0 ${showing(index)}`}>
+					<figure>
+						<a
+							class="group block overflow-hidden rounded-18 forced-colors:border"
+							href={href}
+							{...lightboxData("photos", image)}
+						>
+							<Image
+								image={image}
+								alt={alt}
+								sizes="(min-width: 80rem) 24rem, (min-width: 40rem) 33vw, 50vw"
+								placeholder={false}
+								class="aspect-4/3 w-full bg-surface-soft object-cover motion-safe:transition-transform motion-safe:duration-400 motion-safe:group-hover:scale-104 motion-safe:group-focus-visible:scale-104"
+							/>
+						</a>
+						{caption && (
+							<figcaption class="mt-1.5 text-14 wrap-anywhere text-text-secondary">
+								{caption}
+							</figcaption>
+						)}
+					</figure>
+				</li>
+			))}
+		</ul>
+		{folds && (
+			<details class="group/control mt-4 hidden text-center supports-[selector(:has(a))]:block print:hidden">
+				<summary
+					aria-controls="activity-photos"
+					class="inline-flex min-h-11 w-fit cursor-pointer list-none items-center rounded-pill border border-border-input bg-surface-base px-5 text-copy font-semibold text-brand-dark hover:bg-surface-soft [&::-webkit-details-marker]:hidden"
+				>
+					<span class="group-open/control:hidden">ดูรูปทั้งหมด ({photos.length} รูป)</span>
+					<span class="hidden group-open/control:inline">
+						ซ่อนรูป <span class="sm:hidden">{photos.length - SHOWN.base}</span>
+						<span class="max-sm:hidden">{photos.length - SHOWN.sm}</span> รูป
+					</span>
+				</summary>
+			</details>
+		)}
+	</div>
+	<Lightbox />
+</section>

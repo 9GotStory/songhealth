@@ -70,10 +70,8 @@ import {
 	chipsWith,
 	deepField,
 	DESKTOP_VIEWPORT,
-	drawingRounds,
 	emptyLook,
 	emptyLookAsSpecified,
-	entersAfter,
 	expect,
 	expectBreadcrumb,
 	expectFilteredEmpty,
@@ -86,9 +84,10 @@ import {
 	expectPreviewRenders,
 	expectSiteNotFound,
 	expectVisibleFocusOnEveryStop,
+	footCardsLie,
 	heldBack,
-	heroFormOf,
 	HERO_WIDTHS,
+	heroFormOf,
 	holdsNoLines,
 	HOME_CRUMB,
 	itemsPerRow,
@@ -96,25 +95,24 @@ import {
 	lightsOf,
 	listedItem,
 	listedTitles,
+	listMotion,
 	LONGEST_TITLE,
 	LONGEST_TOPIC,
-	OFF_CENTRE_FOCAL_POINT,
 	menuEntry,
+	OFF_CENTRE_FOCAL_POINT,
 	ownTitles,
 	pageDrawn,
 	PHONE_VIEWPORT,
 	pictureFrame,
 	readFocusBelowWindow,
 	roomUnderHero,
-	roundsOf,
 	SECTION_CRUMBS,
-	selfRunningEnds,
 	settled,
-	smallTargets,
 	SHOWN_BY_FOCUS_ALONE,
 	shownAddress,
 	shownOpacity,
 	siteTitleParts,
+	smallTargets,
 	test,
 	testAccessibilityAndReflow,
 	TEXT_SPACING,
@@ -1165,60 +1163,18 @@ test("each list moves only when motion is allowed: its hero, its pager and an em
 	});
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
-	const height = () => page.evaluate(() => document.documentElement.scrollHeight);
-	const running = () => page.evaluate(() => document.getAnimations().length);
 	for (const list of NEWS_LISTS) {
-		const { hero, main, cards, pager, message, title, lead, views } = listParts(page);
-		await page.emulateMedia({ reducedMotion: "reduce", media: "screen" });
-		await page.goto(list.path);
-		if ((await cards.count()) === 0) {
-			seen[list.path] = "no card under the hero";
-			expected[list.path] = "cards";
-			continue;
-		}
-		const still = { running: await running(), held: await heldBack(main), height: await height() };
-		await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
-		await page.goto(list.path);
-		const paper = { running: await running(), held: await heldBack(main) };
-		await page.emulateMedia({ media: "screen" });
-		await page.goto(list.path);
-		await pageDrawn(page);
-		const last = cards.last();
-		const atOnce: Record<string, number> = {};
-		for (const [name, part] of Object.entries({ title, lead, views, pager })) {
-			atOnce[name] = (await part.count()) === 1 ? await entersAfter(part) : NaN;
-		}
-		const moving = {
-			atOnce,
-			drawings: (await hero.count()) ? await drawingRounds(hero) : "no hero",
-			waits: await shownOpacity(last),
-			height: await height(),
-			longest: Math.max(0, ...(await selfRunningEnds(page.locator("html")))) <= 5_000,
-		};
-		await last.scrollIntoViewIfNeeded();
-		const comes = await settled(() => shownOpacity(last), 1);
-		await page.goto(list.path);
-		const focused = await readFocusBelowWindow(last);
-		await page.goto(`${list.path}?page=10000`);
-		const empty = {
-			enters: (await message.count()) ? await entersAfter(message) : NaN,
-			drawings: (await hero.count()) ? await drawingRounds(hero) : "no hero",
-		};
-		seen[list.path] = { still, paper, moving, comes, focused, empty };
-		expected[list.path] = {
-			still: { running: 0, held: [], height: still.height },
-			paper: { running: 0, held: [] },
-			moving: {
-				atOnce: { title: -1, lead: -1, views: -1, pager: -1 },
-				drawings: roundsOf(list.drawings.card),
-				waits: 0,
-				height: still.height,
-				longest: true,
-			},
-			comes: 1,
-			focused: SHOWN_BY_FOCUS_ALONE,
-			empty: { enters: -1, drawings: roundsOf(list.drawings.centred) },
-		};
+		const { hero, cards, pager, message, title, lead, views } = listParts(page);
+		const motion = await listMotion(page, {
+			path: list.path,
+			hero,
+			cards,
+			atOnce: { title, lead, views, pager },
+			message,
+			drawings: list.drawings,
+		});
+		seen[list.path] = motion.seen;
+		expected[list.path] = motion.expected;
 	}
 	expect(seen).toEqual(expected);
 });
@@ -1553,27 +1509,9 @@ test("at a News page's foot ข่าวล่าสุด shows the four newest
 		last: true,
 		ground: await tokenColor(page, "surface-base"),
 	};
-	for (const width of [320, 639, 640, 767, 768, 1023, 1024, 1099, 1100, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		const first = await boxOf(cards.first(), `the first card at ${width} px`);
-		const next = await boxOf(cards.nth(1), `the second card at ${width} px`);
-		const frame = await boxOf(pictureFrame(cards.first()), `the first picture at ${width} px`);
-		seen[width] = {
-			rows: await itemsPerRow(cards),
-			apart: Math.round(
-				width < 640 ? next.y - first.y - first.height : next.x - first.x - first.width,
-			),
-			frame:
-				width < 640
-					? [Math.round(frame.width), Math.round(frame.height)]
-					: (frame.width / frame.height).toFixed(2),
-		};
-		expected[width] = {
-			rows: width < 640 ? [1, 1, 1, 1] : width < 1024 ? [2, 2] : [4],
-			apart: width >= 1100 ? 24 : width >= 768 ? 16 : 12,
-			frame: width < 640 ? [96, 96] : (4 / 3).toFixed(2),
-		};
-	}
+	const lie = await footCardsLie(page, cards);
+	Object.assign(seen, lie.seen);
+	Object.assign(expected, lie.expected);
 	for (const width of [1440, 375]) {
 		await page.setViewportSize({ width, height: 900 });
 		for (const [index, natural] of [

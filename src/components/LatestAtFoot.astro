@@ -1,0 +1,38 @@
+---
+// The newest others of an item's list at the foot of its page (Feature 021 #699; spec #692 "Shared
+// pieces", "More at a page's foot"): a News page's "ข่าวล่าสุด" and an Activity's "กิจกรรมล่าสุด"
+// (#701), small cards on white with the link to the whole list. Two to a row from `sm`, four from
+// `lg` and rows below; fewer than four keep their size, and the free places at the right stay
+// empty. The page chooses them (src/lib/page-foot.ts) and leaves the section out without any.
+//
+// The heading and the cards rise in as they come into the window, where motion is allowed.
+import type { ComponentProps } from "astro/types";
+import SectionTitle from "./SectionTitle.astro";
+import SmallCard from "./SmallCard.astro";
+
+type CardProps = ComponentProps<typeof SmallCard>;
+
+interface Props extends Pick<CardProps, "icon" | "whole"> {
+	/** The heading's id, unique on the page. */
+	id: string;
+	title: string;
+	/** The whole list: its address and the link's words. */
+	link: { href: string; text: string };
+	cards: ReadonlyArray<Pick<CardProps, "href" | "title" | "date" | "image">>;
+}
+
+const { id, title, link, cards, icon, whole } = Astro.props;
+---
+
+<section aria-labelledby={id} class="bg-surface-base py-[clamp(1.75rem,4vw,3.5rem)]">
+	<div class="page-container">
+		<SectionTitle id={id} title={title} link={link} class="scroll-reveal" />
+		<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4 wide:gap-6">
+			{cards.map((card) => (
+				<li class="scroll-reveal min-w-0">
+					<SmallCard {...card} icon={icon} whole={whole} />
+				</li>
+			))}
+		</ul>
+	</div>
+</section>

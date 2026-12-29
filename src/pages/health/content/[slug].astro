@@ -21,6 +21,7 @@ import { getEmDashEntry } from "emdash";
 import ChipRow from "../../../components/ChipRow.astro";
 import DateText from "../../../components/DateText.astro";
 import HeroPicture from "../../../components/HeroPicture.astro";
+import HeroSpacer from "../../../components/HeroSpacer.astro";
 import InnerHero from "../../../components/InnerHero.astro";
 import OtherHealthContent from "../../../components/OtherHealthContent.astro";
 import RichText from "../../../components/RichText.astro";
@@ -132,5 +133,5 @@ const others = othersAtFoot(await latestHealthContent(OTHERS + 1), content.id, O
 		)}
 	</article>
 	{others.length > 0 && <OtherHealthContent entries={others} />}
-	{!hasText && others.length === 0 && <div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />}
+	{!hasText && others.length === 0 && <HeroSpacer />}
 </SiteLayout>

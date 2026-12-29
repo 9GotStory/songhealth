@@ -1,32 +1,43 @@
 ---
-// An Activity page, /activities/{slug} (Feature 003 #56; spec #51 "Public reads" (Activities) and
-// "Errors, redirects, preview and SEO"): when and where it was held, its description (the
-// summary), who took part, its picture and its captioned photos. From lg its header and details
-// read beside its picture, and the photos come after both columns, across the page's column, so
-// the picture never covers them (Feature 006 #147; spec #144 "Post pages: News, Activity and
-// Health Content"; src/components/PostColumns.astro). Its header, with its breadcrumb, lies on the
-// deep field, so the page gives the shell no crumbs, and its details card is the text under it
-// (Feature 009 #285; src/components/PostHeader.astro). The photos fold after the first eight
-// (src/components/ActivityPhotos.astro), and start 48 px under the columns and 64 px from sm
-// (Feature 009 #286; spec #280 "Post page: the text").
+// An Activity's page, /activities/{slug} (Feature 003 #56; spec #51 "Public reads" (Activities) and
+// "Errors, redirects, preview and SEO"; Feature 021 #701: spec #692 "Activities"). It opens on the
+// light hero (InnerHero.astro) with its publication date and title, then when and where it was
+// held, each only when it is set, and its picture whole in the hero's card (HeroPicture.astro), or
+// centred without one. Its story, the summary, and who took part follow in one column
+// (StoryText.astro; Product Owner, 2026-12-28: #701 comment 8169369954), then its photographs
+// (ActivityPhotos.astro) and the four most recently held other Activities (LatestAtFoot.astro). A
+// part the Activity lacks is left out with its room.
 //
 // getEmDashEntry returns the published entry, or the draft when the request carries a valid
 // signed preview token for it (emdash 1.1.0 src/query.ts resolveEmDashEntry). Anything else
 // answers with the site 404 page, which EmDash records in its 404 log. A slug that changed is
 // redirected by EmDash's middleware before this page runs.
+//
+// A picture whose media item was deleted in Admin is left out (src/lib/media.ts).
 import { getEmDashEntry } from "emdash";
 import ActivityPhotos from "../../components/ActivityPhotos.astro";
 import DateText from "../../components/DateText.astro";
-import DetailItem from "../../components/DetailItem.astro";
-import PostColumns from "../../components/PostColumns.astro";
-import PostHeader from "../../components/PostHeader.astro";
+import HeroPicture from "../../components/HeroPicture.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import LatestAtFoot from "../../components/LatestAtFoot.astro";
+import StoryText from "../../components/StoryText.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import {
 	ACTIVITIES_PATH,
 	ACTIVITIES_TITLE,
+	activityDate,
 	activityPath,
+	latestActivities,
 	type ActivityData,
 } from "../../lib/activities";
+import { activityPhotos } from "../../lib/activity-photos";
+import { availableMedia } from "../../lib/media";
+import { othersAtFoot } from "../../lib/page-foot";
+import { isPortrait } from "../../lib/picture-shape";
+
+/** How many other Activities the page's foot shows. */
+const LATEST = 4;
 
 const slug = Astro.params.slug ?? "";
 const { entry, isPreview, error } = await getEmDashEntry<"activities", ActivityData>(
@@ -37,14 +48,22 @@ if (error) throw error;
 if (!entry) return Astro.rewrite("/404");
 
 const activity = entry.data;
-const hasDetails =
-	!!activity.activity_at || !!activity.location_text || !!activity.participants_text;
+const runtime = Astro.locals.emdash;
+const image = await availableMedia(activity.featured_image, runtime);
+const photos = await activityPhotos(activity.gallery, runtime);
+const latest = othersAtFoot(await latestActivities(LATEST + 1), activity.id, LATEST);
+const { activity_at: heldAt, location_text: place, summary, participants_text: people } = activity;
+const hasText = Boolean(summary || people);
+const next = hasText || (photos.length === 0 && latest.length > 0) ? "surface-base" : "bg-page";
+const fact = "border-l-3 border-brand-primary pl-3.5";
+const label = "text-14 text-text-secondary-on-soft";
+const value = "text-copy font-semibold wrap-anywhere text-brand-dark";
 ---
 
 <SiteLayout
 	title={activity.seo?.title || activity.title}
 	section="news"
-	description={activity.summary ?? undefined}
+	description={summary ?? undefined}
 	canonical={activityPath(entry.id)}
 	entry={{
 		collection: "activities",
@@ -54,34 +73,81 @@ const hasDetails =
 	}}
 	noindex={isPreview}
 >
-	<article class="flex flex-col gap-12 pb-16 sm:gap-16 lg:pb-20">
-		<PostColumns image={activity.featured_image}>
-			<PostHeader
-				slot="header"
-				section="news"
-				crumbs={[{ label: ACTIVITIES_TITLE, href: ACTIVITIES_PATH }, { label: activity.title }]}
-				title={activity.title}
-				summary={activity.summary}
-				date={activity.publishedAt}
-			/>
-			{hasDetails && (
-				<dl class="flex max-w-3xl flex-col gap-3 rounded-24 bg-surface-base p-5 shadow-card">
-					{activity.activity_at && (
-						<DetailItem term="วันที่จัดกิจกรรม">
-							<DateText value={activity.activity_at} />
-						</DetailItem>
+	<article>
+		<InnerHero
+			section="news"
+			crumbs={[{ label: ACTIVITIES_TITLE, href: ACTIVITIES_PATH }, { label: activity.title }]}
+			title={activity.title}
+			titleSize={44}
+			next={next}
+			card={image !== undefined}
+			tall={image && isPortrait(image)}
+			around={{ topLeft: "heart", topRight: "camera" }}
+		>
+			{activity.publishedAt && (
+				<p slot="over-title" class="mb-2 text-14 text-text-secondary-on-soft">
+					เผยแพร่ <DateText value={activity.publishedAt} />
+				</p>
+			)}
+			{(heldAt || place) && (
+				<dl
+					class:list={[
+						"mt-[clamp(1rem,2vw,1.5rem)] flex flex-wrap gap-x-7 gap-y-3 text-left",
+						!image && "justify-center",
+					]}
+				>
+					{heldAt && (
+						<div class={fact}>
+							<dt class={label}>วันที่จัดกิจกรรม</dt>
+							<dd class={value}>
+								<DateText value={heldAt} />
+							</dd>
+						</div>
 					)}
-					{activity.location_text && (
-						<DetailItem term="สถานที่จัดกิจกรรม">{activity.location_text}</DetailItem>
-					)}
-					{activity.participants_text && (
-						<DetailItem term="ผู้เข้าร่วม">
-							<span class="whitespace-pre-line">{activity.participants_text}</span>
-						</DetailItem>
+					{place && (
+						<div class={`min-w-0 ${fact}`}>
+							<dt class={label}>สถานที่จัดกิจกรรม</dt>
+							<dd class={value}>{place}</dd>
+						</div>
 					)}
 				</dl>
 			)}
-		</PostColumns>
-		<ActivityPhotos gallery={activity.gallery} class="page-container" />
+			{image && (
+				<div slot="card" class="relative min-w-0">
+					<HeroPicture image={image} drawings={["camera", "heart"]} />
+				</div>
+			)}
+		</InnerHero>
+		{hasText && (
+			<StoryText>
+				{summary && (
+					<p class="text-body-large wrap-anywhere whitespace-pre-line text-text-primary">
+						{summary}
+					</p>
+				)}
+				{people && (
+					<dl>
+						<dt class="text-14 text-text-secondary">ผู้เข้าร่วม</dt>
+						<dd class="text-copy wrap-anywhere whitespace-pre-line text-text-primary">{people}</dd>
+					</dl>
+				)}
+			</StoryText>
+		)}
+		{photos.length > 0 && <ActivityPhotos photos={photos} />}
 	</article>
+	{latest.length > 0 && (
+		<LatestAtFoot
+			id="latest-activities"
+			title="กิจกรรมล่าสุด"
+			link={{ href: ACTIVITIES_PATH, text: "กิจกรรมทั้งหมด" }}
+			cards={latest.map(({ id, data }) => ({
+				href: activityPath(id),
+				title: data.title,
+				date: activityDate(data),
+				image: data.featured_image,
+			}))}
+			icon="camera"
+		/>
+	)}
+	{!hasText && photos.length === 0 && latest.length === 0 && <HeroSpacer />}
 </SiteLayout>
