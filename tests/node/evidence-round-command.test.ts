@@ -38,7 +38,10 @@ class RoundBox extends Sandbox {
 				'echo "called: $*"; echo "failed pages: $PLAYWRIGHT_OUTPUT_DIR"; exit "${SUITES_EXIT:-0}"',
 			);
 			this.script("repo/scripts/dev-runtime-verify.sh", 'echo "VERIFY: PASS"');
-			this.script("repo/scripts/dev-runtime-residue.sh", 'echo "RESIDUE: NONE"');
+			this.script(
+				"repo/scripts/dev-runtime-residue.sh",
+				'if [ -n "${LEFT:-}" ]; then echo "$LEFT"; echo "RESIDUE: FOUND"; exit 1; fi; echo "RESIDUE: NONE"',
+			);
 			for (const suite of SUITES) this.write(`repo/tests/browser/${suite}.spec.ts`, "");
 			const git = (...args: string[]) =>
 				execFileSync(GIT, ["-C", this.path("repo"), ...args], {
@@ -85,12 +88,13 @@ const wholeSuites = (box: RoundBox, suites = 0) =>
 
 /**
  * Runs the round with `args`; `calls` are the lines its browser step's file must hold. The changed
- * suite has passed whole, unless `whole` is false, in a worktree with changes when `dirty`.
+ * suite has passed whole, unless `whole` is false, in a worktree with changes when `dirty`. `left`
+ * is what the runtime holds of an earlier run's.
  */
 async function round(
 	args: string[],
 	wanted: Wanted,
-	{ reviewed = true, whole = true, dirty = false, calls = [] as string[] } = {},
+	{ reviewed = true, whole = true, dirty = false, left = "", calls = [] as string[] } = {},
 ): Promise<void> {
 	const box = new RoundBox();
 	try {
@@ -106,6 +110,7 @@ async function round(
 			PATH: process.env.PATH!,
 			HOME: box.path("home"),
 			EVIDENCE_ROUND_MIN_MIB: "1",
+			LEFT: left,
 		};
 		const command = [box.path("repo/scripts/evidence-round.sh"), box.path("693/runs/round-1")];
 		const ran = await runProgram(box, tool("bash"), [...command, ...args], { env });
@@ -234,6 +239,17 @@ describe("the evidence round", () => {
 			["--before-review"],
 			{ want: 0 },
 			{ reviewed: false, whole: false, calls: ["called: npm run test:browser"] },
+		));
+
+	// #702 retro: a run that timed out had left 15 Documents, which the round found at its end.
+	it("refuses to start while an earlier run's fixtures are on the runtime, and names them and the command that removes them", () =>
+		round(
+			[],
+			{
+				want: 2,
+				has: ["LEFT: 15 synthetic documents entries", "scripts/remove-synthetic.ts --apply"],
+			},
+			{ left: "LEFT: 15 synthetic documents entries" },
 		));
 
 	it("refuses an argument it does not know", () => round(["--wiat"], { want: 2, has: ["usage:"] }));

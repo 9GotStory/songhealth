@@ -33,7 +33,8 @@ export const grepFor = (cases: readonly string[]): string =>
 
 /**
  * The copy of `suite` beside it, so that its imports resolve, which puts `css` last in the head of
- * each page the `page` fixture opens. The unchanged copy has no `css`.
+ * each page of the `page` fixture and of a browser the case launches itself, as `withLargeText`
+ * does (#702 retro). The unchanged copy has no `css`.
  */
 export function styleCopy(
 	suite: { path: string; text: string },
@@ -44,14 +45,27 @@ export function styleCopy(
 		css === undefined
 			? ""
 			: `
-test.beforeEach(async ({ page }) => {
-	await page.addInitScript((css) => {
-		document.addEventListener("DOMContentLoaded", () => {
-			const style = document.createElement("style");
-			style.textContent = css;
-			document.head.append(style);
-		});
-	}, ${JSON.stringify(css)});
+test.beforeEach(async ({ page, playwright }) => {
+	const add = (page) =>
+		page.addInitScript((css) => {
+			document.addEventListener("DOMContentLoaded", () => {
+				const style = document.createElement("style");
+				style.textContent = css;
+				document.head.append(style);
+			});
+		}, ${JSON.stringify(css)});
+	await add(page);
+	const launch = playwright.chromium.launch.bind(playwright.chromium);
+	playwright.chromium.launch = async (options) => {
+		const browser = await launch(options);
+		const newPage = browser.newPage.bind(browser);
+		browser.newPage = async (options) => {
+			const page = await newPage(options);
+			await add(page);
+			return page;
+		};
+		return browser;
+	};
 });
 `;
 	return { path: join(dirname(suite.path), `mut-${name}.spec.ts`), text: suite.text + added };
