@@ -197,7 +197,10 @@ test("a view of /announcements names itself as canonical, with its type and a va
 		["?page=2&type=procurement", "?type=procurement&page=2"],
 		["?type=procurement&page=1", "?type=procurement"],
 		["?type=procurement&page=abc", "?type=procurement"],
+		["?type=procurement&page=0", "?type=procurement"],
+		["?type=procurement&page=10001", "?type=procurement"],
 		["?type=procurement&type=general", "?type=procurement"],
+		["?type=no%26such%3Dtype", "?type=no%26such%3Dtype"],
 	];
 	const seen: Record<string, string | undefined> = {};
 	for (const [view] of views) seen[view] = await canonicalOf(view);

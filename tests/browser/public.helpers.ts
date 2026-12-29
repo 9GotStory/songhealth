@@ -1085,35 +1085,29 @@ export async function lightRowTile(page: Page, lines: readonly ExpectedTileLine[
  * An Announcement's date tile as spec #417 sets it (#419), for the date `shown` ("4 ม.ค. 2574",
  * as thaiDate gives it) at the window's `width`: read by assistive technology (Product Owner,
  * 2026-11-23: #419 comment 7100237929); the day bold at H3 size below `sm` and H2 size from `sm`,
- * over the month and year regular at small size. A current Announcement's is the light tile, its
- * day `brand-primary` and its month and year `brand-dark` (decision 12); a closed one's is
- * `surface-base` with a 1 px `border-default` edge, both lines `text-secondary` (decision 13).
+ * over the month and year regular at small size. It is the light tile, its
+ * day `brand-primary` and its month and year `brand-dark` (decision 12).
  */
-export async function announcementDateTile(
-	page: Page,
-	shown: string,
-	width: number,
-	closed = false,
-) {
+export async function announcementDateTile(page: Page, shown: string, width: number) {
 	const [day = "", ...monthAndYear] = shown.split(" ");
 	const lines: ExpectedTileLine[] = [
 		{
 			line: day,
-			token: closed ? "text-secondary" : "brand-primary",
+			token: "brand-primary",
 			size: width >= 640 ? 34 : 24,
 			weight: "700",
 		},
 		{
 			line: monthAndYear.join(" "),
-			token: closed ? "text-secondary" : "brand-dark",
+			token: "brand-dark",
 			size: 13,
 			weight: "400",
 		},
 	];
 	return {
 		decorative: false,
-		ground: [await tokenColor(page, closed ? "surface-base" : "surface-soft"), "none"],
-		edge: closed ? `1px solid ${await tokenColor(page, "border-default")}` : "none",
+		ground: [await tokenColor(page, "surface-soft"), "none"],
+		edge: "none",
 		lines: await tileLinesIn(page, lines),
 	};
 }
@@ -1122,13 +1116,10 @@ export async function announcementDateTile(
 export const announcementDateTileOf = (row: Locator) =>
 	row.locator("time").first().locator("xpath=..");
 
-/**
- * An Announcement row's date tile, the date it shows (as thaiDate gives it) and whether it closed.
- */
-interface DateTileRow {
+/** An Announcement's row and the date its tile shows, as thaiDate gives it. */
+interface DatedRow {
 	row: Locator;
 	shown: string;
-	closed?: boolean;
 }
 
 /**
@@ -1139,7 +1130,7 @@ interface DateTileRow {
  */
 export async function announcementDateTilesAcross(
 	page: Page,
-	rows: DateTileRow[],
+	rows: DatedRow[],
 	shownAt = (_width: number) => rows.length,
 ) {
 	const size = page.viewportSize();
@@ -1148,11 +1139,11 @@ export async function announcementDateTilesAcross(
 		await page.setViewportSize({ width, height: 900 });
 		seen[width] = [];
 		expected[width] = [];
-		for (const { row, shown, closed } of rows.slice(0, shownAt(width))) {
+		for (const { row, shown } of rows.slice(0, shownAt(width))) {
 			const tile = announcementDateTileOf(row);
 			seen[width].push({ look: await rowTileLook(tile), shape: await rowTileShape(tile) });
 			expected[width].push({
-				look: await announcementDateTile(page, shown, width, closed),
+				look: await announcementDateTile(page, shown, width),
 				shape: rowTileShapeAt(width),
 			});
 		}

@@ -9,11 +9,9 @@
 // at /announcements/{slug} shows its type, its announcement, open and close dates, its details and
 // the Documents attached to it, each linking to its Document page. Drafts, unpublished and trashed
 // Announcements never show, and attached Documents that are not published are left out. The list
-// opens on the deep field under the label แจ้งให้ทราบ, with its rows over the field's lower edge
-// Announcements never show, and attached Documents that are not published are left out. The list
 // opens on the light hero, whose chips narrow it to one type (`?type=`), and shows its
 // Announcements as date-tile rows in one panel (Feature 021 #702; `docs/design/DESIGN.md` §7.3 and
-// §7.9). widths). Fixtures are synthetic Announcements, Documents with synthetic PDF files and
+// §7.9). Fixtures are synthetic Announcements, Documents with synthetic PDF files and
 // announcement_type terms, made through the native API and removed afterwards. The runtime may
 // hold other Announcements (the demo dataset, the Product Owner's own), so assertions look only at
 // this suite's uniquely titled fixtures. Close dates of "today" and "yesterday" are taken on the
@@ -624,9 +622,10 @@ function rowLies(row: Locator, type: string | undefined) {
 		);
 		if (!tile || !title) return "no tile or title";
 		const { paddingTop, paddingRight } = getComputedStyle(article);
+		const radius = getComputedStyle(article.querySelector("time")!.parentElement!).borderRadius;
 		return {
 			inside: [paddingTop, paddingRight, `${px(tile.left - place.left)}px`],
-			tile: [px(tile.width), px(tile.height)],
+			tile: [px(tile.width), px(tile.height), radius],
 			middle: Math.abs(tile.top + tile.height / 2 - (place.top + place.height / 2)) <= 1,
 			toWords: px(title.left - tile.right),
 			type: !typeBox
@@ -643,7 +642,7 @@ function rowLies(row: Locator, type: string | undefined) {
 	}, type);
 }
 
-/** The same as DESIGN.md §7.9 has it, for a row with the parts named. */
+/** The same as DESIGN.md §7.3 has it, for a row with the parts named. */
 function rowLiesAsSpecified(
 	width: number,
 	{ type, state }: { type: boolean; state: boolean },
@@ -651,7 +650,7 @@ function rowLiesAsSpecified(
 	const wide = width >= 768;
 	return {
 		inside: wide ? ["16px", "24px", "24px"] : ["14px", "16px", "16px"],
-		tile: [60, 60],
+		tile: [60, 60, "16px"],
 		middle: true,
 		toWords: wide ? 20 : 16,
 		type: !type ? "none" : wide ? { right: [128, 32], middle: true } : { over: 2, start: 0 },
@@ -694,7 +693,7 @@ test("the Announcements list is one white panel, radius 24 with the soft shadow,
 		await expect(row.locator("time").first(), title).toHaveText(thaiDate(in2031(1, 4 - index)));
 	}
 
-	const { panel, rows, main } = listParts(page);
+	const { panel, rows, main, hero } = listParts(page);
 	const white = await tokenColor(page, "surface-base");
 	const line = await tokenColor(page, "border-default");
 	const seen: Record<string, unknown> = {
@@ -742,13 +741,16 @@ test("the Announcements list is one white panel, radius 24 with the soft shadow,
 			covers.push(await linkCoversRow(listedItem(page, title)));
 		}
 		const heading = listedItem(page, tall.title).getByRole("heading", { level: 2 });
+		const under = await boxOf(hero, "the hero");
 		seen[where] = {
+			room: Math.round((await boxOf(panel, "the panel")).y - under.y - under.height),
 			lie,
 			covers,
 			whole: await holdsNoLines(heading),
 			title: await textStyle(heading),
 		};
 		expected[where] = {
+			room: Math.round(Math.min(56, Math.max(28, width * 0.04))),
 			lie: inPath.map((item) =>
 				rowLiesAsSpecified(width, {
 					type: named !== undefined && item !== bare,
@@ -792,6 +794,7 @@ async function lookOf(row: Locator, text: string) {
 			edge: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`,
 			words: style.color,
 			type: `${style.fontSize} ${style.fontWeight}`,
+			shape: `${style.borderTopLeftRadius}, ${style.paddingTop} ${style.paddingLeft}`,
 			inside: element.children.length,
 		};
 	});
@@ -855,6 +858,8 @@ test("a row of the Announcements list states its Announcement's state in a pill 
 		edge: `1px solid ${await colour(edge)}`,
 		words: await colour(words),
 		type: "14px 600",
+		// With its edge of 1 px, 1 px over its words and 12 px beside them.
+		shape: "999px, 0px 11px",
 		inside: 0,
 	});
 
@@ -893,6 +898,16 @@ test("a row of the Announcements list states its Announcement's state in a pill 
 			.evaluate((date) => getComputedStyle(date).fontWeight);
 	seen.weights = [await weightOf(open), await weightOf(soon), await weightOf(closed)];
 	expected.weights = ["600", "400", "400"];
+	/** The spaces between the parts of a row's state line: the pill, then each date. */
+	const spacesOf = (row: Locator) =>
+		row.locator("h2 + p").evaluateAll((lines) =>
+			lines.flatMap((line) => {
+				const boxes = [...line.children].map((part) => part.getBoundingClientRect());
+				return boxes.slice(1).map(({ left }, index) => Math.round(left - boxes[index].right));
+			}),
+		);
+	seen.spaces = [await spacesOf(open), await spacesOf(soon), await spacesOf(closed)];
+	expected.spaces = [[12], [12, 12], [12]];
 	await page.goto("/announcements");
 	seen.type = await lookOf(listedItem(page, fixtures[0].title), type.label);
 	expected.type = {
@@ -900,6 +915,7 @@ test("a row of the Announcements list states its Announcement's state in a pill 
 		edge: `0px solid ${await colour("text-secondary-on-soft")}`,
 		words: await colour("text-secondary-on-soft"),
 		type: "14px 400",
+		shape: "0px, 0px 0px",
 		inside: 0,
 	};
 	expect(seen).toEqual(expected);
@@ -912,7 +928,12 @@ test("under the pointer and on the keyboard's focus a row of the Announcements l
 	const items = await publishOfType("answers", type, 3);
 	const read = async (row: Locator) => ({
 		ground: await row.evaluate((article) => getComputedStyle(article).backgroundColor),
-		underlined: (await textStyle(row.getByRole("heading", { level: 2 }))).underline,
+		underlined:
+			(await textStyle(row.getByRole("heading", { level: 2 }))).underline &&
+			(await row.getByRole("heading", { level: 2 }).evaluate((title) => {
+				const { textDecorationThickness, textUnderlineOffset } = getComputedStyle(title);
+				return `${textDecorationThickness}, ${textUnderlineOffset} off`;
+			})),
 		place: await row.evaluate((article) => {
 			const { x, y } = article.getBoundingClientRect();
 			return [Math.round(x), Math.round(y)];
@@ -952,9 +973,9 @@ test("under the pointer and on the keyboard's focus a row of the Announcements l
 			seen[`${motion}, row ${index + 1}`] = { rest, pointed, left, focused, ring };
 			expected[`${motion}, row ${index + 1}`] = {
 				rest: { ground: none, underlined: false, place },
-				pointed: { ground: tint, underlined: true, place },
+				pointed: { ground: tint, underlined: "2px, 4px off", place },
 				left: { ground: none, underlined: false, place },
-				focused: { ground: tint, underlined: true, place },
+				focused: { ground: tint, underlined: "2px, 4px off", place },
 				ring: ["-3px", "24px"],
 			};
 		}
@@ -1571,7 +1592,7 @@ test.describe("an Announcement's page on the field", () => {
 			).toEqual(await cardOverFieldEdgeAsSpecified(page, widths));
 		}
 
-		// The status as the list's dotted label, in its own fill.
+		// The status as a dotted label, in its own fill.
 		for (const [fixture, words, fill, colour] of [
 			[full, "เปิดอยู่", "brand-primary", "surface-base"],
 			[closed, "ปิดแล้ว", "status-closed", "text-primary"],
@@ -1822,11 +1843,13 @@ test("the Announcement pages carry their title, description, absolute canonical 
 	await expect(meta('meta[name="description"]')).toHaveAttribute("content", seoDescription);
 	await expect(meta('meta[property="og:title"]')).toHaveAttribute("content", seoTitle);
 
-	await page.goto("/announcements");
-	await expect(page).toHaveTitle(`ประกาศ${separator}${siteTitle}`);
-	await expect(meta('meta[name="description"]')).toHaveAttribute("content", /.+/);
-	await expect(meta('link[rel="canonical"]')).toHaveAttribute("href", `${origin}/announcements`);
-	await expect(meta('meta[property="og:type"]')).toHaveAttribute("content", "website");
+	for (const path of ["/announcements", "/announcements?type=procurement"]) {
+		await page.goto(path);
+		await expect(page).toHaveTitle(`ประกาศ${separator}${siteTitle}`);
+		await expect(meta('meta[name="description"]')).toHaveAttribute("content", ANNOUNCEMENTS_LEAD);
+		await expect(meta('link[rel="canonical"]')).toHaveAttribute("href", `${origin}${path}`);
+		await expect(meta('meta[property="og:type"]')).toHaveAttribute("content", "website");
+	}
 });
 
 test.describe("accessibility and reflow", () => {

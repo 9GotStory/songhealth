@@ -1463,7 +1463,7 @@ test("four current Announcements show as rows from 640 px and three below, newes
 		expect(day.size, `row ${index}'s day is the larger`).toBeGreaterThan(monthAndYear.size);
 		expect(day.top, `row ${index}'s day is above the month`).toBeLessThan(monthAndYear.top);
 	}
-	// Each states its status and dates as the Announcements list does, after a dot, so the status
+	// Each states its status after a dot, and its dates, so the status
 	// is not told by colour alone; one without dates states none.
 	for (const index of [0, 3]) {
 		await expect(rows.nth(index)).not.toContainText(/ยังไม่เปิด|เปิดอยู่|วันที่/);
