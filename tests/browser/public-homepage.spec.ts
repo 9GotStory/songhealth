@@ -2239,7 +2239,7 @@ test.describe("without JavaScript", () => {
 		await expect(page).toHaveURL(searchResult);
 	});
 
-	test("the page shows every section, the Featured card, the hero's drawings, the text cards under their chips and both halves of the Contact panel", async ({
+	test("the page shows every section, the Featured card, the hero's drawings, both groups of Announcements, the text cards under their chips and both halves of the Contact panel", async ({
 		page,
 	}) => {
 		await withEverySection("plain-page", async ({ featured, order }) => {
@@ -2248,6 +2248,12 @@ test.describe("without JavaScript", () => {
 			for (const heading of order) await expect(homepageSection(page, heading)).toBeVisible();
 			await expect(homepageSection(page, featured.title).getByRole("link")).toBeVisible();
 			await expect(heroWords(page).search).toBeVisible();
+			const groups = announcementGroups(page);
+			await expect(groups).toHaveCount(2);
+			for (const part of await groups.getByRole("heading").or(groups.getByRole("link")).all()) {
+				await expect(part).toBeVisible();
+			}
+			await expect(groups.getByRole("article").getByRole("link")).not.toHaveCount(0);
 			const health = healthSection(page);
 			await expect(health.getByRole("list", { name: "ประเด็นสุขภาพ" })).toBeVisible();
 			for (const card of await health.getByRole("article").all()) await expect(card).toBeVisible();
