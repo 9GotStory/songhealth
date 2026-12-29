@@ -6,7 +6,7 @@
 // centred without one. Its text and its source follow in one column (StoryText.astro), then the
 // pictures at the end of its body under "ภาพเพิ่มเติม" (MorePictures.astro; Product Owner, 2026-12-28:
 // #699 comment 8145570671, which also leaves the News category off this page), then the four newest
-// other News (LatestNews.astro). A part the News lacks is left out with its room.
+// other News (LatestAtFoot.astro). A part the News lacks is left out with its room.
 //
 // getEmDashEntry returns the published entry, or the draft when the request carries a valid
 // signed preview token for it; EmDash's middleware checks the token (emdash 1.1.0 src/query.ts
@@ -21,8 +21,9 @@ import { getEditMeta, getEmDashEntry } from "emdash";
 import ChipRow from "../../components/ChipRow.astro";
 import DateText from "../../components/DateText.astro";
 import HeroPicture from "../../components/HeroPicture.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
-import LatestNews from "../../components/LatestNews.astro";
+import LatestAtFoot from "../../components/LatestAtFoot.astro";
 import MorePictures from "../../components/MorePictures.astro";
 import RichText from "../../components/RichText.astro";
 import StoryText from "../../components/StoryText.astro";
@@ -105,8 +106,20 @@ const next = hasText || (further.length === 0 && latest.length > 0) ? "surface-b
 		)}
 		{further.length > 0 && <MorePictures pictures={further} />}
 	</article>
-	{latest.length > 0 && <LatestNews news={latest} />}
-	{!hasText && further.length === 0 && latest.length === 0 && (
-		<div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />
+	{latest.length > 0 && (
+		<LatestAtFoot
+			id="latest-news"
+			title="ข่าวล่าสุด"
+			link={{ href: "/news", text: "ข่าวทั้งหมด" }}
+			cards={latest.map(({ id, data }) => ({
+				href: newsPath(id),
+				title: data.title,
+				date: data.publishedAt,
+				image: data.featured_image,
+			}))}
+			icon="newspaper"
+			whole
+		/>
 	)}
+	{!hasText && further.length === 0 && latest.length === 0 && <HeroSpacer />}
 </SiteLayout>

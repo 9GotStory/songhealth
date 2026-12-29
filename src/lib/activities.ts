@@ -72,7 +72,10 @@ export async function listActivities(page: number): Promise<ListPage<ActivityEnt
 	return listPage(await activitiesNewestFirst(), page, ACTIVITIES_PAGE_SIZE);
 }
 
-/** The `count` most recently held published Activities, the Homepage's (#64). */
+/**
+ * The `count` most recently held published Activities: the Homepage's (#64), and those an
+ * Activity's page picks its foot from.
+ */
 export async function latestActivities(count: number): Promise<ActivityEntry[]> {
 	return (await activitiesNewestFirst()).slice(0, count);
 }

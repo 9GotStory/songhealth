@@ -22,6 +22,7 @@ import { shownTopic } from "../lib/terms";
 import ChipRow from "./ChipRow.astro";
 import EmptyPanel from "./EmptyPanel.astro";
 import HeroCard from "./HeroCard.astro";
+import HeroSpacer from "./HeroSpacer.astro";
 import InnerHero from "./InnerHero.astro";
 import Pager from "./Pager.astro";
 import PictureCard from "./PictureCard.astro";
@@ -169,7 +170,7 @@ const space = "py-[clamp(1.75rem,4vw,3.5rem)]";
 			</div>
 		</List>
 	) : newest ? (
-		<div class="bg-bg-page pt-[clamp(1.75rem,4vw,3.5rem)]" />
+		<HeroSpacer />
 	) : (
 		<div class={`bg-bg-page ${space}`}>
 			<div class="page-container">

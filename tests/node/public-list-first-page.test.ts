@@ -1,79 +1,14 @@
-// The first page of a list whose newest item leads (Feature 009 #284; spec #280 "The first page").
-//
-// On the Activities a first page shows it as the large card: across the row from 1,024 px with one
-// item, 440 px high or more; two columns wide with two, 380 px or more; two columns wide and two
-// rows high with three or more, 520 px or more. From 640 px it spans the row, 380 px or more, and
-// below 640 px it is 300 px or more. A later page shows even cards.
-//
-// The News lists show it in their hero's card instead, apart from the others (Feature 021 #698;
-// spec #692 "News and Health News").
+// The first page of a list whose newest item stands in the hero's card, apart from the others: the
+// News lists' (Feature 021 #698; spec #692 "News and Health News") and the Activities' (#701).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-	firstPageLargeCard,
-	largeCardPictureSizes,
-	newestApart,
-} from "../../src/lib/list-first-page.ts";
-
-describe("the large card on a list's first page", () => {
-	it("is across the row from 1,024 px, 440 px high or more, with one item", () => {
-		assert.deepEqual(firstPageLargeCard(1, 1), {
-			columnsFromLg: 3,
-			rowsFromLg: 1,
-			minHeight: { base: 300, sm: 380, lg: 440 },
-		});
-	});
-
-	it("is two columns wide beside the other card from 1,024 px, 380 px high or more, with two", () => {
-		assert.deepEqual(firstPageLargeCard(2, 1), {
-			columnsFromLg: 2,
-			rowsFromLg: 1,
-			minHeight: { base: 300, sm: 380, lg: 380 },
-		});
-	});
-
-	it("is two columns wide and two rows high beside the next two from 1,024 px, 520 px high or more, with three, four or a full page of twelve", () => {
-		for (const count of [3, 4, 12]) {
-			assert.deepEqual(
-				firstPageLargeCard(count, 1),
-				{ columnsFromLg: 2, rowsFromLg: 2, minHeight: { base: 300, sm: 380, lg: 520 } },
-				`${count} items`,
-			);
-		}
-	});
-
-	it("is not shown on a page with no item", () => {
-		assert.equal(firstPageLargeCard(0, 1), undefined);
-	});
-
-	it("is not shown on a second or later page, with any number of items", () => {
-		for (const page of [2, 3]) {
-			for (const count of [0, 1, 2, 3, 4, 12]) {
-				assert.equal(firstPageLargeCard(count, page), undefined, `page ${page}, ${count} items`);
-			}
-		}
-	});
-
-	it("gives its picture the card's width: the 1,200 px container across the row, two of its three columns otherwise, and the row below 1,024 px", () => {
-		assert.equal(
-			largeCardPictureSizes(firstPageLargeCard(1, 1)!),
-			"(min-width: 64rem) 75rem, 100vw",
-		);
-		for (const count of [2, 3, 12]) {
-			assert.equal(
-				largeCardPictureSizes(firstPageLargeCard(count, 1)!),
-				"(min-width: 64rem) 50rem, 100vw",
-				`${count} items`,
-			);
-		}
-	});
-});
+import { newestApart } from "../../src/lib/list-first-page.ts";
 
 const firstPage = { page: 1, narrowed: false };
 
-describe("the newest item of a News list, apart from the others", () => {
+describe("the newest item of a list, apart from the others", () => {
 	it("is the first of a first page that no Health Topic narrows, and the others follow it in order", () => {
 		assert.deepEqual(newestApart(["c", "b", "a"], firstPage), { newest: "c", others: ["b", "a"] });
 	});

@@ -3,35 +3,16 @@
 //
 // A News item's page has the illustration-led look (Feature 021 #699; spec #692 "A News item") and
 // cases of its own, "a News item's page", by the shape of its picture. A Health Content page has it
-// too (#700), and its cases are in public-health.spec.ts. What follows here is the Activity's,
-// which keeps the deep field until its ticket. The lightbox is the same on all three.
-//
-// A post states its story in words: a News or Health Content post shows its summary under its
-// title, as an Activity post does (grill Q14), so a story told only in its One Page still reaches a
-// citizen who cannot see the picture.
-//
-// An Activity opens on the deep field (Feature 009 #285; spec #280 "Post page: the header", "Post
-// page: the picture", "Post page: the text"): its breadcrumb in white, a row of "เผยแพร่" and the
-// date in an accent-warm pill, the title as the one H1 and the summary. Its
-// picture shows whole in a white frame with "เปิดภาพขนาดเต็ม" under it, one link that opens the
-// picture over the page in the lightbox (Feature 019 #552; spec #551), alone and zoomable, and its
-// file where the lightbox cannot. From lg, 1024 px, a post with a picture reads in two columns: the
-// text column on the left and the frame's 28 rem column on the right, the frame starting on the
-// field and staying in view while the text scrolls, stopping where the two columns end, so it never
-// covers what follows them, such as an Activity's photos. Below lg a post reads in one column: the
-// header on the field, the frame over the field's lower edge, then the text, an Activity's details
-// card first (Product Owner, 2026-11-14: #285 comment 6877659654, item 1). A post without a picture
-// keeps one column. The header rises in as the page opens and the frame after it, only where motion
-// is allowed. Each template, with a picture and without, passes the axe, focus and reflow checks at
-// the harness's widths and at 375 px.
+// too (#700), and so has an Activity's (#701), with their cases in public-health.spec.ts and
+// public-activities.spec.ts. What the three share is read here: the lightbox that opens a post's
+// picture over the page, alone and zoomable (Feature 019 #552; spec #551), and the axe, focus and
+// reflow checks at the harness's widths and at 375 px, with a picture and without.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness. Its fixtures are synthetic News, Activities and Health Content, a News category and a
 // Health Topic made through the native API and removed afterwards, each post with a summary, and
 // those with a picture carry a portrait A4 stand-in for a One Page and a summary of two lines. The
-// News with a picture has a category and two Health Topics. The Activity's
-// participants run to many lines, so its left column outlasts the picture on a 1440 × 900 window
-// and the picture follows it for a while.
+// News with a picture has a category and two Health Topics, and the Activity with one has photos.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -41,7 +22,6 @@ import {
 	deleteMedia,
 	devAdminActor,
 	gradientPng,
-	mintPreviewLink,
 	nativeRefusalOf,
 	ONE_PAGE_SIZE,
 	portableTextBlock,
@@ -65,23 +45,14 @@ import {
 	settledBox,
 } from "./lightbox.helpers";
 import {
-	DESKTOP_VIEWPORT,
-	HEADER_WIDEST,
-	HERO_WIDTHS,
-	LONGEST_TITLE,
-	LONGEST_TOPIC,
-	MOBILE_VIEWPORT,
-	PHONE_VIEWPORT,
-	SHOWN_BY_FOCUS_ALONE,
-	TEXT_SPACING,
 	boxOf,
 	canvasJpeg,
-	deepField,
+	DESKTOP_VIEWPORT,
 	drawingRounds,
+	entersAfter,
 	expect,
 	expectFocusRingWhole,
 	expectImageLoaded,
-	entersAfter,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	expectNoTextCutOff,
@@ -92,26 +63,32 @@ import {
 	fluid,
 	gutterAt,
 	heldBack,
+	HERO_WIDTHS,
 	heroFormOf,
 	holdsNoLines,
 	itemsPerRow,
 	keepsEdge,
 	lightsOf,
+	LONGEST_TITLE,
+	LONGEST_TOPIC,
+	MOBILE_VIEWPORT,
+	nameOnOwnLine,
 	pageDrawn,
+	PHONE_VIEWPORT,
 	readFocusBelowWindow,
 	roundsOf,
 	selfRunningEnds,
 	settled,
+	SHOWN_BY_FOCUS_ALONE,
 	shownBox,
-	shownLines,
-	smallTargets,
 	shownOpacity,
+	smallTargets,
 	test,
 	testAccessibilityAndReflow,
+	TEXT_SPACING,
 	textStyle,
 	thaiDate,
 	tokenColor,
-	nameOnOwnLine,
 	unsizedPhoto,
 	waveAndNext,
 	withLargeText,
@@ -133,10 +110,7 @@ const TEMPLATES = {
 		path: (slug: string) => `/activities/${slug}`,
 		content: () => ({
 			location_text: `${SYNTHETIC_FIXTURE_MARK} ห้องประชุมสำนักงาน`,
-			participants_text: Array.from(
-				{ length: 48 },
-				(_, index) => `${SYNTHETIC_FIXTURE_MARK} ผู้แทนหน่วยงานที่ ${index + 1}`,
-			).join("\n"),
+			participants_text: `${SYNTHETIC_FIXTURE_MARK} ผู้แทนหน่วยงาน`,
 		}),
 	},
 	health_content: {
@@ -149,9 +123,6 @@ const TEMPLATES = {
 type Template = keyof typeof TEMPLATES;
 
 const ALL_TEMPLATES = Object.keys(TEMPLATES) as Template[];
-
-/** The templates whose posts open on the deep field. */
-const FIELD_TEMPLATES = ["activities"] as const;
 
 /** The body of a News or Health Content fixture, and the source it names. */
 const BODY = `${SYNTHETIC_FIXTURE_MARK} เนื้อหาของโพสต์`;
@@ -173,32 +144,6 @@ const ZOOM_VIEWPORT = { width: 375, height: 500 };
  */
 const WIDE_SIZE = { width: 1000, height: 560 };
 
-/** The frame's column from lg, 28 rem, and the gap between it and the text column, 3 rem. */
-const FRAME_COLUMN = 448;
-const COLUMN_GAP = 48;
-
-/** The text column's widest, 44 rem, beside the frame from lg. */
-const TEXT_COLUMN = 704;
-
-/** The frame's padding around the picture and its link. */
-const FRAME_PADDING = 10;
-
-/** From lg the frame starts 4.25 rem under the field's top; below lg 48 px above its lower edge. */
-const FRAME_FROM_FIELD_TOP = 68;
-const FRAME_OVER_EDGE = 48;
-
-/** The frame's widest below lg, 48 rem. */
-const FRAME_WIDEST = 768;
-
-/** How far under the field a post's text starts from lg. */
-const TEXT_UNDER_FIELD = 40;
-
-/** How far under the frame a post's text starts below lg, where the frame comes before it. */
-const TEXT_UNDER_FRAME = 32;
-
-/** How far the field reaches under its header, below `sm` and from `sm`; below lg with a frame. */
-const FIELD_UNDER_HEADER = { belowSm: 40, fromSm: 48, withFrame: 80 };
-
 /** The breadcrumb's accessible name (Breadcrumb.astro). */
 const BREADCRUMB = "เส้นทางนำทาง";
 
@@ -217,12 +162,6 @@ interface Picture {
 
 /** A published fixture post with a picture. */
 type PicturedPost = Post & Picture;
-
-/** A part of a page, with the name the failures give it. */
-type NamedPart = [name: string, part: Locator];
-
-/** A part's box in the window. */
-type Box = Awaited<ReturnType<typeof boxOf>>;
 
 let admin: CmsActor;
 /** The category of the News with a picture, and its two Health Topics. */
@@ -257,11 +196,6 @@ async function publishPost(
 	return { path: path(draft.slug), title: draft.title, summary: shown };
 }
 
-/** Whether two boxes share any area. */
-function overlap(a: Box, b: Box): boolean {
-	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
 /** The picture of a post with one, by its alt text. */
 const pictureOf = (page: Page, picture: Picture) =>
 	page.getByRole("main").getByRole("img", { name: picture.alt });
@@ -269,115 +203,19 @@ const pictureOf = (page: Page, picture: Picture) =>
 /** The white frame around the one link of a post's picture and its words, a part with no role. */
 const frameOf = (page: Page) => page.getByTestId("picture-frame");
 
-/** The page's breadcrumb, on the field. */
-const breadcrumbOf = (page: Page) => deepField(page).getByRole("navigation", { name: BREADCRUMB });
-
-/** An Activity's photos, which follow the columns, as a part to place. */
-const photosOf = (page: Page): NamedPart => [
-	"the photos",
-	page.getByRole("main").getByRole("region", { name: "ภาพกิจกรรม" }),
-];
+/** An Activity's photos, a set of their own in the lightbox. */
+const photosOf = (page: Page) => page.getByRole("main").getByRole("region", { name: "ภาพกิจกรรม" });
 
 /** The one link a post's picture and เปิดภาพขนาดเต็ม under it make. */
 const pictureLink = (page: Page) => frameOf(page).getByRole("link", { name: FULL_SIZE });
 
-/**
- * A post's picture, the เปิดภาพขนาดเต็ม under it and the frame that holds them, and the picture and
- * the words as named parts in their order.
- */
+/** A post's picture, the เปิดภาพขนาดเต็ม under it and the frame that holds them. */
 function pictureParts(page: Page, picture: Picture) {
-	const shown = pictureOf(page, picture);
-	const words = pictureLink(page).getByText(FULL_SIZE, { exact: true });
-	const named: NamedPart[] = [
-		["the picture", shown],
-		[FULL_SIZE, words],
-	];
-	return { shown, words, frame: frameOf(page), named };
-}
-
-/**
- * Fail unless, as the page is laid out now, `frame` is white with its corners of 24 px and its
- * shadow, and holds `picture`, whose corners are 18 px, 10 px inside it, and under the picture the
- * เปิดภาพขนาดเต็ม. Gives the frame's box.
- */
-async function expectFramed(
-	page: Page,
-	frame: Locator,
-	picture: Locator,
-	label: string,
-): Promise<Box> {
-	await expect(frame, `${label}: the white frame`).toHaveCSS(
-		"background-color",
-		await tokenColor(page, "surface-base"),
-	);
-	await expect(frame, `${label}: the frame's corners`).toHaveCSS("border-top-left-radius", "24px");
-	// The deep shadow (DESIGN.md §3.1), after Tailwind's empty ring and inset layers.
-	await expect(frame, `${label}: the frame's deep shadow`).toHaveCSS(
-		"box-shadow",
-		/rgba\(13, 46, 36, 0\.35\) 0px 30px 60px -20px$/,
-	);
-	await expect(picture, `${label}: the picture's corners`).toHaveCSS(
-		"border-top-left-radius",
-		"18px",
-	);
-	await expectPictureFillsBox(picture, label);
-	const box = await boxOf(frame, `${label}: the frame`);
-	const shown = await boxOf(picture, `${label}: the picture`);
-	const words = await boxOf(
-		frame.getByRole("link").getByText(FULL_SIZE, { exact: true }),
-		`${label}: ${FULL_SIZE} in the frame`,
-	);
-	expect(shown.x - box.x, `${label}: the picture 10 px inside the frame`).toBeCloseTo(
-		FRAME_PADDING,
-		0,
-	);
-	expect(shown.y - box.y, `${label}: the picture 10 px under the frame's top`).toBeCloseTo(
-		FRAME_PADDING,
-		0,
-	);
-	expect(shown.width, `${label}: the picture fills the frame's width`).toBeCloseTo(
-		box.width - 2 * FRAME_PADDING,
-		0,
-	);
-	expect(words.y, `${label}: ${FULL_SIZE} under the picture`).toBeGreaterThanOrEqual(
-		shown.y + shown.height - 0.5,
-	);
-	expect(
-		words.y + words.height,
-		`${label}: ${FULL_SIZE} inside the frame, 10 px above its foot`,
-	).toBeCloseTo(box.y + box.height - FRAME_PADDING, 0);
-	return box;
-}
-
-/**
- * Fail unless, as the page is laid out now, `picture` shows whole on the right of `title` and
- * beside it, and each of `text` on its left.
- */
-async function expectPictureBeside(
-	picture: Locator,
-	title: Locator,
-	text: NamedPart[],
-	label: string,
-): Promise<Box> {
-	// The picture fills its own box, so the placeholder EmDash's Image paints behind it never shows
-	// beside it (#147 comment 6628040681).
-	await expectPictureFillsBox(picture, label);
-	const shown = await boxOf(picture, label);
-	const heading = await boxOf(title, `${label}: the title`);
-	expect(shown.x, `${label}: the picture is on the right of the title`).toBeGreaterThanOrEqual(
-		heading.x + heading.width,
-	);
-	expect(shown.y, `${label}: the picture is beside the title, not below it`).toBeLessThan(
-		heading.y + heading.height,
-	);
-	for (const [name, part] of text) {
-		const box = await boxOf(part, `${label}: ${name}`);
-		expect(
-			box.x + box.width,
-			`${label}: ${name} is on the left of the picture`,
-		).toBeLessThanOrEqual(shown.x);
-	}
-	return shown;
+	return {
+		shown: pictureOf(page, picture),
+		words: pictureLink(page).getByText(FULL_SIZE, { exact: true }),
+		frame: frameOf(page),
+	};
 }
 
 /** Fail unless the link of the post's picture is to `png`, the picture's own file. */
@@ -409,93 +247,6 @@ async function expectFullSizeOpens(
 		`${label}: ${FULL_SIZE} opens the picture's own file`,
 	).toBe(true);
 }
-
-/**
- * Scroll the page from its top to its end 100 px at a time, and give at each offset the boxes of
- * `parts` in the window.
- */
-async function scrolledBoxes(
-	page: Page,
-	parts: Locator[],
-): Promise<Array<{ at: number; boxes: Box[] }>> {
-	const end = await page.evaluate(
-		() => document.documentElement.scrollHeight - document.documentElement.clientHeight,
-	);
-	const offsets = [];
-	for (let offset = 0; offset < end + 100; offset += 100) {
-		const at = Math.min(offset, end);
-		await page.evaluate((top) => window.scrollTo(0, top), at);
-		offsets.push({
-			at,
-			boxes: await Promise.all(parts.map((part) => boxOf(part, `scrolled ${at} px`))),
-		});
-	}
-	return offsets;
-}
-
-/**
- * Scroll the page through at 1440 px and fail unless the frame of the picture stays in view,
- * 1.5 rem below the sticky header, while the left column scrolls (its `title` above the window and
- * its last part, `end`, below it), as it does at some offsets, and the frame never passes the
- * bottom of `end`, where the two columns end, and stops there. Gives the boxes at each offset of
- * the frame and each of `more`.
- */
-async function expectFrameFollows(
-	page: Page,
-	title: Locator,
-	end: Locator,
-	more: Locator[] = [],
-): Promise<Array<{ at: number; frame: Box; more: Box[] }>> {
-	const windowHeight = DESKTOP_VIEWPORT.height;
-	// The sticky header covers the top of the window (#240).
-	const headerHeight = (await page.getByRole("banner").boundingBox())!.height;
-	const offsets = await scrolledBoxes(page, [frameOf(page), title, end, ...more]);
-	const outOfView: string[] = [];
-	const pastTheEnd: string[] = [];
-	let following = 0;
-	let stuck = 0;
-	let stopped = 0;
-	for (const {
-		at,
-		boxes: [frame, titleBox, endBox],
-	} of offsets) {
-		const frameBottom = frame.y + frame.height;
-		const endBottom = endBox.y + endBox.height;
-		if (frameBottom > endBottom + 0.5)
-			pastTheEnd.push(`at ${at} px: by ${frameBottom - endBottom} px`);
-		if (Math.abs(frameBottom - endBottom) <= 0.5) stopped += 1;
-		if (titleBox.y + titleBox.height < 0 && endBottom > windowHeight) {
-			following += 1;
-			if (frame.y < headerHeight || frameBottom > windowHeight) {
-				outOfView.push(`at ${at} px: from ${frame.y} to ${frameBottom}`);
-			}
-			if (Math.abs(frame.y - headerHeight - 24) <= 0.5) stuck += 1;
-		}
-	}
-	expect(following, "the left column scrolls past the window at some offsets").toBeGreaterThan(0);
-	expect(outOfView, "the frame stays in view while the left column scrolls").toEqual([]);
-	expect(stuck, "the frame stays 1.5 rem under the site's header").toBeGreaterThan(0);
-	expect(pastTheEnd, "the frame never passes the end of the left column").toEqual([]);
-	expect(stopped, "the frame stops at the end of the left column").toBeGreaterThan(0);
-	return offsets.map(({ at, boxes: [frame, , , ...moreBoxes] }) => ({
-		at,
-		frame: frame,
-		more: moreBoxes,
-	}));
-}
-
-/** An Activity's header as it reads on its field: the publication date, the title, the summary. */
-function headerOf(page: Page, post: Post): NamedPart[] {
-	const field = deepField(page);
-	return [
-		["the date", field.getByText(/^เผยแพร่ /)],
-		["the title", field.getByRole("heading", { level: 1, name: post.title })],
-		["the summary", field.getByText(post.summary, { exact: true })],
-	];
-}
-
-/** An Activity's text after its header and frame: its details card. */
-const textOf = (page: Page): NamedPart => ["the details", page.getByRole("main").locator("dl")];
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
@@ -551,395 +302,6 @@ test.beforeAll(async () => {
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
-test("an Activity post opens on the deep field: the breadcrumb in white, 24 px under it เผยแพร่ and the date in an accent-warm pill, the title as the page's one H1 and the summary with its line breaks, in that order, each on the field in surface-base, at 375 and 1440 px; a part the post lacks is left out", async ({
-	page,
-}) => {
-	const colours = {} as Record<"white" | "warm" | "dark", string>;
-	for (const template of FIELD_TEMPLATES) {
-		const post = pictured[template];
-		await page.goto(post.path);
-		colours.white ??= await tokenColor(page, "surface-base");
-		colours.warm ??= await tokenColor(page, "accent-warm");
-		colours.dark ??= await tokenColor(page, "brand-dark");
-		const field = deepField(page);
-		const breadcrumb = breadcrumbOf(page);
-		const header = headerOf(page, post);
-		const [[, date], [, title], [, summary]] = header;
-		await expect(page.getByRole("heading", { level: 1 }), `${template}: one H1`).toHaveCount(1);
-		for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-			await page.setViewportSize(viewport);
-			const label = `${post.title} at ${viewport.width} px`;
-			await expectStacked(label, [["the breadcrumb", breadcrumb], ...header]);
-			const fieldBox = await boxOf(field, `${label}: the field`);
-			for (const [name, part] of [["the breadcrumb", breadcrumb] as const, ...header]) {
-				const box = await boxOf(part, `${label}: ${name}`);
-				expect(box.y, `${label}: ${name} starts on the field`).toBeGreaterThanOrEqual(fieldBox.y);
-				expect(box.y + box.height, `${label}: ${name} ends on the field`).toBeLessThanOrEqual(
-					fieldBox.y + fieldBox.height,
-				);
-			}
-			const crumbs = await boxOf(breadcrumb, `${label}: the breadcrumb`);
-			expect(
-				(await boxOf(date, `${label}: the date`)).y - crumbs.y - crumbs.height,
-				`${label}: the date's row 24 px under the breadcrumb`,
-			).toBeCloseTo(24, 0);
-			for (const [name, part] of [
-				["the breadcrumb's current page", breadcrumb.locator('[aria-current="page"]')],
-				["a breadcrumb's link", breadcrumb.getByRole("link").first()],
-				...header.slice(1),
-			] as const) {
-				await expect(part, `${label}: ${name} in surface-base`).toHaveCSS("color", colours.white);
-			}
-			await expect(date, `${label}: the date's accent-warm pill`).toHaveCSS(
-				"background-color",
-				colours.warm,
-			);
-			await expect(date, `${label}: the date in brand-dark`).toHaveCSS("color", colours.dark);
-			await expect(date, `${label}: the date at 13 px`).toHaveCSS("font-size", "13px");
-			await expect(date, `${label}: the date's 20 px line`).toHaveCSS("line-height", "20px");
-			await expect(date, `${label}: the date semibold`).toHaveCSS("font-weight", "600");
-			// Staff's line break keeps the summary's second line; at 1440 px each line fits.
-			if (viewport === DESKTOP_VIEWPORT) {
-				expect((await shownLines(summary)).lines, `${label}: the summary's two lines`).toBe(2);
-			}
-		}
-		// The title in today's sizes: H3 below 640 px, H2 from 640 px and H1 from 1,024 px.
-		for (const [width, size] of [
-			[639, "24px"],
-			[640, "34px"],
-			[1023, "34px"],
-			[1024, "46px"],
-		] as const) {
-			await page.setViewportSize({ width, height: 900 });
-			await expect(title, `${template}: the title at ${width} px`).toHaveCSS("font-size", size);
-		}
-	}
-	// The date stands alone on its row.
-	await page.goto(plain.activities.path);
-	const date = deepField(page).getByText(/^เผยแพร่ /);
-	await expect(date.locator("xpath=.."), "the row holds the date alone").toHaveText(
-		(await date.textContent())!,
-	);
-	// A draft has no publication date and an Activity no category, so its preview has no row:
-	// its title follows the breadcrumb.
-	const draft = await createSyntheticDraft(admin, "activities", "กิจกรรม", "draft", {
-		data: { summary: `${SYNTHETIC_FIXTURE_MARK} สรุปกิจกรรมฉบับร่าง` },
-	});
-	await page.goto((await mintPreviewLink(admin, "activities", draft.id)).toString());
-	const field = deepField(page);
-	await expect(field.getByRole("heading", { level: 1 }), "the draft's title").toHaveText(
-		draft.title,
-	);
-	await expect(field.getByText(/เผยแพร่/), "no publication date").toHaveCount(0);
-	const crumbs = await boxOf(breadcrumbOf(page), "the draft");
-	expect(
-		(await boxOf(field.getByRole("heading", { level: 1 }), "the draft's title")).y -
-			crumbs.y -
-			crumbs.height,
-		"the draft's title 24 px under the breadcrumb, with no row of pills between",
-	).toBeCloseTo(24, 0);
-});
-
-test("a Post page's field has the small glow in its upper right corner from 640 px and the phone glow below, no ring or other decoration, lower corners of 32 and 24 px, and reaches 48 px under the header from 640 px and 40 px below, or 80 px below 1,024 px where the frame follows; its focus ring is accent-warm, and the frame's link keeps the page's", async ({
-	page,
-}) => {
-	for (const [post, widths] of [
-		[plain.activities, [375, 639, 640, 1024, 1440]],
-		[pictured.activities, [375, 1023, 1024, 1440]],
-	] as const) {
-		await page.goto(post.path);
-		const field = deepField(page);
-		await expect(
-			field.locator(':scope > [aria-hidden="true"] > *'),
-			`${post.title}: no ring or other decoration`,
-		).toHaveCount(0);
-		const header = headerOf(page, post);
-		for (const width of widths) {
-			await page.setViewportSize({ width, height: 900 });
-			const label = `${post.title} at ${width} px`;
-			const glow = await field.evaluate((element) =>
-				getComputedStyle(element).getPropertyValue("--deep-field-glow").trim(),
-			);
-			expect(glow, `${label}: the field's glow`).toBe(
-				width < 640 ? "45% 18rem at 100% 0%" : "28% 12rem at 100% 0%",
-			);
-			for (const side of ["left", "right"]) {
-				await expect(field, `${label}: the field's lower corners`).toHaveCSS(
-					`border-bottom-${side}-radius`,
-					width < 640 ? "24px" : "32px",
-				);
-			}
-			const last = await boxOf(header.at(-1)![1], `${label}: the header's last part`);
-			const fieldBox = await boxOf(field, `${label}: the field`);
-			const room =
-				post === pictured.activities && width < 1024
-					? FIELD_UNDER_HEADER.withFrame
-					: width < 640
-						? FIELD_UNDER_HEADER.belowSm
-						: FIELD_UNDER_HEADER.fromSm;
-			expect(
-				fieldBox.y + fieldBox.height - last.y - last.height,
-				`${label}: the field reaches ${room} px under the header`,
-			).toBeCloseTo(room, 0);
-		}
-	}
-
-	await page.setViewportSize(DESKTOP_VIEWPORT);
-	await page.goto(pictured.activities.path);
-	const crumbs = breadcrumbOf(page).getByRole("link");
-	await expectFocusRingWhole(crumbs.first(), "the breadcrumb's first link");
-	await expect(crumbs.first(), "the field's focus ring").toHaveCSS(
-		"outline-color",
-		await tokenColor(page, "accent-warm"),
-	);
-	await crumbs.last().focus();
-	await page.keyboard.press("Tab");
-	const link = pictureLink(page);
-	await expect(link, "the keyboard goes from the breadcrumb to the frame's link").toBeFocused();
-	await expect(link, "the page's focus ring in the white frame").toHaveCSS(
-		"outline-color",
-		await tokenColor(page, "brand-primary"),
-	);
-	await expect(link, "a whole focus ring").toHaveCSS("outline-width", "3px");
-});
-
-test("from 1,024 px an Activity post with a picture reads in two columns: the text column at most 44 rem, 3 rem from the frame's 28 rem column; the frame, white with the picture whole 10 px inside it and เปิดภาพขนาดเต็ม under the picture, starts on the field 4.25 rem under its top, level with the date's row, and runs over the field's lower edge; the field is as high as the header, the text starts 40 px under it, and เปิดภาพขนาดเต็ม links to the picture's file", async ({
-	page,
-}) => {
-	let levelRead = 0;
-	for (const template of FIELD_TEMPLATES) {
-		const post = pictured[template];
-		await page.goto(post.path);
-		const field = deepField(page);
-		const breadcrumb = breadcrumbOf(page);
-		const header = headerOf(page, post);
-		const text = textOf(page);
-		const { shown, frame } = pictureParts(page, post);
-		for (const width of [1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const label = `${post.title} at ${width} px`;
-			await expectNoHorizontalScroll(page, label);
-			await expectPictureBeside(shown, header[1][1], [...header, text], label);
-			const box = await expectFramed(page, frame, shown, label);
-			// The breadcrumb spans the text column.
-			const crumbs = await boxOf(breadcrumb, `${label}: the text column`);
-			const fieldBox = await boxOf(field, `${label}: the field`);
-			expect(box.width, `${label}: the frame's 28 rem column`).toBeCloseTo(FRAME_COLUMN, 0);
-			expect(crumbs.width, `${label}: the text column`).toBeCloseTo(
-				Math.min(TEXT_COLUMN, width - 2 * gutterAt(width) - FRAME_COLUMN - COLUMN_GAP),
-				0,
-			);
-			expect(box.x - crumbs.x - crumbs.width, `${label}: 3 rem between the columns`).toBeCloseTo(
-				COLUMN_GAP,
-				0,
-			);
-			expect(box.y - fieldBox.y, `${label}: the frame 4.25 rem under the field's top`).toBeCloseTo(
-				FRAME_FROM_FIELD_TOP,
-				0,
-			);
-			// Level with the date's row where the breadcrumb takes one line; a breadcrumb that wraps
-			// moves the row down, and the frame keeps its place.
-			if (crumbs.height <= 20.5) {
-				levelRead += 1;
-				expect(
-					Math.abs((await boxOf(header[0][1], `${label}: the date`)).y - box.y),
-					`${label}: the frame level with the date's row`,
-				).toBeLessThanOrEqual(1);
-			}
-			expect(
-				box.y + box.height,
-				`${label}: the frame runs over the field's lower edge`,
-			).toBeGreaterThan(fieldBox.y + fieldBox.height);
-			const last = await boxOf(header.at(-1)![1], `${label}: the header's last part`);
-			expect(
-				fieldBox.y + fieldBox.height - last.y - last.height,
-				`${label}: the field as high as the header`,
-			).toBeCloseTo(FIELD_UNDER_HEADER.fromSm, 0);
-			expect(
-				(await boxOf(text[1], `${label}: ${text[0]}`)).y - fieldBox.y - fieldBox.height,
-				`${label}: ${text[0]} 40 px under the field`,
-			).toBeCloseTo(TEXT_UNDER_FIELD, 0);
-		}
-		await expectFullSizeLinks(page, post.png, `${post.title} at 1440 px`);
-	}
-	expect(levelRead, "the frame read level with a one-line breadcrumb's date row").toBeGreaterThan(
-		0,
-	);
-});
-
-test("at 1440 px an Activity post without a picture keeps one column, the text wider than beside a picture", async ({
-	page,
-}) => {
-	for (const template of FIELD_TEMPLATES) {
-		const textWidth = async (post: Post) => {
-			await page.goto(post.path);
-			const summary = page.getByRole("main").getByText(post.summary, { exact: true });
-			return (await boxOf(summary, `${post.title}: the summary`)).width;
-		};
-		const beside = await textWidth(pictured[template]);
-		const alone = await textWidth(plain[template]);
-		const label = plain[template].title;
-		await expect(page.getByRole("main").getByRole("img"), `${label}: no picture`).toHaveCount(0);
-		await expect(frameOf(page), `${label}: no frame`).toHaveCount(0);
-		await expect(
-			page.getByRole("main").getByRole("link", { name: FULL_SIZE }),
-			`${label}: no ${FULL_SIZE}`,
-		).toHaveCount(0);
-		expect(alone, `${label}: the text keeps the one column's width`).toBeGreaterThan(beside + 1);
-		expect(
-			(await boxOf(breadcrumbOf(page), `${label}: the breadcrumb`)).width,
-			`${label}: the header, its breadcrumb with it, at most 48 rem wide`,
-		).toBeLessThanOrEqual(HEADER_WIDEST + 0.5);
-	}
-});
-
-test("while an Activity post with photos scrolls at 1440 px, its frame stays in view beside the details, stops where they end, and never overlaps the photos, which follow the columns across the page", async ({
-	page,
-}) => {
-	const post = pictured.activities;
-	await page.goto(post.path);
-	const main = page.getByRole("main");
-	await expectImageLoaded(pictureOf(page, post), "the picture");
-	const photos = main.getByRole("region", { name: "ภาพกิจกรรม" });
-	const overlaps: string[] = [];
-	for (const {
-		at,
-		frame,
-		more: [photosBox],
-	} of await expectFrameFollows(
-		page,
-		main.getByRole("heading", { level: 1 }),
-		// The details card, the end of the left column, which is the longer.
-		main.locator("dl"),
-		[photos],
-	)) {
-		if (overlap(frame, photosBox)) overlaps.push(`the frame at ${at} px`);
-	}
-	expect(overlaps, "the frame never overlaps the photos").toEqual([]);
-	await page.evaluate(() => window.scrollTo(0, 0));
-	const column = await boxOf(breadcrumbOf(page), "the text column");
-	const frame = await boxOf(frameOf(page), "the frame");
-	// The section spans the page's column with the gutter inside it.
-	const region = await boxOf(photos, "the photos");
-	const gutter = gutterAt(DESKTOP_VIEWPORT.width);
-	expect(region.x + gutter, "the photos start at the page's column").toBeCloseTo(column.x, 0);
-	expect(region.x + region.width - gutter, "the photos reach the frame's right edge").toBeCloseTo(
-		frame.x + frame.width,
-		0,
-	);
-});
-
-test("below 1,024 px an Activity post with a picture reads in one column: the header on the field, the frame at most 48 rem wide starting 48 px above the field's lower edge with the picture whole and เปิดภาพขนาดเต็ม inside it, then its details card 32 px under the frame and its photos after, at 320, 375, 768 and 1023 px", async ({
-	page,
-}) => {
-	for (const template of FIELD_TEMPLATES) {
-		const post = pictured[template];
-		await page.goto(post.path);
-		const field = deepField(page);
-		const header = headerOf(page, post);
-		const text = textOf(page);
-		const { shown, words, frame } = pictureParts(page, post);
-		for (const width of [320, 375, 768, 1023]) {
-			await page.setViewportSize({ width, height: 900 });
-			const label = `${post.title} at ${width} px`;
-			await expectNoHorizontalScroll(page, label);
-			await expectStacked(label, [
-				...header,
-				["the picture", shown],
-				[FULL_SIZE, words],
-				text,
-				photosOf(page),
-			]);
-			const box = await expectFramed(page, frame, shown, label);
-			const fieldBox = await boxOf(field, `${label}: the field`);
-			expect(box.width, `${label}: the frame at most 48 rem wide`).toBeCloseTo(
-				Math.min(FRAME_WIDEST, width - 2 * gutterAt(width)),
-				0,
-			);
-			expect(
-				fieldBox.y + fieldBox.height - box.y,
-				`${label}: the frame starts 48 px above the field's lower edge`,
-			).toBeCloseTo(FRAME_OVER_EDGE, 0);
-			expect(
-				(await boxOf(text[1], `${label}: ${text[0]}`)).y - box.y - box.height,
-				`${label}: ${text[0]} 32 px under the frame`,
-			).toBeCloseTo(TEXT_UNDER_FRAME, 0);
-		}
-	}
-});
-
-test("an Activity post moves only when motion is allowed: the header rises in as the page opens and the frame after it, while the breadcrumb, its details card and its photos show at once, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
-	page,
-}) => {
-	const main = page.getByRole("main");
-	const running = () => page.evaluate(() => document.getAnimations().length);
-	for (const template of FIELD_TEMPLATES) {
-		const post = pictured[template];
-		const field = deepField(page);
-		const header = headerOf(page, post);
-		const frame = frameOf(page);
-		const atOnce: NamedPart[] = [
-			["the breadcrumb", breadcrumbOf(page)],
-			textOf(page),
-			photosOf(page),
-		];
-		const parts: NamedPart[] = [["the field", field], ...header, ["the frame", frame], ...atOnce];
-		const layouts = async () => {
-			const read = [];
-			for (const viewport of [PHONE_VIEWPORT, MOBILE_VIEWPORT, DESKTOP_VIEWPORT]) {
-				await page.setViewportSize(viewport);
-				await page.evaluate(() => window.scrollTo(0, 0));
-				const places = [];
-				for (const [name, part] of parts) places.push([name, await boxOf(part, name)]);
-				read.push({
-					width: viewport.width,
-					height: await page.evaluate(() => document.documentElement.scrollHeight),
-					places,
-				});
-			}
-			return read;
-		};
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		await page.goto(post.path);
-		expect(await running(), `${template}: nothing is mid-animation`).toBe(0);
-		expect(await heldBack(main), `${template}: nothing waits for an effect`).toEqual([]);
-		const still = await layouts();
-
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.goto(post.path, { waitUntil: "commit" });
-		await expect(header[1][1]).toBeVisible();
-		const ends = await selfRunningEnds(page.locator("html"));
-		expect(Math.max(0, ...ends), `${template}: the last effect to end, in ms`).toBeLessThanOrEqual(
-			5_000,
-		);
-		const headerEnters = await entersAfter(header[1][1]);
-		expect(headerEnters, `${template}: the header enters as the page opens`).toBe(0);
-		for (const [name, part] of header) {
-			expect(await entersAfter(part), `${template}: ${name} enters with the header`).toBe(0);
-		}
-		expect(
-			await entersAfter(frame),
-			`${template}: the frame enters after the header`,
-		).toBeGreaterThan(headerEnters);
-		for (const [name, part] of atOnce) {
-			expect(await entersAfter(part), `${template}: ${name} shows at once`).toBe(-1);
-		}
-		await expect
-			.poll(() => heldBack(main), {
-				message: `${template}: the page shows whole after the entrance`,
-			})
-			.toEqual([]);
-		expect(await layouts(), `${template}: the page with motion, after its entrance`).toEqual(still);
-
-		await page.emulateMedia({ media: "print", reducedMotion: "no-preference" });
-		await page.goto(post.path);
-		await expect(header[1][1]).toBeVisible();
-		expect(await running(), `${template} on paper: nothing is mid-animation`).toBe(0);
-		expect(await heldBack(main), `${template} on paper: nothing waits for an effect`).toEqual([]);
-		await page.emulateMedia({ media: "screen", reducedMotion: "reduce" });
-	}
-});
-
 test.describe("the lightbox", () => {
 	test("on a News, an Activity and a Health Content post the picture and เปิดภาพขนาดเต็ม are one link and one keyboard stop, and a press on either opens the picture over the page, alone, with no counter and no side buttons, also on an Activity with photos, whose photos stay a set of their own", async ({
 		page,
@@ -975,12 +337,13 @@ test.describe("the lightbox", () => {
 				await expect(dialog, `${label}, closed`).toHaveCount(0);
 				await expect(link, `${label}, closed: the focus`).toBeFocused();
 			}
+			await expectFullSizeLinks(page, post.png, template);
 			await expect(frame.getByRole("link"), `${template}: one link`).toHaveCount(1);
 			await expect(frame.locator("a, button, [tabindex]"), `${template}: one stop`).toHaveCount(1);
 		}
 
 		await page.goto(pictured.activities.path);
-		await photosOf(page)[1].getByRole("link").first().click();
+		await photosOf(page).getByRole("link").first().click();
 		await expect(counter, "the photos without the picture").toHaveText("1 / 4");
 	});
 
@@ -1150,33 +513,6 @@ test.describe("the lightbox", () => {
 		await pictureLink(page).click();
 		await expect(lightboxOf(page).picture).toBeVisible({ timeout: 5_000 });
 		expect(requests.filter(isLibrary).length, "asked for when opened").toBeGreaterThan(0);
-	});
-});
-
-test.describe("without JavaScript", () => {
-	test.use({ javaScriptEnabled: false });
-
-	test("an Activity post shows its header on the field, the frame with its picture and เปิดภาพขนาดเต็ม, and its details, at 375 and 1440 px, and the link opens the picture's file", async ({
-		page,
-	}) => {
-		for (const template of FIELD_TEMPLATES) {
-			const post = pictured[template];
-			await page.goto(post.path);
-			const { shown, words } = pictureParts(page, post);
-			for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-				await page.setViewportSize(viewport);
-				const label = `${post.title} without JavaScript at ${viewport.width} px`;
-				for (const [name, part] of [
-					...headerOf(page, post),
-					["the picture", shown],
-					[FULL_SIZE, words],
-					textOf(page),
-				] as NamedPart[]) {
-					await expect(part, `${label}: ${name}`).toBeVisible();
-				}
-			}
-			await expectFullSizeOpens(page, post.png, `${post.title} without JavaScript`);
-		}
 	});
 });
 

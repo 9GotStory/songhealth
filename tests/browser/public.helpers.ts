@@ -63,7 +63,6 @@ import {
 	uploadSyntheticMedia,
 	type CmsActor,
 	type DraftFixture,
-	type SyntheticTerm,
 } from "./cms.helpers.ts";
 
 export { expect };
@@ -1869,25 +1868,6 @@ export async function tokenShadow(page: Page, name: string) {
 }
 
 /**
- * The colour token `--color-<name>` at `percent` %, as the page's browser computes Tailwind's
- * `<utility>-<name>/<percent>`, a mix with transparent in oklab, to compare with an element's
- * computed style.
- */
-function mixedColor(page: Page, name: string, percent: number): Promise<string> {
-	return page.evaluate(
-		([token, share]) => {
-			const probe = document.createElement("span");
-			probe.style.color = `color-mix(in oklab, var(--color-${token}) ${share}%, transparent)`;
-			document.body.append(probe);
-			const color = getComputedStyle(probe).color;
-			probe.remove();
-			return color;
-		},
-		[name, percent] as const,
-	);
-}
-
-/**
  * Fail unless every one of `parts` shows, each one below the one before it, as the page is laid out
  * now.
  */
@@ -2092,16 +2072,13 @@ export function listHeading(page: Page, { label, lead }: Pick<ListHeadingText, "
 type ListHeadingParts = ReturnType<typeof listHeading>;
 
 /**
- * The cards a list page shows, the list that holds them, and the page's pager. `large` is the large
- * card a list's first page leads with: the one whose picture covers it, with no white surface
- * of a small card's (spec #280 "The cards").
+ * The cards a list page shows, the list that holds them, and the page's pager.
  */
 export function cardList(page: Page) {
 	const main = page.getByRole("main");
 	const cards = main.getByRole("article");
 	return {
 		cards,
-		large: cards.filter({ hasNot: page.getByTestId("list-card-surface") }),
 		grid: main.getByRole("list").filter({ has: page.getByRole("article") }),
 		pager: page.getByRole("navigation", { name: "การแบ่งหน้า" }),
 	};
@@ -2425,21 +2402,16 @@ async function expectEmptyStateUnderForm(
 export interface MovingCards {
 	/** The list that holds the cards, whose place stands for theirs. */
 	grid: Locator;
-	/** Every card the page shows. */
-	cards: Locator;
-	/** A card with a picture, and one whose picture is missing. */
-	pictured: Locator;
-	plain: Locator;
+	/** Every row or card the page shows, for a list whose items move. */
+	cards?: Locator;
 }
 
 /**
  * Fail unless the list page at `path` moves only when motion is allowed. With motion allowed its
  * heading block rises in as the page opens and its lead after it, while its breadcrumb and each of
  * `atOnce` show at once; each of its `cards`, where `moving` names them, reveals as it comes into
- * the window and shows whole while it holds the keyboard's focus, and a picture's box shimmers as
- * the page opens while a missing picture's visual does not; and nothing runs by itself for more
- * than five seconds (WCAG 2.2 SC 2.2.2). A list of rows, which have no picture, names its `grid`
- * and `cards` alone (Feature 010 #314). A list whose items do not move yet, such as the
+ * the window and shows whole while it holds the keyboard's focus; and nothing runs by itself for
+ * more than five seconds (WCAG 2.2 SC 2.2.2). A list whose items do not move yet, such as the
  * Documents list until Feature 010's rows (#315), names its `grid` alone. The empty state that
  * `empty.path` shows, reading `empty.message`, shows at once too; /health, which lists no
  * collection, has none (Feature 011 #339). With reduced motion preferred,
@@ -2451,7 +2423,7 @@ export async function expectListMovesOnlyWhenAllowed(
 	path: string,
 	heading: ListHeadingParts,
 	atOnce: Array<[name: string, part: Locator]>,
-	moving: MovingCards | Pick<MovingCards, "grid" | "cards"> | Pick<MovingCards, "grid">,
+	moving: MovingCards,
 	empty?: { path: string; message: string },
 ): Promise<void> {
 	const { grid } = moving;
@@ -2534,8 +2506,8 @@ export async function expectListMovesOnlyWhenAllowed(
 		await page.emulateMedia({ media: "screen" });
 	});
 
-	if ("cards" in moving) {
-		const { cards } = moving;
+	const { cards } = moving;
+	if (cards) {
 		await test.step("Each card's reveal", async () => {
 			await page.setViewportSize(DESKTOP_VIEWPORT);
 			await page.goto(path);
@@ -2561,21 +2533,12 @@ export async function expectListMovesOnlyWhenAllowed(
 	}
 
 	await test.step("Nothing moves by itself for long", async () => {
-		// Read as the page opens, while the entrance and a loading picture's shimmer run: each is
-		// over within five seconds (WCAG 2.2 SC 2.2.2), and the field's decorations stand still.
+		// Read as the page opens, while the entrance runs: it is over within five seconds (WCAG 2.2 SC
+		// 2.2.2), and the field's decorations stand still.
 		await page.goto(path, { waitUntil: "commit" });
 		await expect(heading.title).toBeVisible();
 		const ends = await selfRunningEnds(page.locator("html"));
 		expect(Math.max(0, ...ends), "the last effect to end, in ms").toBeLessThanOrEqual(5_000);
-		if (!("pictured" in moving)) return;
-		expect(
-			(await selfRunningEnds(moving.pictured)).length,
-			"the box of a card's picture shimmers as the page opens",
-		).toBeGreaterThan(0);
-		expect(
-			await selfRunningEnds(moving.plain),
-			"a missing picture's visual does not shimmer",
-		).toEqual([]);
 	});
 }
 
@@ -2606,173 +2569,6 @@ export async function whileNonePublished(
 	} finally {
 		await borrowed.giveBack(admin);
 	}
-}
-
-/** The widths the first page's layout is read at, on both sides of 640 and 1,024 px. */
-const LAYOUT_WIDTHS = [1440, 1024, 1023, 768, 640, 639, 375, 320];
-
-/** `count` cards in rows of `perRow`, the last row holding what is left. */
-function rowsOf(count: number, perRow: number): number[] {
-	const rows: number[] = [];
-	for (let left = count; left > 0; left -= perRow) rows.push(Math.min(perRow, left));
-	return rows;
-}
-
-/**
- * Fail unless the first page of the list at `path`, showing `count` items, leads with the large
- * card laid out by the count at each of `LAYOUT_WIDTHS` (spec #280 "The first page"; spec #311
- * "The Activities list"): from 1,024 px across the row and 440 px high or more with one item, two
- * columns wide and as high as the card beside it, 380 px or more, with two, and two columns wide
- * and two rows high, 520 px or more, beside the next two with three or more, the rest three to a
- * row; from 640 px across the row, 380 px or more, the rest two to a row; below 640 px 300 px or
- * more, then rows. Nothing is past the window.
- */
-async function expectFirstPageLayout(page: Page, path: string, count: number): Promise<void> {
-	const { grid } = cardList(page);
-	const cells = grid.getByRole("listitem");
-	await expect(cells, `a cell holds each of ${count} items`).toHaveCount(count);
-	for (const width of LAYOUT_WIDTHS) {
-		await page.setViewportSize({ width, height: 900 });
-		await expectNoHorizontalScroll(page, `${path} with ${count} items at ${width} px`);
-		const at = `with ${count} items at ${width} px`;
-		const gap = width >= 640 ? 24 : 14;
-		const row = await boxOf(grid, "the cards");
-		const boxes = await Promise.all(
-			Array.from({ length: count }, (_, index) => boxOf(cells.nth(index), `card ${index + 1}`)),
-		);
-		const [large, next, third] = boxes;
-		const beside = width >= 1024 && count >= 2;
-		if (beside) {
-			const column = next.width;
-			expect(large.width, `the large card is two columns wide ${at}`).toBeCloseTo(
-				2 * column + gap,
-				0,
-			);
-			expect(next.x - (large.x + large.width), `the next card beside it ${at}`).toBeCloseTo(gap, 0);
-			expect(next.y, `the next card level with it ${at}`).toBeCloseTo(large.y, 0);
-			if (count === 2) {
-				expect(large.height, `as high as the card beside it ${at}`).toBeCloseTo(next.height, 0);
-				expect(large.height, `380 px or more ${at}`).toBeGreaterThanOrEqual(380);
-			} else {
-				expect(third.x, `the third card under the second ${at}`).toBeCloseTo(next.x, 0);
-				expect(third.y - (next.y + next.height), `the second and third ${at}`).toBeCloseTo(gap, 0);
-				expect(large.y + large.height, `two rows high ${at}`).toBeCloseTo(
-					third.y + third.height,
-					0,
-				);
-				expect(large.height, `520 px or more ${at}`).toBeGreaterThanOrEqual(520);
-			}
-		} else {
-			expect(large.width, `the large card spans the row ${at}`).toBeCloseTo(row.width, 0);
-			const least = width >= 1024 ? 440 : width >= 640 ? 380 : 300;
-			expect(large.height, `${least} px or more ${at}`).toBeGreaterThanOrEqual(least);
-			if (next) {
-				expect(
-					next.y - (large.y + large.height),
-					`the next row ${gap} px under it ${at}`,
-				).toBeCloseTo(gap, 0);
-			}
-		}
-		const expected =
-			width >= 1024
-				? count >= 3
-					? [2, 1, ...rowsOf(count - 3, 3)]
-					: [1 + Math.min(count - 1, 1)]
-				: [1, ...rowsOf(count - 1, width >= 640 ? 2 : 1)];
-		expect(await itemsPerRow(cells), `the rows ${at}`).toEqual(expected);
-		// Every small card takes one column, a last row's alone too.
-		const column =
-			(row.width - (width >= 1024 ? 2 : width >= 640 ? 1 : 0) * gap) /
-			(width >= 1024 ? 3 : width >= 640 ? 2 : 1);
-		for (const [index, box] of boxes.slice(1).entries()) {
-			expect(box.width, `card ${index + 2} takes one column ${at}`).toBeCloseTo(column, 0);
-		}
-	}
-}
-
-/** A list whose first page leads with the large card, laid out by its number of items. */
-export interface FirstPageByCount {
-	path: string;
-	/** The collection the list shows. */
-	collection: string;
-	/** What the list's items are called in the test's title and failures: "News", "Activities". */
-	noun: string;
-	/** The numbers of items the first page is read with, fewest first; the last a full page. */
-	counts: readonly number[];
-	/** The actor whose fixtures the suite makes, once its `beforeAll` has run. */
-	admin: () => CmsActor;
-	/** A new item of the list, published now, so it is the newest. */
-	publishItem: (label: string) => Promise<DraftFixture>;
-}
-
-/** The words of a count in a test's title. */
-const COUNT_WORDS: Record<number, string> = {
-	1: "one",
-	2: "two",
-	3: "three",
-	4: "four",
-	12: "a full page of twelve",
-};
-
-/**
- * Declare the test of a list's first page by its number of items (Feature 009 #284; Feature 010
- * #313): with no other item published, the page leads with its newest item as the large card,
- * once and before the others in the list's order, laid out by each of `counts`
- * (`expectFirstPageLayout`); one more than the last moves the oldest to the second page, which has
- * no large card. What it published is unpublished at the end, so a later case finds the list as it
- * was (#313 retro: its items, published now, pushed a suite's dated fixtures off the first page).
- */
-export function testFirstPageByCount(list: FirstPageByCount): void {
-	const { path, noun, counts } = list;
-	const words = counts.map((count) => COUNT_WORDS[count] ?? String(count));
-	test(`the first page of ${path} leads with its newest ${noun} as the large card, shown once before the others in the list's order, laid out by the number of ${noun}: ${words.slice(0, -1).join(", ")} and ${words.at(-1)}, which ends with one card alone at two columns; nothing is past the window, and the second page has no large card`, async ({
-		page,
-	}) => {
-		test.setTimeout(240_000);
-		const published: DraftFixture[] = [];
-		try {
-			await whileNonePublished(list.admin(), list.collection, async () => {
-				const { cards, large } = cardList(page);
-				for (const count of counts) {
-					const label = `count-${String(count).padStart(2, "0")}`;
-					while (published.length < count) {
-						published.push(
-							await list.publishItem(`${label}-${String(published.length).padStart(2, "0")}`),
-						);
-					}
-					await page.setViewportSize(DESKTOP_VIEWPORT);
-					await page.goto(path);
-					const newestFirst = published.toReversed().map((item) => item.title);
-					await expect(large, `one large card with ${count} ${noun}`).toHaveCount(1);
-					await expect(large.getByRole("heading", { level: 2 }), "the newest is large").toHaveText(
-						newestFirst[0],
-					);
-					expect(await listedTitles(page), `each item once, newest first, with ${count}`).toEqual(
-						newestFirst,
-					);
-					await expect(cards, `the large card and ${count - 1} small ones`).toHaveCount(count);
-					await expectFirstPageLayout(page, path, count);
-				}
-
-				// One more, the newest, moves the oldest to the second page.
-				published.push(
-					await list.publishItem(`count-${String(counts.at(-1)! + 1).padStart(2, "0")}`),
-				);
-				await page.setViewportSize(DESKTOP_VIEWPORT);
-				await page.goto(`${path}?page=2`);
-				await expect(cards, `the second page shows the oldest ${noun}`).toHaveCount(1);
-				await expect(large, "no large card on the second page").toHaveCount(0);
-				expect(await listedTitles(page)).toEqual([published[0].title]);
-			});
-		} finally {
-			for (const item of published) {
-				const unpublished = await unpublishEntry(list.admin(), list.collection, item.id);
-				expect
-					.soft(unpublished.ok, `unpublish ${item.slug}: ${nativeRefusalOf(unpublished)}`)
-					.toBe(true);
-			}
-		}
-	});
 }
 
 /** What a list's heading on the deep field reads, and where the list is. */
@@ -2894,14 +2690,8 @@ export interface ListOnField extends HeadingOnField {
 	 */
 	publishItem: (label: string) => Promise<DraftFixture>;
 	/**
-	 * For a list whose cards move (Feature 010 #313): a new item with a picture, published now, so
-	 * its card is on the first page. The motion case then reads each card's reveal and the
-	 * shimmer of a picture's box.
-	 */
-	publishPictured?: (label: string) => Promise<DraftFixture>;
-	/**
 	 * For a list whose rows or cards move without a picture (Feature 010 #314: rows; Feature 011
-	 * #340: `/services`' cards): the motion case reads each item's reveal, and no shimmer.
+	 * #340: `/services`' cards): the motion case reads each item's reveal.
 	 */
 	itemsMove?: "rows" | "cards";
 }
@@ -3033,28 +2823,16 @@ export function testListOnField(list: ListOnField): void {
 	});
 
 	/** What the motion case says the items do. */
-	const itemsMotion = list.publishPictured
-		? "; each card reveals as it comes into the window and shows whole while it holds the keyboard's focus, and a picture's box shimmers as the page opens while a missing picture's visual does not"
-		: list.itemsMove
-			? `; each ${list.itemsMove === "rows" ? "row" : "card"} reveals as it comes into the window and shows whole while it holds the keyboard's focus`
-			: "";
+	const itemsMotion = list.itemsMove
+		? `; each ${list.itemsMove === "rows" ? "row" : "card"} reveals as it comes into the window and shows whole while it holds the keyboard's focus`
+		: "";
 	test(`${path} moves only when motion is allowed: the heading and then the lead rise in as the page opens, while the breadcrumb, ${list.leadLinks ? "the links under the lead, " : ""}${list.form ? "the filter form, " : ""}${itemsMotion ? "" : "the items, "}the pager and an empty state show at once${itemsMotion}, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
 		await fillPastOnePage("motion");
-		const pictured = await list.publishPictured?.("motion-picture");
 		const { cards, grid, pager } = cardList(page);
-		const moving = pictured
-			? {
-					grid,
-					cards,
-					pictured: listedItem(page, pictured.title),
-					plain: cards.filter({ hasNot: page.locator("img") }).last(),
-				}
-			: list.itemsMove
-				? { grid, cards }
-				: { grid };
+		const moving = list.itemsMove ? { grid, cards } : { grid };
 		await expectListMovesOnlyWhenAllowed(
 			page,
 			path,
@@ -3086,359 +2864,6 @@ export function testListOnField(list: ListOnField): void {
 			if (list.form) await expect(formOf(page).getByRole("combobox").first()).toBeVisible();
 			await expect(listHeading(page, text).label, "the label above the H1").toBeVisible();
 		});
-	});
-}
-
-/** What a list's card shows after its date: a term's label, or an Activity's place. */
-export type CardLabel = Pick<SyntheticTerm, "label">;
-
-/**
- * A list page whose cards are the small and the large card of spec #280 "The cards" (Feature 009
- * #283, #284), and the Activities list's (Feature 010 #313; spec #311 "The Activities list").
- */
-export interface ListCards<Label extends CardLabel = CardLabel> {
-	path: string;
-	/** The Lucide icon of the plain visual that stands in for a missing picture. */
-	icon: "heart-pulse" | "heart";
-	/**
-	 * A new label of the list's cards, `label` behind the synthetic mark with a unique ending: a
-	 * term of the taxonomy that labels them, or an Activity's place.
-	 */
-	createLabel: (label: string) => Promise<Label>;
-	/** A new synthetic picture in the media library: its media item's id. */
-	uploadPicture: () => Promise<string>;
-	/** The fixed number of items a page of the list shows. */
-	pageSize: number;
-	/**
-	 * A new item of the list, published now, labelled by `term`, with `summary` and the picture of
-	 * the media item `picture` where each is given. Returns it with its stored publication instant.
-	 */
-	publishItem: (
-		label: string,
-		parts: { term?: Label; summary?: string; picture?: string },
-	) => Promise<{ item: DraftFixture; at: string }>;
-}
-
-/**
- * Declare the test of a list's cards (spec #280 "The cards"): from 640 px a card shows its picture
- * above its text, and below 640 px it is a row with a 120 px picture at 4:3 beside its text, 130 px
- * of it at 320 px; under the picture its date, a dot and its label on one line, and below 640 px
- * the label on the line under the date without the dot; its title as an H2, and from 640 px its
- * summary. A card without a label writes the date alone, one without a
- * summary shows none, and one without a picture shows the plain visual with the list's icon in a
- * 48 px tile. On a second page the cards go three to a row from 1,024 px, two from 640 px and in
- * rows below, 24 px apart from 640 px and 14 px below, each in one column. The first page leads
- * with its newest item as the large card (Feature 009 #284): its picture covering it, its date and
- * its label in pills, its title and from 640 px its summary over the gradient at its foot, and
- * without a picture the deep visual with the list's icon in a 72 px tile.
- */
-export function testListCards<Label extends CardLabel>(list: ListCards<Label>): void {
-	const SUMMARY = "สรุปข่าวสำหรับทดสอบการ์ดของรายการ ซึ่งแสดงใต้ชื่อเรื่องตั้งแต่ 640 พิกเซล";
-	test(`on ${list.path} a card shows its picture, then its date, a dot and its label on one line, its title as an H2 and from 640 px its summary; below 640 px it is a row with a 120 px picture at 4:3 beside its text, its label on the line under its date with no dot, and no summary; a card without a label writes its date alone, one without a summary shows none, and one without a picture shows the plain visual with the ${list.icon} icon in a 48 px tile`, async ({
-		page,
-	}) => {
-		const term = await list.createLabel("สุขภาพชุมชน");
-		const picture = await list.uploadPicture();
-		const bare = await list.publishItem("card-bare", {});
-		const full = await list.publishItem("card-full", { term, summary: SUMMARY, picture });
-		// The newest item is the large card of the first page (Feature 009 #284), so a newer one leads.
-		await list.publishItem("card-lead", {});
-		await page.goto(list.path);
-		const fullCard = listedItem(page, full.item.title);
-		const bareCard = listedItem(page, bare.item.title);
-		const lineOf = (card: Locator) => card.locator("p").filter({ has: page.locator("time") });
-		const dot = lineOf(fullCard).locator('span[aria-hidden="true"]');
-		const label = lineOf(fullCard).getByText(term.label, { exact: true });
-		// The date's and the label's places on the card (Product Owner, 2026-11-13: #283 comment
-		// 6855983271).
-		const dateAndLabel = async () => ({
-			date: await boxOf(lineOf(fullCard).locator("time"), "the date"),
-			label: await boxOf(label, "the label"),
-		});
-		const fullDate = thaiDate(full.at);
-		const bareDate = thaiDate(bare.at);
-		await expect(
-			fullCard.getByRole("heading", { level: 2, name: full.item.title, exact: true }),
-		).toBeVisible();
-		await expect(lineOf(fullCard), "the date, a dot and the label").toHaveText(
-			new RegExp(`^\\s*${fullDate}\\s*·\\s*${term.label}\\s*$`),
-		);
-		const shownDate = lineOf(fullCard).locator("time");
-		await expect(shownDate, "the date in brand-primary").toHaveCSS(
-			"color",
-			await tokenColor(page, "brand-primary"),
-		);
-		await expect(shownDate, "the date semibold").toHaveCSS("font-weight", "600");
-		await expect(lineOf(bareCard), "the date alone").toHaveText(bareDate);
-		await expect(bareCard, "a card without a summary: its line and its title").toHaveText(
-			new RegExp(`^\\s*${bareDate}\\s*${RegExp.escape(bare.item.title)}\\s*$`),
-		);
-		await expect(bareCard.locator("img"), "no picture").toHaveCount(0);
-		const visual = bareCard.getByTestId("list-card-visual");
-		const tile = await boxOf(visual.locator("span"), "the visual's tile");
-		expect([tile.width, tile.height], "the visual's tile is 48 px").toEqual([48, 48]);
-		const icon = await boxOf(visual.locator(`svg.lucide-${list.icon}`), "the visual's icon");
-		expect([icon.width, icon.height], "the visual's icon is 24 px").toEqual([24, 24]);
-
-		for (const width of [1440, 640]) {
-			await page.setViewportSize({ width, height: 900 });
-			const image = fullCard.locator("img");
-			await expectImageLoaded(image, `the card's picture at ${width} px`);
-			const title = await boxOf(fullCard.getByRole("heading", { level: 2 }), "the title");
-			const shown = await boxOf(image, "the picture");
-			expect(
-				shown.y + shown.height,
-				`the picture is above the text at ${width} px`,
-			).toBeLessThanOrEqual((await boxOf(lineOf(fullCard), "the date's line")).y);
-			expect(shown.width / shown.height, `the picture is 16:9 at ${width} px`).toBeCloseTo(
-				16 / 9,
-				1,
-			);
-			await expect(
-				fullCard.getByText(SUMMARY, { exact: true }),
-				`the summary at ${width} px`,
-			).toBeVisible();
-			expect(
-				(await boxOf(fullCard.getByText(SUMMARY, { exact: true }), "the summary")).y,
-				`the summary is under the title at ${width} px`,
-			).toBeGreaterThanOrEqual(title.y + title.height);
-			const line = await dateAndLabel();
-			expect(line.label.y, `the label beside the date at ${width} px`).toBeCloseTo(line.date.y, 0);
-			await expect(dot, `the dot between them at ${width} px`).toBeVisible();
-		}
-		for (const width of [639, 375, 320]) {
-			await page.setViewportSize({ width, height: 900 });
-			const shown = await boxOf(fullCard.locator("img"), "the picture");
-			const title = await boxOf(fullCard.getByRole("heading", { level: 2 }), "the title");
-			expect([shown.width, shown.height], `a 120 px picture at 4:3 at ${width} px`).toEqual([
-				120, 90,
-			]);
-			expect(
-				shown.x + shown.width,
-				`the title beside the picture at ${width} px`,
-			).toBeLessThanOrEqual(title.x);
-			const line = await dateAndLabel();
-			expect(line.label.y, `the label under the date at ${width} px`).toBeGreaterThanOrEqual(
-				line.date.y + line.date.height - 1,
-			);
-			expect(line.label.x, `the label starts where the date does at ${width} px`).toBeCloseTo(
-				line.date.x,
-				0,
-			);
-			await expect(dot, `no dot at ${width} px`).toBeHidden();
-			if (width === 320) {
-				// docs/design/DESIGN.md §7.3.
-				expect(title.width, "the title's room at 320 px").toBeCloseTo(130, 0);
-			}
-			await expect(
-				fullCard.getByText(SUMMARY, { exact: true }),
-				`no summary at ${width} px`,
-			).toBeHidden();
-			await expectNoHorizontalScroll(page, `${list.path} at ${width} px`);
-		}
-	});
-
-	test(`on the second page of ${list.path} the cards go three to a row from 1,024 px, two from 640 px and in rows below, 24 px apart from 640 px and 14 px below, each in one column, a last row's too, with no large card`, async ({
-		page,
-	}) => {
-		test.setTimeout(90_000);
-		// A first page and four more, so the second page has a row and the next row's first card.
-		for (let index = 0; index < list.pageSize + 4; index += 1) {
-			await list.publishItem(`card-row-${String(index).padStart(2, "0")}`, {});
-		}
-		// The suite's reduced motion leaves each cell at its resting place.
-		await page.goto(`${list.path}?page=2`);
-		const { grid, cards, large } = cardList(page);
-		await expect(large, "no large card on a second page").toHaveCount(0);
-		const cells = grid.getByRole("listitem");
-		await expect(cells, "a cell holds each card, and no cell stands empty").toHaveCount(
-			await cards.count(),
-		);
-		for (const [width, perRow, gap] of [
-			[1440, 3, 24],
-			[1024, 3, 24],
-			[1023, 2, 24],
-			[768, 2, 24],
-			[640, 2, 24],
-			[639, 1, 14],
-			[375, 1, 14],
-			[320, 1, 14],
-		] as const) {
-			await page.setViewportSize({ width, height: 900 });
-			const boxes = await Promise.all(
-				[0, 1, 2, 3].map((index) => boxOf(cells.nth(index), `card ${index + 1}`)),
-			);
-			const rows = boxes.map((box) => Math.round(box.y));
-			const widths = await cells.evaluateAll((items) =>
-				items.map((item) => Math.round(item.getBoundingClientRect().width)),
-			);
-			expect(
-				widths.filter((cellWidth) => cellWidth !== Math.round(boxes[0].width)),
-				`every card, a last row's too, takes one column at ${width} px`,
-			).toEqual([]);
-			expect(
-				rows.filter((top) => top === rows[0]).length,
-				`${perRow} to a row at ${width} px`,
-			).toBe(perRow);
-			const next = boxes[perRow];
-			expect(next.y - (boxes[0].y + boxes[0].height), `the rows' gap at ${width} px`).toBeCloseTo(
-				gap,
-				0,
-			);
-			if (perRow > 1) {
-				expect(
-					boxes[1].x - (boxes[0].x + boxes[0].width),
-					`the cards' gap at ${width} px`,
-				).toBeCloseTo(gap, 0);
-			}
-		}
-	});
-
-	test(`on the first page of ${list.path} the newest item is the large card: its picture covers it from its middle, and over the gradient at its foot its date in an accent-warm pill, its label in an outlined pill filled brand-dark at 40 %, its title as an H2 at H3 size, body-large below 640 px, and from 640 px its summary, each in surface-base; without a label its date alone; without a picture the deep green visual with the ${list.icon} icon in a 72 px accent-warm tile`, async ({
-		page,
-	}) => {
-		const term = await list.createLabel("ข่าวเด่น");
-		const full = await list.publishItem("large-full", {
-			term,
-			summary: SUMMARY,
-			picture: await list.uploadPicture(),
-		});
-		await page.goto(list.path);
-		const { cards, large } = cardList(page);
-		const card = listedItem(page, full.item.title);
-		await expect(large, "one large card").toHaveCount(1);
-		await expect(cards.first(), "the newest leads as the large card").toHaveText(
-			new RegExp(RegExp.escape(full.item.title)),
-		);
-		await expect(card.getByTestId("list-card-surface"), "no small card's surface").toHaveCount(0);
-		const white = await tokenColor(page, "surface-base");
-		const title = card.getByRole("heading", { level: 2, name: full.item.title, exact: true });
-		const date = card.locator("time");
-		const datePill = card.locator("span").filter({ has: page.locator("time") });
-		const labelPill = card.getByText(term.label, { exact: true });
-		const summary = card.getByText(SUMMARY, { exact: true });
-		const image = card.locator("img");
-		await expect(date).toHaveText(thaiDate(full.at));
-		await expect(datePill, "the date's pill").toHaveCSS(
-			"background-color",
-			await tokenColor(page, "accent-warm"),
-		);
-		await expect(datePill, "the date's words").toHaveCSS(
-			"color",
-			await tokenColor(page, "brand-dark"),
-		);
-		await expect(labelPill, "the label's outline").toHaveCSS("border-top-width", "1px");
-		// Its words keep 4.5:1 over a white picture (Product Owner, 2026-11-14: #284 comment
-		// 6870867641, item 1).
-		await expect(labelPill, "the label's pill is brand-dark at 40 %").toHaveCSS(
-			"background-color",
-			await mixedColor(page, "brand-dark", 40),
-		);
-		await expect(image).toHaveAttribute("alt", "");
-		await expect(image).toHaveCSS("object-fit", "cover");
-		await expect(image, "the picture's middle").toHaveCSS("object-position", "50% 50%");
-
-		for (const [width, size, labelPlace] of [
-			// The label, a synthetic term's (the fixture mark, the word and a unique ending, about 250 px
-			// wide), sits beside the date where the line holds both and under it at a phone's width.
-			[1440, "24px", "beside"],
-			[640, "24px", "beside"],
-			[639, "18px", "beside"],
-			[375, "18px", "under"],
-			[320, "18px", "under"],
-		] as const) {
-			await page.setViewportSize({ width, height: 900 });
-			await expectImageLoaded(image, `the large card's picture at ${width} px`);
-			const box = await boxOf(card, "the large card");
-			const shown = await boxOf(image, "the picture");
-			expect(
-				[shown.x, shown.y, shown.width, shown.height].map(Math.round),
-				`the picture covers the card at ${width} px`,
-			).toEqual([box.x, box.y, box.width, box.height].map(Math.round));
-			await expect(title, `the title's size at ${width} px`).toHaveCSS("font-size", size);
-			await expect(title, "the title's weight").toHaveCSS("font-weight", "600");
-			for (const [name, part] of [
-				["the title", title],
-				["the label", labelPill],
-			] as const) {
-				await expect(part, `${name} in surface-base at ${width} px`).toHaveCSS("color", white);
-			}
-			const parts: Array<[name: string, part: Locator]> = [
-				["the date's pill", datePill],
-				["the title", title],
-			];
-			if (width >= 640) {
-				await expect(summary, `the summary at ${width} px`).toBeVisible();
-				await expect(summary, "the summary in surface-base").toHaveCSS("color", white);
-				parts.push(["the summary", summary]);
-			} else {
-				await expect(summary, `no summary at ${width} px`).toBeHidden();
-			}
-			await expectStacked(`the large card at ${width} px`, parts);
-			const pill = await boxOf(datePill, "the date's pill");
-			const label = await boxOf(labelPill, "the label's pill");
-			// A label too long for the date's line goes on the next one, where the date starts.
-			if (labelPlace === "beside") {
-				expect(label.x, `the label after the date at ${width} px`).toBeGreaterThanOrEqual(
-					pill.x + pill.width,
-				);
-				expect(label.y + label.height / 2, `the label beside the date at ${width} px`).toBeCloseTo(
-					pill.y + pill.height / 2,
-					0,
-				);
-			} else {
-				expect(label.y, `the label under the date at ${width} px`).toBeGreaterThanOrEqual(
-					pill.y + pill.height - 1,
-				);
-				expect(label.x, `the label starts where the date does at ${width} px`).toBeCloseTo(
-					pill.x,
-					0,
-				);
-			}
-			expect(
-				(await boxOf(title, "the title")).y,
-				`the title under the label at ${width} px`,
-			).toBeGreaterThanOrEqual(label.y + label.height - 0.5);
-			const last = await boxOf(parts.at(-1)![1], parts.at(-1)![0]);
-			// The text sits at the card's foot: less room under it than above it, however many lines a
-			// long label and title take at a phone's width.
-			expect(last.y + last.height, `the text ends in the card at ${width} px`).toBeLessThanOrEqual(
-				box.y + box.height,
-			);
-			expect(
-				box.y + box.height - (last.y + last.height),
-				`the text lies at the card's foot at ${width} px`,
-			).toBeLessThan(pill.y - box.y);
-			await expectNoHorizontalScroll(page, `${list.path} at ${width} px`);
-		}
-
-		const bare = await list.publishItem("large-bare", {});
-		await page.setViewportSize({ width: 1440, height: 900 });
-		await page.goto(list.path);
-		const bareCard = listedItem(page, bare.item.title);
-		await expect(large, "the newer item is the large card").toHaveText(
-			new RegExp(RegExp.escape(bare.item.title)),
-		);
-		await expect(bareCard.locator("img"), "no picture").toHaveCount(0);
-		await expect(bareCard, "its date and its title").toHaveText(
-			new RegExp(`^\\s*${thaiDate(bare.at)}\\s*${RegExp.escape(bare.item.title)}\\s*$`),
-		);
-		const visual = bareCard.getByTestId("list-card-visual");
-		const cardBox = await boxOf(bareCard, "the large card");
-		const visualBox = await boxOf(visual, "the visual");
-		expect(
-			[visualBox.width, visualBox.height].map(Math.round),
-			"the visual covers the card",
-		).toEqual([cardBox.width, cardBox.height].map(Math.round));
-		const tile = visual.locator("span");
-		const tileBox = await boxOf(tile, "the visual's tile");
-		expect([tileBox.width, tileBox.height], "the visual's tile is 72 px").toEqual([72, 72]);
-		await expect(tile, "the visual's tile").toHaveCSS(
-			"background-color",
-			await tokenColor(page, "accent-warm"),
-		);
-		const icon = await boxOf(visual.locator(`svg.lucide-${list.icon}`), "the visual's icon");
-		expect([icon.width, icon.height], "the visual's icon is 24 px").toEqual([24, 24]);
 	});
 }
 
@@ -4672,7 +4097,9 @@ export async function heroFormOf(
 	const middle = (page.viewportSize()?.width ?? 0) / 2;
 	const under = (box: { y: number; height: number }) => box.y + box.height - 0.5;
 	const card = await shownBox(parts.card);
-	const drawings = await drawingsShown(parts.hero);
+	// A page without the hero has no drawing: its count of words tells it.
+	const opens = (await parts.hero.count()) > 0;
+	const drawings = opens ? await drawingsShown(parts.hero) : { names: [], hidden: true };
 	return {
 		words: words.length,
 		stacked: words.every((box, index) => index === 0 || box.y >= under(words[index - 1])),
@@ -4689,7 +4116,7 @@ export async function heroFormOf(
 					: "over",
 		drawings: drawings.names,
 		hidden: drawings.hidden,
-		covered: await wordsUnderDrawings(parts.hero),
+		covered: opens ? await wordsUnderDrawings(parts.hero) : [],
 	};
 }
 
@@ -4776,6 +4203,7 @@ export function drawingRounds(scope: Locator) {
 /** How each drawing moves where motion is allowed: one round of transforms alone. */
 const DRAWING_MOVES: Record<string, string[]> = {
 	heart: ["scale", "translate"],
+	camera: ["scale"],
 	care: ["scale"],
 	leaf: ["rotate", "translate"],
 	shield: ["scale"],
@@ -4982,6 +4410,162 @@ export async function withLargeText(
 	} finally {
 		await enlarged.close();
 	}
+}
+
+/**
+ * Fail unless every text of the main content at each of `paths`, pages on the light hero, is whole
+ * at `HERO_WIDTHS`: as it is, with SC 1.4.12's spacing and at a text size of 200%. Nothing is cut
+ * off or scrolls the page sideways, a date keeps to one line, no heading is held to a number of
+ * lines and no drawing reaches a word of the hero. The test needs four minutes for five pages.
+ */
+export async function expectTextsWhole(
+	{
+		page,
+		playwright,
+		baseURL,
+	}: { page: Page } & Pick<PlaywrightWorkerArgs & PlaywrightTestOptions, "playwright" | "baseURL">,
+	paths: readonly string[],
+): Promise<void> {
+	const faults: string[] = [];
+	const read = async (view: Page, state: string) => {
+		for (const path of paths) {
+			await view.goto(path);
+			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
+			const main = view.getByRole("main");
+			const hero = main.getByTestId("page-hero");
+			if (!(await hero.count())) faults.push(`${path}: no light hero`);
+			for (const width of HERO_WIDTHS) {
+				await view.setViewportSize({ width, height: 900 });
+				const where = `${path}, ${state}, at ${width} px`;
+				const note = (error: Error) => faults.push(error.message.slice(0, 600));
+				await expectNoHorizontalScroll(view, where).catch(note);
+				await expectNoTextCutOff(view, where, "main").catch(note);
+				const broken = await main
+					.locator("time")
+					.evaluateAll((dates) => dates.filter((date) => date.getClientRects().length > 1).length);
+				if (broken) faults.push(`${where}: ${broken} dates on two lines`);
+				for (const [index, title] of (await main.getByRole("heading").all()).entries()) {
+					if (!(await holdsNoLines(title))) faults.push(`${where}: heading ${index + 1} held`);
+				}
+				if (await hero.count()) {
+					for (const under of await wordsUnderDrawings(hero)) {
+						faults.push(`${where}: a drawing over ${under}`);
+					}
+				}
+			}
+		}
+	};
+	await read(page, "as it is");
+	await read(page, "spacing");
+	await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
+	expect(faults).toEqual([]);
+}
+
+/** A list on the light hero whose first page has its newest item in the hero's card. */
+export interface ListWithHeroCard {
+	path: string;
+	hero: Locator;
+	/** The cards under the hero. */
+	cards: Locator;
+	/** What shows at once as the page opens, by its name. */
+	atOnce: Record<string, Locator>;
+	/** The empty state's card. */
+	message: Locator;
+	/** The drawings at the corners of the hero's card, and around the centred hero. */
+	drawings: { card: readonly string[]; centred: readonly string[] };
+}
+
+/**
+ * How `list` moves, and how it should (DESIGN.md §8.12): with reduced motion preferred, and on
+ * paper, nothing does; else its hero and its pager show at once, each drawing plays one round, and
+ * the last card waits below the window and shows as it comes in or takes the keyboard's focus,
+ * nothing runs by itself for more than five seconds, and the page is as high either way.
+ */
+export async function listMotion(page: Page, list: ListWithHeroCard) {
+	const { path, hero, cards, message, drawings } = list;
+	const main = page.getByRole("main");
+	const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+	const running = () => page.evaluate(() => document.getAnimations().length);
+	await page.emulateMedia({ reducedMotion: "reduce", media: "screen" });
+	await page.goto(path);
+	if ((await cards.count()) === 0) return { seen: "no card under the hero", expected: "cards" };
+	const still = { running: await running(), held: await heldBack(main), height: await height() };
+	await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+	await page.goto(path);
+	const paper = { running: await running(), held: await heldBack(main) };
+	await page.emulateMedia({ media: "screen" });
+	await page.goto(path);
+	await pageDrawn(page);
+	const last = cards.last();
+	const atOnce: Record<string, number> = {};
+	for (const [name, part] of Object.entries(list.atOnce)) {
+		atOnce[name] = (await part.count()) === 1 ? await entersAfter(part) : NaN;
+	}
+	const moving = {
+		atOnce,
+		drawings: (await hero.count()) ? await drawingRounds(hero) : "no hero",
+		waits: await shownOpacity(last),
+		height: await height(),
+		longest: Math.max(0, ...(await selfRunningEnds(page.locator("html")))) <= 5_000,
+	};
+	await last.scrollIntoViewIfNeeded();
+	const comes = await settled(() => shownOpacity(last), 1);
+	await page.goto(path);
+	const focused = await readFocusBelowWindow(last);
+	await page.goto(`${path}?page=10000`);
+	const empty = {
+		enters: (await message.count()) ? await entersAfter(message) : NaN,
+		drawings: (await hero.count()) ? await drawingRounds(hero) : "no hero",
+	};
+	return {
+		seen: { still, paper, moving, comes, focused, empty },
+		expected: {
+			still: { running: 0, held: [], height: still.height },
+			paper: { running: 0, held: [] },
+			moving: {
+				atOnce: Object.fromEntries(Object.keys(list.atOnce).map((name) => [name, -1])),
+				drawings: roundsOf(drawings.card),
+				waits: 0,
+				height: still.height,
+				longest: true,
+			},
+			comes: 1,
+			focused: SHOWN_BY_FOCUS_ALONE,
+			empty: { enters: -1, drawings: roundsOf(drawings.centred) },
+		},
+	};
+}
+
+/**
+ * How four small cards at a page's foot lie at each width, and how they should (DESIGN.md §9.3):
+ * four to a row from 1,024 px, two from 640 px and rows beside a 96 px picture below, 12 to 24 px
+ * apart.
+ */
+export async function footCardsLie(page: Page, cards: Locator) {
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of [320, 639, 640, 767, 768, 1023, 1024, 1099, 1100, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const first = await boxOf(cards.first(), `the first card at ${width} px`);
+		const next = await boxOf(cards.nth(1), `the second card at ${width} px`);
+		const frame = await boxOf(pictureFrame(cards.first()), `the first picture at ${width} px`);
+		seen[width] = {
+			rows: await itemsPerRow(cards),
+			apart: Math.round(
+				width < 640 ? next.y - first.y - first.height : next.x - first.x - first.width,
+			),
+			frame:
+				width < 640
+					? [Math.round(frame.width), Math.round(frame.height)]
+					: (frame.width / frame.height).toFixed(2),
+		};
+		expected[width] = {
+			rows: width < 640 ? [1, 1, 1, 1] : width < 1024 ? [2, 2] : [4],
+			apart: width >= 1100 ? 24 : width >= 768 ? 16 : 12,
+			frame: width < 640 ? [96, 96] : (4 / 3).toFixed(2),
+		};
+	}
+	return { seen, expected };
 }
 
 /**

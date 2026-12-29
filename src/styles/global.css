@@ -76,7 +76,7 @@
 	--color-status-error: #b42318;
 	--color-status-error-soft: #fef3f2;
 	--color-deep-highlight: #0f8a70; /* The highlight in the deep green field's gradient */
-	--color-plain-visual-to: #d6ece2; /* The plain visual's second stop, after surface-soft */
+	--color-plain-visual-to: #d6ece2; /* A light green ground and tint (DESIGN.md §3.1) */
 	/*
 	 * Feature 021's three tints (spec #692 "Foundations"): the grounds of the cards with a drawing,
 	 * beside plain-visual-to, procurement-border and accent-warm, and the first two the hero's
@@ -406,35 +406,10 @@
 }
 
 /*
- * The plain visual that stands in for a missing picture (spec #239 "Tokens"): surface-soft to
- * plain-visual-to, with a white glow from its upper right.
- */
-@utility plain-visual {
-	background:
-		radial-gradient(circle at 80% 10%, var(--color-surface-base) 0, transparent 55%),
-		linear-gradient(140deg, var(--color-surface-soft), var(--color-plain-visual-to));
-}
-
-/*
- * The deep green visual that stands in for a missing picture under surface-base text, as a list's
- * large card's (ContentCard; spec #239 "Latest News"; Product Owner, 2026-11-12: #244 comment
- * 6809892992, item 2): brand-primary to brand-dark, with the deep-highlight glow from its upper
- * right. brand-dark lies under the gradients, so the text stays readable where a browser draws
- * neither.
- */
-@utility deep-visual {
-	background-color: var(--color-brand-dark);
-	background-image:
-		radial-gradient(26.25rem 18.75rem at 85% 0%, var(--color-deep-highlight), transparent 65%),
-		linear-gradient(140deg, var(--color-brand-primary), var(--color-brand-dark));
-}
-
-/*
  * The H2 of a page's section in Feature 008's look (SectionHeading; spec #239 "Tokens"), sizes
  * beyond the type scale: 26 / 38 below `sm`, 36 / 48 from `sm` and 42 / 54 from `lg`. A list
- * page's H1 on the deep field has them too (spec #280 "List heading"), and so does the H2 over an
- * Activity's photos (spec #280 "Post page: the text"). A section in Feature 021's look takes
- * `text-section-heading` (SectionTitle).
+ * page's H1 on the deep field has them too (spec #280 "List heading"). A section in Feature 021's
+ * look takes `text-section-heading` (SectionTitle).
  */
 @utility section-title {
 	font-size: 1.625rem;
@@ -606,9 +581,8 @@
  * it fades in, after --hero-enter-delay. A list's heading and its lead enter this way
  * (src/components/ListHeading.astro; spec #280 "Motion"), the search pill of /search and of the 404
  * page after them (SearchPill.astro; spec #432 "Motion"), and so
- * do a Post page's header and then its frame (src/components/PostHeader.astro, PostColumns.astro),
- * and an Announcement's or a Document's header and then its card (CardOverField.astro; spec #311
- * "Motion"). The Homepage's hero has none: its drawings alone move.
+ * do a page's header on the field (src/components/PostHeader.astro) and then its card
+ * (CardOverField.astro; spec #311 "Motion"). The Homepage's hero has none: its drawings alone move.
  */
 @utility hero-enter {
 	@media screen and (prefers-reduced-motion: no-preference) {

@@ -82,24 +82,12 @@ import {
 	type SyntheticTerm,
 } from "./cms.helpers";
 import {
-	DESKTOP_VIEWPORT,
-	type DestinationCard,
-	HOME_CRUMB,
-	LIST_END,
-	LeadingEntries,
-	SECTION_CRUMBS,
-	HERO_WIDTHS,
-	LONGEST_TITLE,
-	LONGEST_TOPIC,
-	MOBILE_VIEWPORT,
-	PHONE_VIEWPORT,
-	SHOWN_BY_FOCUS_ALONE,
-	TEXT_SPACING,
 	boxOf,
 	cardOverFieldEdge,
 	cardOverFieldEdgeAsSpecified,
 	chipsOf,
 	chipsWith,
+	DESKTOP_VIEWPORT,
 	detailOf,
 	drawingRounds,
 	emptyLook,
@@ -108,20 +96,19 @@ import {
 	expect,
 	expectBlocksOverFieldEdge,
 	expectBreadcrumb,
+	expectDestinationCardsUnderPointer,
 	expectFilteredEmpty,
 	expectFocusRingWhole,
-	expectImageLoaded,
 	expectGridRevealsBelowShortWindow,
+	expectImageLoaded,
 	expectLiftsAlike,
 	expectListMovesOnlyWhenAllowed,
 	expectNoAxeViolations,
-	expectNoHorizontalScroll,
-	expectNoTextCutOff,
 	expectPictureWhole,
 	expectPostTitleSizes,
 	expectPreviewRenders,
-	expectDestinationCardsUnderPointer,
 	expectSiteNotFound,
+	expectTextsWhole,
 	expectVisibleFocusOnEveryStop,
 	fieldParts,
 	fileBlockAsSpecified,
@@ -132,21 +119,30 @@ import {
 	fluid,
 	gutterAt,
 	heldBack,
+	HERO_WIDTHS,
 	heroFormOf,
-	holdsNoLines,
+	HOME_CRUMB,
 	isoDay,
 	itemsPerRow,
 	keepsEdge,
 	keyboardHrefsFrom,
+	LeadingEntries,
 	lightRowTile,
 	lightRowTileStates,
 	lightsOf,
+	linkCoversRow,
+	LIST_END,
 	listedItem,
 	listedTitles,
 	listHeading,
+	LONGEST_TITLE,
+	LONGEST_TOPIC,
+	menuEntry,
+	MOBILE_VIEWPORT,
 	movingSurface,
 	ownTitles,
 	pageDrawn,
+	PHONE_VIEWPORT,
 	pointAtRowEdge,
 	pressInside,
 	readDestinationCards,
@@ -159,7 +155,9 @@ import {
 	rowTileShape,
 	rowTileShapeAt,
 	rowTileStates,
+	SECTION_CRUMBS,
 	settled,
+	SHOWN_BY_FOCUS_ALONE,
 	shownAddress,
 	shownBox,
 	shownLines,
@@ -174,14 +172,11 @@ import {
 	textStyle,
 	thaiDate,
 	tokenColor,
+	type DestinationCard,
 	unavailableNoticeIn,
 	unsizedPicture,
 	waveAndNext,
 	whileNonePublished,
-	withLargeText,
-	wordsUnderDrawings,
-	linkCoversRow,
-	menuEntry,
 } from "./public.helpers";
 
 /** The fixed number of Health Content items a list page shows. */
@@ -1592,48 +1587,8 @@ test("on the Health Content list and an item's page every text is whole from 320
 		"/health/content?page=10000",
 		...longest.slice(0, 2).map(({ slug }) => `/health/content/${slug}`),
 	];
-	const faults: string[] = [];
-	const read = async (view: Page, state: string) => {
-		for (const path of paths) {
-			await view.goto(path);
-			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
-			const main = view.getByRole("main");
-			const hero = main.getByTestId("page-hero");
-			if (!(await hero.count())) faults.push(`${path}: no light hero`);
-			for (const width of HERO_WIDTHS) {
-				await view.setViewportSize({ width, height: 900 });
-				const where = `${path}, ${state}, at ${width} px`;
-				const found = await textFaults(view, where);
-				const broken = await main
-					.locator("time")
-					.evaluateAll((dates) => dates.filter((date) => date.getClientRects().length > 1).length);
-				if (broken) found.push(`${where}: ${broken} dates on two lines`);
-				for (const [index, title] of (await main.getByRole("heading").all()).entries()) {
-					if (!(await holdsNoLines(title))) found.push(`${where}: heading ${index + 1} held`);
-				}
-				if (await hero.count()) {
-					for (const under of await wordsUnderDrawings(hero)) {
-						found.push(`${where}: a drawing over ${under}`);
-					}
-				}
-				faults.push(...found);
-			}
-		}
-	};
-	await read(page, "as it is");
-	await read(page, "spacing");
-	await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
-	expect(faults).toEqual([]);
+	await expectTextsWhole({ page, playwright, baseURL }, paths);
 });
-
-/** What `view` cuts off or scrolls sideways for, as the page is laid out now. */
-async function textFaults(view: Page, where: string): Promise<string[]> {
-	const found: string[] = [];
-	const note = (error: Error) => found.push(error.message.slice(0, 600));
-	await expectNoHorizontalScroll(view, where).catch(note);
-	await expectNoTextCutOff(view, where, "main").catch(note);
-	return found;
-}
 
 test("under forced colours each chip, text card and button of the Health Content list, and the card and chips of an item's page, keep an edge, the chosen chip's thicker than another's, and the hero draws no light", async ({
 	page,

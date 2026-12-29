@@ -4,8 +4,8 @@
 // caller names what holds it, a region or an article, placed `relative` for the drawings.
 //
 // The card is one link to the item's canonical address. Its name is all it shows, so it holds the
-// text in sight (WCAG 2.2 SC 2.5.3); its title is an H2. It states `tag` and the date the item's
-// own list shows it by, where it has one.
+// text in sight (WCAG 2.2 SC 2.5.3); its title is an H2. It states `tag`, the date the item's own
+// list shows it by, where it has one, and in `more` where the link leads.
 //
 // The card rises 4 px under the pointer and on focus, where motion is allowed. Under the pointer
 // its surface moves inside the link, which keeps its place, so a pointer at the lower edge stays
@@ -40,6 +40,8 @@ interface Props {
 	/** What the card says of the item, over its date, such as "ล่าสุด". */
 	tag: string;
 	date?: Date | string | null;
+	/** The words before the arrow. */
+	more?: string;
 	image?: ImageFieldValue | null;
 	/** The drawing at the card's upper right corner, and the one at its lower left. */
 	drawings: readonly [upper: DrawingName, lower: DrawingName];
@@ -54,7 +56,7 @@ const PICTURE_HEIGHT = 440;
  */
 const PICTURE_SIZES = "(min-width: 80rem) 340px, (min-width: 64rem) 22vw, (min-width: 40rem) 45vw";
 
-const { href, title, titleId, tag, date, drawings } = Astro.props;
+const { href, title, titleId, tag, date, more = "อ่านรายละเอียด", drawings } = Astro.props;
 const image = await availableMedia(Astro.props.image, Astro.locals.emdash);
 /** How much of its own size the picture takes to stay within PICTURE_HEIGHT. */
 const scale = image?.height ? Math.min(1, PICTURE_HEIGHT / image.height) : 1;
@@ -110,7 +112,7 @@ const phoneSizes = width ? `(min-width: ${width}px) ${width}px, 100vw` : "100vw"
 				<ThaiTitle text={title} />
 			</h2>
 			<p class="mt-1.5 inline-flex items-center gap-2 text-copy font-semibold text-brand-dark">
-				อ่านรายละเอียด
+				{more}
 				<ArrowRight
 					class="shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-1"
 					size={20}

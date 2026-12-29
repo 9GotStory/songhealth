@@ -929,7 +929,7 @@ export function demoDataset(now: Date): DemoDataset {
 	];
 
 	/**
-	 * The health fair's photos (#149), more than the eight an Activity shows before the rest fold
+	 * The health fair's photos (#149), more than the nine an Activity shows before the rest fold
 	 * away (src/components/ActivityPhotos.astro): each a picture
 	 * `demo-activity-health-fair-{name}.png` whose alt text says what it shows, with a caption that
 	 * says what it is about. Their colours go round HEALTH_FAIR_COLOURS.

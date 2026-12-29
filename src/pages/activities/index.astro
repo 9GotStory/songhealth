@@ -1,55 +1,114 @@
 ---
 // The Activities list, /activities (Feature 003 #56; spec #51 "Public reads" (Activities), `03`
-// §19): published Activities, the most recently held first, each without an Activity date placed
-// by its publication (src/lib/activities.ts, ADR 0004). A fixed number per page, with the page
-// number in the query string.
+// §19; Feature 021 #701: spec #692 "Activities"; docs/design/DESIGN.md §7.9): published
+// Activities, the most recently held first, each without an Activity date placed by its publication
+// (src/lib/activities.ts, ADR 0004). A fixed number per page, with the page number in the query
+// string.
 //
 // Activities sit under ข่าวสาร in the public hierarchy (`03` §6), so the breadcrumb and the main
 // navigation mark that section. The canonical address keeps a valid page number, as on the News
 // lists.
 //
-// The page opens on the deep field (Feature 010 #312; spec #311 "Decisions",
-// 3; ListHeading): the label "ภาพกิจกรรม" with the heart icon,
-// over its H1 "กิจกรรม", and no link. The cards, the empty state and the pager lie over the field's
-// lower edge (ListBody).
-import Heart from "@lucide/astro/icons/heart";
-import ActivityCardGrid from "../../components/ActivityCardGrid.astro";
-import EmptyState from "../../components/EmptyState.astro";
-import ListBody from "../../components/ListBody.astro";
-import ListHeading from "../../components/ListHeading.astro";
-import Pagination from "../../components/Pagination.astro";
+// It opens on the light hero (InnerHero.astro). On a first page the newest Activity is in the
+// hero's card, and the others follow as photo cards under "กิจกรรมก่อนหน้านี้", which is left out when
+// the newest is alone. Any other page has the hero centred and every Activity as a card
+// (src/lib/list-first-page.ts newestApart). A page with none shows the empty state instead, and no
+// pager.
+import EmptyPanel from "../../components/EmptyPanel.astro";
+import HeroCard from "../../components/HeroCard.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import Pager from "../../components/Pager.astro";
+import PhotoCard from "../../components/PhotoCard.astro";
+import SectionTitle from "../../components/SectionTitle.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { ACTIVITIES_PATH, ACTIVITIES_TITLE, listActivities } from "../../lib/activities";
+import {
+	ACTIVITIES_PATH,
+	ACTIVITIES_TITLE,
+	activityDate,
+	activityPath,
+	listActivities,
+} from "../../lib/activities";
+import { newestApart } from "../../lib/list-first-page";
 import { PAGE_PARAM, pageHref, parsePageNumber } from "../../lib/pagination";
+
+/** How many pictures of the list load at once: the first row's where three cards make one. */
+const EAGER = 3;
 
 const title = ACTIVITIES_TITLE;
 const lead = "กิจกรรม การประชุม และการลงพื้นที่ของสำนักงานสาธารณสุขอำเภอสองและเครือข่าย";
 const page = parsePageNumber(Astro.url.searchParams.get(PAGE_PARAM));
 const { entries, hasMore } = await listActivities(page);
+const { newest, others } = newestApart(entries, { page, narrowed: false });
 const listUrl = new URL(ACTIVITIES_PATH, Astro.url);
+const empty =
+	page > 1
+		? {
+				message: "ไม่พบกิจกรรมในหน้านี้",
+				action: { href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" },
+			}
+		: { message: "ยังไม่มีกิจกรรม" };
+const List = newest ? "section" : "div";
+const space = "py-[clamp(1.75rem,4vw,3.5rem)]";
 ---
 
 <SiteLayout title={title} section="news" description={lead} canonical={pageHref(listUrl, page)}>
-	<ListHeading
+	<InnerHero
 		section="news"
 		crumbs={[{ label: title }]}
-		label="ภาพกิจกรรม"
 		title={title}
 		lead={lead}
+		next={others.length > 0 ? "surface-base" : "bg-page"}
+		around={{ topLeft: "heart", bottomLeft: "leaf", topRight: "camera", bottomRight: "people" }}
+		card={newest !== undefined}
 	>
-		<Heart slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
-		{entries.length > 0 ? (
-			<ActivityCardGrid entries={entries} page={page} />
-		) : page > 1 ? (
-			<EmptyState
-				message="ไม่พบกิจกรรมในหน้านี้"
-				action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
-			/>
-		) : (
-			<EmptyState message="ยังไม่มีกิจกรรม" />
+		{newest && (
+			<article slot="card" class="relative min-w-0">
+				<HeroCard
+					href={activityPath(newest.id)}
+					title={newest.data.title}
+					titleId="newest-activity"
+					tag="ล่าสุด"
+					date={activityDate(newest.data)}
+					more="ดูกิจกรรมนี้"
+					image={newest.data.featured_image}
+					drawings={["camera", "heart"]}
+				/>
+			</article>
 		)}
-		{entries.length > 0 && <Pagination page={page} hasMore={hasMore} />}
-	</ListBody>
+	</InnerHero>
+	{others.length > 0 ? (
+		<List aria-labelledby={newest && "earlier-activities"} class={`bg-surface-base ${space}`}>
+			<div class="page-container">
+				{newest && (
+					<SectionTitle id="earlier-activities" title="กิจกรรมก่อนหน้านี้" class="scroll-reveal" />
+				)}
+				<ul class="grid gap-y-7 sm:grid-cols-2 sm:gap-x-3 sm:gap-y-9 md:gap-x-4 lg:grid-cols-3 wide:gap-x-6">
+					{others.map(({ id, data }, index) => (
+						<li class="scroll-reveal min-w-0">
+							<PhotoCard
+								href={activityPath(id)}
+								title={data.title}
+								date={activityDate(data)}
+								place={data.location_text}
+								story={data.summary}
+								level={newest ? 3 : 2}
+								image={data.featured_image}
+								eager={index < EAGER}
+							/>
+						</li>
+					))}
+				</ul>
+				<Pager page={page} hasMore={hasMore} />
+			</div>
+		</List>
+	) : newest ? (
+		<HeroSpacer />
+	) : (
+		<div class={`bg-bg-page ${space}`}>
+			<div class="page-container">
+				<EmptyPanel drawing="camera" message={empty.message} action={empty.action} />
+			</div>
+		</div>
+	)}
 </SiteLayout>

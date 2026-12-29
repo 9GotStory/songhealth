@@ -286,13 +286,13 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
     `MUTABLE_MEDIA_CACHE_CONTROL`; #183 comment 6734787212).
 - `Image` loads lazily unless given `priority`, which makes it eager and adds
   `fetchpriority="high"`. The attributes it is given come after that default, so a passed `loading`
-  wins (`src/components/EmDashImage.astro`). `./src/components/ContentCard.astro` loads a list's
+  wins (`src/components/EmDashImage.astro`). `./src/components/CardPicture.astro` loads a list's
   first row that way.
 - `Image` writes the value's dimensions as the `width` and `height` attributes, so its box takes
   the picture's shape before the file loads, and writes the value's placeholder (a blurhash, else
   the dominant colour) as the image's inline background, unless given `placeholder={false}`
-  (`src/components/EmDashImage.astro` `resolveImage`). `./src/components/PostColumns.astro` relies
-  on the dimensions.
+  (`src/components/EmDashImage.astro` `resolveImage`). `./src/components/HeroPicture.astro` scales
+  the dimensions itself and passes its own.
 - The blurhash placeholder does not show. `Image` writes it as a `background` declaration that
   ends in `cover` after the image's address (`@unpic/placeholder/dist/index.js`
   `blurhashToImageCssString`, version 0.1.2), and a `background` shorthand takes a size only after a position and
@@ -319,7 +319,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   of the placeholder's `background` followed by `object-position: 25% 75%;` and computed
   `object-position: 50% 50%` (#284 comment 6870867641). So every `Image` a public page crops with
   `object-cover` takes `placeholder={false}` and crops around a focal point:
-  `./src/components/ContentCard.astro`, `./src/components/ActivityPhotos.astro`, `./src/components/CardPicture.astro`,
+  `./src/components/ActivityPhotos.astro`, `./src/components/CardPicture.astro`,
   `./src/components/PersonPicture.astro` (a person's
   picture in its ring, which the Homepage's Leadership strip, the Leadership page's cards and the
   Personnel page's rows share; Feature 012 #367, #370; #298 comment 6892189972, decision 1), as

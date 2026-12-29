@@ -1,7 +1,7 @@
 ---
 // The picture of a News or an Activity in its frame (Feature 021 #696; spec #692 "Shared pieces"),
-// for the Homepage's lead News, the small cards, the large Activity tile and the News lists'
-// picture cards. A landscape and a
+// for the Homepage's lead News, the small cards, the large Activity tile, the News lists'
+// picture cards and the Activities list's photo cards. A landscape and a
 // square picture fill the frame, from their middle or around the focal point staff set; a portrait
 // one, which is often a poster with words to read, shows whole in the frame's middle on
 // surface-soft (src/lib/picture-shape.ts). With `frame` a picture of every shape shows whole:
@@ -22,10 +22,14 @@
 // fill a 96 px frame with it.
 //
 // The picture is decorative, because the title names the item's link. Its `sizes` match its box,
-// and it takes no placeholder, so its crop follows the focal point and nothing is painted beside a
-// whole one (src/components/ContentCard.astro says why). Under the pointer on the item, a `group`,
-// and on the keyboard's focus in it, it grows by 4 % inside the frame, where motion is allowed. A
-// frame its picture will fill shimmers as the page opens (`picture-shimmer`,
+// and it takes no placeholder, so nothing is painted beside a whole one and its crop follows the
+// focal point: EmDash writes the blurhash placeholder, which has no closing `;`, and the focal
+// point's `object-position` as one inline declaration browsers drop (emdash 1.1.0
+// src/components/EmDashImage.astro resolveImage; docs/agents/emdash-1.1.0.md "Media"; Product
+// Owner, 2026-11-14: #284 comment 6870867641, item 2). Every picture a public page crops does the
+// same (#298 comment 6892189972, decision 1; tests/node/public-media.test.ts). Under the pointer on
+// the item, a `group`, and on the keyboard's focus in it, it grows by 4 % inside the frame, where
+// motion is allowed. A frame its picture will fill shimmers as the page opens (`picture-shimmer`,
 // src/styles/global.css); one with a whole picture does not, since the shimmer would show beside
 // it.
 import Camera from "@lucide/astro/icons/camera";

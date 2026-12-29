@@ -6,9 +6,9 @@
 // disc out, so the disc shows only when the crop keeps the focal point in view. The Activity's own
 // picture has it a quarter of the way down, which the picture's middle leaves out too, because the
 // Homepage's tile lays its gradient over the picture's lower part. Captures a close-up of each of
-// the five cropped pictures at 1440 and 375 px: the Activity's card on /activities, its photos on
-// its page and its tile on the Homepage, the Leadership's portrait on the Homepage, and the
-// Leadership's card on /about/leadership.
+// the four at 1440 and 375 px: the Activity's photos on its page and its tile on the Homepage,
+// which shows a picture taller than it is wide whole, the Leadership's portrait on the Homepage,
+// and the Leadership's card on /about/leadership.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 
@@ -71,10 +71,6 @@ const fixtures: Fixtures = async ({ admin, helpers, picture }) => {
 	/** The first `element` whose text holds `title`, which a title's kept runs split into spans. */
 	const titled = (element: string, title: string) => `${element}:has-text("${title}")`;
 	return WIDTHS.flatMap((width) => [
-		{
-			name: `focal-activity-card-${width}`,
-			path: `/activities@${width}>${titled("article", activity)}`,
-		},
 		{
 			name: `focal-activity-photos-${width}`,
 			path: `/activities/${activitySlug}@${width}>#activity-photos`,

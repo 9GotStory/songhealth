@@ -1,21 +1,22 @@
-// An Activity's photos (Feature 006 #148; spec #144 "An Activity's photos (its gallery field)" and
-// "Testing Decisions", Seam A).
+// An Activity's photos (Feature 006 #148; Feature 021 #701; spec #692 "Activities").
 //
-// An Activity's photos show as square thumbnails, four to a row from lg, 1024 px, and three below,
-// each a link to its photo's file named by its alt text, with its caption under it on at most two
-// lines. The first eight show, and the rest show while the control under them is open, so the
-// control stays under the photos it opens. It reads "ดูรูปทั้งหมด (N รูป)" while closed and
-// "ซ่อนรูป M รูป" while open, where N counts the photos the page can show and M those it folds. An
-// Activity with eight photos or fewer has no control. Nothing needs JavaScript, and the control is
-// reached and operated with the keyboard and tells assistive technology whether it is expanded.
+// An Activity's photos show under the heading ภาพกิจกรรม and their count, on the page's colour, as
+// 4:3 thumbnails, two to a row below 640 px and three from it, each a link to its photo's file
+// named by its alt text, with its whole caption under it. A set of more than nine folds after its
+// first eight below 640 px and its first nine from it, and the rest show while the control under
+// them is open, so the control stays under the photos it opens. It reads "ดูรูปทั้งหมด (N รูป)" while
+// closed and "ซ่อนรูป M รูป" while open, where N counts the photos the page can show and M those it
+// folds at that width. A set of nine or fewer is whole and has no control, and on paper every set
+// is. Nothing needs JavaScript, and the control is reached and operated with the keyboard and tells
+// assistive technology whether it is expanded.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness. Its fixtures are synthetic Activities and photos made through the native API and
 // removed afterwards: twenty landscape photos, each its own picture with alt text and a caption,
 // the first caption longer than two lines at any width. One Activity has the twenty, with a photo
-// whose media item was deleted among them, so the page can show twenty; others have the first
-// nine, where the fold starts, and the first eight; another has two photos without alt text, one
-// with a caption and one without.
+// whose media item was deleted among them, so the page can show twenty; others have the first ten,
+// the smallest set that folds, the first nine and the first eight; another has two photos without
+// alt text, one with a caption and one without.
 //
 // Chromium's accessibility tree is read through the DevTools protocol (Playwright 1.63.0
 // `newCDPSession`), because Playwright's own role model gives a `<summary>` no role
@@ -31,6 +32,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 
+import { SYNTHETIC_REFERRER } from "../../playwright.config.ts";
 import {
 	createSyntheticDraft,
 	deleteMedia,
@@ -58,24 +60,32 @@ import {
 	standing,
 } from "./lightbox.helpers";
 import {
-	DESKTOP_VIEWPORT,
-	MOBILE_VIEWPORT,
-	OFF_CENTRE_CROP,
-	OFF_CENTRE_FOCAL_POINT,
-	PHONE_VIEWPORT,
 	boxOf,
 	canvasJpeg,
-	deepField,
-	entersAfter,
+	DESKTOP_VIEWPORT,
 	expect,
+	expectFocusRingWhole,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	expectStacked,
 	expectVisibleFocusOnEveryStop,
 	heldBack,
+	holdsNoLines,
 	itemsPerRow,
+	keepsEdge,
+	MOBILE_VIEWPORT,
+	OFF_CENTRE_CROP,
+	OFF_CENTRE_FOCAL_POINT,
+	PHONE_VIEWPORT,
+	readFocusBelowWindow,
+	settled,
+	shownBox,
+	SHOWN_BY_FOCUS_ALONE,
+	shownOpacity,
 	test,
 	testAccessibilityAndReflow,
+	textStyle,
+	smallTargets,
 	tokenColor,
 	unsizedPhoto,
 } from "./public.helpers";
@@ -86,9 +96,17 @@ interface Labels {
 	open: string;
 }
 
-/** The labels for twenty photos and for nine. */
-const TWENTY: Labels = { closed: "ดูรูปทั้งหมด (20 รูป)", open: "ซ่อนรูป 12 รูป" };
-const NINE: Labels = { closed: "ดูรูปทั้งหมด (9 รูป)", open: "ซ่อนรูป 1 รูป" };
+/** How many photos of a set that folds show before it is opened, in a window of `width`. */
+const shownAt = (width: number) => (width >= 640 ? 9 : 8);
+
+/** The labels for `count` photos in a window of `width`. */
+const labelsOf = (count: number, width: number): Labels => ({
+	closed: `ดูรูปทั้งหมด (${count} รูป)`,
+	open: `ซ่อนรูป ${count - shownAt(width)} รูป`,
+});
+
+/** The labels for twenty photos at the desktop width. */
+const TWENTY = labelsOf(20, DESKTOP_VIEWPORT.width);
 
 /** A fixture photo: its alt text, its caption and its file. */
 interface Photo {
@@ -106,10 +124,11 @@ let admin: CmsActor;
 /** The twenty photos, in the order the Activities list them. */
 const PHOTOS: Photo[] = [];
 /**
- * The Activities with the twenty photos, the first nine and the first eight, and one with photos
- * without alt text.
+ * The Activities with the twenty photos, the first ten, nine and eight, and one with photos without
+ * alt text.
  */
 let many: Activity;
+let ten: Activity;
 let nine: Activity;
 let eight: Activity;
 let unnamed: Activity;
@@ -174,9 +193,6 @@ function turnedPhoto(jpeg: Buffer): Buffer {
 /** The Activity's photos, the region its heading names. */
 const photosOf = (page: Page) => page.getByRole("main").getByRole("region", { name: "ภาพกิจกรรม" });
 
-/** The small label over the photos' heading, which has no role; a crumb reads the same. */
-const labelIn = (scope: Locator) => scope.locator("p").filter({ hasText: /^\s*กิจกรรม\s*$/ });
-
 /**
  * Lose the first request for the file at `href` and hold the second. `lost` settles once the first
  * has failed, and `secondTry()` lets the second through and waits until it has come. It fails where
@@ -232,52 +248,76 @@ async function expectShown(photos: Locator, shown: readonly Photo[], label: stri
 	}
 }
 
+/** The control under the photos, whatever it reads. */
+const summaryOf = (photos: Locator) => photos.locator("summary");
+
 /**
- * Fail unless the control reads `text` and shows under every photo that shows, caption included.
+ * The photos that show, by their alt text and in their order, how many more the page holds, what
+ * the control reads, and whether it is under every photo that shows, caption included.
  */
-async function expectControlUnder(photos: Locator, text: string, label: string): Promise<void> {
-	const { y: top } = await boxOf(controlOf(photos, text), `${label}: the control reads ${text}`);
-	const bottom = await photos
-		.getByRole("figure")
-		.evaluateAll((figures) =>
-			Math.max(...figures.map((figure) => figure.getBoundingClientRect().bottom)),
-		);
-	expect(top, `${label}: the control is under the photos`).toBeGreaterThanOrEqual(bottom - 0.5);
+async function foldOf(photos: Locator) {
+	const control = await shownBox(summaryOf(photos));
+	const shown = photos.getByRole("figure");
+	const bottoms = await shown.evaluateAll((all) =>
+		all.map((figure) => figure.getBoundingClientRect().bottom),
+	);
+	const alts = (scope: Locator) =>
+		scope.evaluateAll((all) => all.map((figure) => figure.querySelector("img")!.alt));
+	const inPage = await alts(photos.locator("figure"));
+	const names = await alts(shown);
+	return {
+		shown: names,
+		folded: inPage.filter((alt) => !names.includes(alt)),
+		control: control ? (await summaryOf(photos).innerText()).trim() : "none",
+		under: control ? control.y >= Math.max(...bottoms) - 0.5 : "no control",
+	};
+}
+
+/** The alt texts of `photos`. */
+const altsOf = (photos: readonly Photo[]) => photos.map(({ alt }) => alt);
+
+/** What foldOf reads of `all`, folded or `open`, in a window of `width`. */
+function foldAsSpecified(all: readonly Photo[], width: number, open = false) {
+	const [labels, count] = [labelsOf(all.length, width), open ? all.length : shownAt(width)];
+	return {
+		shown: altsOf(all.slice(0, count)),
+		folded: altsOf(all.slice(count)),
+		control: open ? labels.open : labels.closed,
+		under: true,
+	};
 }
 
 /**
- * Fail unless `activity`, whose photos are `all`, shows the first eight with the control under them
- * reading `labels.closed`, all of them above it reading `labels.open` once it is activated, and the
- * first eight again once it is activated again.
+ * Fail unless each `[activity, all]`, whose photos are `all`, shows its first ones at each of
+ * `widths`, eight or nine by the width, with the control under them reading how many there are, all
+ * of them above it reading how many it folds once it is activated, and the first ones again after.
  */
 async function expectPhotosFold(
 	page: Page,
-	activity: Activity,
-	all: readonly Photo[],
-	labels: Labels,
-	label: string,
+	activities: ReadonlyArray<readonly [activity: Activity, all: readonly Photo[]]>,
+	widths: readonly number[],
 ): Promise<void> {
-	await page.goto(activity.path);
-	const photos = photosOf(page);
-	await expectShown(photos, all.slice(0, 8), `${label}, closed`);
-	for (const photo of all.slice(8)) {
-		const folded = photos.getByRole("link", { name: photo.alt, exact: true, includeHidden: true });
-		await expect(folded, `${label}, closed: ${photo.alt} is in the page`).toHaveCount(1);
-		await expect(folded, `${label}, closed: ${photo.alt} is folded`).toBeHidden();
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of widths) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const [activity, all] of activities) {
+			await page.goto(activity.path);
+			const photos = photosOf(page);
+			const closed = await foldOf(photos);
+			await summaryOf(photos).click();
+			const open = await foldOf(photos);
+			await summaryOf(photos).click();
+			const where = `${all.length} photos at ${width} px`;
+			seen[where] = { closed, open, again: await foldOf(photos) };
+			expected[where] = {
+				closed: foldAsSpecified(all, width),
+				open: foldAsSpecified(all, width, true),
+				again: foldAsSpecified(all, width),
+			};
+		}
 	}
-	await expectControlUnder(photos, labels.closed, `${label}, closed`);
-
-	await controlOf(photos, labels.closed).click();
-	await expectShown(photos, all, `${label}, open`);
-	await expectControlUnder(photos, labels.open, `${label}, open`);
-	await expect(
-		controlOf(photos, labels.closed),
-		`${label}, open: no ${labels.closed}`,
-	).toBeHidden();
-
-	await controlOf(photos, labels.open).click();
-	await expectShown(photos, all.slice(0, 8), `${label}, closed again`);
-	await expectControlUnder(photos, labels.closed, `${label}, closed again`);
+	expect(seen).toEqual(expected);
 }
 
 /**
@@ -344,6 +384,7 @@ test.beforeAll(async ({ browser }) => {
 		...items.slice(2),
 	]);
 	expect((await deleteMedia(admin, goneId)).ok, "deleting the media item").toBe(true);
+	ten = await publishActivity("ten-photos", items.slice(0, 10));
 	nine = await publishActivity("nine-photos", items.slice(0, 9));
 	eight = await publishActivity("eight-photos", items.slice(0, 8));
 
@@ -385,98 +426,179 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(() => removeSuiteFixtures(admin));
 
-test("an Activity with twenty photos shows the first eight with ดูรูปทั้งหมด (20 รูป) under them, all twenty with ซ่อนรูป 12 รูป under them once it is activated, and the eight again after, at 375 and 1440 px", async ({
+/** The widths a set folds at, on both sides of 640 px. */
+const FOLD_WIDTHS = [375, 639, 640, 1440];
+
+test("a set of ten or twenty photos shows its first eight below 640 px and its first nine from it, with ดูรูปทั้งหมด (N รูป) under them; activated, the control shows them all and reads how many it hides at that width, and the first ones show again after", async ({
 	page,
 }) => {
-	for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-		await page.setViewportSize(viewport);
-		await expectPhotosFold(page, many, PHOTOS, TWENTY, `at ${viewport.width} px`);
-	}
+	test.setTimeout(60_000);
+	const folding = [
+		[ten, PHOTOS.slice(0, 10)],
+		[many, PHOTOS],
+	] as const;
+	await expectPhotosFold(page, folding, FOLD_WIDTHS);
 });
 
-test("an Activity's photos open under the section heading of Feature 008, its icon tile, the label กิจกรรม and the H2 ภาพกิจกรรม, 48 px under the columns below 640 px and 64 px from 640 px, 24 and 28 px above the photos, shown at once with no effect and nothing past the window; an Activity without photos shows no heading", async ({
+test("an Activity with nine, eight or one photo shows them all on both sides of 640 px and has no control", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [activity, count] of [
+		[single, 1],
+		[eight, 8],
+		[nine, 9],
+	] as const) {
+		await page.goto(activity.path);
+		for (const width of [639, 640]) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `${count} photos at ${width} px`;
+			seen[where] = await foldOf(photosOf(page));
+			expected[where] = {
+				shown: altsOf(PHOTOS.slice(0, count)),
+				folded: [],
+				control: "none",
+				under: "no control",
+			};
+		}
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("on paper a folded set shows every photo and no control", async ({ page }) => {
+	await page.emulateMedia({ media: "print" });
+	await page.goto(many.path);
+	expect(await foldOf(photosOf(page))).toEqual({
+		shown: altsOf(PHOTOS),
+		folded: [],
+		control: "none",
+		under: "no control",
+	});
+});
+
+test("an Activity's photos stand on the page's colour under the H2 ภาพกิจกรรม and how many there are, with no icon and no label over it, and the control in the middle under them, each 44 px high and wide at least; an Activity without photos has no such section", async ({
 	page,
 }) => {
 	await page.goto(none.path);
-	const main = page.getByRole("main");
-	await expect(
-		main.getByRole("heading", { level: 1 }),
-		"the Activity without photos",
-	).toBeVisible();
-	await expect(
-		main.getByRole("heading", { name: "ภาพกิจกรรม" }),
-		"no heading without photos",
-	).toHaveCount(0);
-	await expect(labelIn(main), "no label without photos").toHaveCount(0);
-
-	// The heading and the photos show at once, with no effect, even where motion is allowed.
-	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await expect(page.getByRole("heading", { level: 1 }), "the page without photos").toBeVisible();
+	await expect(page.getByRole("heading", { name: "ภาพกิจกรรม" }), "no heading").toHaveCount(0);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
 	await page.goto(many.path);
 	const photos = photosOf(page);
-	const heading = photos.getByRole("heading", { level: 2, name: "ภาพกิจกรรม", exact: true });
-	expect(await heldBack(photos), "nothing in the photos held back").toEqual([]);
-	expect(await entersAfter(heading), "the heading has no entrance").toBe(-1);
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	// The tile is decorative, hidden from assistive technology.
-	const label = labelIn(photos);
-	const tile = photos.locator('[aria-hidden="true"]').filter({ has: page.locator("svg") });
-	// The end of the columns: the deep field under the header, as the Activity has no details and no
-	// picture (Feature 009 #285).
-	const field = deepField(page);
-	for (const [width, under, above] of [
-		[320, 48, 24],
-		[375, 48, 24],
-		[639, 48, 24],
-		[640, 64, 28],
-		[1024, 64, 28],
-		[1440, 64, 28],
-	] as const) {
+	const control = photos.locator("summary");
+	for (const width of [320, 639, 640, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
-		const at = `at ${width} px`;
-		await expectNoHorizontalScroll(page, at);
-		await expectStacked(at, [
-			["the field", field],
-			["the label", label],
-			["the H2", heading],
-			["the first photo", photos.getByRole("link").first()],
-		]);
-		await expect(tile, `${at}: the gradient tile`).toHaveCSS("background-image", /linear-gradient/);
-		await expect(tile.locator("svg"), `${at}: the images icon`).toHaveClass(
-			/(?:^| )lucide-images(?: |$)/,
-		);
-		const tileBox = await boxOf(tile, `${at}: the tile`);
-		const headingBox = await boxOf(heading, `${at}: the H2`);
-		expect(tileBox.x + tileBox.width, `${at}: the tile is left of the H2`).toBeLessThanOrEqual(
-			headingBox.x,
-		);
-		const fieldBox = await boxOf(field, `${at}: the field`);
-		const region = await boxOf(photos, `${at}: the photos`);
-		expect(
-			region.y - fieldBox.y - fieldBox.height,
-			`${at}: the heading is ${under} px under the columns`,
-		).toBeCloseTo(under, 0);
-		const first = await boxOf(photos.getByRole("link").first(), `${at}: the first photo`);
-		expect(
-			first.y - headingBox.y - headingBox.height,
-			`${at}: the photos are ${above} px under the H2`,
-		).toBeCloseTo(above, 0);
+		await expectNoHorizontalScroll(page, `at ${width} px`);
+		const box = await boxOf(control, `the control at ${width} px`);
+		seen[width] = {
+			words: (await photos.innerText())
+				.split("\n")
+				.filter((line) => line.trim())
+				.slice(0, 2),
+			icons: await photos.locator("svg:not(a svg)").count(),
+			ground: await photos.evaluate((section) => getComputedStyle(section).backgroundColor),
+			middle: Math.abs(box.x + box.width / 2 - width / 2) <= 1,
+			control: [box.height >= 44 && box.width >= 44, (await textStyle(control)).size],
+			small: await smallTargets(photos),
+		};
+		expected[width] = {
+			words: ["ภาพกิจกรรม", "20 รูป"],
+			icons: 0,
+			ground: await tokenColor(page, "bg-page"),
+			middle: true,
+			control: [true, 16],
+			small: [],
+		};
 	}
+	expect(seen).toEqual(expected);
+});
+
+test("under the pointer and on the keyboard's focus a photo grows by 4 % inside its frame where motion is allowed, and stays with reduced motion preferred; under forced colours a thumbnail and the control keep an edge", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const motion of ["reduce", "no-preference"] as const) {
+		await page.emulateMedia({ reducedMotion: motion });
+		await page.goto(eight.path);
+		const link = photoLink(page, PHOTOS[4].alt);
+		await link.scrollIntoViewIfNeeded();
+		await expect.poll(() => shownOpacity(link), { message: "the photo has come in" }).toBe(1);
+		const grown = async () => {
+			const [image, frame] = [
+				await boxOf(link.getByRole("img"), motion),
+				await boxOf(link, motion),
+			];
+			return (image.width / frame.width).toFixed(2);
+		};
+		const answered = motion === "reduce" ? "1.00" : "1.04";
+		await page.mouse.move(0, 0);
+		const rest = await settled(grown, "1.00");
+		await link.hover();
+		const pointed = await settled(grown, answered);
+		await page.mouse.move(0, 0);
+		const left = await settled(grown, "1.00");
+		await page.keyboard.press("Tab");
+		await expectFocusRingWhole(link, "a thumbnail");
+		const cut = await link.evaluate((frame) => getComputedStyle(frame).overflow);
+		seen[motion] = [rest, pointed, left, await settled(grown, answered), cut];
+		expected[motion] = ["1.00", answered, "1.00", answered, "hidden"];
+	}
+	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+	await page.goto(many.path);
+	seen.edges = [
+		await keepsEdge(photosOf(page).getByRole("link").first()),
+		await keepsEdge(photosOf(page).locator("summary")),
+	];
+	expected.edges = [true, true];
+	expect(seen).toEqual(expected);
+});
+
+test("a photo below the window waits and shows as it comes in or takes the keyboard's focus, where motion is allowed, and the photos the control opens never wait; with reduced motion preferred nothing does", async ({
+	page,
+}) => {
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of [1440, 639]) {
+		await page.setViewportSize({ width, height: 300 });
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await page.goto(many.path);
+		const photos = photosOf(page);
+		const items = photos.getByRole("listitem");
+		// The last photo that shows: the ninth or the eighth, by the width.
+		const shown = await items.count();
+		const last = items.nth(shown - 1);
+		const still = await heldBack(photos);
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await page.goto(many.path);
+		const focused = await readFocusBelowWindow(last);
+		await page.goto(many.path);
+		await last.scrollIntoViewIfNeeded();
+		const comes = await settled(() => shownOpacity(last), 1);
+		await summaryOf(photos).click();
+		const opened: number[] = [];
+		for (const item of (await items.all()).slice(shown)) opened.push(await shownOpacity(item));
+		seen[width] = { shown, still, focused, comes, opened };
+		expected[width] = {
+			shown: shownAt(width),
+			still: [],
+			focused: SHOWN_BY_FOCUS_ALONE,
+			comes: 1,
+			opened: Array.from({ length: 20 - shownAt(width) }, () => 1),
+		};
+	}
+	expect(seen).toEqual(expected);
 });
 
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("the twenty photos fold and unfold the same way at 375 and 1440 px", async ({ page }) => {
-		for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-			await page.setViewportSize(viewport);
-			await expectPhotosFold(
-				page,
-				many,
-				PHOTOS,
-				TWENTY,
-				`without JavaScript at ${viewport.width} px`,
-			);
-		}
+	test("the twenty photos fold and unfold the same way on both sides of 640 px", async ({
+		page,
+	}) => {
+		await expectPhotosFold(page, [[many, PHOTOS]], [639, 640]);
 	});
 
 	test("a thumbnail opens its photo's file", async ({ page }) => {
@@ -485,95 +607,99 @@ test.describe("without JavaScript", () => {
 	});
 });
 
-test("an Activity with nine photos folds the ninth under ดูรูปทั้งหมด (9 รูป), which reads ซ่อนรูป 1 รูป once it is activated", async ({
-	page,
-}) => {
-	await expectPhotosFold(page, nine, PHOTOS.slice(0, 9), NINE, "nine photos");
-});
-
-test("an Activity with eight photos shows them all and has no control", async ({ page }) => {
-	await page.goto(eight.path);
-	const photos = photosOf(page);
-	await expectShown(photos, PHOTOS.slice(0, 8), "eight photos");
-	await expect(photos.getByText(/^(ดูรูปทั้งหมด|ซ่อนรูป)/), "no control").toHaveCount(0);
-});
-
-test("the control follows the eighth photo in the Tab order, opens with Enter, closes with Space, and tells assistive technology whether it is expanded and which list it controls", async ({
+test("the control follows the ninth photo in the Tab order, opens with Enter, closes with Space, and tells assistive technology whether it is expanded and which list it controls", async ({
 	page,
 }) => {
 	await page.goto(many.path);
 	const photos = photosOf(page);
 	const focused = page.locator(":focus");
-	await photos.getByRole("link").nth(7).focus();
+	/** The control as the keyboard and assistive technology have it, and the photos that show. */
+	const read = async () => {
+		const reads = (await focused.innerText()).trim();
+		const { expanded, controls } = await exposedDisclosure(page, reads);
+		const controlled = page.locator(`[id="${controls[0]}"]`);
+		return {
+			reads,
+			expanded,
+			controls: controls.length,
+			shown: await photos.getByRole("link").count(),
+			controlled: await controlled.getByRole("link").count(),
+		};
+	};
+	await photos.getByRole("link").last().focus();
+	const last = await focused.getByRole("img").getAttribute("alt");
 	await page.keyboard.press("Tab");
-	await expect(focused, "Tab from the eighth photo reaches the control").toHaveAccessibleName(
-		TWENTY.closed,
-	);
-	const closed = await exposedDisclosure(page, TWENTY.closed);
-	expect(closed.expanded, "closed, it is exposed as collapsed").toBe(false);
-	expect(closed.controls, "it controls one element").toHaveLength(1);
-	const controlled = page.locator(`[id="${closed.controls[0]}"]`);
-	await expect(controlled.getByRole("link"), "it controls the photos that show").toHaveCount(8);
-
+	const seen: Record<string, unknown> = { last, closed: await read() };
 	await page.keyboard.press("Enter");
-	await expectShown(photos, PHOTOS, "after Enter");
-	await expect(focused, "the control keeps the focus").toHaveAccessibleName(TWENTY.open);
-	expect((await exposedDisclosure(page, TWENTY.open)).expanded, "open, it is expanded").toBe(true);
-	await expect(controlled.getByRole("link"), "the list it controls holds all twenty").toHaveCount(
-		20,
-	);
-
+	seen["after Enter"] = await read();
 	await page.keyboard.press("Space");
-	await expectShown(photos, PHOTOS.slice(0, 8), "after Space");
-	await expect(focused, "the control keeps the focus").toHaveAccessibleName(TWENTY.closed);
-	expect(
-		(await exposedDisclosure(page, TWENTY.closed)).expanded,
-		"closed again, it is collapsed",
-	).toBe(false);
+	seen["after Space"] = await read();
+	const closed = { reads: TWENTY.closed, expanded: false, controls: 1, shown: 9, controlled: 9 };
+	expect(seen).toEqual({
+		last: PHOTOS[8].alt,
+		closed,
+		"after Enter": {
+			reads: TWENTY.open,
+			expanded: true,
+			controls: 1,
+			shown: 20,
+			controlled: 20,
+		},
+		"after Space": closed,
+	});
 });
 
-test("the thumbnails are square, cropped around their middle or around a photo's focal point, four to a row from 1024 px and three below, and the folded photos carry on the rows", async ({
+test("the thumbnails are 4:3 with corners of 18 px, cropped around their middle or around a photo's focal point, three to a row from 640 px and two below, 8, 12 and 16 px apart, the rows 16 px apart below 640 px so a caption stays with its photo, and the folded photos carry on the rows", async ({
 	page,
 }) => {
 	await page.goto(many.path);
 	const photos = photosOf(page);
-	const widths = [
-		[1440, [4, 4], [4, 4, 4, 4, 4]],
-		[1024, [4, 4], [4, 4, 4, 4, 4]],
-		[1023, [3, 3, 2], [3, 3, 3, 3, 3, 3, 2]],
-		[375, [3, 3, 2], [3, 3, 3, 3, 3, 3, 2]],
-	] as const;
-	/** The second photo's crop at each width: its focal point is OFF_CENTRE_FOCAL_POINT. */
-	const focusedCrops: string[] = [];
-	for (const [width, closed, open] of widths) {
+	const links = photos.getByRole("link");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of [1440, 1024, 1023, 640, 639, 375, 320]) {
 		await page.setViewportSize({ width, height: 900 });
-		expect(await itemsPerRow(photos.getByRole("link")), `at ${width} px, closed`).toEqual(closed);
-		await controlOf(photos, TWENTY.closed).click();
-		expect(await itemsPerRow(photos.getByRole("link")), `at ${width} px, open`).toEqual(open);
+		const perRow = width >= 640 ? 3 : 2;
+		const closed = await itemsPerRow(links);
+		await summaryOf(photos).click();
 		// The crop is the photo's object-fit and object-position as computed, which decide whether the
-		// square shows the middle of the photo or squeezes all of it in; expectPictureWhole
+		// frame shows the middle of the photo or squeezes all of it in; expectPictureWhole
 		// (public.helpers.ts) reads the same values. Its aspect ratio alone cannot tell the two apart.
-		const shapes = await photos.getByRole("img").evaluateAll((images) =>
-			images.map((image) => {
-				const { width, height } = image.getBoundingClientRect();
-				const style = getComputedStyle(image);
-				return { width, height, crop: [style.objectFit, style.objectPosition] };
+		const shapes = await links.evaluateAll((all) =>
+			all.map((link) => {
+				const { width, height } = link.getBoundingClientRect();
+				const { objectFit, objectPosition } = getComputedStyle(link.querySelector("img")!);
+				const corner = getComputedStyle(link).borderTopLeftRadius;
+				return [(width / height).toFixed(2), corner, objectFit, objectPosition].join(" ");
 			}),
 		);
-		for (const [index, shape] of shapes.entries()) {
-			const label = `at ${width} px, photo ${index + 1}`;
-			expect(Math.abs(shape.width - shape.height), `${label} is square`).toBeLessThan(1);
-			expect(shape.crop[0], `${label} is cropped, not squashed`).toBe("cover");
-			// The others have no focal point.
-			if (index === 1) focusedCrops.push(shape.crop[1]);
-			else expect(shape.crop[1], `${label} is cropped around its middle`).toBe("50% 50%");
-		}
-		await controlOf(photos, TWENTY.open).click();
+		const [first, next] = [
+			await boxOf(links.first(), "the first photo"),
+			await boxOf(links.nth(1), "the second photo"),
+		];
+		seen[width] = {
+			closed,
+			open: await itemsPerRow(links),
+			gap: Math.round(next.x - first.x - first.width),
+			down: await photos.getByRole("listitem").evaluateAll((items, count) => {
+				const boxes = items.map((item) => item.getBoundingClientRect());
+				const over = Math.max(...boxes.slice(0, count).map(({ bottom }) => bottom));
+				return Math.round(boxes[count].top - over);
+			}, perRow),
+			second: shapes[1],
+			others: [...new Set(shapes.filter((_, index) => index !== 1))],
+		};
+		expected[width] = {
+			closed: perRow === 3 ? [3, 3, 3] : [2, 2, 2, 2],
+			open: perRow === 3 ? [3, 3, 3, 3, 3, 3, 2] : Array.from({ length: 10 }, () => 2),
+			gap: width >= 1024 ? 16 : width >= 640 ? 12 : 8,
+			down: width >= 640 && width < 1024 ? 12 : 16,
+			second: `1.33 18px cover ${OFF_CENTRE_CROP}`,
+			others: ["1.33 18px cover 50% 50%"],
+		};
+		await summaryOf(photos).click();
 	}
-	// Every width is read before the focal point is judged, so a failing run names each.
-	expect(focusedCrops, "the second photo is cropped around its focal point at each width").toEqual(
-		widths.map(() => OFF_CENTRE_CROP),
-	);
+	expect(seen).toEqual(expected);
 });
 
 test("each thumbnail links to its own photo's file", async ({ page }) => {
@@ -593,28 +719,30 @@ test("each thumbnail links to its own photo's file", async ({ page }) => {
 	}
 });
 
-test("each caption shows under its thumbnail, on two lines at most, at 375 and 1440 px", async ({
+test("each caption shows whole under its thumbnail, at 14 px, at 320 and 1440 px", async ({
 	page,
 }) => {
-	for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-		await page.setViewportSize(viewport);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of [320, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
 		await page.goto(many.path);
 		const photos = photosOf(page);
 		for (const photo of PHOTOS.slice(0, 8)) {
 			const figure = photos.getByRole("figure", { name: photo.caption, exact: true });
-			await expectStacked(`${photo.alt} at ${viewport.width} px`, [
+			await expectStacked(`${photo.alt} at ${width} px`, [
 				["the thumbnail", figure.getByRole("link")],
 				["its caption", figure.getByText(photo.caption, { exact: true })],
 			]);
 		}
 		const long = photos.getByText(PHOTOS[0].caption, { exact: true });
-		const lines = await long.evaluate((caption) => ({
-			shown: caption.clientHeight / Number.parseFloat(getComputedStyle(caption).lineHeight),
-			cut: caption.scrollHeight > caption.clientHeight + 1,
-		}));
-		expect(lines.cut, `at ${viewport.width} px the long caption needs more lines`).toBe(true);
-		expect(lines.shown, `at ${viewport.width} px it shows two`).toBeCloseTo(2, 1);
+		seen[`the long caption at ${width} px`] = [
+			(await textStyle(long)).size,
+			await holdsNoLines(long),
+		];
+		expected[`the long caption at ${width} px`] = [14, true];
 	}
+	expect(seen).toEqual(expected);
 });
 
 test("a photo without alt text is named by its caption, and one without a caption either by its place", async ({
@@ -887,6 +1015,70 @@ test.describe("the lightbox", () => {
 			await expect(page, `${way}: the next Back leaves the page`).toHaveURL(
 				(url) => url.pathname === none.path,
 			);
+		}
+	});
+
+	// The suites' browser, Chromium's headless shell, never lost the focus here, and the whole
+	// Chromium did in most tries (#701 comment 8168702766), so the case opens the latter, and more
+	// than once. After the skip link the address ends in the main content's fragment, and stepping
+	// back over the lightbox's history entry moves the focus there.
+	test("after the skip link the close button, Escape and Back each leave the focus on the thumbnail, with reduced motion and where motion is allowed, in the whole Chromium", async ({
+		playwright,
+		baseURL,
+	}) => {
+		test.setTimeout(120_000);
+		const whole = await playwright.chromium.launch({ channel: "chromium" });
+		try {
+			/** Where the focus was after each try, by the motion and the way it closed. */
+			const focused: Record<string, string[]> = {};
+			const expected: Record<string, string[]> = {};
+			for (const [reducedMotion, tries] of [
+				["reduce", 6],
+				["no-preference", 2],
+			] as const) {
+				const page = await whole.newPage({
+					baseURL,
+					reducedMotion,
+					viewport: DESKTOP_VIEWPORT,
+					extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
+				});
+				const { dialog, picture, close } = lightboxOf(page);
+				const ways: Array<[name: string, act: () => Promise<unknown>]> = [
+					["the close button", () => close.click()],
+					["Escape", () => page.keyboard.press("Escape")],
+					["Back", () => page.evaluate(() => history.back())],
+				];
+				for (const [way, act] of ways) {
+					const label = `${way}, ${reducedMotion}`;
+					focused[label] = [];
+					expected[label] = Array.from({ length: tries }, () => PHOTOS[1].alt);
+					for (let count = 0; count < tries; count += 1) {
+						await page.goto(single.path);
+						await page.goto(many.path);
+						await page.keyboard.press("Tab");
+						await page.keyboard.press("Enter");
+						await expect(page, "the skip link was followed").toHaveURL(/#main$/);
+						await photoLink(page, PHOTOS[1].alt).focus();
+						await page.keyboard.press("Enter");
+						await settledBox(picture, label);
+						await act();
+						await expect(dialog, `${label}: it closes`).toHaveCount(0);
+						// The step back can end after the lightbox has gone, so the focus is read once it is
+						// over.
+						await page.waitForTimeout(400);
+						focused[label].push(
+							await page.evaluate(() => {
+								const { activeElement: part } = document;
+								return part?.querySelector(":scope > img")?.getAttribute("alt") ?? part?.id ?? "";
+							}),
+						);
+					}
+				}
+				await page.close();
+			}
+			expect(focused, "where the focus is after each try").toEqual(expected);
+		} finally {
+			await whole.close();
 		}
 	});
 

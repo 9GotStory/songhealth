@@ -1052,6 +1052,20 @@ test("/about/organization renders the published organization Basic Page under เน
 		under: content && { text: content.summary, lines: 1 },
 	});
 	expect(seen, "the organization page's header on the field").toEqual(expected);
+	const field = fieldParts(page).field;
+	const gaps: number[] = [];
+	for (const width of [1023, 1024]) {
+		await page.setViewportSize({ width, height: 900 });
+		gaps.push(
+			await field.evaluate((band) => {
+				const text = band.nextElementSibling!;
+				const { top } = text.getBoundingClientRect();
+				const inside = parseFloat(getComputedStyle(text).paddingTop);
+				return Math.round(top + inside - band.getBoundingClientRect().bottom);
+			}),
+		);
+	}
+	expect(gaps, "the text under the field, below lg and from it").toEqual([32, 40]);
 });
 
 // A Basic Page opens on the light hero, centred, its text in one column on white under it, then its

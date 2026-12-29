@@ -22,19 +22,14 @@
 interface Props {
 	/** What the field lies under: a list's heading or a post's. */
 	kind: "list" | "post";
-	/** The field's place in its parent, such as a grid's row. */
-	class?: string;
 }
 
-const { kind, class: className } = Astro.props;
+const { kind } = Astro.props;
 ---
 
 <div
 	data-testid="deep-field"
-	class:list={[
-		"deep-field focus-ring-on-dark relative overflow-x-clip rounded-b-24 text-surface-base sm:rounded-b-32 sm:[--deep-field-glow:28%_12rem_at_100%_0%]",
-		className,
-	]}
+	class="deep-field focus-ring-on-dark relative overflow-x-clip rounded-b-24 text-surface-base sm:rounded-b-32 sm:[--deep-field-glow:28%_12rem_at_100%_0%]"
 >
 	{kind === "list" && (
 		<div

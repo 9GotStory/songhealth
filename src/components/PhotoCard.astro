@@ -1,0 +1,68 @@
+---
+// The photo card of the Activities list (Feature 021 #701; spec #692 "Activities"): a photograph
+// across a 3:2 frame, then when and where the Activity was held, its whole title and, from `sm`,
+// the first two lines of its story. It is a card as wide as its column at every width, also on a
+// phone, where a picture card is a row. It stands on white.
+//
+// The date and the place are one line that wraps; the dot between them stays with the date and is
+// hidden from assistive technology. The title is an H3 under the list's heading, or an H2 on a page
+// that has none, and is never cut to a number of lines; the story is whole on the Activity's page.
+//
+// A native link named by the title covers the whole card; the other words stay readable outside
+// the link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). Its answer to the pointer and
+// to focus, its outline under forced colours and its missing picture are the small card's
+// (SmallCard.astro, CardPicture.astro). A word the title keeps whole (ThaiTitle) may break where
+// the card is under 8 rem, which only a visitor's larger text size makes it.
+import type { ComponentProps } from "astro/types";
+import CardPicture from "./CardPicture.astro";
+import DateText from "./DateText.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props extends Pick<ComponentProps<typeof CardPicture>, "image" | "eager"> {
+	href: string;
+	title: string;
+	date?: Date | string | null;
+	place?: string | null;
+	story?: string | null;
+	/** The title's level: 3 under a heading of the list's own, else 2. */
+	level: 2 | 3;
+}
+
+const { href, title, date, place, story, level, image, eager } = Astro.props;
+const titleId = `photo-card-${crypto.randomUUID()}`;
+const Heading = level === 2 ? "h2" : "h3";
+---
+
+<article class="group relative grid gap-3 forced-colors:border forced-colors:p-2">
+	<CardPicture
+		image={image}
+		icon="camera"
+		eager={eager}
+		sizes="(min-width: 64rem) 24rem, (min-width: 40rem) 50vw, 100vw"
+		class="relative aspect-3/2 rounded-20"
+	/>
+	<div class="@container min-w-0">
+		<p class="text-14 wrap-anywhere text-text-secondary">
+			{date && (
+				<span class="whitespace-nowrap @max-[8rem]:whitespace-normal">
+					<DateText value={date} />
+					{place && <span aria-hidden="true"> ·</span>}
+				</span>
+			)}
+			{date && place && " "}
+			{place}
+		</p>
+		<Heading
+			id={titleId}
+			class="mt-0.5 text-row-title wrap-anywhere text-brand-dark decoration-2 underline-offset-4 group-hover:underline group-has-focus-visible:underline sm:text-picture-card-title @max-[8rem]:[&_span]:whitespace-normal"
+		>
+			<ThaiTitle text={title} />
+		</Heading>
+		{story && (
+			<p class="mt-1.5 text-15 wrap-anywhere text-text-secondary max-sm:hidden sm:line-clamp-2">
+				{story}
+			</p>
+		)}
+	</div>
+	<a href={href} aria-labelledby={titleId} class="absolute inset-0 rounded-20"></a>
+</article>
