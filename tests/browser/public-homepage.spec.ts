@@ -2959,8 +2959,6 @@ test("with every section showing, the sections follow the Homepage's order on a 
 			);
 			expect(firstRow, "the Quick Access tiles side by side at 375 px").toBe(1);
 		});
-		await test.step("Axe at 375 px", () =>
-			expectNoAxeViolations(page, "/ with every section at 375 px"));
 		await test.step("Reflow at 320 px", async () => {
 			await page.setViewportSize(MOBILE_VIEWPORT);
 			await expectNoHorizontalScroll(page, "/ with every section");

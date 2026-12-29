@@ -312,10 +312,10 @@ Read "Every test", then the heading that fits the ticket's tests.
   is in `docs/agents/playwright-test-1.63.0.md`: read it before a test that watches a navigation,
   holds a request or waits on a timer.
 - Public-page suites take `test` and `expect` from `tests/browser/public.helpers.ts`, so the
-  third-party request guard runs. Each template's pages are checked at both `VIEWPORTS` with
-  `expectNoAxeViolations` and `expectVisibleFocusOnEveryStop`, and at 320 px with
-  `expectNoHorizontalScroll`; `testAccessibilityAndReflow` declares those tests. A spec or ticket
-  that names more widths, such as axe at 375 px, adds checks at them (#147 retro).
+  third-party request guard runs. Each template's pages are checked at each of `VIEWPORTS`
+  (1,440, 375 and 320 px) with `expectNoAxeViolations` and `expectVisibleFocusOnEveryStop`, and at
+  320 px with `expectNoHorizontalScroll`; `testAccessibilityAndReflow` declares those tests. A spec
+  or ticket that names another width adds checks at it (#147, #704 retros).
 - A page shown without JavaScript is read with `shownWhole` (`tests/browser/public.helpers.ts`):
   `isVisible` counts a part held back at `opacity: 0` as shown (#344 retro).
 - A card whose whole surface is one link joins the Homepage or list table of
