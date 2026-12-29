@@ -2579,9 +2579,14 @@ export async function expectListMovesOnlyWhenAllowed(
 	});
 }
 
+/** How long `whileNonePublished` keeps for publishing again, in milliseconds. */
+const GIVING_BACK_MS = 30_000;
+
 /**
  * Run `check` while the runtime shows no published entry of `collection`: each one is returned to
- * draft for it and published again at its own date (BorrowedEntries).
+ * draft for it and published again at its own date (BorrowedEntries). The test's timeout grows by
+ * GIVING_BACK_MS and `check` ends without them: the worker of a test that timed out ends before
+ * all are published again (#700 retro: three of five demo entries stayed drafts).
  */
 export async function whileNonePublished(
 	admin: CmsActor,
@@ -2589,11 +2594,15 @@ export async function whileNonePublished(
 	check: () => Promise<void>,
 ): Promise<void> {
 	const borrowed = new BorrowedEntries();
+	const ends = Date.now() + test.info().timeout;
+	test.setTimeout(test.info().timeout + GIVING_BACK_MS);
 	try {
 		for (const { id } of await listPublishedEntries(admin, collection)) {
 			await borrowed.borrow(admin, collection, id);
 		}
-		await check();
+		await test.step(`while no ${collection} is published`, check, {
+			timeout: Math.max(ends - Date.now(), 1),
+		});
 	} finally {
 		await borrowed.giveBack(admin);
 	}
