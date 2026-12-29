@@ -45,6 +45,7 @@ import {
 	type SyntheticTerm,
 	deleteMedia,
 } from "./cms.helpers";
+import { listedDocuments } from "../../scripts/migration/verify.ts";
 import {
 	DESKTOP_VIEWPORT,
 	HOME_CRUMB,
@@ -1373,6 +1374,8 @@ test("an Announcement's page shows its type, title, state, dates and text, and i
 		heading: await card.getByRole("heading", { level: 2 }).allTextContents(),
 		rows: await fileRowsOf(rows),
 		list: await rows.evaluateAll((all) => all.every((row) => row.closest("li") !== null)),
+		// What the migration's check of a target reads in the page (scripts/migration.ts verify).
+		verified: listedDocuments(await response!.text()),
 	}).toEqual({
 		types: await chipsWith(page, [[type.label, listPath(type)]], undefined),
 		state: ["เปิดอยู่"],
@@ -1409,6 +1412,7 @@ test("an Announcement's page shows its type, title, state, dates and text, and i
 			},
 		],
 		list: true,
+		verified: [bare, full, old, lost].map(({ slug }) => slug),
 	});
 });
 
@@ -1610,12 +1614,18 @@ const fileRowsLie = (card: Locator) =>
 		];
 		const words = getComputedStyle(tile);
 		const button = getComputedStyle(first.querySelector("a[download]")!);
+		const typeOf = (selector: string) => {
+			const { fontSize, fontWeight, color } = getComputedStyle(card.querySelector(selector)!);
+			return [fontSize, fontWeight, color];
+		};
 		return {
 			card: [
 				getComputedStyle(card).borderTopLeftRadius,
 				px(place.left - box(card)!.left),
 				px(place.top - bottom(heading)),
+				getComputedStyle(card).boxShadow,
 			],
+			type: ["h2", "article p", "article h3", "article a[download]"].map(typeOf),
 			row: [inside.borderTopLeftRadius, inside.backgroundColor, inside.boxShadow],
 			inside: [inside.paddingTop, inside.paddingLeft],
 			apart: px(box(second)!.top - bottom(place)),
@@ -1624,7 +1634,7 @@ const fileRowsLie = (card: Locator) =>
 			atStart: px(kind.left - left),
 			toWords: px(title.left - kind.right),
 			factsOverTitle: bottom(facts) <= title.top + 1,
-			button: [button.backgroundColor, button.color, px(get.height)],
+			button: [button.backgroundColor, button.borderTopLeftRadius, px(get.height)],
 			buttonAt:
 				px(get.width) === px(right - left)
 					? { across: px(get.top - Math.max(bottom(kind), bottom(title))) }
@@ -1652,11 +1662,13 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 	await publish(announcement);
 	await page.goto(`/announcements/${announcement.slug}`);
 	const { card } = pageParts(page);
-	const [white, dark, tint, soft] = [
+	const lift = await tokenShadow(page, "lift");
+	const [white, dark, tint, soft, quiet] = [
 		await tokenColor(page, "surface-base"),
 		await tokenColor(page, "brand-dark"),
 		await tokenColor(page, "bg-page"),
 		await tokenColor(page, "surface-soft"),
+		await tokenColor(page, "text-secondary-on-soft"),
 	];
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
@@ -1665,7 +1677,13 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 		seen[width] = (await card.count()) ? await fileRowsLie(card) : "no card";
 		const wide = width >= 640;
 		expected[width] = {
-			card: ["28px", Math.round(fluid(width, 16, 0.024, 28)), 14],
+			card: ["28px", Math.round(fluid(width, 16, 0.024, 28)), 14, lift],
+			type: [
+				["22px", "500", dark],
+				["14px", "400", quiet],
+				["17px", "500", dark],
+				["16px", "600", white],
+			],
 			row: ["20px", tint, "none"],
 			inside: wide ? ["18px", "24px"] : ["16px", "16px"],
 			apart: 12,
@@ -1674,7 +1692,7 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 			atStart: 0,
 			toWords: 16,
 			factsOverTitle: true,
-			button: [dark, white, 48],
+			button: [dark, "999px", 48],
 			buttonAt: wide ? { right: 0, beside: true, middle: true } : { across: expect.any(Number) },
 		};
 	}
