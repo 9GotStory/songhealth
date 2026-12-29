@@ -1266,7 +1266,9 @@ function pageParts(page: Page) {
 	const main = page.getByRole("main");
 	const hero = main.getByTestId("page-hero");
 	const card = hero.getByRole("region", { name: RELATED, exact: true });
-	const foot = main.getByTestId("announcements-foot");
+	const foot = main
+		.getByRole("region")
+		.filter({ has: page.getByRole("link", { name: /^ดูทั้งหมด / }) });
 	return {
 		main,
 		hero,
@@ -1414,16 +1416,21 @@ test("an Announcement's page shows its type, title, state, dates and text, and i
 		list: true,
 		verified: [bare, full, old, lost].map(({ slug }) => slug),
 	});
+	for (const width of [375, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await expectNoAxeViolations(page, `its files at ${width} px`);
+	}
 });
 
-test("an Announcement's page opens on the light hero: the breadcrumb, a chip for each of its types to the list narrowed to it, its title as the page's one H1, 44 px at most, its state in a pill without a dot, and วันที่ประกาศ, เปิดรับ and ปิดรับ behind green rules, each once and only when it is set; เผยแพร่ shows only without วันที่ประกาศ; with files the card stands at their right from 1,024 px and under them below, a document and a megaphone at its corners; without one the words are centred, with a megaphone and a document at the hero's top corners from 1,024 px", async ({
+test("an Announcement's page opens on the light hero: the breadcrumb, a chip for each of its types to the list narrowed to it, its title as the page's one H1, 44 px at most, its state in a pill without a dot, and วันที่ประกาศ, เปิดรับ and ปิดรับ behind green rules, each once and only when it is set; เผยแพร่ shows only without วันที่ประกาศ; with files the card stands at their right from 1,024 px and under them below, a document and a megaphone at its corners; without one the words are centred, with a megaphone and a document at the hero's top corners from 1,024 px; axe finds no violation in any of these at 375 and 1,440 px", async ({
 	page,
 }) => {
-	test.setTimeout(180_000);
+	test.setTimeout(240_000);
 	const first = await createTerm("announcement_type", "ก ประชุม");
 	const second = await createTerm("announcement_type", "ข อบรม");
 	const document = await createDocument("hero-file", await uploadSyntheticPdf(admin));
 	await publish(document, undefined, "documents");
+	const draft = await createDocument("hero-draft", await uploadSyntheticPdf(admin));
 	const announced = { announcement_at: "2026-09-23T17:30:00.000Z" };
 	const ANNOUNCED = ["วันที่ประกาศ", "24 ก.ย. 2569"];
 	const yesterday = closeDates().yesterday;
@@ -1472,7 +1479,8 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 		const announcement = await createAnnouncement(`hero-${index}`, {
 			data,
 			taxonomies: { announcement_type: types.map(({ slug }) => slug) },
-			...(files ? { references: { documents: [document.id] } } : {}),
+			// A Document that is not published is none.
+			references: { documents: files ? [document.id, draft.id] : [draft.id] },
 		});
 		const at = await publish(announcement);
 		await page.goto(`/announcements/${announcement.slug}`);
@@ -1501,6 +1509,9 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 					const style = getComputedStyle(pill);
 					return [
 						pill.textContent.trim(),
+						// No dot: neither a part of its own nor one its style draws.
+						pill.childElementCount,
+						getComputedStyle(pill, "::before").content,
 						style.backgroundColor,
 						style.color,
 						style.borderTopColor,
@@ -1515,9 +1526,9 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 			card: await parts.card.count(),
 		};
 		const look = {
-			open: ["เปิดอยู่", dark, white, dark],
-			upcoming: ["ยังไม่เปิด", warm, dark, warm],
-			closed: ["ปิดแล้ว", "rgba(0, 0, 0, 0)", soft, soft],
+			open: ["เปิดอยู่", 0, "none", dark, white, dark],
+			upcoming: ["ยังไม่เปิด", 0, "none", warm, dark, warm],
+			closed: ["ปิดแล้ว", 0, "none", "rgba(0, 0, 0, 0)", soft, soft],
 		};
 		expected[name] = {
 			headings: [announcement.title],
@@ -1584,6 +1595,7 @@ test("an Announcement's page opens on the light hero: the breadcrumb, a chip for
 				size: Math.round(fluid(width, 26, 0.034, 44)),
 				wave: true,
 			};
+			if (width === 375 || width === 1440) await expectNoAxeViolations(page, where);
 		}
 	}
 	expect(seen).toEqual(expected);
@@ -1635,6 +1647,13 @@ const fileRowsLie = (card: Locator) =>
 			atStart: px(kind.left - left),
 			toWords: px(title.left - kind.right),
 			factsOverTitle: bottom(facts) <= title.top + 1,
+			factLines: px(
+				facts.height / parseFloat(getComputedStyle(first.querySelector("p")!).lineHeight),
+			),
+			// A mark stays on the line of the fact it follows.
+			marksAtStart: [...first.querySelectorAll('p [aria-hidden="true"]')].filter(
+				(mark) => box(mark)!.left <= facts.left + 1,
+			).length,
 			// The title's ring, 3 px wide, stays in the room under the facts line's letters.
 			ringClear:
 				box(link)!.top - parseFloat(getComputedStyle(link).outlineOffset) - 3 >= bottom(facts) - 4,
@@ -1696,6 +1715,8 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 			atStart: 0,
 			toWords: 16,
 			factsOverTitle: true,
+			factLines: width === 1023 ? 1 : expect.any(Number),
+			marksAtStart: 0,
 			ringClear: true,
 			button: [dark, "999px", 48],
 			buttonAt: wide ? { right: 0, beside: true, middle: true } : { across: expect.any(Number) },
@@ -1704,7 +1725,49 @@ test("the hero's card lists its files as rows 12 px apart: each radius 20 on the
 	expect(seen).toEqual(expected);
 });
 
-test("in a file row the title is underlined under the pointer and the button turns brand-primary, each alone, and the row, the card and their places stay as they are with motion allowed", async ({
+test("beside up to three files the words stand in the middle of the card's height from 1,024 px, and beside more they start 16 to 44 px under its top", async ({
+	page,
+}) => {
+	const file = await uploadSyntheticPdf(admin);
+	const documents: DraftFixture[] = [];
+	for (const name of ["first", "second", "third", "fourth"]) {
+		const document = await createDocument(`beside-${name}`, file);
+		await publish(document, undefined, "documents");
+		documents.push(document);
+	}
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const count of [3, 4]) {
+		const announcement = await createAnnouncement(`beside-${count}`, {
+			data: { announcement_at: "2026-09-23T17:30:00.000Z" },
+			references: { documents: documents.slice(0, count).map(({ id }) => id) },
+		});
+		await publish(announcement);
+		await page.goto(`/announcements/${announcement.slug}`);
+		const { title, facts, card } = pageParts(page);
+		for (const width of [1024, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `${count} files at ${width} px`;
+			const [top, end, beside] = [
+				await boxOf(title, where),
+				await boxOf(facts, where),
+				await boxOf(card, where),
+			];
+			const middle = (top.y + end.y + end.height) / 2 - beside.y - beside.height / 2;
+			seen[where] =
+				count > 3
+					? { under: Math.round(top.y - beside.y) }
+					: { fromMiddle: Math.abs(middle) <= 1, under: top.y - beside.y > 44 };
+			expected[where] =
+				count > 3
+					? { under: Math.round(fluid(width, 16, 0.03, 44)) }
+					: { fromMiddle: true, under: true };
+		}
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("in a file row the title is underlined under the pointer and the button turns brand-primary, each alone, the row, the card and their places stay as they are with motion allowed, and the drawings at the card's corners take no press", async ({
 	page,
 }) => {
 	const document = await createDocument("answers", await uploadSyntheticPdf(admin));
@@ -1715,7 +1778,7 @@ test("in a file row the title is underlined under the pointer and the button tur
 	await publish(announcement);
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.goto(`/announcements/${announcement.slug}`);
-	const { card, rows } = pageParts(page);
+	const { hero, card, rows } = pageParts(page);
 	const title = rows.getByRole("link", { name: document.title, exact: true });
 	const button = rows.getByRole("link", { name: /^ดาวน์โหลด / });
 	const read = async () =>
@@ -1759,6 +1822,23 @@ test("in a file row the title is underlined under the pointer and the button tur
 		title: { ...rest, title: ["underline", "2px", "4px"] },
 		button: { ...rest, button: primary },
 	});
+
+	// Nine points over each drawing, since its strokes alone would answer.
+	const pressed = await hero.evaluate((hero) =>
+		[...hero.querySelectorAll("svg")]
+			.filter((svg) => !svg.closest("a, nav") && svg.getBoundingClientRect().width > 0)
+			.map((svg) => {
+				svg.scrollIntoView({ block: "center" });
+				const { left, top, width, height } = svg.getBoundingClientRect();
+				return [0.25, 0.5, 0.75].some((x) =>
+					[0.25, 0.5, 0.75].some((y) =>
+						svg.contains(svg.ownerDocument.elementFromPoint(left + width * x, top + height * y)),
+					),
+				);
+			}),
+	);
+	expect(pressed.length, "the drawings and the hero's waves").toBeGreaterThanOrEqual(2);
+	expect(pressed, "a drawing that takes the press").not.toContain(true);
 });
 
 test("an Announcement's text is one centred column on white, 960 px wide at most and 12 to 28 px under the hero, at once with a heading of its own; without a text the page has no section for it", async ({

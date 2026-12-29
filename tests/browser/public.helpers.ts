@@ -3439,14 +3439,14 @@ export async function expectDestinationCardsUnderPointer(
 	await page.emulateMedia({ reducedMotion: "reduce" });
 }
 
-/** The widest header on the field (a Post's, an Announcement's, a Document's page), 48 rem. */
+/** The widest header on the field (a Document's page, a Service's), 48 rem. */
 export const HEADER_WIDEST = 768;
 
 /** The page's gutter beside its column: 16 px, 24 px from 768 and 40 px from 1,100 (#693). */
 export const gutterAt = (width: number) => (width < 768 ? 16 : width < 1100 ? 24 : 40);
 
 /**
- * An Announcement's or a Document's page as it lies on the deep field: the field, the breadcrumb,
+ * A page as it lies on the deep field, such as a Document's: the field, the breadcrumb,
  * the header, the title, and the white card over the field's edge, a part with no role.
  */
 export function fieldParts(page: Page) {

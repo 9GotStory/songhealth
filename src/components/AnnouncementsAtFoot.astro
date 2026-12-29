@@ -5,7 +5,7 @@
 // out without any.
 //
 // After a text the section stands on the page's colour, and without one on white, where the panel
-// has a 1 px edge, as a group on the Homepage has (HomeAnnouncementGroup). The heading and the
+// has a 1 px edge (Product Owner, 2026-12-29: #703 comment 8182471285, item 2). The heading and the
 // panel rise in as they come into the window, where motion is allowed.
 import { announcementListPath, type AnnouncementType } from "../lib/announcement-types";
 import type { AnnouncementEntry } from "../lib/announcements";
@@ -25,7 +25,6 @@ const { type, announcements, now, onWhite } = Astro.props;
 ---
 
 <section
-	data-testid="announcements-foot"
 	aria-labelledby="same-type"
 	class:list={["py-[clamp(1.75rem,4vw,3.5rem)]", onWhite ? "bg-surface-base" : "bg-bg-page"]}
 >

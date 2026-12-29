@@ -255,9 +255,7 @@ health-service network.
   deep field stays (§7.8). Feature 010 brings that heading to the
   Announcements list, which has Feature 021's look since #702 (§7.9), and to the Documents list
   (spec #311; §7.8), and over the field's edge `/documents` shows, after its filter form, rows with the file's type on a tile, the
-  title linking to the Document's page and the file's own download (§7.3; #315). An
-  Announcement's page had a header on the field and its details in a card over the edge (#316) until
-  Feature 021's look (§9.4; #704). A Document's page opens on the field with the Post page's header, its type and a
+  title linking to the Document's page and the file's own download (§7.3; #315). A Document's page opens on the field with the Post page's header, its type and a
   superseded or expired status in pills, and lays its file first in one white card over the
   field's edge, then its details (§9.5; #317). Feature 011 brings the list's heading to the
   Health Information hub, the Health Reports list, the Service catalog and the Health Service
@@ -400,7 +398,7 @@ The search pill's page and the lists use `deep-highlight`, in the `deep-field` u
 the hero band `plain-visual-to`, beside `sky` and `peach` (`hero-band`, §8.1). Some fills are a token at an opacity, not a token of their own: the ring on a list's field,
 `surface-base` at 18 % (§7.8), the hero's two paler waves, the
 next section's colour at 32 % and 58 % (§8.1), the footer's quiet text, `surface-base` at 80 % (§7.4), the outlined pill on a header
-on the field, such as a Document's type, its outline `surface-base` at 40 % (§9.1, §9.5), and the breadcrumb's separators on the
+on the field, such as a Document's type, its outline `surface-base` at 40 % (§9.5), and the breadcrumb's separators on the
 deep field, `surface-base` at 75 % (§7.5).
 
 Two scales stand side by side. Feature 021's (spec #692 "Foundations"; #693), as size / line
@@ -893,7 +891,7 @@ this document names:
 
   The title and the button are the row's two links, and the row itself answers no pointer: the title has a
   2 px underline under it and the button turns `brand-primary`. The title's link is 44 px high, and its ring
-  lies inside that room, clear of the facts line. In a row narrower than 12 times the visitor's text size, as a
+  lies inside that room, clear of the facts line. In a row with less room inside it than 12 times the visitor's text size, as a
   phone's is with text at 200 %, the tile stands over the words and the button's icon over its word.
 - **The Document row** on `/documents` (Feature 010 #315; spec #311 "The Document repository",
   decisions 2, 8, 16 and 17), and under a Service's and a Basic Page's "เอกสารที่เกี่ยวข้อง" with its title an H3
@@ -2245,9 +2243,8 @@ page's one script stays the submit state (§8.1).
   The breadcrumb, a Document's successor
   note, a Service's guidance and its two sections, and a Health Service's "บริการที่ให้" with its
   cards show at once
-  (the four have the same `CardOverField` and `PostHeader`, and `public-health.spec.ts`,
-  `public-services.spec.ts` and `public-health-services.spec.ts` read a Health Report's, a
-  Service's and a Health Service's).
+  (the four have the same `CardOverField` and `PostHeader`; `public-documents.spec.ts`,
+  `public-health.spec.ts`, `public-services.spec.ts` and `public-health-services.spec.ts` read them).
 - **The rise, the picture's growth and the title's underline answer the keyboard's focus as they do the
   pointer** on the Homepage's cards and tiles: a card with a drawing, a text card and a Quick Access tile rise 4 px with the `lift` shadow
   (§7.3, §8.4, §8.11), and a News and an Activity keep their place while the picture grows and the title is
@@ -2274,10 +2271,10 @@ page's one script stays the submit state (§8.1).
 Each has Feature 021's look: a News item's page (§9.3; #699), a Health Content page (§9.14; #700) and an
 Activity's (§9.2; #701); so has an Announcement's, though it is not a Post page (§9.4; #704). §9.1's header stays on the pages that wait for their ticket.
 
-**More at a page's foot** (spec #692 "New rules" 4; `src/lib/page-foot.ts`; #699): an item's page ends
-with others of its kind, in their list's order and without the page's own item. It reads one more than
-it shows, so a full row shows whether or not its own item is among them, and with no other the section
-is left out with its room. A News item's page shows four, "ข่าวล่าสุด", and a Health Content page two,
+**More at a page's foot** (spec #692 "New rules" 4; #699; a Post page's by `src/lib/page-foot.ts`): an item's page ends
+with others of its kind, in their list's order and without the page's own item, and with no other the
+section is left out with its room. A Post page reads one more than it shows, so a full row shows whether
+or not its own item is among them; an Announcement's reads them all and picks those of its type (§9.4). A News item's page shows four, "ข่าวล่าสุด", and a Health Content page two,
 "ความรู้สุขภาพอื่น" (#700); an Activity's shows four, "กิจกรรมล่าสุด", the most recently held (#701). An Announcement's shows three of its
 type, under the type's name, as rows (§9.4; #704).
 
@@ -2319,6 +2316,8 @@ do `/about`, `/about/organization` (§9.9) and a MOIT's page (§9.11), each unti
   this header then (#287, `docs/evidence/287-news-post-redesign-evidence-round.md`), the lowest reading of
   each text: the breadcrumb's current page 5.34:1 and its links 7.28:1, the H1 6.19:1, the summary
   6.45:1, and `brand-dark` on the date's `accent-warm` pill 7.75:1.
+  `scripts/measure-focus-contrast.ts` read the breadcrumb's `accent-warm` ring on the field over a card at 6.61:1 or
+  more at `6e429c5` (#316), and its second link's at 6.01:1 at 320 px at `47fc28a` (#318).
 
 ### 9.2 An Activity's page
 
@@ -2439,8 +2438,9 @@ Feature 021 #704 (spec #692 "An Announcement's page", "Shared pieces", "New rule
     Announcement without a "วันที่ประกาศ" (item 2). A draft's preview has none.
 - **With files** the hero's card holds "เอกสารที่เกี่ยวข้อง", an H2 in `card-title-large`, and 14 px under it the
   published Documents in the order staff attached them, as file rows (§7.3) 12 px apart. The card is white,
-  radius 28 with the `lift` shadow, 16 to 28 px inside, with `document` and `megaphone` at its corners. On a
-  phone it follows the dates, so the closing date is read before the files. Where the card is narrower than 12
+  radius 28 with the `lift` shadow, 16 to 28 px inside, with `document` and `megaphone` at its corners. From
+  `lg` the hero's words stand in the middle of its height beside up to three files, and start at its top beside
+  more (Product Owner, 2026-12-29: #704 comment 8189375787). On a phone it follows the dates, so the closing date is read before the files. Where the card has less room inside it than 12
   times the visitor's text size its heading starts 24 px lower, clear of the drawing.
 - **Without a file** the hero is centred, with `megaphone` and `document` at its two upper corners.
 - **The text** (`StoryText`, §9.2) is the Announcement's details in the body's typography (`RichText`), in one

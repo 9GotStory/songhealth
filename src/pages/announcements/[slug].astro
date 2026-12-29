@@ -6,8 +6,9 @@
 // then "วันที่ประกาศ", "เปิดรับ" and "ปิดรับ", each only when it is set. "เผยแพร่" with its publication
 // date shows only without a "วันที่ประกาศ" (Product Owner, 2026-12-29: #704 comment 8187103682).
 //
-// The Documents attached to it are file rows (FileRow.astro) in the hero's card; without one the
-// hero is centred. Its text follows in one column (StoryText.astro), then the first three others of
+// The Documents attached to it are file rows (FileRow.astro) in the hero's card; beside more than
+// three the words start at the card's top (#704 comment 8189375787), and without one the hero is
+// centred. Its text follows in one column (StoryText.astro), then the first three others of
 // its first type (AnnouncementsAtFoot.astro). A part the Announcement lacks is left out with its
 // room.
 //
@@ -76,6 +77,8 @@ const [category] = types;
 const status = statusOf(announcement, now);
 const documents = await documentsById(targetIds(entry.references?.documents.entries));
 const hasFiles = documents.length > 0;
+/** The most files the hero's words stand half-way down beside. */
+const CENTRED_BESIDE = 3;
 const others = category ? othersOfItsType(await announcementsInOrder(now), entry) : [];
 const description = detailsExcerpt(announcement.details);
 const details = announcement.details ?? [];
@@ -106,6 +109,7 @@ const hasText = details.length > 0;
 			titleSize={44}
 			next={hasText || others.length > 0 ? "surface-base" : "bg-page"}
 			card={hasFiles}
+			tall={documents.length > CENTRED_BESIDE}
 			around={{ topLeft: "megaphone", topRight: "document" }}
 		>
 			<Fragment slot="over-title">

@@ -11,13 +11,13 @@
 // so the tile is hidden from it.
 //
 // The title and the button are the row's two links and its two keyboard stops, and the row answers
-// no pointer. The title's link reaches 11 px over and under its line, for a target 44 px high, and
-// its focus ring lies inside that room, clear of the line above. The button's name goes on, out of
-// sight, with the title, the kind and the size (WCAG 2.2 SC 2.4.4, 2.5.3).
+// no pointer. The title's link reaches over and under its line, for a target as high as DESIGN.md
+// §7.3 has it, and its focus ring lies inside that room, clear of the line above. The button's name
+// goes on, out of sight, with the title, the kind and the size (WCAG 2.2 SC 2.4.4, 2.5.3).
 //
-// In a row narrower than 12 times the visitor's text size, a phone with text at 200 %, the tile
-// stands over the words, a word that ThaiTitle keeps whole may break, and the button's icon stands
-// over its word.
+// In a row with less room inside it than 12 times the visitor's text size, a phone with text at 200
+// %, the tile stands over the words, a word that ThaiTitle keeps whole may break, and the button's
+// icon stands over its word.
 import Download from "@lucide/astro/icons/download";
 import { documentRowParts, type DocumentEntry } from "../lib/documents";
 import { FILE_UNAVAILABLE } from "../lib/media";
@@ -57,7 +57,8 @@ const action = "@max-[12rem]:col-span-1 max-sm:col-span-2";
 					{facts.map((fact, index) => (
 						<>
 							<span class="inline-block max-w-full">
-								{fact} {index < facts.length - 1 && <span aria-hidden="true">·</span>}
+								{fact}
+								{index < facts.length - 1 && <span aria-hidden="true">&nbsp;·</span>}
 							</span>{" "}
 						</>
 					))}
