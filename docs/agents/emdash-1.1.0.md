@@ -291,8 +291,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
 - `Image` writes the value's dimensions as the `width` and `height` attributes, so its box takes
   the picture's shape before the file loads, and writes the value's placeholder (a blurhash, else
   the dominant colour) as the image's inline background, unless given `placeholder={false}`
-  (`src/components/EmDashImage.astro` `resolveImage`). `./src/components/HeroPicture.astro` relies
-  on the dimensions.
+  (`src/components/EmDashImage.astro` `resolveImage`). `./src/components/HeroPicture.astro` scales
+  the dimensions itself and passes its own.
 - The blurhash placeholder does not show. `Image` writes it as a `background` declaration that
   ends in `cover` after the image's address (`@unpic/placeholder/dist/index.js`
   `blurhashToImageCssString`, version 0.1.2), and a `background` shorthand takes a size only after a position and

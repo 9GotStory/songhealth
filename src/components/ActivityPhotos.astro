@@ -1,14 +1,16 @@
 ---
 // "ภาพกิจกรรม" on an Activity's page (Feature 006 #148; Feature 021 #701; spec #692 "Activities"):
 // its photographs on the page's colour, under their heading and count, as 4:3 thumbnails, three to
-// a row from `sm` and two below, each with its whole caption under it. The page leaves the section
+// a row from `sm` and two below, each with its whole caption under it; below `sm` the rows stand
+// further apart than the columns, so a caption reads as its own photograph's (Product Owner,
+// 2026-12-29: #701 comment 8172815977). The page leaves the section
 // out when it has none.
 //
 // A set of more than nine folds: it shows its first nine from `sm`, three whole rows, and its first
 // eight below, four rows of two. The rest show while a native disclosure after them is open, so its
 // control sits under the photographs it opens. It reads "ดูรูปทั้งหมด (N รูป)" while closed and "ซ่อนรูป
 // M รูป" while open, where M is how many fold at that width. A set of nine or fewer is whole at
-// every width and has no control. On paper every set is whole (Product Owner, 2026-12-28: #701
+// every width and has no control. On paper every set is whole (Product Owner, 2026-12-29: #701
 // comment 8169369954).
 //
 // Folding needs no JavaScript: the photographs come before a <details> that holds only its
@@ -67,7 +69,10 @@ function showing(index: number): string {
 			lead={`${photos.length} รูป`}
 			class="scroll-reveal"
 		/>
-		<ul id="activity-photos" class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:gap-4">
+		<ul
+			id="activity-photos"
+			class="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 sm:gap-3 lg:gap-4"
+		>
 			{photos.map(({ image, href, alt, caption }, index) => (
 				<li class={`min-w-0 ${showing(index)}`}>
 					<figure>

@@ -85,6 +85,7 @@ import {
 	test,
 	testAccessibilityAndReflow,
 	textStyle,
+	smallTargets,
 	tokenColor,
 	unsizedPhoto,
 } from "./public.helpers";
@@ -476,7 +477,7 @@ test("on paper a folded set shows every photo and no control", async ({ page }) 
 	});
 });
 
-test("an Activity's photos stand on the page's colour under the H2 ภาพกิจกรรม and how many there are, with no icon and no label over it, and the control in the middle under them, 44 px high at least; an Activity without photos has no such section", async ({
+test("an Activity's photos stand on the page's colour under the H2 ภาพกิจกรรม and how many there are, with no icon and no label over it, and the control in the middle under them, each 44 px high and wide at least; an Activity without photos has no such section", async ({
 	page,
 }) => {
 	await page.goto(none.path);
@@ -500,6 +501,7 @@ test("an Activity's photos stand on the page's colour under the H2 ภาพก�
 			ground: await photos.evaluate((section) => getComputedStyle(section).backgroundColor),
 			middle: Math.abs(box.x + box.width / 2 - width / 2) <= 1,
 			control: [box.height >= 44, (await textStyle(control)).size],
+			small: await smallTargets(photos),
 		};
 		expected[width] = {
 			words: ["ภาพกิจกรรม", "20 รูป"],
@@ -507,6 +509,7 @@ test("an Activity's photos stand on the page's colour under the H2 ภาพก�
 			ground: await tokenColor(page, "bg-page"),
 			middle: true,
 			control: [true, 16],
+			small: [],
 		};
 	}
 	expect(seen).toEqual(expected);
@@ -646,7 +649,7 @@ test("the control follows the ninth photo in the Tab order, opens with Enter, cl
 	});
 });
 
-test("the thumbnails are 4:3 with corners of 18 px, cropped around their middle or around a photo's focal point, three to a row from 640 px and two below, 8, 12 and 16 px apart, and the folded photos carry on the rows", async ({
+test("the thumbnails are 4:3 with corners of 18 px, cropped around their middle or around a photo's focal point, three to a row from 640 px and two below, 8, 12 and 16 px apart, the rows 16 px apart below 640 px so a caption stays with its photo, and the folded photos carry on the rows", async ({
 	page,
 }) => {
 	await page.goto(many.path);
@@ -678,6 +681,11 @@ test("the thumbnails are 4:3 with corners of 18 px, cropped around their middle 
 			closed,
 			open: await itemsPerRow(links),
 			gap: Math.round(next.x - first.x - first.width),
+			down: await photos.getByRole("listitem").evaluateAll((items, count) => {
+				const boxes = items.map((item) => item.getBoundingClientRect());
+				const over = Math.max(...boxes.slice(0, count).map(({ bottom }) => bottom));
+				return Math.round(boxes[count].top - over);
+			}, perRow),
 			second: shapes[1],
 			others: [...new Set(shapes.filter((_, index) => index !== 1))],
 		};
@@ -685,6 +693,7 @@ test("the thumbnails are 4:3 with corners of 18 px, cropped around their middle 
 			closed: perRow === 3 ? [3, 3, 3] : [2, 2, 2, 2],
 			open: perRow === 3 ? [3, 3, 3, 3, 3, 3, 2] : Array.from({ length: 10 }, () => 2),
 			gap: width >= 1024 ? 16 : width >= 640 ? 12 : 8,
+			down: width >= 640 && width < 1024 ? 12 : 16,
 			second: `1.33 18px cover ${OFF_CENTRE_CROP}`,
 			others: ["1.33 18px cover 50% 50%"],
 		};

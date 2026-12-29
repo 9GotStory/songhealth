@@ -4537,7 +4537,7 @@ export async function listMotion(page: Page, list: ListWithHeroCard) {
 }
 
 /**
- * How four small cards at a page's foot lie at each width, and how they should (DESIGN.md §7.9):
+ * How four small cards at a page's foot lie at each width, and how they should (DESIGN.md §9.3):
  * four to a row from 1,024 px, two from 640 px and rows beside a 96 px picture below, 12 to 24 px
  * apart.
  */

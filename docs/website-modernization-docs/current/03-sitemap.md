@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 29 ธันวาคม 2569 (2026-12-29): Feature 021 #698 to #700, the breadcrumb in the light hero of an inner page
+> **Last Updated:** 29 ธันวาคม 2569 (2026-12-29): Feature 021 #698 to #701, the breadcrumb in the light hero of an inner page
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 

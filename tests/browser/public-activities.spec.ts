@@ -283,13 +283,15 @@ test("on a first page the newest Activity is in the hero's card with ล่า�
 	const expected: typeof seen = {};
 	const read = async (path: string) => {
 		await page.goto(path);
-		const { hero, newest, card, cards, earlier } = listParts(page);
+		const { main, hero, newest, card, cards, earlier } = listParts(page);
 		return {
 			newest: await headingsOf(newest),
 			words: (await card.count())
 				? (await card.innerText()).split("\n").filter((line) => line.trim())
 				: [],
 			picture: await card.locator("img").count(),
+			// A card's picture is decoration beside its title, so assistive technology reads none.
+			read: await main.getByRole("img").count(),
 			link: await hero
 				.getByRole("article")
 				.getByRole("link")
@@ -318,6 +320,7 @@ test("on a first page the newest Activity is in the hero's card with ล่า�
 				newest: [newest.title],
 				words: ["ล่าสุด", thaiDate(newest.at), newest.title, "ดูกิจกรรมนี้"],
 				picture: 1,
+				read: 0,
 				link: [`/activities/${newest.slug}`],
 				earlier: count > 1 ? [EARLIER] : [],
 				under: others.length,
@@ -338,6 +341,7 @@ test("on a first page the newest Activity is in the hero's card with ล่า�
 			newest: [],
 			words: [],
 			picture: 0,
+			read: 0,
 			link: [],
 			earlier: [],
 			under: 0,
@@ -563,7 +567,7 @@ async function photoCardForm(card: Locator, title: string) {
 	};
 }
 
-test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a landscape, a square and an unsized one cropped around its focal point, a portrait one whole on surface-soft, and a camera where a picture is missing or deleted; under it its date and, after a dot, its place, then its whole title, and from 640 px the first two lines of its story; the cards go three, two and one to a row, 28 px apart below 640 px and 36 px from it, and the pictures of the first three load at once", async ({
+test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a landscape and a square one cropped around its focal point, an unsized one around its middle, a portrait one whole on surface-soft, and a camera where a picture is missing or deleted; under it its date and, after a dot, its place, then its whole title, and from 640 px the first two lines of its story; the cards go three, two and one to a row, 28 px apart below 640 px and 36 px from it, and the pictures of the first three load at once", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -571,6 +575,8 @@ test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a
 	const full = { location_text: LONG_PLACE, summary: LONG_STORY };
 	const items: Array<readonly [shape: string, item: Leader, data: Record<string, unknown>]> = [];
 	for (const [shape, data] of [
+		["missing", {}],
+		["deleted", { summary: LONG_STORY, featured_image: deleted }],
 		["landscape", { ...full, featured_image: await pictureOf("แนวนอน", LANDSCAPE) }],
 		[
 			"square",
@@ -578,8 +584,6 @@ test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a
 		],
 		["portrait", { ...full, featured_image: await pictureOf("แนวตั้ง", ONE_PAGE_SIZE) }],
 		["unsized", { ...full, featured_image: await unsizedPicture(admin, page) }],
-		["missing", {}],
-		["deleted", { summary: LONG_STORY, featured_image: deleted }],
 	] as const) {
 		items.unshift([shape, await publishLeading(`card-${shape}`, data, LONGEST_TITLE), data]);
 	}
@@ -591,11 +595,10 @@ test("a photo card shows its picture across a 3:2 frame with corners of 20 px, a
 	const expected: typeof seen = {};
 	await page.goto("/activities");
 	const { cards, cells } = listParts(page);
-	// The first two cards are of the deleted picture and the missing one.
 	seen.loads = await cards
 		.locator("img")
 		.evaluateAll((all) => all.slice(0, 4).map((image) => (image as HTMLImageElement).loading));
-	expected.loads = ["eager", "lazy", "lazy", "lazy"];
+	expected.loads = ["eager", "eager", "eager", "lazy"];
 	const soft = await tokenColor(page, "surface-soft");
 	for (const width of CARD_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
@@ -954,17 +957,20 @@ async function factsForm(page: Page, title: string) {
 		const boxes = [...list.children].map((item) => item.getBoundingClientRect());
 		const left = Math.min(...boxes.map((box) => box.left));
 		const right = Math.max(...boxes.map((box) => box.right));
-		return { items, top: boxes[0].top, left, middle: (left + right) / 2 };
+		const edges = new Set(boxes.map((box) => Math.round(box.left))).size;
+		return { items, top: boxes[0].top, left, middle: (left + right) / 2, edges };
 	});
 	return {
 		items: row.items,
 		under: Math.round(row.top - name.y - name.height),
 		centred: Math.abs(row.middle - page.viewportSize()!.width / 2) <= 1,
 		fromTitle: Math.round(row.left - name.x),
+		/** How many lines from top to bottom the facts' green rules stand on. */
+		edges: row.edges,
 	};
 }
 
-test("an Activity's page opens on the light hero: the breadcrumb, เผยแพร่ and the date, the title as the page's one H1, 44 px at most, then when and where it was held, each behind a green rule and only when it is set, and never its story; with a picture the card stands at their right from 1,024 px and under them below, a camera and a heart at its corners; without one, or with one deleted, the words are centred with a heart and a camera at the hero's top corners from 1,024 px", async ({
+test("an Activity's page opens on the light hero: the breadcrumb, เผยแพร่ and the date, the title as the page's one H1, 44 px at most, then when and where it was held, each behind a green rule and only when it is set, and never its story; with a picture the card stands at their right from 1,024 px and under them below, a camera and a heart at its corners; without one, or with one deleted, the words are centred, the two facts' rules on one line below 640 px, with a heart and a camera at the hero's top corners from 1,024 px", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -1067,6 +1073,7 @@ test("an Activity's page opens on the light hero: the breadcrumb, เผยแ�
 								under: Math.round(fluid(width, 16, 0.02, 24)),
 								centred: withCard ? (expect.any(Boolean) as unknown) : true,
 								fromTitle: withCard ? 0 : (expect.any(Number) as unknown),
+								edges: withCard ? (expect.any(Number) as unknown) : width < 640 ? 1 : facts.length,
 							},
 				size: Math.round(fluid(width, 26, 0.034, 44)),
 				wave: { wave: white, whole: true, next: white },
@@ -1347,7 +1354,7 @@ test("on an Activity's page the keyboard goes from the breadcrumb to the picture
 	});
 });
 
-test("on the list and an Activity's page every text is whole from 320 to 1,440 px with the longest title, a long place and a long web address, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the pages never scroll sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+test("on the list and an Activity's page every text is whole from 320 to 1,440 px with the longest title, a long place, a long web address and ten captioned photos, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the pages never scroll sideways, no title is held to a number of lines and no drawing reaches a word", async ({
 	page,
 	playwright,
 	baseURL,
@@ -1356,10 +1363,14 @@ test("on the list and an Activity's page every text is whole from 320 to 1,440 p
 	const address =
 		"https://example.invalid/activities/annual-health-service-plan-of-the-district-2570.pdf";
 	const words = `${LONG_PLACE} ${address}`;
+	const photo = { image: await pictureOf("ภาพกิจกรรม", LANDSCAPE), caption: words };
 	const slugs: string[] = [];
 	for (const image of [
 		{},
-		{ featured_image: await pictureOf("ชื่อยาวแนวนอน", LANDSCAPE) },
+		{
+			featured_image: await pictureOf("ชื่อยาวแนวนอน", LANDSCAPE),
+			gallery: Array.from({ length: 10 }, () => photo),
+		},
 		{ featured_image: await pictureOf("ชื่อยาวแนวตั้ง", ONE_PAGE_SIZE) },
 	]) {
 		const data = { location_text: words, summary: words, participants_text: words, ...image };

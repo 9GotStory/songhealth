@@ -3,8 +3,9 @@
 // "Errors, redirects, preview and SEO"; Feature 021 #701: spec #692 "Activities"). It opens on the
 // light hero (InnerHero.astro) with its publication date and title, then when and where it was
 // held, each only when it is set, and its picture whole in the hero's card (HeroPicture.astro), or
-// centred without one. Its story, the summary, and who took part follow in one column
-// (StoryText.astro; Product Owner, 2026-12-28: #701 comment 8169369954), then its photographs
+// centred without one, where a phone has the two facts on one left edge (Product Owner, 2026-12-29:
+// #701 comment 8172815977). Its story, the summary, and who took part follow in one column
+// (StoryText.astro; Product Owner, 2026-12-29: #701 comment 8169369954), then its photographs
 // (ActivityPhotos.astro) and the four most recently held other Activities (LatestAtFoot.astro). A
 // part the Activity lacks is left out with its room.
 //
@@ -93,7 +94,7 @@ const value = "text-copy font-semibold wrap-anywhere text-brand-dark";
 				<dl
 					class:list={[
 						"mt-[clamp(1rem,2vw,1.5rem)] flex flex-wrap gap-x-7 gap-y-3 text-left",
-						!image && "justify-center",
+						!image && "max-sm:mx-auto max-sm:w-fit max-sm:flex-col sm:justify-center",
 					]}
 				>
 					{heldAt && (
