@@ -9,8 +9,8 @@
 // src/loader.ts `fetchLimit`) and sorts it in src/lib/dated-lists.ts (ADR 0004), which also holds
 // the current-or-closed rule and the status an Announcement states: not open yet, open or closed,
 // by the Bangkok day (Product Owner, 2026-10-29). The Homepage takes the current ones in the same
-// order (#64). src/lib/announcement-types.ts narrows the list by `?type=` and groups the
-// Homepage's.
+// order (#64). src/lib/announcement-types.ts narrows the list by `?type=`, groups the Homepage's
+// and picks those at the foot of an Announcement's page.
 //
 // An Announcement has no summary, so where a summary would show, the start of its details does: its
 // page's description.
@@ -117,6 +117,15 @@ async function announcementsNewestFirst(): Promise<AnnouncementEntry[]> {
 	return newestFirst(entries, (data) => data.announcement_at);
 }
 
+/** Every published Announcement at `now` in the list's order: the current ones, then the closed. */
+export async function announcementsInOrder(now: Date): Promise<AnnouncementEntry[]> {
+	const published = await announcementsNewestFirst();
+	return [
+		...published.filter((entry) => !isClosed(entry.data, now)),
+		...published.filter((entry) => isClosed(entry.data, now)),
+	];
+}
+
 /** A page of the Announcements list, and the types its chips offer. */
 interface AnnouncementsPage extends ListPage<AnnouncementEntry> {
 	types: AnnouncementType[];
@@ -132,17 +141,9 @@ export async function listAnnouncements(
 	type: string,
 	now: Date,
 ): Promise<AnnouncementsPage> {
-	const published = await announcementsNewestFirst();
-	const ordered = ofType(published, type);
+	const published = await announcementsInOrder(now);
 	return {
-		...listPage(
-			[
-				...ordered.filter((entry) => !isClosed(entry.data, now)),
-				...ordered.filter((entry) => isClosed(entry.data, now)),
-			],
-			page,
-			ANNOUNCEMENTS_PAGE_SIZE,
-		),
+		...listPage(ofType(published, type), page, ANNOUNCEMENTS_PAGE_SIZE),
 		types: offeredTypes(published),
 	};
 }

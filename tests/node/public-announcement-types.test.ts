@@ -1,6 +1,7 @@
 // The Announcements list by type (Feature 021 #702; spec #692 "New rules" 2): the type an address
-// names, the Announcements of a type, the types the chips offer, and a view's address; and the
-// Homepage's two groups (Feature 021 #703; spec #692 "New rules" 1).
+// names, the Announcements of a type, the types the chips offer, and a view's address; the
+// Homepage's two groups (Feature 021 #703; spec #692 "New rules" 1); and the others of its type at
+// the foot of an Announcement's page (Feature 021 #704; spec #692 "New rules" 4).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -11,6 +12,7 @@ import {
 	namedType,
 	ofType,
 	offeredTypes,
+	othersOfItsType,
 } from "../../src/lib/announcement-types.ts";
 
 const RECRUITMENT = { slug: "recruitment", label: "รับสมัครงาน" };
@@ -188,5 +190,73 @@ describe("the Homepage's two groups", () => {
 			procurement: [],
 		});
 		assert.deepEqual(groupsOf([]), { others: [], procurement: [] });
+	});
+});
+
+describe("the others of its type at the foot of an Announcement's page", () => {
+	const own = announcement("own", RECRUITMENT);
+
+	it("are the first three that carry its type, in the list's order", () => {
+		assert.deepEqual(
+			idsOf(
+				othersOfItsType(
+					[
+						announcement("r3", RECRUITMENT),
+						announcement("g1", GENERAL),
+						announcement("r1", RECRUITMENT),
+						bare,
+						announcement("r4", RECRUITMENT),
+						announcement("r2", RECRUITMENT),
+						own,
+					],
+					own,
+				),
+			),
+			["r3", "r1", "r4"],
+		);
+	});
+
+	it("leave the page's own out before the three are counted, wherever it stands", () => {
+		const others = ["r1", "r2", "r3", "r4"].map((id) => announcement(id, RECRUITMENT));
+		for (const place of [0, 1, 2, 3, 4]) {
+			assert.deepEqual(
+				idsOf(othersOfItsType(others.toSpliced(place, 0, own), own)),
+				["r1", "r2", "r3"],
+				`the page's own at ${place}`,
+			);
+		}
+	});
+
+	it("know the page's own by its database id, not by its address", () => {
+		const draft = { ...announcement("own", RECRUITMENT), id: "another-address" };
+		assert.deepEqual(othersOfItsType([own], draft), []);
+	});
+
+	it("follow the first type of a page that has two, and take one that has the type second", () => {
+		const two = announcement("own", PROCUREMENT, RECRUITMENT);
+		assert.deepEqual(
+			idsOf(
+				othersOfItsType(
+					[
+						announcement("r", RECRUITMENT),
+						announcement("second", GENERAL, PROCUREMENT),
+						announcement("p", PROCUREMENT),
+					],
+					two,
+				),
+			),
+			["second", "p"],
+		);
+	});
+
+	it("are none for a page without a type, with terms of another taxonomy or none at all", () => {
+		const others = [announcement("untyped"), bare, announcement("r", RECRUITMENT)];
+		assert.deepEqual(othersOfItsType(others, announcement("own")), []);
+		assert.deepEqual(othersOfItsType(others, { id: "own", data: { id: "db-own" } }), []);
+	});
+
+	it("are none when no other of the type is published", () => {
+		assert.deepEqual(othersOfItsType([own, announcement("g", GENERAL)], own), []);
+		assert.deepEqual(othersOfItsType([], own), []);
 	});
 });

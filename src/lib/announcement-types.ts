@@ -2,7 +2,8 @@
 //
 // The list (Feature 021 #702; spec #692 "New rules" 2): `/announcements?type=<slug>` narrows it to
 // the Announcements that carry one term. The Homepage (#703; "New rules" 1): the current ones stand
-// in two groups by their category, the first term they carry, procurement and every other one.
+// in two groups by their category, the first term they carry, procurement and every other one. An
+// Announcement's page (#704; "New rules" 4) shows others of its category at its foot.
 //
 // The list reads every published Announcement with its terms, since EmDash cannot sort it
 // (src/lib/announcements.ts; ADR 0004), so it is narrowed here, and the types its chips offer are
@@ -74,4 +75,23 @@ export function announcementListPath(type = ""): string {
 	return type === ""
 		? ANNOUNCEMENTS_PATH
 		: `${ANNOUNCEMENTS_PATH}?${new URLSearchParams({ [TYPE_PARAM]: type })}`;
+}
+
+/** The most Announcements an Announcement's page shows at its foot. */
+const FOOT_SIZE = 3;
+
+/**
+ * The others of its type at the foot of the page of `own`: the first three of `listed`, the
+ * published Announcements in the list's order, that carry its category. The page's own, by its
+ * database id, is left out before they are counted. One without a type has none.
+ */
+export function othersOfItsType<E extends Typed & { data: { id: string } }>(
+	listed: readonly E[],
+	own: E,
+): E[] {
+	const [category] = typesOf(own);
+	if (!category) return [];
+	return ofType(listed, category.slug)
+		.filter(({ data }) => data.id !== own.data.id)
+		.slice(0, FOOT_SIZE);
 }
