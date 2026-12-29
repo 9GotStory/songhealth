@@ -14,6 +14,13 @@
 // then ahead, and Forward, a reload or a return from another page can land on it with nothing to
 // show (a browser that kept the page whole comes back to the open lightbox), so the page steps off
 // it at once.
+//
+// Where the page's address ends in a fragment, as it does once the skip link was followed, that
+// step back also moves the focus to the fragment's target, after its `popstate`. Without an
+// animation the lightbox has gone and given its link the focus by then, so the link gets it again
+// two frames later (#701 comment 8168702766: Chrome 159 and Chromium 153). While a lightbox still
+// fades out the link is inert and this does nothing: ./lightbox-view.ts gives it the focus at the
+// end.
 
 /** What marks the lightbox's history entry in its state. */
 const ENTRY = "lightbox";
@@ -34,12 +41,18 @@ const onEntry = () => Boolean((history.state as Record<string, unknown> | null)?
 export function openPicturesInLightbox(): void {
 	/** The open lightbox. */
 	let shown: { close: () => void } | undefined;
+	/** The link that opened it, until the step back over its entry. */
+	let opener: HTMLAnchorElement | undefined;
 	let loading = false;
 
 	if (onEntry()) history.back();
 	window.addEventListener("popstate", () => {
 		if (shown) shown.close();
 		else if (onEntry()) history.back();
+		const link = opener;
+		if (!link || onEntry()) return;
+		opener = undefined;
+		requestAnimationFrame(() => requestAnimationFrame(() => link.focus({ preventScroll: true })));
 	});
 
 	document.addEventListener("click", (event) => {
@@ -56,6 +69,7 @@ export function openPicturesInLightbox(): void {
 					shown = undefined;
 					if (onEntry()) history.back();
 				});
+				opener = link;
 				history.pushState({ ...history.state, [ENTRY]: true }, "");
 			})
 			// Code that did not load, or could not show the picture: the link opens the file.
