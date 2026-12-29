@@ -52,6 +52,7 @@ import {
 	LONGEST_TITLE,
 	LONGEST_TOPIC,
 	LeadingEntries,
+	TEXT_SPACING,
 	announcementDateTileOf,
 	chipsOf,
 	chipsWith,
@@ -1115,7 +1116,7 @@ test("on the Announcements list every text is whole from 320 to 1,440 px with th
 	]);
 });
 
-test("in every month a row's tile holds its date on one line inside its 60 px, and every row's title starts at one place", async ({
+test("in every month a row's tile holds its date on one line, inside its 60 px with every row's title at one place, and with SC 1.4.12's spacing inside a tile as wide as the date needs", async ({
 	page,
 }) => {
 	const type = await createTerm("announcement_type", "ก ทุกเดือน");
@@ -1127,24 +1128,31 @@ test("in every month a row's tile holds its date on one line inside its 60 px, a
 		await publishLeading(item);
 	}
 	await page.goto(listPath(type));
-	const seen = await listParts(page).rows.evaluateAll((rows) =>
-		rows.map((row) => {
-			const date = row.querySelector("time")!;
-			const tile = date.parentElement!.getBoundingClientRect();
-			const month = date.lastElementChild!;
-			const range = document.createRange();
-			range.selectNodeContents(month);
-			const words = range.getBoundingClientRect();
-			return {
-				lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
-				inside: words.left >= tile.left + 1 && words.right <= tile.right - 1,
-				tile: Math.round(tile.width),
-				title: Math.round(row.querySelector("h2")!.getBoundingClientRect().left - tile.right),
-			};
-		}),
-	);
-	expect(seen).toEqual(
+	const read = () =>
+		listParts(page).rows.evaluateAll((rows) =>
+			rows.map((row) => {
+				const date = row.querySelector("time")!;
+				const tile = date.parentElement!.getBoundingClientRect();
+				const month = date.lastElementChild!;
+				const range = document.createRange();
+				range.selectNodeContents(month);
+				const words = range.getBoundingClientRect();
+				return {
+					lines: new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size,
+					// A tenth of a pixel for the rounding of a width the words themselves set.
+					inside: words.left >= tile.left + 0.9 && words.right <= tile.right - 0.9,
+					tile: Math.round(tile.width),
+					title: Math.round(row.querySelector("h2")!.getBoundingClientRect().left - tile.right),
+				};
+			}),
+		);
+	expect(await read()).toEqual(
 		Array.from({ length: 12 }, () => ({ lines: 1, inside: true, tile: 60, title: 20 })),
+	);
+	await page.addStyleTag({ content: TEXT_SPACING });
+	const spaced = await read();
+	expect(spaced.map(({ lines, inside, title }) => ({ lines, inside, title }))).toEqual(
+		Array.from({ length: 12 }, () => ({ lines: 1, inside: true, title: 20 })),
 	);
 });
 

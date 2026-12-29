@@ -13,8 +13,8 @@
 // since the row gives the date nowhere else (Product Owner, 2026-11-23: #419 comment 7100237929).
 //
 // Under the pointer and on the keyboard's focus the row takes the page's tint and its title is
-// underlined; it keeps its place. The focus ring lies inside the row, clear of the panel's edge,
-// which clips its rows.
+// underlined; it keeps its place. The focus ring lies inside the row, along its edge, since the
+// panel clips its rows.
 //
 // In a panel narrower than 14 times the visitor's text size, a phone with text at 200 %, the tile
 // stands over the words, and a word that ThaiTitle keeps whole may break. The panel is the
@@ -60,7 +60,7 @@ const titleId = `date-tile-row-${crypto.randomUUID()}`;
 	{dateParts && (
 		<p
 			class:list={[
-				"flex min-h-15 w-15 shrink-0 flex-col items-center justify-center rounded-16 border",
+				"flex min-h-15 min-w-15 shrink-0 flex-col items-center justify-center rounded-16 border",
 				status === "closed"
 					? "border-border-default bg-surface-base"
 					: "border-surface-soft bg-surface-soft",
