@@ -206,11 +206,27 @@ describe("the evidence round", () => {
 	it("refuses to start before the code review's report is in the ticket's folder", () =>
 		round([], { want: 2, has: ["no /code-review report"] }, { reviewed: false }));
 
-	it("refuses to start before a suite the ticket changed has passed whole, and names the command", () =>
+	it("refuses to start before a suite the ticket changed, and that it does not name, has passed whole, and names the command", async () => {
+		const wanted = {
+			want: 2,
+			has: ["public-news", "scripts/whole-suites.sh"],
+			lacks: ["public-cards"],
+		};
+		await round([], wanted, { whole: false });
+		await round(["--suites", "public-shell"], wanted, { whole: false });
+	});
+
+	// #701 retro: it refused a suite it was about to run whole.
+	it("runs a suite the ticket changed that it names and that has not passed whole", () =>
 		round(
-			[],
-			{ want: 2, has: ["public-news", "scripts/whole-suites.sh"], lacks: ["public-cards"] },
-			{ whole: false },
+			["--suites", "public-news"],
+			{ want: 0, has: ["RESIDUE: NONE"], lacks: ["whole at this commit"] },
+			{
+				whole: false,
+				calls: [
+					"called: npm run test:browser -- tests/browser/public-cards.spec.ts tests/browser/public-demo-dataset.spec.ts tests/browser/public-news.spec.ts tests/browser/public-shell.spec.ts",
+				],
+			},
 		));
 
 	it("starts without one when told", () =>

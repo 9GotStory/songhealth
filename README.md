@@ -430,7 +430,7 @@ scripts/dev-runtime-env.sh node tests/browser/run-cms-public-reads.mjs
 # and each failed case's page, its picture and text, in <out-dir>/<step>-failed (#695 retro); it
 # refuses a workstation short of memory, and --wait reads the memory until there is room (#682
 # retro). It refuses a ticket with no review report, or with a changed suite that has not passed
-# whole, unless given --before-review, and --suites runs the suites it names with those of the
+# whole and that --suites does not name (#701 retro), unless given --before-review, and --suites runs the suites it names with those of the
 # shared parts, in place of the full suite (#693 retro), but for those whole-suites.sh has passed at
 # the same commit (#697 retro)
 scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]

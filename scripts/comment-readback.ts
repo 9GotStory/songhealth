@@ -4,13 +4,14 @@
 //
 //   node scripts/comment-readback.ts <comment id> <file>
 //
-// Prints the comment's address, then "matches" or the first line that differs; exits 1 when it
-// differs. Run inside the clone, where `gh` infers the repository. Read-only.
+// Prints the comment's address, the words that cite it, with its day, then "matches" or the first
+// line that differs; exits 1 when it differs. Run inside the clone, where `gh` infers the
+// repository. Read-only.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-import { compareBodies } from "./comment-readback/plan.ts";
+import { citation, compareBodies, type PostedComment } from "./comment-readback/plan.ts";
 
 const [id, file] = process.argv.slice(2);
 if (id === undefined || file === undefined || !/^\d+$/.test(id)) {
@@ -20,8 +21,9 @@ if (id === undefined || file === undefined || !/^\d+$/.test(id)) {
 
 const comment = JSON.parse(
 	execFileSync("gh", ["api", `repos/{owner}/{repo}/issues/comments/${id}`], { encoding: "utf8" }),
-) as { html_url: string; body: string };
+) as PostedComment & { body: string };
 const result = compareBodies(comment.body, readFileSync(file, "utf8"));
 console.log(comment.html_url);
+console.log(`cite as ${citation(comment)}`);
 console.log(result);
 if (result !== "matches") process.exit(1);

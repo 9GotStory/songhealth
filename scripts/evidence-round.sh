@@ -10,7 +10,8 @@
 # (.tmp/<ticket>/runs/<out-dir>) holds no /code-review report, reviews/<sha>..<sha>-<axis>.md,
 # since a fix after it needs a second round (#693 retro: two rounds of about 50 minutes). It refuses
 # too while a suite changed since a report's first commit has not passed whole as it stands, by
-# scripts/whole-suites.sh (#696 retro: a 20-minute round was the first run of a whole suite).
+# scripts/whole-suites.sh (#696 retro: a 20-minute round was the first run of a whole suite), but
+# for one `--suites` names, which it is about to run whole itself (#701 retro).
 # A suite `--suites` names that scripts/whole-suites.sh has passed at this very commit is not run
 # again: the round names the file of that run (#697 retro). The full suite always runs whole.
 # `--before-review` is for a run no review comes before, such as a Release's, and asks for neither.
@@ -79,6 +80,7 @@ if [[ -z $reviewed ]]; then
   for base in $bases; do
     changed=$(git diff --name-only --diff-filter=d "$base" HEAD -- 'tests/browser/*.spec.ts') || exit 2
     for file in $changed; do
+      [[ " ${suites[*]} " != *" $file "* ]] || continue
       suite=$(basename "$file" .spec.ts)
       [[ -f $runs/whole/$suite-$(git rev-parse "HEAD:$file").txt ]] || {
         echo "evidence-round: $suite changed and has not passed whole as it stands: scripts/whole-suites.sh $runs $base" >&2
