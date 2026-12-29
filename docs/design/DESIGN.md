@@ -547,7 +547,7 @@ is stated in text with colour in support.
   Services and Quick Access (§8.4, §8.5, §8.11; #695), News and the Activities (§8.6, §8.10; #696), and
   Health Information and the Contact Summary (§8.8, §8.11; #697); `/news` and Health News have it
   since #698 (§7.9), a News item's page and `/pages/{slug}` since #699, whose body keeps
-  `body-large` (§9.3, §9.9), the Health Content list and its pages since #700 (§7.9, §9.14), the Activities list and an Activity's page since #701 (§7.9, §9.2), and the Announcements list since #702 (§7.9), and the Homepage's Announcements since #703 (§8.7); the sizes below are of what waits for its ticket.
+  `body-large` (§9.3, §9.9), the Health Content list and its pages since #700 (§7.9, §9.14), the Activities list and an Activity's page since #701 (§7.9, §9.2), the Announcements list since #702 (§7.9), and the Homepage's Announcements since #703 (§8.7); the sizes below are of what waits for its ticket.
 - **Headings:** the H1 in an inner page's light hero is `page-title` (§7.9), and a News item's, a Health Content's and an Activity's, whose title is a
   sentence, `page-title-44` (§9.2, §9.3, §9.14). Another page's H1 is H3
   size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1
@@ -570,9 +570,10 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 30 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+- **The list:** 34 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
   "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
-  8122510523, item 1) and "ทันตกรรม" (#702 comment 8180236982).
+  8122510523, item 1), "ทันตกรรม" (#702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง",
+  "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850).
 - **Matching:**
   - the longest listed word wins at each place ("ความดันโลหิตสูง" over "ความดันโลหิต");
   - every occurrence is kept;
@@ -996,8 +997,8 @@ this document names:
   body size below `sm` and body-large from `sm`, shown whole on as many lines as it needs; the
   snippet, when the result has one, at the label token's size and line height in regular weight
   below `sm` and at body size from `sm`, in `text-secondary`, its marks semibold `text-primary`
-  without a fill; and the status label its kind's list states, when it has one, 6 px under the
-  line above it. From `sm` the round `arrow-right` ends the row, none below. **One link**, named by
+  without a fill; and the status label its kind's list states, when it has one, a closed Announcement's `brand-dark` on
+  `accent-warm` (`StatusLabel`), 6 px under the line above it. From `sm` the round `arrow-right` ends the row, none below. **One link**, named by
   the title, covers the row, with the lists' `focus-ring-banded`; the facts, the snippet and the
   status stay outside its name. Under the pointer the title turns `brand-primary` and the arrow's
   circle `accent-warm` with a `brand-dark` arrow; with motion allowed the row also moves 10 px to
@@ -2411,9 +2412,9 @@ A Document's page takes the same header and card (§9.5).
   lower edge below `sm` and 96 px from `sm`, and the card starts 48 px above the edge below `sm`
   and 56 px from `sm`, in the text column, 48 rem wide at most: white, radius 24, the `deep`
   shadow, 20 px inside. It holds the details (type, announcement date, open date, close
-  date, status), each row only when set, with the status as the Homepage's dotted label
-  (§8.7): "เปิดอยู่" `surface-base` on `brand-primary`, "ยังไม่เปิด" `brand-dark` on `accent-warm`,
-  "ปิดแล้ว" `text-primary` on `status-closed`, at small size. **An Announcement with no details
+  date, status), each row only when set, with the status as a label after a 7 px dot, a pill at
+  small size and 600 (`AnnouncementStatus` `dotted`): "เปิดอยู่" `surface-base` on `brand-primary`, "ยังไม่เปิด" `brand-dark` on `accent-warm`,
+  "ปิดแล้ว" `text-primary` on `status-closed`. **An Announcement with no details
   row** (no type and no date) has no card, and its field reaches 40 px under the header below `sm`
   and 48 px from `sm`, as §9.1's (Product Owner, #316 comment
   6912742335).
@@ -4611,6 +4612,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   coloured category badges, the round arrow, the 10 px move and "วันที่เริ่มต้น" and "วันที่สิ้นสุด" leave
   with `AnnouncementRow` and `AnnouncementStatusLine`; `RowTile` is decorative on every row again, and
   `LinkRow` is the Health Report's and the search result's. The tokens `topic-blue` and
-  `procurement-text` leave with the badge. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.8, §8, §8.2 and §8.12
+  `procurement-text` leave with the badge. §4.1's list gains four words. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.8, §8, §8.2 and §8.12
   follow. No token changes its value. Authority: spec #692 "New rules" 1 and "Shared pieces", #694 comment
-  8110346911 and #703 comment 8182471285.
+  8110346911 and #703 comments 8182471285 and 8184443850.

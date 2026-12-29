@@ -1914,7 +1914,7 @@ test("each /health/reports row: the light tile, surface-soft with file-chart-col
 		expected[width] = {
 			tile: rowTileShapeAt(width),
 			yearUnderIcon: true,
-			// The Announcement row's.
+			// LinkRow's.
 			padding: wide ? ["18px", "22px", "18px", "18px"] : ["12px", "12px", "12px", "12px"],
 			titleSize: wide ? 18 : 16,
 			title: { lines: 2, clamped: true },

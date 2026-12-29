@@ -3,15 +3,18 @@
 // #694, #695, #703; spec #692 "Section heading"): beside a section's heading (SectionTitle), in the
 // Leadership strip and in a group of Announcements (HomeAnnouncementGroup).
 //
-// Its words in sight open its name (WCAG 2.2 SC 2.5.3). They say what it opens in full, or `of`
-// adds that out of sight (SC 2.4.4). It ends in arrow-right. It is 44 px high. Its underline fills
-// and its arrow moves 4 px under the pointer, the arrow only where motion is allowed.
+// Its words in sight open its name (WCAG 2.2 SC 2.5.3). They say what it opens in full, or `of`,
+// out of sight, names the part of the page they stand in (SC 2.4.4). It ends in arrow-right. It is
+// 44 px high. Its underline fills and its arrow moves 4 px under the pointer, the arrow only where
+// motion is allowed.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 
 interface Props {
 	href: string;
 	text: string;
-	/** What the list is of, for a screen reader, where `text` does not say it. */
+	/**
+	 * The part of the page the link stands in, for a screen reader, where `text` alone is not enough.
+	 */
 	of?: string;
 }
 
