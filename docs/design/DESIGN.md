@@ -1274,7 +1274,7 @@ which has them (§9.10).
   text size needs it (Product Owner, 2026-12-28: #700 comment 8154288090, item 1). Every other trail in
   that hero does the same in a window under 15 times the visitor's text size (`15rem`: 480 px at 200 %,
   240 px at the usual size), where the name would have no room left (Product Owner, 2026-12-28: #700
-  comment 8156577440). Each other page keeps
+  comment 8156577440), and there an ancestor wider than the window takes a second line (#706). Each other page keeps
   the rules above until its ticket.
 - On the deep field under a page's heading (§7.8) or a post's header (§9.1) the links and the current page are
   `surface-base` and the separators `surface-base` at 75 %, with the field's `accent-warm` focus
@@ -1588,10 +1588,10 @@ without a breadcrumb.
   the list with no item, what follows over the edge with each empty
   state, the keyboard from the breadcrumb, the motion and the page without JavaScript;
   `public-filter-form.spec.ts` reads the form over the edge on the lists that have it there.
-  Since Feature 011 #339 `public-services.spec.ts`, `public-health-services.spec.ts` and, for
+  Since Feature 011 #339 `public-services.spec.ts` and, for
   `/health/reports`, `public-health.spec.ts` take `testListOnField`, `/services` with its links
   under the lead (`leadLinks`: on the field after the lead, in the keyboard's order after the
-  breadcrumb, shown at once), and `public-filter-form.spec.ts` reads their forms over the edge;
+  breadcrumb, shown at once), and `public-filter-form.spec.ts` reads `/services`' form over the edge;
   `/health` takes `testHeadingOnField` alone, with its own cases for its tiles over the edge, their
   layout at seven widths, their reveal and the page without JavaScript. Since Feature 012 #366
   `public-about.spec.ts` takes `testListOnField` for each About Document page, with its own cases
@@ -1629,7 +1629,7 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
     picture or, an Announcement's, with files, on a Document's page, on a Health Service's with a place, hours or a contact, and on the Documents list and
     the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
-    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 to 46 px under the words below it, clear of the drawing at its corner. A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
+    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 to 45 px under the words below it, clear of the drawing at its corner. A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
     around it, the upper two 7 % of the window from its sides (Product Owner, 2026-12-28: #699 comment
     8151526250, item 3).
@@ -2681,8 +2681,9 @@ the light hero (§7.9), with `station` and `heart` as its drawings.
   - **the official name,** when the shown one differs, where another page has its summary;
   - **the facts** (`HeroFacts`, §9.2): "รหัสหน่วยบริการ", "สังกัด", "สถานะการให้บริการ" with "เปิดให้บริการ" alone, and
     "พื้นที่รับผิดชอบ", each Area an underlined link 44 px high to the directory narrowed to it. Below `lg` they stand under the card, 52 to
-    66 px from it, so a phone shows the place, the hours and the contact first, and in the page's order they
-    come after it at every width (Product Owner, 2026-12-30: #706 comment 8209719427, item 1).
+    65 px from it, so a phone shows the place, the hours and the contact first (Product Owner, 2026-12-30: #706
+    comment 8209719427, item 1). A page has one order, which the keyboard follows, so the card comes before them
+    from `lg` too, where it stands at their right (the same day: comment 8210829819).
 - **The card** (`HeroDetailsCard`, as a Document's, §9.5) holds the H2 "ที่ตั้งและการติดต่อ" and, 14 px under it and
   12 px apart, each only when it is set, "ที่ตั้ง", "เวลาทำการ" and "ช่องทางติดต่อ" in `14`,
   `text-secondary-on-soft`, over their words in `copy` with the line breaks staff typed. "เปิดแผนที่" stands 6 px under the
@@ -3636,7 +3637,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   not fit one, its type and size kept whole (§7.3, §9.6; #317 comment 6918054121).
 - **The header on the field** of a Health Report's
   and a Service's page, `/about` and `/about/organization` can end its H1 with one word on its
-  last line (`PostHeader`; #318 comment 6935876072, item 3; for Feature 011's three pages, #346
+  last line (`PostHeader`; #318 comment 6935876072, item 3; for a Health Report's page and a Service's, #346
   comment 6997998925, item 3; for a Basic Page, #368 comment 7028435491, item 3).
 - **"ติดต่อเรา" in the unavailable notice** on a Health Report's page is a link about 22 px high inside its
   sentence until the page's ticket; on a Document's page it is 44 px high since #705 (#318 comment 6919234068).
@@ -4677,4 +4678,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `FactsLine` come out of a Document's page and a file row. Six more words stay whole in a title (§4). `PostHeader` loses its `attention` pill, `FilterForm`
   its text field and `HomeServiceCard` its H3, each with its last user. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6,
   §7.7, §7.8, §7.9, §8.4, §8.9, §8.12, §9, §9.1, §9.7 and §10 follow. No token changes. Authority: spec #692 "Health Services",
-  "Shared pieces" and "New rules" 4, and #706 comments 8207951842 and 8209719427.
+  "Shared pieces" and "New rules" 4, and #706 comments 8207951842, 8209719427 and 8210829819.

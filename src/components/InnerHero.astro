@@ -8,13 +8,13 @@
 // (Product Owner, 2026-12-30: #705 comment 8203073533).
 //
 // It has two forms. With a card in the slot `card` the words stand at the left and the card at
-// their right from `lg`, and the card under them below it. What a page puts in the slot
+// their right from `lg`, and the card under them below it; beside a `tall` card, such as a
+// portrait picture's, they start at its top, not half-way down it. What a page puts in the slot
 // `under-card`, such as a Health Service's code and Areas, is under the words from `lg` and under
 // the card below it, where the card is what a visitor came for (Product Owner, 2026-12-30: #706
-// comment 8209719427, item 1); beside a `tall` card, such as a
-// portrait picture's, they start at its top, not half-way down it. Without one the words are one
-// centred column, with a drawing at each of the hero's corners `around` names from `lg`, where the
-// window has room for them.
+// comment 8209719427, item 1). It comes after the card in the page's order at both (comment
+// 8210829819). Without one the words are one centred column, with a drawing at each of the hero's
+// corners `around` names from `lg`, where the window has room for them.
 import type { ComponentProps } from "astro/types";
 import { breadcrumbTrail, type Crumb, type NavigationSection } from "../lib/navigation";
 import type { DrawingName } from "../lib/drawing-choice";
