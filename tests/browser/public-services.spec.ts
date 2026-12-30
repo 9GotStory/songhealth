@@ -340,9 +340,12 @@ test("the catalog opens on the centred hero: its breadcrumb, H1, lead, Service C
 		await page.setViewportSize({ width, height: 900 });
 		seen[width] = {
 			form: await catalogForm(page),
-			size: (await title.count()) === 1 && Math.round((await textStyle(title)).size) <= 52,
+			size: (await title.count()) === 1 && Math.round((await textStyle(title)).size * 10),
 		};
-		expected[width] = { form: catalogFormAt(width), size: true };
+		expected[width] = {
+			form: catalogFormAt(width),
+			size: Math.round(fluid(width, 30, 0.044, 52) * 10),
+		};
 	}
 	expect(seen).toEqual(expected);
 });
@@ -387,12 +390,12 @@ test("the catalog's two links stand 16 px under the chips, 28 px apart on one ro
 					weight: style.fontWeight,
 					line: words && getComputedStyle(words).borderBottomWidth,
 					whole: words && getComputedStyle(words).borderBottomColor === style.color,
-					arrow: arrow && [arrow.getAttribute("width"), arrow.getAttribute("aria-hidden")],
+					arrow: arrow && [getComputedStyle(arrow).width, arrow.getAttribute("aria-hidden")],
 					moved: arrow && getComputedStyle(arrow).translate,
 				};
 			}),
 		);
-	const still = { colour: dark, weight: "600", line: "2px", whole: false, arrow: ["16", "true"] };
+	const still = { colour: dark, weight: "600", line: "2px", whole: false, arrow: ["16px", "true"] };
 	await page.mouse.move(0, 0);
 	seen.rest = await look();
 	expected.rest = [
@@ -549,7 +552,9 @@ test("the catalog's cards go three to a row from 1,024 px, two from 640 px and o
 			const rows = await itemsPerRow(cards);
 			const boxes = await cards.evaluateAll((all) =>
 				all.map((card) => {
-					const { x, y, width, height } = card.getBoundingClientRect();
+					// The tinted surface, which a card that stretches alone would leave behind.
+					const surface = card.querySelector('[data-testid="service-surface"]') ?? card;
+					const { x, y, width, height } = surface.getBoundingClientRect();
 					return { x, y, width, height };
 				}),
 			);
