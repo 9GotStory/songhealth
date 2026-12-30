@@ -1173,7 +1173,7 @@ test.describe("a Service's page on the field", () => {
 		expect(seen, "the rows' light tiles").toEqual(expected);
 	});
 
-	test("a row under หน่วยบริการสุขภาพที่ให้บริการนี้ is the directory's, its name an H3: its เปิดแผนที่, named with the Health Service, sits at the row's right from 1,024 px in the text column, under the text from 640 px and across the row below 640 px", async ({
+	test("a row under หน่วยบริการสุขภาพที่ให้บริการนี้ has its name as an H3, and its เปิดแผนที่, named with the Health Service, sits at the row's right from 1,024 px in the text column, under the text from 640 px and across the row below 640 px", async ({
 		page,
 	}) => {
 		await page.goto(pathOf(full));

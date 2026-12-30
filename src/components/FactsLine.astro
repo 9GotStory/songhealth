@@ -1,0 +1,24 @@
+---
+// The line of facts over a row's name (Feature 021 #704, #706; spec #692 "Shared pieces"): a
+// file's type, fiscal year, kind and size (FileRow), or a Health Service's types and Areas
+// (HealthServiceRow). It goes on to a next line between two facts, so "·" starts none, and a long
+// fact wraps. What a row lacks is left out, and so is the line without any fact.
+interface Props {
+	facts: ReadonlyArray<string | null | undefined | false | 0>;
+}
+
+const facts = Astro.props.facts.filter(Boolean);
+---
+
+{facts.length > 0 && (
+	<p class="text-14 wrap-anywhere text-text-secondary-on-soft">
+		{facts.map((fact, index) => (
+			<>
+				<span class="inline-block max-w-full">
+					{fact}
+					{index < facts.length - 1 && <span aria-hidden="true">&nbsp;·</span>}
+				</span>{" "}
+			</>
+		))}
+	</p>
+)}

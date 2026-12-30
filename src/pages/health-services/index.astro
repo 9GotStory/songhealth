@@ -1,28 +1,28 @@
 ---
 // The Health Service Directory, /health-services (Feature 003 #57; spec #51 "Public reads" (Health
-// Service Directory), `03` §8): published Health Services by name, a fixed number per page with the
-// page number in the query string. `?area=` narrows it to the Health Services tagged with exactly
-// that Area term, and `?name=` to those whose official or display name contains the text, alone or
-// together (src/lib/health-service-directory.ts). The Area filter offers the Area terms Health
-// Services use.
+// Service Directory), `03` §8; Feature 021 #706: spec #692 "Health Services"): published Health
+// Services by name, a fixed number per page with the page number in the query string. `?area=`
+// narrows it to the Health Services tagged with exactly that Area term, and `?name=` to those whose
+// official or display name contains the text, alone or together
+// (src/lib/health-service-directory.ts). The Area filter offers the Area terms Health Services use.
 //
 // The canonical address keeps the filters that are set and a valid page number, so each view stays
 // its own address, as on the Document repository. The directory belongs with the citizen services
 // (`00` §8.2), so the breadcrumb (#80) and the main navigation mark บริการประชาชน.
 //
-// The page opens on the deep field (Feature 011 #339; spec #338 "Decisions",
-// 5 and 6; ListHeading): the label "หน่วยบริการ" with the
-// hospital icon over its H1, which stays the GLOSSARY's name, and no link. The filter form comes
-// first over the field's lower edge, then the rows, the empty state and the pager (ListBody). Each
-// row has its map (HealthServiceMapRow; Feature 011 #341), 14 px apart, and reveals as it comes
-// into the window, as the Document rows do (spec #338 "Motion").
-import Hospital from "@lucide/astro/icons/hospital";
-import EmptyState from "../../components/EmptyState.astro";
-import FilterForm from "../../components/FilterForm.astro";
-import HealthServiceMapRow from "../../components/HealthServiceMapRow.astro";
-import ListBody from "../../components/ListBody.astro";
-import ListHeading from "../../components/ListHeading.astro";
-import Pagination from "../../components/Pagination.astro";
+// It opens on the light hero (InnerHero.astro): how many Health Services there are and how many
+// Areas they have, whatever a search narrows the list to, and the search in its card
+// (HeroFilterForm.astro), which has no Area field while there is none to offer. A line then says
+// how many match (Product Owner, 2026-12-30: #706 comment 8207951842, item 4), over the rows in one
+// white panel on the page's colour (HealthServiceRow.astro) and the pager, or the empty state in
+// their place. Nothing here waits for the window to reach it.
+import EmptyPanel from "../../components/EmptyPanel.astro";
+import HealthServiceRow from "../../components/HealthServiceRow.astro";
+import HeroCardDrawings from "../../components/HeroCardDrawings.astro";
+import HeroFacts from "../../components/HeroFacts.astro";
+import HeroFilterForm from "../../components/HeroFilterForm.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import Pager from "../../components/Pager.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import {
 	DIRECTORY_TITLE,
@@ -30,6 +30,7 @@ import {
 	FILTER_PARAMS,
 	directoryPath,
 	isFiltered,
+	listedLine,
 	parseDirectoryFilters,
 } from "../../lib/health-service-directory";
 import { listHealthServices } from "../../lib/health-services";
@@ -40,56 +41,84 @@ const lead =
 	"ค้นหาโรงพยาบาล รพ.สต. และหน่วยบริการสุขภาพอื่นที่เกี่ยวข้องกับอำเภอสอง ตามพื้นที่รับผิดชอบหรือชื่อ พร้อมที่อยู่ เวลาทำการ ช่องทางติดต่อ และลิงก์เปิดแผนที่";
 const page = parsePageNumber(Astro.url.searchParams.get(PAGE_PARAM));
 const filters = parseDirectoryFilters(Astro.url.searchParams);
-const { entries, hasMore, areas } = await listHealthServices(page, filters);
+const { entries, hasMore, matching, total, areas } = await listHealthServices(page, filters);
 const listUrl = new URL(directoryPath(filters), Astro.url);
+const filtered = isFiltered(filters);
+const areaField = {
+	name: FILTER_PARAMS.area,
+	label: FILTER_LABELS.area,
+	anyLabel: FILTER_LABELS.anyArea,
+	value: filters.area,
+	options: areas.map((area) => ({ value: area.slug, label: area.label })),
+};
+const nameField = {
+	kind: "text" as const,
+	name: FILTER_PARAMS.name,
+	label: FILTER_LABELS.name,
+	value: filters.name,
+};
 ---
 
 <SiteLayout title={title} section="services" description={lead} canonical={pageHref(listUrl, page)}>
-	<ListHeading
+	<InnerHero
 		section="services"
 		crumbs={[{ label: title }]}
-		label="หน่วยบริการ"
 		title={title}
+		titleSize={44}
 		lead={lead}
+		next="bg-page"
+		card
+		around={{ topLeft: "station", topRight: "heart" }}
 	>
-		<Hospital slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
-		<FilterForm
-			label="ค้นหาหน่วยบริการ"
-			action={directoryPath()}
-			fields={[
-				{
-					name: FILTER_PARAMS.area,
-					label: FILTER_LABELS.area,
-					anyLabel: FILTER_LABELS.anyArea,
-					value: filters.area,
-					options: areas.map((area) => ({ value: area.slug, label: area.label })),
-				},
-				{ kind: "text", name: FILTER_PARAMS.name, label: FILTER_LABELS.name, value: filters.name },
+		<HeroFacts
+			facts={[
+				{ label: "หน่วยบริการ", text: total > 0 ? `${total} แห่ง` : undefined },
+				{ label: "พื้นที่รับผิดชอบ", text: areas.length > 0 ? `${areas.length} ตำบล` : undefined },
 			]}
+			centred={false}
 		/>
-		{entries.length > 0 ? (
-			<ul class="flex flex-col gap-3.5">
-				{entries.map((healthService) => (
-					<li class="scroll-reveal">
-						<HealthServiceMapRow healthService={healthService} />
-					</li>
-				))}
-			</ul>
-		) : page > 1 ? (
-			<EmptyState
-				message="ไม่พบหน่วยบริการในหน้านี้"
-				action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
+		<div slot="card" class="relative min-w-0">
+			<HeroCardDrawings upper="station" lower="heart" />
+			<HeroFilterForm
+				label="ค้นหาหน่วยบริการ"
+				action={directoryPath()}
+				fields={areas.length > 0 ? [areaField, nameField] : [nameField]}
+				filtered={filtered}
+				searches
 			/>
-		) : isFiltered(filters) ? (
-			<EmptyState
-				message="ไม่พบหน่วยบริการตามที่ค้นหา"
-				action={{ href: directoryPath(), label: "ดูหน่วยบริการทั้งหมด" }}
-			/>
-		) : (
-			<EmptyState message="ยังไม่มีข้อมูลหน่วยบริการ" />
-		)}
-		{entries.length > 0 && <Pagination page={page} hasMore={hasMore} />}
-	</ListBody>
+		</div>
+	</InnerHero>
+	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			{entries.length > 0 ? (
+				<>
+					<p class="mb-3 text-15 wrap-anywhere text-text-primary">
+						{listedLine(matching, filters, areas)}
+					</p>
+					<ul class="@container overflow-clip rounded-24 bg-surface-base shadow-soft forced-colors:border">
+						{entries.map((healthService) => (
+							<li class="border-border-default not-first:border-t">
+								<HealthServiceRow healthService={healthService} level={2} />
+							</li>
+						))}
+					</ul>
+					<Pager page={page} hasMore={hasMore} />
+				</>
+			) : page > 1 ? (
+				<EmptyPanel
+					drawing="station"
+					message="ไม่พบหน่วยบริการในหน้านี้"
+					action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
+				/>
+			) : filtered ? (
+				<EmptyPanel
+					drawing="station"
+					message="ไม่พบหน่วยบริการตามที่ค้นหา"
+					action={{ href: directoryPath(), label: "ดูหน่วยบริการทั้งหมด" }}
+				/>
+			) : (
+				<EmptyPanel drawing="station" message="ยังไม่มีข้อมูลหน่วยบริการ" />
+			)}
+		</div>
+	</div>
 </SiteLayout>

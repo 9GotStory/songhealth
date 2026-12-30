@@ -18,6 +18,7 @@ import {
 	filterDirectory,
 	healthServicePath,
 	isOutOfService,
+	othersInFirstArea,
 	shownName,
 	type DirectoryFilters,
 	type DirectoryTerm,
@@ -73,8 +74,13 @@ export function healthServiceRowParts({ id, data }: HealthServiceEntry) {
 	};
 }
 
-/** One page of the directory, and the Area terms its filter offers. */
+/**
+ * One page of the directory, how many Health Services its filters match on every page together, how
+ * many there are whatever the filters, and the Area terms they have, which its filter offers.
+ */
 export interface DirectoryPage extends ListPage<HealthServiceEntry> {
+	matching: number;
+	total: number;
 	areas: DirectoryTerm[];
 }
 
@@ -98,10 +104,18 @@ export async function listHealthServices(
 	filters: DirectoryFilters,
 ): Promise<DirectoryPage> {
 	const entries = await publishedHealthServices();
+	const matching = byName(filterDirectory(entries, filters));
 	return {
-		...listPage(byName(filterDirectory(entries, filters)), page, HEALTH_SERVICES_PAGE_SIZE),
+		...listPage(matching, page, HEALTH_SERVICES_PAGE_SIZE),
+		matching: matching.length,
+		total: entries.length,
 		areas: areasInUse(entries),
 	};
+}
+
+/** The published others of a Health Service's first Area, for the foot of its page. */
+export async function healthServicesInFirstArea(own: { data: HealthServiceData }) {
+	return othersInFirstArea(await publishedHealthServices(), own);
 }
 
 /**

@@ -1,12 +1,11 @@
 ---
-// A Health Service as a row with its map, in the Health Service Directory (Feature 011 #341; spec
-// #338 "The Health Service Directory", decisions 12 and 16), and under a Service's
-// "หน่วยบริการสุขภาพที่ให้บริการนี้" with its names H3 (#344; decision 3). A white row as the Document
-// row (DocumentDownloadRow): the hospital tile, the facts line (the Facility Type and the Area), a
-// temporarily closed or inactive Health Service's attention label on its own line, the shown name
-// linking to its page, the official name when the display name differs, the address, and
-// "เปิดแผนที่" when it has coordinates. Its name is a heading one level below the list's own: H2
-// in the directory, H3 under a Service's section heading.
+// A Health Service as a row with its map under a Service's "หน่วยบริการสุขภาพที่ให้บริการนี้" (Feature
+// 011 #341, #344; spec #338 "The Health Service Directory", decisions 3, 12 and 16), until that
+// page's ticket of Feature 021: the directory has HealthServiceRow since #706. A white row as the
+// Document row (DocumentDownloadRow): the hospital tile, the facts line (the Facility Type and the
+// Area), a temporarily closed or inactive Health Service's attention label on its own line, the
+// shown name linking to its page, the official name when the display name differs, the address, and
+// "เปิดแผนที่" when it has coordinates. Its name is an H3 under the section's heading.
 //
 // The tile is the row's light tile (RowTile; Feature 014 #418, spec #417 "The light row tile": 68
 // px below `sm`, 92 px from `sm`) with the 24 px hospital alone in brand-primary; it is decorative.
@@ -31,11 +30,9 @@ import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
 	healthService: HealthServiceEntry;
-	headingLevel?: 2 | 3;
 }
 
-const { healthService, headingLevel = 2 } = Astro.props;
-const Heading = headingLevel === 3 ? "h3" : "h2";
+const { healthService } = Astro.props;
 const data = healthService.data;
 const { name, href, facts, status } = healthServiceRowParts(healthService);
 ---
@@ -51,14 +48,14 @@ const { name, href, facts, status } = healthServiceRowParts(healthService);
 				<HealthServiceStatus status={status} />
 			</p>
 		)}
-		<Heading class="text-body font-semibold wrap-anywhere sm:text-body-large">
+		<h3 class="text-body font-semibold wrap-anywhere sm:text-body-large">
 			<a
 				class="line-clamp-2 w-fit underline-offset-4 hover:text-brand-primary hover:underline"
 				href={href}
 			>
 				<ThaiTitle text={name} />
 			</a>
-		</Heading>
+		</h3>
 		{name !== data.title && (
 			<p class="text-small wrap-anywhere text-text-secondary">{data.title}</p>
 		)}

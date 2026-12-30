@@ -34,8 +34,8 @@ import AnnouncementStatePill from "../../components/AnnouncementStatePill.astro"
 import ChipRow from "../../components/ChipRow.astro";
 import DateText from "../../components/DateText.astro";
 import FileRow from "../../components/FileRow.astro";
+import HeroDetailsCard from "../../components/HeroDetailsCard.astro";
 import HeroFacts from "../../components/HeroFacts.astro";
-import HeroFilesCard from "../../components/HeroFilesCard.astro";
 import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
 import RichText from "../../components/RichText.astro";
@@ -145,7 +145,7 @@ const hasText = details.length > 0;
 				centred={!hasFiles}
 			/>
 			{hasFiles && (
-				<HeroFilesCard
+				<HeroDetailsCard
 					slot="card"
 					id="related-documents"
 					heading="เอกสารที่เกี่ยวข้อง"
@@ -159,7 +159,7 @@ const hasText = details.length > 0;
 							</li>
 						))}
 					</ul>
-				</HeroFilesCard>
+				</HeroDetailsCard>
 			)}
 		</InnerHero>
 		{hasText && (

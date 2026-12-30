@@ -144,7 +144,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
   the one under a list's heading, `/search`'s and the 404 page's among them,
   or a
-  Health Report's, a Service's, a Health Service's or a MOIT's header (spec #280
+  Health Report's, a Service's or a MOIT's header (spec #280
   "The field under a heading"; spec #338 "The three pages: the header"; spec #392 decision 8; spec #432 decisions 2
   and 11), it is 4.10:1 or less,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:

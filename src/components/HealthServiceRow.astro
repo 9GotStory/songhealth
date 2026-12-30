@@ -1,0 +1,102 @@
+---
+// The directory row (Feature 021 #706; spec #692 "Shared pieces"): a Health Service as a row of a
+// white panel, in the Health Service Directory and at the foot of a Health Service's page
+// (HealthServicesAtFoot), which draws the lines between its rows (docs/design/DESIGN.md §7.3). A
+// tile with the hospital, which is decorative; its types and its Areas in one line over its shown
+// name (FactsLine); then, each only when it is set, the label of one out of service, its official
+// name when that differs, and its address with the line breaks staff typed.
+//
+// With a map position the row has two links and two keyboard stops, the name to its page and
+// "เปิดแผนที่" (MapLink), at the row's right from `sm` and under the words below it, and answers no
+// pointer. The name's link reaches over and under its line, as a file row's does, and its focus
+// ring lies inside that room. Without one, one link named by the name covers the whole row, as a
+// date-tile row's does: under the pointer and on the keyboard's focus the row takes the page's tint
+// and its name is underlined, and the ring lies inside the row, since the panel clips its rows.
+//
+// In a panel narrower than 14 times the visitor's text size, a phone with text at 200 %, the tile
+// stands over the words, and a word that ThaiTitle keeps whole may break. The panel is the
+// container that measures it.
+import Hospital from "@lucide/astro/icons/hospital";
+import { OPERATIONAL_STATUS_LABELS } from "../lib/health-service-directory";
+import { healthServiceRowParts, type HealthServiceEntry } from "../lib/health-services";
+import { mapHref } from "../lib/map-link";
+import FactsLine from "./FactsLine.astro";
+import MapLink from "./MapLink.astro";
+import StatePill from "./StatePill.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	healthService: HealthServiceEntry;
+	/** The name's heading level: 2 in the directory, right under the page's H1. */
+	level: 2 | 3;
+}
+
+const { healthService, level } = Astro.props;
+const Name = level === 2 ? "h2" : "h3";
+const { data } = healthService;
+const { name, href, facts, status } = healthServiceRowParts(healthService);
+const hasMap = mapHref(data.latitude, data.longitude) !== undefined;
+const nameId = `health-service-row-${crypto.randomUUID()}`;
+---
+
+<article
+	class:list={[
+		"grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 px-[clamp(1rem,2.2vw,1.5rem)] py-4 @max-[14rem]:grid-cols-1 @max-[14rem]:gap-y-3",
+		hasMap
+			? "sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+			: "group relative hover:bg-bg-page has-focus-visible:bg-bg-page motion-safe:transition-colors",
+	]}
+>
+	<span
+		aria-hidden="true"
+		class="grid size-13 place-items-center rounded-16 bg-surface-soft text-brand-dark forced-colors:border"
+	>
+		<Hospital class="shrink-0" size={24} />
+	</span>
+	<div class="min-w-0">
+		<FactsLine facts={facts.map((fact) => fact && fact.text)} />
+		<Name
+			id={nameId}
+			class:list={[
+				"text-picture-card-title wrap-anywhere text-brand-dark decoration-2 underline-offset-4 @max-[14rem]:[&_span]:whitespace-normal",
+				hasMap ? "flow-root" : "group-hover:underline group-has-focus-visible:underline",
+			]}
+		>
+			{hasMap ? (
+				<a
+					href={href}
+					class="-mx-3 -my-2.75 block w-fit px-3 py-2.75 decoration-2 underline-offset-4 -outline-offset-11 hover:underline"
+				>
+					<ThaiTitle text={name} />
+				</a>
+			) : (
+				<ThaiTitle text={name} />
+			)}
+		</Name>
+		{status && (
+			<p class="mt-1.5 flex text-14">
+				<StatePill look="attention">{OPERATIONAL_STATUS_LABELS[status]}</StatePill>
+			</p>
+		)}
+		{name !== data.title && (
+			<p class="mt-1 text-14 wrap-anywhere text-text-secondary-on-soft">{data.title}</p>
+		)}
+		{data.address && (
+			<p class="mt-1 text-15 wrap-anywhere whitespace-pre-line text-text-primary">{data.address}</p>
+		)}
+	</div>
+	<MapLink
+		latitude={data.latitude}
+		longitude={data.longitude}
+		variant="place"
+		context={name}
+		class="col-start-2 justify-self-start sm:col-start-3 @max-[14rem]:col-start-1"
+	/>
+	{!hasMap && (
+		<a
+			href={href}
+			aria-labelledby={nameId}
+			class="absolute inset-0 rounded-24 -outline-offset-3"
+		></a>
+	)}
+</article>
