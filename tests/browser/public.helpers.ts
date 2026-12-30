@@ -5206,6 +5206,9 @@ export async function itemHeroAt(
 		roomsAsSpecified[part] = over(width);
 		above = box;
 	}
+	const holder = withCard && width < 1024 ? await shownBox(card) : undefined;
+	// The last of the words, over the card where it stands under them.
+	const last = underCard || says.length === 0 ? above : await shownBox(facts);
 	const seen = {
 		hero: await heroFormOf(page, {
 			hero,
@@ -5228,6 +5231,7 @@ export async function itemHeroAt(
 			title,
 			over: underCard ? card : (under.at(-1)?.[1] ?? title),
 		}).catch(() => "no facts row"),
+		overCard: holder && last && Math.round(holder.y - last.y - last.height),
 		small: await smallTargets(hero),
 	};
 	const expected = {
@@ -5247,6 +5251,7 @@ export async function itemHeroAt(
 			value: await tokenColor(page, "brand-dark"),
 			over: underCard ? fluid(width, 36, 0.044, 46) : 0,
 		}),
+		overCard: withCard && width < 1024 ? Math.round(fluid(width, 36, 0.044, 46)) : undefined,
 		small: [],
 	};
 	return { seen, expected };

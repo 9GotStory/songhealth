@@ -116,7 +116,6 @@ import {
 	fileRowsLie,
 	panelOf,
 	roomUnderHero,
-	shownBox,
 	itemPageMotion,
 	itemPageMotionAsSpecified,
 	itemPageKeyboard,
@@ -1061,16 +1060,8 @@ test("a Service's page opens on the light hero: a chip for each Service Category
 				withCard: has !== undefined,
 				drawings: item.drawings,
 			});
-			const last = await shownBox(item.data.summary ? parts.summary : title);
-			const under = width < 1024 ? await shownBox(card) : undefined;
-			seen[where] = {
-				...read.seen,
-				overCard: last && under && Math.round(under.y - last.y - last.height),
-			};
-			expected[where] = {
-				...read.expected,
-				overCard: has && width < 1024 ? Math.round(fluid(width, 36, 0.044, 46)) : undefined,
-			};
+			seen[where] = read.seen;
+			expected[where] = read.expected;
 			if (width === 375 || width === 1440) await expectNoAxeViolations(page, where);
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
