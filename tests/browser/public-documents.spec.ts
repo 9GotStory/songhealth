@@ -1615,7 +1615,7 @@ test("nothing of a Document's hero or its card waits as its page opens and its d
 	});
 });
 
-test("on a Document's page the keyboard goes from the breadcrumb to the next one, the topics, the download, the list's link and each row's title and button at its foot, each ring whole, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
+test("on a Document's page the keyboard goes from the breadcrumb to the next one, the topics, the download, the list's link and each row's title and button at its foot, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
 	page,
 }) => {
 	const { path, topics, next, others, file, type } = await publishWhole("page-keyboard");
@@ -1631,6 +1631,7 @@ test("on a Document's page the keyboard goes from the breadcrumb to the next one
 				...others.flatMap(({ slug }) => [`/documents/${slug}`, file]),
 			],
 			small: [[], [], [], []],
+			crossed: [],
 		},
 	);
 });

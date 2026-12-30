@@ -896,6 +896,59 @@ export async function expectFocusRingWhole(target: Locator, label: string): Prom
 	expect(await focusRingClippers(target), `${label}: what cuts into the focus ring`).toEqual([]);
 }
 
+/**
+ * The other texts of `main` that the focus ring of `link` runs through: each one with a line that
+ * meets, by over half a pixel, the band between the ring's inner and outer edge. A line counts no
+ * higher than its line height, which Mitr's own box of a line is. The breadcrumb's links are left
+ * out: on a phone the page's own name can lie on the line right under them (Breadcrumb).
+ */
+function textsUnderRing(link: Locator): Promise<string[]> {
+	return link.evaluate((element) => {
+		if (element.closest("nav")) return [];
+		const style = getComputedStyle(element);
+		const offset = Number.parseFloat(style.outlineOffset);
+		const box = element.getBoundingClientRect();
+		const grown = (by: number) => ({
+			left: box.left - by,
+			top: box.top - by,
+			right: box.right + by,
+			bottom: box.bottom + by,
+		});
+		const inner = grown(offset);
+		const outer = grown(offset + Number.parseFloat(style.outlineWidth));
+		const crossed = new Set<string>();
+		const texts = document.createTreeWalker(
+			element.closest("main")!,
+			NodeFilter.SHOW_TEXT,
+			(text) =>
+				text.textContent!.trim() === "" ||
+				element.contains(text) ||
+				text.parentElement!.closest(".sr-only")
+					? NodeFilter.FILTER_REJECT
+					: NodeFilter.FILTER_ACCEPT,
+		);
+		for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			const height = Number.parseFloat(getComputedStyle(text.parentElement!).lineHeight);
+			for (const { left, right, top, bottom } of range.getClientRects()) {
+				const over = Math.max(0, (bottom - top - height) / 2);
+				const line = { left, right, top: top + over, bottom: bottom - over };
+				const meets =
+					Math.min(line.right, outer.right) - Math.max(line.left, outer.left) > 0.5 &&
+					Math.min(line.bottom, outer.bottom) - Math.max(line.top, outer.top) > 0.5;
+				const within =
+					line.left > inner.left - 0.5 &&
+					line.right < inner.right + 0.5 &&
+					line.top > inner.top - 0.5 &&
+					line.bottom < inner.bottom + 0.5;
+				if (meets && !within) crossed.add(text.textContent!.trim().slice(0, 40));
+			}
+		}
+		return [...crossed];
+	});
+}
+
 /** `part`'s box in the window as the page is laid out and scrolled now, once it shows. */
 export async function boxOf(part: Locator, label: string) {
 	await expect(part, label).toBeVisible();
@@ -1641,7 +1694,8 @@ export function heldBack(scope: Locator): Promise<string[]> {
 /**
  * The addresses of the first `stops` links the keyboard reaches after an item's breadcrumb, and
  * what is smaller than 44 px in `main` at four widths, where the ring of every link of `parts` is
- * whole. At 1,023 px a file's title keeps to one line, where its link is at its lowest.
+ * whole, and `crossed`, the texts such a ring runs through. At 1,023 px a file's title keeps to one
+ * line, where its link is at its lowest.
  */
 export async function itemPageKeyboard(
 	page: Page,
@@ -1654,16 +1708,20 @@ export async function itemPageKeyboard(
 ) {
 	const order = await keyboardHrefsFrom(page, breadcrumb.getByRole("link").last(), stops);
 	const small: string[][] = [];
+	const crossed = new Set<string>();
 	for (const width of [320, 375, 1023, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		small.push(await smallTargets(main));
 		for (const part of parts) {
 			for (const link of await part.getByRole("link").all()) {
 				await expectFocusRingWhole(link, `a stop at ${width} px`);
+				for (const text of await textsUnderRing(link)) {
+					crossed.add(`${width}: ${(await link.textContent())?.trim().slice(-50)} over ${text}`);
+				}
 			}
 		}
 	}
-	return { order, small };
+	return { order, small, crossed: [...crossed] };
 }
 
 /**

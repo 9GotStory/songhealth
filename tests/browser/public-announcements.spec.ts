@@ -2013,7 +2013,7 @@ test("nothing of an Announcement's hero, files or text waits as its page opens a
 	});
 });
 
-test("on an Announcement's page the keyboard goes from the breadcrumb to the type, each file's title and button, the list's link and the rows at its foot, each ring whole, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
+test("on an Announcement's page the keyboard goes from the breadcrumb to the type, each file's title and button, the list's link and the rows at its foot, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
 	page,
 }) => {
 	const { own, type, documents, others, file } = await publishWhole("page-keyboard");
@@ -2028,6 +2028,7 @@ test("on an Announcement's page the keyboard goes from the breadcrumb to the typ
 				...others.map(({ slug }) => `/announcements/${slug}`),
 			],
 			small: [[], [], [], []],
+			crossed: [],
 		},
 	);
 });

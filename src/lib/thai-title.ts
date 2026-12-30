@@ -108,6 +108,8 @@ export const KEPT_WORDS = [
 	"ปราบปราม",
 	"ความเสี่ยง",
 	"ตรวจเยี่ยม",
+	"คณะทำงาน",
+	"ความครอบคลุม",
 ];
 
 /** A part of a title: a listed word kept together, or the plain text around it. */

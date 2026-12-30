@@ -110,6 +110,15 @@ describe("titleRuns", () => {
 		assert.deepEqual(split, []);
 	});
 
+	it("keeps คณะทำงาน and ความครอบคลุม whole, seen broken on /documents (#705)", () => {
+		assert.deepEqual(titleRuns("คำสั่งแต่งตั้งคณะทำงานความครอบคลุมวัคซีน"), [
+			plain("คำสั่งแต่งตั้ง"),
+			kept("คณะทำงาน"),
+			kept("ความครอบคลุม"),
+			plain("วัคซีน"),
+		]);
+	});
+
 	it("keeps วันที่ whole inside ประจำวันที่, a line free to break before it (#705 comment 8201292271)", () => {
 		assert.deepEqual(titleRuns("ผลการเสนอราคาประจำวันที่ 5"), [
 			plain("ผลการ"),

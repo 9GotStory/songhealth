@@ -565,13 +565,14 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 73 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+- **The list:** 75 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
   "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
   8122510523, item 1), "ทันตกรรม" (#702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง",
   "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850), and "จ้างเหมา", "สอบราคา",
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
-  one step (Product Owner, 2026-12-30: #705 comment 8201292271).
+  one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
+  "ความครอบคลุม", seen broken on `/documents` (#705).
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -2485,10 +2486,11 @@ Feature 021 #705 (spec #692 "Documents", "New rules" 4; Product Owner, 2026-12-3
     Announcement's state (§9.4), 16 to 24 px under the title. It and the next one come before the summary, so
     that a visitor reads them first (the same comment, item 1).
   - **The next one,** whatever the status, only while it is published: "เอกสารฉบับถัดไป:" and its title, a link 44 px
-    high in `brand-dark` at 600, underlined, in a `surface-base` box, radius 16, 12 px under the status.
+    high in `brand-dark` at 600, underlined, in a `surface-base` box, radius 16, 12 px under the status. Its focus
+    ring lies inside its 44 px, clear of the words before it.
   - **The facts** (`HeroFacts`, §9.2): "วันที่เอกสาร", "ปีงบประมาณ", "เจ้าของ/แหล่งที่มา", "สถานะเอกสาร" with
     "ฉบับปัจจุบัน" alone, since the pill says the other two (item 2), and "ประเด็นสุขภาพ", each topic an
-    underlined link 44 px high to the list narrowed to it.
+    underlined link 44 px high to the list narrowed to it, its focus ring inside that height, clear of the label.
 - **The card** (`HeroFilesCard`, as an Announcement's, §9.4, with 32 to 48 px under its last line) holds the H2
   "ไฟล์เอกสาร"; 14 px under it the file's kind in a file row's tile (`FileKind`, §7.3) beside the kind and the
   size; and 16 px under them one button across the card, "ดาวน์โหลดเอกสาร" after a 20 px `download` icon

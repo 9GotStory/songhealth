@@ -8,7 +8,8 @@
 // out, and so is the row without any.
 //
 // A fact's words can be links, each to the list narrowed to it (#705). A link's target is higher
-// than its line, and takes the room over and under the line.
+// than its line, and takes the room over and under the line; its focus ring lies inside that room,
+// clear of the label and of a link beside it.
 import type { Instant } from "../lib/dated-lists";
 import DateText from "./DateText.astro";
 
@@ -44,12 +45,12 @@ const shown = facts.filter(({ date, text, links }) => date || text || links?.len
 							<DateText value={date} />
 						</span>
 					) : links?.length ? (
-						<ul class="-my-2 flex flex-wrap gap-x-4">
+						<ul class="-my-2.25 flex flex-wrap gap-x-4">
 							{links.map((link) => (
 								<li class="min-w-0">
 									<a
 										href={link.href}
-										class="inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 hover:decoration-2"
+										class="-mx-2.25 block min-w-11 p-2.25 underline underline-offset-4 -outline-offset-9 hover:decoration-2"
 									>
 										{link.label}
 									</a>
