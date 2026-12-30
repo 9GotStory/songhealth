@@ -93,3 +93,12 @@ export function styleVerdict(
 	const message = /^\s+((?:Error|TimeoutError): .*|Test timeout of .*)$/m.exec(output)?.[1];
 	return { line: `${name}: caught, ${message ?? "no message"}`, wanted: true };
 }
+
+/** The list's last line, for an evidence log to copy: how many styles, and how each kind ended. */
+export function styleTally(lines: readonly string[]): string {
+	const ended = (how: string) =>
+		lines.filter((line) => line.split(": ")[1]?.startsWith(how)).length;
+	return `${lines.length} wrong styles: ${["caught", "PASSES", "DID NOT RUN"]
+		.map((how) => `${ended(how)} ${how}`)
+		.join(", ")}`;
+}

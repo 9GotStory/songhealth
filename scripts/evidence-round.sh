@@ -22,6 +22,7 @@
 # It refuses too while the runtime holds what an earlier run left (#702 retro: a run that timed out
 # had left 15 Documents, which the round found at its end, two hours later): the count is in
 # <out-dir>/residue-before.txt.
+# It refuses another Node than package.json pins (scripts/check-node.sh; #705 retro).
 # It also refuses a workstation short of memory, exit 3 (scripts/memory-room.sh; #682 retro).
 # `--wait` waits for room instead, for 45 minutes at most, then reads HEAD and the worktree again.
 # Each reading is in <out-dir>/room.txt.
@@ -58,6 +59,7 @@ done
 mkdir -p "$out" || exit 2
 out=$(cd "$out" && pwd)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+scripts/check-node.sh || exit 2
 # shellcheck source=scripts/memory-room.sh
 source scripts/memory-room.sh || exit 2
 suites=()

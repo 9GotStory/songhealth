@@ -8,6 +8,7 @@ import {
 	grepFor,
 	parseStyleMutants,
 	styleCopy,
+	styleTally,
 	styleVerdict,
 } from "../../scripts/mutants/style-plan.ts";
 
@@ -78,5 +79,17 @@ describe("the wrong styles of a browser suite", () => {
 		] as const) {
 			assert.deepEqual(styleVerdict(name, run), { line, wanted }, line);
 		}
+	});
+
+	it("ends with how many styles were tried, caught, passed and did not run (#705 retro)", () => {
+		assert.equal(
+			styleTally([
+				"flat: caught, Error: a style that PASSES",
+				"low: PASSES",
+				"wide: caught, no message",
+				"lost: DID NOT RUN, exit null",
+			]),
+			"4 wrong styles: 2 caught, 1 PASSES, 1 DID NOT RUN",
+		);
 	});
 });

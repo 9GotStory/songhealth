@@ -15,8 +15,9 @@
 // runs its own case, one at a time, since the suites share the one runtime. A line each: "caught"
 // with the failed check's own message, "PASSES" for a style no check notices, or "DID NOT RUN" for
 // words no title holds. The copies (mut-<name>.spec.ts, beside the suite) are removed after their
-// run, and each whole output goes to <out-dir>/mutant-<name>.txt. It exits 1 when a style is not
-// caught, and 2 when it cannot start.
+// run, and each whole output goes to <out-dir>/mutant-<name>.txt. The last line counts them, for
+// the evidence log (#705 retro: a log typed 21 of 23 where the file held 20 of 22). It exits 1 when
+// a style is not caught, and 2 when it cannot start.
 //
 // The style reaches the pages of the `page` fixture and those a browser the case launches itself
 // opens by `newPage`, as the cases at a text size of 200 % do. A page of a new context and a page
@@ -27,7 +28,13 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { outputFile, UNCHANGED } from "./mutants/plan.ts";
-import { grepFor, parseStyleMutants, styleCopy, styleVerdict } from "./mutants/style-plan.ts";
+import {
+	grepFor,
+	parseStyleMutants,
+	styleCopy,
+	styleTally,
+	styleVerdict,
+} from "./mutants/style-plan.ts";
 
 const [suitePath, listPath, folder] = process.argv.slice(2);
 if (suitePath === undefined || listPath === undefined || folder === undefined) {
@@ -70,10 +77,11 @@ const unchanged = judged(
 );
 console.log(unchanged.line);
 if (!unchanged.wanted) process.exit(1);
-let missed = 0;
+const verdicts: ReturnType<typeof styleVerdict>[] = [];
 for (const { name, case: title, css } of mutants) {
-	const { line, wanted } = judged(name, [title], css);
-	console.log(line);
-	if (!wanted) missed++;
+	const verdict = judged(name, [title], css);
+	console.log(verdict.line);
+	verdicts.push(verdict);
 }
-process.exit(missed === 0 ? 0 : 1);
+console.log(styleTally(verdicts.map(({ line }) => line)));
+process.exit(verdicts.every(({ wanted }) => wanted) ? 0 : 1);
