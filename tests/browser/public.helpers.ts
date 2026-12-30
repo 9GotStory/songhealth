@@ -5263,7 +5263,14 @@ export async function itemHeroAt(
 	const seen = {
 		hero: await heroFormOf(page, {
 			hero,
-			words: [breadcrumb, label, title, ...under.map(([, part]) => part), facts],
+			// The row of facts starts its words at the left in both forms, so it is read apart.
+			words: [
+				breadcrumb,
+				label,
+				title,
+				...under.map(([, part]) => part),
+				...(withCard ? [facts] : []),
+			],
 			title,
 			card,
 		}),
@@ -5277,7 +5284,7 @@ export async function itemHeroAt(
 	};
 	const expected = {
 		hero: heroFormAsSpecified(width, {
-			words: 2 + under.length + (labelled ? 1 : 0) + (says.length > 0 ? 1 : 0),
+			words: 2 + under.length + (labelled ? 1 : 0) + (withCard && says.length > 0 ? 1 : 0),
 			card: withCard,
 			drawings,
 		}),
