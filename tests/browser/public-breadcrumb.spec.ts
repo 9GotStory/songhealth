@@ -1,13 +1,13 @@
 // Phone breadcrumbs (Feature 007 #192; spec #190 "Breadcrumb below 640 px", Seam A).
 // Only the current label clips below 640 px; ancestors, full text and the H1 survive.
-// A list under /about, which is still on the deep field, shows it (#708: the Health Reports did,
-// until their light hero). The one page on the field whose last crumb staff write is the office's
-// own /about/organization, so the long case writes its name into the list's breadcrumb.
-// A page on the light hero keeps its breadcrumb on one line at a phone's width too (Feature 021
-// #698; Product Owner, 2026-12-28: #698 comment 8138046527). The current page's name takes a line
-// of its own in a window under 15 times the visitor's text size, 480 px at 200%, and under three
-// ancestors, as on a Health Content page and a Health Report's, below 640 px (#700 comments
-// 8156577440 and 8154288090). Every other page wraps it as above until its own ticket.
+// A list under /about, which is still on the deep field, shows it. The one page on the field whose
+// last crumb staff write is the office's own /about/organization, so the long case writes its name
+// into the list's breadcrumb and H1. A page on the light hero keeps its breadcrumb on one line at a
+// phone's width too (Feature 021 #698; Product Owner, 2026-12-28: #698 comment 8138046527). The
+// current page's name takes a line of its own in a window under 15 times the visitor's text size,
+// 480 px at 200%, and under three ancestors, as on a Health Content page and a Health Report's,
+// below 640 px (#700 comments 8156577440 and 8154288090). Every other page wraps it as above until
+// its own ticket.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -87,6 +87,9 @@ async function textLayout(label: Locator) {
 			clipped: element.scrollWidth > element.clientWidth,
 			ellipsis: style.textOverflow === "ellipsis",
 			outside: rects.some((rect) => rect.left < box.left - 1 || rect.right > box.right + 1),
+			// Thai glyphs can extend beyond the line box while remaining fully visible.
+			verticallyClipped:
+				style.overflowY !== "visible" && element.scrollHeight > element.clientHeight,
 		};
 	});
 }
@@ -104,7 +107,7 @@ test.afterAll(() => removeSuiteFixtures(admin));
 // Both sides of the phone breakpoint, plus the representative phone and desktop widths (#192).
 for (const width of [320, 375, 639, 640, 1440]) {
 	for (const long of [true, false]) {
-		test(`at ${width} px the ${long ? "long" : "short"} breadcrumb on the deep field preserves its text and its ancestors`, async ({
+		test(`at ${width} px the ${long ? "long" : "short"} breadcrumb on the deep field preserves its text, its ancestors and the full H1`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
@@ -115,10 +118,13 @@ for (const width of [320, 375, 639, 640, 1440]) {
 			await page.evaluate(() => document.fonts.ready);
 			const trail = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
 			const current = trail.locator('[aria-current="page"]');
+			const heading = page.getByRole("heading", { level: 1 });
 			if (long) {
-				await current.evaluate((label, words) => {
-					label.textContent = words;
-				}, title);
+				for (const words of [current, heading]) {
+					await words.evaluate((label, words) => {
+						label.textContent = words;
+					}, title);
+				}
 			}
 			await expectBreadcrumb(page, ancestors, title);
 			await expect(current).toHaveCount(1);
@@ -152,6 +158,15 @@ for (const width of [320, 375, 639, 640, 1440]) {
 				expect(box.x).toBeGreaterThanOrEqual(bounds.x);
 				expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
 			}
+			await expect(heading).toHaveText(title);
+			const h1 = await textLayout(heading);
+			expect(h1, "the complete H1 remains inside its box").toMatchObject({
+				clipped: false,
+				ellipsis: false,
+				outside: false,
+				verticallyClipped: false,
+			});
+			if (long) expect(h1.lines, "the full H1 still wraps").toBeGreaterThan(1);
 			await expectNoHorizontalScroll(page, `${title} at ${width} px`);
 		});
 	}

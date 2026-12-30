@@ -18,12 +18,12 @@
 // text cards, the page with its picture whole in the hero's card, its text in one column and the
 // two newest others under it.
 // /health, /health/reports and a report's page open on the light hero too (Feature 021 #708; spec
-// #692 "The Health hub and the Health Reports"): /health with its two destinations as Service
-// cards, each on a tint of its own with its area's drawing; /health/reports with its reports as
-// directory rows in one white panel, each one link over the whole row; and a report's page with its
-// report Document in the hero's card and the first three other reports at its foot. A report whose
-// Document is unpublished or whose file cannot be served shows the report's unavailable notice in
-// the card instead.
+// #692 "Health hub", "Health Reports list", "Health Report page"): /health with its two
+// destinations as Service cards, each on a tint of its own with its area's drawing; /health/reports
+// with its reports as directory rows in one white panel, each one link over the whole row; and a
+// report's page with its report Document in the hero's card and the first three other reports at
+// its foot. A report whose Document is unpublished or whose file cannot be served shows the
+// report's unavailable notice in the card instead.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -31,8 +31,8 @@
 // terms and media made through the native API, and removed afterwards. The runtime may hold other
 // entries (the demo dataset, the Product Owner's own), so assertions look only at this suite's
 // uniquely titled fixtures, or at a list narrowed to this suite's own Health Topic. Health Reports
-// that must lead the list are dated from 2030 on, after any real report; the paging test's are
-// dated latest, since earlier tests' fixtures stay until the suite ends. A synthetic News item
+// that must lead the list are dated from 2030 on, after any real report: the paging test's in 2031,
+// and in 2032 the ones a test returns to draft at its end (LeadingEntries). A synthetic News item
 // stands for another list that carries a topic. One test needs a list with no Health Content at
 // all: it returns every published item to draft and publishes each again at its own date
 // (public.helpers.ts BorrowedEntries).
@@ -2030,9 +2030,11 @@ async function publishRows(label: string) {
 		await createTerm("report_type", "ข รายงานผลการดำเนินงาน"),
 	];
 	const both = { report_type: types.map(({ slug }) => slug) };
-	const [YEAR, period] = [`ปีงบประมาณ 2569`, `ช่วงเวลาของรายงาน: ${REPORT_PERIOD}`];
+	// On two lines, as staff typed it.
+	const reporting_period = "กรกฎาคม\nกันยายน 2569";
+	const [YEAR, period] = [`ปีงบประมาณ 2569`, `ช่วงเวลาของรายงาน: ${reporting_period}`];
 	const summary = { summary: REPORT_SUMMARY };
-	const rest = { ...summary, reporting_period: REPORT_PERIOD };
+	const rest = { ...summary, reporting_period };
 	const cases = {
 		full: {
 			fields: { data: { ...rest, fiscal_year: 2569 }, taxonomies: both },
@@ -2046,7 +2048,7 @@ async function publishRows(label: string) {
 			under: [REPORT_SUMMARY, period],
 		},
 		yearless: {
-			fields: { data: { reporting_period: REPORT_PERIOD }, taxonomies: both },
+			fields: { data: { reporting_period }, taxonomies: both },
 			over: [`${types[0].label} · 3 มิ.ย. 2575`],
 			under: [period],
 		},
@@ -2232,20 +2234,22 @@ test.describe("a full page of Health Reports", () => {
 		}
 	});
 
-	test("a page past the last keeps the centred hero and shows ไม่พบรายงานสุขภาพในหน้านี้ in the empty state's card with the chart, its way back to the first page and no pager", async ({
+	test("a page past the last keeps the centred hero and shows ไม่พบรายงานสุขภาพในหน้านี้ in the empty state's card with the chart, its way back to the first page, 44 px high, and no pager", async ({
 		page,
 	}) => {
 		const response = await page.goto(empty);
-		const { message, items: rows, pager } = areaParts(page, REPORTS);
+		const { main, message, items: rows, pager } = areaParts(page, REPORTS);
 		const words = "ไม่พบรายงานสุขภาพในหน้านี้";
 		const label = "กลับไปหน้าแรกของรายการ";
 		expect({
 			status: response?.status(),
 			...(await emptyViewShown(page, { message, rows, pager, words, label })),
+			small: await smallTargets(main),
 			form: await areaHero(page, REPORTS),
 		}).toEqual({
 			status: 200,
 			...(await emptyViewAsSpecified(page, REPORTS.path, "chart")),
+			small: [],
 			form: areaHeroAt(1440, REPORTS),
 		});
 	});
@@ -2685,7 +2689,9 @@ async function publishWhole(label: string, title?: string) {
 	};
 	const every: DraftFields = {
 		data: {
-			summary: title ? `${REPORT_SUMMARY} ${title}` : REPORT_SUMMARY,
+			summary: title
+				? `${REPORT_SUMMARY} ${title} https://example.invalid/health/reports/annual-health-report-of-the-district-2570.pdf`
+				: REPORT_SUMMARY,
 			reporting_period: title ?? REPORT_PERIOD,
 			fiscal_year: 2569,
 			owner_source: title ?? REPORT_OWNER,
@@ -2752,7 +2758,7 @@ test("on a Health Report's page the keyboard goes from the breadcrumb to the Doc
 	});
 });
 
-test("on /health, /health/reports and a Health Report's page every text is whole from 320 to 1,440 px with the longest title, type, period and source, for its Document and at its foot too, with its Document and without, and with its title alone, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+test("on /health, /health/reports and a Health Report's page every text is whole from 320 to 1,440 px with the longest title, type, period and source and a long web address, for its Document and at its foot too, with its Document and without, and with its title alone, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
 	page,
 	playwright,
 	baseURL,
@@ -2909,6 +2915,7 @@ test.describe("accessibility and reflow", () => {
 		"/health/content",
 		`/health/content/${content.slug}`,
 		"/health/reports",
+		"/health/reports?page=10000",
 		`/health/reports/${report.slug}`,
 		`/health/reports/${unavailable.slug}`,
 	];

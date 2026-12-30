@@ -1630,7 +1630,7 @@ export async function readFocusBelowWindow(part: Locator): Promise<FocusBelowWin
  * A list's grid, `grid`, at `path` in a window shorter than the deep field, with motion allowed:
  * each of its items opens below the window, waits there unseen and shows whole once scrolled into
  * the window, and the last, given the keyboard's focus below the window, shows whole. `what` names
- * one item, such as "a tile" (/health; the ITA landing, #393).
+ * one item, such as "a tile" (the ITA landing, #393).
  */
 export async function expectGridRevealsBelowShortWindow(
 	page: Page,
@@ -2613,8 +2613,8 @@ export interface MovingCards {
  * the window and shows whole while it holds the keyboard's focus; and nothing runs by itself for
  * more than five seconds (WCAG 2.2 SC 2.2.2). A list whose items do not move yet, such as the
  * Documents list until Feature 010's rows (#315), names its `grid` alone. The empty state that
- * `empty.path` shows, reading `empty.message`, shows at once too; /health, which lists no
- * collection, has none (Feature 011 #339). With reduced motion preferred,
+ * `empty.path` shows, reading `empty.message`, shows at once too; a page without
+ * one, such as the ITA landing, gives none. With reduced motion preferred,
  * and on paper, nothing moves. The page's height and each part's place are the same either way, at
  * the desktop width, 375 px and 320 px. The page ends on a screen with motion allowed.
  */
@@ -2790,8 +2790,7 @@ interface HeadingOnField {
  * Declare the tests of a list's heading on the deep field (Feature 009 #281, #282; Feature 010
  * #312; Feature 011 #339): its breadcrumb, label, H1 and lead in that order and in surface-base,
  * the icon in its tile, no link on the field but the breadcrumb's, and the H1's size, the field's
- * corners and the room under the breadcrumb on both sides of 640 and 1,024 px. /health, which lists
- * no collection, takes these cases alone.
+ * corners and the room under the breadcrumb on both sides of 640 and 1,024 px.
  */
 export function testHeadingOnField(list: HeadingOnField): void {
 	const { path, heading: text } = list;
@@ -3217,7 +3216,7 @@ async function destinationCardPartsAsSpecified(
 	};
 }
 
-/** A destination /health or /about shows as a white card (spec #417 "The cards"). */
+/** A destination /about shows as a white card (spec #417 "The cards"). */
 export interface DestinationCard {
 	title: string;
 	href: string;
@@ -3225,12 +3224,10 @@ export interface DestinationCard {
 	icon: string;
 	/** Its summary's words, or none. */
 	summary?: string;
-	/** The widths from 640 px at which the summary takes more than three lines and is cut. */
-	cutAt?: readonly number[];
 }
 
 /**
- * The destination cards in `items`, the list items of /health's or /about's grid, read against
+ * The destination cards in `items`, the list items of /about's grid, read against
  * `cards`, in order: each one link to its address named by its H2 alone, with its icon in a
  * decorative tile; and at each of `widths` no horizontal scroll, `perRowAt(width)` cards to a row,
  * 12 px apart both ways below 640 px and 20 px from 640 px, each card's parts as specified
@@ -3309,14 +3306,12 @@ export async function readDestinationCards(
 		}
 		const gap = phone ? 12 : 20;
 		const partsExpected = [];
-		for (const { summary, cutAt = [] } of cards) {
+		for (const { summary } of cards) {
 			partsExpected.push(
 				await destinationCardPartsAsSpecified(
 					page,
 					phone,
-					summary === undefined
-						? "none"
-						: { words: summary, cut: cutAt.includes(width) ? "three lines" : "whole" },
+					summary === undefined ? "none" : { words: summary, cut: "whole" },
 				),
 			);
 		}
@@ -3551,10 +3546,10 @@ async function expectServiceCardInteraction(page: Page, card: Locator, title: st
 /** What a page's header on the field shows, for `readHeaderOnField`. */
 export interface HeaderOnField {
 	/**
-	 * The row's pills in order, each its words on the field and its look: `outlined` white, or
-	 * `warm`, accent-warm; none for a page whose header has no row of pills.
+	 * The pills over the title in order, each its words on the field, outlined in white, as a
+	 * MOIT's fiscal year; none for a page whose header has no pill.
 	 */
-	pills: Array<{ words: string; look: "outlined" | "warm" }>;
+	pills: Array<{ words: string; look: "outlined" }>;
 	/**
 	 * The words that open the title in `accent-warm`, as a MOIT's "MOIT n" (Feature 013 #395); none
 	 * where the whole title is in `surface-base`, as on every other page with this header.
@@ -4844,7 +4839,7 @@ export const unitRowsOf = (rows: Locator) => directoryRowsOf(rows, "hospital");
 
 /** The same as a row should give it for `fixture`, with the lines `over` and `under` its title. */
 export const directoryRow = (
-	page: string,
+	list: string,
 	fixture: DraftFixture,
 	{
 		over = [],
@@ -4856,7 +4851,7 @@ export const directoryRow = (
 	tile: ["", true],
 	level,
 	lines: [...over, fixture.title, ...under],
-	page: `${page}/${fixture.slug}`,
+	page: `${list}/${fixture.slug}`,
 	map: map ? mapOf(fixture.title) : null,
 	links: map ? 2 : 1,
 });
@@ -5330,7 +5325,10 @@ export const fileCardLies = (card: Locator) =>
 		};
 	});
 
-/** The same as DESIGN.md §9.6 has it in a window of `width`, for a PDF of 2 KB. */
+/**
+ * The same as DESIGN.md §9.5 has it in a window of `width`, for a PDF of 2 KB; `linked`, with the
+ * Document's title as a Health Report's card has it (§9.6).
+ */
 export async function fileCardAsSpecified(page: Page, { linked = false } = {}) {
 	const [white, dark, soft, ink] = [
 		await tokenColor(page, "surface-base"),
