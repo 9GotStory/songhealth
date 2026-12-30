@@ -2469,12 +2469,14 @@ test("a Health Report's page opens on the light hero: the breadcrumb, a white la
 			headings: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
 			label: await heroPills(label),
 			card: await card.count(),
+			summary: "summary" in data && (await summary.innerText()).split("\n"),
 			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
 		};
 		expected[name] = {
 			headings: [report.title],
 			label: await heroLabelAsSpecified(page, words, types.length > 1 ? 2 : 1),
 			card: 1,
+			summary: "summary" in data && REPORT_SUMMARY.split("\n"),
 			wave: { wave: tint, whole: true, next: tint },
 		};
 		for (const width of HERO_WIDTHS) {
@@ -2551,6 +2553,10 @@ test("a Health Report whose Document is not published, or whose Document's file 
 				.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
 			tiles: await tile.count(),
 			named: await main.getByText(document.title).count(),
+			box: await card.locator("div", { hasText: "โปรดติดต่อสำนักงาน" }).evaluate((box) => {
+				const style = getComputedStyle(box);
+				return [style.backgroundColor, style.borderTopLeftRadius];
+			}),
 		};
 		expected[document.title] = {
 			status: 200,
@@ -2564,6 +2570,7 @@ test("a Health Report whose Document is not published, or whose Document's file 
 			links: ["/contact"],
 			tiles: 0,
 			named: 0,
+			box: [await tokenColor(page, "surface-soft"), "24px"],
 		};
 		for (const width of [320, 1023, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });

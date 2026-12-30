@@ -4943,9 +4943,7 @@ export const directoryRowLies = (row: Locator, icon: string) =>
 			facts: type(heading.previousElementSibling),
 			name: type(heading.querySelector("a") ?? heading),
 			under: under.map((line) => type(line.querySelector("span") ?? line)),
-			stacked: under.every(
-				(line) => box(line).top >= box(line.previousElementSibling!).bottom - 0.5,
-			),
+			apart: under.map((line) => px(box(line).top - box(line.previousElementSibling!).bottom)),
 			map: !link
 				? { wordsEnd: px(right - words.right) }
 				: link.left >= words.right
@@ -4993,7 +4991,7 @@ export async function directoryRowAsSpecified(page: Page) {
 			facts: facts ? ["14px", "400", quiet] : "none",
 			name: ["18px", "500", dark],
 			under: under.map((line) => looks[line]),
-			stacked: true,
+			apart: under.map((line) => (line === "label" ? 6 : 4)),
 			map: !map
 				? { wordsEnd: 0 }
 				: width >= 640
@@ -5055,12 +5053,14 @@ export async function wholeRowOpens(
 export const rowsAtFootLie = (foot: Locator) =>
 	foot.evaluate((foot) => {
 		const [heading, list] = [foot.querySelector("h2")!, foot.querySelector("ul")!];
+		const above = list.previousElementSibling!.getBoundingClientRect();
 		return {
 			inArticle: foot.closest("article") !== null,
 			ground: getComputedStyle(foot).backgroundColor,
 			heading: parseFloat(getComputedStyle(heading).fontSize).toFixed(1),
 			rooms: [
 				foot.firstElementChild!.getBoundingClientRect().top - foot.getBoundingClientRect().top,
+				list.getBoundingClientRect().top - above.bottom,
 				foot.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom,
 			].map(Math.round),
 		};
@@ -5071,7 +5071,9 @@ export const rowsAtFootAsSpecified = (width: number, ground: string) => ({
 	inArticle: false,
 	ground,
 	heading: fluid(width, 26, 0.032, 38).toFixed(1),
-	rooms: Array(2).fill(Math.round(fluid(width, 28, 0.04, 56))) as number[],
+	rooms: [fluid(width, 28, 0.04, 56), fluid(width, 20, 0.03, 36), fluid(width, 28, 0.04, 56)].map(
+		Math.round,
+	),
 });
 
 /** A list on the light hero whose rows stand in one panel, and so show at once. */
@@ -5207,8 +5209,11 @@ export async function itemHeroAt(
 		above = box;
 	}
 	const holder = withCard && width < 1024 ? await shownBox(card) : undefined;
-	// The last of the words, over the card where it stands under them.
-	const last = underCard || says.length === 0 ? above : await shownBox(facts);
+	// The last of the words, over the card where it stands under them. A status and the next one keep
+	// their own 12 px under them there too.
+	const factsAbove = !underCard && says.length > 0;
+	const last = factsAbove ? await shownBox(facts) : above;
+	const own = !factsAbove && ["status", "next"].includes(under.at(-1)?.[0] ?? "") ? 12 : 0;
 	const seen = {
 		hero: await heroFormOf(page, {
 			hero,
@@ -5251,7 +5256,7 @@ export async function itemHeroAt(
 			value: await tokenColor(page, "brand-dark"),
 			over: underCard ? fluid(width, 36, 0.044, 46) : 0,
 		}),
-		overCard: withCard && width < 1024 ? Math.round(fluid(width, 36, 0.044, 46)) : undefined,
+		overCard: withCard && width < 1024 ? own + Math.round(fluid(width, 36, 0.044, 46)) : undefined,
 		small: [],
 	};
 	return { seen, expected };

@@ -875,7 +875,7 @@ this document names:
     decorative;
   - **the words,** whole at every length: the facts line in `14`, `text-secondary-on-soft`, with "·" between two
     facts; the title in `picture-card-title`, `brand-dark`, an H2 on a list and an H3 elsewhere; and what the row
-    adds, with the line breaks staff typed. What it lacks is left out.
+    adds, 4 px under the line before it, with the line breaks staff typed. What it lacks is left out.
     - **A Health Service's** facts are its types, then its Areas, with "," between two of one kind, and its title
       its shown name. It adds "ปิดให้บริการชั่วคราว" or "ไม่เปิดให้บริการแล้ว" in an `accent-warm` pill (`StatePill`) in
       `14`, 6 px under the name; the official name when the shown one differs, in the facts line's look; and the
