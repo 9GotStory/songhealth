@@ -142,7 +142,7 @@ const words = "wrap-anywhere whitespace-pre-line";
 					heading="ที่ตั้งและการติดต่อ"
 					upper="station"
 					lower="heart"
-					roomAtEnd
+					roomAtEnd="words"
 				>
 					<dl class="grid gap-3 text-copy text-text-primary">
 						{(address || hasMap) && (
@@ -155,6 +155,7 @@ const words = "wrap-anywhere whitespace-pre-line";
 										longitude={longitude}
 										variant="place"
 										context={name}
+										class="mt-1.5"
 									/>
 								</dd>
 							</div>

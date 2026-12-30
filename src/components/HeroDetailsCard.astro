@@ -13,11 +13,14 @@ interface Props extends ComponentProps<typeof HeroCardDrawings> {
 	/** The heading's id, unique on the page, which names the card. */
 	id: string;
 	heading: string;
-	/** More room at the card's end, where one control or a line meets the lower drawing's corner. */
-	roomAtEnd?: boolean;
+	/**
+	 * More room at the card's end, where one control across the card meets the lower drawing's
+	 * corner, or words do, which the drawing never covers.
+	 */
+	roomAtEnd?: "control" | "words";
 }
 
-const { id, heading, upper, lower, roomAtEnd = false } = Astro.props;
+const { id, heading, upper, lower, roomAtEnd } = Astro.props;
 ---
 
 <div class="relative min-w-0">
@@ -26,7 +29,8 @@ const { id, heading, upper, lower, roomAtEnd = false } = Astro.props;
 		aria-labelledby={id}
 		class:list={[
 			"@container rounded-28 bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift forced-colors:border",
-			roomAtEnd && "pb-[clamp(2rem,3.6vw,3rem)]",
+			roomAtEnd === "control" && "pb-[clamp(2rem,3.6vw,3rem)]",
+			roomAtEnd === "words" && "pb-[clamp(2.5rem,4.6vw,4rem)]",
 		]}
 	>
 		<h2 id={id} class="mb-3.5 text-card-title-large text-brand-dark @max-[12rem]:pt-6">

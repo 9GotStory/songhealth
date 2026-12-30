@@ -287,7 +287,8 @@ const unitRow = (
 /** How `row`, a directory row, lies as the page is laid out now, and the look of its parts. */
 const unitRowLies = (row: Locator) =>
 	row.evaluate((row) => {
-		const px = (length: number) => Math.round(length);
+		// A length a hair under 0 rounds to -0, which toEqual tells from 0.
+		const px = (length: number) => Math.round(length) + 0;
 		const box = (part: Element) => part.getBoundingClientRect();
 		const type = (part: Element | undefined | null) => {
 			if (!part) return "none";

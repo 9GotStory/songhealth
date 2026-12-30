@@ -909,7 +909,7 @@ this document names:
     `accent-warm` pill (`StatePill`) in `14`, 6 px under it; the official name when the shown one differs, in the
     facts line's look; and the address in `15`, `text-primary`, with the line breaks staff typed. What it lacks
     is left out;
-  - **"เปิดแผนที่"** (`MapLink` `place`), when it has a map position, at the row's right from `sm` and under the
+  - **"เปิดแผนที่"** (`MapLink` `place`), when it has a map position, at the row's right from `sm` and 6 px under the
     words below it: words in `copy` at 600, `brand-dark`, underlined, 44 px high, after a 20 px `map-pin` and
     before a 16 px `arrow-up-right`, with no pill (Product Owner, 2026-12-30: #706 comment 8207951842, item 1).
     Under the pointer the underline is 2 px. It opens the map app in a new tab, and its name goes on, out of
@@ -1626,7 +1626,7 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
     picture or, an Announcement's, with files, on a Document's page, on a Health Service's with a place, hours or a contact, and on the Documents list and
     the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
-    at their right from `lg`, 45 to 55 with 56 px between, and the card under the words below it;
+    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 to 44 px under the words below it, clear of the drawing at its corner;
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
     around it, the upper two 7 % of the window from its sides (Product Owner, 2026-12-28: #699 comment
     8151526250, item 3).
@@ -2680,8 +2680,9 @@ the light hero (§7.9), with `station` and `heart` as its drawings.
     "พื้นที่รับผิดชอบ", each Area an underlined link 44 px high to the directory narrowed to it.
 - **The card** (`HeroDetailsCard`, as a Document's, §9.5) holds the H2 "ที่ตั้งและการติดต่อ" and, 14 px under it and
   12 px apart, each only when it is set, "ที่ตั้ง", "เวลาทำการ" and "ช่องทางติดต่อ" in `14`,
-  `text-secondary-on-soft`, over their words in `copy` with the line breaks staff typed. "เปิดแผนที่" stands under the
-  address, or alone without one, as underlined text, as in a directory row (§7.3; item 1). With none of the
+  `text-secondary-on-soft`, over their words in `copy` with the line breaks staff typed. "เปิดแผนที่" stands 6 px under the
+  address, clear of it with its focus ring, or alone without one, as underlined text, as in a directory row (§7.3;
+  item 1). The card has 40 to 64 px under its last line, clear of the drawing at that corner. With none of the
   three there is no card and the hero is centred.
 - **"บริการที่ให้"** on `surface-base`, under a section heading (§8) with "บริการทั้งหมด" to `/services`: the published
   Services it offers as cards with a drawing (§8.4), an H3 their name, in the order staff linked them, two to a
