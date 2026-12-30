@@ -1,40 +1,44 @@
 ---
 // A Document page, /documents/{slug} (Feature 003 #55; spec #51 "Public reads" (Documents) and
-// "Errors, redirects, preview and SEO", `03` §10 and §17).
+// "Errors, redirects, preview and SEO", `03` §10 and §17; Feature 021 #705: spec #692 "Documents").
+// It opens on the light hero (InnerHero.astro): its types in a label over its title; under the
+// title "ถูกแทนที่แล้ว" or "หมดอายุแล้ว" and the link to the next one, so that a visitor reads them
+// before the summary (Product Owner, 2026-12-30: #705 comment 8203073533); then its summary and its
+// facts, each only when it is set. "ฉบับปัจจุบัน" is a fact (the same comment), and the other two
+// statuses are the pill's alone.
 //
-// The page shows the Document's details that are set, its domain status in text, a link to its
-// successor, and its file. The successor is read through the reference field, and EmDash resolves
-// it only while it is published, or a draft in preview (emdash 1.1.0 src/query.ts
-// attachReferences).
+// The hero's card holds its file: the kind's tile beside the kind and the size, and one button for
+// the download, or, when the file cannot be served, the unavailable notice. Then come the first
+// three others of its first type and its fiscal year (DocumentsAtFoot.astro). The page's own file
+// stands before theirs, since the migration's check reads the first download on the page
+// (scripts/migration/verify.ts).
 //
-// It opens on the deep field with the Post page's header, though it is not a Post page (Feature 010
-// #317; spec #311 "An Announcement's page and a Document's page: the header", decision 9): its type
-// in an outlined white pill and, when superseded or expired, its status in an accent-warm pill,
-// then its title and summary; no publication date. One white card over the field's lower
-// edge holds first its file, then a rule and its details, each row only when set (spec #311 "The
-// card over the field's edge"; src/components/CardOverField.astro): the file's tile, the H2
-// "ไฟล์เอกสาร" with the file's type and size under it, and the download "ดาวน์โหลดเอกสาร", at the
-// card's right from `sm` and across the card below; or, when the file cannot be served, the H2 and
-// the unavailable notice (src/components/FileBlock.astro, a Health Report's page's too). A
-// superseded Document's note on its successor follows the card. The page gives the shell no
-// crumbs, since the header shows them on the field.
+// The next one is read through the reference field, and EmDash resolves it only while it is
+// published, or a draft in preview (emdash 1.1.0 src/query.ts attachReferences).
 //
 // getEmDashEntry returns the published entry, or the draft when the request carries a valid
 // signed preview token for it (src/query.ts resolveEmDashEntry). Anything else answers with the
 // site 404 page, which EmDash records in its 404 log. A slug that changed is redirected by
 // EmDash's middleware before this page runs.
+import Download from "@lucide/astro/icons/download";
 import { getEmDashEntry } from "emdash";
-import CardOverField from "../../components/CardOverField.astro";
-import DateText from "../../components/DateText.astro";
-import DetailItem from "../../components/DetailItem.astro";
-import DocumentStatus from "../../components/DocumentStatus.astro";
-import FileBlock from "../../components/FileBlock.astro";
-import PostHeader from "../../components/PostHeader.astro";
+import DocumentsAtFoot from "../../components/DocumentsAtFoot.astro";
+import FileKind from "../../components/FileKind.astro";
+import HeroFacts from "../../components/HeroFacts.astro";
+import HeroFilesCard from "../../components/HeroFilesCard.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import PillLink from "../../components/PillLink.astro";
+import StatePill from "../../components/StatePill.astro";
+import ThaiTitle from "../../components/ThaiTitle.astro";
+import UnavailableNotice from "../../components/UnavailableNotice.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { othersOfTypeAndYear, typeAndYear } from "../../lib/document-choice";
 import {
 	DOMAIN_STATUS_LABELS,
 	documentPath,
 	documentsPath,
+	listDocuments,
 	listedDomainStatus,
 	type DocumentData,
 } from "../../lib/documents";
@@ -51,20 +55,23 @@ if (error) throw error;
 if (!entry) return Astro.rewrite("/404");
 
 const document = entry.data;
-const types = termsOf(document, "document_type");
-const typeLabels = types.map((type) => type.label).join(", ");
+const typeLabels = termsOf(document, "document_type")
+	.map((type) => type.label)
+	.join(", ");
 const attention = listedDomainStatus(document.domain_status);
-const topics = termsOf(document, "topic");
 const file = await downloadableFile(document.file, Astro.locals.emdash);
 const successor = entry.references?.successor.entries[0];
 const successorTitle = typeof successor?.data.title === "string" ? successor.data.title : undefined;
-const hasDetails =
-	types.length > 0 ||
-	!!document.document_at ||
-	!!document.fiscal_year ||
-	!!document.owner_source ||
-	!!document.domain_status ||
-	topics.length > 0;
+const shared = typeAndYear(entry);
+const others = shared
+	? othersOfTypeAndYear(
+			(await listDocuments(1, { type: shared.type.slug, topic: "", year: String(shared.year) }))
+				.entries,
+			entry,
+		)
+	: [];
+/** The room over the first part under the title, as over the facts (HeroFacts). */
+const UNDER_TITLE = "mt-[clamp(1rem,2vw,1.5rem)]";
 ---
 
 <SiteLayout
@@ -80,76 +87,104 @@ const hasDetails =
 	}}
 	noindex={isPreview}
 >
-	<article class="pb-16 lg:pb-20">
-		<CardOverField>
-			<PostHeader
-				slot="header"
-				section="documents"
-				crumbs={[{ label: document.title }]}
-				title={document.title}
-				summary={document.summary}
-				outlined={typeLabels || undefined}
-				attention={attention && DOMAIN_STATUS_LABELS[attention]}
-			/>
-			<div slot="card" class="flex flex-col gap-5">
-				<FileBlock
-					id="document-file"
-					heading="ไฟล์เอกสาร"
-					file={file}
-					unavailable={FILE_UNAVAILABLE}
-				/>
-				{hasDetails && (
-					<>
-						<hr class="border-border-default" />
-						<dl class="flex flex-col gap-3">
-							{types.length > 0 && <DetailItem term="ประเภทเอกสาร">{typeLabels}</DetailItem>}
-							{document.document_at && (
-								<DetailItem term="วันที่เอกสาร">
-									<DateText value={document.document_at} />
-								</DetailItem>
-							)}
-							{document.fiscal_year && (
-								<DetailItem term="ปีงบประมาณ">{document.fiscal_year}</DetailItem>
-							)}
-							{document.owner_source && (
-								<DetailItem term="เจ้าของ/แหล่งที่มา">{document.owner_source}</DetailItem>
-							)}
-							{document.domain_status && (
-								<DetailItem term="สถานะเอกสาร">
-									<DocumentStatus status={document.domain_status} />
-								</DetailItem>
-							)}
-							{topics.length > 0 && (
-								<DetailItem term="ประเด็นสุขภาพ">
-									<ul class="flex flex-wrap gap-x-4 gap-y-1">
-										{topics.map((topic) => (
-											<li>
-												<a
-													class="inline-flex min-h-11 items-center text-brand-primary underline underline-offset-4"
-													href={documentsPath({ topic: topic.slug })}
-												>
-													{topic.label}
-												</a>
-											</li>
-										))}
-									</ul>
-								</DetailItem>
-							)}
-						</dl>
-					</>
-				)}
-			</div>
-			{successor && successorTitle && (
-				<p class="max-w-3xl rounded-24 bg-surface-soft p-5 text-brand-dark">
-					เอกสารฉบับถัดไป:{" "}
-					<a
-						class="font-semibold wrap-anywhere text-brand-primary underline underline-offset-4"
-						href={documentPath(successor.id)}
-					>
-						{successorTitle}
-					</a>
+	<article>
+		<InnerHero
+			section="documents"
+			crumbs={[{ label: document.title }]}
+			title={document.title}
+			titleSize={44}
+			summary={document.summary}
+			next="bg-page"
+			card
+			around={{ topLeft: "document", topRight: "folder" }}
+		>
+			{typeLabels && (
+				<p
+					slot="over-title"
+					class="mb-3 w-fit max-w-full rounded-pill border border-border-default bg-surface-base px-4 py-1.5 text-15 wrap-anywhere text-text-primary"
+				>
+					{typeLabels}
 				</p>
 			)}
-		</CardOverField>
+			<Fragment slot="under-title">
+				{attention && (
+					<p class:list={["mb-3 text-body-large", UNDER_TITLE]}>
+						<StatePill look="attention">{DOMAIN_STATUS_LABELS[attention]}</StatePill>
+					</p>
+				)}
+				{successor && successorTitle && (
+					<p
+						class:list={[
+							"mb-3 w-fit max-w-full rounded-16 bg-surface-base px-4 py-3 text-copy text-text-primary forced-colors:border",
+							!attention && UNDER_TITLE,
+						]}
+					>
+						เอกสารฉบับถัดไป:{" "}
+						<a
+							class="-m-2.25 inline-block min-w-11 p-2.25 font-semibold wrap-anywhere text-brand-dark underline underline-offset-4 -outline-offset-9 hover:decoration-2 @max-[12rem]:[&_span]:whitespace-normal"
+							href={documentPath(successor.id)}
+						>
+							<ThaiTitle text={successorTitle} />
+						</a>
+					</p>
+				)}
+			</Fragment>
+			<HeroFacts
+				facts={[
+					{ label: "วันที่เอกสาร", date: document.document_at },
+					{ label: "ปีงบประมาณ", text: document.fiscal_year },
+					{ label: "เจ้าของ/แหล่งที่มา", text: document.owner_source },
+					{
+						label: "สถานะเอกสาร",
+						text: document.domain_status === "current" ? DOMAIN_STATUS_LABELS.current : undefined,
+					},
+					{
+						label: "ประเด็นสุขภาพ",
+						links: termsOf(document, "topic").map((topic) => ({
+							href: documentsPath({ topic: topic.slug }),
+							label: topic.label,
+						})),
+					},
+				]}
+				centred={false}
+			/>
+			<HeroFilesCard
+				slot="card"
+				id="document-file"
+				heading="ไฟล์เอกสาร"
+				upper="document"
+				lower="folder"
+				roomAtEnd
+			>
+				{file ? (
+					<>
+						<div class="flex items-center gap-3.5 text-copy text-text-primary">
+							<FileKind kind={file.type} />
+							<p>{[file.type, file.size].filter(Boolean).join(" · ")}</p>
+						</div>
+						<PillLink
+							href={file.href}
+							download={file.filename}
+							class="mt-4 w-full justify-center text-center"
+						>
+							<Download class="shrink-0" size={20} />
+							<span>
+								ดาวน์โหลดเอกสาร{" "}
+								<span class="sr-only">
+									{document.title} ({file.label})
+								</span>
+							</span>
+						</PillLink>
+					</>
+				) : (
+					<UnavailableNotice message={FILE_UNAVAILABLE} tallLink />
+				)}
+			</HeroFilesCard>
+		</InnerHero>
 	</article>
+	{shared && others.length > 0 ? (
+		<DocumentsAtFoot type={shared.type} year={shared.year} documents={others} />
+	) : (
+		<HeroSpacer />
+	)}
 </SiteLayout>

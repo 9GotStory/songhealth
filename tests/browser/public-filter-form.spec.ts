@@ -1,7 +1,9 @@
 // The shared filter form's clear action (Feature 007 #197; spec #190 "FilterForm clear action",
-// Seam A; Product Owner, #190 comment 6707205912, FilterForm B), in the three lists the form
-// serves: Health News and Health Content have chips for their topics since Feature 021 #698 and
-// #700. The suite's own terms and entries make each list's real filtered results.
+// Seam A; Product Owner, #190 comment 6707205912, FilterForm B), in the three lists with a form:
+// Health News and Health Content have chips for their topics since Feature 021 #698 and #700. The
+// Documents' form stands in the hero's card since #705 (spec #692 "Documents"), with its actions
+// under its fields, and the other two keep the shared form until their own tickets. The suite's own
+// terms and entries make each list's real filtered results.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -31,12 +33,14 @@ import {
 	expectNoHorizontalScroll,
 	expectStacked,
 	expectStartsOverFieldEdge,
+	fluid,
 	expectVisibleFocusOnEveryStop,
 	listedTitles,
 	test,
 	testAccessibilityAndReflow,
 	thaiWord,
 	tokenColor,
+	tokenShadow,
 } from "./public.helpers";
 
 const SUBMIT = "แสดงผล";
@@ -86,6 +90,8 @@ const DIRECTORY: ListForm = {
 	crumbs: [HOME_CRUMB, SECTION_CRUMBS.services],
 };
 const LIST_FORMS = [SERVICES, DOCUMENTS, DIRECTORY];
+/** The lists whose form is the shared one, over the deep field's lower edge. */
+const ON_FIELD = [SERVICES, DIRECTORY];
 
 /** One filter as a person sets it. A select's filter names the option; a text field has none. */
 interface AppliedFilter {
@@ -323,9 +329,9 @@ test.beforeAll(async () => {
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
-// Documents opens on the deep field (Feature 010 #312; DESIGN.md §7.7); Services and the Health
-// Service Directory since Feature 011 #339 (spec #338 "Decisions", 6).
-for (const list of [DOCUMENTS, SERVICES, DIRECTORY]) {
+// Services and the Health Service Directory open on the deep field since Feature 011 #339 (spec
+// #338 "Decisions", 6; DESIGN.md §7.7).
+for (const list of ON_FIELD) {
 	test(`${list.name}: the form keeps its white card and the page's brand-primary focus ring, and is the first block over the deep field's lower edge, 64 px above it below 640 px and 88 px from 640 px`, async ({
 		page,
 	}) => {
@@ -443,6 +449,23 @@ for (const list of LIST_FORMS) {
 		await expect(page).toHaveURL(list.path);
 	});
 
+	test(`${list.name}: Tab goes from the last field to the primary and the clear link, and Enter follows each`, async ({
+		page,
+	}) => {
+		const { filters } = fixturesOf(list);
+		const form = formOf(page, list);
+		await page.goto(filteredPath(list));
+		await form.getByLabel(filters.at(-1)!.label).focus();
+		await page.keyboard.press("Tab");
+		await expect(submitOf(form)).toBeFocused();
+		await page.keyboard.press("Tab");
+		await expect(clearOf(form)).toBeFocused();
+
+		await applyThenClearWithEnter(page, list);
+	});
+}
+
+for (const list of ON_FIELD) {
 	test(`${list.name}: the actions fit the form and the clear link matches the primary at every width`, async ({
 		page,
 	}) => {
@@ -488,22 +511,123 @@ for (const list of LIST_FORMS) {
 		});
 		expect(await boxOf(clear, "the clear link hovered"), "hover moves nothing").toEqual(atRest);
 	});
-
-	test(`${list.name}: Tab goes from the last field to the primary and the clear link, and Enter follows each`, async ({
-		page,
-	}) => {
-		const { filters } = fixturesOf(list);
-		const form = formOf(page, list);
-		await page.goto(filteredPath(list));
-		await form.getByLabel(filters.at(-1)!.label).focus();
-		await page.keyboard.press("Tab");
-		await expect(submitOf(form)).toBeFocused();
-		await page.keyboard.press("Tab");
-		await expect(clearOf(form)).toBeFocused();
-
-		await applyThenClearWithEnter(page, list);
-	});
 }
+
+/** The Documents' form and its parts as the page lays them out now (HeroFilterForm.astro). */
+const cardForm = (form: Locator) =>
+	form.evaluate((form) => {
+		const px = (length: number) => Math.round(length);
+		const [labels, fields] = [
+			[...form.querySelectorAll("label")],
+			[...form.querySelectorAll("select")],
+		];
+		const [button, clear] = [form.querySelector("button")!, form.querySelector("a")!];
+		if (labels.length !== fields.length || !button || !clear) return "a part is missing";
+		const box = (part: Element) => part.getBoundingClientRect();
+		const [holder, get, link] = [box(form), box(button), box(clear)];
+		const type = (part: Element) => {
+			const { fontSize, fontWeight, color } = getComputedStyle(part);
+			return [fontSize, fontWeight, color];
+		};
+		const [look, field, pill] = [form, fields[0], button].map((part) => getComputedStyle(part));
+		const inside = box(labels[0]).left - holder.left;
+		return {
+			card: [look.borderTopLeftRadius, look.backgroundColor, look.boxShadow],
+			inside: [px(inside), px(box(labels[0]).top - holder.top)],
+			after: px(holder.bottom - link.bottom),
+			labels: labels.map((label, index) => [
+				px(box(fields[index]).top - box(label).bottom),
+				...type(label),
+			]),
+			across: [...fields, button].map((part) => [
+				px(box(part).left - holder.left - inside),
+				px(holder.right - box(part).right - inside),
+				px(box(part).height),
+			]),
+			field: [
+				field.borderTopWidth,
+				field.borderTopColor,
+				field.borderTopLeftRadius,
+				field.backgroundColor,
+				...type(fields[0]),
+			],
+			apart: [
+				...labels.slice(1).map((label, index) => px(box(label).top - box(fields[index]).bottom)),
+				px(get.top - box(fields.at(-1)!).bottom),
+				px(link.top - get.bottom),
+			],
+			button: [pill.backgroundColor, pill.borderTopLeftRadius, ...type(button)],
+			clear: [
+				Math.abs((link.left + link.right) / 2 - (holder.left + holder.right) / 2) <= 1,
+				px(link.height),
+				...type(clear),
+				clear.querySelector("svg") === null,
+			],
+		};
+	});
+
+test("Documents: the form is the hero's card at every width: white, radius 28, the lift shadow, each label 6 px over its field, the fields and แสดงผล as wide as the card and 48 px high, 14 px apart, and ล้างตัวกรอง centred under the button, 44 px high, without an arrow; under the pointer the button turns brand-primary and the link's underline fills, and nothing moves", async ({
+	page,
+}) => {
+	const form = formOf(page, DOCUMENTS);
+	await page.goto(filteredPath(DOCUMENTS));
+	const [white, dark, primary, ink, edge] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "brand-primary"),
+		await tokenColor(page, "text-primary"),
+		await tokenColor(page, "border-input"),
+	];
+	const lift = await tokenShadow(page, "lift");
+	const read = async () => ((await form.count()) === 1 ? cardForm(form) : "no form");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		await expectNoHorizontalScroll(page, `Documents at ${width} px`);
+		const inside = Math.round(fluid(width, 20, 0.03, 32));
+		seen[width] = await read();
+		expected[width] = {
+			card: ["28px", white, lift],
+			inside: [inside, inside],
+			after: Math.round(fluid(width, 32, 0.036, 48)),
+			labels: Array(3).fill([6, "16px", "500", ink]),
+			across: Array(4).fill([0, 0, 48]),
+			field: ["1px", edge, "14px", white, "16px", "400", ink],
+			apart: [14, 14, 14, 14],
+			button: [dark, "999px", "16px", "600", white],
+			clear: [true, 44, "16px", "600", dark, true],
+		};
+	}
+	// The viewport is the widest here, where a pointer can hover.
+	const underline = () =>
+		clearOf(form)
+			.locator("span")
+			.first()
+			.evaluate((words) => getComputedStyle(words).borderBottomColor, undefined, { timeout: 2_000 })
+			.catch(() => "no underline");
+	const [places, rest] = [await read(), await underline()];
+	for (const [name, part] of [
+		["the button", submitOf(form)],
+		["the link", clearOf(form)],
+	] as const) {
+		await part.hover();
+		await page.waitForTimeout(400);
+		const now = await read();
+		seen[name] = [
+			(await lookOf(part)).background,
+			(await underline()) === rest,
+			typeof now === "string" || typeof places === "string"
+				? now
+				: { ...now, button: places.button },
+		];
+	}
+	expected["the button"] = [primary, true, places];
+	expected["the link"] = ["rgba(0, 0, 0, 0)", false, places];
+	seen.filled = await underline();
+	expected.filled = dark;
+	expect(seen).toEqual(expected);
+});
 
 testAccessibilityAndReflow("the three filtered lists", () => LIST_FORMS.map(filteredPath));
 

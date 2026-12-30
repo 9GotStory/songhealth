@@ -1,8 +1,8 @@
-// Screenshot content for the shared filter form's clear action (#197; spec #190 "FilterForm clear
+// Screenshot content for the filter forms' clear action (#197; spec #190 "FilterForm clear
 // action"): each of the three lists narrowed by an applied filter to a published entry made here,
 // so the clear link shows. Each list is captured whole, since a close-up would draw its selects
 // open (scripts/capture-screenshots.mjs), at the widths the ticket names and both sides of the
-// form's 640 px edge.
+// shared form's 640 px edge.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 

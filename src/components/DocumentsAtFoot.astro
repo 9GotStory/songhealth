@@ -1,0 +1,42 @@
+---
+// Others of a Document's type and fiscal year at the foot of its page (Feature 021 #705; spec #692
+// "New rules" 4): "<type>อื่น ปีงบประมาณ <year>", with "ดูทั้งหมด" to the list narrowed to both
+// (Product Owner, 2026-12-30: #705 comment 8203073533), over file rows (FileRow) on the page's
+// colour. The page chooses them (src/lib/document-choice.ts) and leaves the section out without
+// any. The heading and each row rise in as they come into the window, where motion is allowed.
+import type { DocumentType } from "../lib/document-choice";
+import { documentsPath, type DocumentEntry } from "../lib/documents";
+import FileRow from "./FileRow.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+interface Props {
+	type: DocumentType;
+	year: number;
+	documents: DocumentEntry[];
+}
+
+const { type, year, documents } = Astro.props;
+const heading = `${type.label}อื่น ปีงบประมาณ ${year}`;
+---
+
+<section aria-labelledby="same-type-and-year" class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+	<div class="page-container">
+		<SectionTitle
+			id="same-type-and-year"
+			title={heading}
+			link={{
+				href: documentsPath({ type: type.slug, year: String(year) }),
+				text: "ดูทั้งหมด",
+				of: heading,
+			}}
+			class="scroll-reveal"
+		/>
+		<ul class="grid gap-3">
+			{documents.map((document) => (
+				<li class="scroll-reveal min-w-0">
+					<FileRow document={document} ground="surface-base" />
+				</li>
+			))}
+		</ul>
+	</div>
+</section>

@@ -6,11 +6,11 @@
 // as "เบา|หวาน" and "อำเภอ|สอง" (src/lib/thai-title.ts says where that was seen), so a citizen
 // reads them as written: a card's title never puts part of such a word on one line and the rest on
 // the next, at any width, and on a 375 px phone the header's site title keeps "อำเภอสอง" on one
-// line. A kept word cannot break, so even the longest listed word, "ความดันโลหิตสูง" (15
-// characters), stays inside the narrowest card (spec #144: "a kept run fits the narrowest card
-// column"): where the card keeps its column's width, the word stays within the card's padding, and
-// where the column would widen to fit the word, the page would scroll sideways, so neither may
-// happen. A title still shows its characters as written.
+// line. A kept word cannot break in a window of 14 rem or more, so even the longest listed word,
+// "ความดันโลหิตสูง" (15 characters), stays inside the narrowest card (spec #144: "a kept run fits the
+// narrowest card column"): where the card keeps its column's width, the word stays within the
+// card's padding, and where the column would widen to fit the word, the page would scroll sideways,
+// so neither may happen. A title still shows its characters as written.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness. Its fixtures are a synthetic Health Content item, a Service, two News and two
@@ -49,6 +49,7 @@ import {
 	occurrencesOf,
 	siteTitleParts,
 	test,
+	withLargeText,
 } from "./public.helpers";
 
 /** How many times the fixtures' titles hold "ร้องเรียน" (spec #190), one straight after another. */
@@ -201,4 +202,23 @@ test("at 375 px the header's site title keeps อำเภอสอง on one li
 	const { found, split } = await occurrencesOf(title, "อำเภอสอง");
 	expect(found, `อำเภอสอง in the site title "${siteTitle}"`).toBeGreaterThan(0);
 	expect(split, "อำเภอสอง spans two lines").toBe(0);
+});
+
+test("a kept word may break in a window under 14 rem and not in one of 14 rem: 447 and 448 px at a text size of 200%", async ({
+	playwright,
+	baseURL,
+}) => {
+	const { siteTitle } = await siteTitleParts(admin);
+	await withLargeText({ playwright, baseURL }, async (large) => {
+		const kept = large
+			.getByRole("banner")
+			.getByRole("link", { name: siteTitle })
+			.getByText("อำเภอสอง", { exact: true });
+		const wraps: string[] = [];
+		for (const width of [447, 448]) {
+			await large.setViewportSize({ width, height: 900 });
+			wraps.push(await kept.evaluate((word) => getComputedStyle(word).whiteSpace));
+		}
+		expect(wraps).toEqual(["normal", "nowrap"]);
+	});
 });

@@ -18,7 +18,8 @@
 // src/references/resolve.ts). A first page holds at most 100 targets
 // (src/references/staged.ts REFERENCE_PAGE_MAX_LIMIT), far more than an Announcement attaches.
 // The targets come without their taxonomy terms, so their rows are read again with them
-// (src/lib/documents.ts documentsById).
+// (src/lib/documents.ts documentsById). The migration's check finds them by the id of their heading
+// (scripts/migration/verify.ts).
 //
 // getEmDashEntry returns the published entry, or the draft when the request carries a valid
 // signed preview token for it (src/query.ts resolveEmDashEntry). Anything else answers with the
@@ -33,13 +34,12 @@ import AnnouncementStatePill from "../../components/AnnouncementStatePill.astro"
 import ChipRow from "../../components/ChipRow.astro";
 import DateText from "../../components/DateText.astro";
 import FileRow from "../../components/FileRow.astro";
-import HeroCardDrawings from "../../components/HeroCardDrawings.astro";
 import HeroFacts from "../../components/HeroFacts.astro";
+import HeroFilesCard from "../../components/HeroFilesCard.astro";
 import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
 import RichText from "../../components/RichText.astro";
 import StoryText from "../../components/StoryText.astro";
-import ThaiTitle from "../../components/ThaiTitle.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import {
 	ANNOUNCEMENTS_PATH,
@@ -145,29 +145,21 @@ const hasText = details.length > 0;
 				centred={!hasFiles}
 			/>
 			{hasFiles && (
-				<div slot="card" class="relative min-w-0">
-					<HeroCardDrawings upper="document" lower="megaphone" />
-					<section
-						aria-labelledby="related-documents"
-						class="@container rounded-28 bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift forced-colors:border"
-					>
-						{/* With text at 200 % on a phone the heading starts under the drawing at the corner.
-						    The migration's check finds the Documents by its id (scripts/migration/verify.ts). */}
-						<h2
-							id="related-documents"
-							class="mb-3.5 text-card-title-large text-brand-dark @max-[12rem]:pt-6"
-						>
-							<ThaiTitle text="เอกสารที่เกี่ยวข้อง" />
-						</h2>
-						<ul class="grid gap-3">
-							{documents.map((document) => (
-								<li class="min-w-0">
-									<FileRow document={document} />
-								</li>
-							))}
-						</ul>
-					</section>
-				</div>
+				<HeroFilesCard
+					slot="card"
+					id="related-documents"
+					heading="เอกสารที่เกี่ยวข้อง"
+					upper="document"
+					lower="megaphone"
+				>
+					<ul class="grid gap-3">
+						{documents.map((document) => (
+							<li class="min-w-0">
+								<FileRow document={document} />
+							</li>
+						))}
+					</ul>
+				</HeroFilesCard>
 			)}
 		</InnerHero>
 		{hasText && (

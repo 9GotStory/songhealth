@@ -1,0 +1,19 @@
+---
+// A state in words in a pill without a dot (Feature 021 #702, #704, #705; spec #692 "Shared
+// pieces"): `strong` in white on brand-dark, `attention` in brand-dark on accent-warm, and `quiet`
+// outlined. The words say the state and the colour supports them (docs/design/DESIGN.md §3.2 has
+// each ratio). It takes the size of the text it stands in.
+interface Props {
+	look: "strong" | "attention" | "quiet";
+}
+
+const look = {
+	strong: "border-brand-dark bg-brand-dark text-surface-base",
+	attention: "border-accent-warm bg-accent-warm text-brand-dark",
+	quiet: "border-text-secondary-on-soft text-text-secondary-on-soft",
+}[Astro.props.look];
+---
+
+<span class:list={["inline-block rounded-pill border px-2.75 font-semibold", look]}>
+	<slot />
+</span>

@@ -1,14 +1,14 @@
 ---
-// A file as a row (Feature 021 #704; spec #692 "Shared pieces"): a Document in the hero's card of
-// an Announcement's page. A tile with the file's kind; its type, its fiscal year, the kind and the
-// size in one line over the title, without what it lacks; the title to the Document's page; and
-// "ดาวน์โหลด" for the file itself, at the row's right from `sm` and across the row below it. A
-// superseded or expired Document has its label under the title, and a file that cannot be served
-// has FILE_UNAVAILABLE in the button's place (src/lib/media.ts).
+// A file as a row (Feature 021 #704, #705; spec #692 "Shared pieces"): a Document in a list, in the
+// card of a light hero, at a page's foot or under its "เอกสารที่เกี่ยวข้อง". A tile with the file's
+// kind (FileKind.astro); its type, its fiscal year, the kind and the size in one line over the
+// title, without what it lacks; the title to the Document's page; and "ดาวน์โหลด" for the file
+// itself, at the row's right from `sm` and across the row below it. A superseded or expired
+// Document has its label under the title, and a file that cannot be served has FILE_UNAVAILABLE in
+// the button's place (src/lib/media.ts).
 //
-// The tile holds the kind's word alone, with no icon (Product Owner, 2026-12-29: #704 comment
-// 8187103682, item 4). Assistive technology hears the kind in the line and in the button's name,
-// so the tile is hidden from it.
+// On white the row has the page's colour for its ground, and on the page's colour it is white with
+// the soft shadow.
 //
 // The title and the button are the row's two links and its two keyboard stops, and the row answers
 // no pointer. The title's link reaches over and under its line, for a target as high as DESIGN.md
@@ -23,15 +23,22 @@ import { documentRowParts, type DocumentEntry } from "../lib/documents";
 import { FILE_UNAVAILABLE } from "../lib/media";
 import { termsOf } from "../lib/terms";
 import DocumentStatus from "./DocumentStatus.astro";
+import FileKind from "./FileKind.astro";
 import PillLink from "./PillLink.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
 	document: DocumentEntry;
+	/** The row's own ground, which stands on the other of the two. */
+	ground?: "bg-page" | "surface-base";
+	/** The title's heading level: 2 in a list right under the page's H1. */
+	level?: 2 | 3;
 }
 
-const { data } = Astro.props.document;
-const { href, file, status } = await documentRowParts(Astro.props.document, Astro.locals.emdash);
+const { document, ground = "bg-page", level = 3 } = Astro.props;
+const { data } = document;
+const { href, file, status } = await documentRowParts(document, Astro.locals.emdash);
+const Heading = level === 2 ? "h2" : "h3";
 const facts = [
 	termsOf(data, "document_type")[0]?.label,
 	data.fiscal_year && `ปีงบประมาณ ${data.fiscal_year}`,
@@ -42,15 +49,14 @@ const facts = [
 const action = "@max-[12rem]:col-span-1 max-sm:col-span-2";
 ---
 
-<article class="@container rounded-20 bg-bg-page p-4 sm:px-6 sm:py-4.5 forced-colors:border">
+<article
+	class:list={[
+		"@container rounded-20 p-4 sm:px-6 sm:py-4.5 forced-colors:border",
+		ground === "bg-page" ? "bg-bg-page" : "bg-surface-base shadow-soft",
+	]}
+>
 	<div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] @max-[12rem]:grid-cols-1">
-		<span
-			data-testid="file-kind"
-			aria-hidden="true"
-			class="flex min-h-15 w-fit min-w-13 items-center justify-center rounded-14 rounded-tr-18 bg-surface-soft px-1 text-14 font-semibold text-brand-dark forced-colors:border"
-		>
-			{file?.type ?? "ไฟล์"}
-		</span>
+		<FileKind kind={file?.type} />
 		<div class="min-w-0">
 			{facts.length > 0 && (
 				<p class="text-14 wrap-anywhere text-text-secondary-on-soft">
@@ -64,14 +70,14 @@ const action = "@max-[12rem]:col-span-1 max-sm:col-span-2";
 					))}
 				</p>
 			)}
-			<h3 class="flow-root text-row-title wrap-anywhere text-brand-dark">
+			<Heading class="flow-root text-row-title wrap-anywhere text-brand-dark">
 				<a
 					href={href}
 					class="-mx-3 -my-2.75 block w-fit px-3 py-2.75 decoration-2 underline-offset-4 -outline-offset-11 hover:underline @max-[12rem]:[&_span]:whitespace-normal"
 				>
 					<ThaiTitle text={data.title} />
 				</a>
-			</h3>
+			</Heading>
 			{status && (
 				<p class="mt-1.5 flex">
 					<DocumentStatus status={status} />

@@ -3,8 +3,9 @@
 // single-page results, and each case follows the pager's real links. The News lists have the pager
 // of the illustration redesign (Feature 021 #698; spec #692 "News and Health News"), whose number
 // keeps its own row below 640 px, and Health Content too (#700; public-health.spec.ts), and the
-// Announcements, whose pager keeps the type that narrows them (#702); the
-// Documents and search keep the older look until their own tickets, and are read for it here.
+// Announcements, whose pager keeps the type that narrows them (#702), and the Documents, whose
+// pager keeps the form's filters (#705); search keeps the older look until its own ticket, and is
+// read for it here.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -320,7 +321,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 		await expectFilledPagers(page, width, layouts);
 	});
 
-	test(`at ${width} px the older pager holds both links on a middle page, and one on its first and last`, async ({
+	test(`at ${width} px the Documents' pager keeps the topic and holds both links on a middle page, and one on its first and last`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
@@ -334,7 +335,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 			await expectPager(page, state);
 			layouts.push([`page ${state.number}`, await measurePager(page)]);
 		}
-		expectLayouts(width, layouts);
+		await expectFilledPagers(page, width, layouts);
 	});
 }
 

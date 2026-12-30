@@ -1,0 +1,36 @@
+---
+// The white card of files in an item's light hero (Feature 021 #704, #705; spec #692 "The hero
+// (every page)"): its heading over what the page puts in it, with a drawing at its upper right
+// corner and one at its lower left (HeroCardDrawings.astro). It goes in the slot `card` of
+// InnerHero.astro. With text at 200 % on a phone the heading starts under the drawing at the
+// corner.
+import type { ComponentProps } from "astro/types";
+import HeroCardDrawings from "./HeroCardDrawings.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props extends ComponentProps<typeof HeroCardDrawings> {
+	/** The heading's id, unique on the page, which names the card. */
+	id: string;
+	heading: string;
+	/** More room at the card's end, where one control or a line meets the lower drawing's corner. */
+	roomAtEnd?: boolean;
+}
+
+const { id, heading, upper, lower, roomAtEnd = false } = Astro.props;
+---
+
+<div class="relative min-w-0">
+	<HeroCardDrawings upper={upper} lower={lower} />
+	<section
+		aria-labelledby={id}
+		class:list={[
+			"@container rounded-28 bg-surface-base p-[clamp(1rem,2.4vw,1.75rem)] shadow-lift forced-colors:border",
+			roomAtEnd && "pb-[clamp(2rem,3.6vw,3rem)]",
+		]}
+	>
+		<h2 id={id} class="mb-3.5 text-card-title-large text-brand-dark @max-[12rem]:pt-6">
+			<ThaiTitle text={heading} />
+		</h2>
+		<slot />
+	</section>
+</div>

@@ -1,27 +1,27 @@
 ---
 // The Document repository, /documents (Feature 003 #55; spec #51 "Public reads" (Documents),
-// `03` §10): published Documents, newest publication first, a fixed number per page with the page
-// number in the query string. `?type=`, `?topic=` and `?year=` narrow it by Document Type, topic
-// and fiscal year, alone or together (src/lib/documents.ts). Each filter offers only what published
-// Documents carry: their terms (src/lib/terms.ts offeredTerms) and their fiscal years.
+// `03` §10; Feature 021 #705: spec #692 "Documents"): published Documents, newest publication
+// first, a fixed number per page with the page number in the query string. `?type=`, `?topic=` and
+// `?year=` narrow it by Document Type, topic and fiscal year, alone or together
+// (src/lib/documents.ts). Each filter offers only what published Documents carry: their terms
+// (src/lib/terms.ts offeredTerms) and their fiscal years.
 //
 // The canonical address keeps the filters that are set and a valid page number, so each view stays
 // its own address for search engines, as on the News lists.
 //
-// The page opens on the deep field (Feature 010 #312; spec #311 "Decisions",
-// 3 and 4; ListHeading): the label "เข้าถึงข้อมูล" with the
-// folder-open icon, over its H1 "เอกสารเผยแพร่", and no link. The filter form comes first over the
-// field's lower edge, then the rows, 14 px apart, the empty state and the
-// pager (ListBody). Each row has its file's download (DocumentDownloadRow; Feature 010 #315) and
-// reveals as it comes into the window (spec #311 "Motion").
-import FolderOpen from "@lucide/astro/icons/folder-open";
-import DocumentDownloadRow from "../../components/DocumentDownloadRow.astro";
-import EmptyState from "../../components/EmptyState.astro";
-import FilterForm from "../../components/FilterForm.astro";
-import ListBody from "../../components/ListBody.astro";
-import ListHeading from "../../components/ListHeading.astro";
-import Pagination from "../../components/Pagination.astro";
+// It opens on the light hero (InnerHero.astro) with the filter form in its card
+// (HeroFilterForm.astro). A field with no value to offer is left out, and without any the hero is
+// centred with no form (src/lib/document-choice.ts). The Documents follow as file rows on the
+// page's colour (FileRow.astro), each rising in as it comes into the window, then the pager, or the
+// empty state in their place.
+import EmptyPanel from "../../components/EmptyPanel.astro";
+import FileRow from "../../components/FileRow.astro";
+import HeroCardDrawings from "../../components/HeroCardDrawings.astro";
+import HeroFilterForm from "../../components/HeroFilterForm.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import Pager from "../../components/Pager.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { fieldsWithValues } from "../../lib/document-choice";
 import {
 	FILTER_PARAMS,
 	documentsPath,
@@ -44,8 +44,33 @@ const [{ entries, hasMore }, types, topics, years] = await Promise.all([
 	fiscalYears(),
 ]);
 const listUrl = new URL(documentsPath(filters), Astro.url);
+const filtered = isFiltered(filters);
 const termOptions = (terms: typeof types) =>
 	terms.map((term) => ({ value: term.slug, label: term.label }));
+const fields = fieldsWithValues([
+	{
+		name: FILTER_PARAMS.type,
+		label: "ประเภทเอกสาร",
+		anyLabel: "ทุกประเภท",
+		value: filters.type,
+		options: termOptions(types),
+	},
+	{
+		name: FILTER_PARAMS.topic,
+		label: "ประเด็นสุขภาพ",
+		anyLabel: "ทุกประเด็น",
+		value: filters.topic,
+		options: termOptions(topics),
+	},
+	{
+		name: FILTER_PARAMS.year,
+		label: "ปีงบประมาณ",
+		anyLabel: "ทุกปีงบประมาณ",
+		value: filters.year,
+		options: years.map((year) => ({ value: String(year), label: String(year) })),
+	},
+]);
+const hasForm = fields.length > 0;
 ---
 
 <SiteLayout
@@ -54,58 +79,55 @@ const termOptions = (terms: typeof types) =>
 	description={lead}
 	canonical={pageHref(listUrl, page)}
 >
-	<ListHeading section="documents" crumbs={[]} label="เข้าถึงข้อมูล" title={title} lead={lead}>
-		<FolderOpen slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
-		<FilterForm
-			label="กรองเอกสาร"
-			action={documentsPath()}
-			fields={[
-				{
-					name: FILTER_PARAMS.type,
-					label: "ประเภทเอกสาร",
-					anyLabel: "ทุกประเภท",
-					value: filters.type,
-					options: termOptions(types),
-				},
-				{
-					name: FILTER_PARAMS.topic,
-					label: "ประเด็นสุขภาพ",
-					anyLabel: "ทุกประเด็น",
-					value: filters.topic,
-					options: termOptions(topics),
-				},
-				{
-					name: FILTER_PARAMS.year,
-					label: "ปีงบประมาณ",
-					anyLabel: "ทุกปีงบประมาณ",
-					value: filters.year,
-					options: years.map((year) => ({ value: String(year), label: String(year) })),
-				},
-			]}
-		/>
-		{entries.length > 0 ? (
-			<ul class="flex flex-col gap-3.5">
-				{entries.map((document) => (
-					<li class="scroll-reveal">
-						<DocumentDownloadRow document={document} />
-					</li>
-				))}
-			</ul>
-		) : page > 1 ? (
-			<EmptyState
-				message="ไม่พบเอกสารในหน้านี้"
-				action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
-			/>
-		) : isFiltered(filters) ? (
-			<EmptyState
-				message="ไม่พบเอกสารตามตัวกรองที่เลือก"
-				action={{ href: documentsPath(), label: "ดูเอกสารทั้งหมด" }}
-			/>
-		) : (
-			<EmptyState message="ยังไม่มีเอกสาร" />
+	<InnerHero
+		section="documents"
+		crumbs={[]}
+		title={title}
+		lead={lead}
+		next="bg-page"
+		card={hasForm}
+		around={{ topLeft: "folder", topRight: "document" }}
+	>
+		{hasForm && (
+			<div slot="card" class="relative min-w-0">
+				<HeroCardDrawings upper="folder" lower="document" />
+				<HeroFilterForm
+					label="กรองเอกสาร"
+					action={documentsPath()}
+					fields={fields}
+					filtered={filtered}
+				/>
+			</div>
 		)}
-		{entries.length > 0 && <Pagination page={page} hasMore={hasMore} />}
-	</ListBody>
+	</InnerHero>
+	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			{entries.length > 0 ? (
+				<>
+					<ul class="grid gap-3">
+						{entries.map((document) => (
+							<li class="scroll-reveal min-w-0">
+								<FileRow document={document} ground="surface-base" level={2} />
+							</li>
+						))}
+					</ul>
+					<Pager page={page} hasMore={hasMore} />
+				</>
+			) : page > 1 ? (
+				<EmptyPanel
+					drawing="folder"
+					message="ไม่พบเอกสารในหน้านี้"
+					action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
+				/>
+			) : filtered ? (
+				<EmptyPanel
+					drawing="folder"
+					message="ไม่พบเอกสารตามตัวกรองที่เลือก"
+					action={{ href: documentsPath(), label: "ดูเอกสารทั้งหมด" }}
+				/>
+			) : (
+				<EmptyPanel drawing="folder" message="ยังไม่มีเอกสาร" />
+			)}
+		</div>
+	</div>
 </SiteLayout>

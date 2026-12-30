@@ -60,7 +60,7 @@ const around =
 		{hasText ? (
 			<StoryText loose>
 				{body.length > 0 && <RichText value={body} />}
-				<RelatedDocuments documents={documents} />
+				<RelatedDocuments documents={documents} look="story" />
 			</StoryText>
 		) : (
 			<HeroSpacer />
