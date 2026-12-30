@@ -1675,9 +1675,10 @@ test("บริการที่ให้ on white under the hero shows each pu
 test("at the foot of a Health Service's page หน่วยบริการอื่นใน<Area> heads every other one of its first Area in the directory's order, one that has it second and one out of service in their places, the page's own left out, as the directory's rows titled with an H3 in a white panel on the tint, under หน่วยบริการทั้งหมด to the whole directory; a page without an Area or alone in it ends with its hero and 56 px, or with its Services", async ({
 	page,
 }) => {
-	const [near, far, lonely] = [
-		await createTerm("area", "ก ตำบลบ้านกลาง"),
+	// Made and tagged the other way round: the first Area is the one whose name comes first.
+	const [far, near, lonely] = [
 		await createTerm("area", "ข ตำบลห้วยหม้าย"),
+		await createTerm("area", "ก ตำบลบ้านกลาง"),
 		await createTerm("area", "ค ตำบลเตาปูน"),
 	];
 	const make = (label: string, displayName: string, areas: SyntheticTerm[], fields = {}) =>
@@ -1691,7 +1692,6 @@ test("at the foot of a Health Service's page หน่วยบริการ�
 	const closed = await make("closed", "ค รพ.สต.ปิดอยู่", [near], {
 		data: { operational_status: "temporarily_closed" },
 	});
-	// Tagged the other way round: the first Area is the one whose name comes first.
 	const own = await make("own", "ข รพ.สต.ของหน้า", [far, near]);
 	const mapped = await make("mapped", "ก รพ.สต.มีแผนที่", [near], { data: AT_SONG, ...offers });
 	const elsewhere = await make("elsewhere", "ง รพ.สต.อีกตำบล", [far]);

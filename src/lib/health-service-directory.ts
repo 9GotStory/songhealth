@@ -102,7 +102,7 @@ export function parseDirectoryFilters(params: URLSearchParams): DirectoryFilters
 	const name = params.get(FILTER_PARAMS.name)?.trim() ?? "";
 	return {
 		area: params.get(FILTER_PARAMS.area)?.trim() ?? "",
-		// A name of zero-width characters alone looks for nothing (`matchesName`).
+		// A name of zero-width characters alone is no search (`normalizeText` drops them).
 		name: normalizeText(name) === "" ? "" : name,
 	};
 }
