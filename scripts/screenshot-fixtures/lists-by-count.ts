@@ -13,7 +13,7 @@
 // - documents: the second is expired and the third's file cannot be served, which are captured on
 //   their pages too, as document-expired-<width> and document-file-gone-<width>.
 // - services (Feature 011 #339): three Service Categories in turn; every fourth has no summary,
-//   every third the standard icon, and the second a long name. The catalog orders by name.
+//   every third the standard drawing, and the second a long name. The catalog orders by name.
 // - health-services (#339): two Areas and three Facility Types in turn; the first is inactive and
 //   the second has no coordinates, both captured on their pages too, as health-service-inactive-
 //   <width> and health-service-no-map-<width>; every fifth is closed for now, every third has a

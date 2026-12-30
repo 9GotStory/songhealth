@@ -419,8 +419,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
     that is not required (`src/schema/zod-generator.ts`, `case "select"` and the `.nullish()` of a
     non-required field). `PUT …/collections/{slug}/fields/{field}` with a `validation` stores it
     as given and changes no stored value (`src/schema/registry.ts` `updateField`), so an entry can
-    keep a value its field no longer offers; `./src/lib/service-icon.ts` shows the standard icon
-    for one.
+    keep a value its field no longer offers; `./src/lib/drawing-choice.ts` shows the standard
+    drawing for one.
 - A repeater sub-field is a string, text, url, number, integer, boolean, datetime, select or image.
   A repeater holds no file, no reference and no nested repeater (`src/schema/types.ts`
   `REPEATER_SUB_FIELD_TYPES`).

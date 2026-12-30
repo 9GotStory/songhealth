@@ -119,6 +119,15 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps สิ่งแวดล้อม, ขั้นตอน and หลักประกัน whole, seen broken on the Services' pages (#707)", () => {
+		assert.deepEqual(
+			titleRuns("ปัญหาสิ่งแวดล้อมที่กระทบสุขภาพ ขั้นตอนตรวจสอบสิทธิหลักประกัน")
+				.filter(({ keep }) => keep)
+				.map(({ text }) => text),
+			["สิ่งแวดล้อม", "สุขภาพ", "ขั้นตอน", "หลักประกัน"],
+		);
+	});
+
 	it("keeps ที่เกี่ยวข้อง whole (#706 comment 8209719427, item 3), and สะเอียบ, seen broken in the directory (#706)", () => {
 		assert.deepEqual(
 			titleRuns("หน่วยบริการสุขภาพที่เกี่ยวข้อง รพ.สต.สะเอียบ")

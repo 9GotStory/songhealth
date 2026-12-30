@@ -1,4 +1,4 @@
-// A section page's destinations as the Service catalog's cards (Feature 014 #420; spec #417 "The
+// A section page's destinations as cards (Feature 014 #420; spec #417 "The
 // cards", decisions 4 to 8 and 14): /health's two areas (src/lib/health.ts) and /about's six
 // sub-pages (src/lib/about.ts). Each card links to its destination, is named by its name, carries
 // the icon its destination's page shows in its heading, and from `sm` shows the lead that page

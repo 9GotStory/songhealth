@@ -1,10 +1,10 @@
 ---
-// The white card of an item's details in its light hero (Feature 021 #704 to #706; spec #692 "The
-// hero (every page)"): an Announcement's files, a Document's file, or a Health Service's place and
-// contact. Its heading stands over what the page puts in it, with a drawing at its upper right
-// corner and one at its lower left (HeroCardDrawings.astro). It goes in the slot `card` of
-// InnerHero.astro. With text at 200 % on a phone the heading starts under the drawing at the
-// corner.
+// The white card of an item's details in its light hero (Feature 021 #704 to #707; spec #692 "The
+// hero (every page)"): an Announcement's files, a Document's file, a Health Service's place and
+// contact, or who provides a Service. Its heading stands over what the page puts in it, with a
+// drawing at its upper right corner and one at its lower left (HeroCardDrawings.astro). It goes in
+// the slot `card` of InnerHero.astro. With text at 200 % on a phone the heading starts under the
+// drawing at the corner.
 import type { ComponentProps } from "astro/types";
 import HeroCardDrawings from "./HeroCardDrawings.astro";
 import ThaiTitle from "./ThaiTitle.astro";
@@ -15,7 +15,7 @@ interface Props extends ComponentProps<typeof HeroCardDrawings> {
 	heading: string;
 	/**
 	 * More room at the card's end, where one control across the card meets the lower drawing's
-	 * corner, or words do, which the drawing never covers.
+	 * corner, or words or a link as wide as its words do, which the drawing never covers.
 	 */
 	roomAtEnd?: "control" | "words";
 }

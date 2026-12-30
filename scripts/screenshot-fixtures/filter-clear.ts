@@ -1,8 +1,8 @@
-// Screenshot content for the filter forms' clear action (#197; spec #190 "FilterForm clear
-// action"): each of the three lists narrowed by an applied filter to a published entry made here,
+// Screenshot content for the filter forms' clear action (#197; spec #190, the clear
+// action): each of the two lists narrowed by an applied filter to a published entry made here,
 // so the clear link shows. Each list is captured whole, since a close-up would draw its selects
 // open (scripts/capture-screenshots.mjs), at the widths the ticket names and both sides of the
-// shared form's 640 px edge.
+// 640 px edge.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
 
@@ -13,18 +13,10 @@ const NAME_WORD = "รพ.สต.";
 const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 	const publish = (collection: string, { id }: { id: string }) =>
 		helpers.publishEntryAt(admin, collection, id);
-	const category = await term("service_category", "ตัวอย่างหมวดบริการ");
 	const type = await term("document_type", "ตัวอย่างประเภทเอกสาร");
 	const topic = await term("topic", "ตัวอย่างประเด็นสุขภาพ");
 	const area = await term("area", "ตัวอย่างตำบล");
 
-	await publish(
-		"services",
-		await helpers.createSyntheticDraft(admin, "services", "ตัวอย่าง", "shot", {
-			data: { title: "[ตัวอย่าง] บริการตามหมวดที่เลือก" },
-			taxonomies: { service_category: [category] },
-		}),
-	);
 	await publish(
 		"documents",
 		await helpers.createSyntheticDocument(admin, "shot", {
@@ -41,7 +33,6 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 	);
 
 	const lists = [
-		{ name: "services-clear", path: `/services?category=${category}` },
 		{ name: "documents-clear", path: `/documents?type=${type}&topic=${topic}&year=${FISCAL_YEAR}` },
 		{
 			name: "health-services-clear",

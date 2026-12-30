@@ -35,7 +35,7 @@ export interface ServiceData {
 	id: string;
 	title: string;
 	summary?: string | null;
-	/** The name of the icon staff chose for the Service's cards (src/lib/service-icon.ts). */
+	/** The name staff chose for the Service's drawing (src/lib/drawing-choice.ts). */
 	icon?: string | null;
 	ownership_type?: OwnershipType | null;
 	provider_text?: string | null;

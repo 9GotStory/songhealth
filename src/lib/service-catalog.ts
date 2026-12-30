@@ -9,7 +9,7 @@ export const SERVICES_TITLE = "บริการประชาชน";
 export const SERVICES_PATH = "/services";
 
 /** The query parameter of the Service Category filter. */
-export const CATEGORY_PARAM = "category";
+const CATEGORY_PARAM = "category";
 
 /** The catalog's filter: a Service Category term slug, empty when not set. */
 export interface ServiceFilters {

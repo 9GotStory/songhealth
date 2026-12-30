@@ -1,9 +1,9 @@
-// Shared single-destination cards (#193; spec #190, PO comment 6707205912), and the Homepage's own
-// Service card, News, Activities and Announcement rows, which open from their whole surface as they
-// do (Feature 008 #242; Feature 021 #696, #703). The News lists and the Activities list have the
-// hero's card and cards with a picture since Feature 021 (#698, #701), and the Health Content list
-// text cards since #700: their links are read here, and their look in public-news.spec.ts,
-// public-activities.spec.ts and public-health.spec.ts.
+// Shared single-destination cards (#193; spec #190, PO comment 6707205912), and the Service card
+// (Feature 021 #695, #707), the Homepage's News, Activities and Announcement rows, which open from
+// their whole surface as they do (Feature 008 #242; Feature 021 #696, #703). The News lists and the
+// Activities list have the hero's card and cards with a picture since Feature 021 (#698, #701), and
+// the Health Content list text cards since #700: their links are read here, and their look in
+// public-news.spec.ts, public-activities.spec.ts and public-health.spec.ts.
 // The public HTTP/browser seam checks native activation across each card's surface, independent
 // of its markup/classes. Fixtures belong to this suite; Homepage menus restore in finally.
 import type { Locator, Page } from "@playwright/test";
@@ -30,7 +30,6 @@ import {
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	expectRisesUnderPointer,
-	expectServiceCardInteraction,
 	expectVisibleFocusOnEveryStop,
 	expectWholeCardLink,
 	HOMEPAGE_HEADINGS,
@@ -38,6 +37,7 @@ import {
 	listedItem,
 	pressLowerCorner,
 	test,
+	tokenShadow,
 	unsizedPicture,
 } from "./public.helpers";
 
@@ -134,8 +134,8 @@ async function expectCardDestination(page: Page, path: string, fixture: DraftFix
 	).toHaveAttribute("href", "/");
 }
 
-/** The part of a catalog Service card a citizen points at, in a picture's place. */
-const iconOf = (card: Locator) => card.getByTestId("service-icon");
+/** The part of a Service card a citizen points at, in a picture's place. */
+const drawingOf = (card: Locator) => card.locator('[data-testid^="drawing-"]');
 
 for (const width of [320, 375, 1440]) {
 	test(`Services whole-card links preserve navigation, hover and focus at ${width}px`, async ({
@@ -146,8 +146,8 @@ for (const width of [320, 375, 1440]) {
 		await page.goto("/services");
 		const card = listedItem(page, service.title);
 		const link = card.getByRole("link", { name: service.title, exact: true });
-		await expect(card).toContainText(SUMMARY);
-		await expect(iconOf(card)).toBeVisible();
+		await expect(card.getByText(SUMMARY, { exact: true })).toBeVisible();
+		await expect(drawingOf(card)).toBeVisible();
 		await expectNoAxeViolations(page, `Services ${width}`);
 		await expectNoHorizontalScroll(page, "Services");
 		await page.screenshot({
@@ -157,10 +157,8 @@ for (const width of [320, 375, 1440]) {
 		await link.press("Enter");
 		await expectCardDestination(page, path, service);
 		for (const target of ["visual", "summary", "padding", "title"]) {
-			// The card shows no summary below 640 px.
-			if (target === "summary" && width < 640) continue;
 			await page.goto("/services");
-			if (target === "visual") await clickCardSurface(page, iconOf(card));
+			if (target === "visual") await clickCardSurface(page, drawingOf(card));
 			else if (target === "title")
 				await clickCardSurface(page, card.getByRole("heading", { level: 2 }));
 			else if (target === "summary")
@@ -169,18 +167,41 @@ for (const width of [320, 375, 1440]) {
 			await expectCardDestination(page, path, service);
 		}
 		await page.goto("/services");
-		await expectServiceCardInteraction(page, card, service.title);
+		await expectWholeCardLink(page, card, service.title, 2);
 	});
 }
 
-test("under the pointer the catalog's Service card rises 8 px when motion is allowed, and a press on the part it left opens the Service", async ({
+test("under the pointer the catalog's Service card rises 4 px when motion is allowed, and a press on the part it left opens the Service", async ({
 	page,
 }) => {
-	// With reduced motion preferred the card stays: expectServiceCardInteraction.
 	await page.goto("/services");
 	const card = listedItem(page, service.title);
-	await expectRisesUnderPointer(page, card, card.getByTestId("service-surface"), 8);
+	await expectRisesUnderPointer(page, card, card.getByTestId("service-surface"), 4);
 	await expectCardDestination(page, `/services/${service.slug}`, service);
+});
+
+test("the catalog's Service card takes the lifted shadow under the pointer and on the keyboard's focus", async ({
+	page,
+}) => {
+	await page.goto("/services");
+	const card = listedItem(page, service.title);
+	const surface = card.getByTestId("service-surface");
+	const link = card.getByRole("link", { name: service.title, exact: true });
+	const shadow = () => surface.evaluate((element) => getComputedStyle(element).boxShadow);
+	await page.mouse.move(0, 0);
+	const atRest = await shadow();
+	await link.hover();
+	const pointed = await shadow();
+	await page.mouse.move(0, 0);
+	await page.keyboard.press("Tab");
+	await link.focus();
+	const focused = await shadow();
+	const lifted = await tokenShadow(page, "lift");
+	expect({ atRest, pointed, focused }).toEqual({
+		atRest: "none",
+		pointed: lifted,
+		focused: lifted,
+	});
 });
 
 for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
@@ -250,7 +271,7 @@ for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
 				// Each card with the part of it a citizen points at: a drawing, a picture or its tile, a
 				// date, a title.
 				for (const [fixture, card, part, path] of [
-					[service, serviceCard, serviceCard.locator('[data-testid^="drawing-"]'), "/services/"],
+					[service, serviceCard, drawingOf(serviceCard), "/services/"],
 					[activity, activityCard, activityCard.locator("svg.lucide-camera"), "/activities/"],
 					[news, leadNews, leadNews.locator("svg.lucide-newspaper"), "/news/"],
 					[pictureEntries.news!, newsRow, newsRow.locator("img"), "/news/"],
@@ -416,13 +437,13 @@ test("native modified click opens a card in a new tab", async ({ page }) => {
 
 test.describe("native navigation without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
-	test("a Service card opens by its icon and its keyboard, and the Homepage's cards from their lower corner", async ({
+	test("a Service card opens by its drawing and its keyboard, and the Homepage's cards from their lower corner", async ({
 		page,
 	}) => {
 		const path = `/services/${service.slug}`;
 		const listed = listedItem(page, service.title);
 		await page.goto("/services");
-		await clickCardSurface(page, iconOf(listed));
+		await clickCardSurface(page, drawingOf(listed));
 		await expectCardDestination(page, path, service);
 		await page.goto("/services");
 		await listed.getByRole("link", { name: service.title, exact: true }).press("Enter");

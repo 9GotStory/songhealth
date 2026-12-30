@@ -1,23 +1,21 @@
 // The Service catalog (#58; spec #51 "Public reads" (Services), `03` §7 and §14, `00` §8.1).
 //
-// A citizen finds a Service at /services, filtered by Service Category with the filter kept in the
-// address, and opens each at its canonical /services/{slug} address. The page says in plain Thai
+// A citizen finds a Service at /services, narrowed to a Service Category by a chip whose address
+// keeps it, and opens each at its canonical /services/{slug} address. The page says in plain Thai
 // who actually provides the Service, then the guidance that is set: channels, eligibility, steps,
 // documents to prepare, contact and location, duration, fees and notes. Its external service link
 // is marked as leaving the site and opens in a new tab. The related Documents follow in staff
 // order, then the Health Services that offer it by name. Drafts, unpublished and trashed Services
-// never show, and their addresses answer the site 404. The filter offers only the Service
+// never show, and their addresses answer the site 404. The chips offer only the Service
 // Categories that published Services carry, in label order (spec #174 "Public list filters").
 //
-// /services opens on the deep field (Feature 011 #339; spec #338 "Decisions", 5, 6 and 15): its
-// breadcrumb, the label บริการ, the H1 บริการประชาชน, its lead and its two related links under the
-// lead, then over the field's lower edge its filter form, its cards and its pager
-// (public.helpers.ts testListOnField). A Service's page opens on the field too (#344; spec #338
-// "The three pages", decisions 3, 8 and 10): its breadcrumb, a pill for each Service Category,
-// its H1 and its summary, then over the field's edge one card with its details and its external
-// link, then on the page's colour its guidance, "เอกสารที่เกี่ยวข้อง" with each Document's download
-// and "หน่วยบริการสุขภาพที่ให้บริการนี้" as rows with their maps, still by name (Product Owner, #344
-// comment 6979384685).
+// Both open on the light hero (Feature 021 #707; spec #692 "Services"). /services has it centred,
+// with its lead, its chips and its two related links, then on white its Service cards, each with
+// its Service Category as a label, and its pager. A Service's page has a chip for each of its
+// Service Categories over its H1, its summary, and the hero's card with who provides it and its
+// external link, then, white and the page's colour in turn, its guidance in one column,
+// "เอกสารที่เกี่ยวข้อง" as file rows and "หน่วยบริการสุขภาพที่ให้บริการนี้" as the directory's rows (Product
+// Owner, 2026-12-30: #707 comment 8216328912).
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -36,7 +34,7 @@
 //   position (src/database/repositories/taxonomy.ts nextSortOrder, src/taxonomies/index.ts
 //   loadTaxonomyTerms), so this suite's categories come back in the order it makes them.
 
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
 	createOwnedTerm,
 	createSyntheticDocument,
@@ -55,59 +53,75 @@ import {
 	type DraftFixture,
 	type SyntheticPdf,
 	type SyntheticTerm,
+	createSyntheticDraft,
 } from "./cms.helpers";
 import {
 	DESKTOP_VIEWPORT,
-	HEADER_WIDEST,
+	HERO_WIDTHS,
 	HOME_CRUMB,
-	HOSPITAL_TILE_LINES,
-	LIST_END,
+	LONGEST_TITLE,
+	LONGEST_TOPIC,
 	MOBILE_VIEWPORT,
+	PHONE_VIEWPORT,
 	SECTION_CRUMBS,
 	boxOf,
-	cardList,
-	cardOverFieldEdge,
-	cardOverFieldEdgeAsSpecified,
-	deepField,
-	expectFieldLinks,
-	detailOf,
-	documentRowParts,
-	entersAfter,
+	chipsOf,
+	chipsWith,
+	drawingsShown,
+	emptyStateAsSpecified,
+	emptyStateShown,
+	emptyViewAsSpecified,
+	emptyViewShown,
 	expect,
 	expectBreadcrumb,
-	expectFilteredEmpty,
-	expectPostTitleSizes,
+	expectNoAxeViolations,
 	expectPreviewRenders,
-	expectSecondLinkPlaces,
-	expectServiceIcon,
 	expectSiteNotFound,
-	fieldEdge,
-	fieldParts,
-	fileTileLines,
-	heldBack,
+	expectTextsWhole,
+	expectVisibleFocusOnEveryStop,
+	fluid,
+	gutterAt,
+	heroFormAsSpecified,
+	heroFormOf,
 	itemsPerRow,
-	leadLinksOf,
-	lightRowTile,
+	keepsEdge,
+	lightsOf,
+	linesOf,
+	listMotion,
 	listedItem,
 	listedTitles,
-	offeredLabels,
 	ownTitles,
-	placesAtTwoWidths,
-	readHeaderOnField,
-	rowTileLook,
-	rowTileShape,
-	rowTileShapeAt,
-	serviceCardParts,
-	serviceCardPartsAsSpecified,
+	pressedView,
+	settled,
 	shownWhole,
+	smallTargets,
+	stopsMissed,
+	textStyle,
 	linkFacts,
 	siteTitleParts,
 	test,
 	testAccessibilityAndReflow,
-	testListOnField,
 	tokenColor,
+	waveAndNext,
 	whileNonePublished,
 	menuEntry,
+	itemHeroAt,
+	tokenShadow,
+	drawingsPressed,
+	AT_SONG,
+	fileRowsAsSpecified,
+	panelAsSpecified,
+	unitRowsOf,
+	unitRow,
+	fileRowsLie,
+	panelOf,
+	roomUnderHero,
+	shownBox,
+	itemPageMotion,
+	itemPageMotionAsSpecified,
+	itemPageKeyboard,
+	AT_SONG_MAP,
+	shownAddress,
 } from "./public.helpers";
 
 /** The fixed number of Services a catalog page shows. */
@@ -122,16 +136,26 @@ const ownedTerms: SyntheticTerm[] = [];
 const SERVICES_LEAD =
 	"บริการที่สำนักงานสาธารณสุขอำเภอสองให้บริการเอง ประสานให้ หรือแนะนำช่องทาง พร้อมผู้ให้บริการ ช่องทาง ขั้นตอน และเอกสารที่ต้องเตรียมก่อนไปรับบริการ";
 
-/** /services' two related links under its lead, in order (spec #338 "The Service catalog"). */
+/** /services' two related links under its chips, in order. */
 const SERVICES_LEAD_LINKS = [
 	["ค้นหาหน่วยบริการสุขภาพที่เกี่ยวข้อง", "/health-services"],
 	["คู่มือและแบบฟอร์ม", "/documents"],
-] as const;
+];
+
+/** The name of the row of Service Categories, on the catalog and on a Service's page. */
+const CATEGORIES_ROW = "หมวดบริการ";
+
+/** The catalog's first chip, which leads to every Service. */
+const ALL_CATEGORIES = "ทุกหมวด";
+
+/** The drawings at the upper corners of the catalog's hero. */
+const CATALOG_DRAWINGS = ["shield", "syringe"];
 
 /** What /services shows when its Service Category matches nothing. */
 const FILTERED_EMPTY = {
-	message: "ไม่พบบริการในหมวดที่เลือก",
-	back: { label: "ดูบริการทั้งหมด", href: "/services" },
+	words: "ไม่พบบริการในหมวดที่เลือก",
+	label: "ดูบริการทั้งหมด",
+	href: "/services",
 };
 
 /** A synthetic Service Category term, labelled in Thai so it reads like a real one. */
@@ -156,88 +180,104 @@ test.beforeAll(async () => {
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
 
-// First in the suite, while the runtime holds only its own Services. The catalog orders by name,
-// so these Services are named with ฮ, the last Thai consonant, and follow every other test's.
-testListOnField({
-	path: "/services",
-	crumbs: [HOME_CRUMB],
-	heading: { label: "บริการ", title: "บริการประชาชน", lead: SERVICES_LEAD },
-	icon: "users",
-	leadLinks: SERVICES_LEAD_LINKS,
-	collection: "services",
-	pageSize: PAGE_SIZE,
-	noneYet: "ยังไม่มีข้อมูลบริการ",
-	pastLast: "ไม่พบบริการในหน้านี้",
-	form: {
-		name: "กรองบริการ",
-		unmatched: `category=${syntheticSlug("no-such-category")}`,
-		empty: FILTERED_EMPTY,
-	},
-	admin: () => admin,
-	publishItem: async (label) => {
-		const service = await createService(label, { name: "ฮ บริการ" });
-		await publishEntryAt(admin, "services", service.id, LIST_END);
-		return service;
-	},
-	itemsMove: "cards",
-});
-
-/** The demo dataset's longest Service name (scripts/demo-dataset/content.ts), without its mark. */
-const LONGEST_SERVICE_NAME = "ร้องเรียนการปฏิบัติงานหรือการให้บริการ";
-
-/** A summary longer than the three lines a card shows of it, at every width. */
-const LONG_SUMMARY = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปบริการที่ยาวกว่าสามบรรทัดของการ์ด เพื่อทดสอบว่าการ์ดตัดสรุปไว้ที่สามบรรทัด ".repeat(6)}`;
-
-test("the catalog's card is the Homepage's: white, radius 22, 144 px high or more from 640 px, the Service's name an H2 at 18 / 30 semibold, the summary at 14 / 22 in text-secondary-on-soft, three lines at most from 640 px and hidden below, the 20 px arrow-right and the surface-soft circle in its lower right corner; below 640 px the icon, the name and the arrow sit centred on one line, with the demo dataset's longest Service name, on both sides of 640 px and down to 320 px", async ({
+// First in the suite, while the runtime holds only its own Services: each is returned to draft for
+// this test and published again at its own date.
+test("with no published Service, /services opens on the centred hero with its two links and no row of Service Categories, over the empty state's card with its drawing and ยังไม่มีข้อมูลบริการ, with no way back, no card and no pager", async ({
 	page,
 }) => {
-	const service = await createService("card-parts", {
-		name: `กา ${LONGEST_SERVICE_NAME}`,
-		data: { summary: LONG_SUMMARY },
-	});
-	await publish("services", service);
-	await page.goto("/services");
-	const card = listedItem(page, service.title);
-	const seen: Record<number, unknown> = {};
-	const expected: Record<number, unknown> = {};
-	for (const width of [1440, 768, 640, 639, 375, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		await card.scrollIntoViewIfNeeded();
-		await page.mouse.move(0, 0);
-		const phone = width < 640;
-		seen[width] = await serviceCardParts(card, phone);
-		expected[width] = await serviceCardPartsAsSpecified(page, phone, {
-			words: LONG_SUMMARY.trim(),
-			cut: "three lines",
+	test.setTimeout(90_000);
+	await whileNonePublished(admin, "services", async () => {
+		const response = await page.goto("/services");
+		expect(response?.status(), "GET /services").toBe(200);
+		const { categories, cards, pager, message, hero } = catalogParts(page);
+		expect({
+			form: await catalogForm(page),
+			counts: [await categories.count(), await cards.count(), await pager.count()],
+			related: await relatedLinks(page),
+			...(await emptyStateShown(message, hero)),
+		}).toEqual({
+			form: catalogFormAt(1440, 4),
+			counts: [0, 0, 0],
+			related: SERVICES_LEAD_LINKS,
+			...(await emptyStateAsSpecified(page, "ยังไม่มีข้อมูลบริการ", "care")),
 		});
-	}
-	expect(seen).toEqual(expected);
+	});
 });
 
-test("/services' two related links lie under its lead on the field, 16 px under it: surface-base words, semibold, at label size and underlined, each with a 16 px arrow-right after them and 44 px high; they sit 24 px apart on one row and, where they wrap, 4 px apart one under the other, and keep their colour under the pointer", async ({
-	page,
-}) => {
-	await page.goto("/services");
-	const lead = deepField(page).getByText(SERVICES_LEAD, { exact: true });
-	const links = leadLinksOf(page, { leadLinks: SERVICES_LEAD_LINKS });
-	await expectFieldLinks(page, links, [
-		[DESKTOP_VIEWPORT, "one row"],
-		[MOBILE_VIEWPORT, "two rows"],
-	]);
+/** The parts of the Service catalog, as the page shows them now. */
+function catalogParts(page: Page) {
+	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	return {
+		main,
+		hero,
+		title: hero.getByRole("heading", { level: 1, name: "บริการประชาชน", exact: true }),
+		lead: hero.getByText(SERVICES_LEAD, { exact: true }),
+		categories: hero.getByRole("navigation", { name: CATEGORIES_ROW, exact: true }),
+		links: hero.getByRole("list").filter({
+			has: page.getByRole("link", { name: SERVICES_LEAD_LINKS[0][0], exact: true }),
+		}),
+		cards: main.getByRole("article"),
+		pager: page.getByRole("navigation", { name: "การแบ่งหน้า" }),
+		message: main.getByTestId("empty-panel"),
+	};
+}
 
-	const [, first] = links[0];
-	for (const viewport of [DESKTOP_VIEWPORT, MOBILE_VIEWPORT]) {
-		await page.setViewportSize(viewport);
-		const at = `at ${viewport.width} px`;
-		const leadBox = await boxOf(lead, "the lead");
-		const one = await boxOf(first, "the first link");
-		expect(
-			one.y - (leadBox.y + leadBox.height),
-			`the links 16 px under the lead ${at}`,
-		).toBeCloseTo(16, 0);
-		expect(one.x, `the first link starts with the lead ${at}`).toBeCloseTo(leadBox.x, 0);
+/** The words and the address of each link under the catalog's chips. */
+const relatedLinks = (page: Page) =>
+	catalogParts(page)
+		.links.getByRole("link")
+		.evaluateAll((links) =>
+			links.map((link) => [link.textContent.trim(), link.getAttribute("href")]),
+		);
+
+/** How the catalog's hero lies as the page is laid out now. */
+async function catalogForm(page: Page) {
+	const { hero, title, lead, categories, links } = catalogParts(page);
+	const breadcrumb = hero.getByRole("navigation", { name: "เส้นทางนำทาง" });
+	const card = hero.locator("section");
+	return heroFormOf(page, {
+		hero,
+		words: [breadcrumb, title, lead, categories, links],
+		title,
+		card,
+	});
+}
+
+/** The catalog's hero of `words` parts in a window of `width`. */
+const catalogFormAt = (width: number, words = 5) =>
+	heroFormAsSpecified(width, { words, card: false, drawings: CATALOG_DRAWINGS });
+
+/** The first chip of the catalog's Service Categories and those of `terms`: there are others. */
+async function ownCategoryChips(page: Page, terms: readonly SyntheticTerm[]) {
+	const chips = await chipsOf(catalogParts(page).categories);
+	return chips.filter(
+		({ label }, index) => index === 0 || terms.some((term) => term.label === label),
+	);
+}
+
+/** Publish `count` Services of `category`, and give them in the catalog's order, by name. */
+async function publishServices(
+	label: string,
+	count: number,
+	category: SyntheticTerm,
+	data?: Record<string, unknown>,
+) {
+	const published: DraftFixture[] = [];
+	for (let index = 0; index < count; index += 1) {
+		const service = await createService(`${label}-${index}`, {
+			name: `กา ลำดับ ${String(index).padStart(2, "0")}`,
+			taxonomies: { service_category: [category.slug] },
+			...(data ? { data } : {}),
+		});
+		await publish("services", service);
+		published.push(service);
 	}
-});
+	return published;
+}
+
+/** The address of the catalog narrowed to `category`. */
+const narrowedTo = ({ slug }: SyntheticTerm) => `/services?category=${slug}`;
 
 test("/services lists only published Services by name, each with its summary and a link to its page", async ({
 	page,
@@ -275,107 +315,299 @@ test("/services lists only published Services by name, each with its summary and
 	);
 	await expect(card).toContainText(summary);
 
+	// Finding a Health Service is the directory, and guides and forms are Documents, not Services.
 	const main = page.getByRole("main");
-	await expect(
-		main.getByRole("link", { name: "ค้นหาหน่วยบริการสุขภาพที่เกี่ยวข้อง" }),
-		"finding a Health Service is the directory, not a Service",
-	).toHaveAttribute("href", "/health-services");
-	await expect(
-		main.getByRole("link", { name: "คู่มือและแบบฟอร์ม" }),
-		"guides and forms are Documents, not Services",
-	).toHaveAttribute("href", "/documents");
-});
-
-test("a Service's card shows the icon staff chose, or the standard icon without a choice, and the Service's name still names the card", async ({
-	page,
-}) => {
-	// Staff choose an icon by the Thai name of its picture (#248 comment 6826430670).
-	const unchosen = await createService("icon-unchosen", { name: "กา" });
-	const chosen = await createService("icon-chosen", { name: "กา", data: { icon: "เข็มฉีดยา" } });
-	for (const fixture of [unchosen, chosen]) await publish("services", fixture);
-
-	await page.goto("/services");
-	for (const [service, icon] of [
-		[unchosen, "hand-heart"],
-		[chosen, "syringe"],
-	] as const) {
-		await expectServiceIcon(listedItem(page, service.title), icon, service.title);
+	for (const [name, href] of SERVICES_LEAD_LINKS) {
+		await expect(main.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
 	}
 });
 
-/** The numbers of Services the catalog's grid is read with (spec #338 decision 13). */
-const GRID_COUNTS = [1, 2, 4, 12];
-
-test("the catalog's cards go three to a row from 1,024 px, two from 640 px and one below, 20 px apart from 640 px and 12 px below, at one, two, four and twelve Services, with no rule for four", async ({
+test("the catalog opens on the centred hero: its breadcrumb, H1, lead, Service Categories and two links one under another in the middle, with no label over the H1, a shield and a syringe at its top corners from 1,024 px that reach no word, and none below; its H1 is 52 px at most and its wave ends in the white under it", async ({
 	page,
 }) => {
-	test.setTimeout(240_000);
-	const published: DraftFixture[] = [];
-	const seen: unknown[] = [];
-	const expected: unknown[] = [];
-	try {
-		await whileNonePublished(admin, "services", async () => {
-			const cells = cardList(page).grid.getByRole("listitem");
-			for (const count of GRID_COUNTS) {
-				while (published.length < count) {
-					const service = await createService(`grid-${String(published.length).padStart(2, "0")}`);
-					await publish("services", service);
-					published.push(service);
+	const category = await createCategory("ก หมวดบนหัวหน้า");
+	await publishServices("hero", 1, category);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	await page.goto("/services");
+	const { hero, title } = catalogParts(page);
+	const white = await tokenColor(page, "surface-base");
+	seen.label = await page.getByRole("main").getByText("บริการ", { exact: true }).count();
+	expected.label = 0;
+	seen.wave = (await hero.count()) === 1 && (await waveAndNext(hero));
+	expected.wave = { wave: white, whole: true, next: white };
+	for (const width of HERO_WIDTHS) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = {
+			form: await catalogForm(page),
+			size: (await title.count()) === 1 && Math.round((await textStyle(title)).size * 10),
+		};
+		expected[width] = {
+			form: catalogFormAt(width),
+			size: Math.round(fluid(width, 30, 0.044, 52) * 10),
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("the catalog's two links stand 16 px under the chips, 28 px apart on one row and, where they wrap, 4 px apart one under the other: semibold brand-dark words with a 2 px underline and a 16 px arrow-right, 44 px high; under the pointer the underline turns whole and, with motion allowed, the arrow moves 4 px", async ({
+	page,
+}) => {
+	await publishServices("links", 1, await createCategory("ก หมวดเหนือลิงก์"));
+	await page.goto("/services");
+	const { categories, links } = catalogParts(page);
+	const both = links.getByRole("link");
+	const dark = await tokenColor(page, "brand-dark");
+	const lie = async () => {
+		if ((await both.count()) !== 2 || (await categories.count()) !== 1) return "a part is missing";
+		const over = await boxOf(categories, "the chips");
+		const [first, second] = [await boxOf(both.nth(0), "one"), await boxOf(both.nth(1), "two")];
+		const row = Math.abs(second.y - first.y) < 1;
+		return {
+			under: Math.round(first.y - over.y - over.height),
+			row,
+			apart: Math.round(row ? second.x - first.x - first.width : second.y - first.y - first.height),
+			high: [Math.round(first.height), Math.round(second.height)],
+		};
+	};
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of [1440, 1024, 768, 640, 375, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		const row = width >= 640;
+		seen[width] = await lie();
+		expected[width] = { under: 16, row, apart: row ? 28 : 4, high: [44, 44] };
+	}
+	await page.setViewportSize(DESKTOP_VIEWPORT);
+	const look = () =>
+		both.evaluateAll((all) =>
+			all.map((link) => {
+				const words = link.querySelector("span");
+				const arrow = link.querySelector("svg.lucide-arrow-right");
+				const style = getComputedStyle(link);
+				return {
+					colour: style.color,
+					weight: style.fontWeight,
+					line: words && getComputedStyle(words).borderBottomWidth,
+					whole: words && getComputedStyle(words).borderBottomColor === style.color,
+					arrow: arrow && [getComputedStyle(arrow).width, arrow.getAttribute("aria-hidden")],
+					moved: arrow && getComputedStyle(arrow).translate,
+				};
+			}),
+		);
+	const still = { colour: dark, weight: "600", line: "2px", whole: false, arrow: ["16px", "true"] };
+	await page.mouse.move(0, 0);
+	seen.rest = await look();
+	expected.rest = [
+		{ ...still, moved: "none" },
+		{ ...still, moved: "none" },
+	];
+	for (const [motion, moved] of [
+		["reduce", "none"],
+		["no-preference", "4px"],
+	] as const) {
+		await page.emulateMedia({ reducedMotion: motion });
+		if ((await both.count()) === 2) await both.first().hover();
+		const pointed = { ...still, whole: true, moved };
+		expected[motion] = pointed;
+		seen[motion] = await settled(async () => (await look())[0], pointed);
+	}
+	expect(seen).toEqual(expected);
+});
+
+/** The tokens of the Service cards' six tints, by a card's place (DESIGN.md §3.1). */
+const TINTS = [
+	"plain-visual-to",
+	"sky",
+	"peach",
+	"procurement-border",
+	"accent-warm",
+	"sage",
+] as const;
+
+test("each Service is a Service card: its Service Category at 13 px in text-primary 2 px over its name, an H2, which alone names its one link, its whole summary at every width and the drawing of its icon name, care without one, on the tint of its place; one without a category or a summary shows its name alone", async ({
+	page,
+}) => {
+	const category = await createCategory("ก หมวดของการ์ด");
+	const summary = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปบริการที่ยาวหลายบรรทัดและแสดงครบทุกความกว้าง ".repeat(5).trim()}`;
+	const taxonomies = { service_category: [category.slug] };
+	const full = await createService("card-full", {
+		name: "กา ก",
+		data: { summary, icon: "เข็มฉีดยา" },
+		taxonomies,
+	});
+	const plain = await createService("card-plain", { name: "กา ข", taxonomies });
+	// No category: it is on the whole catalog alone, first by its name.
+	const bare = await createService("card-bare", { name: "กา กก", data: { icon: "ใบไม้" } });
+	for (const service of [full, plain, bare]) await publish("services", service);
+	const more = await publishServices("card-more", 5, category);
+
+	await page.goto(narrowedTo(category));
+	const { cards, main } = catalogParts(page);
+	const grid = main.getByRole("list").filter({ has: page.getByRole("article") });
+	const first = cards.first();
+	const seen: Record<string, unknown> = {
+		titles: await listedTitles(page),
+		levels: await cards
+			.getByRole("heading")
+			.evaluateAll((all) => [...new Set(all.map((heading) => heading.localName))]),
+		links: await first
+			.getByRole("link")
+			.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+		named: await first.getByRole("link", { name: full.title, exact: true }).count(),
+		drawings: await drawingsShown(grid),
+		tints: await cards
+			.getByTestId("service-surface")
+			.evaluateAll((all) =>
+				all.map(
+					(surface) =>
+						/135deg[^,]*, (.+?\)) 0%/.exec(getComputedStyle(surface).backgroundImage)?.[1],
+				),
+			),
+	};
+	const tints = await Promise.all(TINTS.map((token) => tokenColor(page, token)));
+	const expected: typeof seen = {
+		titles: [full, plain, ...more].map(({ title }) => title),
+		levels: ["h2"],
+		links: [`/services/${full.slug}`],
+		named: 1,
+		drawings: { names: ["syringe", ...Array.from({ length: 6 }, () => "care")], hidden: true },
+		tints: [...tints, tints[0]],
+	};
+	const ink = await tokenColor(page, "text-primary");
+	for (const width of [1440, 1024, 640, 639, 375, 320]) {
+		await page.setViewportSize({ width, height: 900 });
+		const label = first.getByText(category.label, { exact: true });
+		const shown = (await label.count()) === 1;
+		const name = await boxOf(first.getByRole("heading"), "the name");
+		const over = shown ? await boxOf(label, "the category") : undefined;
+		const { size, colour } = shown
+			? await textStyle(label)
+			: { size: undefined, colour: undefined };
+		seen[width] = {
+			full: await linesOf(first),
+			plain: await linesOf(cards.nth(1)),
+			label: over && [size, colour, Math.round(name.y - over.y - over.height)],
+		};
+		expected[width] = {
+			full: [category.label, full.title, summary],
+			plain: [category.label, plain.title],
+			label: [13, ink, 2],
+		};
+	}
+	await page.goto("/services");
+	const alone = listedItem(page, bare.title);
+	seen.bare = [await linesOf(alone), await drawingsShown(alone)];
+	expected.bare = [[bare.title], { names: ["leaf"], hidden: true }];
+	expect(seen).toEqual(expected);
+});
+
+test("a Service of two Service Categories names its first, and in a view narrowed to either names the one chosen", async ({
+	page,
+}) => {
+	const first = await createCategory("ก หมวดแรก");
+	const second = await createCategory("ข หมวดที่สอง");
+	const service = await createService("two-categories", {
+		name: "กา",
+		taxonomies: { service_category: [first.slug, second.slug] },
+	});
+	await publish("services", service);
+	const seen: string[] = [];
+	for (const path of ["/services", narrowedTo(first), narrowedTo(second)]) {
+		await page.goto(path);
+		seen.push((await linesOf(listedItem(page, service.title)))[0]);
+	}
+	expect(seen).toEqual([first, first, second].map(({ label }) => label));
+});
+
+/** The numbers of Services the catalog's grid is read with (spec #338 decision 13). */
+const GRID_COUNTS = [1, 2, 3, 4, 12];
+
+test("the catalog's cards go three to a row from 1,024 px, two from 640 px and one below, 12 px apart, 16 px from 768 px and 24 px from 1,100 px, all of a row as high, at one, two, three, four and twelve Services, with no rule for four; the section is white with the same room over and under them", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const category = await createCategory("ก หมวดตาราง");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const { cards } = catalogParts(page);
+	let published = 0;
+	for (const count of GRID_COUNTS) {
+		// The first of each batch has a summary, so a row holds cards of unequal words.
+		const summary = "สรุปบริการสำหรับประชาชนที่ยาวกว่าหนึ่งบรรทัดของการ์ดหนึ่งใบ";
+		for (; published < count; published += 1) {
+			const service = await createService(`grid-${published}`, {
+				name: `กา ${String(published).padStart(2, "0")}`,
+				taxonomies: { service_category: [category.slug] },
+				...(published % 3 === 0 ? { data: { summary } } : {}),
+			});
+			await publish("services", service);
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.goto(narrowedTo(category));
+		await expect(cards).toHaveCount(count);
+		for (const width of [1440, 1100, 1099, 1024, 1023, 768, 767, 640, 639, 375, 320]) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `${count} at ${width} px`;
+			const rows = await itemsPerRow(cards);
+			const boxes = await cards.evaluateAll((all) =>
+				all.map((card) => {
+					// The tinted surface, which a card that stretches alone would leave behind.
+					const surface = card.querySelector('[data-testid="service-surface"]') ?? card;
+					const { x, y, width, height } = surface.getBoundingClientRect();
+					return { x, y, width, height };
+				}),
+			);
+			const below = boxes[rows[0]];
+			const section = await cards.first().evaluate((card) => {
+				let part = card.parentElement!;
+				while (!part.previousElementSibling?.matches('[data-testid="page-hero"]')) {
+					if (!part.parentElement) return "no hero over the cards";
+					part = part.parentElement;
 				}
-				await page.setViewportSize(DESKTOP_VIEWPORT);
-				await page.goto("/services");
-				await expect(cells).toHaveCount(count);
-				for (const width of [1440, 1024, 1023, 768, 640, 639, 375]) {
-					await page.setViewportSize({ width, height: 900 });
-					const rows = await itemsPerRow(cells);
-					const boxes = [];
-					for (const index of [0, 1, rows[0]]) {
-						boxes.push(
-							index < count ? await boxOf(cells.nth(index), `card ${index + 1}`) : undefined,
-						);
-					}
-					const [first, second, below] = boxes;
-					seen.push({
-						count,
-						width,
-						rows,
-						across: rows[0] > 1 ? Math.round(second!.x - (first!.x + first!.width)) : undefined,
-						down: below ? Math.round(below.y - (first!.y + first!.height)) : undefined,
-					});
-					const perRow = width >= 1024 ? 3 : width >= 640 ? 2 : 1;
-					const gap = width >= 640 ? 20 : 12;
-					const rowsExpected: number[] = [];
-					for (let left = count; left > 0; left -= perRow)
-						rowsExpected.push(Math.min(perRow, left));
-					expected.push({
-						count,
-						width,
-						rows: rowsExpected,
-						across: rowsExpected[0] > 1 ? gap : undefined,
-						down: rowsExpected.length > 1 ? gap : undefined,
-					});
-				}
-			}
-		});
-	} finally {
-		for (const service of published) {
-			expect
-				.soft((await unpublishEntry(admin, "services", service.id)).ok, service.slug)
-				.toBe(true);
+				const list = card.closest("ul")!.getBoundingClientRect();
+				const box = part.getBoundingClientRect();
+				return {
+					ground: getComputedStyle(part).backgroundColor,
+					rooms: [Math.round(list.top - box.top), Math.round(box.bottom - list.bottom)],
+				};
+			});
+			seen[where] = {
+				rows,
+				across: rows[0] > 1 ? Math.round(boxes[1].x - boxes[0].x - boxes[0].width) : undefined,
+				down: below ? Math.round(below.y - boxes[0].y - boxes[0].height) : undefined,
+				alike: boxes
+					.slice(0, rows[0])
+					.every(({ height }) => Math.abs(height - boxes[0].height) < 1),
+				section,
+			};
+			const perRow = width >= 1024 ? 3 : width >= 640 ? 2 : 1;
+			const gap = width >= 1100 ? 24 : width >= 768 ? 16 : 12;
+			const room = Math.round(fluid(width, 28, 0.04, 56));
+			expected[where] = {
+				rows: Array.from({ length: Math.ceil(count / perRow) }, (_, row) =>
+					Math.min(perRow, count - row * perRow),
+				),
+				across: Math.min(perRow, count) > 1 ? gap : undefined,
+				down: count > perRow ? gap : undefined,
+				alike: true,
+				section: { ground: await tokenColor(page, "surface-base"), rooms: [room, room] },
+			};
 		}
 	}
 	expect(seen).toEqual(expected);
 });
 
-test("the Service Category filter offers only the categories of published Services in label order, narrows /services, stays in the address and reproduces from a shared address", async ({
+test("/services offers ทุกหมวด and then a chip for each Service Category that published Services carry, in label order, each at its ?category= address, the one the address names chosen in brand-dark with white words; a category that no Service or only a draft carries is not offered, and an address naming one shows ไม่พบบริการในหมวดที่เลือก with no chip chosen; the form is gone", async ({
 	page,
 	browser,
 }) => {
-	// Made ร before บ, so EmDash lists them in that order, and the filter must offer them by label.
+	// Made ร before บ, so EmDash lists them in that order, and the chips must offer them by label.
 	const complaints = await createCategory("ร้องเรียน เสนอแนะ");
 	const volunteers = await createCategory("บริการสำหรับ อสม.");
 	const unused = await createCategory("หมวดที่ยังไม่มีบริการ");
 	const draftOnly = await createCategory("หมวดที่มีแต่ฉบับร่าง");
+	const own = [complaints, volunteers, unused, draftOnly];
 	const complaint = await createService("filter-complaint", {
 		name: "ก ร้องเรียนการให้บริการ",
 		taxonomies: { service_category: [complaints.slug] },
@@ -395,88 +627,288 @@ test("the Service Category filter offers only the categories of published Servic
 		taxonomies: { service_category: [draftOnly.slug] },
 	});
 
+	const offers = [
+		[ALL_CATEGORIES, "/services"],
+		[volunteers.label, narrowedTo(volunteers)],
+		[complaints.label, narrowedTo(complaints)],
+	] as const;
+	const canonical = async (view: Page) =>
+		view.locator('link[rel="canonical"]').getAttribute("href");
 	await page.goto("/services");
-	const filters = page.getByRole("form", { name: "กรองบริการ" });
-	const categoryField = filters.getByLabel("หมวดบริการ");
-	await expect(categoryField.locator("option").first(), "the first choice is no filter").toHaveText(
-		"ทุกหมวด",
-	);
-	expect(
-		await offeredLabels(categoryField, [complaints, volunteers, unused, draftOnly]),
-		"the categories of published Services in label order, without one that no Service or only a draft carries",
-	).toEqual([volunteers.label, complaints.label]);
+	const { main, categories, cards, message, pager } = catalogParts(page);
+	const seen: Record<string, unknown> = {
+		controls: await main.locator("form, select, button").count(),
+		// The row's name is for assistive technology alone.
+		named: await categories.evaluateAll((rows) =>
+			rows.map((row) => [row.getAttribute("aria-label"), row.querySelectorAll("span").length]),
+		),
+		whole: await ownCategoryChips(page, own),
+	};
+	const expected: typeof seen = {
+		controls: 0,
+		named: [[CATEGORIES_ROW, 0]],
+		whole: await chipsWith(page, offers, ALL_CATEGORIES),
+	};
+	for (const [term, listed] of [
+		[complaints, [complaint, both]],
+		[volunteers, [both, volunteer]],
+	] as const) {
+		// A shared address reproduces the view in another browser.
+		const context = await browser.newContext();
+		try {
+			const other = await context.newPage();
+			await other.goto(narrowedTo(term));
+			seen[term.label] = {
+				chips: await ownCategoryChips(other, own),
+				titles: ownTitles(await listedTitles(other), all),
+				canonical: await canonical(other),
+				links: await relatedLinks(other),
+			};
+			expected[term.label] = {
+				chips: await chipsWith(page, offers, term.label),
+				titles: listed.map(({ title }) => title),
+				canonical: `${origin}${narrowedTo(term)}`,
+				links: SERVICES_LEAD_LINKS,
+			};
+		} finally {
+			await context.close();
+		}
+	}
+	for (const slug of [unused.slug, draftOnly.slug, syntheticSlug("no-such-category")]) {
+		const path = `/services?category=${slug}`;
+		const { words, label, href } = FILTERED_EMPTY;
+		const response = await page.goto(path);
+		seen[path] = {
+			status: response?.status(),
+			chips: await ownCategoryChips(page, own),
+			...(await emptyViewShown(page, { message, rows: cards, pager, words, label })),
+		};
+		expected[path] = {
+			status: 200,
+			chips: await chipsWith(page, offers, undefined),
+			...(await emptyViewAsSpecified(page, href, "care")),
+		};
+	}
+	expect(seen).toEqual(expected);
+});
 
-	await categoryField.selectOption({ label: complaints.label });
-	await filters.getByRole("button", { name: "แสดงผล" }).click();
-	await page.waitForLoadState();
-	expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
-		category: complaints.slug,
-	});
-	expect(ownTitles(await listedTitles(page), all), "one category").toEqual([
-		complaint.title,
-		both.title,
-	]);
-	await expect(categoryField).toHaveValue(complaints.slug);
+test("a narrowed catalog pages through with its Service Category kept in the address and its chip chosen", async ({
+	page,
+}) => {
+	const category = await createCategory("หมวดแบ่งหน้า");
+	const titles = (await publishServices("page", PAGE_SIZE + 1, category)).map(({ title }) => title);
+	const chosen = () =>
+		catalogParts(page).categories.locator('[aria-current="true"]').allTextContents();
+
+	await page.goto(narrowedTo(category));
+	expect(await listedTitles(page), "the first page").toEqual(titles.slice(0, PAGE_SIZE));
+	const { pager } = catalogParts(page);
+	await pager.getByRole("link", { name: "หน้าถัดไป" }).click();
+	await expect(page).toHaveURL(`${narrowedTo(category)}&page=2`);
+	expect(await listedTitles(page), "the second page").toEqual(titles.slice(PAGE_SIZE));
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		"href",
-		`${origin}/services?category=${complaints.slug}`,
+		`${origin}${narrowedTo(category)}&page=2`,
 	);
+	expect({
+		chosen: (await chosen()).map((label) => label.trim()),
+		form: await catalogForm(page),
+		number: await pager.getByText("หน้า 2", { exact: true }).count(),
+	}).toEqual({ chosen: [category.label], form: catalogFormAt(1440), number: 1 });
+});
 
-	const context = await browser.newContext();
-	try {
-		const other = await context.newPage();
-		await other.goto(page.url());
-		expect(
-			ownTitles(await listedTitles(other), all),
-			"the shared address reproduces the results",
-		).toEqual([complaint.title, both.title]);
-	} finally {
-		await context.close();
-	}
-
-	await page.goto(`/services?category=${volunteers.slug}`);
-	expect(ownTitles(await listedTitles(page), all), "the other category").toEqual([
-		both.title,
-		volunteer.title,
-	]);
-	await filters.getByRole("link", { name: "ล้างตัวกรอง" }).click();
-	await expect(page).toHaveURL("/services");
-
-	for (const path of [
-		`/services?category=${unused.slug}`,
-		`/services?category=${draftOnly.slug}`,
-		`/services?category=${syntheticSlug("no-such-category")}`,
+test("a page past the last of the catalog keeps the centred hero and shows ไม่พบบริการในหน้านี้ in the empty state's card, whose way back keeps the Service Category, with no pager", async ({
+	page,
+}) => {
+	const category = await createCategory("ก หน้าเกิน");
+	await publishServices("past", 1, category);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [path, back] of [
+		["/services?page=10000", "/services"],
+		[`${narrowedTo(category)}&page=2`, narrowedTo(category)],
 	]) {
-		await expectFilteredEmpty(page, path, FILTERED_EMPTY);
+		const response = await page.goto(path);
+		const { cards: rows, message, pager } = catalogParts(page);
+		const words = "ไม่พบบริการในหน้านี้";
+		const label = "กลับไปหน้าแรกของรายการ";
+		seen[path] = {
+			status: response?.status(),
+			...(await emptyViewShown(page, { message, rows, pager, words, label })),
+			form: await catalogForm(page),
+		};
+		expected[path] = {
+			status: 200,
+			...(await emptyViewAsSpecified(page, back, "care")),
+			form: catalogFormAt(1440),
+		};
 	}
+	expect(seen).toEqual(expected);
 });
 
-test("a filtered catalog pages through with its filter kept", async ({ page }) => {
-	const category = await createCategory("หมวดแบ่งหน้า");
-	const fixtures: DraftFixture[] = [];
-	for (let index = 0; index <= PAGE_SIZE; index += 1) {
-		fixtures.push(
-			await createService(`page-${index}`, {
-				name: `บริการลำดับ ${String(index).padStart(2, "0")}`,
-				taxonomies: { service_category: [category.slug] },
-			}),
-		);
-	}
-	for (const fixture of fixtures) await publish("services", fixture);
-	const titles = fixtures.map((fixture) => fixture.title);
-
-	await page.goto(`/services?category=${category.slug}`);
-	expect(await listedTitles(page), "the first page").toEqual(titles.slice(0, PAGE_SIZE));
-	await page
-		.getByRole("navigation", { name: "การแบ่งหน้า" })
-		.getByRole("link", { name: "หน้าถัดไป" })
-		.click();
-	await expect(page).toHaveURL(`/services?category=${category.slug}&page=2`);
-	expect(await listedTitles(page), "the second page").toEqual(titles.slice(PAGE_SIZE));
-	await expect(page.getByRole("form", { name: "กรองบริการ" }).getByLabel("หมวดบริการ")).toHaveValue(
-		category.slug,
-	);
+test("the catalog moves only when motion is allowed: its hero, its pager and an empty state show at once, each drawing plays one round, and a card below the window waits and shows as it comes in or takes the keyboard's focus; with reduced motion preferred, and on paper, nothing moves", async ({
+	page,
+}) => {
+	await publishServices("motion", PAGE_SIZE + 1, await createCategory("ก เคลื่อนไหว"));
+	const { hero, title, lead, categories, links, cards, pager, message } = catalogParts(page);
+	const { seen, expected } = await listMotion(page, {
+		path: "/services",
+		hero,
+		cards,
+		atOnce: { title, lead, categories, links, pager },
+		message,
+		drawings: { card: CATALOG_DRAWINGS, centred: CATALOG_DRAWINGS },
+	});
+	expect(seen).toEqual(expected);
 });
+
+test("on the catalog the keyboard goes from the breadcrumb to the Service Categories, the two links, the cards and the pager, each stop's ring whole; every target is 44 px high and wide at least, and axe finds nothing at 375 and 1,440 px, on a first page, a narrowed one and an empty one", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const category = await createCategory("ก แป้นพิมพ์");
+	await publishServices("keyboard", PAGE_SIZE + 1, category);
+	const narrowed = narrowedTo(category);
+	const small: string[] = [];
+	for (const path of ["/services", narrowed, "/services?page=10000"]) {
+		await page.goto(path);
+		for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
+			await page.setViewportSize(viewport);
+			const where = `${path} at ${viewport.width} px`;
+			await expectNoAxeViolations(page, where);
+			await expectVisibleFocusOnEveryStop(page, where);
+			small.push(
+				...(await smallTargets(page.getByRole("main"))).map((name) => `${where}: ${name}`),
+			);
+		}
+	}
+	await page.goto(narrowed);
+	const { categories, links, cards, pager } = catalogParts(page);
+	await page.getByRole("navigation", { name: "เส้นทางนำทาง" }).getByRole("link").last().focus();
+	const missed = await stopsMissed(page, [
+		...(await categories.getByRole("link").all()),
+		...(await links.getByRole("link").all()),
+		...(await cards.getByRole("link").all()),
+		pager.getByRole("link", { name: "หน้าถัดไป" }),
+	]);
+	const counts = [await categories.count(), await links.count(), await cards.count()];
+	expect({ small, missed, counts }).toEqual({ small: [], missed: [], counts: [1, 1, PAGE_SIZE] });
+});
+
+test.describe("the catalog without JavaScript", () => {
+	test.use({ javaScriptEnabled: false });
+
+	test("it shows its hero and its cards, and a Service Category's chip, ทุกหมวด and the pager each open their view", async ({
+		page,
+	}) => {
+		const category = await createCategory("ก ไม่ใช้สคริปต์");
+		const items = await publishServices("no-js", PAGE_SIZE + 1, category);
+		await page.goto("/services");
+		const { lead, categories, cards, pager } = catalogParts(page);
+		await expect(cards.first()).toBeVisible();
+		const press = (row: Locator, name: string) => pressedView(row, name, items);
+		expect([
+			await lead.count(),
+			await press(categories, category.label),
+			await press(pager, "หน้าถัดไป"),
+			(await press(categories, ALL_CATEGORIES))[0],
+		]).toEqual([
+			1,
+			[narrowedTo(category), PAGE_SIZE],
+			[`${narrowedTo(category)}&page=2`, 1],
+			"/services",
+		]);
+	});
+});
+
+test("under forced colours each chip, card and button of the catalog keeps an edge, the chosen chip's thicker than another's, a card draws no tint, and the hero draws no light", async ({
+	page,
+}) => {
+	const category = await createCategory("ก สีบังคับ");
+	await publishServices("forced", PAGE_SIZE + 1, category);
+	await page.emulateMedia({ forcedColors: "active" });
+	await page.goto(narrowedTo(category));
+	const { hero, categories, cards, pager, message } = catalogParts(page);
+	const chip = (name: string) => categories.getByRole("link", { name, exact: true });
+	const surface = cards.first().getByTestId("service-surface");
+	const edgeWidths = (part: Locator) =>
+		part.evaluateAll((all) => all.map((one) => getComputedStyle(one).borderTopWidth));
+	const seen: Record<string, unknown> = {
+		chosen: await keepsEdge(chip(category.label)),
+		other: await keepsEdge(chip(ALL_CATEGORIES)),
+		edges: [await edgeWidths(chip(category.label)), await edgeWidths(chip(ALL_CATEGORIES))],
+		card: await keepsEdge(surface),
+		tint: await surface.evaluateAll((all) =>
+			all.map((one) => getComputedStyle(one).backgroundImage),
+		),
+		pager: await keepsEdge(pager.getByRole("link", { name: "หน้าถัดไป" })),
+		lights: await lightsOf(hero),
+	};
+	await page.goto("/services?page=10000");
+	seen.empty = [await keepsEdge(message), await keepsEdge(message.getByRole("link"))];
+	expect(seen).toEqual({
+		chosen: true,
+		other: true,
+		edges: [["3px"], ["1px"]],
+		card: true,
+		tint: ["none"],
+		pager: true,
+		lights: [],
+		empty: [true, true],
+	});
+});
+
+test("on the catalog every text is whole from 320 to 1,440 px with the longest name and category and a long summary, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways, no name is held to a number of lines and no drawing reaches a word", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(240_000);
+	const category = await createCategory(LONGEST_TOPIC);
+	const summary = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปบริการที่ยาว ".repeat(8)}https://example.invalid/services/annual-health-service-plan-of-the-district-2570.pdf`;
+	for (let index = 0; index < 3; index += 1) {
+		const service = await createService("whole", {
+			name: LONGEST_TITLE,
+			data: { summary },
+			taxonomies: { service_category: [category.slug] },
+		});
+		await publish("services", service);
+	}
+	await expectTextsWhole({ page, playwright, baseURL }, [
+		"/services",
+		narrowedTo(category),
+		"/services?page=10000",
+	]);
+});
+
+/** The parts of a Service's page, as the page shows them now. */
+function pageParts(page: Page) {
+	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	const card = hero.locator("section");
+	const region = (name: string) => main.getByRole("region", { name, exact: true });
+	return {
+		main,
+		hero,
+		breadcrumb: hero.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+		categories: hero.getByRole("navigation", { name: CATEGORIES_ROW, exact: true }),
+		title: hero.getByRole("heading", { level: 1 }),
+		summary: hero.locator("h1 ~ p"),
+		// A Service has no row of facts beside its name, as a Health Service has.
+		facts: hero.locator("dl:not(section dl)"),
+		card,
+		external: card.getByRole("link", { name: /^ไปยังเว็บไซต์ของบริการ/ }),
+		note: card.getByText(/^ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงานไปยัง /),
+		region,
+		documents: region(RELATED),
+		offering: region(OFFERING),
+	};
+}
+
+const RELATED = "เอกสารที่เกี่ยวข้อง";
+const OFFERING = "หน่วยบริการสุขภาพที่ให้บริการนี้";
+const pathOf = ({ slug }: { slug: string }) => `/services/${slug}`;
+const marked = (words: string) => `${SYNTHETIC_FIXTURE_MARK} ${words}`;
 
 /** The wording a Service page gives each ownership type: who actually provides it (`00` §8.1). */
 const OWNERSHIP_WORDING = {
@@ -487,67 +919,263 @@ const OWNERSHIP_WORDING = {
 	external_digital: "หน่วยงานภายนอกให้บริการทางออนไลน์ เว็บไซต์นี้แนะนำช่องทางเข้าถึงเท่านั้น",
 } as const;
 
-test("a Service page says who actually provides it, in plain Thai, for each ownership type", async ({
+test("a Service's page opens on the light hero: a chip for each Service Category, a link to its view with none chosen, 12 px over the name, the page's one H1, 44 px at most, and the summary with the line breaks staff typed under it; the card ผู้ให้บริการ at their right from 1,024 px and under them below it, with who actually provides it in plain Thai, the unit staff wrote and, for one given elsewhere, its button and the line naming the site; a card of the link alone is headed เว็บไซต์ของบริการ; with none of these there is no card, a category alone makes none, and the words stand in the middle; the Service's own drawing and a heart, or care where its own is the heart, reach no word; axe finds no violation in any of these at 375 and 1,440 px", async ({
 	page,
 }) => {
-	const category = await createCategory("ร้องเรียน เสนอแนะ");
-	const provider = `${SYNTHETIC_FIXTURE_MARK} สำนักงานหลักประกันสุขภาพแห่งชาติ เขต 1 เชียงใหม่`;
-	const fixtures = [];
-	for (const type of Object.keys(OWNERSHIP_WORDING) as (keyof typeof OWNERSHIP_WORDING)[]) {
-		const service = await createService(`ownership-${type.replaceAll("_", "-")}`, {
+	test.setTimeout(240_000);
+	const categories = [
+		await createCategory("ก ตรวจคัดกรอง"),
+		await createCategory("ข ขอข้อมูลสุขภาพ"),
+	];
+	const summary = marked("ตรวจคัดกรองโรคเรื้อรังตามสิทธิ\nที่หน่วยบริการสุขภาพในพื้นที่");
+	const unit = marked("สำนักงานหลักประกันสุขภาพแห่งชาติ เขต 1 เชียงใหม่");
+	const site = "https://www.example.go.th/service";
+	const note = "ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงานไปยัง www.example.go.th";
+	const PROVIDER = "ผู้ให้บริการ";
+	const cases: Array<{
+		name: string;
+		data: Record<string, unknown>;
+		categories?: SyntheticTerm[];
+		/** The card's heading, sentence and unit; no card without. */
+		card?: { heading: string; says?: string; unit?: string; linked?: boolean };
+		drawings: string[];
+	}> = [
+		{
+			name: "the office's own, with two categories and a summary",
+			data: { ownership_type: "direct", summary, icon: "เข็มฉีดยา" },
+			categories,
+			card: { heading: PROVIDER, says: OWNERSHIP_WORDING.direct },
+			drawings: ["syringe", "heart"],
+		},
+		{
+			name: "coordinated, with its unit, the heart its own drawing",
+			data: { ownership_type: "coordinated", provider_text: unit, icon: "หัวใจและชีพจร" },
+			categories: [categories[0]],
+			card: { heading: PROVIDER, says: OWNERSHIP_WORDING.coordinated, unit },
+			drawings: ["heart", "care"],
+		},
+		{
+			name: "given by a Health Service",
+			data: { ownership_type: "related_health_service" },
+			card: { heading: PROVIDER, says: OWNERSHIP_WORDING.related_health_service },
+			drawings: ["care", "heart"],
+		},
+		{
+			name: "given elsewhere, with its unit and its address",
 			data: {
-				ownership_type: type,
-				...(type === "external_digital" ? { provider_text: provider } : {}),
+				ownership_type: "external_digital",
+				provider_text: unit,
+				external_url: site,
+				summary,
 			},
-			taxonomies: { service_category: [category.slug] },
+			categories: [categories[0]],
+			card: {
+				heading: PROVIDER,
+				says: OWNERSHIP_WORDING.external_digital,
+				unit,
+				linked: true,
+			},
+			drawings: ["care", "heart"],
+		},
+		{
+			name: "a unit alone",
+			data: { provider_text: unit },
+			card: { heading: PROVIDER, unit },
+			drawings: ["care", "heart"],
+		},
+		{
+			name: "an address alone",
+			data: { external_url: site },
+			card: { heading: "เว็บไซต์ของบริการ", linked: true },
+			drawings: ["care", "heart"],
+		},
+		{
+			name: "a category and a summary alone",
+			data: { summary, icon: "ใบไม้" },
+			categories: [categories[1]],
+			drawings: ["leaf", "heart"],
+		},
+		{ name: "its name alone", data: {}, drawings: ["care", "heart"] },
+	];
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [index, item] of cases.entries()) {
+		const own = item.categories ?? [];
+		const service = await createService(`hero-page-${index}`, {
+			data: item.data,
+			taxonomies: { service_category: own.map(({ slug }) => slug) },
 		});
 		await publish("services", service);
-		fixtures.push({ type, service });
-	}
-
-	/** Each page's field and the terms its card holds, read in turn and compared at the end. */
-	const seen: Record<string, unknown> = {};
-	const expected: Record<string, unknown> = {};
-	for (const { type, service } of fixtures) {
-		const response = await page.goto(`/services/${service.slug}`);
-		expect(response?.status(), `GET the ${type} Service`).toBe(200);
-		await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
-			service.title,
-		);
-		// The page opens on the deep field, and its details lie in the card over its edge (#344).
-		const parts = fieldParts(page);
-		seen[type] = {
-			field: await parts.field.count(),
-			card:
-				(await parts.card.count()) === 1 && (await parts.card.getByRole("term").allInnerTexts()),
+		await page.goto(pathOf(service));
+		const parts = pageParts(page);
+		const { card, external, title } = parts;
+		const words = async (part: Locator) =>
+			(await part.allTextContents()).map((text) => text.replace(/\s+/g, " ").trim());
+		seen[item.name] = {
+			headings: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
+			chips: await chipsOf(parts.categories),
+			summary: await parts.summary.evaluateAll((all) =>
+				all.map((line) => (line as HTMLElement).innerText),
+			),
+			card: await words(card.getByRole("heading", { level: 2 })),
+			named: item.card
+				? await parts.hero.getByRole("region", { name: item.card.heading, exact: true }).count()
+				: await card.count(),
+			unit: [await words(card.locator("dt")), await words(card.locator("dd"))],
+			said: await words(card.locator("p")),
+			link: await external.evaluateAll((links) =>
+				links.map((link) => [
+					link.textContent.replace(/\s+/g, " ").trim(),
+					link.getAttribute("href"),
+					link.getAttribute("target"),
+					link.getAttribute("rel"),
+				]),
+			),
 		};
-		expected[type] = {
-			field: 1,
-			card:
-				type === "external_digital"
-					? ["ผู้ให้บริการ", "หน่วยงานผู้ให้บริการ", "หมวดบริการ"]
-					: ["ผู้ให้บริการ", "หมวดบริการ"],
+		const has = item.card;
+		expected[item.name] = {
+			headings: [service.title],
+			chips: own.length
+				? await chipsWith(
+						page,
+						own.map((term) => [term.label, narrowedTo(term)] as const),
+						undefined,
+					)
+				: [],
+			summary: item.data.summary ? [summary] : [],
+			card: has ? [has.heading] : [],
+			named: has ? 1 : 0,
+			unit: has?.unit ? [["หน่วยงานผู้ให้บริการ"], [unit]] : [[], []],
+			said: [...(has?.says ? [has.says] : []), ...(has?.linked ? [note] : [])],
+			link: has?.linked
+				? [["ไปยังเว็บไซต์ของบริการ (เว็บไซต์ภายนอก)(เปิดในแท็บใหม่)", site, "_blank", "noopener"]]
+				: [],
 		};
-		await expect(detailOf(page, "ผู้ให้บริการ"), type).toHaveText(OWNERSHIP_WORDING[type]);
-		await expect(
-			detailOf(page, "หมวดบริการ").getByRole("link", { name: category.label }),
-		).toHaveAttribute("href", `/services?category=${category.slug}`);
-		if (type === "external_digital") {
-			await expect(detailOf(page, "หน่วยงานผู้ให้บริการ")).toHaveText(provider);
-		} else {
-			await expect(page.getByRole("term").filter({ hasText: "หน่วยงานผู้ให้บริการ" })).toHaveCount(
-				0,
-			);
+		for (const width of HERO_WIDTHS) {
+			const where = `${item.name} at ${width} px`;
+			const read = await itemHeroAt(page, width, {
+				parts: { ...parts, label: parts.categories, title },
+				under: item.data.summary ? [["summary", parts.summary, () => 8]] : [],
+				labelled: own.length > 0,
+				says: [],
+				withCard: has !== undefined,
+				drawings: item.drawings,
+			});
+			const last = await shownBox(item.data.summary ? parts.summary : title);
+			const under = width < 1024 ? await shownBox(card) : undefined;
+			seen[where] = {
+				...read.seen,
+				overCard: last && under && Math.round(under.y - last.y - last.height),
+			};
+			expected[where] = {
+				...read.expected,
+				overCard: has && width < 1024 ? Math.round(fluid(width, 36, 0.044, 46)) : undefined,
+			};
+			if (width === 375 || width === 1440) await expectNoAxeViolations(page, where);
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		if (index === 0) {
+			await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.services], service.title);
+			await expect(menuEntry(page, "บริการประชาชน")).toHaveAttribute("aria-current", "true");
 		}
 	}
+	expect(seen).toEqual(expected);
+});
 
-	await expectBreadcrumb(
-		page,
-		[HOME_CRUMB, SECTION_CRUMBS.services],
-		fixtures.at(-1)!.service.title,
-	);
-	await expect(menuEntry(page, "บริการประชาชน")).toHaveAttribute("aria-current", "true");
-	expect(seen, "each page on the field, its details in the card").toEqual(expected);
+test("the card of a Service's page: white, radius 28, the lift shadow; its H2 at 22 px, 14 px under it the sentence at 600 in brand-dark, then หน่วยงานผู้ให้บริการ at 14 px over the unit, 16 px under a 1 px rule, then the button, a brand-dark pill 48 px high at least that turns brand-primary under the pointer, and 8 px under it the line naming the site at 14 px; the drawings at its corners take no press", async ({
+	page,
+}) => {
+	const service = await createService("card-look", {
+		data: {
+			ownership_type: "external_digital",
+			provider_text: marked("สำนักงานหลักประกันสุขภาพแห่งชาติ"),
+			external_url: "https://www.example.go.th/service",
+		},
+	});
+	await publish("services", service);
+	await page.goto(pathOf(service));
+	const { hero, card, external } = pageParts(page);
+	const [white, dark, primary, quiet, ink, rule] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "brand-primary"),
+		await tokenColor(page, "text-secondary-on-soft"),
+		await tokenColor(page, "text-primary"),
+		await tokenColor(page, "border-default"),
+	];
+	const read = () =>
+		card.evaluate((card) => {
+			const [heading, says, list, term, unit, link] = ["h2", "p", "dl", "dt", "dd", "a"].map(
+				(part) => card.querySelector(part),
+			);
+			const note = card.querySelector("a ~ p");
+			if (!heading || !says || !list || !term || !unit || !link || !note)
+				return "a part is missing";
+			const px = (length: number) => Math.round(length);
+			const box = (part: Element) => part.getBoundingClientRect();
+			const look = getComputedStyle(card);
+			const type = (part: Element) => {
+				const { fontSize, fontWeight, color } = getComputedStyle(part);
+				return [fontSize, fontWeight, color];
+			};
+			const [holder, line, pill] = [box(card), getComputedStyle(list), getComputedStyle(link)];
+			return {
+				card: [look.borderTopLeftRadius, look.backgroundColor, look.boxShadow],
+				inside: [px(box(heading).left - holder.left), px(box(heading).top - holder.top)],
+				after: px(holder.bottom - box(note).bottom),
+				types: [heading, says, term, unit, link, note].map(type),
+				apart: [px(box(says).top - box(heading).bottom), px(box(note).top - box(link).bottom)],
+				rule: [line.borderTopWidth, line.borderTopColor, px(box(term).top - box(list).top)],
+				order: [says, list, link, note].every(
+					(part, index, all) => index === 0 || box(part).top >= box(all[index - 1]).bottom,
+				),
+				button: [pill.backgroundColor, pill.borderTopLeftRadius, box(link).height >= 47.5],
+				within: box(link).right <= holder.right && box(link).left >= holder.left,
+				// The arrow stands after the words, on the middle of their lines, however many they take.
+				arrow: [...link.querySelectorAll("svg")].map((arrow) =>
+					px(box(arrow).top + box(arrow).height / 2 - box(link).top - box(link).height / 2),
+				),
+			};
+		});
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const lift = await tokenShadow(page, "lift");
+	const specified = (width: number, pill = dark) => {
+		const inside = Math.round(fluid(width, 16, 0.024, 28));
+		return {
+			card: ["28px", white, lift],
+			inside: [inside, inside],
+			after: Math.round(fluid(width, 40, 0.046, 64)),
+			types: [
+				["22px", "500", dark],
+				["16px", "600", dark],
+				["14px", "400", quiet],
+				["16px", "400", ink],
+				["16px", "600", white],
+				["14px", "400", quiet],
+			],
+			apart: [14, 8],
+			// The rule itself, then 16 px.
+			rule: ["1px", rule, 17],
+			order: true,
+			button: [pill, "999px", true],
+			within: true,
+			arrow: [0],
+		};
+	};
+	for (const width of HERO_WIDTHS) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = (await card.count()) === 1 && (await read());
+		expected[width] = specified(width);
+	}
+	await page.setViewportSize(DESKTOP_VIEWPORT);
+	if ((await external.count()) === 1) await external.hover();
+	await page.waitForTimeout(400);
+	seen.hover = (await card.count()) === 1 && (await read());
+	expected.hover = specified(DESKTOP_VIEWPORT.width, primary);
+	seen.pressed = (await hero.count()) === 1 && new Set(await drawingsPressed(hero));
+	expected.pressed = new Set([false]);
+	expect(seen).toEqual(expected);
 });
 
 /** The guidance headings of a Service page, in the order the page gives them. */
@@ -562,10 +1190,11 @@ const GUIDANCE_HEADINGS = [
 	"หมายเหตุ",
 ];
 
-test("a Service page shows each guidance field that is set, in order, and leaves out the empty ones", async ({
+test("a Service page shows each guidance field that is set, in order, with the line breaks staff typed, and leaves out the empty ones", async ({
 	page,
 }) => {
 	const text = (name: string) => `${SYNTHETIC_FIXTURE_MARK} ${name}`;
+	const notes = text("เก็บข้อมูลผู้ร้องเรียนเป็นความลับ\nและแจ้งผลเป็นหนังสือ");
 	const full = await createService("guidance-full", {
 		data: {
 			summary: text("ร้องเรียนการปฏิบัติงานของเจ้าหน้าที่"),
@@ -573,6 +1202,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 				{ label: "ยื่นเรื่องด้วยตนเองที่สำนักงาน" },
 				{ label: "โทรศัพท์ 054 000 000", url: "tel:054000000" },
 				{ label: "ดาวน์โหลดแบบคำร้อง", url: "/documents" },
+				{ label: "ส่งเรื่องทางออนไลน์", url: "/contact/feedback" },
 			],
 			eligibility: [portableTextBlock(text("ประชาชนทั่วไปที่ได้รับผลกระทบ"))],
 			steps: [
@@ -583,7 +1213,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 			contact_location_guidance: [portableTextBlock(text("งานบริหารทั่วไป ชั้น 1"))],
 			duration: text("ภายใน 15 วันทำการ"),
 			fees: text("ไม่มีค่าธรรมเนียม"),
-			notes: text("เก็บข้อมูลผู้ร้องเรียนเป็นความลับ"),
+			notes,
 		},
 	});
 	const minimal = await createService("guidance-minimal");
@@ -601,6 +1231,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 		"ยื่นเรื่องด้วยตนเองที่สำนักงาน",
 		"โทรศัพท์ 054 000 000",
 		"ดาวน์โหลดแบบคำร้อง",
+		"ส่งเรื่องทางออนไลน์",
 	]);
 	await expect(channels.nth(0).getByRole("link"), "a channel without a link").toHaveCount(0);
 	const phone = channels.nth(1).getByRole("link", { name: "โทรศัพท์ 054 000 000" });
@@ -609,6 +1240,12 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 	const onSite = channels.nth(2).getByRole("link", { name: "ดาวน์โหลดแบบคำร้อง", exact: true });
 	await expect(onSite).toHaveAttribute("href", "/documents");
 	await expect(onSite, "a link on this site opens no new tab").not.toHaveAttribute("target");
+
+	// How ร้องเรียน reaches the feedback page (Product Owner, 2026-12-30: #707 comment 8216328912,
+	// item 1).
+	await channels.nth(3).getByRole("link", { name: "ส่งเรื่องทางออนไลน์", exact: true }).click();
+	await expect(page).toHaveURL(`${origin}/contact/feedback`);
+	await page.goBack();
 
 	await expect(section("คุณสมบัติและเงื่อนไข")).toContainText(
 		text("ประชาชนทั่วไปที่ได้รับผลกระทบ"),
@@ -619,7 +1256,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 	await expect(section("สถานที่และช่องทางติดต่อ")).toContainText(text("งานบริหารทั่วไป ชั้น 1"));
 	await expect(section("ระยะเวลาดำเนินการ")).toContainText(text("ภายใน 15 วันทำการ"));
 	await expect(section("ค่าธรรมเนียม")).toContainText(text("ไม่มีค่าธรรมเนียม"));
-	await expect(section("หมายเหตุ")).toContainText(text("เก็บข้อมูลผู้ร้องเรียนเป็นความลับ"));
+	expect(await section("หมายเหตุ").innerText(), "the line break staff typed").toContain(notes);
 
 	await page.goto(`/services/${minimal.slug}`);
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText(minimal.title);
@@ -677,11 +1314,17 @@ test("the external service link and a channel on another website are marked as l
 				.getByRole("link", { name: /^ติดต่อสำนักงาน/ }),
 		),
 		leavingNotes: await main.getByText(/^ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงาน/).count(),
+		// The same room under the card's last line as with a note, clear of the drawing (§9.7).
+		room: await pageParts(page).card.evaluate((card) => {
+			const { bottom } = card.querySelector("a")!.getBoundingClientRect();
+			return Math.round(card.getBoundingClientRect().bottom - bottom);
+		}),
 	};
 	expect(seen).toEqual({
 		external: { href: `${origin}/contact`, text: "ไปยังเว็บไซต์ของบริการ", target: null },
 		channel: { href: `${origin}/contact`, text: "ติดต่อสำนักงาน", target: null },
 		leavingNotes: 0,
+		room: 64,
 	});
 });
 
@@ -700,9 +1343,6 @@ const createHealthService = (
 		data,
 		...(services ? { references: { offered_services: services } } : {}),
 	});
-
-/** A place in the district, which gives a Health Service its map. */
-const AT_SONG = { coordinates: "18.4719, 100.1953" };
 
 test("a Service page links its related Documents in staff order, each with its download, and the Health Services that offer it by name, each with เปิดแผนที่ when it has coordinates, leaving out drafts, unpublished and trashed ones", async ({
 	page,
@@ -812,518 +1452,413 @@ test("a Service page links its related Documents in staff order, each with its d
 	).toEqual({ downloads: [1, 1], maps: [1, 0] });
 });
 
-test.describe("a Service's page on the field", () => {
-	/** Two categories, a two-line summary, every detail, the external link, guidance, two
-	 * Documents and two offering Health Services, the first with coordinates. */
-	let full: DraftFixture & {
-		categories: SyntheticTerm[];
-		documents: DraftFixture[];
-		offering: DraftFixture[];
+/** The width of a part of a Service's page, and whether it stands in the middle of the window. */
+const columnOf = (part: Locator) =>
+	part.evaluate((part) => {
+		const { left, right, width } = part.getBoundingClientRect();
+		const shown = document.documentElement.clientWidth;
+		return { middle: Math.abs(left - (shown - right)) <= 1, wide: Math.round(width) };
+	});
+
+/** What a part of a Service's page stands on: its ground, and the room over and under it. */
+const bandOf = (region: Locator) =>
+	region.evaluate((region) => {
+		let band = region;
+		while (getComputedStyle(band).backgroundColor === "rgba(0, 0, 0, 0)" && band.parentElement) {
+			band = band.parentElement;
+		}
+		const [outer, inner] = [band, band.firstElementChild!].map((part) =>
+			part.getBoundingClientRect(),
+		);
+		return {
+			ground: getComputedStyle(band).backgroundColor,
+			rooms: [Math.round(inner.top - outer.top), Math.round(outer.bottom - inner.bottom)],
+		};
+	});
+
+test("under the hero of a Service's page its guidance, its related Documents and the Health Services that offer it stand each in a section of its own, white and the page's tint in turn over those the page has, white first, each in one column in the middle, 960 px wide at most: the guidance with its parts 32 px apart under H2s in text-h3 brand-dark; the Documents as file rows, white on the tint and on the tint's colour on white; the Health Services as the directory's rows in one white panel, with an edge on white and the soft shadow on the tint, under หน่วยบริการทั้งหมด to the whole directory; each heading is the name alone; a page with none of them ends with its hero and 56 px", async ({
+	page,
+}) => {
+	test.setTimeout(180_000);
+	const file = await uploadSyntheticPdf(admin);
+	const documents = [
+		await createDocument("band-first", file),
+		await createDocument("band-second", file),
+	];
+	for (const document of documents) await publish("documents", document);
+	const make = async (label: string, guided: boolean, filed: boolean, offered: boolean) => {
+		const service = await createService(`band-${label}`, {
+			data: guided
+				? {
+						channels: [{ label: "ติดต่อหน่วยบริการสุขภาพที่ให้บริการด้วยตนเอง" }],
+						steps: [portableTextBlock(marked("นำบัตรประจำตัวประชาชนไปที่หน่วยบริการ"))],
+						fees: marked("ไม่มีค่าธรรมเนียม"),
+					}
+				: {},
+			...(filed ? { references: { documents: documents.map(({ id }) => id) } } : {}),
+		});
+		await publish("services", service);
+		return { service, guided, filed, offered };
 	};
-	/** Who provides it alone: a card of one row, without the external link. */
-	let detailsOnly: DraftFixture;
-	/** The external link alone: a card that holds the link and its note. */
-	let externalOnly: DraftFixture;
-	/** No category, no detail and no external link: no row of pills and no card. */
-	let bare: DraftFixture;
-	const pathOf = (fixture: DraftFixture) => `/services/${fixture.slug}`;
-	const SUMMARY = `${SYNTHETIC_FIXTURE_MARK} ตรวจคัดกรองโรคเรื้อรังตามสิทธิ\nที่หน่วยบริการสุขภาพในพื้นที่`;
-	const BARE_DURATION = `${SYNTHETIC_FIXTURE_MARK} ตอบกลับภายใน 3 วันทำการ`;
-	const RELATED = { label: "เอกสารเผยแพร่", title: "เอกสารที่เกี่ยวข้อง" };
-	const OFFERING = { label: "หน่วยบริการ", title: "หน่วยบริการสุขภาพที่ให้บริการนี้" };
-
-	test.beforeAll(async () => {
-		const categories = [
-			await createCategory("ตรวจคัดกรอง"),
-			await createCategory("ขอข้อมูลสุขภาพ"),
-		];
-		const file = await uploadSyntheticPdf(admin);
-		const documents = [
-			await createDocument("field-first", file),
-			await createDocument("field-second", file),
-		];
-		for (const document of documents) await publish("documents", document);
-		const text = (words: string) => `${SYNTHETIC_FIXTURE_MARK} ${words}`;
-		const created = await createService("field-full", {
-			data: {
-				summary: SUMMARY,
-				ownership_type: "coordinated",
-				provider_text: text("สำนักงานสาธารณสุขจังหวัดแพร่"),
-				external_url: "https://www.example.go.th/service",
-				channels: [{ label: "ติดต่อหน่วยบริการสุขภาพที่ให้บริการด้วยตนเอง" }],
-				steps: [portableTextBlock(text("นำบัตรประจำตัวประชาชนไปที่หน่วยบริการ"))],
-				duration: text("ภายใน 1 วันทำการ"),
-				fees: text("ไม่มีค่าธรรมเนียม"),
-			},
-			taxonomies: { service_category: categories.map((category) => category.slug) },
-			references: { documents: documents.map((document) => document.id) },
-		});
-		await publish("services", created);
-		const offering = [
-			await createHealthService("field-first", "ก รพ.สต.บ้านกลาง", {
-				data: { ...AT_SONG, address: text("45 หมู่ 3 ตำบลบ้านกลาง อำเภอสอง จังหวัดแพร่") },
-				services: [created.id],
-			}),
-			await createHealthService("field-second", "ข โรงพยาบาลสอง", {
-				data: { operational_status: "temporarily_closed" },
-				services: [created.id],
-			}),
-		];
-		for (const healthService of offering) await publish("health_services", healthService);
-		full = { ...created, categories, documents, offering };
-		detailsOnly = await createService("field-details-only", {
-			data: { ownership_type: "direct" },
-		});
-		externalOnly = await createService("field-external-only", {
-			data: { external_url: "https://www.example.go.th/form" },
-		});
-		bare = await createService("field-bare", { data: { duration: BARE_DURATION } });
-		for (const fixture of [detailsOnly, externalOnly, bare]) await publish("services", fixture);
+	const cases = [
+		await make("all", true, true, true),
+		await make("no-documents", true, false, true),
+		await make("no-guidance", false, true, true),
+		await make("offered", false, false, true),
+		await make("filed", false, true, false),
+		await make("bare", false, false, false),
+	];
+	const services = cases.filter(({ offered }) => offered).map(({ service }) => service.id);
+	const mapped = await createHealthService("band-mapped", "ก รพ.สต.มีแผนที่", {
+		data: AT_SONG,
+		services,
 	});
-
-	test("the page opens on the deep field: the breadcrumb in white, 24 px under it each Service Category in an outlined white pill, as text, then the title as the page's one H1 in today's sizes and the summary with the line breaks staff typed, each on the field, 48 rem wide at most, with no icon; without a category the row of pills is left out", async ({
-		page,
-	}) => {
-		const parts = fieldParts(page);
-		// What today's page already shows: one H1 in its sizes.
-		await page.goto(pathOf(full));
-		await expectPostTitleSizes(page);
-
-		// The pills in the order the card's หมวดบริการ row lists the categories.
-		const listed = await detailOf(page, "หมวดบริการ").getByRole("link").allInnerTexts();
-		const { seen, expected } = await readHeaderOnField(page, {
-			pills: listed.map((words) => ({ words, look: "outlined" as const })),
-			under: { text: SUMMARY, lines: 2 },
-		});
-		const onField = seen.field === true;
-		// The categories are words, not links, and the header shows no icon of the Service: the
-		// breadcrumb's chevrons are the header's only icons.
-		seen.pillLinks = onField && (await parts.header.getByRole("link").allInnerTexts()).length;
-		expected.pillLinks = 2;
-		// A pill for each category, in the card's order.
-		const firstPill = parts.field.getByText(listed[0], { exact: true });
-		seen.pills = onField && {
-			shown: await firstPill.locator("xpath=..").locator("span").allInnerTexts(),
-			categories: [...listed].sort(),
-		};
-		expected.pills = {
-			shown: listed,
-			categories: full.categories.map((category) => category.label).sort(),
-		};
-		seen.icons = onField && (await parts.header.locator("svg:not(nav svg)").count());
-		expected.icons = 0;
-
-		// No category: no row of pills, the title 24 px under the breadcrumb.
-		await page.goto(pathOf(bare));
-		const bareHeader = await readHeaderOnField(page, { pills: [] });
-		seen.bare = bareHeader.seen;
-		expected.bare = bareHeader.expected;
-		expect(seen, "the header on the field").toEqual(expected);
+	const closed = await createHealthService("band-closed", "ข รพ.สต.ปิดอยู่", {
+		data: { operational_status: "temporarily_closed" },
+		services,
 	});
+	for (const unit of [mapped, closed]) await publish("health_services", unit);
 
-	test("the card starts 48 px above the field's lower edge below 640 px and 56 px from 640 px, where the header ends 80 and 96 px above it: white, radius 24, the deep shadow, 20 px inside, in the text column at most 48 rem wide; it holds the details that are set, then 20 px under them ไปยังเว็บไซต์ของบริการ, 44 px high, and its leaving note; a Service with neither has no card, its field reaching 40 px under the header below 640 px and 48 px from 640 px, and its guidance 32 px under the field below 1,024 px and 40 px from 1,024 px; nothing is past the window at 375 or 320 px", async ({
-		page,
-	}) => {
-		const widths = [320, 375, 639, 640, 1440];
-		const parts = fieldParts(page);
-		const external = parts.card.getByRole("link", { name: /^ไปยังเว็บไซต์ของบริการ/ });
-		const note = parts.card.getByText(/^ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงานไปยัง /);
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-		for (const [fixture, terms, linked] of [
-			[full, ["ผู้ให้บริการ", "หน่วยงานผู้ให้บริการ", "หมวดบริการ"], true],
-			[detailsOnly, ["ผู้ให้บริการ"], false],
-			[externalOnly, [], true],
-		] as const) {
-			await page.goto(pathOf(fixture));
-			const past: number[] = [];
-			for (const width of [375, 320]) {
-				await page.setViewportSize({ width, height: 900 });
-				past.push(
-					await page.evaluate(
-						() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-					),
-				);
-			}
-			const card = await cardOverFieldEdge(page, widths);
-			const inCard = card !== "no card" && {
-				terms: await parts.card.getByRole("term").allInnerTexts(),
-				external: await external.count(),
-				note: await note.count(),
-				// Each category link in the card is a 44 px target (TermLinks).
-				categoryLinks: await detailOf(page, "หมวดบริการ")
-					.getByRole("link")
-					.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height)),
-			};
-			seen[fixture.title] = { card, past, inCard };
-			expected[fixture.title] = {
-				card: await cardOverFieldEdgeAsSpecified(page, widths),
-				past: [0, 0],
-				inCard: {
-					terms,
-					external: linked ? 1 : 0,
-					note: linked ? 1 : 0,
-					categoryLinks: fixture === full ? [44, 44] : [],
-				},
-			};
-		}
-
-		// The link 20 px under the details, 44 px high, at every width.
-		await page.goto(pathOf(full));
-		for (const width of [320, 640, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			const linkBox =
-				(await external.count()) === 1 && (await boxOf(external, `${at}: the external link`));
-			const details = parts.card.locator("dl");
-			const detailsBox =
-				(await details.count()) === 1 && (await boxOf(details, `${at}: the details`));
-			seen[`link at ${width}`] = linkBox &&
-				detailsBox && {
-					underDetails: Math.round(linkBox.y - detailsBox.y - detailsBox.height),
-					height: linkBox.height >= 44,
-				};
-			expected[`link at ${width}`] = { underDetails: 20, height: true };
-		}
-
-		// Neither details nor an external link: no card; the field is as high as the header, and the
-		// guidance follows it.
-		await page.goto(pathOf(bare));
-		const barePast: number[] = [];
-		for (const width of [375, 320]) {
-			await page.setViewportSize({ width, height: 900 });
-			barePast.push(
-				await page.evaluate(
-					() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-				),
-			);
-		}
-		seen.bare = {
-			field: await parts.field.count(),
-			cards: await parts.card.count(),
-			past: barePast,
+	await page.goto("/services");
+	const [white, tint, dark] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "bg-page"),
+		await tokenColor(page, "brand-dark"),
+	];
+	const rowsOn = {
+		white: await fileRowsAsSpecified(page, { onWhite: true }),
+		tint: await fileRowsAsSpecified(page, { onWhite: false }),
+	};
+	const panelOn = {
+		white: await panelAsSpecified(page, 2, { onWhite: true }),
+		tint: await panelAsSpecified(page, 2),
+	};
+	const parts = pageParts(page);
+	const { main, hero, documents: related, offering } = parts;
+	const guidance = ["ช่องทางรับบริการ", "ขั้นตอนการรับบริการ", "ค่าธรรมเนียม"];
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const { service, guided, filed, offered } of cases) {
+		await page.goto(pathOf(service));
+		const grounds = ["white", "tint", "white"] as const;
+		const place = { related: guided ? 1 : 0, offering: Number(guided) + Number(filed) };
+		seen[service.title] = {
+			headings: await main.getByRole("heading", { level: 2 }).allInnerTexts(),
+			labels: await main.getByText(/^\s*(เอกสารเผยแพร่|หน่วยบริการ|บริการ)\s*$/).count(),
+			// A hospital stands in each row's tile alone, and no folder over the Documents.
+			icons: [
+				await main.locator("svg.lucide-hospital").count(),
+				await main.locator("svg.lucide-folder-open").count(),
+			],
+			list: await offering
+				.getByRole("link", { name: "หน่วยบริการทั้งหมด", exact: true })
+				.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+			rows: await unitRowsOf(offering.getByRole("article")),
 		};
-		expected.bare = { field: 1, cards: 0, past: [0, 0] };
-		const guidance = page.getByRole("main").getByRole("heading", { level: 2 }).first();
-		for (const width of [375, 639, 640, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const label = `${bare.title} at ${width} px`;
-			if ((await parts.field.count()) === 0) break;
-			const edge = await fieldEdge(parts.field, label);
-			const title = await boxOf(parts.title, `${label}: the title`);
-			seen[`bare at ${width}`] = {
-				fieldUnderHeader: Math.round(edge - title.y - title.height),
-				guidanceUnderField: Math.round((await boxOf(guidance, `${label}: the guidance`)).y - edge),
-			};
-			expected[`bare at ${width}`] = {
-				fieldUnderHeader: width < 640 ? 40 : 48,
-				guidanceUnderField: width < 1024 ? 32 : 40,
-			};
-		}
-		expect(seen, "the card over the field's edge").toEqual(expected);
-	});
-
-	test("under the card the guidance follows 32 px below 1,024 px and 40 px from 1,024 px, its sections 32 px apart with today's H2s in text-h3 brand-dark; then เอกสารที่เกี่ยวข้อง and หน่วยบริการสุขภาพที่ให้บริการนี้, 32 px apart, each with the section heading of Feature 008 (the folder-open or hospital tile, the label เอกสารเผยแพร่ or หน่วยบริการ, the H2), its rows 24 px under the heading below 640 px and 28 px from 640 px and 14 px apart, each titled with an H3", async ({
-		page,
-	}) => {
-		await page.goto(pathOf(full));
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const guidance = [
-			"ช่องทางรับบริการ",
-			"ขั้นตอนการรับบริการ",
-			"ระยะเวลาดำเนินการ",
-			"ค่าธรรมเนียม",
-		];
-		const sections = guidance.map((name) => main.getByRole("region", { name }));
-		const listed = [
-			{ ...RELATED, icon: "folder-open" },
-			{ ...OFFERING, icon: "hospital" },
-		].map(({ label, title, icon }) => {
-			const region = main.getByRole("region", { name: title });
-			return {
-				title,
-				region,
-				heading: region.getByRole("heading", { level: 2, name: title }),
-				label: region.getByText(label, { exact: true }),
-				tile: region.locator(`svg.lucide-${icon}`).first().locator("xpath=.."),
-				rows: region.getByRole("article"),
-			};
-		});
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-		const guidanceHeading = sections[0].getByRole("heading", { level: 2 });
-		seen.guidanceHeading = await guidanceHeading.evaluate((heading) => {
-			const style = getComputedStyle(heading);
-			return [style.fontSize, style.lineHeight, style.fontWeight, style.color];
-		});
-		// text-h3, 24 / 34 / 600, in brand-dark.
-		expected.guidanceHeading = ["24px", "34px", "600", await tokenColor(page, "brand-dark")];
-		for (const section of listed) {
-			const hasLabel = (await section.label.count()) === 1;
-			seen[section.title] = {
-				label: hasLabel && (await section.label.evaluate((label) => getComputedStyle(label).color)),
-				tile: hasLabel && {
-					hidden: await section.tile.getAttribute("aria-hidden"),
-					gradient: await section.tile.evaluate((tile) =>
-						getComputedStyle(tile).backgroundImage.startsWith("linear-gradient"),
-					),
-				},
-				rows: await section.rows.count(),
-				h3: await section.rows.getByRole("heading", { level: 3 }).count(),
-			};
-			expected[section.title] = {
-				label: await tokenColor(page, "brand-primary"),
-				tile: { hidden: "true", gradient: true },
-				rows: 2,
-				h3: 2,
-			};
-		}
-		// The widths are read only on a page with the card and the sections' headings.
-		seen.parts = { card: await parts.card.count(), label: await listed[0].label.count() };
-		expected.parts = { card: 1, label: 1 };
-		for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			if ((await parts.card.count()) === 0 || (await listed[0].label.count()) === 0) break;
-			const card = await boxOf(parts.card, `${at}: the card`);
-			const boxes: Array<Awaited<ReturnType<typeof boxOf>>> = [];
-			for (const [index, section] of sections.entries()) {
-				boxes.push(await boxOf(section, `${at}: guidance ${index + 1}`));
-			}
-			const read = {
-				guidanceUnderCard: Math.round(boxes[0].y - card.y - card.height),
-				sectionsApart: boxes
-					.slice(1)
-					.map((box, index) => Math.round(box.y - boxes[index].y - boxes[index].height)),
-			} as Record<string, unknown>;
-			let above = boxes.at(-1)!;
-			for (const section of listed) {
-				const region = await boxOf(section.region, `${at}: ${section.title}`);
-				const tile = await boxOf(section.tile, `${at}: ${section.title}'s tile`);
-				const heading = await boxOf(section.heading, `${at}: ${section.title}'s H2`);
-				const label = await boxOf(section.label, `${at}: ${section.title}'s label`);
-				const first = await boxOf(section.rows.first(), `${at}: ${section.title}'s first row`);
-				const second = await boxOf(section.rows.nth(1), `${at}: ${section.title}'s second row`);
-				read[section.title] = {
-					underAbove: Math.round(region.y - above.y - above.height),
-					labelAboveHeading: label.y < heading.y,
-					tileBeforeHeading: tile.x + tile.width <= heading.x,
-					rowsUnderHeading: Math.round(
-						first.y - Math.max(tile.y + tile.height, heading.y + heading.height),
-					),
-					rowsApart: Math.round(second.y - first.y - first.height),
-					// In the text column, 48 rem wide at most, from the card's start.
-					column: [Math.round(region.x - card.x), Math.round(region.width) <= HEADER_WIDEST],
-				};
-				above = region;
-			}
-			seen[at] = read;
-			const sectionAsSpecified = {
-				underAbove: 32,
-				labelAboveHeading: true,
-				tileBeforeHeading: true,
-				rowsUnderHeading: width < 640 ? 24 : 28,
-				rowsApart: 14,
-				column: [0, true],
-			};
-			expected[at] = {
-				guidanceUnderCard: width < 1024 ? 32 : 40,
-				sectionsApart: [32, 32, 32],
-				[RELATED.title]: sectionAsSpecified,
-				[OFFERING.title]: sectionAsSpecified,
-			};
-		}
-		expect(seen, "the guidance and the two sections under the card").toEqual(expected);
-	});
-
-	test("each row's tile under เอกสารที่เกี่ยวข้อง and หน่วยบริการสุขภาพที่ให้บริการนี้ is the light tile, surface-soft with file-text in brand-primary over the file's type in brand-dark, or the hospital alone in brand-primary; 68 px with radius 14 below 640 px and 92 px with radius 18 from 640 px", async ({
-		page,
-	}) => {
-		await page.goto(pathOf(full));
-		const main = page.getByRole("main");
-		const tiles = {
-			file: documentRowParts(
-				main.getByRole("region", { name: RELATED.title }).getByRole("article").first(),
-				3,
-			).tile,
-			hospital: main
-				.getByRole("region", { name: OFFERING.title })
-				.getByRole("article")
-				.first()
-				.locator("svg.lucide-hospital")
-				.locator("xpath=.."),
-		};
-		const seen: Record<string, unknown> = {
-			file: await rowTileLook(tiles.file),
-			hospital: await rowTileLook(tiles.hospital),
-		};
-		const expected: Record<string, unknown> = {
-			// Spec #417 decision 12 (P1 A).
-			file: await lightRowTile(page, fileTileLines("PDF")),
-			hospital: await lightRowTile(page, HOSPITAL_TILE_LINES),
+		expected[service.title] = {
+			headings: [
+				...(guided ? guidance : []),
+				...(filed ? [RELATED] : []),
+				...(offered ? [OFFERING] : []),
+			],
+			labels: 0,
+			icons: [offered ? 2 : 0, 0],
+			list: offered ? ["/health-services"] : [],
+			rows: offered
+				? [
+						unitRow(mapped, { level: "h3", under: [mapped.officialName], map: true }),
+						unitRow(closed, {
+							level: "h3",
+							under: ["ปิดให้บริการชั่วคราว", closed.officialName],
+						}),
+					]
+				: [],
 		};
 		for (const width of [320, 639, 640, 1023, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
-			for (const [name, tile] of Object.entries(tiles)) {
-				seen[`${name} at ${width}`] = await rowTileShape(tile);
-				expected[`${name} at ${width}`] = rowTileShapeAt(width);
+			const where = `${service.title} at ${width} px`;
+			const room = Math.round(fluid(width, 28, 0.04, 56));
+			const wave = guided || filed || offered ? white : tint;
+			const inMiddle = { middle: true, wide: Math.min(960, width - 2 * gutterAt(width)) };
+			const read: Record<string, unknown> = {
+				wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+			};
+			const specified: typeof read = { wave: { wave, whole: true, next: wave } };
+			if (guided) {
+				const column = parts.region(guidance[0]).locator("xpath=..");
+				read.guidance = {
+					...(await bandOf(parts.region(guidance[0]))),
+					column: await columnOf(column),
+					apart: await column.evaluate((column) => {
+						const sections = [...column.children].map((part) => part.getBoundingClientRect());
+						return sections.slice(1).map((box, at) => Math.round(box.top - sections[at].bottom));
+					}),
+					heading: await parts
+						.region(guidance[0])
+						.getByRole("heading")
+						.evaluate((heading) => {
+							const { fontSize, fontWeight, color } = getComputedStyle(heading);
+							return [fontSize, fontWeight, color];
+						}),
+					// A channel, a field of rich text and one of plain text.
+					text: await column.locator("li, p").evaluateAll((all) => [
+						...new Set(
+							all.map((part) => {
+								const { fontSize, lineHeight } = getComputedStyle(part);
+								return `${fontSize} / ${lineHeight}`;
+							}),
+						),
+					]),
+				};
+				specified.guidance = {
+					ground: white,
+					rooms: [Math.round(fluid(width, 12, 0.02, 28)), room],
+					column: inMiddle,
+					apart: [32, 32],
+					heading: ["24px", "600", dark],
+					text: ["18px / 30px"],
+				};
 			}
+			if (filed) {
+				const ground = grounds[place.related];
+				read.related = (await related.count()) === 1 && {
+					...(await bandOf(related)),
+					column: await columnOf(related.getByRole("list")),
+					rows: await fileRowsLie(related),
+				};
+				specified.related = {
+					ground: ground === "white" ? white : tint,
+					rooms: [room, room],
+					column: inMiddle,
+					rows: rowsOn[ground](width),
+				};
+			}
+			if (offered) {
+				const ground = grounds[place.offering];
+				read.offering = (await offering.count()) === 1 && {
+					...(await bandOf(offering)),
+					column: await columnOf(offering.getByRole("list")),
+					panel: await panelOf(offering.getByRole("list")),
+				};
+				specified.offering = {
+					ground: ground === "white" ? white : tint,
+					rooms: [room, room],
+					column: inMiddle,
+					panel: panelOn[ground],
+				};
+			}
+			seen[where] = read;
+			expected[where] = specified;
 		}
-		expect(seen, "the rows' light tiles").toEqual(expected);
-	});
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+	}
+	// A window this low leaves no room under the hero by itself.
+	await page.setViewportSize({ width: 1440, height: 300 });
+	await page.goto(pathOf(cases.at(-1)!.service));
+	seen.room = (await hero.count()) === 1 && (await roomUnderHero(page));
+	expected.room = 56;
+	expect(seen).toEqual(expected);
+});
 
-	test("a row under หน่วยบริการสุขภาพที่ให้บริการนี้ has its name as an H3, and its เปิดแผนที่, named with the Health Service, sits at the row's right from 1,024 px in the text column, under the text from 640 px and across the row below 640 px", async ({
-		page,
-	}) => {
-		await page.goto(pathOf(full));
-		const offering = page.getByRole("main").getByRole("region", { name: OFFERING.title });
-		const row = offering.getByRole("article").first();
-		const [first] = full.offering;
-		await expect(row.getByRole("heading", { level: 3 })).toHaveText(first.title);
-		await expect(row.getByRole("link", { name: first.title, exact: true })).toBeVisible();
-		await expectSecondLinkPlaces(
-			page,
-			{
-				row,
-				tile: row.locator("svg.lucide-hospital").locator("xpath=.."),
-				title: row.getByRole("heading", { level: 3 }),
-				link: row.getByRole("link", {
-					name: new RegExp(`^เปิดแผนที่ ${RegExp.escape(first.title)}`),
-				}),
-			},
-			"map link",
+/**
+ * A Service given elsewhere with every part: two Service Categories, its unit and address,
+ * guidance, two Documents, and a Health Service with a map position and one closed for now.
+ */
+async function publishWhole(label: string, name?: string) {
+	const categories = [
+		await createCategory(name ? LONGEST_TOPIC : "ก ตรวจคัดกรอง"),
+		await createCategory("ข ขอข้อมูลสุขภาพ"),
+	];
+	const file = await uploadSyntheticPdf(admin);
+	const documents: DraftFixture[] = [];
+	for (const part of ["first", "second"]) {
+		const document = await createSyntheticDraft(
+			admin,
+			"documents",
+			name ?? "เอกสาร",
+			`${label}-${part}`,
+			{ data: { file: file.value } },
 		);
-	});
-
-	test("with motion allowed the header rises in as the page opens and the card after it, while the breadcrumb, the guidance and the two sections show at once; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
-		page,
-	}) => {
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const related = main.getByRole("region", { name: RELATED.title });
-		const offering = main.getByRole("region", { name: OFFERING.title });
-		const entering: Array<[string, Locator]> = [
-			["the title", parts.title],
-			["a category's pill", parts.field.getByText(full.categories[0].label, { exact: true })],
-			["the card", parts.card],
-		];
-		const atOnce: Array<[string, Locator]> = [
-			["the breadcrumb", parts.breadcrumb],
-			["the guidance", main.getByRole("region", { name: "ช่องทางรับบริการ" })],
-			["เอกสารที่เกี่ยวข้อง", related],
-			["a related Document's row", related.getByRole("article").first()],
-			["หน่วยบริการสุขภาพที่ให้บริการนี้", offering],
-			["an offering Health Service's row", offering.getByRole("article").first()],
-		];
-		const placed: Array<[string, Locator]> = [["the field", parts.field], ...entering, ...atOnce];
-		/** When each part starts to enter, or "missing" for a part the page does not show. */
-		const entries = async (list: Array<[string, Locator]>) => {
-			const read: Record<string, number | string> = {};
-			for (const [name, part] of list) {
-				read[name] = (await part.count()) === 1 ? await entersAfter(part) : "missing";
-			}
-			return read;
-		};
-		const running = () => page.evaluate(() => document.getAnimations().length);
-
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		await page.goto(pathOf(full));
-		const reduced = { running: await running(), heldBack: await heldBack(main) };
-		const still = await placesAtTwoWidths(page, placed);
-
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.goto(pathOf(full), { waitUntil: "commit" });
-		await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
-		const enters = await entries(entering);
-		const shows = await entries(atOnce);
-		await expect
-			.poll(() => heldBack(main), { message: "the page shows whole after the entrance" })
-			.toEqual([]);
-		const moved = await placesAtTwoWidths(page, placed);
-
-		await page.emulateMedia({ media: "print", reducedMotion: "no-preference" });
-		await page.goto(pathOf(full));
-		await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
-		const onPaper = { running: await running(), heldBack: await heldBack(main) };
-		await page.emulateMedia({ media: "screen", reducedMotion: "reduce" });
-
-		const card = enters["the card"];
-		expect(
-			{
-				reduced,
-				title: enters["the title"],
-				pill: enters["a category's pill"],
-				cardAfterHeader: typeof card === "number" && card > (enters["the title"] as number),
-				shows,
-				moved,
-				onPaper,
+		await publish("documents", document);
+		documents.push(document);
+	}
+	const make = async (part: string, data: Record<string, unknown>) => {
+		const service = await createService(`${label}-${part}`, {
+			...(name ? { name } : {}),
+			data: {
+				summary: marked(name ?? "ตรวจสอบสิทธิและลงทะเบียน"),
+				channels: [
+					{ label: name ?? "ยื่นคำขอออนไลน์", url: "https://eservice.example.go.th/form" },
+				],
+				steps: [portableTextBlock(marked(name ?? "กรอกแบบคำขอ"))],
+				fees: marked("ไม่มีค่าธรรมเนียม"),
+				...data,
 			},
-			"the header rises in as the page opens and the card after it; the rest shows at once",
-		).toEqual({
-			reduced: { running: 0, heldBack: [] },
-			title: 0,
-			pill: 0,
-			cardAfterHeader: true,
-			shows: Object.fromEntries(atOnce.map(([name]) => [name, -1])),
-			moved: still,
-			onPaper: { running: 0, heldBack: [] },
+			taxonomies: { service_category: categories.map(({ slug }) => slug) },
+			references: { documents: documents.map(({ id }) => id) },
 		});
+		await publish("services", service);
+		return service;
+	};
+	const own = await make("own", {
+		ownership_type: "external_digital",
+		provider_text: marked(name ?? "สำนักงานหลักประกันสุขภาพแห่งชาติ"),
+		external_url:
+			"https://annual-health-service-registration-of-the-whole-district.example.go.th/service",
 	});
+	const cardless = await make("cardless", {});
+	const services = [own.id, cardless.id];
+	const mapped = await createHealthService(`${label}-a`, name ?? "ก รพ.สต.มีแผนที่", {
+		data: AT_SONG,
+		services,
+	});
+	const linked = await createHealthService(`${label}-b`, name ?? "ข รพ.สต.ไม่มีแผนที่", {
+		data: { operational_status: "temporarily_closed" },
+		services,
+	});
+	for (const unit of [mapped, linked]) await publish("health_services", unit);
+	return {
+		own,
+		path: pathOf(own),
+		cardless,
+		categories,
+		documents,
+		file: `/_emdash/api/media/file/${file.storageKey}`,
+		mapped,
+		linked,
+	};
+}
+
+test("nothing of a Service's page waits as it opens, its hero, its card, its guidance and its two lists alike, and the drawings of its card play one round; with reduced motion preferred, and on paper, nothing moves; under forced colours a chip, the card, its button, a file row, its tile and button, the panel and a row's tile keep an edge", async ({
+	page,
+}) => {
+	const { path } = await publishWhole("page-motion");
+	const { hero, categories, title, summary, card, region, documents, offering } = pageParts(page);
+	const file = documents.getByRole("article").first();
+	const unit = offering.getByRole("article").first();
+	const parts = [
+		categories,
+		title,
+		summary,
+		card,
+		region("ช่องทางรับบริการ"),
+		documents,
+		file,
+		offering,
+		offering.getByRole("list"),
+	];
+	const motion = await itemPageMotion(page, path, { hero, parts });
+	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+	await page.goto(path);
+	const edges: unknown[] = [];
+	for (const part of [
+		categories.getByRole("link").first(),
+		card,
+		card.getByRole("link"),
+		file,
+		file.getByTestId("file-kind"),
+		file.getByRole("link", { name: /^ดาวน์โหลด / }),
+		offering.getByRole("list"),
+		unit.locator("svg.lucide-hospital").locator("xpath=.."),
+	]) {
+		edges.push(await keepsEdge(part));
+	}
+	const { still, paper, atOnce, drawings } = itemPageMotionAsSpecified(
+		["care", "heart"],
+		parts.length,
+	);
+	expect({ ...motion, edges, lights: await lightsOf(hero) }).toEqual({
+		still,
+		paper,
+		atOnce,
+		drawings,
+		edges: Array(8).fill(true),
+		lights: [],
+	});
+});
+
+test("on a Service's page the keyboard goes from the breadcrumb to its Service Categories, its website, a channel, each Document's title and download, the directory and each Health Service, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
+	page,
+}) => {
+	const { path, categories, documents, file, mapped, linked } = await publishWhole("page-keyboard");
+	await page.goto(path);
+	const { main, hero, breadcrumb, region, documents: related, offering } = pageParts(page);
+	expect(
+		await itemPageKeyboard(page, {
+			main,
+			breadcrumb,
+			parts: [hero, region("ช่องทางรับบริการ"), related, offering],
+			stops: 12,
+		}),
+	).toEqual({
+		order: [
+			...categories.map(narrowedTo),
+			"https://annual-health-service-registration-of-the-whole-district.example.go.th/service",
+			"https://eservice.example.go.th/form",
+			...documents.flatMap(({ slug }) => [`/documents/${slug}`, file]),
+			"/health-services",
+			`/health-services/${mapped.slug}`,
+			AT_SONG_MAP,
+			`/health-services/${linked.slug}`,
+		],
+		small: [[], [], [], []],
+		crossed: [],
+	});
+});
+
+test("on a Service's page every text is whole from 320 to 1,440 px with the longest name, category, unit, website and channel, for its Documents and Health Services too, with its card and without, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways, no name is held to a number of lines and no drawing reaches a word", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(240_000);
+	const { path, cardless } = await publishWhole("page-whole", LONGEST_TITLE);
+	await expectTextsWhole({ page, playwright, baseURL }, [path, pathOf(cardless)]);
 });
 
 test.describe("a Service's page without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("a Service's page shows its header on the field, its card with the details and the external link, its guidance, and its related Documents and offering Health Services with their downloads and maps", async ({
+	test("it shows whole, and a Service Category, a Document's title, the directory's link, a name beside a map link and a row that is one link each open their page", async ({
 		page,
 	}) => {
-		const category = await createCategory("ไม่ใช้สคริปต์");
-		const file = await uploadSyntheticPdf(admin);
-		const document = await createDocument("no-script", file);
-		await publish("documents", document);
-		const service = await createService("no-script", {
-			data: {
-				ownership_type: "direct",
-				external_url: "https://www.example.go.th/no-script",
-				duration: `${SYNTHETIC_FIXTURE_MARK} ภายใน 1 วันทำการ`,
-			},
-			taxonomies: { service_category: [category.slug] },
-			references: { documents: [document.id] },
+		const { path, categories, documents, mapped, linked } = await publishWhole("page-no-js");
+		const parts = pageParts(page);
+		const { offering } = parts;
+		await page.goto(path);
+		const shown: boolean[] = [];
+		for (const part of [
+			parts.categories,
+			parts.card,
+			parts.region("ช่องทางรับบริการ"),
+			parts.documents,
+			offering,
+		]) {
+			if ((await part.count()) === 1) await part.scrollIntoViewIfNeeded();
+			shown.push((await part.count()) === 1 && (await shownWhole(part)));
+		}
+		const opened: string[] = [];
+		for (const link of [
+			parts.categories.getByRole("link").first(),
+			parts.documents.getByRole("article").first().getByRole("heading").getByRole("link"),
+			offering.getByRole("link", { name: "หน่วยบริการทั้งหมด", exact: true }),
+			offering.getByRole("article").first().getByRole("heading").getByRole("link"),
+			offering.getByRole("article").last().getByRole("link"),
+		]) {
+			await page.goto(path);
+			if ((await link.count()) === 1) await link.click();
+			opened.push(shownAddress(page));
+		}
+		expect({ shown, opened }).toEqual({
+			shown: Array(5).fill(true),
+			opened: [
+				narrowedTo(categories[0]),
+				`/documents/${documents[0].slug}`,
+				"/health-services",
+				`/health-services/${mapped.slug}`,
+				`/health-services/${linked.slug}`,
+			],
 		});
-		await publish("services", service);
-		const healthService = await createHealthService("no-script", "ก รพ.สต.ไม่ใช้สคริปต์", {
-			data: AT_SONG,
-			services: [service.id],
-		});
-		await publish("health_services", healthService);
-
-		await page.goto(`/services/${service.slug}`);
-		const main = page.getByRole("main");
-		const parts = fieldParts(page);
-		const seen: Record<string, boolean> = {
-			title: await shownWhole(parts.title.filter({ hasText: service.title })),
-			pill: await shownWhole(parts.field.getByText(category.label, { exact: true })),
-			details: await shownWhole(parts.card.getByRole("term").filter({ hasText: "ผู้ให้บริการ" })),
-			external: await shownWhole(parts.card.getByRole("link", { name: /^ไปยังเว็บไซต์ของบริการ/ })),
-			guidance: await shownWhole(
-				main.getByRole("heading", { level: 2, name: "ระยะเวลาดำเนินการ" }),
-			),
-			download: await shownWhole(
-				main.getByRole("region", { name: "เอกสารที่เกี่ยวข้อง" }).getByRole("link", {
-					name: /^ดาวน์โหลด/,
-				}),
-			),
-			map: await shownWhole(
-				main
-					.getByRole("region", { name: "หน่วยบริการสุขภาพที่ให้บริการนี้" })
-					.getByRole("link", { name: /^เปิดแผนที่/ }),
-			),
-		};
-		expect(
-			seen,
-			"the header, the card, the guidance and the two sections without JavaScript",
-		).toEqual(Object.fromEntries(Object.keys(seen).map((name) => [name, true])));
 	});
 });
 

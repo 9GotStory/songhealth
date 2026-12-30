@@ -1,0 +1,38 @@
+---
+// Services as cards with a drawing (ServiceCard.astro) on an inner page: the Service catalog and
+// the Services a Health Service offers (Feature 021 #706, #707; spec #692 "Service card"). Three to
+// a row from `lg`, two from `sm` and one below, at any count. Each card takes its tint by its place
+// and reveals as it comes into the window.
+import type { ComponentProps } from "astro/types";
+import { drawingForIcon } from "../lib/drawing-choice";
+import { servicePath } from "../lib/service-catalog";
+import type { ServiceData } from "../lib/services";
+import ServiceCard from "./ServiceCard.astro";
+
+interface Props extends Pick<ComponentProps<typeof ServiceCard>, "level"> {
+	services: Array<{
+		id: string;
+		data: Pick<ServiceData, "title" | "summary" | "icon">;
+		/** The Service Category its card names. */
+		category?: string;
+	}>;
+}
+
+const { services, level } = Astro.props;
+---
+
+<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 wide:gap-6">
+	{services.map(({ id, data, category }, index) => (
+		<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
+			<ServiceCard
+				href={servicePath(id)}
+				title={data.title}
+				summary={data.summary}
+				category={category}
+				level={level}
+				drawing={drawingForIcon(data.icon)}
+				place={index}
+			/>
+		</li>
+	))}
+</ul>

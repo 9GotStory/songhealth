@@ -108,6 +108,13 @@ import {
 	waveAndNext,
 	whileNonePublished,
 	withLargeText,
+	AT_SONG,
+	unitRowsOf,
+	unitRow,
+	panelOf,
+	panelAsSpecified,
+	mapOf,
+	AT_SONG_MAP,
 } from "./public.helpers";
 
 /** The fixed number of Health Services a list page shows. */
@@ -174,24 +181,8 @@ const listPath = (filters: { area?: string; name?: string; page?: number }) =>
 		Object.entries(filters).map(([name, value]) => [name, String(value)]),
 	)}`;
 
-/** The Google Maps link the pages build from these coordinates (Maps URLs, search action). */
-const mapLinkOf = (latitude: number, longitude: number) =>
-	`https://www.google.com/maps/search/?api=1&query=${latitude}%2C${longitude}`;
-
-/** A place in อำเภอสอง, as a Health Service's พิกัด (#546), and the map address it gives. */
-const AT_SONG = { coordinates: "18.4719, 100.1953" };
-const AT_SONG_MAP = mapLinkOf(18.4719, 100.1953);
-
 /** An address in two lines, as staff typed it. */
 const ADDRESS = marked("45 หมู่ 3 ตำบลบ้านกลาง\nอำเภอสอง จังหวัดแพร่ 54120");
-
-/** The words and address of the map link of `name`, in a row or in a page's card. */
-const mapOf = (name: string, href = AT_SONG_MAP) => [
-	`เปิดแผนที่ ${name} (เปิดในแท็บใหม่)`,
-	href,
-	"_blank",
-	"noopener",
-];
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
@@ -240,49 +231,6 @@ async function listHero(page: Page) {
 /** The same as DESIGN.md §7.9 has it, of `words` parts beside its form or over it. */
 const listHeroAsSpecified = (width: number, words: number) =>
 	heroFormAsSpecified(width, { words, card: true, drawings: DRAWINGS });
-
-/** What each directory row of `rows` says and opens, in order (HealthServiceRow.astro). */
-const unitRowsOf = (rows: Locator) =>
-	rows.evaluateAll((all) =>
-		all.map((row) => {
-			// The line breaks staff typed stay in an address.
-			const said = (part: Element) =>
-				(part as HTMLElement).innerText.replace(/[^\S\n]+/g, " ").trim();
-			const tile = row.querySelector("svg.lucide-hospital")?.parentElement;
-			const map = row.querySelector<HTMLAnchorElement>('a[href*="maps"]');
-			return {
-				tile: tile ? [said(tile), tile.closest('[aria-hidden="true"]') !== null] : "none",
-				level: row.querySelector("h2, h3")?.localName,
-				lines: [...row.querySelectorAll("p, h2, h3")].map(said),
-				page: row.querySelector('a[href^="/health-services/"]')?.getAttribute("href"),
-				map: map && [
-					map.textContent.replace(/\s+/g, " ").trim(),
-					map.getAttribute("href"),
-					map.target,
-					map.rel,
-				],
-				links: row.querySelectorAll("a").length,
-			};
-		}),
-	);
-
-/** The same as a row should give it for `fixture`, with `lines` around its name. */
-const unitRow = (
-	fixture: HealthServiceFixture,
-	{
-		over = [],
-		under = [],
-		map = false,
-		level = "h2",
-	}: { over?: string[]; under?: string[]; map?: boolean; level?: "h2" | "h3" } = {},
-) => ({
-	tile: ["", true],
-	level,
-	lines: [...over, fixture.title, ...under],
-	page: pathOf(fixture),
-	map: map ? mapOf(fixture.title) : null,
-	links: map ? 2 : 1,
-});
 
 /** How `row`, a directory row, lies as the page is laid out now, and the look of its parts. */
 const unitRowLies = (row: Locator) =>
@@ -378,42 +326,6 @@ async function unitRowAsSpecified(page: Page) {
 					? { right: 0, fromWords: 16, middle: true }
 					: { under: true, start: 0 },
 		};
-	};
-}
-
-/** The white panel `list` that holds directory rows, and the line between two of them. */
-const panelOf = (list: Locator) =>
-	list.evaluate((list) => {
-		const look = getComputedStyle(list);
-		return {
-			panel: [
-				look.borderTopLeftRadius,
-				look.backgroundColor,
-				look.boxShadow,
-				look.borderTopWidth,
-				look.overflowX,
-			],
-			lines: [...list.children].map((item) => {
-				const { borderTopWidth, borderTopColor, borderBottomWidth } = getComputedStyle(item);
-				return borderTopWidth === "0px" && borderBottomWidth === "0px"
-					? "none"
-					: [borderTopWidth, borderTopColor, borderBottomWidth];
-			}),
-		};
-	});
-
-/** The same as DESIGN.md §7.3 has it, for `rows` rows on the page's tint. */
-async function panelAsSpecified(page: Page, rows: number) {
-	const line = ["1px", await tokenColor(page, "border-default"), "0px"];
-	return {
-		panel: [
-			"24px",
-			await tokenColor(page, "surface-base"),
-			await tokenShadow(page, "soft"),
-			"0px",
-			"clip",
-		],
-		lines: Array.from({ length: rows }, (_, index) => (index === 0 ? "none" : line)),
 	};
 }
 

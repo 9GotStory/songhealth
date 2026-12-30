@@ -3,31 +3,27 @@
 // field's lower edge (Feature 010 #316; spec #311 "An Announcement's page and a Document's page:
 // the header", "The card over the field's edge", decision 15), such as a Health Report's page
 // (Feature 011 #343). The `header` slot lies on the field, a PostHeader; the `card` slot is what
-// the card holds, such as a Health Report's file and details; the default slot is the text on the
-// page's colour under it, such as a Service's guidance.
+// the card holds, such as a Health Report's file and details.
 //
 // The field is DeepField's `post` field, without a ring, as high as its header. Where a card
 // follows, the header ends 80 px above the field's edge below `sm` and 96 px from `sm`, and the
 // card starts 48 px above the edge below `sm` and 56 px from `sm`, in the text column, 48 rem wide
 // at most: white, radius 24, the `deep` shadow and 20 px inside. Without a card the field reaches
 // 40 px under the header below `sm` and 48 px from `sm`, as TextUnderField.astro's does
-// (Product Owner, #316 comment 6912742335). The text starts 32 px under the card, or under the
-// field, below `lg` and 40 px from `lg`. The card is positioned, as the field is, so it paints over
-// the field's edge.
+// (Product Owner, #316 comment 6912742335). The card is positioned, as the field is, so it paints
+// over the field's edge.
 //
 // A slot that renders nothing counts as none, and a page whose card would be empty has no card.
 // `Astro.slots.has` tells only that a page passed the slot (astro 7.4.14's
-// @astrojs/runtime 0.1.4 dist/internal/core/render/slots.js), so the block renders each slot once
+// @astrojs/runtime 0.1.4 dist/internal/core/render/slots.js), so the block renders the slot once
 // with `Astro.slots.render` and places that HTML, as TextUnderField.astro does.
 //
 // With motion allowed the card rises in 0.25 s after the header's text
-// (`hero-enter`, src/styles/global.css; spec #311 "Motion"); the text shows at once.
+// (`hero-enter`, src/styles/global.css; spec #311 "Motion").
 import DeepField from "./DeepField.astro";
 
 const cardHtml = await Astro.slots.render("card");
-const textHtml = await Astro.slots.render("default");
 const showsCard = Boolean(cardHtml?.trim());
-const showsText = Boolean(textHtml?.trim());
 ---
 
 <div>
@@ -46,11 +42,6 @@ const showsText = Boolean(textHtml?.trim());
 			>
 				<Fragment set:html={cardHtml} />
 			</div>
-		</div>
-	)}
-	{showsText && (
-		<div class="page-container pt-8 lg:pt-10">
-			<Fragment set:html={textHtml} />
 		</div>
 	)}
 </div>

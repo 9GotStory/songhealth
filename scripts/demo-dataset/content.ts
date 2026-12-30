@@ -519,7 +519,7 @@ export function demoDataset(now: Date): DemoDataset {
 
 	/**
 	 * A Service of the `00` §8.2 catalog, under `demo-service-{name}`. Each has an icon of its own,
-	 * by the name staff choose it by (src/lib/service-icon.ts); the six on the Homepage have the
+	 * by the name staff choose it by (src/lib/drawing-choice.ts); the six on the Homepage have the
 	 * icons of the prototype the Product Owner chose (Feature 008 #248 comment 6826430670).
 	 */
 	const service = (

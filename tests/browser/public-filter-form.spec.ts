@@ -1,10 +1,9 @@
-// The shared filter form's clear action (Feature 007 #197; spec #190 "FilterForm clear action",
-// Seam A; Product Owner, #190 comment 6707205912, FilterForm B), in the three lists with a form:
-// Health News and Health Content have chips for their topics since Feature 021 #698 and #700. The
-// Documents' form stands in the hero's card since #705 and the Health Service Directory's since
-// #706 (spec #692 "Documents", "Health Services"), with its actions under its fields, and Services
-// keeps the shared form until its own ticket. The suite's own terms and entries make each list's
-// real filtered results.
+// The filter form in the hero's card (HeroFilterForm.astro) and its clear action (Feature 007 #197;
+// spec #190, the clear action, Seam A; Product Owner, #190 comment 6707205912, the form's variant
+// B), in the two lists with a form: Documents (Feature 021 #705) and the Health Service Directory
+// (#706; spec #692 "Documents", "Health Services"). Health News, Health Content and Services have
+// chips in its place (#698, #700, #707). The suite's own terms and entries make each list's real
+// filtered results.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -12,7 +11,6 @@ import {
 	createOwnedTerm,
 	createSyntheticDocument,
 	createSyntheticHealthService,
-	createSyntheticService,
 	devAdminActor,
 	publishEntryAt,
 	removeSuiteFixtures,
@@ -27,13 +25,10 @@ import {
 	MOBILE_VIEWPORT,
 	PHONE_VIEWPORT,
 	SECTION_CRUMBS,
-	boxOf,
 	expect,
 	expectBreadcrumb,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
-	expectStacked,
-	expectStartsOverFieldEdge,
 	fluid,
 	expectVisibleFocusOnEveryStop,
 	listedTitles,
@@ -46,14 +41,6 @@ import {
 
 const CLEAR = "ล้างตัวกรอง";
 const FISCAL_YEAR = 2569;
-/**
- * The widths spec #190 Seam A names: the ticket's 320, 375 and 1,440 px, both sides of the form's
- * 640 px edge and of the header's 1024 px edge, and 768 px.
- */
-const WIDTHS = [320, 375, 639, 640, 768, 1023, 1024, 1440];
-/** `sm:w-72` on a field from 640 px. */
-const FIELD_WIDTH = 288;
-
 /** One list the form serves. */
 interface ListForm {
 	/** Names the list in the test titles. */
@@ -69,14 +56,6 @@ interface ListForm {
 	unapplied?: string[];
 }
 
-const SERVICES: ListForm = {
-	name: "Services",
-	path: "/services",
-	form: "กรองบริการ",
-	submit: "แสดงผล",
-	heading: "บริการประชาชน",
-	crumbs: [HOME_CRUMB],
-};
 const DOCUMENTS: ListForm = {
 	name: "Documents",
 	path: "/documents",
@@ -94,11 +73,7 @@ const DIRECTORY: ListForm = {
 	heading: "หน่วยบริการสุขภาพที่เกี่ยวข้อง",
 	crumbs: [HOME_CRUMB, SECTION_CRUMBS.services],
 };
-const LIST_FORMS = [SERVICES, DOCUMENTS, DIRECTORY];
-/** The lists whose form is the shared one, over the deep field's lower edge. */
-const ON_FIELD = [SERVICES];
-/** The lists whose form is the card of the light hero. */
-const IN_CARD = [DOCUMENTS, DIRECTORY];
+const LIST_FORMS = [DOCUMENTS, DIRECTORY];
 
 /** One filter as a person sets it. A select's filter names the option; a text field has none. */
 interface AppliedFilter {
@@ -122,9 +97,6 @@ const fixturesOf = (list: ListForm) => fixtures.get(list)!;
 const formOf = (page: Page, { form }: ListForm) => page.getByRole("form", { name: form });
 const submitOf = (form: Locator) => form.getByRole("button");
 const clearOf = (form: Locator) => form.getByRole("link", { name: CLEAR, exact: true });
-const fieldsOf = (form: Locator, filters: AppliedFilter[]) =>
-	filters.map(({ label }) => form.getByLabel(label));
-
 /** The list's address with its filters applied, in the order the form submits them. */
 const filteredPath = (list: ListForm) =>
 	`${list.path}?${new URLSearchParams(fixturesOf(list).filters.map(({ param, value }) => [param, value]))}`;
@@ -157,76 +129,6 @@ const lookOf = (part: Locator) =>
 			underline: style.textDecorationLine,
 		};
 	});
-
-/** The colour tokens the two actions use, as the page computes them. */
-async function actionColors(page: Page) {
-	return {
-		brandPrimary: await tokenColor(page, "brand-primary"),
-		brandDark: await tokenColor(page, "brand-dark"),
-		surfaceSoft: await tokenColor(page, "surface-soft"),
-		surfaceBase: await tokenColor(page, "surface-base"),
-		borderInput: await tokenColor(page, "border-input"),
-	};
-}
-
-type ActionColors = Awaited<ReturnType<typeof actionColors>>;
-
-/** The two actions and the form as the page lays them out now. */
-async function measureActions(form: Locator) {
-	return {
-		form: await boxOf(form, "the form"),
-		primary: await boxOf(submitOf(form), "the primary action"),
-		primaryLook: await lookOf(submitOf(form)),
-		secondary: await boxOf(clearOf(form), "the clear link"),
-		secondaryLook: await lookOf(clearOf(form)),
-	};
-}
-
-type MeasuredActions = Awaited<ReturnType<typeof measureActions>>;
-
-/** The primary stays solid green at 44 px, and the actions sit apart inside the form. */
-function expectActionsFit(
-	{ form, primary, primaryLook, secondary }: MeasuredActions,
-	colors: ActionColors,
-	label: string,
-): void {
-	expect(primary.height, `${label}: the primary's 44 px target`).toBeGreaterThanOrEqual(44);
-	expect(primaryLook, `${label}: the primary is solid green`).toMatchObject({
-		background: colors.brandPrimary,
-		color: colors.surfaceBase,
-	});
-	for (const [name, box] of [
-		["the primary", primary],
-		["the clear link", secondary],
-	] as const) {
-		expect(box.x, `${label}: ${name} starts inside the form`).toBeGreaterThanOrEqual(form.x);
-		expect(box.x + box.width, `${label}: ${name} ends inside the form`).toBeLessThanOrEqual(
-			form.x + form.width,
-		);
-	}
-	const beside = primary.x + primary.width <= secondary.x;
-	const below = primary.y + primary.height <= secondary.y;
-	expect(beside || below, `${label}: the actions do not overlap`).toBe(true);
-}
-
-/** The clear link is an outlined soft pill as tall as the primary. */
-function expectSecondaryAction(
-	{ primary, secondary, secondaryLook }: MeasuredActions,
-	colors: ActionColors,
-	label: string,
-): void {
-	expect(secondary.height, `${label}: the clear link's height matches the primary's`).toBe(
-		primary.height,
-	);
-	expect(secondaryLook, `${label}: the clear link is an outlined soft pill`).toEqual({
-		background: colors.surfaceSoft,
-		color: colors.brandPrimary,
-		borderColor: colors.borderInput,
-		borderWidth: "1px",
-		radius: "999px",
-		underline: "none",
-	});
-}
 
 /**
  * Press Enter on each action in turn: the primary applies the filters, the clear link undoes them.
@@ -264,26 +166,6 @@ test.beforeAll(async () => {
 		value: topic.slug,
 		option: topic.label,
 	};
-
-	const category = await term("service_category", "หมวดที่กรอง");
-	const otherCategory = await term("service_category", "หมวดอื่น");
-	const service = (label: string, slug: string) =>
-		published(
-			"services",
-			createSyntheticService(admin, label, { taxonomies: { service_category: [slug] } }),
-		);
-	fixtures.set(SERVICES, {
-		filters: [
-			{
-				label: "หมวดบริการ",
-				param: "category",
-				value: category.slug,
-				option: category.label,
-			},
-		],
-		matching: await service("clear-matching", category.slug),
-	});
-	await service("clear-other", otherCategory.slug);
 
 	const type = await term("document_type", "ประเภทที่กรอง");
 	const otherType = await term("document_type", "ประเภทอื่น");
@@ -335,28 +217,6 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(() => removeSuiteFixtures(admin, { terms: ownedTerms }));
-
-// Services opens on the deep field since Feature 011 #339 (spec #338 "Decisions", 6; DESIGN.md
-// §7.7).
-for (const list of ON_FIELD) {
-	test(`${list.name}: the form keeps its white card and the page's brand-primary focus ring, and is the first block over the deep field's lower edge, 64 px above it below 640 px and 88 px from 640 px`, async ({
-		page,
-	}) => {
-		const form = formOf(page, list);
-		await page.goto(filteredPath(list));
-		await expect(form, "the form's white card").toHaveCSS(
-			"background-color",
-			await tokenColor(page, "surface-base"),
-		);
-		const field = form.getByLabel(fixturesOf(list).filters[0].label);
-		await field.focus();
-		await expect(field, "the page's focus ring").toHaveCSS(
-			"outline-color",
-			await tokenColor(page, "brand-primary"),
-		);
-		await expectStartsOverFieldEdge(page, form, "the filter form");
-	});
-}
 
 for (const list of LIST_FORMS) {
 	test(`${list.name}: a submitted filter narrows the list in its address, and the clear link opens the whole list`, async ({
@@ -473,54 +333,6 @@ for (const list of LIST_FORMS) {
 	});
 }
 
-for (const list of ON_FIELD) {
-	test(`${list.name}: the actions fit the form and the clear link matches the primary at every width`, async ({
-		page,
-	}) => {
-		const { filters } = fixturesOf(list);
-		const form = formOf(page, list);
-		await page.goto(filteredPath(list));
-		await page.evaluate(() => document.fonts.ready);
-		const colors = await actionColors(page);
-		const measured: Array<[label: string, actions: MeasuredActions]> = [];
-		for (const width of WIDTHS) {
-			await page.setViewportSize({ width, height: 900 });
-			const label = `${list.name} at ${width} px`;
-			await expectNoHorizontalScroll(page, label);
-			const fields = fieldsOf(form, filters);
-			if (width < 640) {
-				await expectStacked(label, [
-					...fields.map((field, index): [string, Locator] => [filters[index].label, field]),
-					["the primary action", submitOf(form)],
-				]);
-			} else {
-				for (const [index, field] of fields.entries()) {
-					const { width: fieldWidth } = await boxOf(field, filters[index].label);
-					expect(fieldWidth, `${label}: ${filters[index].label} keeps its width`).toBe(FIELD_WIDTH);
-				}
-			}
-			measured.push([label, await measureActions(form)]);
-		}
-		for (const [label, actions] of measured) expectActionsFit(actions, colors, label);
-
-		// The viewport is the widest of WIDTHS here, where a pointer can hover.
-		await submitOf(form).hover();
-		expect(await lookOf(submitOf(form)), "the primary's hover").toMatchObject({
-			background: colors.brandDark,
-		});
-
-		for (const [label, actions] of measured) expectSecondaryAction(actions, colors, label);
-
-		const clear = clearOf(form);
-		const atRest = await boxOf(clear, "the clear link at rest");
-		await clear.hover();
-		expect(await lookOf(clear), "the clear link's hover").toMatchObject({
-			background: colors.surfaceBase,
-		});
-		expect(await boxOf(clear, "the clear link hovered"), "hover moves nothing").toEqual(atRest);
-	});
-}
-
 /** A hero's form and its parts as the page lays them out now (HeroFilterForm.astro). */
 const cardForm = (form: Locator) =>
 	form.evaluate((form) => {
@@ -577,7 +389,7 @@ const cardForm = (form: Locator) =>
 		};
 	});
 
-for (const list of IN_CARD) {
+for (const list of LIST_FORMS) {
 	test(`${list.name}: the form is the hero's card at every width: white, radius 28, the lift shadow, each label 6 px over its field, the fields and ${list.submit} as wide as the card and 48 px high, 14 px apart, and ล้างตัวกรอง centred under the button, 44 px high, without an arrow; under the pointer the button turns brand-primary and the link's underline fills, and nothing moves`, async ({
 		page,
 	}) => {
@@ -645,9 +457,9 @@ for (const list of IN_CARD) {
 	});
 }
 
-testAccessibilityAndReflow("the three filtered lists", () => LIST_FORMS.map(filteredPath));
+testAccessibilityAndReflow("the two filtered lists", () => LIST_FORMS.map(filteredPath));
 
-test("the three filtered lists stay accessible and keep visible focus at 375 px", async ({
+test("the two filtered lists stay accessible and keep visible focus at 375 px", async ({
 	page,
 }) => {
 	await page.setViewportSize(PHONE_VIEWPORT);

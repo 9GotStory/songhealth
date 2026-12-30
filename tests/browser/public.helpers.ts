@@ -601,9 +601,9 @@ export async function partsOverFieldEdge(page: Page, field: Locator) {
  * Fail unless `links`, links on the deep field, are `surface-base` words, semibold, at label size
  * and underlined, each with a 16 px `arrow-right` after its words and 44 px high, keeping their
  * colour under the pointer; and the first two sit 24 px apart on one row or, where they wrap, 4 px
- * apart one under the other, as `rows` states at each viewport. These are the links under
- * /services' lead (Feature 011 #339; spec #338 "The Service catalog") and the 404 page's (Feature
- * 015 #435; spec #432 "The 404 page"). The viewport ends at the last of `rows`.
+ * apart one under the other, as `rows` states at each viewport. These are the
+ * 404 page's links (Feature 015 #435; spec #432 "The 404 page"). The viewport ends at the last of
+ * `rows`.
  */
 export async function expectFieldLinks(
 	page: Page,
@@ -1365,11 +1365,6 @@ export async function rowTileShapeAcross(tile: Locator) {
 export const rowTileShapeAcrossAsSpecified = () =>
 	Object.fromEntries(ROW_TILE_WIDTHS.map((width) => [width, rowTileShapeAt(width)]));
 
-/** The hospital tile's line (HealthServiceMapRow.astro): the hospital alone. */
-export const HOSPITAL_TILE_LINES = [
-	{ line: "hospital", token: "brand-primary", size: 24 },
-] as const satisfies readonly ExpectedTileLine[];
-
 /**
  * A row's tile at rest, with the pointer on the tile's middle (so on its row too) and with `link`
  * focused (the pointer away), each as rowTileLook reads it: the tile stays as it is under both
@@ -1402,19 +1397,18 @@ export async function lightRowTileStates(page: Page, lines: readonly ExpectedTil
 
 /**
  * The parts of a Document row a citizen meets, found by what they say and do: on the About Document
- * pages, titled H2 (Feature 012 #366), and under "เอกสารที่เกี่ยวข้อง" on a Service's page, titled H3
- * (Feature 011 #344).
+ * pages, titled H2 (Feature 012 #366).
  */
-export function documentRowParts(row: Locator, level: 2 | 3 = 2) {
+export function documentRowParts(row: Locator) {
 	return {
 		tile: row.locator("svg.lucide-file-text").locator("xpath=.."),
-		title: row.getByRole("heading", { level }),
+		title: row.getByRole("heading", { level: 2 }),
 		download: row.getByRole("link", { name: /^ดาวน์โหลด/ }),
 		facts: row.locator("time").locator("xpath=.."),
 	};
 }
 
-/** The parts of a row with a second link (a Document's download, a Health Service's map). */
+/** The parts of a row with a second link, a Document's download. */
 export interface RowWithSecondLink {
 	row: Locator;
 	tile: Locator;
@@ -1724,11 +1718,12 @@ export async function itemPageKeyboard(
  * held back with reduced motion preferred, and on paper; then, with motion allowed, when each of
  * `parts` enters, the rounds of the hero's drawings, and `last`, a part at the page's foot, before
  * it comes into the window, once it has, and when the keyboard's focus reaches it below the window.
+ * A page whose every part shows at once has no `last`.
  */
 export async function itemPageMotion(
 	page: Page,
 	path: string,
-	{ hero, parts, last }: { hero: Locator; parts: Locator[]; last: Locator },
+	{ hero, parts, last }: { hero: Locator; parts: Locator[]; last?: Locator },
 ) {
 	const main = page.getByRole("main");
 	const moves = async () => [
@@ -1749,6 +1744,7 @@ export async function itemPageMotion(
 		atOnce.push((await part.count()) === 1 ? await entersAfter(part) : "missing");
 	}
 	const drawings = (await hero.count()) ? await drawingRounds(hero) : "no hero";
+	if (!last) return { still, paper, atOnce, drawings };
 	const drawn = (await last.count()) === 1;
 	const waits = drawn && (await shownOpacity(last));
 	if (drawn) await last.scrollIntoViewIfNeeded();
@@ -1792,7 +1788,7 @@ export function entersAfter(part: Locator): Promise<number> {
  * its entrance with the page without it (Feature 011 #344; Feature 012 #368). The viewport ends at
  * 1440 px.
  */
-export async function placesAtTwoWidths(page: Page, placed: Array<[string, Locator]>) {
+async function placesAtTwoWidths(page: Page, placed: Array<[string, Locator]>) {
 	const read = [];
 	for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
 		await page.setViewportSize(viewport);
@@ -2377,15 +2373,13 @@ export function ringedCircle(frame: Locator) {
 
 /**
  * Fail unless a list's heading lies on its deep field at 375 px: the breadcrumb, the label, the
- * H1, the lead and then each of `after`, one under another and each on the field, with every text
- * of the heading in surface-base. `name` names the page in the failures. The viewport ends at
- * 375 px.
+ * H1 and the lead, one under another and each on the field, with every text of the heading in
+ * surface-base. `name` names the page in the failures. The viewport ends at 375 px.
  */
 async function expectHeadingOnField(
 	page: Page,
 	name: string,
 	heading: ListHeadingParts,
-	after: Array<[name: string, part: Locator]> = [],
 ): Promise<void> {
 	await page.setViewportSize(PHONE_VIEWPORT);
 	const parts: Array<[name: string, part: Locator]> = [
@@ -2393,7 +2387,6 @@ async function expectHeadingOnField(
 		["the label", heading.label],
 		["the H1", heading.title],
 		["the lead", heading.lead],
-		...after,
 	];
 	await expectStacked(`${name} at 375 px`, parts);
 	const field = await boxOf(heading.field, "the deep field");
@@ -2605,32 +2598,6 @@ export async function expectBlocksOverFieldEdge(
 	}
 }
 
-/**
- * Fail unless a list with a filter form shows the empty state that reads `message` where its cards
- * would be: the message's card 32 px under `form`, which starts over the field's lower edge, and
- * no pager, at the desktop width and 375 px. The viewport ends at 375 px.
- */
-async function expectEmptyStateUnderForm(
-	page: Page,
-	form: Locator,
-	message: string,
-): Promise<void> {
-	const state = page.getByRole("main").getByText(message, { exact: true });
-	await expect(state).toBeVisible();
-	await expect(cardList(page).pager).toHaveCount(0);
-	// The message's white card is the block that follows the form.
-	const card = state.locator("xpath=..");
-	for (const viewport of [DESKTOP_VIEWPORT, PHONE_VIEWPORT]) {
-		await page.setViewportSize(viewport);
-		const formBox = await boxOf(form, "the filter form");
-		expect(
-			(await boxOf(card, "the message's card")).y - (formBox.y + formBox.height),
-			`the message's card is 32 px under the filter form at ${viewport.width} px`,
-		).toBeCloseTo(32, 0);
-	}
-	await expectStartsOverFieldEdge(page, form, "the filter form");
-}
-
 /** The cards of a list page that its motion case reads. */
 export interface MovingCards {
 	/** The list that holds the cards, whose place stands for theirs. */
@@ -2817,37 +2784,19 @@ interface HeadingOnField {
 	current?: string;
 	/** The Lucide icon in the heading's tile. */
 	icon: string;
-	/**
-	 * The links under the lead, in order, where the list has them (Feature 011 #339: /services' two
-	 * related links): the only links on the field besides the breadcrumb's.
-	 */
-	leadLinks?: ReadonlyArray<readonly [label: string, href: string]>;
-}
-
-/** The links under a list's lead on its deep field, in the order `list` names them. */
-export function leadLinksOf(
-	page: Page,
-	list: Pick<HeadingOnField, "leadLinks">,
-): Array<[label: string, link: Locator]> {
-	const field = deepField(page);
-	return (list.leadLinks ?? []).map(([label]) => [
-		label,
-		field.getByRole("link", { name: label, exact: true }),
-	]);
 }
 
 /**
  * Declare the tests of a list's heading on the deep field (Feature 009 #281, #282; Feature 010
  * #312; Feature 011 #339): its breadcrumb, label, H1 and lead in that order and in surface-base,
- * the icon in its tile, no link on the field but the breadcrumb's and those under the lead, which
- * follow it, and the H1's size, the field's corners and the room under the breadcrumb on both sides
- * of 640 and 1,024 px. /health, which lists no collection, takes these cases alone.
+ * the icon in its tile, no link on the field but the breadcrumb's, and the H1's size, the field's
+ * corners and the room under the breadcrumb on both sides of 640 and 1,024 px. /health, which lists
+ * no collection, takes these cases alone.
  */
 export function testHeadingOnField(list: HeadingOnField): void {
 	const { path, heading: text } = list;
-	const leadLinks = list.leadLinks ?? [];
 
-	test(`${path} opens on the deep field with its breadcrumb, the label ${text.label}, the H1 ${text.title} and its lead${leadLinks.length > 0 ? ` and then its links ${leadLinks.map(([label]) => label).join(" and ")}` : ""}, one under another on a phone and each in surface-base, with the ${list.icon} icon in the heading's tile and no link on the field but the breadcrumb's${leadLinks.length > 0 ? " and those" : ""}`, async ({
+	test(`${path} opens on the deep field with its breadcrumb, the label ${text.label}, the H1 ${text.title} and its lead, one under another on a phone and each in surface-base, with the ${list.icon} icon in the heading's tile and no link on the field but the breadcrumb's`, async ({
 		page,
 	}) => {
 		const response = await page.goto(path);
@@ -2861,16 +2810,12 @@ export function testHeadingOnField(list: HeadingOnField): void {
 		await expect(heading.label, "the label above the H1").toBeVisible();
 		await expect(
 			heading.field.getByRole("link"),
-			"the field's only links are the breadcrumb's and those under the lead",
-		).toHaveText([...list.crumbs, ...leadLinks].map(([label]) => label));
-		for (const [label, href] of leadLinks) {
-			await expect(heading.field.getByRole("link", { name: label, exact: true })).toHaveAttribute(
-				"href",
-				href,
-			);
-		}
-		// Lucide's class is the one thing that tells two icons apart (expectServiceIcon). The tile's
-		// icon is its span's child: /search's search pill shows the same icon on the field (#433).
+			"the field's only links are the breadcrumb's",
+		).toHaveText(list.crumbs.map(([label]) => label));
+		// Lucide marks each icon's <svg> with the class "lucide-<name>", the one thing on the page that
+		// tells two icons apart (Product Owner, 2026-11-12: #248 comment 6827280781, item 1). The
+		// tile's icon is its span's child: /search's search pill shows the same icon on the field
+		// (#433).
 		const icon = await boxOf(
 			heading.field.locator(`span > svg.lucide-${list.icon}`),
 			"the tile's icon",
@@ -2879,7 +2824,7 @@ export function testHeadingOnField(list: HeadingOnField): void {
 		expect(icon.x + icon.width, "the tile is left of the H1").toBeLessThanOrEqual(
 			(await boxOf(heading.title, "the H1")).x,
 		);
-		await expectHeadingOnField(page, path, heading, leadLinksOf(page, list));
+		await expectHeadingOnField(page, path, heading);
 	});
 
 	test(`the H1 of ${path} is 26 px below 640 px, 36 px from 640 px and 42 px from 1,024 px, the field's lower corners 24 px and from 640 px 32 px, the heading 24 px under the breadcrumb and from 640 px 32 px, and nothing is past the window at any of these widths`, async ({
@@ -2898,8 +2843,9 @@ export function testHeadingOnField(list: HeadingOnField): void {
 export const LIST_END = "2001-01-01T03:00:00.000Z";
 
 /**
- * A Feature 010 list page that opens on the deep field (Feature 010 #312; spec #311 "Decisions", 3
- * and 4): the Documents list, with its filter form before its rows.
+ * A list page of rows that opens on the deep field (Feature 010 #312; spec #311 "Decisions", 3 and
+ * 4): the Health Reports and the About section's Documents, until their pages' tickets (#708,
+ * #712).
  */
 export interface ListOnField extends HeadingOnField {
 	/** The collection the list shows. */
@@ -2910,10 +2856,6 @@ export interface ListOnField extends HeadingOnField {
 	noneYet: string;
 	/** What a page past the last one says. */
 	pastLast: string;
-	/**
-	 * The filter form, where the list has one: its accessible name and a query that matches nothing.
-	 */
-	form?: { name: string; unmatched: string; empty: FilteredEmptyState };
 	/** The actor whose fixtures the suite makes, once its `beforeAll` has run. */
 	admin: () => CmsActor;
 	/**
@@ -2922,16 +2864,16 @@ export interface ListOnField extends HeadingOnField {
 	 */
 	publishItem: (label: string) => Promise<DraftFixture>;
 	/**
-	 * For a list whose rows or cards move without a picture (Feature 010 #314: rows; Feature 011
-	 * #340: `/services`' cards): the motion case reads each item's reveal.
+	 * For a list whose rows move without a picture (Feature 010 #314): the motion case reads each
+	 * item's reveal.
 	 */
-	itemsMove?: "rows" | "cards";
+	itemsMove?: "rows";
 }
 
 /**
- * Declare the tests of a list's heading on the deep field and of what follows it, for Feature
- * 010's lists (#312): the list with no item at all, the heading's parts and
- * sizes (`testHeadingOnField`), the filter form where the list has one and then the items and the
+ * Declare the tests of a list's heading on the deep field and of what follows it (Feature 010
+ * #312): the list with no item at all, the heading's parts and
+ * sizes (`testHeadingOnField`), the items and the
  * pager over the field's lower edge, each empty state there, the keyboard from the breadcrumb with
  * the field's focus ring, the motion case and the page without JavaScript. The suite calls it
  * first, while the runtime holds only its own items: the list with no item returns each to draft
@@ -2939,13 +2881,8 @@ export interface ListOnField extends HeadingOnField {
  */
 export function testListOnField(list: ListOnField): void {
 	const { path, heading: text } = list;
-	const formOf = (page: Page) => page.getByRole("form", { name: list.form?.name });
-	/** The parts that follow the heading before the items: the form, where the list has one. */
-	const formPart = (page: Page): Array<[name: string, part: Locator]> =>
-		list.form ? [["the filter form", formOf(page)]] : [];
 	/** Fail unless the empty state reading `message` lies where the items would be, with no pager. */
 	const expectEmptyOverEdge = async (page: Page, message: string) => {
-		if (list.form) return expectEmptyStateUnderForm(page, formOf(page), message);
 		const state = page.getByRole("main").getByText(message, { exact: true });
 		await expect(state).toBeVisible();
 		await expect(cardList(page).pager).toHaveCount(0);
@@ -2959,7 +2896,7 @@ export function testListOnField(list: ListOnField): void {
 		}
 	};
 
-	test(`with nothing published, ${path} shows ${list.noneYet}${list.form ? " 32 px under its filter form" : ""} over the field's lower edge, with no item and no pager`, async ({
+	test(`with nothing published, ${path} shows ${list.noneYet} over the field's lower edge, with no item and no pager`, async ({
 		page,
 	}) => {
 		test.setTimeout(90_000);
@@ -2973,7 +2910,7 @@ export function testListOnField(list: ListOnField): void {
 
 	testHeadingOnField(list);
 
-	test(`what follows the heading of ${path} starts over the field's lower edge, 64 px above it below 640 px and 88 px from 640 px, where the field's own content ends 96 px and 128 px above it: ${list.form ? "the filter form, then " : ""}the items and the pager, 32 px apart`, async ({
+	test(`what follows the heading of ${path} starts over the field's lower edge, 64 px above it below 640 px and 88 px from 640 px, where the field's own content ends 96 px and 128 px above it: the items and the pager, 32 px apart`, async ({
 		page,
 	}) => {
 		test.setTimeout(90_000);
@@ -2986,33 +2923,28 @@ export function testListOnField(list: ListOnField): void {
 		await expectBlocksOverFieldEdge(
 			page,
 			heading.field,
-			// The field's content ends with the lead, or the links under it.
-			[heading.lead, ...leadLinksOf(page, list).map(([, link]) => link)],
-			[...formPart(page), ["the items", grid], ["the pager", pager]],
+			[heading.lead],
+			[
+				["the items", grid],
+				["the pager", pager],
+			],
 		);
 	});
 
-	test(`${path} shows each empty state where its items would be, over the field's lower edge, with its way back and no pager: ${list.pastLast} for a page past the last${list.form ? `, ${list.form.empty.message} for a filter that matches nothing` : ""}`, async ({
+	test(`${path} shows its empty state where its items would be, over the field's lower edge, with its way back and no pager: ${list.pastLast} for a page past the last`, async ({
 		page,
 	}) => {
-		const states: Array<[address: string, empty: FilteredEmptyState]> = [
-			[
-				`${path}?page=10000`,
-				{ message: list.pastLast, back: { label: "กลับไปหน้าแรกของรายการ", href: path } },
-			],
-		];
-		if (list.form) states.push([`${path}?${list.form.unmatched}`, list.form.empty]);
-		for (const [address, empty] of states) await expectFilteredEmpty(page, address, empty);
-		// Each state's place over the field's edge is read after what every state says, which today's
-		// page already holds, so a red run reaches each of them (CODING_STANDARDS "Tests").
-		for (const [address, empty] of states) {
-			await page.setViewportSize(DESKTOP_VIEWPORT);
-			await page.goto(address);
-			await expectEmptyOverEdge(page, empty.message);
-		}
+		const address = `${path}?page=10000`;
+		await expectFilteredEmpty(page, address, {
+			message: list.pastLast,
+			back: { label: "กลับไปหน้าแรกของรายการ", href: path },
+		});
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.goto(address);
+		await expectEmptyOverEdge(page, list.pastLast);
 	});
 
-	test(`on ${path} the keyboard goes from the breadcrumb, on the field with its accent-warm focus ring drawn whole, ${list.leadLinks ? "through the links under the lead, " : ""}to ${list.form ? "the filter form's first field" : "the first item"}`, async ({
+	test(`on ${path} the keyboard goes from the breadcrumb, on the field with its accent-warm focus ring drawn whole, to the first item`, async ({
 		page,
 	}) => {
 		await list.publishItem("keyboard");
@@ -3024,13 +2956,7 @@ export function testListOnField(list: ListOnField): void {
 			await expect(crumbs.nth(index), `the ${label} crumb`).toBeFocused();
 			await page.keyboard.press("Tab");
 		}
-		for (const [label, link] of leadLinksOf(page, list)) {
-			await expect(link, `the link ${label} under the lead`).toBeFocused();
-			await page.keyboard.press("Tab");
-		}
-		const next = list.form
-			? formOf(page).getByRole("combobox").first()
-			: cardList(page).cards.first().getByRole("link").first();
+		const next = cardList(page).cards.first().getByRole("link").first();
 		await expect(next, "what follows the breadcrumb").toBeFocused();
 
 		// The crumbs' ring is read after the order, which today's page already holds, so a red run
@@ -3044,21 +2970,13 @@ export function testListOnField(list: ListOnField): void {
 				accentWarm,
 			);
 		}
-		for (const [label, link] of leadLinksOf(page, list)) {
-			await link.focus();
-			await expectFocusRingWhole(link, `the link ${label}`);
-			await expect(link, `the link ${label}: the field's focus ring`).toHaveCSS(
-				"outline-color",
-				accentWarm,
-			);
-		}
 	});
 
 	/** What the motion case says the items do. */
 	const itemsMotion = list.itemsMove
-		? `; each ${list.itemsMove === "rows" ? "row" : "card"} reveals as it comes into the window and shows whole while it holds the keyboard's focus`
+		? `; each row reveals as it comes into the window and shows whole while it holds the keyboard's focus`
 		: "";
-	test(`${path} moves only when motion is allowed: the heading and then the lead rise in as the page opens, while the breadcrumb, ${list.leadLinks ? "the links under the lead, " : ""}${list.form ? "the filter form, " : ""}${itemsMotion ? "" : "the items, "}the pager and an empty state show at once${itemsMotion}, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way`, async ({
+	test(`${path} moves only when motion is allowed: the heading and then the lead rise in as the page opens, while the breadcrumb, ${itemsMotion ? "" : "the items, "}the pager and an empty state show at once${itemsMotion}, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way`, async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
@@ -3069,14 +2987,7 @@ export function testListOnField(list: ListOnField): void {
 			page,
 			path,
 			listHeading(page, text),
-			[
-				...leadLinksOf(page, list).map(
-					([label, link]) => [`the link ${label}`, link] as [string, Locator],
-				),
-				...formPart(page),
-				...(itemsMotion ? [] : [["the items", grid] as [string, Locator]]),
-				["the pager", pager],
-			],
+			[...(itemsMotion ? [] : [["the items", grid] as [string, Locator]]), ["the pager", pager]],
 			moving,
 			{ path: `${path}?page=10000`, message: list.pastLast },
 		);
@@ -3085,15 +2996,12 @@ export function testListOnField(list: ListOnField): void {
 	test.describe(`${path} without JavaScript`, () => {
 		test.use({ javaScriptEnabled: false });
 
-		test(`${path} shows its heading with its label, its lead${list.form ? ", its filter form" : ""} and its items`, async ({
-			page,
-		}) => {
+		test(`${path} shows its heading with its label, its lead and its items`, async ({ page }) => {
 			await list.publishItem("no-js");
 			await page.goto(path);
 			await expect(cardList(page).cards.first()).toBeVisible();
 			await expect(page.getByRole("heading", { level: 1 })).toHaveText(text.title);
 			await expect(page.getByRole("main").getByText(text.lead, { exact: true })).toBeVisible();
-			if (list.form) await expect(formOf(page).getByRole("combobox").first()).toBeVisible();
 			await expect(listHeading(page, text).label, "the label above the H1").toBeVisible();
 		});
 	});
@@ -3177,26 +3085,8 @@ export function listedItem(page: Page, title: string) {
 }
 
 /**
- * Fail unless the card of the Service titled `title` shows the Lucide icon `icon` in its icon tile,
- * out of assistive technology's reach, with the card's link named by the title alone. Lucide marks
- * each icon's `<svg>` with the class `lucide-<name>` (docs/agents/lucide-astro-1.59.0.md), the one
- * thing on the page that tells two icons apart, so the suites read it here, where they otherwise
- * leave a decoration's classes alone (Product Owner, 2026-11-12: #248 comment 6827280781, item 1).
- */
-export async function expectServiceIcon(card: Locator, icon: string, title: string): Promise<void> {
-	await expect(card.getByRole("link"), "the Service's name names the card").toHaveAccessibleName(
-		title,
-	);
-	const tile = card.getByTestId("service-icon");
-	await expect(tile, "the icon tile is decorative").toHaveAttribute("aria-hidden", "true");
-	await expect(tile.locator("svg"), `the ${icon} icon`).toHaveClass(
-		new RegExp(`(?:^| )lucide-${icon}(?: |$)`),
-	);
-}
-
-/**
- * What a Service catalog's card shows at the window's width (Feature 011 #340; spec #338 "The
- * Service catalog"), the card /health and /about share since #420 (spec #417 "The cards"): its
+ * What a destination's card on /health and /about shows at the window's width (Feature 014 #420;
+ * spec #417 "The cards"): its
  * name's level and type, its surface's fill and radius and from 640 px whether it is 144 px high or
  * more, its icon tile's size, radius and fill and its icon's size and colour, its summary, its
  * arrow's size and colour, the colour 16 px in from its lower right corner (the circle), and below
@@ -3206,7 +3096,7 @@ export async function expectServiceIcon(card: Locator, icon: string, title: stri
  * whether it shows `min(3, its lines)` lines, clamped exactly when it takes more. Read in the page,
  * so a part the card lacks reads as missing rather than stopping the read.
  */
-export function serviceCardParts(card: Locator, phone: boolean) {
+function destinationCardParts(card: Locator, phone: boolean) {
 	return card.evaluate((article, phone) => {
 		const style = (element: Element) => getComputedStyle(element);
 		const centre = (element: Element | null) => {
@@ -3284,7 +3174,7 @@ export function serviceCardParts(card: Locator, phone: boolean) {
 }
 
 /**
- * What `serviceCardParts` reads of a Service catalog's card as spec #338 and #417 set it: the name
+ * What `destinationCardParts` reads of a destination's card as spec #338 and #417 set it: the name
  * an H2 at 18 / 30 semibold; white, radius 22, from 640 px 144 px high or more; the summary at
  * 14 / 22 in `text-secondary-on-soft` from 640 px, `summary`'s words cut as `summary.cut` says,
  * hidden below 640 px, and "none" for a card with no summary; the `surface-soft` icon tile of 48 px
@@ -3292,7 +3182,7 @@ export function serviceCardParts(card: Locator, phone: boolean) {
  * `brand-primary`; the 20 px arrow in `brand-primary`; the `surface-soft` circle in the corner;
  * below 640 px the icon, the name and the arrow centred on one line.
  */
-export async function serviceCardPartsAsSpecified(
+async function destinationCardPartsAsSpecified(
 	page: Page,
 	phone: boolean,
 	summary: { words: string; cut: "three lines" | "whole" } | "none",
@@ -3328,7 +3218,7 @@ export async function serviceCardPartsAsSpecified(
 	};
 }
 
-/** A destination /health or /about shows as a Service catalog's card (spec #417 "The cards"). */
+/** A destination /health or /about shows as a white card (spec #417 "The cards"). */
 export interface DestinationCard {
 	title: string;
 	href: string;
@@ -3344,8 +3234,8 @@ export interface DestinationCard {
  * The destination cards in `items`, the list items of /health's or /about's grid, read against
  * `cards`, in order: each one link to its address named by its H2 alone, with its icon in a
  * decorative tile; and at each of `widths` no horizontal scroll, `perRowAt(width)` cards to a row,
- * 12 px apart both ways below 640 px and 20 px from 640 px, each card's parts as the Service
- * catalog's (`serviceCardParts`) with its summary from 640 px, and each name on one line. The test
+ * 12 px apart both ways below 640 px and 20 px from 640 px, each card's parts as specified
+ * (`destinationCardParts`) with its summary from 640 px, and each name on one line. The test
  * compares `seen` with `expected`; the viewport ends at the last width.
  */
 export async function readDestinationCards(
@@ -3398,7 +3288,7 @@ export async function readDestinationCards(
 		const rows = await itemsPerRow(items);
 		const below = boxes[rows[0]];
 		const parts = [];
-		for (const item of await items.all()) parts.push(await serviceCardParts(item, phone));
+		for (const item of await items.all()) parts.push(await destinationCardParts(item, phone));
 		const nameLines = [];
 		for (const item of await items.all()) {
 			nameLines.push((await shownLines(item.getByRole("heading", { level: 2 }))).lines);
@@ -3422,7 +3312,7 @@ export async function readDestinationCards(
 		const partsExpected = [];
 		for (const { summary, cutAt = [] } of cards) {
 			partsExpected.push(
-				await serviceCardPartsAsSpecified(
+				await destinationCardPartsAsSpecified(
 					page,
 					phone,
 					summary === undefined
@@ -3461,7 +3351,7 @@ export async function keyboardHrefsFrom(page: Page, start: Locator, count: numbe
 
 /**
  * Fail unless each of `cards` on the page at `path`, found in `list`, behaves under the pointer and
- * under focus as a Service catalog's card (`expectServiceCardInteraction`), with its name, summary
+ * under focus as `HomeServiceCard` does (`expectServiceCardInteraction`), with its name, summary
  * and arrow `surface-base` and its icon tile `accent-warm` with a `brand-dark` icon under the
  * pointer, opens its page by Enter, and with motion allowed rises 8 px under the pointer, a press
  * on the strip it left still opening its page (spec #417 "The cards"). Reduced motion is preferred
@@ -3698,15 +3588,14 @@ export async function expectWholeCardLink(
 }
 
 /**
- * The Service catalog's card, the Homepage's Frequently Used Service card shared (Feature 011
- * #340; spec #338 "The Service catalog", decision 21): the whole-card link named by the name, an
- * H2; at rest a white card with
+ * A destination's card on /health and /about (Feature 014 #420; spec #417 "The cards"): the
+ * whole-card link named by the name, an H2; at rest a white card with
  * the `card` shadow; under the pointer the card turns brand-primary with the `deep` shadow and,
  * with reduced motion preferred, stays in its place; the focus ring, the global 3 px outline, lies
  * inside the card's edge, brand-primary at rest and accent-warm while the card is brand-primary
  * under the pointer. Its rise with motion allowed is its own case.
  */
-export async function expectServiceCardInteraction(page: Page, card: Locator, title: string) {
+async function expectServiceCardInteraction(page: Page, card: Locator, title: string) {
 	const link = await expectWholeCardLink(page, card, title, 2);
 	const surface = card.getByTestId("service-surface");
 	const green = await tokenColor(page, "brand-primary");
@@ -4604,6 +4493,15 @@ export async function pressedView(
 	return [shownAddress(page), ownTitles(await listedTitles(page), fixtures).length];
 }
 
+/** The lines a card of words shows, from its top down. */
+export const linesOf = (card: Locator) =>
+	card.evaluate((element) =>
+		[...element.querySelectorAll<HTMLElement>("p, h2, h3")]
+			.filter((line) => line.checkVisibility())
+			.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+			.map((line) => line.innerText.replace(/\s+/g, " ").trim()),
+	);
+
 /** The space between an inner page's hero and the footer, in px. */
 export async function roomUnderHero(page: Page) {
 	const hero = await boxOf(page.getByRole("main").getByTestId("page-hero"), "the hero");
@@ -5168,7 +5066,7 @@ export const heroFormAsSpecified = (
 	covered: [],
 });
 
-/** What a list with a filter form shows where a view holds nothing: `words` and the way back. */
+/** What a list shows where a narrowed view holds nothing: `words` and the way back. */
 export const emptyViewShown = async (
 	page: Page,
 	{
@@ -5196,6 +5094,103 @@ export const emptyViewAsSpecified = async (page: Page, href: string, drawing: st
 	look: await emptyLookAsSpecified(page, drawing),
 	pager: 0,
 });
+
+/** The Google Maps link the pages build from these coordinates (Maps URLs, search action). */
+const mapLinkOf = (latitude: number, longitude: number) =>
+	`https://www.google.com/maps/search/?api=1&query=${latitude}%2C${longitude}`;
+
+/** A place in อำเภอสอง, as a Health Service's พิกัด (#546), and the map address it gives. */
+export const AT_SONG = { coordinates: "18.4719, 100.1953" };
+export const AT_SONG_MAP = mapLinkOf(18.4719, 100.1953);
+
+/** The words and address of the map link of `name`, in a row or in a page's card. */
+export const mapOf = (name: string, href = AT_SONG_MAP) => [
+	`เปิดแผนที่ ${name} (เปิดในแท็บใหม่)`,
+	href,
+	"_blank",
+	"noopener",
+];
+
+/** What each directory row of `rows` says and opens, in order (HealthServiceRow.astro). */
+export const unitRowsOf = (rows: Locator) =>
+	rows.evaluateAll((all) =>
+		all.map((row) => {
+			// The line breaks staff typed stay in an address.
+			const said = (part: Element) =>
+				(part as HTMLElement).innerText.replace(/[^\S\n]+/g, " ").trim();
+			const tile = row.querySelector("svg.lucide-hospital")?.parentElement;
+			const map = row.querySelector<HTMLAnchorElement>('a[href*="maps"]');
+			return {
+				tile: tile ? [said(tile), tile.closest('[aria-hidden="true"]') !== null] : "none",
+				level: row.querySelector("h2, h3")?.localName,
+				lines: [...row.querySelectorAll("p, h2, h3")].map(said),
+				page: row.querySelector('a[href^="/health-services/"]')?.getAttribute("href"),
+				map: map && [
+					map.textContent.replace(/\s+/g, " ").trim(),
+					map.getAttribute("href"),
+					map.target,
+					map.rel,
+				],
+				links: row.querySelectorAll("a").length,
+			};
+		}),
+	);
+
+/** The same as a row should give it for `fixture`, with `lines` around its name. */
+export const unitRow = (
+	fixture: DraftFixture,
+	{
+		over = [],
+		under = [],
+		map = false,
+		level = "h2",
+	}: { over?: string[]; under?: string[]; map?: boolean; level?: "h2" | "h3" } = {},
+) => ({
+	tile: ["", true],
+	level,
+	lines: [...over, fixture.title, ...under],
+	page: `/health-services/${fixture.slug}`,
+	map: map ? mapOf(fixture.title) : null,
+	links: map ? 2 : 1,
+});
+
+/** The white panel `list` that holds directory rows, and the line between two of them. */
+export const panelOf = (list: Locator) =>
+	list.evaluate((list) => {
+		const look = getComputedStyle(list);
+		return {
+			panel: [
+				look.borderTopLeftRadius,
+				look.backgroundColor,
+				look.boxShadow,
+				look.borderTopWidth,
+				look.overflowX,
+			],
+			lines: [...list.children].map((item) => {
+				const { borderTopWidth, borderTopColor, borderBottomWidth } = getComputedStyle(item);
+				return borderTopWidth === "0px" && borderBottomWidth === "0px"
+					? "none"
+					: [borderTopWidth, borderTopColor, borderBottomWidth];
+			}),
+		};
+	});
+
+/**
+ * The same as DESIGN.md §7.3 has it, for `rows` rows on the page's tint, or `onWhite` with an edge.
+ */
+export async function panelAsSpecified(page: Page, rows: number, { onWhite = false } = {}) {
+	const line = ["1px", await tokenColor(page, "border-default"), "0px"];
+	return {
+		panel: [
+			"24px",
+			await tokenColor(page, "surface-base"),
+			onWhite ? "none" : await tokenShadow(page, "soft"),
+			onWhite ? "1px" : "0px",
+			"clip",
+		],
+		lines: Array.from({ length: rows }, (_, index) => (index === 0 ? "none" : line)),
+	};
+}
 
 /** The words and the look of each pill `part` finds in an item's hero, and whether it is a link. */
 export const heroPills = (part: Locator) =>

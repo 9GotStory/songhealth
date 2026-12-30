@@ -8,9 +8,7 @@
 // header (Feature 011 #343; spec
 // #338 "The three pages: the header", decision 9): "วันที่รายงาน" and its report date in the
 // accent-warm pill, never its publication date, then its Report Type outlined, and its summary
-// (src/pages/health/reports/[slug].astro). A Service's page takes it too (#344; spec #338 decision
-// 10): an outlined pill for each of its Service Categories, as text, with no date, and its summary
-// (src/pages/services/[slug].astro; Product Owner, #344 comment 6979384685, item 2).
+// (src/pages/health/reports/[slug].astro).
 // The summary keeps the line breaks staff typed, and an unbroken run of characters in it, such as a
 // long web address, wraps anywhere rather than pass the field's edge, which would clip it (Product
 // Owner, #368 comment 7028435491, item 2). A part the page lacks is left out, and so is the
@@ -47,11 +45,8 @@ interface Props {
 	summary?: string | null;
 	/** A Health Report's report date, in an accent-warm pill after "วันที่รายงาน". */
 	reportDate?: Instant;
-	/**
-	 * The outlined pill's words beside the date, such as a Health Report's type, or a list of them,
-	 * one pill each, such as a Service's categories.
-	 */
-	outlined?: string | string[];
+	/** The outlined pill's words beside the date, such as a Health Report's type. */
+	outlined?: string;
 	/** Words that open the title in accent-warm, such as a MOIT's "MOIT n". */
 	titlePrefix?: string;
 	/** The title's largest size: H1 from `lg`, or H2, as a MOIT's (H2 from `sm` either way). */
@@ -68,24 +63,23 @@ const {
 	titlePrefix,
 	largest = "h1",
 } = Astro.props;
-const outlinedPills = [outlined ?? []].flat().filter(Boolean);
 ---
 
 <header class="flex max-w-3xl flex-col gap-6">
 	<Breadcrumb onField items={breadcrumbTrail(section, crumbs)} />
 	<div class="hero-enter flex flex-col gap-3">
-		{(reportDate || outlinedPills.length > 0) && (
+		{(reportDate || outlined) && (
 			<p class="flex flex-wrap items-center gap-2 text-small font-semibold">
 				{reportDate && (
 					<span class="rounded-pill border border-transparent bg-accent-warm px-3 py-0.5 text-brand-dark">
 						วันที่รายงาน <DateText value={reportDate} />
 					</span>
 				)}
-				{outlinedPills.map((words) => (
+				{outlined && (
 					<span class="rounded-pill border border-surface-base/40 px-3 py-0.5 wrap-anywhere">
-						{words}
+						{outlined}
 					</span>
-				))}
+				)}
 			</p>
 		)}
 		<h1 class:list={["text-h3 wrap-anywhere sm:text-h2", largest === "h1" && "lg:text-h1"]}>
