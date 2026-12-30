@@ -1,8 +1,14 @@
-// Screenshot content for the Health Service Directory (#57): published Health Services across two
-// Areas, one temporarily closed and one inactive, and Services one of them offers. Captures
-// /health-services, the list filtered by Area and name, and two Health Service pages.
+// Screenshot content for the Health Service Directory (#57; Feature 021 #706): published Health
+// Services across two Areas, one temporarily closed and one inactive, and Services one of them
+// offers. Captures /health-services plain, filtered by Area and name and filtered to nothing, and
+// three Health Service pages, the last without a card, at the five widths the feature's tickets
+// name.
+//
+//   scripts/dev-runtime-env.sh node scripts/capture-with-fixtures.ts \
+//     scripts/screenshot-fixtures/health-services.ts <out-dir>
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
+import { atWidths } from "./homepage-widths.ts";
 
 const SERVICES = [
 	"[ตัวอย่าง] ฉีดวัคซีนไข้หวัดใหญ่ประจำปี",
@@ -117,13 +123,18 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 	}
 	const banKlang = await term("area", "ตำบลบ้านกลาง");
 	return [
-		"/health-services",
-		{
-			name: "health-services-filtered",
-			path: `/health-services?area=${banKlang}&name=${encodeURIComponent("รพ.สต.")}`,
-		},
-		{ name: "health-service-hospital", path: `/health-services/${slugs.get("hospital")}` },
-		{ name: "health-service-closed", path: `/health-services/${slugs.get("ban-klang")}` },
+		...atWidths("health-services-list", "/health-services"),
+		...atWidths(
+			"health-services-filtered",
+			`/health-services?area=${banKlang}&name=${encodeURIComponent("รพ.สต.")}`,
+		),
+		...atWidths(
+			"health-services-none",
+			`/health-services?name=${encodeURIComponent("ไม่มีชื่อนี้")}`,
+		),
+		...atWidths("health-service-hospital", `/health-services/${slugs.get("hospital")}`),
+		...atWidths("health-service-closed", `/health-services/${slugs.get("ban-klang")}`),
+		...atWidths("health-service-centred", `/health-services/${slugs.get("old-station")}`),
 	];
 };
 

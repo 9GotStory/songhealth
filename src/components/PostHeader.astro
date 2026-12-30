@@ -1,10 +1,9 @@
 ---
 // A page's header on the deep field (Feature 006 #147; Feature 009 #285; spec #280 "Post page: the
 // header"), 48 rem wide at most: the page's breadcrumb in white, then 24 px under it a
-// row of pills, accent-warm or outlined in white, each with a 1 px edge so they are as high and
-// share a line, the title as the page's one H1, and the summary under it. A Post page, an
-// Announcement's and a Document's have the light hero instead (InnerHero.astro; Feature 021 #699 to
-// #701, #704, #705).
+// row of pills, accent-warm or outlined in white, each with a 1 px edge (the warm one's
+// transparent) so they are as high and share a line, the title as the page's one H1, and the
+// summary under it. The light hero of Feature 021 is InnerHero.astro.
 // What else a page's header holds follows in the default slot. A Health Report's page takes this
 // header (Feature 011 #343; spec
 // #338 "The three pages: the header", decision 9): "วันที่รายงาน" and its report date in the
@@ -53,8 +52,6 @@ interface Props {
 	 * one pill each, such as a Service's categories.
 	 */
 	outlined?: string | string[];
-	/** An accent-warm pill's words after the outlined one, such as a Health Service's status. */
-	attention?: string;
 	/** Words that open the title in accent-warm, such as a MOIT's "MOIT n". */
 	titlePrefix?: string;
 	/** The title's largest size: H1 from `lg`, or H2, as a MOIT's (H2 from `sm` either way). */
@@ -68,23 +65,19 @@ const {
 	summary,
 	reportDate,
 	outlined,
-	attention,
 	titlePrefix,
 	largest = "h1",
 } = Astro.props;
 const outlinedPills = [outlined ?? []].flat().filter(Boolean);
-/** An accent-warm pill, its edge transparent so it is as high as the outlined one. */
-const warmPill =
-	"rounded-pill border border-transparent bg-accent-warm px-3 py-0.5 text-brand-dark";
 ---
 
 <header class="flex max-w-3xl flex-col gap-6">
 	<Breadcrumb onField items={breadcrumbTrail(section, crumbs)} />
 	<div class="hero-enter flex flex-col gap-3">
-		{(reportDate || outlinedPills.length > 0 || attention) && (
+		{(reportDate || outlinedPills.length > 0) && (
 			<p class="flex flex-wrap items-center gap-2 text-small font-semibold">
 				{reportDate && (
-					<span class={warmPill}>
+					<span class="rounded-pill border border-transparent bg-accent-warm px-3 py-0.5 text-brand-dark">
 						วันที่รายงาน <DateText value={reportDate} />
 					</span>
 				)}
@@ -93,7 +86,6 @@ const warmPill =
 						{words}
 					</span>
 				))}
-				{attention && <span class={warmPill}>{attention}</span>}
 			</p>
 		)}
 		<h1 class:list={["text-h3 wrap-anywhere sm:text-h2", largest === "h1" && "lg:text-h1"]}>

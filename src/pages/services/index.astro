@@ -16,7 +16,7 @@
 // the users icon over its H1, and the two related links under the lead. The filter form comes
 // first over the field's lower edge, then the cards, the empty state and the pager (ListBody).
 //
-// The cards are the Service catalog's (HomeServiceCard `kind="list"`; Feature 011 #340; spec #338
+// The cards are the Service catalog's (HomeServiceCard; Feature 011 #340; spec #338
 // "The Service catalog", decisions 13, 15, 20 and 21): a plain grid of three from `lg`, two from
 // `sm` and one below at any count, 20 px apart from `sm` and 12 px below, without the Homepage's
 // rule for four. Each card reveals as it comes into the window (`scroll-reveal`), as the lists'
@@ -86,7 +86,7 @@ const relatedLinks = [
 			<ul class="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
 				{entries.map((service) => (
 					<li class="scroll-reveal min-w-0">
-						<HomeServiceCard service={service} kind="list" />
+						<HomeServiceCard service={service} />
 					</li>
 				))}
 			</ul>

@@ -1,36 +1,54 @@
 ---
-// A list's filter form as the card of its light hero (Feature 021 #705; spec #692 "The hero (every
-// page)", "Documents"), in the place of FilterForm.astro as the lists' own tickets reach them. It
-// is a plain GET form, so it works without JavaScript and the chosen filters stay in the address.
-// Submitting starts the list again from its first page, since the form carries no page number.
+// A list's filter form as the card of its light hero (Feature 021 #705, #706; spec #692 "The hero
+// (every page)", "Documents", "Health Services"), in the place of FilterForm.astro as the lists'
+// own tickets reach them. It is a plain GET form, so it works without JavaScript and the chosen
+// filters stay in the address. Submitting starts the list again from its first page, since the form
+// carries no page number.
+//
+// A field is a select of options or a text field, such as the directory's name. A form with
+// a text field has "ค้นหา" after the search icon on its button, and any other "แสดงผล".
 //
 // Its fields stand one under another, each as wide as the card, then the button, then the link that
 // clears the filters. That link shows while the server has a filter applied, whichever fields show
 // and never for a draft change (Feature 007 #197; Product Owner, #190 comment 6707205912). The card
 // has room under its last line for the drawing at its lower left corner (HeroCardDrawings.astro),
 // and with text at 200 % on a phone its first label starts under the one at the upper right corner.
+import Search from "@lucide/astro/icons/search";
 import { FILLED_PILL } from "../lib/pill";
+
+interface Field {
+	/** The query parameter the field sets. */
+	name: string;
+	label: string;
+	/** The current value; empty means no filter. */
+	value: string;
+}
+
+interface SelectField extends Field {
+	kind?: "select";
+	options: ReadonlyArray<{ value: string; label: string }>;
+	/** The label of the empty "any" choice. */
+	anyLabel: string;
+}
+
+interface TextField extends Field {
+	kind: "text";
+}
 
 interface Props {
 	/** The form's accessible name. */
 	label: string;
 	/** The list's address. */
 	action: string;
-	fields: ReadonlyArray<{
-		/** The query parameter the field sets. */
-		name: string;
-		label: string;
-		options: ReadonlyArray<{ value: string; label: string }>;
-		/** The current value; empty means no filter. */
-		value: string;
-		/** The label of the empty "any" choice. */
-		anyLabel: string;
-	}>;
+	fields: ReadonlyArray<SelectField | TextField>;
 	/** Whether the server has a filter applied. */
 	filtered: boolean;
 }
 
 const { label, action, fields, filtered } = Astro.props;
+const searches = fields.some(({ kind }) => kind === "text");
+const control =
+	"min-h-12 w-full min-w-0 rounded-14 border border-border-input bg-surface-base px-3.5 text-text-primary";
 ---
 
 <form
@@ -44,22 +62,36 @@ const { label, action, fields, filtered } = Astro.props;
 			<label class="font-medium text-text-primary" for={`filter-${field.name}`}>
 				{field.label}
 			</label>
-			<select
-				id={`filter-${field.name}`}
-				name={field.name}
-				class="min-h-12 w-full min-w-0 rounded-14 border border-border-input bg-surface-base px-3.5 text-text-primary"
-			>
-				<option value="">{field.anyLabel}</option>
-				{field.options.map((option) => (
-					<option value={option.value} selected={option.value === field.value}>
-						{option.label}
-					</option>
-				))}
-			</select>
+			{field.kind === "text" ? (
+				<input
+					id={`filter-${field.name}`}
+					name={field.name}
+					type="search"
+					value={field.value}
+					autocomplete="off"
+					class={control}
+				/>
+			) : (
+				<select id={`filter-${field.name}`} name={field.name} class={control}>
+					<option value="">{field.anyLabel}</option>
+					{field.options.map((option) => (
+						<option value={option.value} selected={option.value === field.value}>
+							{option.label}
+						</option>
+					))}
+				</select>
+			)}
 		</div>
 	))}
 	<button type="submit" class:list={[FILLED_PILL, "cursor-pointer justify-center"]}>
-		แสดงผล
+		{searches ? (
+			<>
+				<Search class="shrink-0" size={20} />
+				ค้นหา
+			</>
+		) : (
+			"แสดงผล"
+		)}
 	</button>
 	{filtered && (
 		<a

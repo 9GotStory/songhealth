@@ -67,10 +67,10 @@ import {
 	boxOf,
 	detailOf,
 	drawingsPressed,
-	emptyLook,
-	emptyLookAsSpecified,
 	emptyStateAsSpecified,
 	emptyStateShown,
+	emptyViewAsSpecified,
+	emptyViewShown,
 	expect,
 	expectBreadcrumb,
 	expectFilteredEmpty,
@@ -85,10 +85,13 @@ import {
 	fileRowsLie,
 	fileRowsOf,
 	fluid,
-	heroFactsAsSpecified,
-	heroFactsForm,
+	heroFormAsSpecified,
 	heroFormOf,
+	heroLabelAsSpecified,
+	heroPills,
+	heroStatusAsSpecified,
 	isoDay,
+	itemHeroAt,
 	itemPageKeyboard,
 	itemPageMotion,
 	itemPageMotionAsSpecified,
@@ -223,24 +226,9 @@ async function listHero(page: Page) {
 	return heroFormOf(page, { hero, words: [breadcrumb, title, lead], title, card: form });
 }
 
-/** The hero of `words` parts in a window of `width`, beside its card or centred without one. */
-const heroAsSpecified = (
-	width: number,
-	{ words, card, drawings }: { words: number; card: boolean; drawings: readonly string[] },
-) => ({
-	words,
-	stacked: true,
-	centred: card ? (expect.any(Boolean) as unknown) : true,
-	aligned: !card,
-	card: !card ? "none" : width >= 1024 ? "beside" : "under",
-	drawings: card || width >= 1024 ? drawings : [],
-	hidden: true,
-	covered: [],
-});
-
 /** The list's hero with its form, or centred without one. */
 const listHeroAsSpecified = (width: number, card: boolean) =>
-	heroAsSpecified(width, { words: 3, card, drawings: LIST_DRAWINGS });
+	heroFormAsSpecified(width, { words: 3, card, drawings: LIST_DRAWINGS });
 
 // First in the suite, while the runtime holds only its own Documents: each is returned to draft for
 // this test and published again at its own date.
@@ -750,22 +738,12 @@ test.describe("a full page of the Documents list", () => {
 			const response = await page.goto(path);
 			seen[path] = {
 				status: response?.status(),
-				rows: await rows.count(),
-				words: await page.getByRole("main").getByText(words, { exact: true }).count(),
-				back: await message
-					.getByRole("link", { name: label, exact: true })
-					.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
-				look: await emptyLook(message),
-				pager: await pager.count(),
+				...(await emptyViewShown(page, { message, rows, pager, words, label })),
 				hero: await listHero(page),
 			};
 			expected[path] = {
 				status: 200,
-				rows: 0,
-				words: 1,
-				back: [href],
-				look: await emptyLookAsSpecified(page, "folder"),
-				pager: 0,
+				...(await emptyViewAsSpecified(page, href, "folder")),
 				hero: listHeroAsSpecified(1440, true),
 			};
 		}
@@ -1110,37 +1088,18 @@ test("a Document's page opens on the light hero: the breadcrumb, a white label o
 		await page.goto(`/documents/${document.slug}`);
 		const words = types.map(({ label }) => label).join(", ");
 		const parts = pageParts(page, words);
-		const { hero, breadcrumb, label, title, next, nextLink, summary, card } = parts;
+		const { hero, next, nextLink, summary, card } = parts;
 		const token = (color: string) => tokenColor(page, color);
-		const [white, dark, warm, tint] = [
+		const [white, dark, tint] = [
 			await token("surface-base"),
 			await token("brand-dark"),
-			await token("accent-warm"),
 			await token("bg-page"),
 		];
-		const pillOf = (part: Locator) =>
-			part.evaluateAll((all) =>
-				all.map((one) => {
-					const style = getComputedStyle(one);
-					return [
-						one.textContent.trim(),
-						one.closest("a") !== null,
-						style.backgroundColor,
-						style.color,
-						style.borderTopWidth,
-						style.fontSize,
-						style.fontWeight,
-						style.borderTopLeftRadius,
-						style.paddingLeft,
-						Math.round(one.getBoundingClientRect().height),
-					];
-				}),
-			);
 		const linked = successor === published;
 		seen[name] = {
 			headings: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
-			label: await pillOf(label),
-			status: await pillOf(parts.status),
+			label: await heroPills(parts.label),
+			status: await heroPills(parts.status),
 			next: (await next.count()) === 1 && {
 				words: (await next.innerText()).replace(/\s+/g, " ").trim(),
 				href: await nextLink.getAttribute("href"),
@@ -1161,27 +1120,9 @@ test("a Document's page opens on the light hero: the breadcrumb, a white label o
 		};
 		expected[name] = {
 			headings: [document.title],
-			label: words
-				? [
-						[
-							words,
-							false,
-							white,
-							await token("text-primary"),
-							"1px",
-							"15px",
-							"400",
-							"999px",
-							"16px",
-							// The two long names of the second case take two lines.
-							types.length > 1 ? 65 : 40,
-						],
-					]
-				: [],
-			// A line of 18 px text whole, its low vowels too, and the edge.
-			status: status
-				? [[status, false, warm, dark, "1px", "18px", "600", "999px", "11px", 32]]
-				: [],
+			// The two long names of the second case take two lines.
+			label: await heroLabelAsSpecified(page, words, types.length > 1 ? 2 : 1),
+			status: await heroStatusAsSpecified(page, status),
 			next: linked && {
 				words: `เอกสารฉบับถัดไป: ${published.title}`,
 				href: `/documents/${published.slug}`,
@@ -1199,53 +1140,17 @@ test("a Document's page opens on the light hero: the breadcrumb, a white label o
 		if (linked) under.push(["next", next, status ? () => 12 : room]);
 		if (data.summary) under.push(["summary", summary, under.length > 0 ? () => 12 : () => 8]);
 		for (const width of HERO_WIDTHS) {
-			await page.setViewportSize({ width, height: 900 });
 			const where = `${name} at ${width} px`;
-			const top = await shownBox(title);
-			const kind = await shownBox(label);
-			const rooms: Record<string, unknown> = {};
-			const roomsAsSpecified: typeof rooms = {};
-			let above = top;
-			for (const [part, locator, over] of under) {
-				const box = await shownBox(locator);
-				rooms[part] = box && above && Math.round(box.y - above.y - above.height);
-				roomsAsSpecified[part] = over(width);
-				above = box;
-			}
-			seen[where] = {
-				hero: await heroFormOf(page, {
-					hero,
-					words: [breadcrumb, label, title, ...under.map(([, part]) => part), parts.facts],
-					title,
-					card,
-				}),
-				label: kind && top && Math.round(top.y - kind.y - kind.height),
-				rooms,
-				size: top && Math.round((await textStyle(title)).size * 10),
-				facts: await heroFactsForm(page, {
-					facts: parts.facts,
-					title,
-					over: under.at(-1)?.[1] ?? title,
-				}).catch(() => "no facts row"),
-				small: await smallTargets(hero),
-			};
-			expected[where] = {
-				hero: heroAsSpecified(width, {
-					words: 2 + under.length + (words ? 1 : 0) + (facts.length > 0 ? 1 : 0),
-					card: true,
-					drawings: PAGE_DRAWINGS,
-				}),
-				label: words ? 12 : undefined,
-				rooms: roomsAsSpecified,
-				size: Math.round(fluid(width, 26, 0.034, 44) * 10),
-				facts: heroFactsAsSpecified(facts, {
-					width,
-					centred: false,
-					rule: await token("brand-primary"),
-					value: dark,
-				}),
-				small: [],
-			};
+			const hero = await itemHeroAt(page, width, {
+				parts,
+				under,
+				labelled: words !== "",
+				says: facts,
+				withCard: true,
+				drawings: PAGE_DRAWINGS,
+			});
+			seen[where] = hero.seen;
+			expected[where] = hero.expected;
 			if (width === 375 || width === 1440) await expectNoAxeViolations(page, where);
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
@@ -1422,7 +1327,7 @@ test("a Document whose file was deleted keeps its card with ไฟล์เอ�
 			small: (await card.count()) === 1 && (await smallTargets(card)),
 		};
 		expected[width] = {
-			hero: heroAsSpecified(width, { words: 2, card: true, drawings: PAGE_DRAWINGS }),
+			hero: heroFormAsSpecified(width, { words: 2, card: true, drawings: PAGE_DRAWINGS }),
 			small: [],
 		};
 	}

@@ -119,6 +119,36 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps ที่เกี่ยวข้อง whole (#706 comment 8209719427, item 3), and สะเอียบ, seen broken in the directory (#706)", () => {
+		assert.deepEqual(
+			titleRuns("หน่วยบริการสุขภาพที่เกี่ยวข้อง รพ.สต.สะเอียบ")
+				.filter(({ keep }) => keep)
+				.map(({ text }) => text)
+				.slice(-2),
+			["ที่เกี่ยวข้อง", "สะเอียบ"],
+		);
+	});
+
+	it("keeps ห้วยหม้าย and โรงพยาบาลสอง whole, seen broken in the directory (#706)", () => {
+		assert.deepEqual(titleRuns("รพ.สต.ห้วยหม้าย โรงพยาบาลสอง"), [
+			plain("รพ.สต."),
+			kept("ห้วยหม้าย"),
+			plain(" "),
+			kept("โรงพยาบาลสอง"),
+		]);
+	});
+
+	it("keeps ตั้งครรภ์ and บ้านกลาง whole, seen broken on a Health Service's page (#706)", () => {
+		assert.deepEqual(titleRuns("ตรวจสุขภาพหญิงตั้งครรภ์ รพ.สต.บ้านกลาง"), [
+			plain("ตรวจ"),
+			kept("สุขภาพ"),
+			plain("หญิง"),
+			kept("ตั้งครรภ์"),
+			plain(" รพ.สต."),
+			kept("บ้านกลาง"),
+		]);
+	});
+
 	it("keeps วันที่ whole inside ประจำวันที่, a line free to break before it (#705 comment 8201292271)", () => {
 		assert.deepEqual(titleRuns("ผลการเสนอราคาประจำวันที่ 5"), [
 			plain("ผลการ"),

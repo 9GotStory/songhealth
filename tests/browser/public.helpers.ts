@@ -1486,13 +1486,6 @@ export async function expectSecondLinkPlaces(
 	expect(seen, `the ${label}'s place by width`).toEqual(expected);
 }
 
-/** Point at the middle of `part` once it shows, and give the move 0.5 s. */
-export async function pointAt(page: Page, part: Locator): Promise<void> {
-	const box = await boxOf(part, "where the pointer goes");
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-	await page.waitForTimeout(500);
-}
-
 /**
  * Press `point` on `target`, a part of a row on the list at `list`, and say which address the page
  * then shows; the page goes back to the list when the press opened another.
@@ -3707,19 +3700,14 @@ export async function expectWholeCardLink(
 /**
  * The Service catalog's card, the Homepage's Frequently Used Service card shared (Feature 011
  * #340; spec #338 "The Service catalog", decision 21): the whole-card link named by the name, an
- * H2 there and an H3 under a Health Service's "บริการที่ให้" (#345, `level`); at rest a white card with
+ * H2; at rest a white card with
  * the `card` shadow; under the pointer the card turns brand-primary with the `deep` shadow and,
  * with reduced motion preferred, stays in its place; the focus ring, the global 3 px outline, lies
  * inside the card's edge, brand-primary at rest and accent-warm while the card is brand-primary
  * under the pointer. Its rise with motion allowed is its own case.
  */
-export async function expectServiceCardInteraction(
-	page: Page,
-	card: Locator,
-	title: string,
-	level: 2 | 3 = 2,
-) {
-	const link = await expectWholeCardLink(page, card, title, level);
+export async function expectServiceCardInteraction(page: Page, card: Locator, title: string) {
+	const link = await expectWholeCardLink(page, card, title, 2);
 	const surface = card.getByTestId("service-surface");
 	const green = await tokenColor(page, "brand-primary");
 	await link.blur();
@@ -4459,6 +4447,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	folder: ["translate"],
 	document: ["scale"],
 	syringe: ["scale", "translate"],
+	station: ["translate"],
 };
 
 /** The one round of each drawing named, as the page opens unless `waits` says otherwise. */
@@ -4694,7 +4683,20 @@ export async function heroFactsForm(
 /** The same as DESIGN.md §9.2 has it, for `facts`, each a label and its words. */
 export const heroFactsAsSpecified = (
 	facts: ReadonlyArray<readonly string[]>,
-	{ width, centred, rule, value }: { width: number; centred: boolean; rule: string; value: string },
+	{
+		width,
+		centred,
+		rule,
+		value,
+		over = 0,
+	}: {
+		width: number;
+		centred: boolean;
+		rule: string;
+		value: string;
+		/** The room of the hero's own over the facts, more than theirs, such as under its card. */
+		over?: number;
+	},
 ): unknown =>
 	facts.length === 0
 		? "none"
@@ -4705,7 +4707,7 @@ export const heroFactsAsSpecified = (
 					label: "14px",
 					value: ["16px", "600", value],
 				})),
-				under: Math.round(fluid(width, 16, 0.02, 24)),
+				under: Math.round(over + fluid(width, 16, 0.02, 24)),
 				centred: centred ? true : expect.any(Boolean),
 				fromTitle: centred ? expect.any(Number) : 0,
 				hugs: centred ? true : expect.any(Boolean),
@@ -5146,4 +5148,177 @@ export async function fillValidFeedback(
 	await page.locator("label:has(> input[type=radio])").nth(1).click();
 	await page.getByRole("textbox", { name: /^รายละเอียด/ }).fill(details);
 	await page.getByRole("textbox", { name: /^เบอร์โทรศัพท์/ }).fill("000 000 0000");
+}
+
+/**
+ * The hero of `words` parts with its `drawings` as DESIGN.md §7.9 has it in a window of `width`,
+ * beside its card or centred without one, for `heroFormOf`.
+ */
+export const heroFormAsSpecified = (
+	width: number,
+	{ words, card, drawings }: { words: number; card: boolean; drawings: readonly string[] },
+) => ({
+	words,
+	stacked: true,
+	centred: card ? (expect.any(Boolean) as unknown) : true,
+	aligned: !card,
+	card: !card ? "none" : width >= 1024 ? "beside" : "under",
+	drawings: card || width >= 1024 ? drawings : [],
+	hidden: true,
+	covered: [],
+});
+
+/** What a list with a filter form shows where a view holds nothing: `words` and the way back. */
+export const emptyViewShown = async (
+	page: Page,
+	{
+		message,
+		rows,
+		pager,
+		words,
+		label,
+	}: { message: Locator; rows: Locator; pager: Locator; words: string; label: string },
+) => ({
+	rows: await rows.count(),
+	words: await page.getByRole("main").getByText(words, { exact: true }).count(),
+	back: await message
+		.getByRole("link", { name: label, exact: true })
+		.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+	look: await emptyLook(message),
+	pager: await pager.count(),
+});
+
+/** The same as DESIGN.md §7.9 has it, its link to `href`. */
+export const emptyViewAsSpecified = async (page: Page, href: string, drawing: string) => ({
+	rows: 0,
+	words: 1,
+	back: [href],
+	look: await emptyLookAsSpecified(page, drawing),
+	pager: 0,
+});
+
+/** The words and the look of each pill `part` finds in an item's hero, and whether it is a link. */
+export const heroPills = (part: Locator) =>
+	part.evaluateAll((all) =>
+		all.map((one) => {
+			const style = getComputedStyle(one);
+			return [
+				one.textContent.trim(),
+				one.closest("a") !== null,
+				style.backgroundColor,
+				style.color,
+				style.borderTopWidth,
+				style.fontSize,
+				style.fontWeight,
+				style.borderTopLeftRadius,
+				style.paddingLeft,
+				Math.round(one.getBoundingClientRect().height),
+			];
+		}),
+	);
+
+/** The label over an item's title (HeroLabel.astro) with `words` on so many `lines`, or none. */
+export async function heroLabelAsSpecified(page: Page, words: string, lines: 1 | 2) {
+	const [white, ink] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "text-primary"),
+	];
+	const height = lines === 1 ? 40 : 65;
+	return words ? [[words, false, white, ink, "1px", "15px", "400", "999px", "16px", height]] : [];
+}
+
+/** The status under an item's title in an accent-warm pill (StatePill.astro), or none. */
+export async function heroStatusAsSpecified(page: Page, words: string | undefined) {
+	const [warm, dark] = [
+		await tokenColor(page, "accent-warm"),
+		await tokenColor(page, "brand-dark"),
+	];
+	// A line of 18 px text whole, its low vowels too, and the edge.
+	return words ? [[words, false, warm, dark, "1px", "18px", "600", "999px", "11px", 32]] : [];
+}
+
+/**
+ * How an item's hero lies in a window of `width`, a label over its title and `under` between the
+ * title and the facts, each part by its name with the room over it, beside the same as specified.
+ */
+export async function itemHeroAt(
+	page: Page,
+	width: number,
+	{
+		parts: { hero, breadcrumb, label, title, facts, card },
+		under,
+		labelled,
+		says,
+		withCard,
+		factsLast = false,
+		drawings,
+	}: {
+		parts: Record<"hero" | "breadcrumb" | "label" | "title" | "facts" | "card", Locator>;
+		under: ReadonlyArray<readonly [name: string, part: Locator, room: (width: number) => number]>;
+		labelled: boolean;
+		/** Each fact's label and words. */
+		says: ReadonlyArray<readonly string[]>;
+		withCard: boolean;
+		/** The facts stand under the card where the card stands under the words. */
+		factsLast?: boolean;
+		drawings: readonly string[];
+	},
+) {
+	const underCard = factsLast && withCard && width < 1024;
+	await page.setViewportSize({ width, height: 900 });
+	const top = await shownBox(title);
+	const kind = await shownBox(label);
+	const rooms: Record<string, unknown> = {};
+	const roomsAsSpecified: typeof rooms = {};
+	let above = top;
+	for (const [part, locator, over] of under) {
+		const box = await shownBox(locator);
+		rooms[part] = box && above && Math.round(box.y - above.y - above.height);
+		roomsAsSpecified[part] = over(width);
+		above = box;
+	}
+	const seen = {
+		hero: await heroFormOf(page, {
+			hero,
+			// The row of facts starts its words at the left in both forms, so it is read apart.
+			words: [
+				breadcrumb,
+				label,
+				title,
+				...under.map(([, part]) => part),
+				...(withCard && !underCard ? [facts] : []),
+			],
+			title,
+			card,
+		}),
+		label: kind && top && Math.round(top.y - kind.y - kind.height),
+		rooms,
+		size: top && Math.round((await textStyle(title)).size * 10),
+		facts: await heroFactsForm(page, {
+			facts,
+			title,
+			over: underCard ? card : (under.at(-1)?.[1] ?? title),
+		}).catch(() => "no facts row"),
+		small: await smallTargets(hero),
+	};
+	const expected = {
+		hero: heroFormAsSpecified(width, {
+			words:
+				2 + under.length + (labelled ? 1 : 0) + (withCard && !underCard && says.length > 0 ? 1 : 0),
+			card: withCard,
+			drawings,
+		}),
+		label: labelled ? 12 : undefined,
+		rooms: roomsAsSpecified,
+		size: Math.round(fluid(width, 26, 0.034, 44) * 10),
+		facts: heroFactsAsSpecified(says, {
+			width,
+			centred: !withCard,
+			rule: await tokenColor(page, "brand-primary"),
+			value: await tokenColor(page, "brand-dark"),
+			over: underCard ? fluid(width, 36, 0.044, 46) : 0,
+		}),
+		small: [],
+	};
+	return { seen, expected };
 }

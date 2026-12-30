@@ -26,7 +26,7 @@
 > tickets; v1.13 is its version, and §13 names the blueprint without one (#681 and its retro).
 > Feature 021's illustration-led redesign of every public page follows spec #692, built from #693:
 > v2.0 is its version, rewritten section by section with its tickets.
-> **Updated:** 2026-12-30 (Feature 021 #705); first drafted 2026-10-30
+> **Updated:** 2026-12-30 (Feature 021 #706); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -240,8 +240,9 @@ Health Information and Contact Summary since #697 (§8.8, §8.11), and its Annou
 (§8.7). `/news` and Health News have it whole since #698 (§7.9), a News item's page and a
 Basic Page on `/pages/{slug}` since #699 (§9.3, §9.9), and the Health Content list and its pages since
 #700 (§7.9, §9.14), the Activities list and an Activity's page since #701 (§7.9, §9.2), the
-Announcements list since #702 (§7.9), an Announcement's page since #704 (§9.4), and the Documents list and
-a Document's page since #705 (§7.9, §9.5).
+Announcements list since #702 (§7.9), an Announcement's page since #704 (§9.4), the Documents list and
+a Document's page since #705 (§7.9, §9.5), and the Health Service Directory and a Health Service's page
+since #706 (§7.9, §9.8).
 
 **Bold modern, on the site's own colours,** the direction of Features 008 to 015, which each page's
 content keeps until its ticket of Feature 021: citizen-first, useful, credible and accessible, in a
@@ -258,22 +259,17 @@ health-service network.
   Feature 021's look since #702 and #705 (§7.9, §9.5), and the About Document pages keep its rows with
   the file's type on a tile, the title linking to the Document's page and the file's own download
   (§7.3; #315). Feature 011 brings the list's heading to the
-  Health Information hub, the Health Reports list, the Service catalog and the Health Service
-  Directory (spec #338; §7.8; #339): `/services` with its two related links under the lead, and
+  Health Information hub, the Health Reports list and the Service catalog (spec #338; §7.8; #339),
+  and brought it to the Health Service Directory, which has Feature 021's look since #706 (§7.9): `/services` with its two related links under the lead, and
   `/health` with its two destinations over the field's edge, the Service catalog's cards since
   Feature 014 (§7.3; #420). `/services` shows the Services as white cards with their icon (§7.3;
-  #340), and
-  `/health-services` rows with the Health Service's tile, its name, its address and "เปิดแผนที่" in
-  the row (§7.3; #341), and `/health/reports` rows with the report's tile carrying its fiscal
+  #340), and `/health/reports` rows with the report's tile carrying its fiscal
   year, each one link over the whole row (§7.3; #342). A Health Report's page opens on the field
   with the Post page's header, its report date and type in pills, and lays its report Document's
   file first in one white card over the field's edge, then its details (§9.6; #343). A Service's
   page opens on the field with its categories in pills, lays its details and external link in the
   card, and follows them with its guidance, its related Documents and the Health Services that
-  offer it as the directory's rows (§9.7; #344). A Health Service's page opens on the field with
-  its Facility Type and, when out of service, its status in pills and its official name under the
-  H1, lays its location first in the card, then its details, and follows them with the Services it
-  offers as the catalog's cards (§9.8; #345). Feature 012 brings the list's heading to the About
+  offer it as rows with their map (§9.7; #344). Feature 012 brings the list's heading to the About
   Document pages, `/about/policies`, `/about/plans` and `/about/results` (spec #365; §7.8; #366),
   under the label "เกี่ยวกับเรา", and over the field's edge Document rows with
   their downloads (§7.3). `/about/leadership` is headed the same way under the label "บุคลากร",
@@ -381,11 +377,11 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `text-secondary` | `#65736d` | leads, meta lines |
 | `bg-page` | `#f6f9f7` | the page |
 | `surface-base` | `#ffffff` | cards, white bands |
-| `surface-soft` | `#eaf5f0` | soft bands, the hero's band (§8.1); the ground of a row's light tile (`RowTile`): the file tile of a Document row and of the card on a Health Report's page, and a MOIT's, a Health Report's, a Health Service's and a search result's row's tile (§7.3, §8.3; Feature 014 #418; Feature 015 #434), the date tile of an Announcement's row (§7.3, §8.7; #702, #703), and the tile of a file row, which the card on a Document's page has too (`FileKind`, §7.3, §9.5; #704, #705) |
+| `surface-soft` | `#eaf5f0` | soft bands, the hero's band (§8.1); the ground of a row's light tile (`RowTile`): the file tile of a Document row and of the card on a Health Report's page, and a MOIT's, a Health Report's, a Health Service's under a Service and a search result's row's tile (§7.3, §8.3, §9.7; Feature 014 #418; Feature 015 #434), the tile of a directory row (§7.3; #706), the date tile of an Announcement's row (§7.3, §8.7; #702, #703), and the tile of a file row, which the card on a Document's page has too (`FileKind`, §7.3, §9.5; #704, #705) |
 | `border-default` | `#dce7e2` | borders; the lines between the rows of a panel, the edge of a panel of Announcements on white (§8.7, §9.4; #703, #704), the edge of a Document's type over its title (§9.5; #705) and the 1 px edge of a closed Announcement's date tile (§7.3; Feature 021 #702) |
 | `divider` | `#dbe8e3` | separators inside a white box: the line above a post's topics; the rule in the card on a Health Report's page is `border-default` (§9.6) |
 | `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
-| `text-secondary-on-soft` | `#5a6761` | secondary text on `surface-soft` (contrast fix, #51), and on the light hero the dates of a News item (§9.3; #699) and of a Health Content (§9.14; #700), on a row of the Announcements list its type and the edge and words of "ปิดแล้ว" (§7.3; #702), which an Announcement's page has too with its dates' names, a Document's page its facts' names (§9.5; #705), and a file row its facts line (§7.3; #704). Its value keeps 4.5:1 where that hero's blue and green lights mix (Product Owner, 2026-12-28: #700 comment 8157518684) |
+| `text-secondary-on-soft` | `#5a6761` | secondary text on `surface-soft` (contrast fix, #51), and on the light hero the dates of a News item (§9.3; #699) and of a Health Content (§9.14; #700), on a row of the Announcements list its type and the edge and words of "ปิดแล้ว" (§7.3; #702), which an Announcement's page has too with its dates' names, a Document's page its facts' names (§9.5; #705), a file row its facts line (§7.3; #704), and a directory row its facts line and its official name, and both pages of the Health Services their facts' names (§7.3, §7.9, §9.8; #706). Its value keeps 4.5:1 where that hero's blue and green lights mix (Product Owner, 2026-12-28: #700 comment 8157518684) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
 | `procurement-border` | `#c9dbf3` | Feature 008's (#239), named for a badge's edge that left with #703; in Feature 021 the `blue` ground of a card with a drawing (§8.4) |
 | `status-error` | `#b42318` | a refused field's message and the required mark `*`; the failed send's alert: its 1.5 px edge, its `circle-alert` and "ส่งเรื่องไม่สำเร็จ" (§9.12; spec #512, P2; Feature 018 #513) |
@@ -409,15 +405,15 @@ visitor's text size:
 | --- | --- | --- |
 | `headline` | 32 to 68 / 1.25 / 500 | the Homepage's headline |
 | `page-title` | 30 to 52 / 1.25 / 500 | an inner page's H1 (§7.9) |
-| `page-title-44`, `-40`, `-36` | 26 to 44 / 1.3, 26 to 40 / 1.35, 24 to 36 / 1.4, at 500 | the H1's smaller steps for a long title; the H1 of a News item (§9.3; #699), of a Health Content (§9.14; #700), of an Activity (§9.2; #701), of an Announcement (§9.4; #704) and of a Document (§9.5; #705) is `page-title-44` |
+| `page-title-44`, `-40`, `-36` | 26 to 44 / 1.3, 26 to 40 / 1.35, 24 to 36 / 1.4, at 500 | the H1's smaller steps for a long title; the H1 of a News item (§9.3; #699), of a Health Content (§9.14; #700), of an Activity (§9.2; #701), of an Announcement (§9.4; #704), of a Document (§9.5; #705), of the Health Service Directory (§7.9; #706) and of a Health Service (§9.8; #706) is `page-title-44` |
 | `section-heading` | 26 to 38 / 1.25 / 500 | a section's H2, on the Homepage, on a list with the light hero (§7.9) and at the foot of an item's page (§9) |
-| `card-title-large`, `card-title` | 22, 20 / 1.4 / 500 | a card's title, a hero's card's among them (§7.9, §8.1), the first the heading of an Announcement's files and of a Document's file (§9.4, §9.5; #704, #705), and the Leadership strip's H2 (§8.5); the shell's telephone number is `card-title` at 600 (§7.4) |
+| `card-title-large`, `card-title` | 22, 20 / 1.4 / 500 | a card's title, a hero's card's among them (§7.9, §8.1), the first the heading of an Announcement's files, of a Document's file and of a Health Service's place and contact (§9.4, §9.5, §9.8; #704 to #706), and the Leadership strip's H2 (§8.5); the shell's telephone number is `card-title` at 600 (§7.4) |
 | `service-name` | 17 to 22 / 1.35 / 500 | the name on a card with a drawing (§8.4; #695 comment 8115974934, item 4) |
 | `card-title-fluid` | 17 to 22 / 1.4 / 500 | the title of a text card (§7.3; #697) |
 | `tile-label` | 17 / 1.4 / 500 | the label of a Quick Access tile (§8.11; the same comment) |
 | `lead-title` | 22 to 30 / 1.3 / 500 | the title of the Homepage's lead News (§8.6; #696) |
 | `large-tile-title` | 18 to 24 / 1.35 / 500 | the title of the Homepage's large Activity tile (§8.10; #696) |
-| `picture-card-title` | 18 / 1.45 / 500 | the title of a list's picture card from `sm` and of a photo card (§7.3; #698, #701) |
+| `picture-card-title` | 18 / 1.45 / 500 | the title of a list's picture card from `sm` and of a photo card (§7.3; #698, #701), and the name on a directory row (§7.3; #706) |
 | `row-title` | 17 / 1.45 / 500 | the title of a News row (§8.6; #696), of a picture card and a photo card below `sm` (§7.3; #698, #701), and of a file row (§7.3; #704) |
 | `small-card-title` | 16 / 1.45 / 500 | the title of a small card (§7.3; #696) and of a date-tile row (§7.3; #702) |
 | `tile-day` | 22 / 1.1 / 600 | the day on a date-tile row's tile (§7.3; #702) |
@@ -521,6 +517,9 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | On the light hero of the Documents list and of a Document's page, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the lead, the summary), `brand-dark` (the H1, a fact, a topic's link) and `text-secondary-on-soft` (a fact's label); a type's label; `brand-dark` on `accent-warm` ("ถูกแทนที่แล้ว", "หมดอายุแล้ว"); on the next one's `surface-base`, `text-primary` ("เอกสารฉบับถัดไป:") and `brand-dark` (its title): measured at `4ff1788` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/documents-pages.ts` at the five widths (§7.9, §9.5, #705) | 5.15:1 (375 px on the list, 768 px on the page), 13.43:1, 9.74:1 (375 px) and 5.01:1 (768 px) or more; 16.54:1; 7.75:1; 16.54:1 and 12.21:1 |
 | In the hero's card on those pages, `surface-base`: `text-primary` (a field's label, the file's kind and size), `brand-dark` ("ไฟล์เอกสาร", "ล้างตัวกรอง") and `surface-base` on `brand-dark` ("แสดงผล", "ดาวน์โหลดเอกสาร"); in the unavailable notice, `surface-soft`, `brand-dark` (its first line), `text-secondary-on-soft` (its second) and `brand-primary` ("ติดต่อเรา"). On a file row's `surface-base`, and on its `bg-page` on `/pages/{slug}`, `text-secondary-on-soft` (the facts line, "ไฟล์ไม่พร้อมให้บริการ") and `brand-dark` (the title). On `bg-page`, `brand-dark` (the foot's heading, "ดูทั้งหมด"): the same run (§7.3, §7.7, §9.5, §9.9, #705) | 16.54:1, 12.21:1 and 12.21:1; 10.94:1, 5.30:1 and 5.78:1. 5.92:1 and 12.21:1, and 5.58:1 and 11.52:1. 11.52:1 |
 | `brand-primary` focus ring on those pages: of a breadcrumb link and a topic's link, on the hero; of the next one's link, on `surface-base`; of a field, the button and "ล้างตัวกรอง" in the form, the download and a file row's title and button, on `surface-base`; of "ติดต่อเรา", on `surface-soft`; of "ดูทั้งหมด", and of a row on `/pages/{slug}`, on `bg-page`: measured at `4ff1788`, a topic's and the next one's at `86eaa23`, with `scripts/measure-focus-contrast.ts` at the five widths (§7.3, §7.7, §9.5, #705) | under the ring 5.15:1 and 5.53:1 or more; 6.45:1; 6.45:1; 5.78:1; 6.09:1. Beside it 3 % or less of a ring's neighbours are under 3:1, the link's own words and blended pixels at the edges |
+| On the light hero of the Health Service Directory and of a Health Service's page, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the lead, the official name), `brand-dark` (the H1, a fact, an Area's link) and `text-secondary-on-soft` (a fact's label); `text-primary` on `surface-base` (a type's label); `brand-dark` on `accent-warm` (one out of service): measured at `7ca493c` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/health-services.ts` at the five widths (§7.9, §9.8, #706) | 5.15:1 (1,024 px), 13.35:1 (375 px on the list), 9.75:1 and 4.95:1 (768 px) or more; 16.54:1; 7.75:1 |
+| On `surface-base` on those pages, in the hero's card, a directory row and the empty state's card: `text-primary` (a field's label, an address, the hours and the contact), `brand-dark` (the card's heading, a row's name, "เปิดแผนที่", "ล้างตัวกรอง") with `surface-base` on it ("ค้นหา", "ดูหน่วยบริการทั้งหมด"), and `text-secondary-on-soft` (the card's terms, a row's facts line and official name). On `bg-page`, `text-primary` (the line over the rows) and `brand-dark` (the foot's heading, "หน่วยบริการทั้งหมด"): the same run (§7.3, §7.7, §7.9, §9.8, #706) | 16.54:1, 12.21:1 and 5.92:1. 15.61:1 and 11.52:1 |
+| `brand-primary` focus ring on those pages: of a breadcrumb link and an Area's link, on the hero; of a field, the button, "ล้างตัวกรอง", "เปิดแผนที่", a row's name and "ดูหน่วยบริการทั้งหมด", on `surface-base`; of a row that is one link, inside it; of "หน่วยบริการทั้งหมด", on `bg-page`: measured at `7ca493c` with `scripts/measure-focus-contrast.ts` at the five widths (§7.3, §7.7, §9.8, #706) | under the ring 5.15:1 and 5.41:1 or more; 6.45:1; 5.94:1 or more; 6.09:1. Beside it 3 % or less of a ring's neighbours are under 3:1, the link's own words and blended pixels at the edges |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -575,7 +574,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705).
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3).
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -629,7 +628,7 @@ own module.
   icon, and a section heading's tile holds a 24 px icon; so does the tile that stands in for a picture on the Homepage, on a list's card and at a page's foot, `newspaper` for a News and `camera` for an Activity (§7.3); in a
   list heading's tile `search` on `/search` and `search-x` on the 404 page (§7.8), and so does a row's light tile, its icon in `brand-primary` (§7.3; Feature
   014 #418): a Document row's file tile on the About Document pages, with `file-text`, a Health Service row's
-  tile on `/health-services`, with `hospital`, whose
+  tile under a Service, with `hospital`, whose
   "เปิดแผนที่" opens with a 20 px `map-pin` and ends in the 16 px `arrow-up-right` (§7.3; Feature
   011 #341), and a Health Report row's tile on `/health/reports`, with `file-chart-column`, whose
   round arrow holds a 20 px `arrow-right` (§7.3; #342), and a search
@@ -639,7 +638,7 @@ own module.
   `folder-open` for a Document, `shield-check` for a MOIT) or `info` for a Basic Page, which has no
   list, a reserved one under `/about` too (`src/lib/search-matcher.ts` `KIND_ICONS`), and the same
   round arrow (§7.3; Feature 015 #434). The catalog's card shows the Service's icon (below). A file row's tile holds the file's kind in words, with no icon (§7.3; Product Owner,
-  2026-12-29: #704 comment 8187103682, item 4).
+  2026-12-29: #704 comment 8187103682, item 4). A directory row's holds the 24 px `hospital` in `brand-dark`, "เปิดแผนที่" there and on a Health Service's page the 20 px `map-pin` and the 16 px `arrow-up-right` around its words, and "ค้นหา" in the directory's form the 20 px `search` (§7.3, §7.7, §9.8; #706).
 - **Service icons** (Product Owner, 2026-11-12: #248 comment 6826430670): the tile of the Service
   catalog's card shows the icon staff chose for the Service in the Service editor (`ServiceIcon`),
   and the Homepage's card the drawing of the same choice (§5.1). Without a choice it shows the standard icon, `hand-heart`,
@@ -727,7 +726,7 @@ where an icon is a sign on a control or a fact.
     picture beside its words (§8.1), and the Services and the small Activity cards go two to a
     row, as a list's picture cards do, each with its picture above its words (§7.3), and a pager's
     links share one row with its number (§7.9). On the light hero a breadcrumb under three ancestors takes one line (§7.5). On a News item's page "ภาพเพิ่มเติม" goes three to a row
-    and "ข่าวล่าสุด" two (§9.3), and so do "ภาพกิจกรรม", which then folds after nine photographs and not eight, and "กิจกรรมล่าสุด" on an Activity's (§9.2). A photo card shows the first two lines of its story (§7.3). A file row has its button at its right, where below it the button runs across the row (§7.3; #704). The field under a list's heading or a post's header has the small
+    and "ข่าวล่าสุด" two (§9.3), and so do "ภาพกิจกรรม", which then folds after nine photographs and not eight, and "กิจกรรมล่าสุด" on an Activity's (§9.2). A photo card shows the first two lines of its story (§7.3). A file row has its button at its right, where below it the button runs across the row (§7.3; #704), and a directory row "เปิดแผนที่", which is under the words below it (#706). The field under a list's heading or a post's header has the small
     glow in its corner (§7.8, §9.1); a row's light tile
     (a Document row's, a MOIT's, a Health Service row's and a Health Report row's) grows from 68 to
     92 px and its radius from 14 to 18, and the row's name
@@ -739,7 +738,7 @@ where an icon is a sign on a control or a fact.
     layout of a MOIT page and its table of contents and, on the Homepage, up to
     three Services and four Quick Access tiles to a row (§8.11), the Contact Summary's two halves side
     by side (§8.11), an inner page's hero with its card beside its words, and a list's picture cards and photo cards three to a row (§7.3, §7.9), the lead News beside its rows and the large Activity tile beside its small cards, the two groups of Announcements side by side (§8.7), a News item's words beside its
-    picture and "ข่าวล่าสุด" four to a row (§9.3), an Activity's page the same (§9.2), an Announcement's words beside the card of its files (§9.4), a Document's beside its file's (§9.5), the Documents list's beside its form (§7.9), and the hero's words beside the
+    picture and "ข่าวล่าสุด" four to a row (§9.3), an Activity's page the same (§9.2), an Announcement's words beside the card of its files (§9.4), a Document's beside its file's (§9.5), a Health Service's beside its place and contact (§9.8), the Documents list's and the Health Service Directory's beside their form (§7.9), a Health Service's Services three to a row (§9.8), and the hero's words beside the
     Featured card, or with nothing Featured the drawings around them (§8.1 to §8.11). The field under a list's heading has its ring
     (§7.8), a Document row's download and a Health Service
     row's "เปิดแผนที่" sit beside its text at the row's right, where from `sm` to `lg` each is
@@ -774,17 +773,17 @@ this document names:
 | Area | Components |
 | --- | --- |
 | Shell | `src/layouts/SiteLayout.astro`: the header with the identity (`SiteLogo`), the search link and the menu's button with its panel; the footer; `OfficeCall`, Office Contact's telephone number and opening hours in the panel's foot (§7.4) |
-| Headings | `InnerHero`, the light hero of an inner page, on the Homepage's `HeroBand`, with `HeroCard`, the white card of one item, which the Homepage's hero has too (§7.9, §8.1; Feature 021 #698), and `HeroPicture`, the white card of an item's own picture (§9.2, §9.3, §9.14; #699 to #701), each with its two drawings, `HeroCardDrawings`, which every card of a light hero has; `HeroFilesCard`, the card of an Announcement's files and of a Document's file (§9.4, §9.5; #704, #705); `HeroFacts`, when and where in an Activity's hero, an Announcement's dates in its and a Document's facts in its (§9.2, §9.4, §9.5); `HeroSpacer`, the room before the footer where nothing follows a hero (§7.9); `SectionTitle`, a section's heading in Feature 021's look (§8); `SectionHeading`, Feature 008's, on the pages that wait for their ticket (§7.8); `ListHeading` on its `DeepField` with `ListBody` after it (and a MOIT's header, §9.11), or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435); on the Feedback page with the handling pill in its `under-lead` slot (§9.12, Feature 018 #513), `ThaiTitle` |
-| Cards | `SmallCard` over `CardPicture`, a News' or an Activity's picture, date and title (the Homepage's News rows and Activities, §7.3, and "ข่าวล่าสุด" and "กิจกรรมล่าสุด" at the foot of a News item's and an Activity's page, §9.2, §9.3), `TextCard`, a card of words alone, in `HealthContentCards` (the Homepage's Health Content, §7.3, §8.8, the Health Content list's, §7.9, and those at the foot of a Health Content page, §9.14; #700), `PictureCard` over `CardPicture`, a list's picture, date and whole title (the News lists, §7.3; Feature 021 #698; the other lists of pictures with their tickets), `PhotoCard` over `CardPicture`, a 3:2 photograph with its date, place, title and story (the Activities list, §7.3; #701), `ServiceCard`, a card with a drawing (the Homepage's Frequently Used Services, §8.4; the other pages with their tickets of Feature 021), `HomeServiceCard` (`kind="list"`, the Service catalog, and with a destination in place of a Service, `/health`'s and `/about`'s cards with `DestinationIcon`, Feature 014 #420; and `kind="section"`, a Health Service's "บริการที่ให้", §7.3, §9.8), `HomeQuickLink` (the Homepage's Quick Access tile, §8.11), `ItaYearCard` (a fiscal year's card on the ITA landing, §8.3), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the 40 px `surface-soft` tile that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10, and with `other` the same rows without the card under the Feedback page's "ติดต่อทางอื่น", §9.12); a person's picture in its circle, `PersonPicture`, with a ring on `LeaderCard` and `UnitPanel` (§7.3) and without one in the Homepage's Leadership strip (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
+| Headings | `InnerHero`, the light hero of an inner page, on the Homepage's `HeroBand`, with `HeroCard`, the white card of one item, which the Homepage's hero has too (§7.9, §8.1; Feature 021 #698), and `HeroPicture`, the white card of an item's own picture (§9.2, §9.3, §9.14; #699 to #701), each with its two drawings, `HeroCardDrawings`, which every card of a light hero has; `HeroDetailsCard`, the card of an item's details, such as an Announcement's files, a Document's file or a Health Service's place and contact (§9.4, §9.5, §9.8; #704 to #706); `HeroFacts`, when and where in an Activity's hero, an Announcement's dates in its and a Document's and a Health Service's facts in theirs, and the counts in the Health Service Directory's (§7.9, §9.2, §9.4, §9.5, §9.8); `HeroLabel`, what kind of thing an item is, in a white label over its title (§9.5, §9.8; #706); `HeroSpacer`, the room before the footer where nothing follows a hero (§7.9); `SectionTitle`, a section's heading in Feature 021's look (§8); `SectionHeading`, Feature 008's, on the pages that wait for their ticket (§7.8); `ListHeading` on its `DeepField` with `ListBody` after it (and a MOIT's header, §9.11), or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435); on the Feedback page with the handling pill in its `under-lead` slot (§9.12, Feature 018 #513), `ThaiTitle` |
+| Cards | `SmallCard` over `CardPicture`, a News' or an Activity's picture, date and title (the Homepage's News rows and Activities, §7.3, and "ข่าวล่าสุด" and "กิจกรรมล่าสุด" at the foot of a News item's and an Activity's page, §9.2, §9.3), `TextCard`, a card of words alone, in `HealthContentCards` (the Homepage's Health Content, §7.3, §8.8, the Health Content list's, §7.9, and those at the foot of a Health Content page, §9.14; #700), `PictureCard` over `CardPicture`, a list's picture, date and whole title (the News lists, §7.3; Feature 021 #698; the other lists of pictures with their tickets), `PhotoCard` over `CardPicture`, a 3:2 photograph with its date, place, title and story (the Activities list, §7.3; #701), `ServiceCard`, a card with a drawing (the Homepage's Frequently Used Services, §8.4, and a Health Service's "บริการที่ให้", §9.8; #706; the other pages with their tickets of Feature 021), `HomeServiceCard` (the Service catalog, and with a destination in place of a Service, `/health`'s and `/about`'s cards with `DestinationIcon`, Feature 014 #420, §7.3), `HomeQuickLink` (the Homepage's Quick Access tile, §8.11), `ItaYearCard` (a fiscal year's card on the ITA landing, §8.3), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the 40 px `surface-soft` tile that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10, and with `other` the same rows without the card under the Feedback page's "ติดต่อทางอื่น", §9.12); a person's picture in its circle, `PersonPicture`, with a ring on `LeaderCard` and `UnitPanel` (§7.3) and without one in the Homepage's Leadership strip (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
 | Homepage | `HomeHero` on its `HeroBand`, with `HeroSearch` and the drawings (§8.1; Feature 021 #694); `HomeLeadershipStrip` (§8.5; #695); `HomeNewsLead`, the lead News (§8.6; #696); `HomeActivityTile`, the large Activity tile (§8.10; #696); `HomeAnnouncementGroup`, a group of Announcements (§8.7; #703); `HomeContactCard`, the Contact Summary's panel (§8.11; #697); `SectionTitle`, a section's heading in Feature 021's look (§8) |
 | Drawings | `src/components/drawings/`: a component for each drawing over `Drawing`, `HeroWave` and `CardWave`; `ChosenDrawing`, the drawing of a name (§5.1, §8.1, §8.4) |
 | Search | `SearchPill`, the white search pill on the deep field, `/search`'s and the 404 page's, each with its own placeholder (§7.8; Feature 015 #433, #435) |
-| Fields | `DeepField`: the deep green field under a list's heading (§7.8) and under a page's header (§9.1): a Health Report's (§9.6), a Service's (§9.7), a Health Service's (§9.8), `/about/organization`'s (§9.9), and `/about`'s, a list's field under a Basic Page's header (§9.9), and a MOIT's page, its body over the field's edge in `ListBody` (§9.11) |
-| Posts | `StoryText`, the white section of an item's text in one centred column, `MorePictures`, "ภาพเพิ่มเติม", and `LatestAtFoot`, "ข่าวล่าสุด" and "กิจกรรมล่าสุด" (a News item's page, §9.3, and an Activity's, §9.2, and `StoryText` a Basic Page, §9.9, a Health Content page, §9.14, and an Announcement's, §9.4; Feature 021 #699 to #701, #704); `AnnouncementsAtFoot`, the others of an Announcement's type (§9.4; #704), and `DocumentsAtFoot`, those of a Document's type and fiscal year (§9.5; #705); `OtherHealthContent`, "ความรู้สุขภาพอื่น" (§9.14; #700); `ActivityPhotos`, "ภาพกิจกรรม" (§9.2); `PostHeader`, `RichText`; `Lightbox`, the script and the icons with which the photos, the post's picture and a News' further pictures open over the page (§9.13; Feature 019 #552); `CardOverField`, a Health Report's, a Service's and a Health Service's page under a Post page's header (§9.1, §9.6 to §9.8), with `FileBlock`, the file first in the card of a Health Report's page (§9.6); `BasicPageContent`, the Basic Page on `/about/organization`, its header and text in `TextUnderField`, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9), and a MOIT's page, on its own `DeepField` with `ListBody` after it, with "MOIT n" opening its H1 and the H1 no larger than H2 size (§9.11) |
+| Fields | `DeepField`: the deep green field under a list's heading (§7.8) and under a page's header (§9.1): a Health Report's (§9.6), a Service's (§9.7), `/about/organization`'s (§9.9), and `/about`'s, a list's field under a Basic Page's header (§9.9), and a MOIT's page, its body over the field's edge in `ListBody` (§9.11) |
+| Posts | `StoryText`, the white section of an item's text in one centred column, `MorePictures`, "ภาพเพิ่มเติม", and `LatestAtFoot`, "ข่าวล่าสุด" and "กิจกรรมล่าสุด" (a News item's page, §9.3, and an Activity's, §9.2, and `StoryText` a Basic Page, §9.9, a Health Content page, §9.14, and an Announcement's, §9.4; Feature 021 #699 to #701, #704); `AnnouncementsAtFoot`, the others of an Announcement's type (§9.4; #704), `DocumentsAtFoot`, those of a Document's type and fiscal year (§9.5; #705), and `HealthServicesAtFoot`, those of a Health Service's first Area (§9.8; #706); `OtherHealthContent`, "ความรู้สุขภาพอื่น" (§9.14; #700); `ActivityPhotos`, "ภาพกิจกรรม" (§9.2); `PostHeader`, `RichText`; `Lightbox`, the script and the icons with which the photos, the post's picture and a News' further pictures open over the page (§9.13; Feature 019 #552); `CardOverField`, a Health Report's and a Service's page under a Post page's header (§9.1, §9.6, §9.7), with `FileBlock`, the file first in the card of a Health Report's page (§9.6); `BasicPageContent`, the Basic Page on `/about/organization`, its header and text in `TextUnderField`, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9), and a MOIT's page, on its own `DeepField` with `ListBody` after it, with "MOIT n" opening its H1 and the H1 no larger than H2 size (§9.11) |
 | Forms | `FeedbackForm`, the Feedback page's form in its card over the field's edge, with the type picker's radio tiles, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515) |
 | Chips | `Chip`, Feature 021's: a pill link of one choice, on the Homepage's Health Information (§8.8; #697), and with a chosen state in `ChipRow`, a row of them in an inner page's hero (the News lists, §7.9; #698; the Health Content list, §7.9, #700; the Health Topics of a News item, §9.3, #699, and of a Health Content, §9.14, #700; the types on the Announcements list, §7.9, #702, and of an Announcement, §9.4, #704; the other lists with their tickets) |
 | Links | `ListLink`, the link to a list from the part of a page that shows some of it, in `SectionTitle`, in the Leadership strip and in a group of Announcements (§8, §8.5, §8.7), and at the foot of an Announcement's page (§9.4); `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10, and the Feedback page's "กลับหน้าติดต่อเรา", §9.12), `PillLink`, the filled link of the pager and the empty state on a list with the light hero (§7.9; #700), of a file row's download (§7.3; #704) and of the one on a Document's page (§9.5; #705), in the look the button of `HeroFilterForm` shares (`src/lib/pill.ts`); `Pager`, the pager there (§7.6, §7.9; #698), `Pagination`, the other lists', `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under `/services`' lead and under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, `/contact`'s pills (§9.10) and the Contact Summary's official channels (§8.11) |
-| Lists | `NewsListPage`, what `/news` and Health News share (§7.9; Feature 021 #698); `EmptyPanel`, the empty state on a list with the light hero (§7.9; #698), in the place of `EmptyState`, the others'; `DateTileRow`, an Announcement's row on `/announcements`, on the Homepage and at the foot of an Announcement's page (§7.3, §8.7, §9.4; #702 to #704), with `AnnouncementStatePill`, its state, which the page's hero has too, a `StatePill` as a Document's status is (§9.5; #705); `FileRow`, a Document in a row on `/documents`, in the card of an Announcement's page, at the foot of a Document's page and in a Basic Page's related Documents (§7.3; #704, #705), with `FileKind`, its tile; `HeroFilterForm`, the filter form in a light hero's card (§7.7; #705), and `FilterForm`, that of the lists on the deep field; `DocumentDownloadRow`, the Document row on the About Document pages and in a Service's related Documents (§7.3, §7.8, §9.7), with `FileTile` and `FileDownloadLink`, which a Health Report's page has through `FileBlock` (§9.6); `HealthServiceMapRow`, the Health Service row on `/health-services` and under a Service's "หน่วยบริการสุขภาพที่ให้บริการนี้", with `MapLink`'s row pill (§7.3, §9.7); `HealthReportRow`, the Health Report row on `/health/reports` (§7.3); `SearchResultRow`, a search result's row on `/search`, the Health Report row's with a result's content (§7.3, §7.8; Feature 015 #434); `LinkRow`, the row that is one link with its round arrow, which `HealthReportRow` and `SearchResultRow` share, each with its own tile and text (§7.3; #434); `ItaMoitRow`, a MOIT's row on a fiscal year's page (§8.3); `RequirementCard`, a MOIT's Requirement card, and `MoitNeighbours`, the links to the MOITs before and after it, on a MOIT's page (§8.3, §9.11); `RowTile`, the light row tile of 68 px and 92 px from `sm` on flat `surface-soft`, which `FileTile`, `ItaMoitRow`, `HealthReportRow`, `HealthServiceMapRow` and `SearchResultRow` share, each with its own lines (Feature 014 #418; Feature 015 #434); `RelatedDocuments` |
+| Lists | `NewsListPage`, what `/news` and Health News share (§7.9; Feature 021 #698); `EmptyPanel`, the empty state on a list with the light hero (§7.9; #698), in the place of `EmptyState`, the others'; `DateTileRow`, an Announcement's row on `/announcements`, on the Homepage and at the foot of an Announcement's page (§7.3, §8.7, §9.4; #702 to #704), with `AnnouncementStatePill`, its state, which the page's hero has too, a `StatePill` as a Document's status is (§9.5; #705); `FileRow`, a Document in a row on `/documents`, in the card of an Announcement's page, at the foot of a Document's page and in a Basic Page's related Documents (§7.3; #704, #705), with `FileKind`, its tile; `HealthServiceRow`, a Health Service in a row on `/health-services` and at the foot of a Health Service's page, with `MapLink`'s `place` (§7.3; #706); `FactsLine`, the line of facts over the name in both rows; `HeroFilterForm`, the filter form in a light hero's card (§7.7; #705, #706), and `FilterForm`, that of the lists on the deep field; `DocumentDownloadRow`, the Document row on the About Document pages and in a Service's related Documents (§7.3, §7.8, §9.7), with `FileTile` and `FileDownloadLink`, which a Health Report's page has through `FileBlock` (§9.6); `HealthServiceMapRow`, the Health Service row under a Service's "หน่วยบริการสุขภาพที่ให้บริการนี้", with `MapLink`'s row pill (§7.3, §9.7), until that page's ticket; `HealthReportRow`, the Health Report row on `/health/reports` (§7.3); `SearchResultRow`, a search result's row on `/search`, the Health Report row's with a result's content (§7.3, §7.8; Feature 015 #434); `LinkRow`, the row that is one link with its round arrow, which `HealthReportRow` and `SearchResultRow` share, each with its own tile and text (§7.3; #434); `ItaMoitRow`, a MOIT's row on a fiscal year's page (§8.3); `RequirementCard`, a MOIT's Requirement card, and `MoitNeighbours`, the links to the MOITs before and after it, on a MOIT's page (§8.3, §9.11); `RowTile`, the light row tile of 68 px and 92 px from `sm` on flat `surface-soft`, which `FileTile`, `ItaMoitRow`, `HealthReportRow`, `HealthServiceMapRow` and `SearchResultRow` share, each with its own lines (Feature 014 #418; Feature 015 #434); `RelatedDocuments` |
 
 ### 7.2 Component rules
 
@@ -833,12 +832,9 @@ this document names:
   and one below at any count from one to twelve, 20 px apart from `sm` and 12 px below, without
   the Homepage's rule for four (§8.4); each card reveals as it comes into
   the window (§8.12). The cards follow the filter form over the field's edge (§7.8), and their
-  focus ring lies on the card's white, inside its edge, so it needs no band. A Health Service's
-  "บริการที่ให้" shows the same card, `kind="section"`: its name an H3 under the section's H2, the
-  `card` shadow at rest and `deep` under the pointer, two to a row from `sm` and one below at any
-  count, shown at once (§9.8; Feature 011 #345).
+  focus ring lies on the card's white, inside its edge, so it needs no band.
 - **`/health`'s and `/about`'s cards** (Feature 014 #420; spec #417 "The cards", decisions 4 to 8
-  and 14) are the catalog's card whole, `kind="list"`, each with a destination in place of a
+  and 14) are the catalog's card whole, each with a destination in place of a
   Service: its address; its name as the H2; its page's heading icon in the tile (`DestinationIcon`:
   `heart-pulse` for ความรู้สุขภาพ, `file-chart-column` for รายงานสุขภาพ, `user-round` for ผู้บริหาร,
   `users-round` for บุคลากร, `scroll-text` for นโยบาย, `clipboard-list` for แผนงาน, `chart-column`
@@ -904,6 +900,30 @@ this document names:
   2 px underline under it and the button turns `brand-primary`. The title's link is 44 px high, and its ring
   lies inside that room, clear of the facts line. In a row with less room inside it than 12 times the visitor's text size, as a
   phone's is with text at 200 %, the tile stands over the words and the button's icon over its word.
+- **The directory row** (`HealthServiceRow`; Feature 021 #706; spec #692 "Shared pieces"), a Health Service on
+  `/health-services` (§7.9) and at the foot of a Health Service's page (§9.8). The rows share one white panel,
+  radius 24, the `soft` shadow, a 1 px `border-default` line between two and a 1 px edge under forced colours.
+  Each has 16 px over and under its parts and 16 to 24 px at its sides, with the window, and holds, centred on
+  each other and 16 px apart:
+  - **the tile,** 52 px, radius 16, `surface-soft`, with the 24 px `hospital` in `brand-dark`. It is decorative;
+  - **the words,** whole at every length: the facts line in `14`, `text-secondary-on-soft`, its types, then its
+    Areas, with "·" between the two and "," between two of one kind; the shown name in `picture-card-title`,
+    `brand-dark`, an H2 on the list and an H3 at a foot; "ปิดให้บริการชั่วคราว" or "ไม่เปิดให้บริการแล้ว" in an
+    `accent-warm` pill (`StatePill`) in `14`, 6 px under it; the official name when the shown one differs, in the
+    facts line's look; and the address in `15`, `text-primary`, with the line breaks staff typed. What it lacks
+    is left out;
+  - **"เปิดแผนที่"** (`MapLink` `place`), when it has a map position, at the row's right from `sm` and 6 px under the
+    words below it: words in `copy` at 600, `brand-dark`, underlined, 44 px high, after a 20 px `map-pin` and
+    before a 16 px `arrow-up-right`, with no pill (Product Owner, 2026-12-30: #706 comment 8207951842, item 1).
+    Under the pointer the underline is 2 px. It opens the map app in a new tab, and its name goes on, out of
+    sight, with the shown name and "(เปิดในแท็บใหม่)" (WCAG 2.2 SC 2.4.4, 2.5.3).
+
+  With a map position the name and "เปิดแผนที่" are the row's two links, and the row itself answers no pointer: the
+  name has a 2 px underline under it, and its link is 44 px high or more with its ring inside that room, as a
+  file row's. Without one, one link named by the name covers the row, which answers as a date-tile row: under the
+  pointer and on the keyboard's focus it is `bg-page` with its name underlined, and the ring lies inside its
+  edge. In a panel narrower than 14 times the visitor's text size, as a phone's is with text at 200 %, the tile
+  stands over the words.
 - **The Document row** on the About Document pages (Feature 010 #315; spec #311 "The Document repository",
   decisions 2, 8, 16 and 17; Feature 012 #366), and under a Service's "เอกสารที่เกี่ยวข้อง" with its title an H3
   (§9.7), `DocumentDownloadRow`: a white row, radius 22, the `card` shadow,
@@ -944,9 +964,10 @@ this document names:
   links' rings lie on the row's white: under each ring 6.45:1 at the five widths, beside the
   download's 6.07:1 or more (#315; measured at `fac3acd` with `scripts/measure-text-contrast.ts`,
   `scripts/measure-focus-contrast.ts` and `scripts/screenshot-fixtures/lists-by-count.ts`).
-- **The Health Service row** on `/health-services` (Feature 011 #341; spec #338 "The Health
-  Service Directory", decisions 12 and 16), `HealthServiceMapRow`: the Document row's white row,
-  radius 22, the `card` shadow and padding, 14 px apart, after the filter form, in one column at
+- **The Health Service row** under a Service's "หน่วยบริการสุขภาพที่ให้บริการนี้" (Feature 011 #341, #344; spec #338 "The Health
+  Service Directory", decisions 12 and 16), `HealthServiceMapRow`, which `/health-services` had until the
+  directory row (above) and which keeps this look until that page's ticket: the Document row's white row,
+  radius 22, the `card` shadow and padding, 14 px apart, in one column at
   any count (decision 13). It holds the row's light tile (`RowTile`, as the Document row's: 68 px,
   radius 14, below `sm`; 92 px, radius 18, from `sm`; flat `surface-soft`) with the 24 px
   `hospital` alone in `brand-primary` (Feature 014 #418); it is decorative, and stays as it is
@@ -954,7 +975,7 @@ this document names:
   separated by "•", at small size in `text-secondary`), which wraps between facts and inside a fact
   only when that fact alone is wider than the line (Product Owner, 2026-11-18: #341 comment
   6966593423, item 2); a temporarily closed or inactive Health Service's `accent-warm` attention
-  label on its own line, and none for an active one; the shown name, an H2, `text-primary`,
+  label on its own line, and none for an active one; the shown name, an H3, `text-primary`,
   semibold, body size below `sm` and body-large from `sm`, two lines at most, linking to the Health
   Service's page; the official name when the display name differs, at small size in
   `text-secondary`; and the address with the line breaks staff typed, at label size in
@@ -963,17 +984,14 @@ this document names:
   semibold as the prototype's (#341 comment 6966593423, item 1), with the 20 px `map-pin` before the
   words and the 16 px `arrow-up-right` after, linking to the map address its coordinates build
   (`src/lib/map-link.ts`) in a new tab. Its accessible name adds the shown name after the visible
-  words, then "(เปิดในแท็บใหม่)", for assistive technology only. A Health Service without both
+  words, then "(เปิดในแท็บใหม่)", for assistive technology only. One without both
   coordinates shows no map link, and its place stays empty. The map sits as the Document row's
   download: at the row's right, beside the text, from `lg`; under the text at its start from `sm`;
   across the row under the tile and the text below `sm`, its words centred. **No link covers the
   row:** the name and the map are its two links and its two focus stops, and a press elsewhere on
   it opens nothing. Under the pointer the name turns `brand-primary` and underlined on its own
-  link only, and the row takes the `deep` shadow, only with motion allowed. Each row reveals as it
-  comes into the window and shows whole while it holds the keyboard's focus (§8.12). Under a
-  Service's "หน่วยบริการสุขภาพที่ให้บริการนี้" the same row shows at once, its name an H3 (§9.7;
-  Feature 011 #344). "เปิดแผนที่" in a Health Service's page's card (§9.8) and on `/contact` keeps
-  its look without the `map-pin`.
+  link only, and the row takes the `deep` shadow, only with motion allowed. The rows show at once (§9.7).
+  "เปิดแผนที่" on `/contact` keeps its pill without the `map-pin`.
   With `--all-text` at the five widths every text of a row reads 4.97:1 or more, the facts line,
   the official name and the address in `text-secondary` the lowest; "เปิดแผนที่" 6.45:1, the
   attention label 7.75:1 and the name 16.54:1. Both links' rings lie on the row's white: under each
@@ -1249,14 +1267,14 @@ which has them (§9.10).
 - **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line
   (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors and the separators keep
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
-  for assistive technology. It is centred with a centred hero. Beside a card, from `lg`, it ends 108 px
+  for assistive technology. It is centred with a centred hero, and from `lg` no wider there than 66 % of the window, clear of the drawings at its sides (#706). Beside a card, from `lg`, it ends 108 px
   before the column's right edge, clear of the drawing at the card's upper corner (#700). Under three ancestors, as on a Health
-  Content page (§9.14), one line would leave a phone no room for the page's name: below `sm` (640 px at the usual text size, 1,280 px at 200 %) the name
+  Content page (§9.14) and a Health Service's (§9.8), one line would leave a phone no room for the page's name: below `sm` (640 px at the usual text size, 1,280 px at 200 %) the name
   takes a line of its own, cut with an ellipsis, and the ancestors stay whole and wrap where a larger
   text size needs it (Product Owner, 2026-12-28: #700 comment 8154288090, item 1). Every other trail in
   that hero does the same in a window under 15 times the visitor's text size (`15rem`: 480 px at 200 %,
   240 px at the usual size), where the name would have no room left (Product Owner, 2026-12-28: #700
-  comment 8156577440). Each other page keeps
+  comment 8156577440), and there an ancestor wider than the window takes a second line (#706). Each other page keeps
   the rules above until its ticket.
 - On the deep field under a page's heading (§7.8) or a post's header (§9.1) the links and the current page are
   `surface-base` and the separators `surface-base` at 75 %, with the field's `accent-warm` focus
@@ -1267,7 +1285,7 @@ which has them (§9.10).
 
 `src/components/Pagination.astro` (#196; spec #190 “Pagination”; Product Owner, #190 comment
 6707205912, Pagination B) serves search and every paged list but `/news` and Health News, which have `Pager`
-(§7.9) since Feature 021 #698, Health Content, since #700, `/activities`, since #701, `/announcements`, since #702, and `/documents`, since #705; the other lists take it with their tickets:
+(§7.9) since Feature 021 #698, Health Content, since #700, `/activities`, since #701, `/announcements`, since #702, `/documents`, since #705, and `/health-services`, since #706; the other lists take it with their tickets:
 
 - Below 640 px, “หน้า N” is centered on a row of its own. Below it, Previous starts at the left
   and Next ends at the right, in two columns sized to their contents, so both labels keep one line
@@ -1289,8 +1307,8 @@ which has them (§9.10).
 ### 7.7 Filter form
 
 `src/components/FilterForm.astro` (#197; spec #190 “FilterForm clear action”; Product Owner, #190
-comment 6707205912, FilterForm B) serves Services and the Health Service Directory. Documents has
-`HeroFilterForm` since Feature 021 #705, which keeps every rule here but the look and the places (below):
+comment 6707205912, FilterForm B) serves Services. Documents has
+`HeroFilterForm` since Feature 021 #705, and the Health Service Directory since #706, which keeps every rule here but the look and the places (below):
 
 - “แสดงผล” is the solid `brand-primary` submit button. “ล้างตัวกรอง” beside it is an outlined pill: a
   1 px `border-input` edge, a `surface-soft` fill and a `brand-primary` label, turning `surface-base`
@@ -1305,8 +1323,8 @@ comment 6707205912, FilterForm B) serves Services and the Health Service Directo
   the list from its first page.
 - Below 640 px the fields stack above the actions, each as wide as the form. From 640 px a field is
   288 px wide, and fields and actions wrap inside the form.
-- **In a light hero's card** (`HeroFilterForm`; Feature 021 #705; spec #692 "The hero (every page)",
-  "Documents") the form is the card: white, radius 28 with the `lift` shadow, 20 to 32 px inside and 32 to
+- **In a light hero's card** (`HeroFilterForm`; Feature 021 #705, #706; spec #692 "The hero (every page)",
+  "Documents", "Health Services") the form is the card: white, radius 28 with the `lift` shadow, 20 to 32 px inside and 32 to
   48 px under its last line, clear of the drawing at that corner. At every width its parts stand one under
   another, 14 px apart: each label 6 px over its field, in `copy` at 500; the fields across the card, 48 px
   high with a 1 px `border-input` edge and radius 14; "แสดงผล" across it as a `brand-dark` pill 48 px high,
@@ -1314,7 +1332,8 @@ comment 6707205912, FilterForm B) serves Services and the Health Service Directo
   600, whose 2 px underline is `brand-dark` at 30 % and whole under the pointer. A field with no value to
   offer is left out (`src/lib/document-choice.ts`). A term, or a year from 1 to 9999, in the address that no published entry has matches
   nothing, and its field then shows its first choice, such as "ทุกปีงบประมาณ" (Product Owner, 2026-12-30: #705
-  comment 8205470466, item 1).
+  comment 8205470466, item 1). A text field, the directory's name, has the same look and keeps what was typed, and
+  the button of a form with one says "ค้นหา" after a 20 px `search` icon in the place of "แสดงผล" (#706).
 - The public-browser suite goes through all three lists, with Documents' three selects and the
   directory's Area and name fields. The applied and draft states, the first-page restart and the
   keyboard run at 320 px, and JavaScript-disabled pages at 320 and 1,440 px. Target height, look and
@@ -1326,8 +1345,7 @@ comment 6707205912, FilterForm B) serves Services and the Health Service Directo
 `ListHeading` (Feature 009 #281, #282; spec #280 "The field under a heading", "List heading")
 heads, since
 Feature 011 #339 (spec #338 "Decisions", 5, 6 and 15) the Health Information hub (`/health`), the
-Health Reports list (`/health/reports`), the Service catalog (`/services`) and the Health Service
-Directory (`/health-services`), and since Feature 012 #366 (spec #365 decisions 4 and 5) the
+Health Reports list (`/health/reports`) and the Service catalog (`/services`), and since Feature 012 #366 (spec #365 decisions 4 and 5) the
 About Document pages (`/about/policies`, `/about/plans` and `/about/results`), and since #367
 (spec #365 decisions 4 and 11) the Leadership page (`/about/leadership`), and since #370 (spec
 #365 decisions 4 and 12) the Personnel page (`/about/personnel`), and since #369 (spec #365
@@ -1356,9 +1374,7 @@ without a breadcrumb.
   which Tailwind writes as `color-mix`.
 - **`/health`** and **`/health/reports`** are labelled "สุขภาพ" over their H1s
   "ข้อมูลสุขภาพ" and "รายงานสุขภาพ", with `heart-pulse` and `file-chart-column`; **`/services`**
-  "บริการ" over "บริการประชาชน", with `users`; and
-  **`/health-services`** "หน่วยบริการ" over "หน่วยบริการสุขภาพที่เกี่ยวข้อง", with
-  `hospital` (spec #338 "Decisions", 14).
+  "บริการ" over "บริการประชาชน", with `users` (spec #338 "Decisions", 14).
   None has a pill link, and each keeps its lead, its title in the head and its breadcrumb (spec
   #338 "Decisions", 5).
 - **The About Document pages** are labelled "เกี่ยวกับเรา", the About section's title, over their
@@ -1447,10 +1463,9 @@ without a breadcrumb.
   above the edge from `sm` and 96 px below, and the block that follows (`ListBody`) starts 88 px
   above it from `sm` and 64 px below: the filter form (§7.7) where the list has one, then the cards (§7.3) or
   rows or the empty state, then the pager (§7.6). They are 32 px apart, and each keeps its content and
-  behaviour. On `/services` and
-  `/health-services` the filter form is the block over the edge, then the Service cards (§7.3;
-  Feature 011 #340) or the Health Service rows (§7.3; #341), 14 px apart, each with two
-  links, its name and its map, whose rings lie on the row's white; on `/health/reports` the
+  behaviour. On `/services`
+  the filter form is the block over the edge, then the Service cards (§7.3;
+  Feature 011 #340); on `/health/reports` the
   Health Report rows are the block (§7.3; Feature 011 #342), 14 px apart, each one link over the
   whole row, whose ring lies around the row and over the field in the first row, with the lists'
   band. On `/health` the
@@ -1475,8 +1490,7 @@ without a breadcrumb.
   featured one too (§7.3; Feature 012 #367), and on `/about/personnel` each unit's panel (§7.3;
   #370). The
   breadcrumb, the links under the lead and the 404 page's links, the filter form, the
-  empty state and the pager show at once; `/services`' cards reveal as the other lists' cards do (#340), `/health-services`'
-  rows as the Documents' (#341), `/health/reports`' rows as the Documents' (#342), and
+  empty state and the pager show at once; `/services`' cards reveal as the other lists' cards do (#340), `/health/reports`' rows as the Documents' (#342), and
   `/search`'s result rows as the Health Reports' (Feature 015 #434).
 - **Measured** on the development runtime at `fb11b3e`, the head of `009-news-post-redesign`,
   with the demo dataset's six News and five Health Content (#287,
@@ -1574,10 +1588,10 @@ without a breadcrumb.
   the list with no item, what follows over the edge with each empty
   state, the keyboard from the breadcrumb, the motion and the page without JavaScript;
   `public-filter-form.spec.ts` reads the form over the edge on the lists that have it there.
-  Since Feature 011 #339 `public-services.spec.ts`, `public-health-services.spec.ts` and, for
+  Since Feature 011 #339 `public-services.spec.ts` and, for
   `/health/reports`, `public-health.spec.ts` take `testListOnField`, `/services` with its links
   under the lead (`leadLinks`: on the field after the lead, in the keyboard's order after the
-  breadcrumb, shown at once), and `public-filter-form.spec.ts` reads their forms over the edge;
+  breadcrumb, shown at once), and `public-filter-form.spec.ts` reads `/services`' form over the edge;
   `/health` takes `testHeadingOnField` alone, with its own cases for its tiles over the edge, their
   layout at seven widths, their reveal and the page without JavaScript. Since Feature 012 #366
   `public-about.spec.ts` takes `testListOnField` for each About Document page, with its own cases
@@ -1601,7 +1615,7 @@ without a breadcrumb.
 
 Feature 021's inner pages open on the light hero (spec #692 "The hero (every page)"), first `/news` and
 Health News (#698), then a News item's page and a Basic Page (#699; §9.3, §9.9), then the Health
-Content list and its pages (#700; §9.14), then the Activities list and an Activity's page (#701; §9.2), then the Announcements list (#702) and an Announcement's page (#704; §9.4), then the Documents list and a Document's page (#705; §9.5). Its pieces are shared: the other pages take them with their own tickets, in place
+Content list and its pages (#700; §9.14), then the Activities list and an Activity's page (#701; §9.2), then the Announcements list (#702) and an Announcement's page (#704; §9.4), then the Documents list and a Document's page (#705; §9.5), then the Health Service Directory and a Health Service's page (#706; §9.8). Its pieces are shared: the other pages take them with their own tickets, in place
 of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list has chips, `FilterForm`
 (§7.7).
 
@@ -1611,11 +1625,11 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   breadcrumb, on one line but for a long trail on a phone and a large text size (§7.5), the H1 in `page-title`, `brand-dark`, the lead in `copy`,
   `text-primary`, and what the page adds, such as chips. An item's page has its date over the H1 and, in
   the lead's place, the summary staff wrote, with its line breaks, a long web address wrapping anywhere,
-  736 px wide at most; an Activity's has when and where it was held there (§9.2), an Announcement's its types over the H1 and its state and dates under it (§9.4), and a Document's its type over the H1 and its status and the next one between the H1 and the summary (§9.5). It has two forms:
+  736 px wide at most; an Activity's has when and where it was held there (§9.2), an Announcement's its types over the H1 and its state and dates under it (§9.4), and a Document's its type over the H1 and its status and the next one between the H1 and the summary (§9.5), and a Health Service's its type, its status and its official name at the same places (§9.8). It has two forms:
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
-    picture or, an Announcement's, with files, on a Document's page, and on the Documents list, whose card is
-    its filter form (§7.7): the words at the left and the card
-    at their right from `lg`, 45 to 55 with 56 px between, and the card under the words below it;
+    picture or, an Announcement's, with files, on a Document's page, on a Health Service's with a place, hours or a contact, and on the Documents list and
+    the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
+    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 to 45 px under the words below it, clear of the drawing at its corner. A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
     around it, the upper two 7 % of the window from its sides (Product Owner, 2026-12-28: #699 comment
     8151526250, item 3).
@@ -1623,7 +1637,7 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   component: one link that holds a label in an `accent-warm` pill, the date, the title as an H2,
   "อ่านรายละเอียด", or on the Activities "ดูกิจกรรมนี้", and the picture whole, or its words alone without a picture, and a drawing at its
   upper right corner and its lower left one. An item's page has a card of its picture alone, with the same
-  drawings (`HeroPicture`, §9.3), and an Announcement's and a Document's one of its files (`HeroFilesCard`, §9.4, §9.5).
+  drawings (`HeroPicture`, §9.3), and an Announcement's and a Document's one of its files, and a Health Service's one of its place and contact (`HeroDetailsCard`, §9.4, §9.5, §9.8).
 - **Chips** (`ChipRow`, a row of `Chip`) are links, so a choice works without JavaScript and is in the
   address. In the hero a chip is `surface-base`, 44 px high or more, `15` at 500, with a 1 px
   `border-default` edge that turns `brand-primary` under the pointer. The chosen one, which has
@@ -1741,6 +1755,26 @@ rules" 2):
 - **Motion:** as on the News lists, and each row reveals (§8.12).
 - `tests/browser/public-documents.spec.ts` reads the list, `public-filter-form.spec.ts` the form and
   `public-pagination.spec.ts` the pager with a filter.
+
+**The Health Service Directory** (`/health-services`; Feature 021 #706; spec #692 "Health Services"):
+
+- **The hero** holds the H1 "หน่วยบริการสุขภาพที่เกี่ยวข้อง" in `page-title-44`, the lead, and two facts
+  (`HeroFacts`, §9.2): "หน่วยบริการ", "n แห่ง", and "พื้นที่รับผิดชอบ", "n ตำบล", which count every published
+  Health Service and every Area one has, whatever a search narrows the list to; a count of none is left out
+  (Product Owner, 2026-12-30: #706 comment 8207951842, item 4). Its card is the search (`HeroFilterForm`, §7.7),
+  with `station` and `heart` at its corners: "พื้นที่รับผิดชอบ", only while there is an Area to offer, and
+  "ชื่อหน่วยบริการ".
+- **A line** in `15`, `text-primary`, 28 to 56 px under the hero, gives the number that match, the same on every
+  page of them (the same item): "ทั้งหมด n แห่ง เรียงตามชื่อ", or for a search "พบ n แห่งใน<Area>", "พบ n แห่ง ที่ชื่อมี “<name>”", or both, "พบ n แห่งใน<Area> ที่ชื่อมี “<name>”" (Product Owner, 2026-12-30: #706 comment 8209719427, item 2).
+- **The Health Services** are directory rows (§7.3) in one panel on `bg-page`, 12 px under the line, an H2 their
+  name, twenty to a page. One out of service keeps its place among them.
+- **The pager** and the canonical address keep the search.
+- **The empty state** shows the drawing `station`, with no line over it and no pager: "ยังไม่มีข้อมูลหน่วยบริการ"; for
+  a search that matches nothing "ไม่พบหน่วยบริการตามที่ค้นหา" with "ดูหน่วยบริการทั้งหมด"; and past the last page
+  "ไม่พบหน่วยบริการในหน้านี้" with "กลับไปหน้าแรกของรายการ", which keeps the search.
+- **Motion:** the drawings play their round, and everything else shows at once, as on the Announcements list.
+- `tests/browser/public-health-services.spec.ts` reads the list, `public-filter-form.spec.ts` the form, and
+  `tests/node/public-directory.test.ts` the line's words.
 
 ## 8. Homepage
 
@@ -1968,7 +2002,8 @@ static marketing content.
 
 The Frequently Used Services (Feature 021 #695; spec #692 "Service card") follow the Leadership
 strip under the section heading (§8). Their card, `ServiceCard`, is the one card with a drawing:
-the Service catalog, the hubs and `/about` take it with their tickets.
+a Health Service's page has it since #706 (§9.8), and the Service catalog, the hubs and `/about` take it with
+their tickets.
 
 - **The grid** holds up to 6 cards from their menu, in menu order: three to a row from `lg`, two
   from `sm` and one below, 12 px apart, 16 px from `md` and 24 px from `wide`. Four Services go two
@@ -2084,7 +2119,7 @@ Announcements under the section heading (§8), and is left out while no Health C
 ### 8.9 The Health Service directory
 
 The Homepage has no section for the Health Services (Feature 021 #694; spec #692 "The Homepage"):
-the directory is `/health-services` (§7.3, §7.7), which the menu opens (`04` §9).
+the directory is `/health-services` (§7.9), which the menu opens (`04` §9).
 
 ### 8.10 Activities
 
@@ -2218,9 +2253,9 @@ page's one script stays the submit state (§8.1).
 - **A list's motion.** On `/news` and Health News nothing in the hero but its drawings moves, the
   heading "ข่าวก่อนหน้านี้" and each card reveal as a section's do, and the pager and the empty state show
   at once (§7.9; #698), on the Activities list, under "กิจกรรมก่อนหน้านี้" (#701), and on the Health Content list and on `/documents`, whose rows reveal, which have no such heading (#700, #705). On `/announcements` the
-  panel and its rows show at once too (Product Owner, 2026-12-29: #702 comment 8177526607, item 3). On
-  `/health`, `/health/reports`, `/services` and
-  `/health-services`, since Feature 012 #366 the About Document pages, since #367
+  panel and its rows show at once too (Product Owner, 2026-12-29: #702 comment 8177526607, item 3), and so do
+  the line, the panel and its rows on `/health-services` (#706). On
+  `/health`, `/health/reports` and `/services`, since Feature 012 #366 the About Document pages, since #367
   `/about/leadership`, since #370 `/about/personnel`, since #369 `/contact`, since Feature 013 #393
   `/ita` and since #394 a fiscal year's page, the heading block rises 28 px and fades in over 0.8 s as the page opens (`hero-enter`), starting at 0 s, and the lead at 0.1 s (§7.8). Each card
   or row reveals as a section's card does and shows whole while it holds the keyboard's focus. The
@@ -2228,8 +2263,7 @@ page's one script stays the submit state (§8.1).
   (`testListOnField`'s motion case; `/health`'s
   tiles reveal since Feature 011 #339, its cards since Feature 014 #420 (`public-health.spec.ts`
   "/health moves only when motion is
-  allowed: …"), `/services`' cards without a picture since #340, `/health-services`' rows since
-  #341, `/health/reports`' rows since #342 and the About Document pages' rows since Feature 012
+  allowed: …"), `/services`' cards without a picture since #340, `/health/reports`' rows since #342 and the About Document pages' rows since Feature 012
   #366, `testListOnField`'s `itemsMove`; `/about/leadership`'s cards, the featured one too, since
   #367, `public-personnel.spec.ts` "with motion allowed each leader's card …", and
   `/about/personnel`'s panels since #370, "with motion allowed each unit's panel …", each without a
@@ -2249,7 +2283,8 @@ page's one script stays the submit state (§8.1).
   A Health Content page moves in the same way, with "ความรู้สุขภาพอื่น" and its cards (§9.14; #700), and so
   does an Activity's, with "ภาพกิจกรรม", "กิจกรรมล่าสุด" and the photographs and cards under them; the
   photographs its control opens show at once (§9.2; #701). On a Document's page the foot's heading and rows
-  reveal and the rest shows at once (§9.5; #705).
+  reveal and the rest shows at once (§9.5; #705), and on a Health Service's "บริการที่ให้" with its cards and the
+  foot's heading and panel (§9.8; #706).
 - **A Post page's header's motion** (§9.1). `/about/organization`'s
   header text rises in as a list's heading does, starting at 0 s, and its breadcrumb, body and related Documents show at once
   (§9.9; Feature 012 #368). On
@@ -2258,13 +2293,11 @@ page's one script stays the submit state (§8.1).
   (§9.9; #371; "/about moves only when motion is allowed: …"). A MOIT's header rises in the same
   way, and its breadcrumb, table of contents, cards and neighbour links show at once (§9.11;
   Feature 013 #395; `public-ita.spec.ts` "a MOIT page moves only when motion is allowed: …").
-- **A Health Report's, a Service's and a Health Service's page's
-  motion.** The header's text rises in in the same way, starting at 0 s, and the card at
-  0.25 s (§9.1, §9.6 to §9.8; Feature 011 #343 to #345).
-  The breadcrumb, a Service's guidance and its two sections, and a Health Service's "บริการที่ให้" with its
-  cards show at once
-  (the three have the same `CardOverField` and `PostHeader`;
-  `public-health.spec.ts`, `public-services.spec.ts` and `public-health-services.spec.ts` read them).
+- **A Health Report's and a Service's page's motion.** The header's text rises in in the same way, starting at 0 s, and the card at
+  0.25 s (§9.1, §9.6, §9.7; Feature 011 #343, #344).
+  The breadcrumb, a Service's guidance and its two sections show at once
+  (the two have the same `CardOverField` and `PostHeader`;
+  `public-health.spec.ts` and `public-services.spec.ts` read them).
 - **The rise, the picture's growth and the title's underline answer the keyboard's focus as they do the
   pointer** on the Homepage's cards and tiles: a card with a drawing, a text card and a Quick Access tile rise 4 px with the `lift` shadow
   (§7.3, §8.4, §8.11), and a News and an Activity keep their place while the picture grows and the title is
@@ -2296,13 +2329,14 @@ with others of its kind, in their list's order and without the page's own item, 
 section is left out with its room. A Post page reads one more than it shows, so a full row shows whether
 or not its own item is among them; an Announcement's reads them all and picks those of its type (§9.4). A News item's page shows four, "ข่าวล่าสุด", and a Health Content page two,
 "ความรู้สุขภาพอื่น" (#700); an Activity's shows four, "กิจกรรมล่าสุด", the most recently held (#701). An Announcement's shows three of its
-type, under the type's name, as rows (§9.4; #704).
+type, under the type's name, as rows (§9.4; #704), a Document's three of its type and fiscal year (§9.5; #705), and
+a Health Service's every other of its first Area (§9.8; #706).
 
 ### 9.1 The header on the field
 
 Feature 009 #285 (spec #280 "Post page: the header"; Product Owner, #285 comment 6877659654) gave it to the
 Post pages, which have the light hero since #699 to #701. A Health
-Report's, a Service's and a Health Service's page keep it, though none is a Post page (§9.6 to §9.8), and so
+Report's and a Service's page keep it, though neither is a Post page (§9.6, §9.7), and so
 do `/about`, `/about/organization` (§9.9) and a MOIT's page (§9.11), each until its ticket.
 
 - **The field** is the deep green field (`DeepField` with `kind="post"`, the
@@ -2322,7 +2356,7 @@ do `/about`, `/about/organization` (§9.9) and a MOIT's page (§9.11), each unti
   item 2), all 12 px apart and in `surface-base`. A part the page lacks is left out, and so is the row
   with no pill. The page gives the shell no crumbs and shows its breadcrumb here, as a list's heading does.
 - **The card over the field's edge** (`CardOverField`; Feature 010 #316; spec #311 decision 15), on
-  a Health Report's, a Service's and a Health Service's page: the header ends 80 px above the field's lower
+  a Health Report's and a Service's page: the header ends 80 px above the field's lower
   edge below `sm` and 96 px from `sm`, and the card starts 48 px above the edge below `sm` and 56 px from
   `sm`, in the text column, 48 rem wide at most: white, radius 24, the `deep` shadow, 20 px inside. The text
   after it starts 32 px under it, or under the field, below `lg` and 40 px from `lg`. A page with nothing for
@@ -2500,7 +2534,7 @@ Feature 021 #705 (spec #692 "Documents", "New rules" 4; Product Owner, 2026-12-3
   - **The facts** (`HeroFacts`, §9.2): "วันที่เอกสาร", "ปีงบประมาณ", "เจ้าของ/แหล่งที่มา", "สถานะเอกสาร" with
     "ฉบับปัจจุบัน" alone, since the pill says the other two (item 2), and "ประเด็นสุขภาพ", each topic an
     underlined link 44 px high to the list narrowed to it, its focus ring inside that height, clear of the label.
-- **The card** (`HeroFilesCard`, as an Announcement's, §9.4, with 32 to 48 px under its last line) holds the H2
+- **The card** (`HeroDetailsCard`, as an Announcement's, §9.4, with 32 to 48 px under its last line) holds the H2
   "ไฟล์เอกสาร"; 14 px under it the file's kind in a file row's tile (`FileKind`, §7.3) beside the kind and the
   size; and 16 px under them one button across the card, "ดาวน์โหลดเอกสาร" after a 20 px `download` icon
   (`PillLink`), for the file at EmDash's media URL under the uploaded file's name. The button's name goes on, out
@@ -2602,7 +2636,7 @@ field, header and card (`PostHeader`, `CardOverField`), though a Service is not 
   apart; then "หน่วยบริการสุขภาพที่ให้บริการนี้" under the
   section heading of Feature 008 (§7.8) on the page's colour (the gradient tile with the 24 px `hospital`,
   the label "หน่วยบริการ" in `brand-primary` and the H2 in `section-title`), its rows 24 px under
-  it below `sm` and 28 px from `sm`, 14 px apart: the directory's Health Service row (§7.3), its
+  it below `sm` and 28 px from `sm`, 14 px apart: the Health Service row (§7.3), its
   name an H3, with "เปิดแผนที่" at the row's right from `lg` in the text column, under the text from
   `sm` and across the row below `sm`. The Health Services follow by name: the relation
   is linked from the Health Service's side, so the Service's side has no order staff set
@@ -2634,62 +2668,42 @@ field, header and card (`PostHeader`, `CardOverField`), though a Service is not 
   and download 6.45:1; a Health Service row's facts, official name and address 4.97:1, name 16.54:1,
   "เปิดแผนที่" 6.45:1, and "ปิดให้บริการชั่วคราว" and "ไม่เปิดให้บริการแล้ว" 7.75:1.
 
-### 9.8 A Health Service's page: its location first in the card over the field's edge
+### 9.8 A Health Service's page
 
-Feature 011 #345 (spec #338 "The three pages: the header", "The card over the field's edge",
-"Motion", decisions 8, 11, 13, 18 and 21). The page takes §9.1's field, header and card
-(`PostHeader`, `CardOverField`), though a Health Service is not a Post page.
+Feature 021 #706 (spec #692 "Health Services"; Product Owner, 2026-12-30: #706 comment 8207951842). It opens on
+the light hero (§7.9), with `station` and `heart` as its drawings.
 
-- **The header**, as §9.1's: the breadcrumb in white; 24 px under it its Facility Type in an
-  outlined white pill, one pill each, as a Service's categories (§9.7), then, only when it is
-  temporarily closed or inactive, "ปิดให้บริการชั่วคราว" or "ไม่เปิดให้บริการแล้ว" in the
-  `accent-warm` pill (`PostHeader`'s `attention`), 13 / 20 semibold with their 1 px edges, 8 px
-  apart; its shown name as the page's one H1 in its sizes; and, when its display name differs, its
-  official name under it at body-large, where a Post page has its summary. An open Health Service
-  has no status pill, and one without a type or status has no row of pills.
-- **The card** over the field's edge, as §9.1's in place and look, holds first its location:
-  "ที่ตั้ง" with the address, with the line breaks staff typed, and "เปิดแผนที่" 12 px under it,
-  today's outlined pill without the `map-pin` (§7.3), 44 px high, named with the Health Service's
-  shown name as a directory row's (`MapLink`'s `context`); "เวลาทำการ" and "ช่องทางติดต่อ" with
-  the line breaks staff typed. Then 20 px under them a 1 px `border-default` rule, and 20 px under
-  it its details: รหัสหน่วยบริการ, ประเภทหน่วยบริการ, สังกัด, สถานะการให้บริการ (the
-  `accent-warm` attention label when out of service, the `surface-soft` plain label for
-  "เปิดให้บริการ") and พื้นที่รับผิดชอบ, each Area a 44 px link to the directory filtered by it. Each
-  row shows only when set. The rule shows only between the two: without a location the card holds
-  the details alone, and without details the location alone. **A Health Service with neither**
-  has no card, and its field reaches 40 px under the header below `sm` and 48 px from `sm`, as
-  §9.1's. The official name leaves the card for the header.
-- **"บริการที่ให้"** follows on the page's colour in the text column, 32 px under the card, or under
-  the field, below `lg` and 40 px from `lg`: Feature 008's section heading (§7.8; the gradient tile with
-  the 24 px `users`, the label "บริการ" in `brand-primary`, the H2 in `section-title`), then 24 px
-  under it below `sm` and 28 px from `sm` the catalog's Service cards (§7.3;
-  `HomeServiceCard kind="section"`), names H3, in the order staff linked them: two to a row from
-  `sm` and one below at any count, 20 px apart from `sm` and 12 px below, the `card` shadow at
-  rest and `deep` under the pointer, the focus ring inside the card's edge on its white.
-- **Motion** (§8.12): with motion allowed the header's text rises in and the card 0.25 s after it;
-  the breadcrumb and "บริการที่ให้" with its cards show at once, the cards without a reveal.
-- `tests/browser/public-health-services.spec.ts` "a Health Service's page on the field" reads the
-  header (`readHeaderOnField` in `public.helpers.ts`, which the Health Report's and the Service's
-  header tests share) with each status and without one, the official name under the H1 and none
-  when the names agree; the card's place over the edge at 320, 375, 639, 640 and 1,440 px with the
-  location and the details, the details alone and the location alone, the rows' order, the rule
-  between them, the map's name, place and height, the status labels and the Area links, nothing
-  past the window at 375 and 320 px, and a Health Service with neither; "บริการที่ให้"'s place,
-  heading, rows per count at 320, 639, 640, 1,023, 1,024 and 1,440 px and its cards' shadows,
-  link and ring; and the motion. "a Health Service's page without JavaScript" reads each part
-  whole without JavaScript.
-- **Measured** on the development runtime at `2b24bb8` (#345), `scripts/measure-text-contrast.ts
-  --all-text --fold` at 1,440, 1,024, 768, 375 and 320 px on `main` of
-  `/health-services/demo-health-service-song-hospital` (every location detail, one Service),
-  `-ban-klang` (a display name) and `-huai-mai` (closed for now, no contact, no Service), and three
-  synthetic Health Services (`scripts/screenshot-fixtures/health-service-page.ts`: inactive
-  without a map and with three Services, details without a location, and one without a card), the
-  lowest of each text: the breadcrumb's links 4.88:1 (375 px) and its current page 6.54:1; the
-  Facility Type's pill 7.70:1 and the status's pill 7.75:1 (320 px and up); the H1 5.78:1 (375 px)
-  and the official name under it 6.45:1; the card's terms 4.97:1 and values 16.54:1, "เปิดแผนที่"
-  and the Area links 6.45:1, "ปิดให้บริการชั่วคราว" and "ไม่เปิดให้บริการแล้ว" 7.75:1 and
-  "เปิดให้บริการ" 10.94:1; the label "บริการ" 5.40:1 and the H2 15.20:1; a Service card's name
-  14.82:1 and its summary 5.20:1 (768 px, over the corner circle).
+- **The hero:** the breadcrumb, under three ancestors (§7.5); its types in a white label (`HeroLabel`, as a
+  Document's, §9.5), one label for all of them and no link, 12 px over the shown name, the H1, in
+  `page-title-44`; then, each only when it is set:
+  - **"ปิดให้บริการชั่วคราว" or "ไม่เปิดให้บริการแล้ว"** in an `accent-warm` pill, 16 to 24 px under the name, the one
+    place on the page that says so (item 2);
+  - **the official name,** when the shown one differs, where another page has its summary;
+  - **the facts** (`HeroFacts`, §9.2): "รหัสหน่วยบริการ", "สังกัด", "สถานะการให้บริการ" with "เปิดให้บริการ" alone, and
+    "พื้นที่รับผิดชอบ", each Area an underlined link 44 px high to the directory narrowed to it. Below `lg` they stand under the card, 52 to
+    65 px from it, so a phone shows the place, the hours and the contact first (Product Owner, 2026-12-30: #706
+    comment 8209719427, item 1). A page has one order, which the keyboard follows, so the card comes before them
+    from `lg` too, where it stands at their right (the same day: comment 8210829819).
+- **The card** (`HeroDetailsCard`, as a Document's, §9.5) holds the H2 "ที่ตั้งและการติดต่อ" and, 14 px under it and
+  12 px apart, each only when it is set, "ที่ตั้ง", "เวลาทำการ" and "ช่องทางติดต่อ" in `14`,
+  `text-secondary-on-soft`, over their words in `copy` with the line breaks staff typed. "เปิดแผนที่" stands 6 px under the
+  address, clear of it with its focus ring, or alone without one, as underlined text, as in a directory row (§7.3;
+  item 1). The card has 40 to 64 px under its last line, clear of the drawing at that corner. With none of the
+  three there is no card and the hero is centred.
+- **"บริการที่ให้"** on `surface-base`, under a section heading (§8) with "บริการทั้งหมด" to `/services`: the published
+  Services it offers as cards with a drawing (§8.4), an H3 their name, in the order staff linked them, two to a
+  row from `sm` and three from `lg`, a card alone no wider than one of three.
+- **"หน่วยบริการอื่นใน<Area>"** (`HealthServicesAtFoot`; `src/lib/health-service-directory.ts`) on `bg-page`, with
+  "หน่วยบริการทั้งหมด" to the whole directory (item 3): every other one that has its first Area, in the directory's
+  order, as directory rows (§7.3) with an H3 as their name. Without an Area, or alone in it, the section is left
+  out, and a page without Services too ends 28 to 56 px under its hero.
+- **Its types and its Areas** come in the order of their names, so the first Area is the one whose name comes
+  first, as a Document's type (§9.5).
+- **Motion** (§8.12): the hero's drawings play their round, and "บริการที่ให้" with its cards and the foot's heading
+  and panel reveal; the rest shows at once.
+- `tests/browser/public-health-services.spec.ts` reads the hero by width in seven states, the card, the Services,
+  the foot, the motion, the keyboard, forced colours, the reflow and the page without JavaScript;
+  `tests/node/public-directory.test.ts` which others show.
 
 ### 9.9 A Basic Page, and the two of the About section
 
@@ -2753,7 +2767,7 @@ a list's field before its tiles, with the same body and related Documents after 
   Basic Page's title as the H1 and its summary; without a published `about` page the H1
   "เกี่ยวกับเรา" and no lead. The shell shows no breadcrumb of its own above it.
 - **Over its edge** (`ListBody`), starting 64 px above it below `sm` and 88 px from `sm`, the six
-  sub-pages as the Service catalog's cards (`HomeServiceCard kind="list"` with a destination, §7.3;
+  sub-pages as the Service catalog's cards (`HomeServiceCard` with a destination, §7.3;
   Feature 014 #420): each name an H2, with its page's heading icon, `network` for
   โครงสร้างองค์กร, and from `sm` its page's lead, for โครงสร้างองค์กร the published `organization`
   page's summary and none without it; one to a row below `sm`, two from `sm` and three from `lg`,
@@ -3621,9 +3635,9 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   one card short, at two columns and at three (§7.9).
 - **The download of a Document row and of a Health Report's file** takes two lines below 640 px when its words do
   not fit one, its type and size kept whole (§7.3, §9.6; #317 comment 6918054121).
-- **The header on the field** of a Health Report's,
-  a Service's and a Health Service's page, `/about` and `/about/organization` can end its H1 with one word on its
-  last line (`PostHeader`; #318 comment 6935876072, item 3; for Feature 011's three pages, #346
+- **The header on the field** of a Health Report's
+  and a Service's page, `/about` and `/about/organization` can end its H1 with one word on its
+  last line (`PostHeader`; #318 comment 6935876072, item 3; for a Health Report's page and a Service's, #346
   comment 6997998925, item 3; for a Basic Page, #368 comment 7028435491, item 3).
 - **"ติดต่อเรา" in the unavailable notice** on a Health Report's page is a link about 22 px high inside its
   sentence until the page's ticket; on a Document's page it is 44 px high since #705 (#318 comment 6919234068).
@@ -3635,12 +3649,11 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   ring (#420 at `2b70970`; spec #417 decision 7, the ring inside the card's edge with no band).
 - **"ไปยังเว็บไซต์ของบริการ"** in a Service's card takes its ↗ on a line of its own at 375 and
   320 px, the link as before in a narrower box (§9.7; #344 comment 6981324830).
-- **A facts line** (`MetaLine`) that wraps can end a line with its dot, on the Health Service and
+- **A facts line** (`MetaLine`) that wraps can end a line with its dot, on a Service's Health Service rows and the
   Health Report rows as on the Document row; #353 takes it up outside Feature 011 (#342 comment
   6971829798, item 4).
-- **A Health Service's page** (#345 comment 6995945811, item 3): the Service card's `transition`
-  also animates its colour and shadow, and `DetailItem`'s term sits about 3 px above its value
-  from 640 px, both shared and as before.
+- **On a Service's page** (#345 comment 6995945811, item 3) `DetailItem`'s term sits about 3 px above its value
+  from 640 px, as before.
 - **A unit's name on `/about/personnel`** below 640 px sits beside its 40 px tile in 196 px at
   320 px, so a long name takes three lines and Thai breaks it inside a compound
   ("ผู้|บริโภค"); nothing overflows (§7.3; #370 comment 7010716854). A leader's or a person's name
@@ -4655,3 +4668,14 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   8201292271), and two seen broken on the list; a kept word may break in a window under 14 rem, and §10's limit on
   "หน่วยงาน" leaves with them. Authority: spec #692 "Documents" and "New rules" 4, #704 comments 8187103682 and 8190714585, and
   #705 comment 8203073533.
+- **v2.0 the Health Service Directory and a Health Service's page (2026-12-30, Feature 021 #706):** the directory
+  leaves the deep field for the light hero with its counts and its search as the card (§7.7, §7.9), over a line
+  with the number that match and directory rows in one panel, a new piece (`HealthServiceRow`; §7.3). The page
+  leaves the field and the card over its edge for the light hero: its types in a label, one out of service under
+  its name alone, its official name and its facts behind green rules, its place and contact in the card, its
+  Services as cards with a drawing, and every other one of its first Area at the foot (§9.8). "เปิดแผนที่" is
+  underlined text on both. `HeroFilesCard` is `HeroDetailsCard`, since it now holds more than files; `HeroLabel` and
+  `FactsLine` come out of a Document's page and a file row. Six more words stay whole in a title (§4). `PostHeader` loses its `attention` pill, `FilterForm`
+  its text field and `HomeServiceCard` its H3, each with its last user. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6,
+  §7.7, §7.8, §7.9, §8.4, §8.9, §8.12, §9, §9.1, §9.7 and §10 follow. No token changes. Authority: spec #692 "Health Services",
+  "Shared pieces" and "New rules" 4, and #706 comments 8207951842, 8209719427 and 8210829819.

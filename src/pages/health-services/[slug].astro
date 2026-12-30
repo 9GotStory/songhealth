@@ -1,42 +1,39 @@
 ---
 // A Health Service page, /health-services/{slug} (Feature 003 #57; spec #51 "Public reads" (Health
-// Service Directory), "Maps" and "Errors, redirects, preview and SEO", `03` §8).
+// Service Directory), "Maps" and "Errors, redirects, preview and SEO", `03` §8; Feature 021 #706:
+// spec #692 "Health Services"). It opens on the light hero (InnerHero.astro): its types in a label
+// over its shown name; under the name "ปิดให้บริการชั่วคราว" or "ไม่เปิดให้บริการแล้ว", the one place that
+// says so (Product Owner, 2026-12-30: #706 comment 8207951842, item 2), then its official name when
+// the display name differs, and its facts, each only when it is set. "เปิดให้บริการ" is a fact (the
+// same comment), and each Area opens the directory narrowed to it.
 //
-// It opens on the deep field with the Post page's header, though it is not a Post page (Feature 011
-// #345; spec #338 "The three pages", decisions 8, 11, 13 and 18): its Facility Type in an outlined
-// pill, and its operational status in an accent-warm pill only when it is temporarily closed or
-// inactive; its shown name as the H1, and its official name under it when the display name
-// differs. One white card over the field's lower edge holds first its location (the address with
-// the "เปิดแผนที่" link built from its พิกัด (#546) and named with the Health Service, the opening
-// hours, the public contact), then a rule and its details (facility code, `01` §6; type;
-// affiliation; operational status in text; Areas linking to the filtered directory), each row only
-// when set; the rule only between the two, and no card without either
-// (src/components/CardOverField.astro). The map keeps its pill without the map-pin a directory
-// row's takes (Product Owner, #341 comment 6966593423, item 1). The page gives the shell no crumbs,
-// since the header shows them on the field.
+// The hero's card holds where it is and how to reach it: the address with "เปิดแผนที่", built from its
+// พิกัด (#546; MapLink.astro), the opening hours and the public contact. With none of them there is
+// no card and the words stand in the middle.
 //
-// The Services it offers follow under their section heading, "บริการที่ให้", as the
-// catalog's cards, names H3, two to a row from `sm` (HomeServiceCard.astro `kind="section"`), in
-// the order staff linked them. The reference field resolves a target only while it is published,
-// or a draft in preview (emdash 1.1.0 src/references/resolve.ts), with every field a card reads,
-// and one page holds at most 100 targets (src/references/staged.ts), which no Health Service comes
-// near.
+// The Services it offers follow on white as cards with a drawing (ServiceCard.astro), in the order
+// staff linked them, then the others of its first Area (HealthServicesAtFoot.astro). The reference
+// field resolves a target only while it is published, or a draft in preview (emdash 1.1.0
+// src/references/resolve.ts), with every field a card reads, and one page holds at most 100 targets
+// (src/references/staged.ts), which no Health Service comes near.
 //
 // getEmDashEntry returns the published entry, or the draft when the request carries a valid
 // signed preview token for it (src/query.ts resolveEmDashEntry). Anything else answers with the
 // site 404 page, which EmDash records in its 404 log. A slug that changed is redirected by
 // EmDash's middleware before this page runs.
 import { getEmDashEntry } from "emdash";
-import Users from "@lucide/astro/icons/users";
-import CardOverField from "../../components/CardOverField.astro";
-import DetailItem from "../../components/DetailItem.astro";
-import HealthServiceStatus from "../../components/HealthServiceStatus.astro";
-import HomeServiceCard from "../../components/HomeServiceCard.astro";
+import HealthServicesAtFoot from "../../components/HealthServicesAtFoot.astro";
+import HeroDetailsCard from "../../components/HeroDetailsCard.astro";
+import HeroFacts from "../../components/HeroFacts.astro";
+import HeroLabel from "../../components/HeroLabel.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
+import InnerHero from "../../components/InnerHero.astro";
 import MapLink from "../../components/MapLink.astro";
-import PostHeader from "../../components/PostHeader.astro";
-import SectionHeading from "../../components/SectionHeading.astro";
-import TermLinks from "../../components/TermLinks.astro";
+import SectionTitle from "../../components/SectionTitle.astro";
+import ServiceCard from "../../components/ServiceCard.astro";
+import StatePill from "../../components/StatePill.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { drawingForIcon } from "../../lib/drawing-choice";
 import {
 	DIRECTORY_TITLE,
 	OPERATIONAL_STATUS_LABELS,
@@ -46,9 +43,10 @@ import {
 	shownName,
 	withCoordinates,
 } from "../../lib/health-service-directory";
-import type { HealthServiceData } from "../../lib/health-services";
+import { publishedOthersInFirstArea, type HealthServiceData } from "../../lib/health-services";
 import { mapHref } from "../../lib/map-link";
 import { REFERENCES_LIMIT } from "../../lib/references";
+import { SERVICES_PATH, servicePath } from "../../lib/service-catalog";
 import type { ServiceData } from "../../lib/services";
 import { termsOf } from "../../lib/terms";
 
@@ -66,9 +64,12 @@ if (!entry) return Astro.rewrite("/404");
 const healthService = withCoordinates(entry.data);
 const name = shownName(healthService);
 const status = healthService.operational_status;
-const typeLabels = termsOf(healthService, "facility_type").map((type) => type.label);
-const areas = termsOf(healthService, "area");
-const hasMap = mapHref(healthService.latitude, healthService.longitude) !== undefined;
+const typeLabels = termsOf(healthService, "facility_type")
+	.map((type) => type.label)
+	.join(", ");
+const { address, latitude, longitude, opening_hours, public_contact } = healthService;
+const hasMap = mapHref(latitude, longitude) !== undefined;
+const hasCard = !!address || hasMap || !!opening_hours || !!public_contact;
 // EmDash types a reference's targets as plain records unless the site declares
 // EmDashCollectionReferences (emdash 1.1.0 src/query.ts InferCollectionReferences); these are
 // Services with the fields a card reads, without their terms (src/loader.ts loadEntriesByGroups).
@@ -77,17 +78,9 @@ const services = (entry.references?.offered_services.entries ?? []).flatMap((ser
 		? [{ ...service, data: service.data as unknown as ServiceData }]
 		: [],
 );
-const hasLocation =
-	!!healthService.address ||
-	hasMap ||
-	!!healthService.opening_hours ||
-	!!healthService.public_contact;
-const hasDetails =
-	!!healthService.facility_code ||
-	typeLabels.length > 0 ||
-	!!healthService.affiliation_text ||
-	!!status ||
-	areas.length > 0;
+const inFirstArea = await publishedOthersInFirstArea(entry);
+const termLook = "text-14 text-text-secondary-on-soft";
+const wordsLook = "wrap-anywhere whitespace-pre-line";
 ---
 
 <SiteLayout
@@ -103,87 +96,119 @@ const hasDetails =
 	}}
 	noindex={isPreview}
 >
-	<article class="pb-16 lg:pb-20">
-		<CardOverField>
-			<PostHeader
-				slot="header"
-				section="services"
-				crumbs={[{ label: DIRECTORY_TITLE, href: directoryPath() }, { label: name }]}
-				title={name}
-				summary={name !== healthService.title ? healthService.title : undefined}
-				outlined={typeLabels}
-				attention={status && isOutOfService(status) ? OPERATIONAL_STATUS_LABELS[status] : undefined}
-			/>
-			{(hasLocation || hasDetails) && (
-				<div slot="card" class="flex flex-col gap-5">
-					{hasLocation && (
-						<dl class="flex flex-col gap-3">
-							{(healthService.address || hasMap) && (
-								<DetailItem term="ที่ตั้ง">
-									<div class="flex flex-col items-start gap-3">
-										{healthService.address && (
-											<p class="whitespace-pre-line">{healthService.address}</p>
-										)}
-										<MapLink
-											latitude={healthService.latitude}
-											longitude={healthService.longitude}
-											context={name}
-										/>
-									</div>
-								</DetailItem>
-							)}
-							{healthService.opening_hours && (
-								<DetailItem term="เวลาทำการ">
-									<p class="whitespace-pre-line">{healthService.opening_hours}</p>
-								</DetailItem>
-							)}
-							{healthService.public_contact && (
-								<DetailItem term="ช่องทางติดต่อ">
-									<p class="whitespace-pre-line">{healthService.public_contact}</p>
-								</DetailItem>
-							)}
-						</dl>
-					)}
-					{hasLocation && hasDetails && <hr class="border-border-default" />}
-					{hasDetails && (
-						<dl class="flex flex-col gap-3">
-							{healthService.facility_code && (
-								<DetailItem term="รหัสหน่วยบริการ">{healthService.facility_code}</DetailItem>
-							)}
-							{typeLabels.length > 0 && (
-								<DetailItem term="ประเภทหน่วยบริการ">{typeLabels.join(", ")}</DetailItem>
-							)}
-							{healthService.affiliation_text && (
-								<DetailItem term="สังกัด">{healthService.affiliation_text}</DetailItem>
-							)}
-							{status && (
-								<DetailItem term="สถานะการให้บริการ">
-									<HealthServiceStatus status={status} />
-								</DetailItem>
-							)}
-							{areas.length > 0 && (
-								<DetailItem term="พื้นที่รับผิดชอบ">
-									<TermLinks terms={areas} href={(area: string) => directoryPath({ area })} />
-								</DetailItem>
-							)}
-						</dl>
-					)}
-				</div>
+	<article>
+		<InnerHero
+			section="services"
+			crumbs={[{ label: DIRECTORY_TITLE, href: directoryPath() }, { label: name }]}
+			title={name}
+			titleSize={44}
+			summary={name !== healthService.title ? healthService.title : undefined}
+			next={services.length > 0 ? "surface-base" : "bg-page"}
+			card={hasCard}
+			around={{ topLeft: "station", topRight: "heart" }}
+		>
+			{typeLabels && (
+				<HeroLabel slot="over-title" centred={!hasCard}>
+					{typeLabels}
+				</HeroLabel>
 			)}
-			{services.length > 0 && (
-				<section aria-labelledby="offered-services" class="flex max-w-3xl flex-col gap-6 sm:gap-7">
-					<SectionHeading id="offered-services" label="บริการ" title="บริการที่ให้">
-						<Users slot="icon" class="shrink-0" size={24} />
-					</SectionHeading>
-					<ul class="grid gap-3 sm:grid-cols-2 sm:gap-5">
-						{services.map((service) => (
-							<li class="min-w-0">
-								<HomeServiceCard service={service} kind="section" />
+			{status && isOutOfService(status) && (
+				<p slot="under-title" class="mt-[clamp(1rem,2vw,1.5rem)] mb-3 text-body-large">
+					<StatePill look="attention">{OPERATIONAL_STATUS_LABELS[status]}</StatePill>
+				</p>
+			)}
+			<HeroFacts
+				slot="under-card"
+				facts={[
+					{ label: "รหัสหน่วยบริการ", text: healthService.facility_code },
+					{ label: "สังกัด", text: healthService.affiliation_text },
+					{
+						label: "สถานะการให้บริการ",
+						text: status === "active" ? OPERATIONAL_STATUS_LABELS.active : undefined,
+					},
+					{
+						label: "พื้นที่รับผิดชอบ",
+						links: termsOf(healthService, "area").map((area) => ({
+							href: directoryPath({ area: area.slug }),
+							label: area.label,
+						})),
+					},
+				]}
+				centred={!hasCard}
+			/>
+			{hasCard && (
+				<HeroDetailsCard
+					slot="card"
+					id="place-and-contact"
+					heading="ที่ตั้งและการติดต่อ"
+					upper="station"
+					lower="heart"
+					roomAtEnd="words"
+				>
+					<dl class="grid gap-3 text-copy text-text-primary">
+						{(address || hasMap) && (
+							<div>
+								<dt class={termLook}>ที่ตั้ง</dt>
+								<dd>
+									{address && <p class={wordsLook}>{address}</p>}
+									<MapLink
+										latitude={latitude}
+										longitude={longitude}
+										variant="place"
+										context={name}
+										class="mt-1.5"
+									/>
+								</dd>
+							</div>
+						)}
+						{opening_hours && (
+							<div>
+								<dt class={termLook}>เวลาทำการ</dt>
+								<dd class={wordsLook}>{opening_hours}</dd>
+							</div>
+						)}
+						{public_contact && (
+							<div>
+								<dt class={termLook}>ช่องทางติดต่อ</dt>
+								<dd class={wordsLook}>{public_contact}</dd>
+							</div>
+						)}
+					</dl>
+				</HeroDetailsCard>
+			)}
+		</InnerHero>
+		{services.length > 0 && (
+			<section
+				aria-labelledby="offered-services"
+				class="bg-surface-base py-[clamp(1.75rem,4vw,3.5rem)]"
+			>
+				<div class="page-container">
+					<SectionTitle
+						id="offered-services"
+						title="บริการที่ให้"
+						link={{ href: SERVICES_PATH, text: "บริการทั้งหมด" }}
+						class="scroll-reveal"
+					/>
+					<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 wide:gap-6">
+						{services.map(({ id, data }, index) => (
+							<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
+								<ServiceCard
+									href={servicePath(id)}
+									title={data.title}
+									summary={data.summary}
+									drawing={drawingForIcon(data.icon)}
+									place={index}
+								/>
 							</li>
 						))}
 					</ul>
-				</section>
-			)}
-		</CardOverField>
+				</div>
+			</section>
+		)}
 	</article>
+	{inFirstArea ? (
+		<HealthServicesAtFoot area={inFirstArea.area} healthServices={inFirstArea.others} />
+	) : (
+		services.length === 0 && <HeroSpacer />
+	)}
 </SiteLayout>

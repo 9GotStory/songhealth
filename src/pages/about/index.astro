@@ -14,7 +14,7 @@
 // no lead without the page. The field's content ends 96 px above its lower edge below `sm` and
 // 128 px from `sm`, as a list's heading's (ListHeading.astro), and the six sub-pages follow over
 // that edge (ListBody.astro) as the Service catalog's cards, as on /health (Feature 014 #420; spec
-// #417 "The cards"; HomeServiceCard `kind="list"`): each name an H2, with its page's heading icon
+// #417 "The cards"; HomeServiceCard): each name an H2, with its page's heading icon
 // and from `sm` its page's lead, and for โครงสร้างองค์กร `network` and the published `organization`
 // Basic Page's summary, none while that page is not published (src/lib/about.ts); one to a row
 // below `sm`, two from `sm` and three from `lg`, 12 px apart below `sm` and 20 px from `sm`, each
@@ -68,7 +68,7 @@ const title = data?.title ?? ABOUT_TITLE;
 			<ul class="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
 				{aboutDestinations(organizationSummary).map((destination) => (
 					<li class="scroll-reveal min-w-0">
-						<HomeServiceCard destination={destination} kind="list" />
+						<HomeServiceCard destination={destination} />
 					</li>
 				))}
 			</ul>

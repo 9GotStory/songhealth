@@ -7,15 +7,13 @@
 // (docs/agents/lucide-astro-1.59.0.md). The Homepage shows ServiceCard, which takes this card's
 // place on each page with that page's ticket (Feature 021, spec #692).
 //
-// With `kind="list"` the name is an H2, the cards being a list's under no other heading. A Health
-// Service's page shows them under its "บริการที่ให้" (#345; spec #338 decisions 11, 18 and 21),
-// `kind="section"`: an H3 under the section's H2. The card rests with the `card` shadow and takes
-// `deep` under the pointer, as the lists' cards do. The summary is text-secondary-on-soft, since
-// it can lie over the surface-soft circle, where text-secondary falls below SC 1.4.3 (decision 20;
-// docs/design/DESIGN.md §7.3).
+// The name is an H2, the cards being a list's under no other heading. The card rests with the
+// `card` shadow and takes `deep` under the pointer, as the lists' cards do. The summary is
+// text-secondary-on-soft, since it can lie over the surface-soft circle, where text-secondary falls
+// below SC 1.4.3 (decision 20; docs/design/DESIGN.md §7.3).
 //
 // /health and /about show their destinations as the catalog's cards (Feature 014 #420; spec #417
-// "The cards", decisions 4 to 8 and 14), `kind="list"` with a `destination` in place of a Service:
+// "The cards", decisions 4 to 8 and 14), with a `destination` in place of a Service:
 // its address, its name, its page's heading icon (DestinationIcon) and its page's lead as the
 // summary, none where it gives none (src/lib/destinations.ts).
 //
@@ -46,21 +44,13 @@ import DestinationIcon from "./DestinationIcon.astro";
 import ServiceIcon from "./ServiceIcon.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
-type Props = {
-	/**
-	 * Where the card shows: the Service catalog or a section page's destinations, or a page's
-	 * section, such as a Health Service's "บริการที่ให้".
-	 */
-	kind: "list" | "section";
-} & (
-	{ service: ServiceEntry; destination?: never } | { destination: Destination; service?: never }
-);
+type Props =
+	{ service: ServiceEntry; destination?: never } | { destination: Destination; service?: never };
 
-const { service, destination, kind } = Astro.props;
+const { service, destination } = Astro.props;
 const { href, title, summary } = service
 	? { href: servicePath(service.id), title: service.data.title, summary: service.data.summary }
 	: destination;
-const Heading = kind === "list" ? "h2" : "h3";
 const titleId = `service-card-${crypto.randomUUID()}`;
 ---
 
@@ -84,9 +74,9 @@ const titleId = `service-card-${crypto.randomUUID()}`;
 			)}
 		</span>
 		<div class="relative min-w-0 flex-1">
-			<Heading id={titleId} class="text-body-large font-semibold wrap-anywhere">
+			<h2 id={titleId} class="text-body-large font-semibold wrap-anywhere">
 				<ThaiTitle text={title} />
-			</Heading>
+			</h2>
 			{summary && (
 				<p class="mt-1 line-clamp-3 text-label font-normal text-text-secondary-on-soft group-hover:text-surface-base max-sm:hidden">
 					{summary}

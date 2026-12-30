@@ -16,7 +16,7 @@
 // "The three pages", decisions 3, 8 and 10): its breadcrumb, a pill for each Service Category,
 // its H1 and its summary, then over the field's edge one card with its details and its external
 // link, then on the page's colour its guidance, "เอกสารที่เกี่ยวข้อง" with each Document's download
-// and "หน่วยบริการสุขภาพที่ให้บริการนี้" as the directory's rows, still by name (Product Owner, #344
+// and "หน่วยบริการสุขภาพที่ให้บริการนี้" as rows with their maps, still by name (Product Owner, #344
 // comment 6979384685).
 //
 // The suite drives the single development runtime over public HTTP through the public-page
@@ -1173,7 +1173,7 @@ test.describe("a Service's page on the field", () => {
 		expect(seen, "the rows' light tiles").toEqual(expected);
 	});
 
-	test("a row under หน่วยบริการสุขภาพที่ให้บริการนี้ is the directory's, its name an H3: its เปิดแผนที่, named with the Health Service, sits at the row's right from 1,024 px in the text column, under the text from 640 px and across the row below 640 px", async ({
+	test("a row under หน่วยบริการสุขภาพที่ให้บริการนี้ has its name as an H3, and its เปิดแผนที่, named with the Health Service, sits at the row's right from 1,024 px in the text column, under the text from 640 px and across the row below 640 px", async ({
 		page,
 	}) => {
 		await page.goto(pathOf(full));

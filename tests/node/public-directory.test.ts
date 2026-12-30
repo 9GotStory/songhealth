@@ -17,6 +17,11 @@
 // - The coordinates come from พิกัด, one text value as Google Maps copies it; the old latitude and
 //   longitude fields are never read (Product Owner, 2026-12-14, #546 comment 7694136543: no
 //   migration and no fallback).
+// - The line over the directory's rows says how many Health Services the list holds, the number of
+//   all that match, and names the Area and the name searched (Feature 021 #706; Product Owner,
+//   2026-12-30: comments 8207951842, item 4, and 8209719427, item 2).
+// - A Health Service's page ends with every other Health Service of its first Area, in the
+//   directory's order; one without an Area has none (#706; spec #692 "New rules" 4).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -28,6 +33,8 @@ import {
 	type DirectoryData,
 	filterDirectory,
 	healthServicePath,
+	listedLine,
+	othersInFirstArea,
 	parseDirectoryFilters,
 	shownName,
 	withCoordinates,
@@ -177,11 +184,85 @@ describe("shownName and byName", () => {
 	});
 });
 
+describe("listedLine", () => {
+	const none = { area: "", name: "" };
+	const areas = [
+		{ slug: "ban-klang", label: "ตำบลบ้านกลาง" },
+		{ slug: "huai-mai", label: "ตำบลห้วยหม้าย" },
+	];
+
+	it("gives the whole number and the order without a search", () => {
+		assert.equal(listedLine(23, none, areas), "ทั้งหมด 23 แห่ง เรียงตามชื่อ");
+	});
+
+	it("names what was searched: the Area, the name as it was typed, or both", () => {
+		const area = "huai-mai";
+		assert.equal(listedLine(2, { area, name: "" }, areas), "พบ 2 แห่งในตำบลห้วยหม้าย");
+		assert.equal(
+			listedLine(1, { area, name: "รพ.สต." }, areas),
+			"พบ 1 แห่งในตำบลห้วยหม้าย ที่ชื่อมี “รพ.สต.”",
+		);
+		assert.equal(
+			listedLine(17, { area: "", name: "รพ.สต." }, areas),
+			"พบ 17 แห่ง ที่ชื่อมี “รพ.สต.”",
+		);
+	});
+});
+
+describe("othersInFirstArea", () => {
+	/** A Health Service whose database id is not its slug. */
+	const placed = (id: string, title: string, areas: string[]) => {
+		const { data, ...entry } = healthService(id, title, { areas });
+		return { ...entry, data: { ...data, id: `id-of-${id}` } };
+	};
+	const own = placed("own", "ข", ["a"]);
+	const names = (found: ReturnType<typeof othersInFirstArea<typeof own>>) =>
+		found && [found.area.slug, ids(found.others)];
+
+	it("takes every other one of the Area in the directory's order, however many", () => {
+		const letters = [..."งจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพ"];
+		const many = letters.map((letter, index) => placed(`n-${index}`, letter, ["a"]));
+		const listed = [...many.toReversed(), own, placed("first", "ก", ["a"])];
+		assert.deepEqual(names(othersInFirstArea(listed, own)), ["a", ["first", ...ids(many)]]);
+	});
+
+	it("knows the page's own by its database id, not by its slug", () => {
+		const twin = { ...placed("twin", "ก", ["a"]), id: own.id };
+		const found = othersInFirstArea([own, twin], own);
+		assert.deepEqual(found?.others, [twin]);
+	});
+
+	it("leaves out another Area's and those without one", () => {
+		const listed = [placed("b", "ก", ["b"]), placed("none", "ค", []), placed("a", "ง", ["a"])];
+		assert.deepEqual(names(othersInFirstArea(listed, own)), ["a", ["a"]]);
+	});
+
+	it("goes by the first Area alone of one in several, and takes one that has it among others", () => {
+		const several = placed("own", "ข", ["b", "a"]);
+		const listed = [placed("a", "ก", ["a"]), placed("mixed", "ค", ["a", "b"]), several];
+		assert.deepEqual(names(othersInFirstArea(listed, several)), ["b", ["mixed"]]);
+	});
+
+	it("has none without an Area, and none when no other shares it", () => {
+		const listed = [own, placed("none", "ก", []), placed("b", "ค", ["b"])];
+		assert.equal(othersInFirstArea(listed, placed("own", "ข", [])), undefined);
+		assert.equal(othersInFirstArea(listed, { data: { id: "own", title: "ข" } }), undefined);
+		assert.equal(othersInFirstArea(listed, own), undefined);
+	});
+});
+
 describe("the directory's address", () => {
 	it("reads the Area and name filters from the query string, trimmed", () => {
 		const params = new URLSearchParams("area=%20tambon-song%20&name=%20รพ.สต.%20&page=2");
 		assert.deepEqual(parseDirectoryFilters(params), { area: "tambon-song", name: "รพ.สต." });
 		assert.deepEqual(parseDirectoryFilters(new URLSearchParams()), { area: "", name: "" });
+	});
+
+	it("takes a name that shows nothing, such as a zero-width space, for none", () => {
+		for (const name of ["%E2%80%8B", "%20%E2%80%8B%20"]) {
+			const params = new URLSearchParams(`name=${name}`);
+			assert.deepEqual(parseDirectoryFilters(params), { area: "", name: "" });
+		}
 	});
 
 	it("builds the list's address with the filters that are set", () => {

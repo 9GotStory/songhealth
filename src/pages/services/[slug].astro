@@ -14,8 +14,8 @@
 // lie in one white card over the field's lower edge, and a Service with neither has none
 // (src/components/CardOverField.astro). The guidance follows on the page's colour under its
 // headings, then "เอกสารที่เกี่ยวข้อง" with each Document's download
-// (RelatedDocuments.astro), and "หน่วยบริการสุขภาพที่ให้บริการนี้" under its section heading, its rows the
-// directory's with their maps, names H3 (HealthServiceMapRow.astro). The page gives the shell no
+// (RelatedDocuments.astro), and "หน่วยบริการสุขภาพที่ให้บริการนี้" under its section heading, as rows
+// with their maps, names H3 (HealthServiceMapRow.astro). The page gives the shell no
 // crumbs, since the header shows them on the field.
 //
 // The related Documents follow in the order staff attached them, and the Health Services that
@@ -224,7 +224,7 @@ const linkClass =
 							<ul class="flex flex-col gap-3.5">
 								{healthServices.map((healthService) => (
 									<li>
-										<HealthServiceMapRow healthService={healthService} headingLevel={3} />
+										<HealthServiceMapRow healthService={healthService} />
 									</li>
 								))}
 							</ul>

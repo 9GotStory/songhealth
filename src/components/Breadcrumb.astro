@@ -16,8 +16,9 @@
 // comment 8138046527, item 2). Where one line would leave the current label no room, it takes a
 // line of its own and the ancestors may wrap: under three ancestors below `sm` (#700 comment
 // 8154288090, item 1), and otherwise in a window under 15 times the visitor's text size, 480 px at
-// 200%, which no phone is at the usual size (#700 comment 8156577440). It starts at the left or
-// stands in the middle, as the hero's words do (InnerHero.astro).
+// 200%, which no phone is at the usual size (#700 comment 8156577440); an ancestor longer than that
+// window, such as the Health Service Directory's, then takes a second line (#706). It starts at the
+// left or stands in the middle, as the hero's words do (InnerHero.astro).
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import type { Crumb } from "../lib/navigation";
 
@@ -58,7 +59,9 @@ const ownLine =
 			<li
 				class:list={[
 					"flex items-center gap-2",
-					onHero && item.href !== undefined ? "shrink-0" : "min-w-0",
+					onHero && item.href !== undefined
+						? "shrink-0 max-[15rem]:min-w-0 max-[15rem]:shrink"
+						: "min-w-0",
 					item.href === undefined && [ownLine?.label, onHero === "center" && ownLine?.centred],
 				]}
 			>

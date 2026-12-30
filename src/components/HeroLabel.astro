@@ -1,0 +1,20 @@
+---
+// What kind of thing an item is, in a white label over its title in the light hero (Feature 021
+// #705, #706; spec #692 "Documents", "Health Services"): a Document's types or a Health Service's,
+// in words and no link. It goes in the slot `over-title` of InnerHero.astro.
+interface Props {
+	/** The hero's words are centred, as they are without a card. */
+	centred: boolean;
+}
+
+const { centred } = Astro.props;
+---
+
+<p
+	class:list={[
+		"mb-3 w-fit max-w-full rounded-pill border border-border-default bg-surface-base px-4 py-1.5 text-15 wrap-anywhere text-text-primary",
+		centred && "mx-auto",
+	]}
+>
+	<slot />
+</p>

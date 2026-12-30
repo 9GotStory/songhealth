@@ -99,9 +99,11 @@ export function healthServicePath(slug: string): string {
 
 /** The filters a list address asks for, trimmed. */
 export function parseDirectoryFilters(params: URLSearchParams): DirectoryFilters {
+	const name = params.get(FILTER_PARAMS.name)?.trim() ?? "";
 	return {
 		area: params.get(FILTER_PARAMS.area)?.trim() ?? "",
-		name: params.get(FILTER_PARAMS.name)?.trim() ?? "",
+		// A name of zero-width characters alone is no search (`normalizeText` drops them).
+		name: normalizeText(name) === "" ? "" : name,
 	};
 }
 
@@ -122,7 +124,6 @@ export function directoryPath(filters: Partial<DirectoryFilters> = {}): string {
 /** Whether `name` appears in the Health Service's official name or display name. */
 function matchesName(data: DirectoryData, name: string): boolean {
 	const wanted = normalizeText(name);
-	if (wanted === "") return true;
 	return [data.title, data.display_name].some(
 		(candidate) => typeof candidate === "string" && normalizeText(candidate).includes(wanted),
 	);
@@ -182,4 +183,39 @@ export function filterDirectory<E extends { data: DirectoryData }>(
 	return entries.filter(
 		(entry) => matchesArea(entry.data, filters.area) && matchesName(entry.data, filters.name),
 	);
+}
+
+/**
+ * The line over the directory's rows: how many Health Services the search matches on every page of
+ * it together (Product Owner, 2026-12-30: #706 comment 8207951842, item 4), with the Area and the
+ * name searched (the same day: comment 8209719427, item 2).
+ * Without a search it gives them all, and their order.
+ */
+export function listedLine(
+	count: number,
+	filters: DirectoryFilters,
+	areas: readonly DirectoryTerm[],
+): string {
+	if (!isFiltered(filters)) return `ทั้งหมด ${count} แห่ง เรียงตามชื่อ`;
+	const area = areas.find(({ slug }) => slug === filters.area);
+	const inArea = area ? `ใน${area.label}` : "";
+	const named = filters.name ? ` ที่ชื่อมี “${filters.name}”` : "";
+	return `พบ ${count} แห่ง${inArea}${named}`;
+}
+
+/**
+ * The first Area of the Health Service `own` and every other of `entries` that has it, among its
+ * Areas, in the directory's order (Feature 021 #706; spec #692 "New rules" 4). The page's own, by
+ * its database id, is left out. One without an Area, or alone in its first, has none.
+ */
+export function othersInFirstArea<E extends { id: string; data: DirectoryData & { id: string } }>(
+	entries: readonly E[],
+	own: { data: DirectoryData & { id: string } },
+): { area: DirectoryTerm; others: E[] } | undefined {
+	const [area] = areasOf(own.data);
+	if (!area) return undefined;
+	const others = byName(filterDirectory(entries, { area: area.slug, name: "" })).filter(
+		({ data }) => data.id !== own.data.id,
+	);
+	return others.length > 0 ? { area, others } : undefined;
 }

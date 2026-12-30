@@ -24,8 +24,9 @@ import Download from "@lucide/astro/icons/download";
 import { getEmDashEntry } from "emdash";
 import DocumentsAtFoot from "../../components/DocumentsAtFoot.astro";
 import FileKind from "../../components/FileKind.astro";
+import HeroDetailsCard from "../../components/HeroDetailsCard.astro";
 import HeroFacts from "../../components/HeroFacts.astro";
-import HeroFilesCard from "../../components/HeroFilesCard.astro";
+import HeroLabel from "../../components/HeroLabel.astro";
 import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
 import PillLink from "../../components/PillLink.astro";
@@ -99,12 +100,9 @@ const UNDER_TITLE = "mt-[clamp(1rem,2vw,1.5rem)]";
 			around={{ topLeft: "document", topRight: "folder" }}
 		>
 			{typeLabels && (
-				<p
-					slot="over-title"
-					class="mb-3 w-fit max-w-full rounded-pill border border-border-default bg-surface-base px-4 py-1.5 text-15 wrap-anywhere text-text-primary"
-				>
+				<HeroLabel slot="over-title" centred={false}>
 					{typeLabels}
-				</p>
+				</HeroLabel>
 			)}
 			<Fragment slot="under-title">
 				{attention && (
@@ -148,13 +146,13 @@ const UNDER_TITLE = "mt-[clamp(1rem,2vw,1.5rem)]";
 				]}
 				centred={false}
 			/>
-			<HeroFilesCard
+			<HeroDetailsCard
 				slot="card"
 				id="document-file"
 				heading="ไฟล์เอกสาร"
 				upper="document"
 				lower="folder"
-				roomAtEnd
+				roomAtEnd="control"
 			>
 				{file ? (
 					<>
@@ -179,7 +177,7 @@ const UNDER_TITLE = "mt-[clamp(1rem,2vw,1.5rem)]";
 				) : (
 					<UnavailableNotice message={FILE_UNAVAILABLE} tallLink />
 				)}
-			</HeroFilesCard>
+			</HeroDetailsCard>
 		</InnerHero>
 	</article>
 	{shared && others.length > 0 ? (

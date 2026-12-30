@@ -144,7 +144,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
   the one under a list's heading, `/search`'s and the 404 page's among them,
   or a
-  Health Report's, a Service's, a Health Service's or a MOIT's header (spec #280
+  Health Report's, a Service's or a MOIT's header (spec #280
   "The field under a heading"; spec #338 "The three pages: the header"; spec #392 decision 8; spec #432 decisions 2
   and 11), it is 4.10:1 or less,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
@@ -154,7 +154,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   `surface-soft`, its icon or a MOIT's number `brand-primary`, its type, "MOIT" or a report's year
   `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
   holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
-  #704), and so is a file row's (`FileRow`: §7.3; #704).
+  #704), and so are a file row's (`FileRow`: §7.3; #704)
+  and a directory row's (`HealthServiceRow`: §7.3; #706).
 - Pages work without client JavaScript. Something that opens without JavaScript opens in the flow of
   the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what
