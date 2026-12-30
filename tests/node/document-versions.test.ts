@@ -271,9 +271,15 @@ describe("a current document amended on a ticket's branch", () => {
 		const lacking = staged
 			.split("\n")
 			.filter((file) => /\/\d{2}-[a-z-]+\.md$/.test(file))
-			.map((file) => ({ file, lacks: undatedFor(git("show", `:${file}`), branch, day) }))
-			.filter(({ lacks }) => lacks.length > 0);
-		assert.deepEqual(lacking, [], "Last Updated of each staged document");
+			.flatMap((file) =>
+				undatedFor(git("show", `:${file}`), branch, day).map((part) => `${file} lacks ${part}`),
+			);
+		// Strings, since a list inside an object prints as "[Array]" (#707 retro).
+		assert.deepEqual(
+			lacking,
+			[],
+			'the Last Updated line of each staged current document (CODING_STANDARDS "Documents", Amendments)',
+		);
 	});
 
 	it("finds the date of an earlier ticket and a line that names neither the feature nor the ticket", () => {

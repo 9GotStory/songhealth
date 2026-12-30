@@ -567,7 +567,7 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 84 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+- **The list:** the words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
   "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
   8122510523, item 1), "ทันตกรรม" (#702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง",
   "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850), and "จ้างเหมา", "สอบราคา",

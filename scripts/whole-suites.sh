@@ -7,8 +7,10 @@
 # suite that passes leaves <runs-dir>/whole/<suite>-<blob>.txt, where <blob> is the suite file as it
 # ran, committed or not, and scripts/evidence-round.sh looks for that file: a suite changed after
 # its run, such as by a review's fix, runs again. One that has passed as it stands is not run
-# again. Exits 1 when a suite failed; its output is <suite>-failed.txt. Exits 2 before the first on
-# another Node than package.json pins (scripts/check-node.sh; #705 retro: each read "failed").
+# again. A suite's output is <suite>-running.txt while it runs (#707 retro: one still running was
+# read as failed). Exits 1 when a suite failed; its output is then <suite>-failed.txt. Exits 2
+# before the first on another Node than package.json pins (scripts/check-node.sh; #705 retro: each
+# read "failed").
 # A run of a clean worktree whose HEAD the runtime serves ends its file with that commit, and
 # scripts/evidence-round.sh does not run the suite again at the same commit (#697 retro: three
 # suites had passed whole in 20 minutes and ran again in the round that followed).
@@ -43,6 +45,7 @@ while IFS= read -r file; do
   [[ -n $file ]] || continue
   suite=$(basename "$file" .spec.ts)
   passed=$out/$suite-$(git hash-object "$file").txt
+  running=$out/$suite-running.txt
   before=$(at_commit)
   if [[ $suite == "$opens_all" ]]; then
     if [[ -n $before ]] && grep -qxF "whole-suites: passed at $before" "$passed" 2>/dev/null; then
@@ -54,14 +57,16 @@ while IFS= read -r file; do
     continue
   fi
   memory_room whole-suites "$out/room.txt"
+  rm -f "$out/$suite-failed.txt"
   if PLAYWRIGHT_OUTPUT_DIR=$out/$suite-failed scripts/dev-runtime-env.sh \
-    npm run test:browser -- "$file" >"$out/$suite-failed.txt" 2>&1 </dev/null; then
+    npm run test:browser -- "$file" >"$running" 2>&1 </dev/null; then
     if [[ -n $before && $before == "$(at_commit)" ]]; then
-      printf '\nwhole-suites: passed at %s\n' "$before" >>"$out/$suite-failed.txt"
+      printf '\nwhole-suites: passed at %s\n' "$before" >>"$running"
     fi
-    mv "$out/$suite-failed.txt" "$passed"
+    mv "$running" "$passed"
     echo "$suite: passed, $passed"
   else
+    mv "$running" "$out/$suite-failed.txt"
     echo "$suite: failed, $out/$suite-failed.txt"
     failed=1
   fi
