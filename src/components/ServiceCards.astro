@@ -1,8 +1,8 @@
 ---
 // Services as cards with a drawing (ServiceCard.astro) on an inner page: the Service catalog and
 // the Services a Health Service offers (Feature 021 #706, #707; spec #692 "Service card"). Three to
-// a row from `lg`, two from `sm` and one below, with no rule for four, which the Homepage alone
-// has. Each card takes its tint by its place and reveals as it comes into the window.
+// a row from `lg`, two from `sm` and one below, at any count. Each card takes its tint by its place
+// and reveals as it comes into the window.
 import type { ComponentProps } from "astro/types";
 import { drawingForIcon } from "../lib/drawing-choice";
 import { servicePath } from "../lib/service-catalog";
