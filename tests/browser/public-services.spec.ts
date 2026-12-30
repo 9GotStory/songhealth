@@ -116,6 +116,7 @@ import {
 	fileRowsLie,
 	panelOf,
 	roomUnderHero,
+	shownBox,
 	itemPageMotion,
 	itemPageMotionAsSpecified,
 	itemPageKeyboard,
@@ -456,7 +457,8 @@ test("each Service is a Service card: its Service Category at 13 px in text-prim
 			.getByTestId("service-surface")
 			.evaluateAll((all) =>
 				all.map(
-					(surface) => /135deg, (.+?\)) 0%/.exec(getComputedStyle(surface).backgroundImage)?.[1],
+					(surface) =>
+						/135deg[^,]*, (.+?\)) 0%/.exec(getComputedStyle(surface).backgroundImage)?.[1],
 				),
 			),
 	};
@@ -1041,7 +1043,7 @@ test("a Service's page opens on the light hero: a chip for each Service Category
 			unit: has?.unit ? [["หน่วยงานผู้ให้บริการ"], [unit]] : [[], []],
 			said: [...(has?.says ? [has.says] : []), ...(has?.linked ? [note] : [])],
 			link: has?.linked
-				? [["ไปยังเว็บไซต์ของบริการ (เว็บไซต์ภายนอก) (เปิดในแท็บใหม่)", site, "_blank", "noopener"]]
+				? [["ไปยังเว็บไซต์ของบริการ (เว็บไซต์ภายนอก)(เปิดในแท็บใหม่)", site, "_blank", "noopener"]]
 				: [],
 		};
 		for (const width of HERO_WIDTHS) {
@@ -1054,8 +1056,16 @@ test("a Service's page opens on the light hero: a chip for each Service Category
 				withCard: has !== undefined,
 				drawings: item.drawings,
 			});
-			seen[where] = read.seen;
-			expected[where] = read.expected;
+			const last = await shownBox(item.data.summary ? parts.summary : title);
+			const under = width < 1024 ? await shownBox(card) : undefined;
+			seen[where] = {
+				...read.seen,
+				overCard: last && under && Math.round(under.y - last.y - last.height),
+			};
+			expected[where] = {
+				...read.expected,
+				overCard: has && width < 1024 ? Math.round(fluid(width, 36, 0.044, 46)) : undefined,
+			};
 			if (width === 375 || width === 1440) await expectNoAxeViolations(page, where);
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
@@ -1090,7 +1100,7 @@ test("the card of a Service's page: white, radius 28, the lift shadow; its H2 at
 	];
 	const read = () =>
 		card.evaluate((card) => {
-			const [heading, says, list, term, unit, link] = ["h2", "h2 ~ p", "dl", "dt", "dd", "a"].map(
+			const [heading, says, list, term, unit, link] = ["h2", "p", "dl", "dt", "dd", "a"].map(
 				(part) => card.querySelector(part),
 			);
 			const note = card.querySelector("a ~ p");
