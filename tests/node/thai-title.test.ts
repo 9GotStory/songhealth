@@ -119,6 +119,17 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps ตั้งครรภ์ and บ้านกลาง whole, seen broken on a Health Service's page (#706)", () => {
+		assert.deepEqual(titleRuns("ตรวจสุขภาพหญิงตั้งครรภ์ รพ.สต.บ้านกลาง"), [
+			plain("ตรวจ"),
+			kept("สุขภาพ"),
+			plain("หญิง"),
+			kept("ตั้งครรภ์"),
+			plain(" รพ.สต."),
+			kept("บ้านกลาง"),
+		]);
+	});
+
 	it("keeps วันที่ whole inside ประจำวันที่, a line free to break before it (#705 comment 8201292271)", () => {
 		assert.deepEqual(titleRuns("ผลการเสนอราคาประจำวันที่ 5"), [
 			plain("ผลการ"),

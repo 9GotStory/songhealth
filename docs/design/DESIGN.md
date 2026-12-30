@@ -571,7 +571,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705).
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์" and "บ้านกลาง", on a Health Service's page (#706).
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -4669,7 +4669,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   its name alone, its official name and its facts behind green rules, its place and contact in the card, its
   Services as cards with a drawing, and every other one of its first Area at the foot (§9.8). "เปิดแผนที่" is
   underlined text on both. `HeroFilesCard` is `HeroDetailsCard`, since it now holds more than files; `HeroLabel` and
-  `FactsLine` come out of a Document's page and a file row. `PostHeader` loses its `attention` pill, `FilterForm`
-  its text field and `HomeServiceCard` its H3, each with its last user. §2, §3.1, §3.2, §5, §6, §7.1, §7.3, §7.5, §7.6,
+  `FactsLine` come out of a Document's page and a file row. Two more words stay whole in a title (§4). `PostHeader` loses its `attention` pill, `FilterForm`
+  its text field and `HomeServiceCard` its H3, each with its last user. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6,
   §7.7, §7.8, §7.9, §8.4, §8.9, §8.12, §9, §9.1, §9.7 and §10 follow. No token changes. Authority: spec #692 "Health Services",
   "Shared pieces" and "New rules" 4, and #706 comment 8207951842.

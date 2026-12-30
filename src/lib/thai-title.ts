@@ -32,7 +32,8 @@ const KEPT_WORD_MAX = 15;
  * "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", each seen broken on an Announcement's page (#704, by #703
  * comment 8186308163), and the 33 from "หน่วยงาน" to "ตรวจเยี่ยม", which the segmentation splits and
  * the office's own titles use often (Product Owner, 2026-12-30: #705 comment 8201292271), and
- * "คณะทำงาน" and "ความครอบคลุม", seen broken on /documents (#705, by #703 comment 8186308163).
+ * "คณะทำงาน" and "ความครอบคลุม", seen broken on /documents (#705), and "ตั้งครรภ์" and "บ้านกลาง", seen
+ * broken on a Health Service's page (#706), each by #703 comment 8186308163.
  * scripts/thai-title-widths.ts measures how wide each one is on the page.
  */
 export const KEPT_WORDS = [
@@ -111,6 +112,8 @@ export const KEPT_WORDS = [
 	"ตรวจเยี่ยม",
 	"คณะทำงาน",
 	"ความครอบคลุม",
+	"ตั้งครรภ์",
+	"บ้านกลาง",
 ];
 
 /** A part of a title: a listed word kept together, or the plain text around it. */
