@@ -1,16 +1,14 @@
 ---
 // A destination's card on /health and /about (Feature 014 #420; spec #417 "The cards", decisions 4
-// to 8 and 14), in the look the Homepage's Services (Feature 008 #242) and the Service catalog
-// (Feature 011 #340) had before ServiceCard took its place there (Feature 021 #695, #707): a white
-// card with the destination's page's heading icon in a tile (DestinationIcon), its name, its page's
-// lead as the summary from `sm`, none where it gives none (src/lib/destinations.ts), and an
-// arrow, arrow-right (Product Owner, 2026-11-11: #241 comment 6791096480, item 1). The icon and the
-// arrow are decorative (docs/agents/lucide-astro-1.59.0.md).
+// to 8 and 14): a white card with the destination's page's heading icon in a tile
+// (DestinationIcon), its name, its page's lead as the summary from `sm`, none where it gives none
+// (src/lib/destinations.ts), and an arrow, arrow-right (Product Owner, 2026-11-11: #241 comment
+// 6791096480, item 1). The icon and the arrow are decorative (docs/agents/lucide-astro-1.59.0.md).
 //
 // The name is an H2, the cards being a list's under no other heading. The card rests with the
 // `card` shadow and takes `deep` under the pointer, as the lists' cards do. The summary is
 // text-secondary-on-soft, since it can lie over the surface-soft circle, where text-secondary falls
-// below SC 1.4.3 (decision 20; docs/design/DESIGN.md §7.3).
+// below SC 1.4.3 (spec #338 decision 20; docs/design/DESIGN.md §7.3).
 //
 // A native link named by the name covers the whole card; the summary stays readable outside the
 // link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). Below `sm` the cards go one to a

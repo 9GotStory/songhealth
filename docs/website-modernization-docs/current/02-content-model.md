@@ -1,9 +1,9 @@
 # Content Model — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 02-content-model
-> **Status:** CLEAN REBASELINE v2.7 — CURRENT native-only publication
-> **Version:** 2.7
-> **Last Updated:** 25 ธันวาคม 2569 (2026-12-25): Feature 020, e-GP Announcements
+> **Status:** CLEAN REBASELINE v2.8 — CURRENT native-only publication
+> **Version:** 2.8
+> **Last Updated:** 30 ธันวาคม 2569 (2026-12-30): Feature 021 #707, a Service's icon name chooses its drawing
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`
 > **Purpose:** กำหนด semantic resources, fields และ relationships ที่ Songhealth ต้องการ โดยไม่สร้าง model ซ้ำกับ native CMS resources
 
@@ -49,6 +49,10 @@
 > 20 procurement Announcements staff posted, and their PDF Documents, leave the site (spec #680
 > "The history, and the switch-on"). #681 builds the import of a winner notice, #682 the other
 > kinds of notice, and #683 the Hidden field.
+
+> **Feature 021 decision (Product Owner, 2026-12-25; spec #692 "New rules" 7, #692 comment
+> 8063394880):** the icon name staff choose for a Service shows as a drawing, on its card and on its
+> page. The field and its 18 names stay as they are (#695, #707).
 
 ---
 
@@ -346,7 +350,7 @@ Fields:
 
 - Name
 - Summary
-- Icon (optional): หนึ่งในชุดไอคอนที่กำหนดไว้ สำหรับการ์ดของบริการ; ไม่เลือก = ไอคอนมาตรฐาน (`docs/design/DESIGN.md` §5)
+- Icon (optional): หนึ่งในชุดไอคอนที่กำหนดไว้ สำหรับการ์ดและหน้าของบริการ ซึ่งแสดงเป็นภาพวาด; ไม่เลือก = ภาพวาดมาตรฐาน (`docs/design/DESIGN.md` §5.1)
 - Category/Topic/Audience
 - Ownership Type
 - Provider/Owner

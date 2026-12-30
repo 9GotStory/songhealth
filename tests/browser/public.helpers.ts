@@ -1397,19 +1397,18 @@ export async function lightRowTileStates(page: Page, lines: readonly ExpectedTil
 
 /**
  * The parts of a Document row a citizen meets, found by what they say and do: on the About Document
- * pages, titled H2 (Feature 012 #366), and under "เอกสารที่เกี่ยวข้อง" on a Service's page, titled H3
- * (Feature 011 #344).
+ * pages, titled H2 (Feature 012 #366).
  */
-export function documentRowParts(row: Locator, level: 2 | 3 = 2) {
+export function documentRowParts(row: Locator) {
 	return {
 		tile: row.locator("svg.lucide-file-text").locator("xpath=.."),
-		title: row.getByRole("heading", { level }),
+		title: row.getByRole("heading", { level: 2 }),
 		download: row.getByRole("link", { name: /^ดาวน์โหลด/ }),
 		facts: row.locator("time").locator("xpath=.."),
 	};
 }
 
-/** The parts of a row with a second link (a Document's download, a Health Service's map). */
+/** The parts of a row with a second link, a Document's download. */
 export interface RowWithSecondLink {
 	row: Locator;
 	tile: Locator;
@@ -2790,9 +2789,9 @@ interface HeadingOnField {
 /**
  * Declare the tests of a list's heading on the deep field (Feature 009 #281, #282; Feature 010
  * #312; Feature 011 #339): its breadcrumb, label, H1 and lead in that order and in surface-base,
- * the icon in its tile, no link on the field but the breadcrumb's and those under the lead, which
- * follow it, and the H1's size, the field's corners and the room under the breadcrumb on both sides
- * of 640 and 1,024 px. /health, which lists no collection, takes these cases alone.
+ * the icon in its tile, no link on the field but the breadcrumb's, and the H1's size, the field's
+ * corners and the room under the breadcrumb on both sides of 640 and 1,024 px. /health, which lists
+ * no collection, takes these cases alone.
  */
 export function testHeadingOnField(list: HeadingOnField): void {
 	const { path, heading: text } = list;
@@ -2872,8 +2871,8 @@ export interface ListOnField extends HeadingOnField {
 }
 
 /**
- * Declare the tests of a list's heading on the deep field and of what follows it, for Feature
- * 010's lists (#312): the list with no item at all, the heading's parts and
+ * Declare the tests of a list's heading on the deep field and of what follows it (Feature 010
+ * #312): the list with no item at all, the heading's parts and
  * sizes (`testHeadingOnField`), the items and the
  * pager over the field's lower edge, each empty state there, the keyboard from the breadcrumb with
  * the field's focus ring, the motion case and the page without JavaScript. The suite calls it
@@ -2897,7 +2896,7 @@ export function testListOnField(list: ListOnField): void {
 		}
 	};
 
-	test(`with nothing published, ${path} shows ${list.noneYet}over the field's lower edge, with no item and no pager`, async ({
+	test(`with nothing published, ${path} shows ${list.noneYet} over the field's lower edge, with no item and no pager`, async ({
 		page,
 	}) => {
 		test.setTimeout(90_000);
@@ -3087,7 +3086,7 @@ export function listedItem(page: Page, title: string) {
 
 /**
  * What a destination's card on /health and /about shows at the window's width (Feature 014 #420;
- * spec #417 "The cards"), in the look the Service catalog had from Feature 011 #340 to #707: its
+ * spec #417 "The cards"): its
  * name's level and type, its surface's fill and radius and from 640 px whether it is 144 px high or
  * more, its icon tile's size, radius and fill and its icon's size and colour, its summary, its
  * arrow's size and colour, the colour 16 px in from its lower right corner (the circle), and below
@@ -3097,7 +3096,7 @@ export function listedItem(page: Page, title: string) {
  * whether it shows `min(3, its lines)` lines, clamped exactly when it takes more. Read in the page,
  * so a part the card lacks reads as missing rather than stopping the read.
  */
-function serviceCardParts(card: Locator, phone: boolean) {
+function destinationCardParts(card: Locator, phone: boolean) {
 	return card.evaluate((article, phone) => {
 		const style = (element: Element) => getComputedStyle(element);
 		const centre = (element: Element | null) => {
@@ -3175,7 +3174,7 @@ function serviceCardParts(card: Locator, phone: boolean) {
 }
 
 /**
- * What `serviceCardParts` reads of a destination's card as spec #338 and #417 set it: the name
+ * What `destinationCardParts` reads of a destination's card as spec #338 and #417 set it: the name
  * an H2 at 18 / 30 semibold; white, radius 22, from 640 px 144 px high or more; the summary at
  * 14 / 22 in `text-secondary-on-soft` from 640 px, `summary`'s words cut as `summary.cut` says,
  * hidden below 640 px, and "none" for a card with no summary; the `surface-soft` icon tile of 48 px
@@ -3183,7 +3182,7 @@ function serviceCardParts(card: Locator, phone: boolean) {
  * `brand-primary`; the 20 px arrow in `brand-primary`; the `surface-soft` circle in the corner;
  * below 640 px the icon, the name and the arrow centred on one line.
  */
-async function serviceCardPartsAsSpecified(
+async function destinationCardPartsAsSpecified(
 	page: Page,
 	phone: boolean,
 	summary: { words: string; cut: "three lines" | "whole" } | "none",
@@ -3235,8 +3234,8 @@ export interface DestinationCard {
  * The destination cards in `items`, the list items of /health's or /about's grid, read against
  * `cards`, in order: each one link to its address named by its H2 alone, with its icon in a
  * decorative tile; and at each of `widths` no horizontal scroll, `perRowAt(width)` cards to a row,
- * 12 px apart both ways below 640 px and 20 px from 640 px, each card's parts as the Service
- * catalog's (`serviceCardParts`) with its summary from 640 px, and each name on one line. The test
+ * 12 px apart both ways below 640 px and 20 px from 640 px, each card's parts as specified
+ * (`destinationCardParts`) with its summary from 640 px, and each name on one line. The test
  * compares `seen` with `expected`; the viewport ends at the last width.
  */
 export async function readDestinationCards(
@@ -3289,7 +3288,7 @@ export async function readDestinationCards(
 		const rows = await itemsPerRow(items);
 		const below = boxes[rows[0]];
 		const parts = [];
-		for (const item of await items.all()) parts.push(await serviceCardParts(item, phone));
+		for (const item of await items.all()) parts.push(await destinationCardParts(item, phone));
 		const nameLines = [];
 		for (const item of await items.all()) {
 			nameLines.push((await shownLines(item.getByRole("heading", { level: 2 }))).lines);
@@ -3313,7 +3312,7 @@ export async function readDestinationCards(
 		const partsExpected = [];
 		for (const { summary, cutAt = [] } of cards) {
 			partsExpected.push(
-				await serviceCardPartsAsSpecified(
+				await destinationCardPartsAsSpecified(
 					page,
 					phone,
 					summary === undefined
@@ -5067,7 +5066,7 @@ export const heroFormAsSpecified = (
 	covered: [],
 });
 
-/** What a list with a filter form shows where a view holds nothing: `words` and the way back. */
+/** What a list shows where a narrowed view holds nothing: `words` and the way back. */
 export const emptyViewShown = async (
 	page: Page,
 	{

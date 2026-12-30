@@ -1,5 +1,5 @@
-// The destinations /health and /about show as the Service catalog's cards (Feature 014 #420; spec
-// #417 "The cards", decisions 4 to 8 and 14).
+// The destinations /health and /about show as cards (Feature 014 #420; spec #417 "The cards",
+// decisions 4 to 8 and 14).
 //
 // - /health shows Health Content and Health Reports, in that order; /about its six sub-pages in
 //   `01` §3 order. Each card links to the destination's address, is named by the destination's
