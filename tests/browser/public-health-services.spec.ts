@@ -560,7 +560,7 @@ test("the hero counts the published Health Services and the Areas they have, wha
 	expect(seen).toEqual(expected);
 });
 
-test("/health-services opens on the light hero: the breadcrumb, its name as the page's one H1, 44 px at most, its lead and the two counts behind green rules; the search in the hero's card at their right from 1,024 px and under them below, a station and a heart at its corners that reach no word; then 28 to 56 px under it a 15 px line, 12 px over the rows, on the page's tint, which the wave takes", async ({
+test("/health-services opens on the light hero: the breadcrumb, its name as the page's one H1, 44 px at most, its lead and the two counts behind green rules; the search in the hero's card at their right from 1,024 px and 36 to 45 px under them below, a station and a heart at its corners that reach no word; then 28 to 56 px under it a 15 px line, 12 px over the rows, on the page's tint, which the wave takes", async ({
 	page,
 }) => {
 	const area = await createTerm("area", "ตำบลบ้านกลาง");
@@ -607,11 +607,13 @@ test("/health-services opens on the light hero: the breadcrumb, its name as the 
 		for (const width of HERO_WIDTHS) {
 			await page.setViewportSize({ width, height: 900 });
 			const [band, said, rows] = [await shownBox(hero), await shownBox(line), await shownBox(list)];
+			const [counts, card] = [await shownBox(facts), await shownBox(form)];
 			const where = `${path} at ${width} px`;
 			seen[where] = {
 				hero: await listHero(page),
 				size: (await title.count()) === 1 && Math.round((await textStyle(title)).size * 10),
 				facts: await heroFactsForm(page, { facts, title, over: lead }).catch(() => "no facts row"),
+				overCard: width < 1024 && counts && card && Math.round(card.y - counts.y - counts.height),
 				rooms: band &&
 					said &&
 					rows && [
@@ -631,6 +633,7 @@ test("/health-services opens on the light hero: the breadcrumb, its name as the 
 					],
 					{ width, centred: false, rule, value },
 				),
+				overCard: width < 1024 && Math.round(fluid(width, 36, 0.044, 46)),
 				rooms: [Math.round(fluid(width, 28, 0.04, 56)), 12, 0, width],
 			};
 		}
