@@ -621,7 +621,10 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   test lives (its commit or pull request) and the widths it read. A claim that something is
   unchanged is checked against the base commit's code. In #150 a tablet change, a crop the Homepage
   does not show and a spec's figure in place of a measure reached review, and in #198 a measure
-  cited the suite at the base commit, which holds no such measure.
+  cited the suite at the base commit, which holds no such measure. A token's row in §3.1 and a rule
+  in §4 name the part or the kind of page that has it ("every item's page with the light hero"),
+  and a page by name only where it differs: six commits of Feature 021 added a page to one such
+  list, and #708's review found some ten behind (#708 retro).
 - **Preconditions.** A document that has staff rely on an Admin feature states who can use it and
   when it takes effect: the role it needs (`@emdash-cms/auth/src/rbac.ts`), its setup and warning
   states (`@emdash-cms/admin/dist/index.js`), and whether a later change reaches content that
