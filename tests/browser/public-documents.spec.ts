@@ -440,7 +440,7 @@ test("/documents lists only published Documents, newest first, each a file row: 
 	});
 });
 
-test("the rows of /documents stand 12 px apart as wide as the page's content, each radius 20 in white with the soft shadow, a 52 by 60 px tile with the kind alone, its words 16 px from it, the facts over the title, and the button in brand-dark, 48 px high, across the row up to 639 px and at its right from 640 px", async ({
+test("the rows of /documents stand 12 px apart as wide as the page's content, 28 to 56 px under the hero and over the band's end, each radius 20 in white with the soft shadow, a 52 by 60 px tile with the kind alone, its words 16 px from it, the facts over the title, and the button in brand-dark, 48 px high, across the row up to 639 px and at its right from 640 px", async ({
 	page,
 }) => {
 	const type = await createTerm("document_type", "แบบฟอร์ม");
@@ -462,8 +462,18 @@ test("the rows of /documents stand 12 px apart as wide as the page's content, ea
 		seen[width] = {
 			rows: await fileRowsLie(list),
 			across: rows && words && [rows.x - words.x, Math.round(rows.x * 2 + rows.width)],
+			// From the band the rows lie on, the nearest part around them with a ground of its own.
+			rooms: await list.evaluate((list) => {
+				let band = list.parentElement!;
+				while (getComputedStyle(band).backgroundColor === "rgba(0, 0, 0, 0)") {
+					band = band.parentElement!;
+				}
+				const [rows, around] = [list.getBoundingClientRect(), band.getBoundingClientRect()];
+				return [rows.top - around.top, around.bottom - rows.bottom].map(Math.round);
+			}),
 		};
-		expected[width] = { rows: rowsAt(width), across: [0, width] };
+		const room = Math.round(fluid(width, 28, 0.04, 56));
+		expected[width] = { rows: rowsAt(width), across: [0, width], rooms: [room, room] };
 	}
 	expect(seen).toEqual(expected);
 });
