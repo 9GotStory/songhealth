@@ -1,20 +1,25 @@
-// Screenshot content for a Service's page (Feature 011 #344; spec #338 "The three pages") in the
-// states the demo dataset does not hold: a Service with two Service Categories, whose offering
-// Health Services are an inactive one without coordinates and one closed for now with a display
-// name, and a Service with no detail and no external link, which has no card. Captures each at the
-// five widths the feature's tickets name, as service-categories-<width> and
-// service-no-card-<width>.
+// Screenshot content for a Service's page (Feature 011 #344; Feature 021 #707; spec #692
+// "Services") and the catalog in the states the demo dataset does not hold: a Service with two
+// Service Categories, one of a long name, whose offering Health Services are an inactive one
+// without coordinates and one closed for now with a display name; a Service with no Service
+// Category, provider or external link, which has no card; one whose card holds the provider alone;
+// and one whose card holds the external link alone. Captures each at the five widths the feature's
+// tickets name, as service-categories-<width>, service-no-card-<width>, service-unit-alone-<width>
+// and service-link-alone-<width>, and the catalog that lists them, as services-cases-<width>.
 //
 //   scripts/dev-runtime-env.sh \
 //     node scripts/capture-with-fixtures.ts scripts/screenshot-fixtures/service-page.ts <out-dir>
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
-import { HOMEPAGE_WIDTHS } from "./homepage-widths.ts";
+import { atWidths } from "./homepage-widths.ts";
 
 const fixtures: Fixtures = async ({ admin, helpers, term, block }) => {
 	const categories = [
 		await term("service_category", "แจ้งปัญหาสุขภาพ"),
-		await term("service_category", "ขอข้อมูลและบริการอื่น"),
+		await term(
+			"service_category",
+			"ขอข้อมูล ขอเอกสาร และบริการอื่นของสำนักงานสำหรับประชาชนและหน่วยงาน",
+		),
 	];
 
 	const publishService = async (
@@ -44,6 +49,13 @@ const fixtures: Fixtures = async ({ admin, helpers, term, block }) => {
 	});
 	const bare = await publishService("[ตัวอย่าง] สอบถามขั้นตอนการรับบริการ", {
 		data: { duration: "ตอบกลับภายใน 3 วันทำการ" },
+	});
+
+	const unitAlone = await publishService("[ตัวอย่าง] ขอใช้ห้องประชุม", {
+		data: { provider_text: "กลุ่มงานตัวอย่าง สำนักงานตัวอย่าง" },
+	});
+	const linkAlone = await publishService("[ตัวอย่าง] แบบประเมินสุขภาพออนไลน์", {
+		data: { external_url: "https://health-check.example.org/start" },
 	});
 
 	const area = await term("area", "ตำบลตัวอย่างเหนือ");
@@ -80,14 +92,12 @@ const fixtures: Fixtures = async ({ admin, helpers, term, block }) => {
 	}
 
 	return [
-		["service-categories", categorised.slug],
-		["service-no-card", bare.slug],
-	].flatMap(([name, slug]) =>
-		HOMEPAGE_WIDTHS.map((width) => ({
-			name: `${name}-${width}`,
-			path: `/services/${slug}@${width}`,
-		})),
-	);
+		...atWidths("service-categories", `/services/${categorised.slug}`),
+		...atWidths("service-no-card", `/services/${bare.slug}`),
+		...atWidths("service-unit-alone", `/services/${unitAlone.slug}`),
+		...atWidths("service-link-alone", `/services/${linkAlone.slug}`),
+		...atWidths("services-cases", "/services"),
+	];
 };
 
 export default fixtures;

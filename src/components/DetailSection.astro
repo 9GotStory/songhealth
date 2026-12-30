@@ -1,5 +1,5 @@
 ---
-// A titled section of a record page (Feature 003 #58), such as one kind of a Service's guidance:
+// One kind of a Service's guidance (Feature 003 #58), in the column of its page (StoryText.astro):
 // an H2 that names the section, so assistive technology lists it as a region.
 import ThaiTitle from "./ThaiTitle.astro";
 
@@ -12,7 +12,7 @@ interface Props {
 const { id, heading } = Astro.props;
 ---
 
-<section aria-labelledby={id} class="flex max-w-3xl flex-col gap-3">
+<section aria-labelledby={id} class="flex flex-col gap-3">
 	<h2 id={id} class="text-h3 text-brand-dark">
 		<ThaiTitle text={heading} />
 	</h2>

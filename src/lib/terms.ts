@@ -20,15 +20,17 @@ export function termsOf(
 }
 
 /**
- * The label of the Health Topic an item's card names: the one that narrows the view, by its slug,
- * else the item's first (Product Owner, 2026-12-28: #698 comment 8141557688, item 1, and #700
- * comment 8154288090, item 2).
+ * The label of the one term of `taxonomy` an item's card names, such as a News item's Health Topic
+ * or a Service's Service Category: the one that narrows the view, by its slug, else the item's
+ * first (Product Owner, 2026-12-28: #698 comment 8141557688, item 1, and #700 comment 8154288090,
+ * item 2).
  */
-export function shownTopic(
+export function shownTerm(
 	data: { terms?: Record<string, TaxonomyTerm[]> },
+	taxonomy: string,
 	narrowing = "",
 ): string | undefined {
-	const own = termsOf(data, "topic");
+	const own = termsOf(data, taxonomy);
 	return (own.find(({ slug }) => slug === narrowing) ?? own[0])?.label;
 }
 

@@ -4,9 +4,13 @@
 // the runtime, so node:test checks it directly.
 
 import { isExternalHref } from "./links.ts";
-import type { ServiceIconChoice } from "./service-icon.ts";
 
-/** The drawing of each icon name staff choose in the Service editor (src/lib/service-icon.ts). */
+/**
+ * The drawing of each icon name staff choose in the Service editor (Product Owner, 2026-11-12: #248
+ * comment 6826430670). The name is the stored value, and the set is the Service `icon` field's
+ * options in seed/seed.json, in the same order: EmDash 1.1.0 lists a choice field's values as they
+ * are stored, without a picture or a separate label (docs/agents/emdash-1.1.0.md "Admin input").
+ */
 const BY_ICON_NAME = {
 	มือประคองหัวใจ: "care",
 	ข้อความแจ้งเตือน: "complaint",
@@ -26,7 +30,7 @@ const BY_ICON_NAME = {
 	โทรศัพท์: "phone",
 	แผ่นรายการ: "clipboard",
 	โทรโข่ง: "megaphone",
-} as const satisfies Record<ServiceIconChoice, string>;
+} as const;
 
 /** The drawing of a Service without a choice, or whose stored name the set has lost since. */
 const STANDARD = "care";

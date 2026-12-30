@@ -14,10 +14,10 @@
 // Areas they have, whatever a search narrows the list to, and the search in its card
 // (HeroFilterForm.astro), which has no Area field while there is none to offer. A line then says
 // how many match (Product Owner, 2026-12-30: #706 comment 8207951842, item 4), over the rows in one
-// white panel on the page's colour (HealthServiceRow.astro) and the pager, or the empty state in
+// white panel on the page's colour (HealthServicePanel.astro) and the pager, or the empty state in
 // their place. Nothing here waits for the window to reach it.
 import EmptyPanel from "../../components/EmptyPanel.astro";
-import HealthServiceRow from "../../components/HealthServiceRow.astro";
+import HealthServicePanel from "../../components/HealthServicePanel.astro";
 import HeroCardDrawings from "../../components/HeroCardDrawings.astro";
 import HeroFacts from "../../components/HeroFacts.astro";
 import HeroFilterForm from "../../components/HeroFilterForm.astro";
@@ -95,13 +95,7 @@ const nameField = {
 					<p class="mb-3 text-15 wrap-anywhere text-text-primary">
 						{listedLine(matching, filters, areas)}
 					</p>
-					<ul class="@container overflow-clip rounded-24 bg-surface-base shadow-soft forced-colors:border">
-						{entries.map((healthService) => (
-							<li class="border-border-default not-first:border-t">
-								<HealthServiceRow healthService={healthService} level={2} />
-							</li>
-						))}
-					</ul>
+					<HealthServicePanel healthServices={entries} level={2} />
 					<Pager page={page} hasMore={hasMore} />
 				</>
 			) : page > 1 ? (

@@ -1,21 +1,16 @@
 ---
-// The Service catalog's card (Feature 008 #242, then Feature 011 #340; spec #338 "The Service
-// catalog", decisions 13, 15 and 21): a white card with the Service's icon in a tile, the Service's
-// name, its summary from `sm` and an arrow. The icon is the one staff chose for the Service, or the
-// standard icon (ServiceIcon; Feature 008 #248), and the arrow is arrow-right (Product Owner,
-// 2026-11-11: #241 comment 6791096480, item 1). Both are decorative
-// (docs/agents/lucide-astro-1.59.0.md). The Homepage shows ServiceCard, which takes this card's
-// place on each page with that page's ticket (Feature 021, spec #692).
+// A destination's card on /health and /about (Feature 014 #420; spec #417 "The cards", decisions 4
+// to 8 and 14), in the look the Homepage's Services (Feature 008 #242) and the Service catalog
+// (Feature 011 #340) had before ServiceCard took its place there (Feature 021 #695, #707): a white
+// card with the destination's page's heading icon in a tile (DestinationIcon), its name, its page's
+// lead as the summary from `sm`, none where it gives none (src/lib/destinations.ts), and an
+// arrow, arrow-right (Product Owner, 2026-11-11: #241 comment 6791096480, item 1). The icon and the
+// arrow are decorative (docs/agents/lucide-astro-1.59.0.md).
 //
 // The name is an H2, the cards being a list's under no other heading. The card rests with the
 // `card` shadow and takes `deep` under the pointer, as the lists' cards do. The summary is
 // text-secondary-on-soft, since it can lie over the surface-soft circle, where text-secondary falls
 // below SC 1.4.3 (decision 20; docs/design/DESIGN.md §7.3).
-//
-// /health and /about show their destinations as the catalog's cards (Feature 014 #420; spec #417
-// "The cards", decisions 4 to 8 and 14), with a `destination` in place of a Service:
-// its address, its name, its page's heading icon (DestinationIcon) and its page's lead as the
-// summary, none where it gives none (src/lib/destinations.ts).
 //
 // A native link named by the name covers the whole card; the summary stays readable outside the
 // link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). Below `sm` the cards go one to a
@@ -29,7 +24,7 @@
 // The article keeps its place and its surface lifts inside it, so a pointer at the card's lower
 // edge stays over the article and the card does not drop and lift again. While the surface is
 // lifted, the link reaches down over the 8 px the surface left, so a press there still opens the
-// Service. The circle has a layer of its own that clips it to the card, which leaves the link free
+// page. The circle has a layer of its own that clips it to the card, which leaves the link free
 // to reach past the surface.
 //
 // The focus ring lies inside the card's edge, on the card's own white, whatever lies around it.
@@ -38,19 +33,14 @@
 // card keeps an outline.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
 import type { Destination } from "../lib/destinations";
-import { servicePath } from "../lib/service-catalog";
-import type { ServiceEntry } from "../lib/services";
 import DestinationIcon from "./DestinationIcon.astro";
-import ServiceIcon from "./ServiceIcon.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
-type Props =
-	{ service: ServiceEntry; destination?: never } | { destination: Destination; service?: never };
+interface Props {
+	destination: Destination;
+}
 
-const { service, destination } = Astro.props;
-const { href, title, summary } = service
-	? { href: servicePath(service.id), title: service.data.title, summary: service.data.summary }
-	: destination;
+const { href, title, summary, icon } = Astro.props.destination;
 const titleId = `service-card-${crypto.randomUUID()}`;
 ---
 
@@ -67,11 +57,7 @@ const titleId = `service-card-${crypto.randomUUID()}`;
 			aria-hidden="true"
 			class="relative flex size-12 shrink-0 items-center justify-center rounded-14 bg-surface-soft text-brand-primary group-hover:bg-accent-warm group-hover:text-brand-dark motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:scale-106 motion-safe:group-hover:-rotate-8 sm:size-14 sm:rounded-18"
 		>
-			{service ? (
-				<ServiceIcon choice={service.data.icon} />
-			) : (
-				<DestinationIcon name={destination.icon} />
-			)}
+			<DestinationIcon name={icon} />
 		</span>
 		<div class="relative min-w-0 flex-1">
 			<h2 id={titleId} class="text-body-large font-semibold wrap-anywhere">

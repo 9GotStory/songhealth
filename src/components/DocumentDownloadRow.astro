@@ -1,11 +1,10 @@
 ---
 // A Document as a row with its download (Feature 010 #315; spec #311 "The Document repository",
-// decisions 8, 16 and 17), on the About Document pages (Feature 012 #366; spec #365 decision 5) and
-// under a Service's "เอกสารที่เกี่ยวข้อง" (RelatedDocuments.astro; Feature 011 #344). The pages that
-// Feature 021's tickets have reached have FileRow instead (#704, #705). A white row with the file's
-// tile, the facts line, a superseded or expired Document's attention label on its own line, the
-// title, from `sm` the summary, and the file's download. Its title is a heading one level below the
-// list's own: H2 on a list, and `headingLevel` 3 under "เอกสารที่เกี่ยวข้อง" (#315 "What to build").
+// decisions 8, 16 and 17), on the About Document pages (Feature 012 #366; spec #365 decision 5).
+// The pages that Feature 021's tickets have reached have FileRow instead (#704, #705, #707). A
+// white row with the file's tile, the facts line, a superseded or expired Document's attention
+// label on its own line, the title, from `sm` the summary, and the file's download. Its title is an
+// H2, one level below the list's own heading (#315 "What to build").
 //
 // The tile is FileTile. The title is text-primary, body size
 // below `sm` and body-large from `sm`, as the prototype's (Product Owner, 2026-11-16: #315 comment
@@ -31,11 +30,9 @@ import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
 	document: DocumentEntry;
-	headingLevel?: 2 | 3;
 }
 
-const { document, headingLevel = 2 } = Astro.props;
-const Heading = headingLevel === 3 ? "h3" : "h2";
+const { document } = Astro.props;
 const data = document.data;
 const { href, file, status } = await documentRowParts(document, Astro.locals.emdash);
 /** The download's or the unavailable words' place by width. */
@@ -51,14 +48,14 @@ const actionPlace = "max-sm:col-span-2 sm:col-start-2 lg:col-start-3";
 				<DocumentStatus status={status} />
 			</p>
 		)}
-		<Heading class="text-body font-semibold wrap-anywhere sm:text-body-large">
+		<h2 class="text-body font-semibold wrap-anywhere sm:text-body-large">
 			<a
 				class="line-clamp-2 w-fit underline-offset-4 hover:text-brand-primary hover:underline"
 				href={href}
 			>
 				<ThaiTitle text={data.title} />
 			</a>
-		</Heading>
+		</h2>
 		{data.summary && (
 			<p class="line-clamp-2 text-label text-text-secondary max-sm:hidden">{data.summary}</p>
 		)}

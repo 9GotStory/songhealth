@@ -18,7 +18,7 @@ import { newestApart } from "../lib/list-first-page";
 import type { Crumb } from "../lib/navigation";
 import { HEALTH_NEWS_TITLE, healthNewsPath, newsPath, type NewsPage } from "../lib/news";
 import { pageHref } from "../lib/pagination";
-import { shownTopic } from "../lib/terms";
+import { shownTerm } from "../lib/terms";
 import ChipRow from "./ChipRow.astro";
 import EmptyPanel from "./EmptyPanel.astro";
 import HeroCard from "./HeroCard.astro";
@@ -157,7 +157,7 @@ const space = "py-[clamp(1.75rem,4vw,3.5rem)]";
 								href={newsPath(id)}
 								title={data.title}
 								date={data.publishedAt}
-								label={view === "health" ? shownTopic(data, topic) : undefined}
+								label={view === "health" ? shownTerm(data, "topic", topic) : undefined}
 								level={newest ? 3 : 2}
 								image={data.featured_image}
 								icon="newspaper"

@@ -8,18 +8,17 @@
 //   page's colour, in the page's white column.
 // - `on-tint`, /about and /about/organization until their ticket (#712): the heading they had, the
 //   gradient folder-open tile and the label "เอกสารเผยแพร่" (SectionHeading), over white file rows.
-// - `rows`, a Service's page until its ticket (#707): that heading over the Document rows with
-//   their downloads (DocumentDownloadRow; Feature 010 #316; Feature 011 #344), 14 px apart.
+// - `section`, a Service's page (#707 comment 8216328912, item 2), whose Documents stand in a
+//   section of their own on the page's colour: the name alone over white file rows.
 import FolderOpen from "@lucide/astro/icons/folder-open";
 import type { DocumentEntry } from "../lib/documents";
-import DocumentDownloadRow from "./DocumentDownloadRow.astro";
 import FileRow from "./FileRow.astro";
 import SectionHeading from "./SectionHeading.astro";
 import SectionTitle from "./SectionTitle.astro";
 
 interface Props {
 	documents: DocumentEntry[];
-	look: "story" | "on-tint" | "rows";
+	look: "story" | "section" | "on-tint";
 }
 
 const { documents, look } = Astro.props;
@@ -29,23 +28,19 @@ const HEADING = { id: "related-documents", title: "เอกสารที่�
 {documents.length > 0 && (
 	<section
 		aria-labelledby={HEADING.id}
-		class:list={["flex flex-col", look !== "story" && "gap-6 sm:gap-7"]}
+		class:list={["flex flex-col", look === "on-tint" && "gap-6 sm:gap-7"]}
 	>
-		{look === "story" ? (
-			<SectionTitle {...HEADING} />
-		) : (
+		{look === "on-tint" ? (
 			<SectionHeading {...HEADING} label="เอกสารเผยแพร่">
 				<FolderOpen slot="icon" class="shrink-0" size={24} />
 			</SectionHeading>
+		) : (
+			<SectionTitle {...HEADING} />
 		)}
-		<ul class:list={["flex flex-col", look === "rows" ? "gap-3.5" : "gap-3"]}>
+		<ul class="flex flex-col gap-3">
 			{documents.map((document) => (
 				<li>
-					{look === "rows" ? (
-						<DocumentDownloadRow document={document} headingLevel={3} />
-					) : (
-						<FileRow document={document} ground={look === "story" ? "bg-page" : "surface-base"} />
-					)}
+					<FileRow document={document} ground={look === "story" ? "bg-page" : "surface-base"} />
 				</li>
 			))}
 		</ul>

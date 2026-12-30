@@ -11,8 +11,8 @@
 // Comments may name a mark, so they are left out. Each icon
 // comes from its own module and has a size of 16, 20 or 24 px and shrink-0 (CODING_STANDARDS
 // "Public pages"; #105 retro: four components missed shrink-0 until review). A component that
-// picks one of its icons when it renders, as ServiceIcon does (#248), names the pick `Icon`, and
-// that element is held to the same size and shrink-0. An icon inside a <button> shows the
+// picks one of its icons when it renders, as DestinationIcon does (#420), names the pick `Icon`,
+// and that element is held to the same size and shrink-0. An icon inside a <button> shows the
 // button's action and is 20 px (CODING_STANDARDS "Public pages"; #515 retro: the copy button was
 // built with the spec's 16 px, and the size reached the Product Owner after the build).
 

@@ -21,8 +21,8 @@
 	/*
 	 * A status that needs attention (StatusLabel), the skip link and the focus ring on dark surfaces.
 	 * "MOIT n" opening a MOIT's H1 on the deep field (Feature 013 #395; spec #392 decision 8). The
-	 * tile of a Service catalog's card under the pointer. On the field under a list's
-	 * heading (spec #280): the heading's icon tile and the search pill's
+	 * tile of a destination's card on /health and /about under the pointer. On the field under a
+	 * list's heading (spec #280): the heading's icon tile and the search pill's
 	 * submit button. On
 	 * the gradient tile of a fiscal year's card on the ITA landing (its calendar-check; Feature 013
 	 * #393); the rows' light tile (Feature 014 #418) and an Announcement's date tile (#702) hold

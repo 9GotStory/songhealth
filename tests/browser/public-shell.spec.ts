@@ -1036,7 +1036,7 @@ test.describe("the 404 page", () => {
 		expect(seen, "what the 404 page's search pill is named, holds and sends").toEqual(expected);
 	});
 
-	test("its links to the Homepage and to /contact are /services' links under its lead: surface-base words, semibold, at label size and underlined, each with a 16 px arrow-right and 44 px high, 24 px apart on one row at 1,440 and at 320 px, keeping their colour under the pointer; with focus each shows the field's accent-warm ring", async ({
+	test("its links to the Homepage and to /contact are the field's links: surface-base words, semibold, at label size and underlined, each with a 16 px arrow-right and 44 px high, 24 px apart on one row at 1,440 and at 320 px, keeping their colour under the pointer; with focus each shows the field's accent-warm ring", async ({
 		page,
 	}) => {
 		await page.goto(unknownPath());

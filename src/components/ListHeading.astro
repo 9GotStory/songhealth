@@ -13,13 +13,9 @@
 // the field then ends 40 px under its last part, the lead or /search's pill, below `sm` and 48 px
 // from `sm`, as a header's field without a card does (CardOverField).
 //
-// Links under the lead, `leadLinks`, are a list's related pages that are not its own items, such
-// as /services' Health Service Directory and guides and forms (Feature 011 #339; spec #338 "The
-// Service catalog", decision 15), in FieldLinks' look.
-//
 // The `under-lead` slot lays a part 16 px under the lead, in the heading's column: the Feedback
 // page's handling sentence in its pill (Feature 018 #513; spec #512 "The page as built from variant
-// A"). It shows at once, as the links under the lead do.
+// A"). It shows at once.
 //
 // /search (Feature 015 #433; spec #432 "`/search`: on the field") shows its lead in the start
 // state alone, and lays the site's search pill on the field under the heading block through the
@@ -32,14 +28,13 @@
 // default slot (FieldLinks).
 //
 // With motion allowed the heading block and then the lead rise in as the page opens
-// (`hero-enter`, src/styles/global.css; spec #280 "Motion"). The breadcrumb and
-// the links under the lead show at once, so the keyboard's first stops are never held
-// back. /search's pill and the 404 page's rise in after the lead, held back for 0.22 s
-// (SearchPill.astro; spec #432 "Motion"); the 404 page's links show at once.
+// (`hero-enter`, src/styles/global.css; spec #280 "Motion"). The breadcrumb shows
+// at once, so the keyboard's first stops are never held back. /search's pill and the 404 page's
+// rise in after the lead, held back for 0.22 s (SearchPill.astro; spec #432 "Motion"); the 404
+// page's links show at once.
 import { breadcrumbTrail, type Crumb, type NavigationSection } from "../lib/navigation";
 import Breadcrumb from "./Breadcrumb.astro";
 import DeepField from "./DeepField.astro";
-import FieldLinks from "./FieldLinks.astro";
 import SectionHeading from "./SectionHeading.astro";
 
 interface Props {
@@ -59,13 +54,11 @@ interface Props {
 	title: string;
 	/** The sentence under the H1: /search shows it in its start state alone. */
 	lead?: string;
-	/** Related pages linked under the lead, in order. */
-	leadLinks?: ReadonlyArray<{ href: string; label: string }>;
 	/** What follows the heading lies over the field's lower edge, as on every list. */
 	overEdge?: boolean;
 }
 
-const { section, crumbs, label, title, lead, leadLinks = [], overEdge = true } = Astro.props;
+const { section, crumbs, label, title, lead, overEdge = true } = Astro.props;
 ---
 
 <DeepField kind="list">
@@ -84,7 +77,6 @@ const { section, crumbs, label, title, lead, leadLinks = [], overEdge = true } =
 			{lead && (
 				<p class="hero-enter max-w-prose text-body-large [--hero-enter-delay:0.1s]">{lead}</p>
 			)}
-			{leadLinks.length > 0 && <FieldLinks links={leadLinks} />}
 			<slot name="under-lead" />
 		</div>
 		<slot />

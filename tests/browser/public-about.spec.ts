@@ -589,11 +589,11 @@ test("/pages/about and /pages/organization redirect permanently to /about and /a
 });
 
 // /about opens on the list's deep field with a Basic Page's header, its six sub-pages as the
-// Service catalog's cards over the field's lower edge (Feature 014 #420), then its body and related
-// Documents (Feature 012 #371; spec #365 decisions 2, 3, 8 and 10, "`/about`", "Motion"). The
-// runtime's own `about` Basic Page, the demo dataset's, takes the reserved slug, which is unique,
-// so the tests that need the page published read it as it is, and a runtime without one gets a
-// synthetic page.
+// white cards with an icon over the field's lower edge (Feature 014 #420), then its body and
+// related Documents (Feature 012 #371; spec #365 decisions 2, 3, 8 and 10, "`/about`", "Motion").
+// The runtime's own `about` Basic Page, the demo dataset's, takes the reserved slug, which is
+// unique, so the tests that need the page published read it as it is, and a runtime without one
+// gets a synthetic page.
 test.describe("/about on the field", () => {
 	/** The description /about's head gives while the `about` Basic Page gives none. */
 	const ABOUT_DESCRIPTION =
@@ -668,7 +668,7 @@ test.describe("/about on the field", () => {
 		};
 	}
 
-	test("/about shows its six sub-pages as the Service catalog's cards over the field's lower edge, in `01` §3 order to their addresses, each one link named by its H2 with its page's heading icon, network for โครงสร้างองค์กร, in a decorative tile, and from 640 px its page's lead, โครงสร้างองค์กร's the published organization page's summary and none while that page is not published: one to a row at 320, 375 and 639 px, two at 640 and 1,023 px and three at 1,024 and 1,440 px, 12 px apart below 640 px and 20 px from 640 px, each card white, radius 22, 144 px high or more from 640 px, below 640 px a short row; the field a list's, the header ending 96 px above its edge below 640 px and 128 px from 640 px, the cards starting 64 and 88 px above it, each focus ring on its card; the keyboard reaches them in order after the breadcrumb; ข้อมูลเกี่ยวกับสำนักงาน is gone", async ({
+	test("/about shows its six sub-pages as white cards with an icon over the field's lower edge, in `01` §3 order to their addresses, each one link named by its H2 with its page's heading icon, network for โครงสร้างองค์กร, in a decorative tile, and from 640 px its page's lead, โครงสร้างองค์กร's the published organization page's summary and none while that page is not published: one to a row at 320, 375 and 639 px, two at 640 and 1,023 px and three at 1,024 and 1,440 px, 12 px apart below 640 px and 20 px from 640 px, each card white, radius 22, 144 px high or more from 640 px, below 640 px a short row; the field a list's, the header ending 96 px above its edge below 640 px and 128 px from 640 px, the cards starting 64 and 88 px above it, each focus ring on its card; the keyboard reaches them in order after the breadcrumb; ข้อมูลเกี่ยวกับสำนักงาน is gone", async ({
 		page,
 	}) => {
 		test.setTimeout(90_000);

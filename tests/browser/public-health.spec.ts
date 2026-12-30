@@ -19,7 +19,7 @@
 // two newest others under it.
 // /health and /health/reports open on the deep field (Feature 011 #339; spec #338 "Decisions", 5
 // and 13): /health under the label สุขภาพ with its two destinations over the field's lower edge, as
-// the Service catalog's cards since Feature 014 (#420; spec #417 "The cards"), and /health/reports
+// white cards with an icon since Feature 014 (#420; spec #417 "The cards"), and /health/reports
 // under the same label with its rows and pager there (testListOnField), each report a white row
 // with the report's tile and one link over the whole row (#342; spec #338 "The Health Reports
 // list"). A Health Report's page opens on the field with the Post page's header and one white card
@@ -136,6 +136,7 @@ import {
 	lightsOf,
 	linkCoversRow,
 	LIST_END,
+	linesOf,
 	listedItem,
 	listedTitles,
 	listHeading,
@@ -337,7 +338,7 @@ testHeadingOnField({
 	icon: "heart-pulse",
 });
 
-test("/health shows its two destinations as the Service catalog's cards over the field's lower edge, ความรู้สุขภาพ then รายงานสุขภาพ, each one link named by its H2 with its list's heading icon in a decorative tile and from 640 px its list's lead, cut at three lines at 640 px: one to a row at 320, 375 and 639 px and two at 640, 768, 1,023, 1,024 and 1,440 px, 12 px apart below 640 px and 20 px from 640 px, each card white, radius 22, 144 px high or more from 640 px, below 640 px a short row; the cards start over the field's edge and the keyboard reaches them in order after the breadcrumb", async ({
+test("/health shows its two destinations as white cards with an icon over the field's lower edge, ความรู้สุขภาพ then รายงานสุขภาพ, each one link named by its H2 with its list's heading icon in a decorative tile and from 640 px its list's lead, cut at three lines at 640 px: one to a row at 320, 375 and 639 px and two at 640, 768, 1,023, 1,024 and 1,440 px, 12 px apart below 640 px and 20 px from 640 px, each card white, radius 22, 144 px high or more from 640 px, below 640 px a short row; the cards start over the field's edge and the keyboard reaches them in order after the breadcrumb", async ({
 	page,
 }) => {
 	await page.goto("/health");
@@ -689,15 +690,6 @@ async function publishContents(
 	}
 	return published;
 }
-
-/** The lines a text card shows, from its top down. */
-const linesOf = (card: Locator) =>
-	card.evaluate((element) =>
-		[...element.querySelectorAll<HTMLElement>("p, h2, h3")]
-			.filter((line) => line.checkVisibility())
-			.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-			.map((line) => line.innerText.replace(/\s+/g, " ").trim()),
-	);
 
 /** How text cards lie in the window now: how many to a row, and the px between two of them. */
 async function cardsLie(cards: Locator, width: number) {

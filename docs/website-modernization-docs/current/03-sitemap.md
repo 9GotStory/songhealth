@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 30 ธันวาคม 2569 (2026-12-30): Feature 021 #698 to #706, the breadcrumb in the light hero of an inner page, and `/announcements?type=` (§6)
+> **Last Updated:** 30 ธันวาคม 2569 (2026-12-30): Feature 021 #698 to #707, the breadcrumb in the light hero of an inner page, and `/announcements?type=` (§6)
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -280,7 +280,7 @@ Breadcrumb สะท้อน public information hierarchy ไม่ derive จ�
 ตั้งแต่ 640 px breadcrumb ทุกส่วนตัดบรรทัดได้ตามเดิม (`docs/design/DESIGN.md` §7.5).
 
 ในหัวหน้าสว่างของหน้าภายในตาม Feature 021 (`docs/design/DESIGN.md` §7.9) ซึ่งเริ่มที่ `/news` และ
-`/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) และ `/health/content` กับหน้าความรู้สุขภาพแต่ละเรื่อง (#700) และ `/activities` กับหน้ากิจกรรมแต่ละเรื่อง (#701) และ `/announcements` กับหน้าประกาศแต่ละเรื่อง (#702, #704) และ `/documents` กับหน้าเอกสารแต่ละเรื่อง (#705) และ `/health-services` กับหน้าหน่วยบริการแต่ละแห่ง (#706) breadcrumb อยู่บรรทัดเดียว. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
+`/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) และ `/health/content` กับหน้าความรู้สุขภาพแต่ละเรื่อง (#700) และ `/activities` กับหน้ากิจกรรมแต่ละเรื่อง (#701) และ `/announcements` กับหน้าประกาศแต่ละเรื่อง (#702, #704) และ `/documents` กับหน้าเอกสารแต่ละเรื่อง (#705) และ `/health-services` กับหน้าหน่วยบริการแต่ละแห่ง (#706) และ `/services` กับหน้าบริการแต่ละเรื่อง (#707) breadcrumb อยู่บรรทัดเดียว. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
 ที่ใช้ ellipsis เมื่อพื้นที่ไม่พอ โดยยังเก็บข้อความเต็มไว้ในหน้าเหมือนข้างต้น (Product Owner, 2026-12-28:
 #698 comment 8138046527). หน้าที่มี ancestor สามชั้น เช่น หน้าความรู้สุขภาพแต่ละเรื่องและหน้าหน่วยบริการแต่ละแห่ง แสดง label ของหน้าปัจจุบันในบรรทัดของตัวเอง
 ที่ความกว้างต่ำกว่า 640 px (เมื่อขยายตัวหนังสือเป็น 200% คือต่ำกว่า 1,280 px) และ ancestor ขึ้นบรรทัดใหม่ได้เมื่อผู้ใช้ขยายตัวหนังสือ (Product Owner, 2026-12-28: #700 comment 8154288090

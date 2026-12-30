@@ -1,17 +1,11 @@
-// Screenshot content for the public list filters (#176; spec #174 "Public list filters"): for each
-// list with the filter form, a term that one of its published entries carries; a Document Type, a
-// Service Category and a Health Topic that only drafts carry; and Health Topics that only one
-// list's published entries carry. Captures each list's filter form at 1440 and 375 px, its selects
+// Screenshot content for the public list filters (#176; spec #174 "Public list filters"): for the
+// Documents, a term that one published entry carries; a Document Type and a Health Topic that only
+// drafts carry; and Health Topics that only one list's published entries carry. Captures the
+// Documents' filter form at 1440 and 375 px, its selects
 // shown as the lists of their options (scripts/capture-screenshots.mjs), so a choice that leads to
 // an empty list shows before the change and is gone after it.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";
-
-/** Each such list's address and the file-name base of its captures. */
-const LISTS = [
-	{ name: "documents", path: "/documents" },
-	{ name: "services", path: "/services" },
-];
 
 const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 	/** An entry of `collection` titled `title` with `taxonomies`, published unless it is a draft. */
@@ -54,22 +48,11 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 		topic: [await term("topic", "ยาเสพติด")],
 	});
 	await entry("news", "ตรวจฟันเด็กนักเรียน (ฉบับร่าง)", { topic: [draftTopic] }, { draft: true });
-	await entry("services", "ยืนยันสิทธิ อสม.", {
-		service_category: [await term("service_category", "บริการสำหรับ อสม.")],
-	});
-	await entry(
-		"services",
-		"บริการที่ยังเป็นฉบับร่าง",
-		{ service_category: [await term("service_category", "หมวดที่มีแต่ฉบับร่าง")] },
-		{ draft: true },
-	);
 
-	return LISTS.flatMap(({ name, path }) =>
-		[1440, 375].map((width) => ({
-			name: `${name}-filter-${width}`,
-			path: `${path}@${width}>main form`,
-		})),
-	);
+	return [1440, 375].map((width) => ({
+		name: `documents-filter-${width}`,
+		path: `/documents@${width}>main form`,
+	}));
 };
 
 export default fixtures;

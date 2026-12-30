@@ -2,21 +2,20 @@
 // A Service page, /services/{slug} (Feature 003 #58; spec #51 "Public reads" (Services) and
 // "Errors, redirects, preview and SEO", `00` §8.1, `03` §7 and §14).
 //
-// The page says in plain Thai who actually provides the Service (src/lib/service-catalog.ts
-// OWNERSHIP_LABELS), with the provider staff name and its Service Category. Its external link is
-// marked as leaving the site (ContentLink.astro). The guidance follows in a fixed order, each kind
-// only when it holds something: channels, eligibility, steps, documents to prepare, contact and
-// location, duration, fees and notes.
+// It opens on the light hero (InnerHero.astro; Feature 021 #707: spec #692 "Services"): a chip for
+// each of its Service Categories, to the view it narrows, over its name, and its summary. The
+// hero's card says in plain Thai who actually provides the Service (src/lib/service-catalog.ts
+// OWNERSHIP_LABELS), with the provider staff name and, for one given elsewhere, its external link,
+// marked as leaving the site (ContentLink.astro). A card of that link alone is headed
+// "เว็บไซต์ของบริการ" (Product Owner, 2026-12-30: #707 comment 8216328912, item 4), and with none of
+// these there is no card and the words stand in the middle.
 //
-// It opens on the deep field with the Post page's header, though it is not a Post page (Feature 011
-// #344; spec #338 "The three pages", decisions 3, 8 and 10): an outlined pill for each Service
-// Category, as text, its title and its summary, with no icon. Its details and its external link
-// lie in one white card over the field's lower edge, and a Service with neither has none
-// (src/components/CardOverField.astro). The guidance follows on the page's colour under its
-// headings, then "เอกสารที่เกี่ยวข้อง" with each Document's download
-// (RelatedDocuments.astro), and "หน่วยบริการสุขภาพที่ให้บริการนี้" under its section heading, as rows
-// with their maps, names H3 (HealthServiceMapRow.astro). The page gives the shell no
-// crumbs, since the header shows them on the field.
+// Under the hero come, each only when it holds something, the guidance in one column
+// (StoryText.astro) and a fixed order (channels, eligibility, steps, documents to prepare, contact
+// and location, duration, fees and notes), "เอกสารที่เกี่ยวข้อง" (RelatedDocuments.astro), and
+// "หน่วยบริการสุขภาพที่ให้บริการนี้" as the directory's rows (HealthServicePanel.astro), with a link to the
+// directory (the same comment, item 2). They stand on white and on the page's colour in turn, white
+// first.
 //
 // The related Documents follow in the order staff attached them, and the Health Services that
 // offer the Service by name, because the child side of that relation has no order (Product Owner,
@@ -33,21 +32,24 @@
 // site 404 page, which EmDash records in its 404 log. A slug that changed is redirected by
 // EmDash's middleware before this page runs.
 import { getEmDashEntry, isSafeHref } from "emdash";
-import Hospital from "@lucide/astro/icons/hospital";
-import CardOverField from "../../components/CardOverField.astro";
+import ChipRow from "../../components/ChipRow.astro";
 import ContentLink from "../../components/ContentLink.astro";
-import DetailItem from "../../components/DetailItem.astro";
 import DetailSection from "../../components/DetailSection.astro";
-import HealthServiceMapRow from "../../components/HealthServiceMapRow.astro";
-import PostHeader from "../../components/PostHeader.astro";
+import HealthServicePanel from "../../components/HealthServicePanel.astro";
+import HeroDetailsCard from "../../components/HeroDetailsCard.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
+import InnerHero from "../../components/InnerHero.astro";
 import RelatedDocuments from "../../components/RelatedDocuments.astro";
 import RichText from "../../components/RichText.astro";
-import SectionHeading from "../../components/SectionHeading.astro";
-import TermLinks from "../../components/TermLinks.astro";
+import SectionTitle from "../../components/SectionTitle.astro";
+import StoryText from "../../components/StoryText.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { documentsById } from "../../lib/documents";
+import { drawingForIcon } from "../../lib/drawing-choice";
+import { directoryPath } from "../../lib/health-service-directory";
 import { healthServicesById } from "../../lib/health-services";
 import { isExternalHref } from "../../lib/links";
+import { FILLED_PILL } from "../../lib/pill";
 import { REFERENCES_LIMIT, targetIds } from "../../lib/references";
 import {
 	OWNERSHIP_LABELS,
@@ -81,8 +83,12 @@ const [documents, healthServices] = await Promise.all([
 
 const ownership = service.ownership_type ? OWNERSHIP_LABELS[service.ownership_type] : undefined;
 const provider = service.provider_text?.trim();
-const categories = termsOf(service, "service_category");
-const hasDetails = !!ownership || !!provider || categories.length > 0;
+const hasProvider = !!ownership || !!provider;
+const categories = termsOf(service, "service_category").map(({ slug: category, label }) => ({
+	href: servicesPath({ category }),
+	label,
+	chosen: false,
+}));
 
 const externalUrl =
 	service.external_url && isSafeHref(service.external_url) ? service.external_url : undefined;
@@ -115,13 +121,23 @@ const textGuidance = [
 	{ id: "service-fees", heading: "ค่าธรรมเนียม", value: service.fees },
 	{ id: "service-notes", heading: "หมายเหตุ", value: service.notes },
 ].flatMap(({ value, ...section }) => (value?.trim() ? [{ ...section, value }] : []));
-const hasText =
-	channels.length > 0 ||
-	richGuidance.length > 0 ||
-	textGuidance.length > 0 ||
-	documents.length > 0 ||
-	healthServices.length > 0;
+const hasText = channels.length > 0 || richGuidance.length > 0 || textGuidance.length > 0;
+const hasCard = hasProvider || externalUrl !== undefined;
 
+/**
+ * The Service's own drawing and the one beside it, never the same (#707 comment 8216328912, item
+ * 3).
+ */
+const drawing = drawingForIcon(service.icon);
+const beside = drawing === "heart" ? "care" : "heart";
+
+/** The grounds of the parts under the hero, in turn over those the page has. */
+const documentsOn = hasText ? "bg-page" : "surface-base";
+const healthServicesOn =
+	Number(hasText) + Number(documents.length > 0) === 1 ? "bg-page" : "surface-base";
+const isBare = !hasText && documents.length === 0 && healthServices.length === 0;
+const GROUND = { "bg-page": "bg-bg-page", "surface-base": "bg-surface-base" };
+const band = "py-[clamp(1.75rem,4vw,3.5rem)]";
 const linkClass =
 	"inline-flex min-h-11 items-center gap-1 text-brand-primary underline underline-offset-4";
 ---
@@ -139,99 +155,119 @@ const linkClass =
 	}}
 	noindex={isPreview}
 >
-	<article class="pb-16 lg:pb-20">
-		<CardOverField>
-			<PostHeader
-				slot="header"
-				section="services"
-				crumbs={[{ label: service.title }]}
-				title={service.title}
-				summary={service.summary}
-				outlined={categories.map((category) => category.label)}
-			/>
-			{(hasDetails || externalUrl) && (
-				<div slot="card" class="flex flex-col gap-5">
-					{hasDetails && (
-						<dl class="flex flex-col gap-3">
-							{ownership && <DetailItem term="ผู้ให้บริการ">{ownership}</DetailItem>}
-							{provider && <DetailItem term="หน่วยงานผู้ให้บริการ">{provider}</DetailItem>}
-							{categories.length > 0 && (
-								<DetailItem term="หมวดบริการ">
-									<TermLinks
-										terms={categories}
-										href={(category: string) => servicesPath({ category })}
-									/>
-								</DetailItem>
-							)}
-						</dl>
-					)}
-					{externalUrl && (
-						<div class="flex flex-col items-start gap-2">
-							<ContentLink
-								href={externalUrl}
-								class="inline-flex min-h-11 flex-wrap items-center gap-x-2 rounded-pill bg-brand-primary px-6 py-2 text-label text-surface-base hover:bg-brand-dark"
-							>
-								ไปยังเว็บไซต์ของบริการ
-							</ContentLink>
-							{externalHost && (
-								<p class="text-small wrap-anywhere text-text-secondary">
-									ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงานไปยัง {externalHost}
-								</p>
-							)}
-						</div>
-					)}
-				</div>
+	<article>
+		<InnerHero
+			section="services"
+			crumbs={[{ label: service.title }]}
+			title={service.title}
+			titleSize={44}
+			summary={service.summary}
+			next={isBare ? "bg-page" : "surface-base"}
+			card={hasCard}
+			around={{ topLeft: drawing, topRight: beside }}
+		>
+			{categories.length > 0 && (
+				<ChipRow
+					slot="over-title"
+					label="หมวดบริการ"
+					chips={categories}
+					centred={!hasCard}
+					class="mb-3"
+				/>
 			)}
-			{hasText && (
-				<div class="flex max-w-3xl flex-col gap-8">
-					{channels.length > 0 && (
-						<DetailSection id="service-channels" heading="ช่องทางรับบริการ">
-							<ul class="flex list-disc flex-col gap-1 pl-6">
-								{channels.map((channel) => (
-									<li class="wrap-anywhere">
-										{channel.url ? (
-											<ContentLink href={channel.url} class={linkClass}>
-												{channel.text}
-											</ContentLink>
-										) : (
-											channel.text
-										)}
-									</li>
-								))}
-							</ul>
-						</DetailSection>
-					)}
-					{richGuidance.map((section) => (
-						<DetailSection id={section.id} heading={section.heading}>
-							<RichText value={section.value} />
-						</DetailSection>
-					))}
-					{textGuidance.map((section) => (
-						<DetailSection id={section.id} heading={section.heading}>
-							<p class="wrap-anywhere whitespace-pre-line">{section.value}</p>
-						</DetailSection>
-					))}
-					<RelatedDocuments documents={documents} look="rows" />
-					{healthServices.length > 0 && (
-						<section aria-labelledby="service-health-services" class="flex flex-col gap-6 sm:gap-7">
-							<SectionHeading
-								id="service-health-services"
-								label="หน่วยบริการ"
-								title="หน่วยบริการสุขภาพที่ให้บริการนี้"
-							>
-								<Hospital slot="icon" class="shrink-0" size={24} />
-							</SectionHeading>
-							<ul class="flex flex-col gap-3.5">
-								{healthServices.map((healthService) => (
-									<li>
-										<HealthServiceMapRow healthService={healthService} />
-									</li>
-								))}
-							</ul>
-						</section>
-					)}
-				</div>
+			{hasCard && (
+				<HeroDetailsCard
+					slot="card"
+					id="service-provider"
+					heading={hasProvider ? "ผู้ให้บริการ" : "เว็บไซต์ของบริการ"}
+					upper={drawing}
+					lower={beside}
+					roomAtEnd={externalUrl && !externalHost ? "control" : "words"}
+				>
+					<div class="grid gap-4 text-copy text-text-primary">
+						{ownership && <p class="font-semibold text-brand-dark">{ownership}</p>}
+						{provider && (
+							<dl class:list={[ownership && "border-t border-border-default pt-4"]}>
+								<dt class="text-14 text-text-secondary-on-soft">หน่วยงานผู้ให้บริการ</dt>
+								<dd class="wrap-anywhere">{provider}</dd>
+							</dl>
+						)}
+						{externalUrl && (
+							<div class="grid justify-items-start gap-2">
+								<ContentLink href={externalUrl} class={`${FILLED_PILL} max-w-full flex-wrap`}>
+									ไปยังเว็บไซต์ของบริการ
+								</ContentLink>
+								{externalHost && (
+									<p class="text-14 wrap-anywhere text-text-secondary-on-soft">
+										ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงานไปยัง {externalHost}
+									</p>
+								)}
+							</div>
+						)}
+					</div>
+				</HeroDetailsCard>
 			)}
-		</CardOverField>
+		</InnerHero>
+		{hasText && (
+			<StoryText>
+				{channels.length > 0 && (
+					<DetailSection id="service-channels" heading="ช่องทางรับบริการ">
+						<ul class="flex list-disc flex-col gap-1 pl-6">
+							{channels.map((channel) => (
+								<li class="wrap-anywhere">
+									{channel.url ? (
+										<ContentLink href={channel.url} class={linkClass}>
+											{channel.text}
+										</ContentLink>
+									) : (
+										channel.text
+									)}
+								</li>
+							))}
+						</ul>
+					</DetailSection>
+				)}
+				{richGuidance.map((section) => (
+					<DetailSection id={section.id} heading={section.heading}>
+						<RichText value={section.value} />
+					</DetailSection>
+				))}
+				{textGuidance.map((section) => (
+					<DetailSection id={section.id} heading={section.heading}>
+						<p class="wrap-anywhere whitespace-pre-line">{section.value}</p>
+					</DetailSection>
+				))}
+			</StoryText>
+		)}
+		{documents.length > 0 && (
+			<div class:list={[band, GROUND[documentsOn]]}>
+				<div class="page-container">
+					<div class="mx-auto max-w-240">
+						<RelatedDocuments
+							documents={documents}
+							look={documentsOn === "bg-page" ? "section" : "story"}
+						/>
+					</div>
+				</div>
+			</div>
+		)}
+		{healthServices.length > 0 && (
+			<section
+				aria-labelledby="service-health-services"
+				class:list={[band, GROUND[healthServicesOn]]}
+			>
+				<div class="page-container">
+					<div class="mx-auto max-w-240">
+						<SectionTitle
+							id="service-health-services"
+							title="หน่วยบริการสุขภาพที่ให้บริการนี้"
+							link={{ href: directoryPath(), text: "หน่วยบริการทั้งหมด" }}
+						/>
+						<HealthServicePanel healthServices={healthServices} level={3} on={healthServicesOn} />
+					</div>
+				</div>
+			</section>
+		)}
 	</article>
+	{isBare && <HeroSpacer />}
 </SiteLayout>
