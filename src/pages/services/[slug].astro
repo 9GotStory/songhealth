@@ -133,9 +133,10 @@ const beside = drawing === "heart" ? "care" : "heart";
 
 /** The grounds of the parts under the hero, in turn over those the page has. */
 const documentsOn = hasText ? "bg-page" : "surface-base";
-const healthServicesOn =
-	Number(hasText) + Number(documents.length > 0) === 1 ? "bg-page" : "surface-base";
-const isBare = !hasText && documents.length === 0 && healthServices.length === 0;
+const hasDocuments = documents.length > 0;
+/** The page's colour where one part alone stands over them, whichever it is. */
+const healthServicesOn = hasText !== hasDocuments ? "bg-page" : "surface-base";
+const isBare = !hasText && !hasDocuments && healthServices.length === 0;
 const GROUND = { "bg-page": "bg-bg-page", "surface-base": "bg-surface-base" };
 const band = "py-[clamp(1.75rem,4vw,3.5rem)]";
 const linkClass =
@@ -183,7 +184,7 @@ const linkClass =
 					heading={hasProvider ? "ผู้ให้บริการ" : "เว็บไซต์ของบริการ"}
 					upper={drawing}
 					lower={beside}
-					roomAtEnd={externalUrl && !externalHost ? "control" : "words"}
+					roomAtEnd="words"
 				>
 					<div class="grid gap-4 text-copy text-text-primary">
 						{ownership && <p class="font-semibold text-brand-dark">{ownership}</p>}
@@ -243,7 +244,7 @@ const linkClass =
 				))}
 			</StoryText>
 		)}
-		{documents.length > 0 && (
+		{hasDocuments && (
 			<div class:list={[band, GROUND[documentsOn]]}>
 				<div class="page-container">
 					<div class="mx-auto max-w-240">

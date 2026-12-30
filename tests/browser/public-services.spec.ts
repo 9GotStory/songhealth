@@ -1190,10 +1190,11 @@ const GUIDANCE_HEADINGS = [
 	"หมายเหตุ",
 ];
 
-test("a Service page shows each guidance field that is set, in order, and leaves out the empty ones", async ({
+test("a Service page shows each guidance field that is set, in order, with the line breaks staff typed, and leaves out the empty ones", async ({
 	page,
 }) => {
 	const text = (name: string) => `${SYNTHETIC_FIXTURE_MARK} ${name}`;
+	const notes = text("เก็บข้อมูลผู้ร้องเรียนเป็นความลับ\nและแจ้งผลเป็นหนังสือ");
 	const full = await createService("guidance-full", {
 		data: {
 			summary: text("ร้องเรียนการปฏิบัติงานของเจ้าหน้าที่"),
@@ -1212,7 +1213,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 			contact_location_guidance: [portableTextBlock(text("งานบริหารทั่วไป ชั้น 1"))],
 			duration: text("ภายใน 15 วันทำการ"),
 			fees: text("ไม่มีค่าธรรมเนียม"),
-			notes: text("เก็บข้อมูลผู้ร้องเรียนเป็นความลับ"),
+			notes,
 		},
 	});
 	const minimal = await createService("guidance-minimal");
@@ -1255,7 +1256,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 	await expect(section("สถานที่และช่องทางติดต่อ")).toContainText(text("งานบริหารทั่วไป ชั้น 1"));
 	await expect(section("ระยะเวลาดำเนินการ")).toContainText(text("ภายใน 15 วันทำการ"));
 	await expect(section("ค่าธรรมเนียม")).toContainText(text("ไม่มีค่าธรรมเนียม"));
-	await expect(section("หมายเหตุ")).toContainText(text("เก็บข้อมูลผู้ร้องเรียนเป็นความลับ"));
+	expect(await section("หมายเหตุ").innerText(), "the line break staff typed").toContain(notes);
 
 	await page.goto(`/services/${minimal.slug}`);
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText(minimal.title);
@@ -1313,11 +1314,17 @@ test("the external service link and a channel on another website are marked as l
 				.getByRole("link", { name: /^ติดต่อสำนักงาน/ }),
 		),
 		leavingNotes: await main.getByText(/^ลิงก์นี้พาออกจากเว็บไซต์ของสำนักงาน/).count(),
+		// The same room under the card's last line as with a note, clear of the drawing (§9.7).
+		room: await pageParts(page).card.evaluate((card) => {
+			const { bottom } = card.querySelector("a")!.getBoundingClientRect();
+			return Math.round(card.getBoundingClientRect().bottom - bottom);
+		}),
 	};
 	expect(seen).toEqual({
 		external: { href: `${origin}/contact`, text: "ไปยังเว็บไซต์ของบริการ", target: null },
 		channel: { href: `${origin}/contact`, text: "ติดต่อสำนักงาน", target: null },
 		leavingNotes: 0,
+		room: 64,
 	});
 });
 
@@ -1453,7 +1460,7 @@ const columnOf = (part: Locator) =>
 		return { middle: Math.abs(left - (shown - right)) <= 1, wide: Math.round(width) };
 	});
 
-/** Who a section of a Service's page stands between: its ground, and the room over and under it. */
+/** What a part of a Service's page stands on: its ground, and the room over and under it. */
 const bandOf = (region: Locator) =>
 	region.evaluate((region) => {
 		let band = region;

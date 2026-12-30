@@ -11,7 +11,7 @@
 // พิกัด (#546; MapLink.astro), the opening hours and the public contact. With none of them there is
 // no card and the words stand in the middle.
 //
-// The Services it offers follow on white as cards with a drawing (ServiceCard.astro), in the order
+// The Services it offers follow on white as cards with a drawing (ServiceCards.astro), in the order
 // staff linked them, then the others of its first Area (HealthServicesAtFoot.astro). The reference
 // field resolves a target only while it is published, or a draft in preview (emdash 1.1.0
 // src/references/resolve.ts), with every field a card reads, and one page holds at most 100 targets
@@ -30,10 +30,9 @@ import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
 import MapLink from "../../components/MapLink.astro";
 import SectionTitle from "../../components/SectionTitle.astro";
-import ServiceCard from "../../components/ServiceCard.astro";
+import ServiceCards from "../../components/ServiceCards.astro";
 import StatePill from "../../components/StatePill.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { drawingForIcon } from "../../lib/drawing-choice";
 import {
 	DIRECTORY_TITLE,
 	OPERATIONAL_STATUS_LABELS,
@@ -46,7 +45,7 @@ import {
 import { publishedOthersInFirstArea, type HealthServiceData } from "../../lib/health-services";
 import { mapHref } from "../../lib/map-link";
 import { REFERENCES_LIMIT } from "../../lib/references";
-import { SERVICES_PATH, servicePath } from "../../lib/service-catalog";
+import { SERVICES_PATH } from "../../lib/service-catalog";
 import type { ServiceData } from "../../lib/services";
 import { termsOf } from "../../lib/terms";
 
@@ -190,19 +189,7 @@ const wordsLook = "wrap-anywhere whitespace-pre-line";
 						link={{ href: SERVICES_PATH, text: "บริการทั้งหมด" }}
 						class="scroll-reveal"
 					/>
-					<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 wide:gap-6">
-						{services.map(({ id, data }, index) => (
-							<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
-								<ServiceCard
-									href={servicePath(id)}
-									title={data.title}
-									summary={data.summary}
-									drawing={drawingForIcon(data.icon)}
-									place={index}
-								/>
-							</li>
-						))}
-					</ul>
+					<ServiceCards services={services} />
 				</div>
 			</section>
 		)}

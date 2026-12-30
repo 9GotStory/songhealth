@@ -13,26 +13,19 @@
 //
 // The page opens on the light hero, centred on every page of the catalog, with the chips and the
 // two links in it (Feature 021 #707; spec #692 "Services"; InnerHero.astro). Its Services are cards
-// with a drawing (ServiceCard.astro), three to a row from `lg` and two from `sm`, with no rule for
-// four, which the Homepage alone has. Each reveals as it comes into the window. A page with none
-// shows the empty state instead, and no pager.
+// with a drawing (ServiceCards.astro), each naming its Service Category, the one that narrows the
+// view first. A page with none shows the empty state instead, and no pager.
 import ChipRow from "../../components/ChipRow.astro";
 import EmptyPanel from "../../components/EmptyPanel.astro";
 import InnerHero from "../../components/InnerHero.astro";
 import ListLink from "../../components/ListLink.astro";
 import Pager from "../../components/Pager.astro";
-import ServiceCard from "../../components/ServiceCard.astro";
+import ServiceCards from "../../components/ServiceCards.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { documentsPath } from "../../lib/documents";
-import { drawingForIcon } from "../../lib/drawing-choice";
 import { directoryPath } from "../../lib/health-service-directory";
 import { PAGE_PARAM, pageHref, parsePageNumber } from "../../lib/pagination";
-import {
-	SERVICES_TITLE,
-	parseServiceFilters,
-	servicePath,
-	servicesPath,
-} from "../../lib/service-catalog";
+import { SERVICES_TITLE, parseServiceFilters, servicesPath } from "../../lib/service-catalog";
 import { listServices } from "../../lib/services";
 import { offeredTerms, shownTerm } from "../../lib/terms";
 
@@ -98,21 +91,14 @@ const next = entries.length > 0 ? "surface-base" : "bg-page";
 		<div class="page-container">
 			{entries.length > 0 ? (
 				<>
-					<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 wide:gap-6">
-						{entries.map(({ id, data }, index) => (
-							<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
-								<ServiceCard
-									href={servicePath(id)}
-									title={data.title}
-									summary={data.summary}
-									category={shownTerm(data, "service_category", filters.category)}
-									level={2}
-									drawing={drawingForIcon(data.icon)}
-									place={index}
-								/>
-							</li>
-						))}
-					</ul>
+					<ServiceCards
+						services={entries.map(({ id, data }) => ({
+							id,
+							data,
+							category: shownTerm(data, "service_category", filters.category),
+						}))}
+						level={2}
+					/>
 					<Pager page={page} hasMore={hasMore} />
 				</>
 			) : (
