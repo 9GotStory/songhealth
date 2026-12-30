@@ -589,6 +589,9 @@ evidence"). A title therefore keeps the words of a curated list on one line:
     column; an empty or longer word is refused.
 - **Rendering:** `src/components/ThaiTitle.astro` renders a kept run as a `whitespace-nowrap`
   span. The text is unchanged, so copied text and search read the title as written.
+- **In a narrow window:** under 14 rem, which on a phone only a visitor's larger text size makes it (320 px at 200 %
+  is 10 rem), a kept word may break on every page, so that no title runs past the window (#705). A title in
+  a narrow column says at its own section where it breaks earlier.
 - **Where it applies:** every page's H1, every section heading (a rich-text body's own headings
   excepted), every card and row title, the Featured title, and the site title in the header and
   the footer.
@@ -3655,9 +3658,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - **A date** that `DateText` shows can break between its month and its year where a line ends, as
   on the demo's MOIT 2 at 375 px ("9 พ.ย." / "2569"); #409 takes it up for every page outside
   Feature 013 (#395 comment 7079177230, item 1).
-- **"หน่วยงาน"** in a title breaks inside the word, as "หน่วย" / "งาน" in the demo's MOIT 1 H1 at
-  640 px, since `ThaiTitle`'s list does not hold it (§4.1); #410 adds it outside Feature 013 (#395
-  comment 7079177230, item 2).
 - **A focus ring while tabbing forward** can end 1 to 7 px below the window's lower edge, as on a
   MOIT's page and on `/health/reports`: the browser scrolls until the element's box meets the edge,
   and the site sets no bottom scroll padding; #411 takes it up for the whole site outside Feature
@@ -4652,5 +4652,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   heading they had (§9.9); a Service's keep the Document row. `HeroFilesCard`, `FileKind`, `StatePill` and
   `src/lib/pill.ts` are shared with an Announcement's page. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.6 to §7.9,
   §8.12, §9.1, §9.6 and §10 follow. No token changes. §4.1's list gains 33 words in one step (#705 comment
-  8201292271), and two seen broken on the list. Authority: spec #692 "Documents" and "New rules" 4, #704 comments 8187103682 and 8190714585, and
+  8201292271), and two seen broken on the list; a kept word may break in a window under 14 rem, and §10's limit on
+  "หน่วยงาน" leaves with them. Authority: spec #692 "Documents" and "New rules" 4, #704 comments 8187103682 and 8190714585, and
   #705 comment 8203073533.

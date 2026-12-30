@@ -9,6 +9,10 @@
 // A kept run is a span that does not wrap, and the text itself is unchanged, so no joiner
 // character ends up in copied text or in search. Astro escapes each run as it renders it
 // (src/lib/thai-title.ts says where).
+//
+// Where the window is under 14 rem, which on a phone only a visitor's larger text size makes it, a
+// kept run may break: a card's column there is narrower than the word, which would run past the
+// window (docs/design/DESIGN.md §4.1).
 import { titleRuns } from "../lib/thai-title";
 
 interface Props {
@@ -19,5 +23,9 @@ const { text } = Astro.props;
 ---
 
 {titleRuns(text).map((run) =>
-	run.keep ? <span class="whitespace-nowrap">{run.text}</span> : run.text,
+	run.keep ? (
+		<span class="whitespace-nowrap max-[14rem]:whitespace-normal">{run.text}</span>
+	) : (
+		run.text
+	),
 )}

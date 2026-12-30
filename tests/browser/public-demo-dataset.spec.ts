@@ -14,6 +14,7 @@
 
 import { demoDataset } from "../../scripts/demo-dataset/content.ts";
 import { DEMO_PREFIX } from "../../scripts/demo-dataset/plan.ts";
+import { KEPT_WORDS } from "../../src/lib/thai-title.ts";
 import { CANONICAL_URL_PATTERNS } from "../canonical-url-patterns";
 import {
 	dataOfItem,
@@ -33,6 +34,7 @@ import {
 	listedTitles,
 	test,
 	testAccessibilityAndReflow,
+	withLargeText,
 } from "./public.helpers";
 
 /** The mark every demo title starts with (#66). */
@@ -233,6 +235,42 @@ test("/contact shows Office Contact", async ({ page }) => {
 	await page.goto("/contact");
 	await expect(page.getByRole("main")).toContainText(MARK);
 	await expect(page.getByRole("main").getByRole("link", { name: "เปิดแผนที่" })).toBeVisible();
+});
+
+test("at 320 px and a text size of 200% no title of the dataset's pages runs past the window for a word it keeps whole", async ({
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(120_000);
+	const past: string[] = [];
+	await withLargeText({ playwright, baseURL }, async (large) => {
+		await large.setViewportSize({ width: 320, height: 900 });
+		for (const path of [
+			...LIST_PAGES,
+			...ENTRY_PAGES,
+			...ITA_PAGES,
+			...PERSONNEL_PAGES,
+			...publishedBasicPages,
+		]) {
+			await large.goto(path);
+			await large.evaluate(() => document.fonts.ready);
+			const titles = await large.locator("main :is(h1, h2, h3)").evaluateAll(
+				(headings, kept) =>
+					headings
+						.filter((heading) => heading.getBoundingClientRect().width > 1)
+						.filter((heading) => kept.some((word) => heading.textContent.includes(word)))
+						.filter((heading) => {
+							const words = document.createRange();
+							words.selectNodeContents(heading);
+							return [...words.getClientRects()].some(({ right }) => right > innerWidth + 0.5);
+						})
+						.map((heading) => heading.textContent.trim()),
+				KEPT_WORDS,
+			);
+			past.push(...titles.map((title) => `${path}: ${title}`));
+		}
+	});
+	expect(past).toEqual([]);
 });
 
 // Every public template with the dataset's content (#67), beside each suite's own sweep with its
