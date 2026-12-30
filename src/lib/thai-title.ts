@@ -6,8 +6,8 @@
 // run with @playwright/test 1.63.0's Chromium on main e5fd8a6; Node 26.13.0's Intl.Segmenter("th")
 // gives the same splits, spec #144 "Version-specific evidence"). A title splits into runs: each
 // word of the curated list below is a run kept together, and the text around it is plain.
-// ThaiTitle.astro renders a kept run so that a line cannot break inside it and leaves the text as
-// it is, so copied text and search read the title as written.
+// ThaiTitle.astro renders a kept run so that a line cannot break inside it, but in a window under
+// 14 rem, and leaves the text as it is, so copied text and search read the title as written.
 //
 // At each place the longest listed word that starts there is kept, so "ความดันโลหิตสูง" wins over
 // "ความดันโลหิต" and "ตรวจคัดกรอง" over "คัดกรอง", and every occurrence is kept. Two listed words
@@ -16,9 +16,9 @@
 // escapes each run as it renders it (astro 7.4.14's @astrojs/runtime 0.1.4
 // dist/internal/server/render/any.js renderChild).
 //
-// A listed word has at most 15 characters, so a kept run fits the narrowest card column. The list
-// is curated: a compound it does not name can still break, and a word that a reported bad break
-// shows joins it in a later change.
+// A listed word has at most 15 characters, so a kept run fits the narrowest card column at the
+// usual text size. The list is curated: a compound it does not name can still break, and a word
+// that a reported bad break shows joins it in a later change.
 
 /** The most characters (Unicode code points) a listed word may have. */
 const KEPT_WORD_MAX = 15;

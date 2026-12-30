@@ -21,8 +21,9 @@
 // document_type and topic terms, made through the native API the way the Admin makes them and
 // removed afterwards. The runtime may hold other Documents (the demo dataset, the Product Owner's
 // own), so assertions look only at this suite's uniquely titled fixtures, and tests about
-// "newest first" publish their fixtures last. A synthetic News item stands for another list that
-// carries a topic.
+// "newest first" publish their fixtures last. One test reads the demo dataset's superseded plan and
+// needs the dataset installed (scripts/demo-dataset.ts add; #705). A synthetic News item stands for
+// another list that carries a topic.
 //
 // Platform behaviour relied on (emdash 1.1.0):
 // - The upload route accepts application/pdf (src/api/handlers/media-allowlist.ts) and returns the

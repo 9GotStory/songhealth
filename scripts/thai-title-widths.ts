@@ -1,8 +1,8 @@
 // How wide each word a title keeps whole is (src/lib/thai-title.ts), at each type size a title
 // takes, in the headings' own typeface, Mitr, on the development runtime (#146 retro). A kept word
-// cannot break, so a title's column must be at least as wide as its widest word at the column's
-// type size: a spec's or ticket's "fits" claim compares this table with the column at the tightest
-// width.
+// cannot break in a window of 14 rem or more, so a title's column must be at least as wide as its
+// widest word at the column's type size: a spec's or ticket's "fits" claim compares this table with
+// the column at the tightest width.
 //
 //   node scripts/thai-title-widths.ts
 //

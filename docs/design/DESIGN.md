@@ -590,7 +590,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
 - **Rendering:** `src/components/ThaiTitle.astro` renders a kept run as a `whitespace-nowrap`
   span. The text is unchanged, so copied text and search read the title as written.
 - **In a narrow window:** under 14 rem, which on a phone only a visitor's larger text size makes it (320 px at 200 %
-  is 10 rem), a kept word may break on every page, so that no title runs past the window (#705). A title in
+  is 10 rem), a kept word may break on every page, so that it does not carry a title past the window (#705). A title in
   a narrow column says at its own section where it breaks earlier.
 - **Where it applies:** every page's H1, every section heading (a rich-text body's own headings
   excepted), every card and row title, the Featured title, and the site title in the header and
@@ -600,7 +600,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   contents, Evidence pills, eyebrows, meta lines and link labels.
 - **The header:** the site title uses the space beside the logo, before the search link and the
   menu's button, at §7.4's size. Its line count depends on the configured title, logo and tagline;
-  it has no fixed line count. ThaiTitle still keeps listed words whole.
+  it has no fixed line count. ThaiTitle still keeps listed words whole, in a window of 14 rem or more.
 - **Rejected** (spec #144): `word-break: keep-all`, which in Thai breaks only at spaces and
   overflows; `text-wrap: pretty` alone; a word joiner, which would end up in copied text and in
   search; a segmentation library, a new dependency.
@@ -1312,7 +1312,7 @@ comment 6707205912, FilterForm B) serves Services and the Health Service Directo
   high with a 1 px `border-input` edge and radius 14; "แสดงผล" across it as a `brand-dark` pill 48 px high,
   `brand-primary` under the pointer; and "ล้างตัวกรอง" centred under it, a link 44 px high in `brand-dark` at
   600, whose 2 px underline is `brand-dark` at 30 % and whole under the pointer. A field with no value to
-  offer is left out (`src/lib/document-choice.ts`). A value in the address that no published entry has matches
+  offer is left out (`src/lib/document-choice.ts`). A term, or a year from 1 to 9999, in the address that no published entry has matches
   nothing, and its field then shows its first choice, such as "ทุกปีงบประมาณ" (Product Owner, 2026-12-30: #705
   comment 8205470466, item 1).
 - The public-browser suite goes through all three lists, with Documents' three selects and the
@@ -3448,8 +3448,8 @@ on 2026-11-22 (spec #392 "Decisions the Product Owner made", whose numbers these
 - the Homepage Quick Link's list form, on `/health` and `/about`, losing its focus ring's band under
   the pointer, a band the year card keeps (#393), left to a ticket after Feature 013, #408
   (#393 comment 7076682722, below);
-- a date that `DateText` splits across two lines, left to #409, and "หน่วยงาน" breaking inside the
-  word in a MOIT's H1, left to #410 (#395 comment 7079177230, below);
+- a date that `DateText` splits across two lines, left to #409 (#395 comment 7079177230, item 1, below), and
+  "หน่วยงาน" breaking inside the word in a MOIT's H1 (item 2), which §4.1's list keeps whole since #705;
 - a MOIT whose Requirements hold no Evidence lying over the field's edge as every MOIT with a
   card does, only a MOIT without any block ending with its field; and below `sm` a card's chevron
   centred on its number's tile, or on the title's first line without a tile (#396 comment
