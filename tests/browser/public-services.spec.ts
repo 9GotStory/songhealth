@@ -1575,6 +1575,15 @@ test("under the hero of a Service's page its guidance, its related Documents and
 							const { fontSize, fontWeight, color } = getComputedStyle(heading);
 							return [fontSize, fontWeight, color];
 						}),
+					// A channel, a field of rich text and one of plain text.
+					text: await column.locator("li, p").evaluateAll((all) => [
+						...new Set(
+							all.map((part) => {
+								const { fontSize, lineHeight } = getComputedStyle(part);
+								return `${fontSize} / ${lineHeight}`;
+							}),
+						),
+					]),
 				};
 				specified.guidance = {
 					ground: white,
@@ -1582,6 +1591,7 @@ test("under the hero of a Service's page its guidance, its related Documents and
 					column: inMiddle,
 					apart: [32, 32],
 					heading: ["24px", "600", dark],
+					text: ["18px / 30px"],
 				};
 			}
 			if (filed) {

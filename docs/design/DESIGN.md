@@ -570,7 +570,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3).
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม" and "ขั้นตอน", seen broken in the Service catalog (#707), follow it.
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -2551,7 +2551,7 @@ hero (§7.9).
 - **Under the hero** its parts stand on white and on `bg-page` in turn over those the page has, white first, each in
   one centred column, 960 px wide at most:
   - **the guidance** (`StoryText`, §9.3), its parts 32 px apart, each under an H2 in `text-h3`, `brand-dark`
-    (`DetailSection`), in one order: channels, eligibility, steps, documents to prepare, contact and location,
+    (`DetailSection`) over its text in `body-large`, in one order: channels, eligibility, steps, documents to prepare, contact and location,
     duration, fees and notes;
   - **"เอกสารที่เกี่ยวข้อง"** (`RelatedDocuments`): the name alone as its heading (item 2) over file rows (§7.3), an H3
     their title, in the order staff attached them, 12 px apart, white on `bg-page` and `bg-page` on white;
@@ -4581,4 +4581,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `TermLinks` and `ServiceIcon` leave with their last user, and with them the Lucide icon of each Service icon name
   (§5); `HomeServiceCard` is a destination's card alone, `PostHeader` has one outlined pill, `ListHeading` no links
   and `MapLink` no row pill. §2, §3.1, §3.2, §5, §6, §7.1, §7.3, §7.6, §7.7, §7.8, §7.9, §8.4, §8.12, §9.1, §9.9 and §10 follow.
-  No token changes. Authority: spec #692 "Services" and "Shared pieces", and #707 comment 8216328912.
+  "สิ่งแวดล้อม" and "ขั้นตอน" join the words a title keeps whole (§4.1). No token changes. Authority: spec #692 "Services" and "Shared pieces", and #707 comment 8216328912.

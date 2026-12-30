@@ -119,6 +119,15 @@ describe("titleRuns", () => {
 		]);
 	});
 
+	it("keeps สิ่งแวดล้อม and ขั้นตอน whole, seen broken in the Service catalog (#707)", () => {
+		assert.deepEqual(
+			titleRuns("แจ้งปัญหาสิ่งแวดล้อมที่กระทบสุขภาพ สอบถามขั้นตอนการรับบริการ")
+				.filter(({ keep }) => keep)
+				.map(({ text }) => text),
+			["สิ่งแวดล้อม", "สุขภาพ", "ขั้นตอน"],
+		);
+	});
+
 	it("keeps ที่เกี่ยวข้อง whole (#706 comment 8209719427, item 3), and สะเอียบ, seen broken in the directory (#706)", () => {
 		assert.deepEqual(
 			titleRuns("หน่วยบริการสุขภาพที่เกี่ยวข้อง รพ.สต.สะเอียบ")

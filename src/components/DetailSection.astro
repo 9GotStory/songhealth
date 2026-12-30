@@ -1,6 +1,7 @@
 ---
 // One kind of a Service's guidance (Feature 003 #58), in the column of its page (StoryText.astro):
-// an H2 that names the section, so assistive technology lists it as a region.
+// an H2 that names the section, so assistive technology lists it as a region. Its text has the size
+// of rich text, whichever kind of field it comes from (#707).
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 const { id, heading } = Astro.props;
 ---
 
-<section aria-labelledby={id} class="flex flex-col gap-3">
+<section aria-labelledby={id} class="flex flex-col gap-3 text-body-large">
 	<h2 id={id} class="text-h3 text-brand-dark">
 		<ThaiTitle text={heading} />
 	</h2>
