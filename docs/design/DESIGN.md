@@ -563,14 +563,14 @@ The dictionary the browser uses (ICU) splits Thai compound words, such as "เ�
 "ความ|ดัน|โลหิต", "ปฏิบัติ|งาน" and "อำเภอ|สอง" (spec #144 "Problem Statement" and "Version-specific
 evidence"). A title therefore keeps the words of a curated list on one line:
 
-- **The list:** 75 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
+- **The list:** 84 words in `src/lib/thai-title.ts`: spec #144's 26, "ร้องเรียน" (spec #190
   "Thai-title word"), "เสนอแนะ" (#513 comment 7568283528, item 2), "สุขภาพ" (#696 comment
   8122510523, item 1), "ทันตกรรม" (#702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง",
   "เฉพาะเจาะจง" and "ความคิดเห็น" (#703 comment 8184443850), and "จ้างเหมา", "สอบราคา",
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม" and "ขั้นตอน", seen broken in the Service catalog (#707), follow it.
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707), follow it.
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -2544,7 +2544,7 @@ hero (§7.9).
   - "หน่วยงานผู้ให้บริการ" in `14`, `text-secondary-on-soft`, over the provider in `copy`, `text-primary`, under a
     1 px `border-default` rule when it follows the sentence;
   - the external link, "ไปยังเว็บไซต์ของบริการ" with "(เว็บไซต์ภายนอก)" and a 16 px `arrow-up-right`, a filled pill 48 px
-    high or more (`src/lib/pill.ts`) that wraps its words, and 8 px under it in `14` the line that names the site it leads to.
+    high or more (`src/lib/pill.ts`) that wraps its words with the arrow after them, and 8 px under it in `14` the line that names the site it leads to.
 
   A card of the external link alone is headed "เว็บไซต์ของบริการ" (item 4). The card has 40 to 64 px under its last
   line, clear of the drawing at that corner. With none of the three there is no card and the hero is centred.
@@ -4581,4 +4581,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `TermLinks` and `ServiceIcon` leave with their last user, and with them the Lucide icon of each Service icon name
   (§5); `HomeServiceCard` is a destination's card alone, `PostHeader` has one outlined pill, `ListHeading` no links
   and `MapLink` no row pill. §2, §3.1, §3.2, §5, §6, §7.1, §7.3, §7.6, §7.7, §7.8, §7.9, §8.4, §8.12, §9.1, §9.9 and §10 follow.
-  "สิ่งแวดล้อม" and "ขั้นตอน" join the words a title keeps whole (§4.1). No token changes. Authority: spec #692 "Services" and "Shared pieces", and #707 comment 8216328912.
+  "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน" join the words a title keeps whole (§4.1). No token changes. Authority: spec #692 "Services" and "Shared pieces", and #707 comment 8216328912.

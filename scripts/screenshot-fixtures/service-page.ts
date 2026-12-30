@@ -42,7 +42,10 @@ const fixtures: Fixtures = async ({ admin, helpers, term, block }) => {
 		data: {
 			summary: "ตรวจคัดกรองโรคเรื้อรังตามสิทธิ\nที่หน่วยบริการสุขภาพในพื้นที่ของท่าน",
 			ownership_type: "related_health_service",
-			channels: [{ label: "ติดต่อหน่วยบริการสุขภาพที่ให้บริการด้วยตนเอง" }],
+			channels: [
+				{ label: "ติดต่อหน่วยบริการสุขภาพที่ให้บริการด้วยตนเอง" },
+				{ label: "ส่งเรื่องทางออนไลน์", url: "/contact/feedback" },
+			],
 			steps: [block("นำบัตรประจำตัวประชาชนไปที่หน่วยบริการ"), block("รับการตรวจตามนัด")],
 		},
 		taxonomies: { service_category: categories },

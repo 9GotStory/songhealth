@@ -119,12 +119,12 @@ describe("titleRuns", () => {
 		]);
 	});
 
-	it("keeps สิ่งแวดล้อม and ขั้นตอน whole, seen broken in the Service catalog (#707)", () => {
+	it("keeps สิ่งแวดล้อม, ขั้นตอน and หลักประกัน whole, seen broken on the Services' pages (#707)", () => {
 		assert.deepEqual(
-			titleRuns("แจ้งปัญหาสิ่งแวดล้อมที่กระทบสุขภาพ สอบถามขั้นตอนการรับบริการ")
+			titleRuns("ปัญหาสิ่งแวดล้อมที่กระทบสุขภาพ ขั้นตอนตรวจสอบสิทธิหลักประกัน")
 				.filter(({ keep }) => keep)
 				.map(({ text }) => text),
-			["สิ่งแวดล้อม", "สุขภาพ", "ขั้นตอน"],
+			["สิ่งแวดล้อม", "สุขภาพ", "ขั้นตอน", "หลักประกัน"],
 		);
 	});
 

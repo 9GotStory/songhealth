@@ -195,7 +195,10 @@ const linkClass =
 						)}
 						{externalUrl && (
 							<div class="grid justify-items-start gap-2">
-								<ContentLink href={externalUrl} class={`${FILLED_PILL} max-w-full flex-wrap`}>
+								<ContentLink
+									href={externalUrl}
+									class={`${FILLED_PILL} max-w-full @max-[12rem]:flex-wrap`}
+								>
 									ไปยังเว็บไซต์ของบริการ
 								</ContentLink>
 								{externalHost && (

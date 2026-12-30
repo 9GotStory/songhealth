@@ -1126,6 +1126,10 @@ test("the card of a Service's page: white, radius 28, the lift shadow; its H2 at
 				),
 				button: [pill.backgroundColor, pill.borderTopLeftRadius, box(link).height >= 47.5],
 				within: box(link).right <= holder.right && box(link).left >= holder.left,
+				// The arrow stands after the words, on the middle of their lines, however many they take.
+				arrow: [...link.querySelectorAll("svg")].map((arrow) =>
+					px(box(arrow).top + box(arrow).height / 2 - box(link).top - box(link).height / 2),
+				),
 			};
 		});
 	const seen: Record<string, unknown> = {};
@@ -1151,6 +1155,7 @@ test("the card of a Service's page: white, radius 28, the lift shadow; its H2 at
 			order: true,
 			button: [pill, "999px", true],
 			within: true,
+			arrow: [0],
 		};
 	};
 	for (const width of HERO_WIDTHS) {
@@ -1191,6 +1196,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 				{ label: "ยื่นเรื่องด้วยตนเองที่สำนักงาน" },
 				{ label: "โทรศัพท์ 054 000 000", url: "tel:054000000" },
 				{ label: "ดาวน์โหลดแบบคำร้อง", url: "/documents" },
+				{ label: "ส่งเรื่องทางออนไลน์", url: "/contact/feedback" },
 			],
 			eligibility: [portableTextBlock(text("ประชาชนทั่วไปที่ได้รับผลกระทบ"))],
 			steps: [
@@ -1219,6 +1225,7 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 		"ยื่นเรื่องด้วยตนเองที่สำนักงาน",
 		"โทรศัพท์ 054 000 000",
 		"ดาวน์โหลดแบบคำร้อง",
+		"ส่งเรื่องทางออนไลน์",
 	]);
 	await expect(channels.nth(0).getByRole("link"), "a channel without a link").toHaveCount(0);
 	const phone = channels.nth(1).getByRole("link", { name: "โทรศัพท์ 054 000 000" });
@@ -1227,6 +1234,12 @@ test("a Service page shows each guidance field that is set, in order, and leaves
 	const onSite = channels.nth(2).getByRole("link", { name: "ดาวน์โหลดแบบคำร้อง", exact: true });
 	await expect(onSite).toHaveAttribute("href", "/documents");
 	await expect(onSite, "a link on this site opens no new tab").not.toHaveAttribute("target");
+
+	// How ร้องเรียน reaches the feedback page (Product Owner, 2026-12-30: #707 comment 8216328912,
+	// item 1).
+	await channels.nth(3).getByRole("link", { name: "ส่งเรื่องทางออนไลน์", exact: true }).click();
+	await expect(page).toHaveURL(`${origin}/contact/feedback`);
+	await page.goBack();
 
 	await expect(section("คุณสมบัติและเงื่อนไข")).toContainText(
 		text("ประชาชนทั่วไปที่ได้รับผลกระทบ"),
