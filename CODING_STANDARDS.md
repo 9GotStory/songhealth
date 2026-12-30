@@ -143,19 +143,18 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   #436's frontend gate found the reset applied everywhere).
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
   the one under a list's heading, `/search`'s and the 404 page's among them,
-  or a
-  Health Report's or a MOIT's header (spec #280
-  "The field under a heading"; spec #338 "The three pages: the header"; spec #392 decision 8; spec #432 decisions 2
+  or a MOIT's header (spec #280
+  "The field under a heading"; spec #392 decision 8; spec #432 decisions 2
   and 11), it is 4.10:1 or less,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
   #242 comment 6797113372, item 1). "MOIT n" opening a MOIT's H1 there is large text, measured at
   3:1 or more (§3.1, §9.11; spec #392 decision 8). Every
   row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
-  `surface-soft`, its icon or a MOIT's number `brand-primary`, its type, "MOIT" or a report's year
+  `surface-soft`, its icon or a MOIT's number `brand-primary`, its type or "MOIT"
   `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
   holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
   #704), and so are a file row's (`FileRow`: §7.3; #704)
-  and a directory row's (`HealthServiceRow`: §7.3; #706).
+  and a directory row's (`DirectoryRow`: §7.3; #706, #708).
 - Pages work without client JavaScript. Something that opens without JavaScript opens in the flow of
   the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what
@@ -323,7 +322,7 @@ Read "Every test", then the heading that fits the ticket's tests.
   points at (its picture, or the tile of the visual in its place), a press on its lower corner
   (`pressLowerCorner`, which reads the corner's radius), and Enter (#244 retro: a tile lay in
   front of the large News card's link, and no test pressed it). A card on a page with no entry
-  behind it, such as `/health`'s and `/about`'s destinations, takes the same three in its page's
+  behind it, such as `/about`'s destinations, takes the same three in its page's
   suite instead, each press through `pressInside` (`expectDestinationCardsUnderPointer`; #420
   retro: the cards reached review without them).
 - Every page of a suite prefers reduced motion (`playwright.config.ts`), so a test reads a page

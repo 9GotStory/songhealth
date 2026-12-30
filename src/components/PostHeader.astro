@@ -1,21 +1,16 @@
 ---
 // A page's header on the deep field (Feature 006 #147; Feature 009 #285; spec #280 "Post page: the
-// header"), 48 rem wide at most: the page's breadcrumb in white, then 24 px under it a
-// row of pills, accent-warm or outlined in white, each with a 1 px edge (the warm one's
-// transparent) so they are as high and share a line, the title as the page's one H1, and the
-// summary under it. The light hero of Feature 021 is InnerHero.astro.
-// What else a page's header holds follows in the default slot. A Health Report's page takes this
-// header (Feature 011 #343; spec
-// #338 "The three pages: the header", decision 9): "วันที่รายงาน" and its report date in the
-// accent-warm pill, never its publication date, then its Report Type outlined, and its summary
-// (src/pages/health/reports/[slug].astro).
+// header"), 48 rem wide at most: the page's breadcrumb in white, then 24 px under it a pill
+// outlined in white, the title as the page's one H1, and the summary under it. What else a page's
+// header holds follows in the default slot. The light hero of Feature 021 is InnerHero.astro.
+//
 // The summary keeps the line breaks staff typed, and an unbroken run of characters in it, such as a
 // long web address, wraps anywhere rather than pass the field's edge, which would clip it (Product
-// Owner, #368 comment 7028435491, item 2). A part the page lacks is left out, and so is the
-// row when it holds no pill. Its text takes the field's surface-base (DeepField.astro).
+// Owner, #368 comment 7028435491, item 2). A part the page lacks is left out. Its text takes the
+// field's surface-base (DeepField.astro).
 //
 // The two Basic Pages of the About section take it too (Feature 012 #368; spec #365 "A Basic Page",
-// decision 2): title and summary alone, with no row of pills
+// decision 2): title and summary alone, with no pill
 // (src/components/BasicPageContent.astro); on /about, on a list's field before its tiles (#371;
 // src/pages/about/index.astro).
 //
@@ -31,9 +26,7 @@
 // (`hero-enter`, src/styles/global.css; spec #280 "Motion"). The breadcrumb shows at once, so
 // nothing the keyboard reaches first is held back, as on a list's heading.
 import { breadcrumbTrail, type Crumb, type NavigationSection } from "../lib/navigation";
-import type { Instant } from "../lib/dated-lists";
 import Breadcrumb from "./Breadcrumb.astro";
-import DateText from "./DateText.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
@@ -43,9 +36,7 @@ interface Props {
 	crumbs: Crumb[];
 	title: string;
 	summary?: string | null;
-	/** A Health Report's report date, in an accent-warm pill after "วันที่รายงาน". */
-	reportDate?: Instant;
-	/** The outlined pill's words beside the date, such as a Health Report's type. */
+	/** The outlined pill's words, such as a MOIT's fiscal year. */
 	outlined?: string;
 	/** Words that open the title in accent-warm, such as a MOIT's "MOIT n". */
 	titlePrefix?: string;
@@ -53,33 +44,17 @@ interface Props {
 	largest?: "h1" | "h2";
 }
 
-const {
-	section,
-	crumbs,
-	title,
-	summary,
-	reportDate,
-	outlined,
-	titlePrefix,
-	largest = "h1",
-} = Astro.props;
+const { section, crumbs, title, summary, outlined, titlePrefix, largest = "h1" } = Astro.props;
 ---
 
 <header class="flex max-w-3xl flex-col gap-6">
 	<Breadcrumb onField items={breadcrumbTrail(section, crumbs)} />
 	<div class="hero-enter flex flex-col gap-3">
-		{(reportDate || outlined) && (
-			<p class="flex flex-wrap items-center gap-2 text-small font-semibold">
-				{reportDate && (
-					<span class="rounded-pill border border-transparent bg-accent-warm px-3 py-0.5 text-brand-dark">
-						วันที่รายงาน <DateText value={reportDate} />
-					</span>
-				)}
-				{outlined && (
-					<span class="rounded-pill border border-surface-base/40 px-3 py-0.5 wrap-anywhere">
-						{outlined}
-					</span>
-				)}
+		{outlined && (
+			<p class="flex text-small font-semibold">
+				<span class="rounded-pill border border-surface-base/40 px-3 py-0.5 wrap-anywhere">
+					{outlined}
+				</span>
 			</p>
 		)}
 		<h1 class:list={["text-h3 wrap-anywhere sm:text-h2", largest === "h1" && "lg:text-h1"]}>

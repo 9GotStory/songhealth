@@ -1,7 +1,7 @@
 // What a page of one item shows of its list at its foot (Feature 021 #699; spec #692 "New rules"
 // 4): the first of the list, in the list's order, without the page's own item: four for a News
-// page's "ข่าวล่าสุด" and for an Activity's "กิจกรรมล่าสุด" (#701), and two for a Health Content
-// page's "ความรู้สุขภาพอื่น" (#700).
+// page's "ข่าวล่าสุด" and for an Activity's "กิจกรรมล่าสุด" (#701), three for a Health Report's
+// "รายงานสุขภาพอื่น" (#708), and two for a Health Content page's "ความรู้สุขภาพอื่น" (#700).
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -52,6 +52,25 @@ describe("the items at a page's foot", () => {
 		}
 		assert.deepEqual(idsOf(othersAtFoot(listOf("b", "a"), "b", 2)), ["a"]);
 		assert.deepEqual(othersAtFoot(listOf("a"), "a", 2), []);
+	});
+
+	it("are three for a page that shows three, without the page's own item, the fourth taking its place", () => {
+		for (const [own, expected] of [
+			["z", ["d", "c", "b"]],
+			["d", ["c", "b", "a"]],
+			["c", ["d", "b", "a"]],
+			["b", ["d", "c", "a"]],
+			["a", ["d", "c", "b"]],
+		] as const) {
+			assert.deepEqual(
+				idsOf(othersAtFoot(listOf("d", "c", "b", "a"), own, 3)),
+				expected,
+				`the page's own item is ${own}`,
+			);
+		}
+		assert.deepEqual(idsOf(othersAtFoot(listOf("c", "b", "a"), "b", 3)), ["c", "a"]);
+		assert.deepEqual(idsOf(othersAtFoot(listOf("b", "a"), "b", 3)), ["a"]);
+		assert.deepEqual(othersAtFoot(listOf("a"), "a", 3), []);
 	});
 
 	it("are as many as there are when the list holds fewer", () => {

@@ -126,6 +126,41 @@ import {
 	wordsUnderDrawings,
 } from "./public.helpers";
 
+/** The H1's sizes on the deep field on both sides of `sm` and `lg` (docs/design/DESIGN.md §4.1). */
+const TITLE_SIZES = { 639: "24px", 640: "34px", 1023: "34px", 1024: "46px" };
+
+/** The page's one H1's size at those widths; the page is left at the desktop width. */
+async function titleSizes(page: Page) {
+	const sizes: Record<string, string> = {};
+	for (const width of Object.keys(TITLE_SIZES).map(Number)) {
+		await page.setViewportSize({ width, height: 900 });
+		sizes[width] = await page
+			.getByRole("heading", { level: 1 })
+			.evaluate((title) => getComputedStyle(title).fontSize);
+	}
+	await page.setViewportSize(DESKTOP_VIEWPORT);
+	return sizes;
+}
+
+/**
+ * How the words of a row's download lie in it, on one line or two: centred, their type and size
+ * unbroken, 8 px or more from its upper and lower edges (docs/design/DESIGN.md §7.3; #317).
+ */
+const downloadWords = (download: Locator) =>
+	download.evaluate((link) => {
+		const size = [...link.querySelectorAll("span")].find((span) =>
+			span.textContent.trim().startsWith("("),
+		);
+		const words = size?.parentElement;
+		if (!size || !words) return "no type and size";
+		const [box, text] = [link.getBoundingClientRect(), words.getBoundingClientRect()];
+		return {
+			align: getComputedStyle(words).textAlign,
+			sizeLines: size.getClientRects().length,
+			inset: Math.min(text.top - box.top, box.bottom - text.bottom) >= 7.5,
+		};
+	});
+
 /**
  * The About Document pages, each with the Document Type it lists (spec #51), its lead and the icon
  * of its heading on the deep field (Feature 012 #366; spec #365 decision 4).
@@ -486,10 +521,12 @@ test.describe("an About Document page's rows", () => {
 				seen[`${path} at ${width}`] = {
 					summary: (await summary.isVisible()) ? await shownLines(summary) : "hidden",
 					gap: Math.round(lower.y - (upper.y + upper.height)),
+					download: await downloadWords(parts.download),
 				};
 				expected[`${path} at ${width}`] = {
 					summary: width >= 640 ? { lines: 2, clamped: true } : "hidden",
 					gap: 14,
+					download: { align: "center", sizeLines: 1, inset: true },
 				};
 			}
 		}
@@ -851,6 +888,8 @@ test.describe("/about on the field", () => {
 		const header = await readHeaderOnField(page, { pills: [] });
 		seen.header = header.seen;
 		expected.header = header.expected;
+		seen.sizes = await titleSizes(page);
+		expected.sizes = TITLE_SIZES;
 		const lead = parts.field.getByText(summary.split("\n")[0]);
 		seen.summary =
 			(await lead.count()) === 1 &&
@@ -1090,6 +1129,7 @@ test("/about/organization renders the published organization Basic Page under �
 		under: content && { text: content.summary, lines: 1 },
 	});
 	expect(seen, "the organization page's header on the field").toEqual(expected);
+	expect(await titleSizes(page), "its H1 on both sides of sm and lg").toEqual(TITLE_SIZES);
 	const field = fieldParts(page).field;
 	const gaps: number[] = [];
 	for (const width of [1023, 1024]) {

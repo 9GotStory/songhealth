@@ -6,7 +6,7 @@
 // Policies, Plans and Results list the Documents of one Document Type each: the reference terms
 // `policy`, `plan` and `result` that the model-update step adds (scripts/model-update.mjs).
 
-import type { Destination, DestinationIconName } from "./destinations";
+import type { AboutDestination, DestinationIconName } from "./destinations";
 
 /** The About section's own title, its main-navigation label. */
 export const ABOUT_TITLE = "เกี่ยวกับเรา";
@@ -73,7 +73,7 @@ export const ABOUT_DOCUMENT_LISTS = {
  * โครงสร้างองค์กร with `network`, its page having no heading icon, and the published `organization`
  * Basic Page's summary, none while that page is not published or gives none.
  */
-export function aboutDestinations(organizationSummary?: string): Destination[] {
+export function aboutDestinations(organizationSummary?: string): AboutDestination[] {
 	const summary = organizationSummary?.trim() ? organizationSummary : undefined;
 	return [
 		{ href: ORGANIZATION_PATH, title: "โครงสร้างองค์กร", icon: "network", summary },

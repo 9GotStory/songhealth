@@ -43,8 +43,9 @@ interface Props {
 	tall?: boolean;
 	/**
 	 * More room between the words and the card under them, clear of the drawing at its corner, on the
-	 * two pages of the Health Services (Product Owner, 2026-12-30: #706 comment 8212965762) and on a
-	 * Service's (#707 comment 8218154201, item 1).
+	 * two pages of the Health Services (Product Owner, 2026-12-30: #706 comment 8212965762), on a
+	 * Service's (#707 comment 8218154201, item 1), on a Health Report's (#708 comment 8222829012,
+	 * item 4) and on a Document's (#708 comment 8225354397, item 2).
 	 */
 	clearsDrawing?: boolean;
 	/** The drawings around the centred words, by the corner each stands at. */
@@ -71,7 +72,7 @@ const {
 } = Astro.props;
 
 // Rendered once here, since `Astro.slots.has` tells only that a page passed the slot, not that it
-// shows something (CardOverField.astro).
+// shows something.
 const underCard = withCard ? (await Astro.slots.render("under-card"))?.trim() : undefined;
 ---
 

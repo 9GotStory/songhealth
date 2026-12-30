@@ -17,16 +17,13 @@
 // Content list", "Health Content page"): the list with its Health Topics as chips and its items as
 // text cards, the page with its picture whole in the hero's card, its text in one column and the
 // two newest others under it.
-// /health and /health/reports open on the deep field (Feature 011 #339; spec #338 "Decisions", 5
-// and 13): /health under the label สุขภาพ with its two destinations over the field's lower edge, as
-// white cards with an icon since Feature 014 (#420; spec #417 "The cards"), and /health/reports
-// under the same label with its rows and pager there (testListOnField), each report a white row
-// with the report's tile and one link over the whole row (#342; spec #338 "The Health Reports
-// list"). A Health Report's page opens on the field with the Post page's header and one white card
-// over the field's edge, its report Document's file first, then a rule and its details (#343; spec
-// #338 "The three pages: the header", "The card over the field's edge", decision 9); a report whose
-// Document is unpublished or whose file cannot be served shows the report's unavailable notice
-// there instead.
+// /health, /health/reports and a report's page open on the light hero too (Feature 021 #708; spec
+// #692 "Health hub", "Health Reports list", "Health Report page"): /health with its two
+// destinations as Service cards, each on a tint of its own with its area's drawing; /health/reports
+// with its reports as directory rows in one white panel, each one link over the whole row; and a
+// report's page with its report Document in the hero's card and the first three other reports at
+// its foot. A report whose Document is unpublished or whose file cannot be served shows the
+// report's unavailable notice in the card instead.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -34,8 +31,8 @@
 // terms and media made through the native API, and removed afterwards. The runtime may hold other
 // entries (the demo dataset, the Product Owner's own), so assertions look only at this suite's
 // uniquely titled fixtures, or at a list narrowed to this suite's own Health Topic. Health Reports
-// that must lead the list are dated from 2030 on, after any real report; the paging test's are
-// dated latest, since earlier tests' fixtures stay until the suite ends. A synthetic News item
+// that must lead the list are dated from 2030 on, after any real report: the paging test's in 2031,
+// and in 2032 the ones a test returns to draft at its end (LeadingEntries). A synthetic News item
 // stands for another list that carries a topic. One test needs a list with no Health Content at
 // all: it returns every published item to draft and publishes each again at its own date
 // (public.helpers.ts BorrowedEntries).
@@ -83,104 +80,103 @@ import {
 } from "./cms.helpers";
 import {
 	boxOf,
-	cardOverFieldEdge,
-	cardOverFieldEdgeAsSpecified,
 	chipsOf,
 	chipsWith,
+	dateTileRowAnswers,
 	DESKTOP_VIEWPORT,
-	detailOf,
+	directoryRow,
+	directoryRowAsSpecified,
+	directoryRowLies,
+	directoryRowsOf,
 	drawingRounds,
+	drawingsShown,
 	emptyLook,
 	emptyLookAsSpecified,
 	emptyStateAsSpecified,
 	emptyStateShown,
-	pressedView,
-	stopsMissed,
+	emptyViewAsSpecified,
+	emptyViewShown,
 	entersAfter,
 	expect,
-	expectBlocksOverFieldEdge,
 	expectBreadcrumb,
-	expectDestinationCardsUnderPointer,
 	expectFilteredEmpty,
 	expectFocusRingWhole,
-	expectGridRevealsBelowShortWindow,
 	expectImageLoaded,
 	expectLiftsAlike,
-	expectListMovesOnlyWhenAllowed,
 	expectNoAxeViolations,
 	expectPictureWhole,
-	expectPostTitleSizes,
 	expectPreviewRenders,
+	expectRisesUnderPointer,
 	expectSiteNotFound,
 	expectTextsWhole,
 	expectVisibleFocusOnEveryStop,
-	fieldParts,
-	fileBlockAsSpecified,
-	fileBlockAt,
-	fileBlockLook,
-	fileBlockLookAsSpecified,
-	fileBlockOf,
+	fileCardAnswers,
+	fileCardAsSpecified,
+	fileCardLies,
 	fluid,
 	gutterAt,
 	heldBack,
 	HERO_WIDTHS,
+	heroFormAsSpecified,
 	heroFormOf,
+	heroLabelAsSpecified,
+	heroPills,
+	holdsNoLines,
 	HOME_CRUMB,
 	isoDay,
+	itemHeroAt,
+	itemPageKeyboard,
+	itemPageMotion,
+	itemPageMotionAsSpecified,
 	itemsPerRow,
 	keepsEdge,
-	keyboardHrefsFrom,
 	LeadingEntries,
-	lightRowTile,
-	lightRowTileStates,
 	lightsOf,
-	linkCoversRow,
-	LIST_END,
 	linesOf,
+	LIST_END,
 	listedItem,
 	listedTitles,
-	listHeading,
 	LONGEST_TITLE,
 	LONGEST_TOPIC,
 	menuEntry,
 	MOBILE_VIEWPORT,
-	movingSurface,
 	ownTitles,
 	pageDrawn,
+	panelAsSpecified,
+	panelOf,
 	PHONE_VIEWPORT,
-	pointAtRowEdge,
-	pressInside,
-	readDestinationCards,
+	pressedView,
+	pressLowerCorner,
+	pressOpens,
 	readFocusBelowWindow,
-	readHeaderOnField,
 	roomUnderHero,
 	roundsOf,
-	rowShadow,
-	rowTileLook,
-	rowTileShape,
-	rowTileShapeAt,
-	rowTileStates,
+	rowsAtFootAsSpecified,
+	rowsAtFootLie,
+	rowsMotion,
 	SECTION_CRUMBS,
 	settled,
 	SHOWN_BY_FOCUS_ALONE,
+	shownAddress,
 	shownBox,
 	shownLines,
 	shownOpacity,
 	shownWhole,
 	siteTitleParts,
 	smallTargets,
+	stopsMissed,
 	test,
 	testAccessibilityAndReflow,
-	testHeadingOnField,
-	testListOnField,
 	textStyle,
 	thaiDate,
+	tileOverWords,
 	tokenColor,
-	type DestinationCard,
-	unavailableNoticeIn,
+	tokenShadow,
 	unsizedPicture,
 	waveAndNext,
 	whileNonePublished,
+	wholeRowOpens,
+	withLargeText,
 } from "./public.helpers";
 
 /** The fixed number of Health Content items a list page shows. */
@@ -191,38 +187,46 @@ const REPORTS_PAGE_SIZE = 20;
 /** The lead of /health/content, under its heading. */
 const CONTENT_LEAD = "ความรู้ด้านสุขภาพสำหรับประชาชนในอำเภอสอง เลือกประเด็นสุขภาพที่สนใจได้";
 
-/** The heading of /health, the Health Information hub. */
-const HEALTH_HEADING = {
-	label: "สุขภาพ",
+/** /health, the Health Information hub, and /health/reports, as their heroes show them. */
+const HUB = {
+	path: "/health",
 	title: "ข้อมูลสุขภาพ",
 	lead: "ความรู้สุขภาพสำหรับประชาชน และรายงานสุขภาพของสำนักงานสาธารณสุขอำเภอสองและเครือข่าย",
+	drawings: ["heart", "leaf"],
+};
+const REPORTS = {
+	path: "/health/reports",
+	title: "รายงานสุขภาพ",
+	lead: "รายงานด้านสุขภาพของสำนักงานสาธารณสุขอำเภอสองและเครือข่าย พร้อมเอกสารรายงานฉบับเต็ม",
+	drawings: ["document", "folder"],
 };
 
-/** The lead of /health/reports, under its heading. */
-const REPORTS_LEAD =
-	"รายงานด้านสุขภาพของสำนักงานสาธารณสุขอำเภอสองและเครือข่าย พร้อมเอกสารรายงานฉบับเต็ม";
-
 /**
- * /health's two cards, in order, each the link to its area with its list's heading icon and its
- * list's lead as its summary (spec #417 decisions 4 and 5). Both summaries take more than three
- * lines at 640 px (spec #417 "The cards": cut from 640 to 680 px, Health Reports' to 750 px).
+ * /health's two cards, in order, each the link to its area with its area's drawing, a tint of its
+ * own and its list's lead as its summary.
  */
 const HEALTH_CARDS = [
 	{
 		title: "ความรู้สุขภาพ",
 		href: "/health/content",
-		icon: "heart-pulse",
 		summary: CONTENT_LEAD,
-		cutAt: [640],
+		drawing: "book",
+		tint: "procurement-border",
 	},
 	{
-		title: "รายงานสุขภาพ",
-		href: "/health/reports",
-		icon: "file-chart-column",
-		summary: REPORTS_LEAD,
-		cutAt: [640, 768],
+		title: REPORTS.title,
+		href: REPORTS.path,
+		summary: REPORTS.lead,
+		drawing: "chart",
+		tint: "sage",
 	},
-] as const satisfies readonly DestinationCard[];
+];
+
+/** The Lucide icon in the tile of a Health Report's row. */
+const REPORT_ICON = "file-chart-column";
+/** The heading over the other Health Reports at the foot of a report's page, and its link. */
+const OTHER_REPORTS = "รายงานสุขภาพอื่น";
+const ALL_REPORTS = "รายงานสุขภาพทั้งหมด";
 
 /** The name of a row of Health Topics as chips, on the list and on an item's page. */
 const TOPICS_ROW = "ประเด็นสุขภาพ";
@@ -266,12 +270,38 @@ const publishContent = (content: DraftFixture, publishedAt?: string) =>
 const publishReport = (report: DraftFixture, publishedAt?: string) =>
 	publishEntryAt(admin, "health_reports", report.id, publishedAt);
 
-/** The list that holds /health's cards. */
-const healthCards = (page: Page) =>
-	page
-		.getByRole("main")
-		.getByRole("list")
-		.filter({ has: page.getByRole("link", { name: HEALTH_CARDS[0].title, exact: true }) });
+/** The parts of /health or of /health/reports, as the page shows them now. */
+function areaParts(page: Page, { lead }: { lead: string }) {
+	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	return {
+		main,
+		hero,
+		breadcrumb: page.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+		title: main.getByRole("heading", { level: 1 }),
+		lead: hero.getByText(lead, { exact: true }),
+		/** The list of the hub's cards, or of the reports' rows. */
+		list: main.getByRole("list").filter({ has: page.getByRole("article") }),
+		items: main.getByRole("article"),
+		pager: page.getByRole("navigation", { name: "การแบ่งหน้า" }),
+		message: main.getByTestId("empty-panel"),
+	};
+}
+
+/** How the hero of /health or of /health/reports lies as the page is laid out now. */
+async function areaHero(page: Page, area: { lead: string }) {
+	const { hero, breadcrumb, title, lead } = areaParts(page, area);
+	return heroFormOf(page, {
+		hero,
+		words: [breadcrumb, title, lead],
+		title,
+		card: hero.locator("section"),
+	});
+}
+
+/** The same as DESIGN.md §7.9 has it. */
+const areaHeroAt = (width: number, { drawings }: { drawings: readonly string[] }) =>
+	heroFormAsSpecified(width, { words: 3, card: false, drawings });
 
 /** The main navigation's ข้อมูลสุขภาพ item. */
 const healthNavItem = (page: Page) => menuEntry(page, "ข้อมูลสุขภาพ");
@@ -310,130 +340,374 @@ test("with no published Health Content, /health/content opens on the centred her
 });
 
 // Next, while the runtime holds only this suite's Health Reports and the demo dataset's: the list
-// with none returns each to draft for its case (testListOnField). Its own reports, published at
-// LIST_END without a report date, follow every other test's.
-testListOnField({
-	path: "/health/reports",
-	crumbs: [HOME_CRUMB, SECTION_CRUMBS.health],
-	heading: { label: "สุขภาพ", title: "รายงานสุขภาพ", lead: REPORTS_LEAD },
-	icon: "file-chart-column",
-	collection: "health_reports",
-	pageSize: REPORTS_PAGE_SIZE,
-	noneYet: "ยังไม่มีรายงานสุขภาพ",
-	pastLast: "ไม่พบรายงานสุขภาพในหน้านี้",
-	admin: () => admin,
-	publishItem: async (label) => {
-		const report = await createReport(label);
-		await publishReport(report, LIST_END);
-		return report;
-	},
-	// Each row reveals as it comes into the window (Feature 011 #342; spec #338 "Motion").
-	itemsMove: "rows",
-});
-
-testHeadingOnField({
-	path: "/health",
-	crumbs: [HOME_CRUMB],
-	heading: HEALTH_HEADING,
-	icon: "heart-pulse",
-});
-
-test("/health shows its two destinations as white cards with an icon over the field's lower edge, ความรู้สุขภาพ then รายงานสุขภาพ, each one link named by its H2 with its list's heading icon in a decorative tile and from 640 px its list's lead, cut at three lines at 640 px: one to a row at 320, 375 and 639 px and two at 640, 768, 1,023, 1,024 and 1,440 px, 12 px apart below 640 px and 20 px from 640 px, each card white, radius 22, 144 px high or more from 640 px, below 640 px a short row; the cards start over the field's edge and the keyboard reaches them in order after the breadcrumb", async ({
-	page,
-}) => {
-	await page.goto("/health");
-	const grid = healthCards(page);
-	const { seen, expected } = await readDestinationCards(
-		page,
-		grid.getByRole("listitem"),
-		HEALTH_CARDS,
-		(width) => (width < 640 ? 1 : 2),
-		[320, 375, 639, 640, 768, 1023, 1024, 1440],
-	);
-	const heading = listHeading(page, HEALTH_HEADING);
-	await expectBlocksOverFieldEdge(page, heading.field, [heading.lead], [["the cards", grid]]);
-	seen.keyboard = await keyboardHrefsFrom(
-		page,
-		heading.breadcrumb.getByRole("link"),
-		HEALTH_CARDS.length,
-	);
-	expected.keyboard = HEALTH_CARDS.map(({ href }) => href);
-	expect(seen, "/health's cards").toEqual(expected);
-});
-
-test("on /health under the pointer each card turns brand-primary with the deep shadow as a catalog card and stays in place with reduced motion, its focus ring inside its edge, brand-primary and accent-warm under the pointer; with motion allowed it rises 8 px and a press on the strip it left opens its page; the breadcrumb's focus ring on the field is accent-warm and whole, and each card opens its page by Enter", async ({
-	page,
-}) => {
-	await page.goto("/health");
-	const crumb = listHeading(page, HEALTH_HEADING).breadcrumb.getByRole("link");
-	await crumb.focus();
-	await expectFocusRingWhole(crumb, "the หน้าแรก crumb");
-	await expect(crumb, "the หน้าแรก crumb: the field's focus ring").toHaveCSS(
-		"outline-color",
-		await tokenColor(page, "accent-warm"),
-	);
-	await expectDestinationCardsUnderPointer(page, "/health", healthCards(page), HEALTH_CARDS);
-});
-
-test("/health moves only when motion is allowed: the heading and then the lead rise in as the page opens while the breadcrumb shows at once, each card reveals as it comes into the window and shows whole while it holds the keyboard's focus, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
+// with none, and the foot of a page with no other, one and two others.
+test("with no published Health Report, /health/reports opens on its centred hero over the empty state's card with the chart and ยังไม่มีรายงานสุขภาพ, with no way back, no row and no pager; a report alone ends its page with its hero and 56 px, and with one or two others รายงานสุขภาพอื่น has as many rows", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
-	await expectListMovesOnlyWhenAllowed(page, "/health", listHeading(page, HEALTH_HEADING), [], {
-		grid: healthCards(page),
+	const [own, second, third] = [
+		await createReport("alone"),
+		await createReport("one-other"),
+		await createReport("two-others"),
+	];
+	await whileNonePublished(admin, "health_reports", async () => {
+		const { hero, items, pager, message } = areaParts(page, REPORTS);
+		const response = await page.goto(REPORTS.path);
+		const seen: Record<string, unknown> = {
+			status: response?.status(),
+			form: await areaHero(page, REPORTS),
+			counts: [await items.count(), await pager.count()],
+			...(await emptyStateShown(message, hero)),
+		};
+		const tint = await tokenColor(page, "bg-page");
+		const expected: typeof seen = {
+			status: 200,
+			form: areaHeroAt(1440, REPORTS),
+			counts: [0, 0],
+			...(await emptyStateAsSpecified(page, "ยังไม่มีรายงานสุขภาพ", "chart")),
+		};
+		// A window this low leaves no room under the hero by itself.
+		await page.setViewportSize({ width: 1440, height: 300 });
+		await publishLeading(own);
+		await page.goto(pathOf(own));
+		const { main, foot, others } = pageParts(page);
+		seen.alone = {
+			sections: await main.getByRole("heading", { level: 2 }).allInnerTexts(),
+			list: await main.locator(`a[href="${REPORTS.path}"]`).count(),
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+			room: (await hero.count()) === 1 && (await roomUnderHero(page)),
+		};
+		expected.alone = {
+			sections: ["เอกสารรายงาน"],
+			// The breadcrumb's.
+			list: 1,
+			wave: { wave: tint, whole: true, next: tint },
+			room: 56,
+		};
+		for (const [other, rows] of [
+			[second, [second.title]],
+			[third, [third.title, second.title]],
+		] as const) {
+			await publishLeading(other);
+			await page.goto(pathOf(own));
+			seen[other.title] = [await foot.count(), await others.getByRole("heading").allInnerTexts()];
+			expected[other.title] = [1, rows];
+		}
+		expect(seen).toEqual(expected);
 	});
-
-	await expectGridRevealsBelowShortWindow(page, "/health", healthCards(page), "a card");
 });
 
-test.describe("/health without JavaScript", () => {
+test("on the demo dataset /health/reports names each report's type, its report date when it has one, its fiscal year, its summary and its period, and the page of its dengue report shows its label, its facts, its Document's card and at its foot the first three others of the list", async ({
+	page,
+}) => {
+	const dengue = `${REPORTS.path}/demo-report-dengue-q4`;
+	await page.goto(REPORTS.path);
+	const listed = await directoryRowsOf(areaParts(page, REPORTS).items, REPORT_ICON);
+	const demo = (slug: string) => listed.find((row) => row.page === `${REPORTS.path}/${slug}`);
+	const [situation, performance] = [
+		demo("demo-report-dengue-q4"),
+		demo("demo-report-performance-2569"),
+	];
+	const { label, facts, card, download, others } = pageParts(page, "รายงานสถานการณ์โรค");
+	const seen: Record<string, unknown> = {
+		dated: situation?.lines[0]?.replace(/ \d+ \S+ \d+ /, " <date> "),
+		datedUnder: situation?.lines.slice(2),
+		undated: performance?.lines[0],
+		undatedUnder: performance?.lines.slice(2),
+	};
+	await page.goto(dengue);
+	seen.page = {
+		label: await label.count(),
+		terms: await facts.getByRole("term").allInnerTexts(),
+		card: await card.getByRole("heading").allInnerTexts(),
+		download: await download.count(),
+		others: (await directoryRowsOf(others, REPORT_ICON)).map((row) => row.lines),
+	};
+	expect(seen).toEqual({
+		dated: "รายงานสถานการณ์โรค · <date> · ปีงบประมาณ 2569",
+		datedUnder: [
+			"จำนวนผู้ป่วย อัตราป่วย และการดำเนินงานควบคุมโรคไข้เลือดออกรายตำบล",
+			"ช่วงเวลาของรายงาน: กรกฎาคม – กันยายน 2569",
+		],
+		undated: "รายงานผลการดำเนินงาน · ปีงบประมาณ 2569",
+		undatedUnder: [
+			"สรุปผลการดำเนินงานตามตัวชี้วัดสำคัญของเครือข่ายบริการสุขภาพอำเภอสอง",
+			"ช่วงเวลาของรายงาน: ตุลาคม 2568 – กันยายน 2569",
+		],
+		page: {
+			label: 1,
+			terms: ["วันที่รายงาน", "ช่วงเวลาของรายงาน", "ปีงบประมาณ", "เจ้าของ/แหล่งที่มา"],
+			card: ["เอกสารรายงาน"],
+			download: 1,
+			others: listed
+				.filter((row) => row.page !== dengue)
+				.slice(0, 3)
+				.map((row) => row.lines),
+		},
+	});
+});
+
+test("/health and /health/reports open on the centred hero: the breadcrumb, the H1, 52 px at most, and the lead one under another in the middle, with no label and no icon over the H1; from 1,024 px a heart and a leaf, and a document and a folder, at the top corners reach no word, and none show below; the hero's wave is the colour of the section under it", async ({
+	page,
+}) => {
+	await publishLeading(await createReport("hero", { data: { report_at: in2032(1, 1) } }));
+	await page.goto(HUB.path);
+	const tint = await tokenColor(page, "bg-page");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const area of [HUB, REPORTS]) {
+		await page.goto(area.path);
+		const { hero, breadcrumb, title } = areaParts(page, area);
+		const shown = (await hero.count()) === 1;
+		seen[area.path] = {
+			title: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
+			// No label over the H1: the hero's words are the breadcrumb, the H1 and the lead.
+			words: shown && (await hero.innerText()).split(/\n+/),
+			icons:
+				(await hero.locator("svg.lucide").count()) -
+				(await breadcrumb.locator("svg.lucide").count()),
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+		};
+		expected[area.path] = {
+			title: [area.title],
+			words: ["หน้าแรก", ...(area === HUB ? [] : [HUB.title]), area.title, area.title, area.lead],
+			icons: 0,
+			wave: { wave: tint, whole: true, next: tint },
+		};
+		for (const width of HERO_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			const where = `${area.path} at ${width} px`;
+			seen[where] = {
+				form: await areaHero(page, area),
+				size: Math.round((await textStyle(title)).size * 10),
+				small: await smallTargets(hero),
+			};
+			expected[where] = {
+				form: areaHeroAt(width, area),
+				size: Math.round(fluid(width, 30, 0.044, 52) * 10),
+				small: [],
+			};
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("/health shows its two destinations as Service cards on the page's tint, ความรู้สุขภาพ in blue with a book, then รายงานสุขภาพ in sage with a chart: each one link named by its H2 alone, over its list's whole lead at every width; one to a row below 640 px and two from 640 px, never three, all of a row as high, 12 px apart, 16 px from 768 px and 24 px from 1,100 px, with the same room over and under them", async ({
+	page,
+}) => {
+	await page.goto(HUB.path);
+	const { list, items: cards } = areaParts(page, HUB);
+	const surfaces = cards.getByTestId("service-surface");
+	const seen: Record<string, unknown> = {
+		cards: await cards.evaluateAll((all) =>
+			all.map((card) => [
+				card.querySelector("h2")?.textContent.trim(),
+				[...card.querySelectorAll("a")].map((link) => link.getAttribute("href")),
+			]),
+		),
+		named: await Promise.all(
+			HEALTH_CARDS.map(({ title }) =>
+				cards.getByRole("link", { name: title, exact: true }).count(),
+			),
+		),
+		drawings: await drawingsShown(list),
+		tints: await surfaces.evaluateAll((all) =>
+			all.map(
+				(surface) => /135deg[^,]*, (.+?\)) 0%/.exec(getComputedStyle(surface).backgroundImage)?.[1],
+			),
+		),
+		names: await cards
+			.getByRole("heading")
+			.evaluateAll((all) => all.map((name) => getComputedStyle(name).fontSize)),
+	};
+	const expected: typeof seen = {
+		cards: HEALTH_CARDS.map(({ title, href }) => [title, [href]]),
+		named: [1, 1],
+		drawings: { names: HEALTH_CARDS.map(({ drawing }) => drawing), hidden: true },
+		tints: await Promise.all(HEALTH_CARDS.map(({ tint }) => tokenColor(page, tint))),
+		names: ["22px", "22px"],
+	};
+	const tint = await tokenColor(page, "bg-page");
+	for (const width of [320, 375, 639, 640, 767, 768, 1023, 1024, 1099, 1100, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const [first, second] = [(await shownBox(cards.nth(0)))!, (await shownBox(cards.nth(1)))!];
+		const wide = width >= 640;
+		seen[width] = {
+			lines: [await linesOf(cards.nth(0)), await linesOf(cards.nth(1))],
+			rows: await itemsPerRow(cards),
+			apart: Math.round(
+				wide ? second.x - first.x - first.width : second.y - first.y - first.height,
+			),
+			alike: !wide || Math.abs(first.height - second.height) < 1,
+			section: await list.evaluate((list) => {
+				const band = list.closest("section");
+				if (!band) return "no section";
+				const [outer, inner] = [band.getBoundingClientRect(), list.getBoundingClientRect()];
+				return [
+					getComputedStyle(band).backgroundColor,
+					Math.round(inner.top - outer.top),
+					Math.round(outer.bottom - inner.bottom),
+				];
+			}),
+		};
+		const room = Math.round(fluid(width, 28, 0.04, 56));
+		expected[width] = {
+			lines: HEALTH_CARDS.map(({ title, summary }) => [title, summary]),
+			rows: wide ? [2] : [1, 1],
+			apart: width >= 1100 ? 24 : width >= 768 ? 16 : 12,
+			alike: true,
+			section: [tint, room, room],
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("each card of /health opens its area from its drawing, its summary, its lower corner and by Enter; under the pointer and on the keyboard's focus it takes the lifted shadow, with motion allowed it rises 4 px, and a press on the strip it left opens its area", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	await page.goto(HUB.path);
+	const lifted = await tokenShadow(page, "lift");
+	for (const [index, { title, href, summary }] of HEALTH_CARDS.entries()) {
+		const card = areaParts(page, HUB).items.nth(index);
+		const link = card.getByRole("link");
+		const surface = card.getByTestId("service-surface");
+		const opened: string[] = [];
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		for (const part of [
+			card.locator('[data-testid^="drawing-"]'),
+			card.getByText(summary, { exact: true }),
+		]) {
+			await page.goto(HUB.path);
+			const box = await shownBox(part);
+			const middle = box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			opened.push(
+				middle ? await pressOpens(page, card, middle, "a part of the card", HUB.path) : "none",
+			);
+		}
+		for (const press of [() => pressLowerCorner(page, card, title), () => link.press("Enter")]) {
+			await page.goto(HUB.path);
+			await press();
+			await page.waitForURL(`**${href}`, { timeout: 2_000 }).catch(() => undefined);
+			opened.push(shownAddress(page));
+		}
+		await page.goto(HUB.path);
+		const shadow = () => surface.evaluate((element) => getComputedStyle(element).boxShadow);
+		await page.mouse.move(0, 0);
+		const atRest = await shadow();
+		await link.hover();
+		const pointed = await shadow();
+		await page.mouse.move(0, 0);
+		await page.keyboard.press("Tab");
+		await expectFocusRingWhole(link, title);
+		seen[title] = { opened: [...new Set(opened)], shadows: [atRest, pointed, await shadow()] };
+		expected[title] = { opened: [href], shadows: ["none", lifted, lifted] };
+	}
+	expect(seen).toEqual(expected);
+	for (const [index, { href }] of HEALTH_CARDS.entries()) {
+		await page.goto(HUB.path);
+		const card = areaParts(page, HUB).items.nth(index);
+		await expectRisesUnderPointer(page, card, card.getByTestId("service-surface"), 4);
+		await expect(page).toHaveURL(href);
+	}
+});
+
+test("/health moves only when motion is allowed: its hero shows at once, each drawing there plays one round, and a card below the window waits and shows as it comes in or takes the keyboard's focus; with reduced motion preferred, and on paper, nothing moves; under forced colours a card keeps an edge and draws no tint, and the hero draws no light", async ({
+	page,
+}) => {
+	const { hero, title, lead, items } = areaParts(page, HUB);
+	const motion = await itemPageMotion(page, HUB.path, {
+		hero,
+		parts: [title, lead],
+		last: items.last(),
+	});
+	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+	await page.goto(HUB.path);
+	const surfaces = items.getByTestId("service-surface");
+	const edges = [await keepsEdge(surfaces.first()), await keepsEdge(surfaces.last())];
+	const tints = await surfaces.evaluateAll((all) =>
+		all.map((one) => getComputedStyle(one).backgroundImage),
+	);
+	expect({ ...motion, edges, tints, lights: await lightsOf(hero) }).toEqual({
+		...itemPageMotionAsSpecified(HUB.drawings, 2),
+		edges: [true, true],
+		tints: ["none", "none"],
+		lights: [],
+	});
+});
+
+test("on /health the keyboard goes from the breadcrumb to the two cards, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
+	page,
+}) => {
+	await page.goto(HUB.path);
+	const { main, breadcrumb, list } = areaParts(page, HUB);
+	expect(
+		await itemPageKeyboard(page, { main, breadcrumb, parts: [breadcrumb, list], stops: 2 }),
+	).toEqual({
+		order: HEALTH_CARDS.map(({ href }) => href),
+		small: [[], [], [], []],
+		crossed: [],
+	});
+});
+
+test.describe("the hub and the Health Reports without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("/health shows its heading with its label and its lead, and its two cards whole with their summaries", async ({
+	test("/health shows its lead and its two cards whole, /health/reports its rows, and a report's page its words, its card and its foot, and a card, a row, an empty state's way back, the Document and the foot's link and row each open their page", async ({
 		page,
 	}) => {
-		await page.goto("/health");
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText(HEALTH_HEADING.title);
-		await expect(listHeading(page, HEALTH_HEADING).label, "the label above the H1").toBeVisible();
-		await expect(listHeading(page, HEALTH_HEADING).lead).toBeVisible();
-		const seen: Record<string, boolean> = {};
-		for (const { title, summary } of HEALTH_CARDS) {
-			const card = healthCards(page).getByRole("listitem").filter({ hasText: title });
-			seen[title] = await shownWhole(card.getByRole("link", { name: title, exact: true }));
-			seen[summary] = await shownWhole(card.getByText(summary, { exact: true }));
+		test.setTimeout(60_000);
+		const { path, own, others } = await publishWhole("no-js");
+		const seen: Record<string, unknown> = {};
+		const { lead, list, items, message } = areaParts(page, HUB);
+		await page.goto(HUB.path);
+		seen.hub = [
+			await shownWhole(lead),
+			await shownWhole(items.first()),
+			await shownWhole(items.last()),
+		];
+		await page.goto(REPORTS.path);
+		seen.list = [
+			await shownWhole(areaParts(page, REPORTS).lead),
+			await shownWhole(listedItem(page, own.title)),
+		];
+		const { summary, facts, card, documentLink, foot, others: rows } = pageParts(page);
+		await page.goto(path);
+		const parts: boolean[] = [];
+		for (const part of [summary, facts, card, foot]) {
+			if ((await part.count()) === 1) await part.scrollIntoViewIfNeeded();
+			parts.push((await part.count()) === 1 && (await shownWhole(part)));
 		}
-		expect(seen, "/health's cards without JavaScript").toEqual(
-			Object.fromEntries(Object.keys(seen).map((name) => [name, true])),
-		);
-	});
-
-	test("a Health Report's page shows its header on the field, then its card with the report Document's file and download, the rule and the details", async ({
-		page,
-	}) => {
-		const report = await createReport("no-script", {
-			data: {
-				summary: `${SYNTHETIC_FIXTURE_MARK} สรุปรายงานที่อ่านได้โดยไม่ใช้สคริปต์`,
-				report_at: "2026-09-23T17:30:00.000Z",
-				owner_source: `${SYNTHETIC_FIXTURE_MARK} กลุ่มงาน`,
-			},
+		seen.page = parts;
+		const opened: string[] = [];
+		for (const [from, link] of [
+			[HUB.path, items.last().getByRole("link")],
+			[REPORTS.path, list.getByRole("link", { name: own.title, exact: true })],
+			[`${REPORTS.path}?page=10000`, message.getByRole("link")],
+			[path, documentLink],
+			[path, foot.getByRole("link", { name: ALL_REPORTS, exact: true })],
+			[path, rows.last().getByRole("link")],
+		] as const) {
+			await page.goto(from);
+			if ((await link.count()) === 1) await link.click();
+			opened.push(shownAddress(page));
+		}
+		expect({ ...seen, opened }).toEqual({
+			hub: [true, true, true],
+			list: [true, true],
+			page: [true, true, true, true],
+			opened: [
+				REPORTS.path,
+				path,
+				REPORTS.path,
+				`/documents/${reportDocument.slug}`,
+				REPORTS.path,
+				pathOf(others[2]),
+			],
 		});
-		await publishReport(report);
-		await page.goto(`/health/reports/${report.slug}`);
-		const parts = fieldParts(page);
-		const block = fileBlockOf(parts.card, "เอกสารรายงาน", "PDF, 2 KB");
-		const seen: Record<string, boolean> = {
-			title: await shownWhole(parts.title.filter({ hasText: report.title })),
-			date: await shownWhole(parts.field.getByText(`วันที่รายงาน ${REPORT_DAY}`, { exact: true })),
-			document: await shownWhole(
-				parts.card.getByRole("link", { name: reportDocument.title, exact: true }),
-			),
-		};
-		for (const name of ["tile", "heading", "download", "rule", "details"] as const) {
-			seen[name] = await shownWhole(block[name]);
-		}
-		expect(seen, "the header, the file and the details without JavaScript").toEqual(
-			Object.fromEntries(Object.keys(seen).map((name) => [name, true])),
-		);
 	});
 });
 
@@ -1661,7 +1935,7 @@ test("an image or gallery picture in a Health Content body whose media item was 
 	await expect(main.locator("img"), "no other picture stands in for them").toHaveCount(1);
 });
 
-test("/health/reports lists only published Health Reports by report date, an undated one placed by its publication, each with its type, reporting period and fiscal year", async ({
+test("/health/reports lists only published Health Reports by report date, an undated one placed by its publication, whose date its row does not show", async ({
 	page,
 }) => {
 	const type = await createTerm("report_type", "รายงานผลการดำเนินงาน");
@@ -1688,9 +1962,9 @@ test("/health/reports lists only published Health Reports by report date, an und
 		true,
 	);
 	expect((await trashEntry(admin, "health_reports", trashed.id)).ok, "trash").toBe(true);
-	const mayAt = await publishReport(undatedMay, "2026-05-20T03:00:00.000Z");
+	await publishReport(undatedMay, "2026-05-20T03:00:00.000Z");
 	await publishReport(july);
-	const augustAt = await publishReport(undatedAugust, "2026-08-10T03:00:00.000Z");
+	await publishReport(undatedAugust, "2026-08-10T03:00:00.000Z");
 	await publishReport(september, "2026-06-01T03:00:00.000Z");
 
 	const response = await page.goto("/health/reports");
@@ -1711,23 +1985,22 @@ test("/health/reports lists only published Health Reports by report date, an und
 		"published only, by report date, else by publication",
 	).toEqual([september.title, undatedAugust.title, july.title, undatedMay.title]);
 
-	for (const [report, shown] of [
-		[september, "2026-09-02T03:00:00.000Z"],
-		[undatedAugust, augustAt],
-		[july, "2026-07-15T03:00:00.000Z"],
-		[undatedMay, mayAt],
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [report, dates] of [
+		[september, [thaiDate("2026-09-02T03:00:00.000Z")]],
+		[undatedAugust, []],
+		[july, [thaiDate("2026-07-15T03:00:00.000Z")]],
+		[undatedMay, []],
 	] as const) {
 		const row = listedItem(page, report.title);
-		await expect(row.getByRole("link", { name: report.title })).toHaveAttribute(
-			"href",
-			`/health/reports/${report.slug}`,
-		);
-		await expect(row.locator("time"), `${report.title} is dated`).toHaveText(thaiDate(shown));
+		seen[report.title] = {
+			link: await row.getByRole("link", { name: report.title }).getAttribute("href"),
+			dates: await row.locator("time").allInnerTexts(),
+		};
+		expected[report.title] = { link: `/health/reports/${report.slug}`, dates };
 	}
-	const dated = listedItem(page, september.title);
-	await expect(dated.getByText(type.label)).toBeVisible();
-	await expect(dated.getByText("ปีงบประมาณ 2569", { exact: true })).toBeVisible();
-	await expect(dated.getByText("ไตรมาสที่ 4 ปีงบประมาณ 2569")).toBeVisible();
+	expect(seen).toEqual(expected);
 });
 
 /** The `day`th of `month` 2032, after any real Health Report and the paging test's, so it leads. */
@@ -1736,347 +2009,176 @@ const in2032 = (month: number, day: number) => isoDay(2032, month, day);
 /** The Health Reports a test published to lead the list, returned to draft after it. */
 const leading = new LeadingEntries();
 
-/** Publish `report` now, until the test ends (`LeadingEntries`). Returns its publication. */
-async function publishLeading(report: DraftFixture): Promise<string> {
-	const at = await publishReport(report);
+/** Publish `report` now, until the test ends (`LeadingEntries`). */
+async function publishLeading(report: DraftFixture): Promise<void> {
+	await publishReport(report);
 	leading.hold("health_reports", report);
-	return at;
 }
 
 test.afterEach(() => leading.release(admin));
 
-/** A title longer than two lines of a report row at every width. */
-const LONG_REPORT_TITLE =
-	"สถานการณ์โรคไข้เลือดออกและโรคติดต่อนำโดยยุงลายในพื้นที่อำเภอสองทุกตำบล พร้อมผลการดำเนินงานควบคุมโรค การสำรวจลูกน้ำยุงลาย และข้อเสนอแนะต่อหน่วยบริการสุขภาพและองค์กรปกครองส่วนท้องถิ่นในพื้นที่ ตลอดไตรมาสแรกของปีงบประมาณ รวมถึงแผนการเฝ้าระวังโรคในช่วงฤดูฝนถัดไป";
+const pathOf = ({ slug }: { slug: string }) => `${REPORTS.path}/${slug}`;
 
-/** A summary longer than two lines of a report row at every width from 640 px. */
-const LONG_REPORT_SUMMARY = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปจำนวนผู้ป่วย อัตราป่วยต่อแสนประชากร และพื้นที่ที่พบผู้ป่วยต่อเนื่อง พร้อมมาตรการที่หน่วยบริการดำเนินการแล้ว ".repeat(3)}`;
+/** A Health Report's summary in two lines, as staff typed them. */
+const REPORT_SUMMARY = `${SYNTHETIC_FIXTURE_MARK} สรุปสถานการณ์โรคไข้เลือดออก\nรายตำบลประจำไตรมาส`;
+const REPORT_PERIOD = "กรกฎาคม – กันยายน 2569";
 
-/**
- * A synthetic Health Report draft titled with `LONG_REPORT_TITLE`, pointing to the suite's
- * Document.
- */
-const createLongReport = (label: string, fields: DraftFields = {}) =>
-	createSyntheticDraft(admin, "health_reports", `รายงานสุขภาพ ${LONG_REPORT_TITLE}`, label, {
-		...fields,
-		references: { report_document: [reportDocument.id] },
-	});
-
-/**
- * The parts of a Health Report row a citizen meets, found by what they show: the tile by its icon,
- * the title by its heading, the arrow by its icon; and the row's white surface, which moves inside
- * the row's place under the pointer.
- */
-function reportRowParts(row: Locator) {
-	return {
-		tile: row.locator("svg.lucide-file-chart-column").locator("xpath=.."),
-		title: row.getByRole("heading", { level: 2 }),
-		arrow: row.locator("svg.lucide-arrow-right"),
-		surface: row.getByTestId("report-surface"),
+/** Rows that lead the list, latest first, each with what its name says it has or lacks. */
+async function publishRows(label: string) {
+	const types = [
+		await createTerm("report_type", "ก รายงานสถานการณ์โรค"),
+		await createTerm("report_type", "ข รายงานผลการดำเนินงาน"),
+	];
+	const both = { report_type: types.map(({ slug }) => slug) };
+	// On two lines, as staff typed it.
+	const reporting_period = "กรกฎาคม\nกันยายน 2569";
+	const [YEAR, period] = [`ปีงบประมาณ 2569`, `ช่วงเวลาของรายงาน: ${reporting_period}`];
+	const summary = { summary: REPORT_SUMMARY };
+	const rest = { ...summary, reporting_period };
+	const cases = {
+		full: {
+			fields: { data: { ...rest, fiscal_year: 2569 }, taxonomies: both },
+			// Two types: a row names the first alone.
+			over: [`${types[0].label} · 5 มิ.ย. 2575 · ${YEAR}`],
+			under: [REPORT_SUMMARY, period],
+		},
+		untyped: {
+			fields: { data: { ...rest, fiscal_year: 2569 } },
+			over: [`4 มิ.ย. 2575 · ${YEAR}`],
+			under: [REPORT_SUMMARY, period],
+		},
+		yearless: {
+			fields: { data: { reporting_period }, taxonomies: both },
+			over: [`${types[0].label} · 3 มิ.ย. 2575`],
+			under: [period],
+		},
+		summed: {
+			fields: { data: summary },
+			over: ["2 มิ.ย. 2575"],
+			under: [REPORT_SUMMARY],
+		},
+		dated: { fields: {}, over: ["1 มิ.ย. 2575"], under: [] },
 	};
+	const rows: Array<{ report: DraftFixture; over: string[]; under: string[] }> = [];
+	for (const [index, [name, { fields, over, under }]] of Object.entries(cases).entries()) {
+		const report = await createReport(`${label}-${name}`, {
+			...fields,
+			data: { ...("data" in fields && fields.data), report_at: in2032(6, 5 - index) },
+		});
+		await publishLeading(report);
+		rows.push({ report, over, under });
+	}
+	return rows;
 }
 
-/** A row's facts line, found by `fact`, the words of one of its facts. */
-const reportFacts = (row: Locator, fact: string) =>
-	row.getByText(fact, { exact: true }).locator("xpath=..");
-
-/** The row that follows `row` in its list, or none. */
-const rowAfter = (row: Locator) =>
-	row.locator("xpath=ancestor::li[1]/following-sibling::li[1]").getByRole("article");
-
-test("each /health/reports row: the light tile, surface-soft with file-chart-column in brand-primary, 68 px with radius 14 below 640 px and 92 px with radius 18 from 640 px, with the fiscal year under the icon in brand-dark, or the icon alone without one, unchanged under the pointer and under focus; the facts line with the Report Type, the date the list orders by and the fiscal year, each only when set; the title as an H2 in two lines at most; from 640 px the summary in two lines at most; the reporting period; from 640 px the round arrow; one link named by the title covers the row, and the rows are 14 px apart", async ({
+test("/health/reports lists each report as a directory row: the report's tile, one line of its first Report Type, its report date and its fiscal year, its title as an H2, its summary with its line breaks and its period, each only when it is set; an undated report has no date, and without any fact no line over its title", async ({
 	page,
 }) => {
-	const type = await createTerm("report_type", "รายงานสถานการณ์โรค");
-	const period = "ไตรมาสที่ 1 ปีงบประมาณ 2569";
-	const full = await createLongReport("row-full", {
-		data: {
-			summary: LONG_REPORT_SUMMARY,
-			report_at: in2032(1, 2),
-			reporting_period: period,
-			fiscal_year: 2569,
-		},
-		taxonomies: { report_type: [type.slug] },
+	const rows = await publishRows("listed");
+	const bare = await createReport("listed-bare");
+	const undated = await createReport("listed-undated", { data: { fiscal_year: 2569 } });
+	// Published last of the undated, so the two lead them and page 1 holds both.
+	await publishLeading(bare);
+	await publishLeading(undated);
+	const { items } = areaParts(page, REPORTS);
+	await page.goto(REPORTS.path);
+	const seen = {
+		dated: (await directoryRowsOf(items, REPORT_ICON)).slice(0, rows.length),
+		undated: await directoryRowsOf(listedItem(page, undated.title), REPORT_ICON),
+		bare: await directoryRowsOf(listedItem(page, bare.title), REPORT_ICON),
+		date: await listedItem(page, rows[0].report.title)
+			.locator("time")
+			.evaluateAll((all) => all.map((time) => time.getAttribute("datetime"))),
+	};
+	expect(seen).toEqual({
+		dated: rows.map(({ report, over, under }) =>
+			directoryRow(REPORTS.path, report, { over, under }),
+		),
+		undated: [directoryRow(REPORTS.path, undated, { over: ["ปีงบประมาณ 2569"] })],
+		bare: [directoryRow(REPORTS.path, bare)],
+		date: [expect.stringMatching(/^2032-06-05/)],
 	});
-	// Without a report date, a fiscal year, a type, a summary or a period: placed and dated by its
-	// publication.
-	const bare = await createReport("row-bare");
-	await publishLeading(full);
-	const bareAt = await publishLeading(bare);
+});
 
-	await page.goto("/health/reports");
-	const row = listedItem(page, full.title);
-	const bareRow = listedItem(page, bare.title);
-	const parts = reportRowParts(row);
-	const facts = reportFacts(row, type.label);
-	const bareFacts = reportFacts(bareRow, thaiDate(bareAt));
-	const summary = row.getByText(LONG_REPORT_SUMMARY.trim());
-	const periodLine = row.getByText(`ช่วงเวลาของรายงาน: ${period}`);
-	// The title as an H2 naming the one link, to the report's page.
-	await expect(parts.title).toHaveText(full.title);
-	await expect(row.getByRole("link")).toHaveAccessibleName(full.title);
-	await expect(row.getByRole("link")).toHaveAttribute("href", `/health/reports/${full.slug}`);
+/** The facts of a row's line that break though the line has room for them, and a broken date. */
+const factsBreak = (row: Locator) =>
+	row.evaluate((row) => {
+		const line = row.querySelector("h2")?.previousElementSibling;
+		if (!line) return ["no facts line"];
+		return [...line.children]
+			.filter((fact) => {
+				const alone = fact.cloneNode(true) as HTMLElement;
+				alone.style.cssText =
+					"position:absolute;white-space:nowrap;visibility:hidden;max-width:none";
+				line.append(alone);
+				const width = alone.getBoundingClientRect().width;
+				alone.remove();
+				const words = document.createRange();
+				words.selectNodeContents(fact);
+				const tops = new Set([...words.getClientRects()].map(({ top }) => Math.round(top)));
+				return tops.size > 1 && (width <= line.clientWidth || fact.querySelector("time") !== null);
+			})
+			.map((fact) => fact.textContent);
+	});
 
-	const factsParts = (line: Locator) =>
-		line.evaluate((element) => [...element.children].map((part) => part.textContent?.trim()));
-	const [secondary, primary] = [
-		await tokenColor(page, "text-secondary"),
-		await tokenColor(page, "text-primary"),
-	];
+test("a report's row lies the same whatever it lacks: a 52 px tile, radius 16, on surface-soft with the 24 px file-chart-column in brand-dark, 16 px from the words and in their middle; the facts at 14 px over the title at 18 px, whole, the summary at 15 px and the period at 14 px under it; a fact goes to the next line whole, and only one wider than the line breaks; the rows in one white panel, radius 24 with the soft shadow, a line between two; at 320 px and a text size of 200% the tile stands over the words", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(90_000);
+	const [full, , yearless, summed, dated] = await publishRows("lies");
+	const { list, items } = areaParts(page, REPORTS);
+	await page.goto(REPORTS.path);
+	const rowAt = await directoryRowAsSpecified(page);
 	const seen: Record<string, unknown> = {
-		tile: await rowTileStates(parts.tile, row.getByRole("link")),
-		bareTile: await rowTileLook(reportRowParts(bareRow).tile),
-		factsParts: await factsParts(facts),
-		factsStyle: await textStyle(facts),
-		bareFacts: await factsParts(bareFacts),
-		titleColour: (await textStyle(parts.title)).colour,
-		summaryStyle: (await summary.count()) > 0 ? await textStyle(summary) : undefined,
-		period: await textStyle(periodLine),
-		bareText: (await bareRow.innerText())
-			.split("\n")
-			.map((line) => line.trim())
-			.filter(Boolean),
-		surface:
-			(await parts.surface.count()) > 0
-				? [
-						...(await parts.surface.evaluate((element) => {
-							const style = getComputedStyle(element);
-							return [style.backgroundColor, style.borderTopLeftRadius];
-						})),
-						await rowShadow(parts.surface),
-					]
-				: undefined,
+		panel: (await list.count()) === 1 && (await panelOf(list)),
 	};
-	const expected: Record<string, unknown> = {
-		// The light tile (spec #417 decision 12, P1 A), the same under the pointer and under focus.
-		tile: await lightRowTileStates(page, [
-			{ line: "file-chart-column", token: "brand-primary", size: 24 },
-			{ line: "2569", token: "brand-dark", size: 13, weight: "600" },
-		]),
-		bareTile: await lightRowTile(page, [
-			{ line: "file-chart-column", token: "brand-primary", size: 24 },
-		]),
-		factsParts: [type.label, "•", thaiDate(in2032(1, 2)), "•", "ปีงบประมาณ 2569"],
-		factsStyle: { size: 13, weight: "400", colour: secondary, underline: false },
-		bareFacts: [thaiDate(bareAt)],
-		titleColour: primary,
-		summaryStyle: { size: 14, weight: "500", colour: secondary, underline: false },
-		period: { size: 13, weight: "400", colour: secondary, underline: false },
-		// The bare row shows its publication date and its title, and nothing else.
-		bareText: [thaiDate(bareAt), bare.title],
-		// At rest, the `card` shadow.
-		surface: [await tokenColor(page, "surface-base"), "22px", "card"],
-	};
-	for (const width of [1440, 1024, 1023, 768, 640, 639, 375, 320]) {
+	const expected: typeof seen = { panel: await panelAsSpecified(page, await items.count()) };
+	for (const width of HERO_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
-		const wide = width >= 640;
-		const [upper, lower] = [
-			await boxOf(row, "the first row"),
-			await boxOf(rowAfter(row), "the next row"),
-		];
-		const tile = (await parts.tile.count()) > 0 ? await boxOf(parts.tile, "the tile") : undefined;
-		seen[width] = {
-			tile: await rowTileShape(parts.tile),
-			yearUnderIcon:
-				tile &&
-				(await parts.tile.evaluate((element) => {
-					const [icon, year] = [element.querySelector("svg"), element.querySelector("span")];
-					return (
-						!!icon &&
-						!!year &&
-						year.getBoundingClientRect().top >= icon.getBoundingClientRect().bottom
-					);
-				})),
-			// The surface's padding: top, right, bottom, left.
-			padding:
-				(await parts.surface.count()) > 0
-					? await parts.surface.evaluate((element) => {
-							const style = getComputedStyle(element);
-							return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
-						})
-					: undefined,
-			titleSize: (await textStyle(parts.title)).size,
-			title: await shownLines(parts.title),
-			summary: (await summary.isVisible()) ? await shownLines(summary) : "hidden",
-			arrow: await parts.arrow.isVisible(),
-			links: await row.getByRole("link").count(),
-			linkCoversRow: await linkCoversRow(row),
-			gap: Math.round(lower.y - (upper.y + upper.height)),
-		};
-		expected[width] = {
-			tile: rowTileShapeAt(width),
-			yearUnderIcon: true,
-			// LinkRow's.
-			padding: wide ? ["18px", "22px", "18px", "18px"] : ["12px", "12px", "12px", "12px"],
-			titleSize: wide ? 18 : 16,
-			title: { lines: 2, clamped: true },
-			summary: wide ? { lines: 2, clamped: true } : "hidden",
-			arrow: wide,
-			links: 1,
-			linkCoversRow: true,
-			gap: 14,
-		};
+		for (const [name, { report }, under] of [
+			["every line", full, ["text", "quiet"]],
+			["no summary", yearless, ["quiet"]],
+			["no period", summed, ["text"]],
+			["a date and a title", dated, []],
+		] as const) {
+			const row = listedItem(page, report.title);
+			seen[`${name} at ${width} px`] = [
+				await directoryRowLies(row, REPORT_ICON),
+				await holdsNoLines(row.getByRole("heading")),
+			];
+			expected[`${name} at ${width} px`] = [rowAt(width, { under: [...under] }), true];
+		}
+		seen[`the facts at ${width} px`] = await factsBreak(listedItem(page, full.report.title));
+		expected[`the facts at ${width} px`] = [];
 	}
-	expect(seen, "the row's parts").toEqual(expected);
+	await withLargeText({ playwright, baseURL }, async (large) => {
+		await large.goto(REPORTS.path);
+		for (const width of [320, 1440]) {
+			await large.setViewportSize({ width, height: 900 });
+			const row = listedItem(large, full.report.title);
+			seen[`over the words at ${width} px and 200%`] = await tileOverWords(row, REPORT_ICON);
+			expected[`over the words at ${width} px and 200%`] = width === 320;
+		}
+	});
+	expect(seen).toEqual(expected);
 });
 
-test("a report row's facts line wraps between its facts, and inside a fact only when that fact alone is wider than the line", async ({
+test("a report's row answers the pointer and the keyboard's focus as a whole, bg-page with its title underlined, stays in its place, and opens its page from its tile, each of its lines and its lower corner, and by Enter", async ({
 	page,
 }) => {
-	const shortType = await createTerm("report_type", "รายงานสถานการณ์โรค");
-	const longType = await createTerm(
-		"report_type",
-		"รายงานที่มีชื่อประเภทรายงานยาวกว่าหนึ่งบรรทัดของแถวบนจอแคบและจอขนาดกลางของแท็บเล็ต",
-	);
-	const between = await createReport("facts-between", {
-		data: { report_at: in2032(2, 2), fiscal_year: 2569 },
-		taxonomies: { report_type: [shortType.slug] },
-	});
-	const inside = await createReport("facts-inside", {
-		data: { report_at: in2032(2, 1) },
-		taxonomies: { report_type: [longType.slug] },
-	});
-	for (const report of [between, inside]) await publishLeading(report);
-
-	await page.goto("/health/reports");
-	/** The line's lines, and each fact's lines and whether it alone is wider than the line. */
-	const factsOf = (report: DraftFixture, fact: string) =>
-		reportFacts(listedItem(page, report.title), fact).evaluate((line) => {
-			const lineHeight = parseFloat(getComputedStyle(line).lineHeight);
-			const lines = (part: Element) =>
-				Math.round(part.getBoundingClientRect().height / lineHeight) > 1 ? "more" : 1;
-			const facts = [...line.children].filter(
-				(part) => part.getAttribute("aria-hidden") !== "true",
-			);
-			return {
-				lines: lines(line),
-				facts: facts.map((fact) => {
-					// The fact on one line, in the line's own type.
-					const alone = fact.cloneNode(true) as HTMLElement;
-					alone.style.cssText = "position:absolute;white-space:nowrap;visibility:hidden";
-					line.append(alone);
-					const width = alone.getBoundingClientRect().width;
-					alone.remove();
-					return { lines: lines(fact), widerThanLine: width > line.clientWidth };
-				}),
-			};
-		});
-	/** Whether each fact takes more than one line exactly when it alone is wider than the line. */
-	const ruleHolds = (line: Awaited<ReturnType<typeof factsOf>>) =>
-		line.facts.every((fact) => (fact.lines === "more") === fact.widerThanLine);
-	const seen: Record<string, unknown> = { rule: {} };
-	const rule = seen.rule as Record<number, unknown>;
-	for (const width of [1440, 640, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		const read = {
-			between: await factsOf(between, shortType.label),
-			inside: await factsOf(inside, longType.label),
-		};
-		rule[width] = [ruleHolds(read.between), ruleHolds(read.inside)];
-		if (width !== 320) seen[width] = read;
-	}
-	const one = { lines: 1, widerThanLine: false };
-	// A term's label opens with the suites' mark, so a synthetic fact is long: at 640 px the first
-	// row's three facts fit the line apart, not together, and the second row's type alone is wider.
-	const expected = {
-		// At 320 px, with the least room, which facts wrap depends on the labels; the rule holds.
-		rule: { 1440: [true, true], 640: [true, true], 320: [true, true] },
-		1440: {
-			between: { lines: 1, facts: [one, one, one] },
-			inside: { lines: 1, facts: [one, one] },
-		},
-		640: {
-			between: { lines: "more", facts: [one, one, one] },
-			inside: { lines: "more", facts: [{ lines: "more", widerThanLine: true }, one] },
-		},
-	};
-	expect(seen, "where the facts line wraps").toEqual(expected);
-});
-
-test("under the pointer a report row moves 10 px to the right with the deep shadow only when motion is allowed, and its title turns brand-primary either way; a press on the row away from its title, and on the strip the moved row left, opens the report; the keyboard reaches each row once, its ring banded over the field", async ({
-	page,
-}) => {
-	const first = await createReport("hover-first", { data: { report_at: in2032(3, 2) } });
-	const second = await createReport("hover-second", { data: { report_at: in2032(3, 1) } });
-	for (const report of [first, second]) await publishLeading(report);
-	const reportPage = `/health/reports/${first.slug}`;
-	const surfaceOf = (row: Locator) => movingSurface(row, "report-surface");
-	const pointAtEdge = (row: Locator) => pointAtRowEdge(page, row);
-	/** What the row shows under the pointer: its surface, its title's colour, its arrow's circle. */
-	const underPointer = async (row: Locator) => {
-		const { title, arrow } = reportRowParts(row);
-		return {
-			surface: await surfaceOf(row),
-			title: (await textStyle(title)).colour,
-			arrow:
-				(await arrow.count()) > 0
-					? await arrow
-							.locator("xpath=..")
-							.evaluate((circle) => getComputedStyle(circle).backgroundColor)
-					: undefined,
-		};
-	};
-	/** Press `row` at `point`, and the page it opens, or the list when it opens none. */
-	const opensFrom = async (row: Locator, point: { x: number; y: number }, label: string) => {
-		await pressInside(page, row, point, label);
-		// A press that opens nothing leaves the list: the reading follows either way.
-		await page.waitForURL(/\/health\/reports\/./, { timeout: 5_000 }).catch(() => undefined);
-		return new URL(page.url()).pathname;
-	};
-
-	// One focus stop each, in order; the first row lies over the field's edge.
-	await page.goto("/health/reports");
-	const firstRow = listedItem(page, first.title);
-	await firstRow.getByRole("link").focus();
-	await page.keyboard.press("Tab");
-	await expect(
-		listedItem(page, second.title).getByRole("link"),
-		"the next row's link follows",
-	).toBeFocused();
-	await firstRow.getByRole("link").focus();
-	const band = await firstRow
-		.getByRole("link")
-		.evaluate((link) => getComputedStyle(link).boxShadow);
-
-	const still = await pointAtEdge(firstRow);
-	const stillRow = await underPointer(firstRow);
-	// Away from the title: the row's lower right, under the arrow and clear of the rounded corner.
-	const place = await boxOf(firstRow, "the row's place");
-	const fromCorner = await opensFrom(
-		firstRow,
-		{ x: place.x + place.width - 30, y: place.y + place.height - 8 },
-		"the row's lower right",
-	);
-
-	await page.emulateMedia({ reducedMotion: "no-preference" });
-	await page.goto("/health/reports");
-	const row = listedItem(page, first.title);
-	const moving = await pointAtEdge(row);
-	const movedRow = await underPointer(row);
-	const fromStrip = await opensFrom(row, moving.edge, "the part the row left");
-	const [brandPrimary, accentWarm] = [
-		await tokenColor(page, "brand-primary"),
-		await tokenColor(page, "accent-warm"),
-	];
-	expect(
-		{ band, stillRow, movedRow, fromCorner, fromStrip },
-		"the row under the pointer, and its ring",
-	).toEqual({
-		// The first row lies over the field's edge: its ring has a white band on both sides.
-		band: expect.stringContaining(`${await tokenColor(page, "surface-base")} 0px 0px 0px 7px`),
-		stillRow: {
-			surface: { x: still.x, shadow: "card" },
-			title: brandPrimary,
-			arrow: accentWarm,
-		},
-		movedRow: {
-			surface: { x: moving.x + 10, shadow: "deep" },
-			title: brandPrimary,
-			arrow: accentWarm,
-		},
-		fromCorner: reportPage,
-		fromStrip: reportPage,
-	});
+	test.setTimeout(90_000);
+	const [{ report }] = await publishRows("answers");
+	const { items } = areaParts(page, REPORTS);
+	const row = items.filter({ hasText: report.title });
+	const { path } = REPORTS;
+	const { seen, expected } = await dateTileRowAnswers(page, () => page.goto(path), [
+		{ name: "a report", row },
+	]);
+	seen.opens = await wholeRowOpens(page, { path, list: path, row, icon: REPORT_ICON });
+	expected.opens = { covers: true, opened: [pathOf(report)] };
+	expect(seen).toEqual(expected);
 });
 
 test("/health/reports pages through older Health Reports in the same order, with the page number in the address", async ({
@@ -2123,328 +2225,561 @@ test("/health/reports pages through older Health Reports in the same order, with
 	).toHaveAttribute("href", "/health/reports");
 });
 
-test("a Health Report page shows its summary, type, report date, reporting period, fiscal year and source, and links to its report Document", async ({
+test.describe("a full page of Health Reports", () => {
+	const empty = `${REPORTS.path}?page=10000`;
+
+	test.beforeAll(async () => {
+		for (let index = 0; index <= REPORTS_PAGE_SIZE; index += 1) {
+			await publishReport(await createReport(`full-${index}`), LIST_END);
+		}
+	});
+
+	test("a page past the last keeps the centred hero and shows ไม่พบรายงานสุขภาพในหน้านี้ in the empty state's card with the chart, its way back to the first page, 44 px high, and no pager", async ({
+		page,
+	}) => {
+		const response = await page.goto(empty);
+		const { main, message, items: rows, pager } = areaParts(page, REPORTS);
+		const words = "ไม่พบรายงานสุขภาพในหน้านี้";
+		const label = "กลับไปหน้าแรกของรายการ";
+		expect({
+			status: response?.status(),
+			...(await emptyViewShown(page, { message, rows, pager, words, label })),
+			small: await smallTargets(main),
+			form: await areaHero(page, REPORTS),
+		}).toEqual({
+			status: 200,
+			...(await emptyViewAsSpecified(page, REPORTS.path, "chart")),
+			small: [],
+			form: areaHeroAt(1440, REPORTS),
+		});
+	});
+
+	test("the pager's number stands between its links from 640 px and on a row of its own over them below", async ({
+		page,
+	}) => {
+		await page.goto(REPORTS.path);
+		const { pager } = areaParts(page, REPORTS);
+		const next = pager.getByRole("link", { name: "หน้าถัดไป" });
+		const places: string[] = [];
+		for (const width of [1440, 640, 639, 320]) {
+			await page.setViewportSize({ width, height: 900 });
+			const number = await boxOf(pager.getByText("หน้า 1", { exact: true }), "the number");
+			const link = await boxOf(next, "the next page's link");
+			places.push(number.y + number.height <= link.y ? "over" : "beside");
+		}
+		expect(places).toEqual(["beside", "beside", "over", "over"]);
+	});
+
+	test("the hero of /health/reports, its panel, its rows and its pager show at once with motion allowed, as an empty state does, and its drawings play one round; with reduced motion preferred, and on paper, nothing moves", async ({
+		page,
+	}) => {
+		const { hero, title, lead, list, items, pager, message } = areaParts(page, REPORTS);
+		const { seen, expected } = await rowsMotion(page, {
+			paths: { first: REPORTS.path, empty },
+			hero,
+			parts: [title, lead, list, items.last(), pager],
+			emptyParts: [title, lead, message],
+			drawings: REPORTS.drawings,
+		});
+		expect(seen).toEqual(expected);
+	});
+
+	test("on /health/reports the keyboard goes from the breadcrumb to each row and the pager, each ring whole and through no text, and every target is 44 px high and wide at least; under forced colours the panel, a row's tile, the pager and the empty state's card keep an edge, and the hero draws no light", async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await page.goto(REPORTS.path);
+		const { main, hero, breadcrumb, list, items, pager, message } = areaParts(page, REPORTS);
+		const rows = await items
+			.getByRole("link")
+			.evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+		const keyboard = await itemPageKeyboard(page, {
+			main,
+			breadcrumb,
+			parts: [breadcrumb, items.first(), items.last(), pager],
+			stops: REPORTS_PAGE_SIZE + 1,
+		});
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.emulateMedia({ forcedColors: "active" });
+		await page.goto(REPORTS.path);
+		const edges = [
+			await keepsEdge(list),
+			await keepsEdge(items.first().locator(`svg.lucide-${REPORT_ICON}`).locator("xpath=..")),
+			await keepsEdge(pager.getByRole("link", { name: "หน้าถัดไป" })),
+		];
+		const lights = await lightsOf(hero);
+		await page.goto(empty);
+		edges.push(await keepsEdge(message));
+		expect({ ...keyboard, edges, lights }).toEqual({
+			order: [...rows, `${REPORTS.path}?page=2`],
+			small: [[], [], [], []],
+			crossed: [],
+			edges: [true, true, true, true],
+			lights: [],
+		});
+	});
+});
+
+/** The report date the page's fixtures carry, 23 Sep 2026 17:30 UTC, already 24 Sep in Bangkok. */
+const REPORT_AT = "2026-09-23T17:30:00.000Z";
+const REPORT_DAY = "24 ก.ย. 2569";
+const REPORT_OWNER = `${SYNTHETIC_FIXTURE_MARK} กลุ่มงานควบคุมโรค`;
+/** The drawings at the corners of the card of a report's page. */
+const PAGE_DRAWINGS = ["chart", "document"];
+
+/**
+ * The parts of a Health Report's page, as the page shows them now; `types` is its label's words.
+ */
+function pageParts(page: Page, types = "") {
+	const main = page.getByRole("main");
+	const hero = main.getByTestId("page-hero");
+	const card = main.getByRole("region", { name: "เอกสารรายงาน", exact: true });
+	const foot = main.getByRole("region", { name: OTHER_REPORTS, exact: true });
+	return {
+		main,
+		hero,
+		breadcrumb: page.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+		label: hero.getByText(types || "no type", { exact: true }),
+		title: main.getByRole("heading", { level: 1 }),
+		summary: hero.getByText(REPORT_SUMMARY, { exact: true }),
+		facts: hero.locator("dl"),
+		card,
+		documentLink: card.locator('a[href^="/documents/"]'),
+		tile: card.getByTestId("file-kind"),
+		download: card.getByRole("link", { name: /^ดาวน์โหลดเอกสาร/ }),
+		foot,
+		others: foot.getByRole("article"),
+	};
+}
+
+test("a Health Report's page shows its type, title, summary and facts, its Document by its title, its kind and its size, for download at EmDash's media URL, and its breadcrumb", async ({
 	page,
 }) => {
 	const type = await createTerm("report_type", "รายงานประจำปี");
-	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปรายงานสถานการณ์สุขภาพ`;
-	const source = `${SYNTHETIC_FIXTURE_MARK} กลุ่มงานควบคุมโรค`;
 	const report = await createReport("detail", {
 		data: {
-			summary,
-			// 23 Sep 2026 17:30 UTC is already 24 Sep in Bangkok.
-			report_at: "2026-09-23T17:30:00.000Z",
-			reporting_period: "ตุลาคม 2568 – กันยายน 2569",
+			summary: REPORT_SUMMARY,
+			report_at: REPORT_AT,
+			reporting_period: REPORT_PERIOD,
 			fiscal_year: 2569,
-			owner_source: source,
+			owner_source: REPORT_OWNER,
 		},
 		taxonomies: { report_type: [type.slug] },
 	});
 	await publishReport(report);
 
-	const response = await page.goto(`/health/reports/${report.slug}`);
+	const response = await page.goto(pathOf(report));
 	expect(response?.status(), "GET the Health Report page").toBe(200);
-	const main = page.getByRole("main");
-	await expect(main.getByRole("heading", { level: 1 })).toHaveText(report.title);
-	await expect(main.getByText(summary)).toBeVisible();
-	await expect(detailOf(page, "ประเภทรายงาน")).toHaveText(type.label);
-	await expect(detailOf(page, "วันที่รายงาน")).toHaveText("24 ก.ย. 2569");
-	await expect(detailOf(page, "ช่วงเวลาของรายงาน")).toHaveText("ตุลาคม 2568 – กันยายน 2569");
-	await expect(detailOf(page, "ปีงบประมาณ")).toHaveText("2569");
-	await expect(detailOf(page, "เจ้าของ/แหล่งที่มา")).toHaveText(source);
-
-	const documentSection = main.getByRole("region", { name: "เอกสารรายงาน" });
-	await expect(
-		documentSection.getByRole("link", { name: reportDocument.title, exact: true }),
-		"the report Document's own page",
-	).toHaveAttribute("href", `/documents/${reportDocument.slug}`);
-	// The report's file downloads from the report page itself (Product Owner, 2026-10-30: #59
-	// comment 6515961560).
-	const download = documentSection.getByRole("link", { name: /ดาวน์โหลด/ });
-	await expect(download).toHaveAttribute(
-		"href",
-		`/_emdash/api/media/file/${reportDocument.file.storageKey}`,
-	);
-	await expect(download).toHaveAttribute("download", reportDocument.file.filename);
-	await expect(download).toContainText("PDF, 2 KB");
-
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(report.title);
 	await expect(healthNavItem(page)).toHaveAttribute("aria-current", "true");
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.health, REPORTS_CRUMB], report.title);
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		"href",
-		`${origin}/health/reports/${report.slug}`,
+		`${origin}${pathOf(report)}`,
 	);
-	// The file's type and size under the Document's title.
-	await expect(documentSection.getByText("PDF, 2 KB", { exact: true })).toBeVisible();
+	const { main, summary, card, documentLink } = pageParts(page);
+	const { file, title, slug } = reportDocument;
+	expect({
+		summary: (await summary.count()) === 1 && (await summary.innerText()),
+		// No publication date, as the page has shown none.
+		published: await main.getByText(/^เผยแพร่ /).count(),
+		document: await documentLink.evaluateAll((links) =>
+			links.map((link) => [link.textContent.trim(), link.getAttribute("href")]),
+		),
+		// The report's file downloads from the report page itself (Product Owner, 2026-10-30: #59
+		// comment 6515961560).
+		downloads: await card
+			.getByRole("link", { name: /ดาวน์โหลด/ })
+			.evaluateAll((links) =>
+				links.map((link) => [
+					link.textContent.replace(/\s+/g, " ").trim(),
+					link.getAttribute("href"),
+					link.getAttribute("download"),
+				]),
+			),
+	}).toEqual({
+		summary: REPORT_SUMMARY,
+		published: 0,
+		document: [[title, `/documents/${slug}`]],
+		downloads: [
+			[
+				`ดาวน์โหลดเอกสาร ${title} (PDF, 2 KB)`,
+				`/_emdash/api/media/file/${file.storageKey}`,
+				file.filename,
+			],
+		],
+	});
 });
 
-/** A Health Report's summary in two lines, as staff typed them. */
-const REPORT_SUMMARY = `${SYNTHETIC_FIXTURE_MARK} สรุปสถานการณ์โรคไข้เลือดออก\nรายตำบลประจำไตรมาส`;
-
-/** The report date the page fixtures carry, 23 Sep 2026 17:30 UTC, already 24 Sep in Bangkok. */
-const REPORT_AT = "2026-09-23T17:30:00.000Z";
-const REPORT_DAY = "24 ก.ย. 2569";
-
-test.describe("a Health Report's page on the field", () => {
-	type WithDocument = DraftFixture & { document: DraftFixture & { file: SyntheticPdf } };
-	/** Every field, its Document's file 11.8 KB: both pills, the summary, the file, every detail. */
-	let full: WithDocument & { type: SyntheticTerm };
-	/** A Report Type and no report date: the type's pill alone, never its publication date. */
-	let typeOnly: DraftFixture & { type: SyntheticTerm };
-	/** A report date and no Report Type: the date's pill alone. */
-	let dateOnly: DraftFixture;
-	/** No type, date, summary or detail: no row of pills, and a card that holds the file alone. */
-	let bare: DraftFixture;
-	/** Its Document unpublished: the report's unavailable notice, then its fiscal year. */
-	let unpublished: WithDocument;
-	/** Its Document's file deleted: the same notice. */
-	let fileGone: WithDocument;
-	const pathOf = (fixture: DraftFixture) => `/health/reports/${fixture.slug}`;
-
-	test.beforeAll(async () => {
-		const type = await createTerm("report_type", "รายงานสถานการณ์โรค");
-		const document = await createSyntheticDocument(admin, "field-full", {
-			// 11.8 KB, a size whose words take two lines of the download at 320 px.
-			file: await uploadSyntheticPdf(admin, undefined, 12_083),
-		});
-		await publishEntryAt(admin, "documents", document.id);
-		const created = await createReport("field-full", {
-			document,
+test("a Health Report's page opens on the light hero: the breadcrumb, a white label of its types, no link, 12 px over its title, the page's one H1, 44 px at most, the summary with the line breaks staff typed and the facts behind green rules, each only when it is set, a report without a report date showing none; its Document's card at their right from 1,024 px and under them below, a chart and a document at its corners that reach no word; axe finds no violation in any of these at 375 and 1,440 px", async ({
+	page,
+}) => {
+	test.setTimeout(180_000);
+	const [first, second] = [
+		await createTerm("report_type", "ก รายปี"),
+		await createTerm("report_type", "ข รายไตรมาส"),
+	];
+	const [YEAR, OWNER] = [
+		["ปีงบประมาณ", "2569"],
+		["เจ้าของ/แหล่งที่มา", REPORT_OWNER],
+	];
+	const cases: Array<{
+		name: string;
+		data: Record<string, unknown>;
+		types: SyntheticTerm[];
+		facts: string[][];
+	}> = [
+		{
+			name: "every fact and a summary",
 			data: {
 				summary: REPORT_SUMMARY,
 				report_at: REPORT_AT,
-				reporting_period: "ตุลาคม 2568 – กันยายน 2569",
+				reporting_period: REPORT_PERIOD,
 				fiscal_year: 2569,
-				owner_source: `${SYNTHETIC_FIXTURE_MARK} กลุ่มงานควบคุมโรค`,
+				owner_source: REPORT_OWNER,
 			},
-			taxonomies: { report_type: [type.slug] },
+			types: [first],
+			facts: [["วันที่รายงาน", REPORT_DAY], ["ช่วงเวลาของรายงาน", REPORT_PERIOD], YEAR, OWNER],
+		},
+		{
+			name: "of two types, without a report date or a summary",
+			data: { fiscal_year: 2569 },
+			types: [first, second],
+			facts: [YEAR],
+		},
+		{
+			name: "without a type",
+			data: { summary: REPORT_SUMMARY, owner_source: REPORT_OWNER },
+			types: [],
+			facts: [OWNER],
+		},
+		{ name: "its title and its Document alone", data: {}, types: [], facts: [] },
+	];
+	await page.goto(REPORTS.path);
+	const tint = await tokenColor(page, "bg-page");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [index, { name, data, types, facts }] of cases.entries()) {
+		const report = await createReport(`hero-${index}`, {
+			data,
+			taxonomies: { report_type: types.map(({ slug }) => slug) },
 		});
-		full = { ...created, type, document };
-		const typed = await createReport("field-type-only", {
-			taxonomies: { report_type: [type.slug] },
+		await publishReport(report);
+		await page.goto(pathOf(report));
+		const words = types.map(({ label }) => label).join(", ");
+		const parts = pageParts(page, words);
+		const { hero, label, summary, card } = parts;
+		seen[name] = {
+			headings: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
+			label: await heroPills(label),
+			card: await card.count(),
+			summary: "summary" in data && (await summary.innerText()).split("\n"),
+			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+		};
+		expected[name] = {
+			headings: [report.title],
+			label: await heroLabelAsSpecified(page, words, types.length > 1 ? 2 : 1),
+			card: 1,
+			summary: "summary" in data && REPORT_SUMMARY.split("\n"),
+			wave: { wave: tint, whole: true, next: tint },
+		};
+		for (const width of HERO_WIDTHS) {
+			const where = `${name} at ${width} px`;
+			const read = await itemHeroAt(page, width, {
+				parts,
+				under: "summary" in data ? [["summary", summary, () => 8]] : [],
+				labelled: words !== "",
+				says: facts,
+				withCard: true,
+				drawings: PAGE_DRAWINGS,
+			});
+			seen[where] = read.seen;
+			expected[where] = read.expected;
+			if (width === 375 || width === 1440) await expectNoAxeViolations(page, where);
+		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("the card of a Health Report's page: white, radius 28, the lift shadow; the H2 เอกสารรายงาน at 22 px, 14 px under it the Document's title, whole, an underlined link 44 px high to its page, 12 px under that the file's tile beside PDF · 2 KB, and 16 px under them one button ดาวน์โหลดเอกสาร across the card at every width, 48 px high with the 20 px download icon, brand-primary under the pointer; the title's underline is 2 px there; the drawings at its corners take no press", async ({
+	page,
+}) => {
+	const report = await createReport("card");
+	await publishReport(report);
+	await page.goto(pathOf(report));
+	const { hero, card, documentLink, download } = pageParts(page);
+	const cardAt = await fileCardAsSpecified(page, { linked: true });
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of HERO_WIDTHS) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = [
+			(await card.count()) === 1 && (await fileCardLies(card)),
+			await shownLines(documentLink).then(({ clamped }) => clamped),
+		];
+		expected[width] = [cardAt(width), false];
+	}
+	await page.setViewportSize(DESKTOP_VIEWPORT);
+	const line = () =>
+		documentLink.evaluate((link) => getComputedStyle(link).textDecorationThickness);
+	const rest = await line();
+	await documentLink.hover();
+	seen.underline = [rest, await line()];
+	expected.underline = ["auto", "2px"];
+	const answers = await fileCardAnswers(page, { hero, card, download });
+	expect({ ...seen, ...answers.seen }).toEqual({ ...expected, ...answers.expected });
+});
+
+test("a Health Report whose Document is not published, or whose Document's file was deleted, answers 200 and keeps its card with เอกสารรายงาน over เอกสารรายงานไม่พร้อมให้บริการ and ติดต่อเรา, 44 px high, without the Document's title, a tile or a download", async ({
+	page,
+}) => {
+	const hidden = await createSyntheticDocument(admin, "report-unpublished");
+	const lost = await createSyntheticDocument(admin, "report-file-gone");
+	await publishEntryAt(admin, "documents", lost.id);
+	expect((await deleteMedia(admin, lost.file.mediaId)).ok, "deleting the file").toBe(true);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const document of [hidden, lost]) {
+		const report = await createReport(`notice-${document.slug}`, {
+			document,
+			data: { fiscal_year: 2569 },
 		});
-		typeOnly = { ...typed, type };
-		dateOnly = await createReport("field-date-only", { data: { report_at: REPORT_AT } });
-		bare = await createReport("field-bare");
-		const draftDocument = await createSyntheticDocument(admin, "field-unpublished");
-		unpublished = {
-			...(await createReport("field-unpublished", {
-				document: draftDocument,
-				data: { fiscal_year: 2569 },
-			})),
-			document: draftDocument,
+		await publishReport(report);
+		const response = await page.goto(pathOf(report));
+		const { main, hero, breadcrumb, title, facts, card, tile } = pageParts(page);
+		seen[document.title] = {
+			status: response?.status(),
+			words: (await card.count()) === 1 && (await card.innerText()).split(/\n+/),
+			heading: await card.getByRole("heading", { level: 2 }).allInnerTexts(),
+			links: await card
+				.getByRole("link")
+				.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+			tiles: await tile.count(),
+			named: await main.getByText(document.title).count(),
+			box: await card.locator("div", { hasText: "โปรดติดต่อสำนักงาน" }).evaluate((box) => {
+				const style = getComputedStyle(box);
+				return [style.backgroundColor, style.borderTopLeftRadius];
+			}),
 		};
-		const goneDocument = await createSyntheticDocument(admin, "field-file-gone");
-		await publishEntryAt(admin, "documents", goneDocument.id);
-		fileGone = {
-			...(await createReport("field-file-gone", {
-				document: goneDocument,
-				data: { fiscal_year: 2569 },
-			})),
-			document: goneDocument,
-		};
-		for (const fixture of [full, typeOnly, dateOnly, bare, unpublished, fileGone]) {
-			await publishReport(fixture);
-		}
-		const removed = await deleteMedia(admin, goneDocument.file.mediaId);
-		expect(removed.ok, `deleting the media item: ${nativeRefusalOf(removed)}`).toBe(true);
-	});
-
-	test("the page opens on the deep field: the breadcrumb in white, 24 px under it วันที่รายงาน and the report date in an accent-warm pill, only when the report has a report date and never its publication date, then its Report Type in an outlined white pill, the title as the page's one H1 in today's sizes and the summary with the line breaks staff typed, each on the field, 48 rem wide at most; a pill the report lacks is left out, and so is the row without a pill", async ({
-		page,
-	}) => {
-		const parts = fieldParts(page);
-		// What today's page already shows: one H1 in its sizes.
-		await page.goto(pathOf(full));
-		await expectPostTitleSizes(page);
-
-		const { seen, expected } = await readHeaderOnField(page, {
-			pills: [
-				{ words: `วันที่รายงาน ${REPORT_DAY}`, look: "warm" },
-				{ words: full.type.label, look: "outlined" },
-			],
-			under: { text: REPORT_SUMMARY, lines: 2 },
-		});
-		const onField = seen.field === true;
-
-		/** The terms of the card's details, in order. */
-		const terms = () => parts.card.locator("dl").getByRole("term").allInnerTexts();
-		/** The words of the row that holds `pill`, or "no pill". */
-		const rowOf = async (pill: Locator) =>
-			(await pill.count()) === 1 ? (await pill.locator("xpath=..").innerText()).trim() : "no pill";
-		// A report without a report date: its type's pill alone, and no date in the header, not even
-		// its publication date.
-		await page.goto(pathOf(typeOnly));
-		seen.typeOnly = onField && {
-			row: await rowOf(parts.field.getByText(typeOnly.type.label, { exact: true })),
-			dates: await parts.header.locator("time").count(),
-			details: await terms(),
-		};
-		expected.typeOnly = { row: typeOnly.type.label, dates: 0, details: ["ประเภทรายงาน"] };
-
-		// A report date without a type: its date's pill alone.
-		await page.goto(pathOf(dateOnly));
-		seen.dateOnly = onField && {
-			row: await rowOf(parts.field.getByText(/^วันที่รายงาน /)),
-			details: await terms(),
-		};
-		expected.dateOnly = { row: `วันที่รายงาน ${REPORT_DAY}`, details: ["วันที่รายงาน"] };
-
-		// Neither: no row of pills, the title 24 px under the breadcrumb.
-		await page.goto(pathOf(bare));
-		const bareHeader = await readHeaderOnField(page, { pills: [] });
-		seen.bare = bareHeader.seen;
-		expected.bare = bareHeader.expected;
-		expect(seen, "the header on the field").toEqual(expected);
-	});
-
-	test("the card starts 48 px above the field's lower edge below 640 px and 56 px from 640 px, where the header ends 80 and 96 px above it: white, radius 24, the deep shadow, 20 px inside, in the text column at most 48 rem wide, whether it holds the file and the details, the file alone or the unavailable notice; nothing is past the window at 375 or 320 px", async ({
-		page,
-	}) => {
-		const widths = [320, 375, 639, 640, 1440];
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-		for (const fixture of [full, bare, unpublished]) {
-			await page.goto(pathOf(fixture));
-			const past: number[] = [];
-			for (const width of [375, 320]) {
-				await page.setViewportSize({ width, height: 900 });
-				past.push(
-					await page.evaluate(
-						() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-					),
-				);
-			}
-			seen[fixture.title] = { card: await cardOverFieldEdge(page, widths), past };
-			expected[fixture.title] = {
-				card: await cardOverFieldEdgeAsSpecified(page, widths),
-				past: [0, 0],
-			};
-		}
-		expect(seen, "the card over the field's edge").toEqual(expected);
-	});
-
-	test("the card holds first the report Document: the light tile with file-text in brand-primary and the type in brand-dark, 68 px with radius 14 below 640 px and 92 px with radius 18 from 640 px, beside it the H2 เอกสารรายงาน, the Document's title as a semibold brand-primary underlined link to its page and the type and size under it, and the download ดาวน์โหลดเอกสาร with the type and size, at the card's right and 52 px high from 640 px, across the card under them below 640 px; then a 1 px border-default rule and the details, 20 px apart", async ({
-		page,
-	}) => {
-		await page.goto(pathOf(full));
-		const block = fileBlockOf(fieldParts(page).card, "เอกสารรายงาน", "PDF, 11.8 KB");
-		const title = block.card.getByRole("link", { name: full.document.title, exact: true });
-		const look = await fileBlockLook(block);
-		const seen: Record<string, unknown> = {
-			parts: look,
-			title:
-				(await title.count()) === 1 &&
-				(await title.evaluate((link) => {
-					const style = getComputedStyle(link);
-					return {
-						href: link.getAttribute("href"),
-						colour: style.color,
-						underline: style.textDecorationLine,
-						weight: style.fontWeight,
-					};
-				})),
-		};
-		const expected: Record<string, unknown> = {
-			parts: await fileBlockLookAsSpecified(page, "PDF", full.document.file),
-			title: {
-				href: `/documents/${full.document.slug}`,
-				colour: await tokenColor(page, "brand-primary"),
-				underline: "underline",
-				weight: "600",
-			},
-		};
-		for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
-			if (!look || !seen.title) break;
-			seen[width] = await fileBlockAt(block, [title.locator("xpath=.."), block.typeAndSize], width);
-			// The type and size stay on one line, and the words take two lines at 320 px.
-			expected[width] = fileBlockAsSpecified(width, { lines: 2, wordLines: width === 320 ? 2 : 1 });
-		}
-		expect(seen, "the card's file block, rule and details").toEqual(expected);
-	});
-
-	test("a report whose Document is not published, or whose Document's file was deleted, answers 200 and shows first in its card the H2 เอกสารรายงาน and the notice เอกสารรายงานไม่พร้อมให้บริการ with ติดต่อเรา, without a tile, a download or a link to the Document, then the rule and the details; a report with no detail has its file alone, without the rule", async ({
-		page,
-	}) => {
-		const main = page.getByRole("main");
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-		for (const [name, fixture] of [
-			["unpublished", unpublished],
-			["fileGone", fileGone],
-		] as const) {
-			const response = await page.goto(pathOf(fixture));
-			const card = fieldParts(page).card;
-			const notice = await unavailableNoticeIn(
-				card,
+		expected[document.title] = {
+			status: 200,
+			words: [
 				"เอกสารรายงาน",
 				"เอกสารรายงานไม่พร้อมให้บริการ",
-			);
-			seen[name] = {
-				status: response?.status(),
-				notice: notice && {
-					...notice,
-					rule: await card.getByRole("separator").count(),
-					fiscalYear: await card.locator("dl").getByText("2569", { exact: true }).count(),
-				},
-				fileNotices: await main.getByText("ไฟล์ไม่พร้อมให้บริการ").count(),
-				tiles: await main.locator("svg.lucide-file-text").count(),
-				downloads: await main.getByRole("link", { name: /ดาวน์โหลด/ }).count(),
-				documentLinks: await main.locator(`a[href="/documents/${fixture.document.slug}"]`).count(),
+				"หากต้องการเอกสารนี้ โปรดติดต่อสำนักงาน",
+				"ติดต่อเรา",
+			],
+			heading: ["เอกสารรายงาน"],
+			links: ["/contact"],
+			tiles: 0,
+			named: 0,
+			box: [await tokenColor(page, "surface-soft"), "24px"],
+		};
+		for (const width of [320, 1023, 1024, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			seen[`${document.title} at ${width} px`] = {
+				hero: await heroFormOf(page, { hero, words: [breadcrumb, title, facts], title, card }),
+				small: await smallTargets(card),
 			};
-			expected[name] = {
-				status: 200,
-				notice: {
-					headingFirst: 20,
-					noticeUnderHeading: true,
-					asks: 1,
-					contact: "/contact",
-					// A line of its text: only a Document's page has it 44 px high (#705).
-					contactHigh: 22,
-					rule: 1,
-					fiscalYear: 1,
-				},
-				fileNotices: 0,
-				tiles: 0,
-				downloads: 0,
-				documentLinks: 0,
+			expected[`${document.title} at ${width} px`] = {
+				hero: heroFormAsSpecified(width, { words: 3, card: true, drawings: PAGE_DRAWINGS }),
+				small: [],
 			};
 		}
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+	}
+	expect(seen).toEqual(expected);
+});
 
-		await page.goto(pathOf(bare));
-		const card = fieldParts(page).card;
-		seen.bare = {
-			downloads: await card.getByRole("link", { name: /^ดาวน์โหลดเอกสาร / }).count(),
-			rules: await card.getByRole("separator").count(),
-			details: await card.locator("dl").count(),
-		};
-		expected.bare = { downloads: 1, rules: 0, details: 0 };
-		expect(seen, "the unavailable notice first in the card, and a card without details").toEqual(
-			expected,
-		);
-	});
-
-	test("with motion allowed the header rises in as the page opens and the card after it, while the breadcrumb shows at once", async ({
-		page,
-	}) => {
-		const parts = fieldParts(page);
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.goto(pathOf(full), { waitUntil: "commit" });
-		await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-		const onField = (await parts.field.count()) === 1 && (await parts.card.count()) === 1;
-		const headerEnters = onField ? await entersAfter(parts.title) : "no field";
-		const seen = {
-			title: headerEnters,
-			cardAfterHeader: onField && (await entersAfter(parts.card)) > Number(headerEnters),
-			breadcrumb: onField ? await entersAfter(parts.breadcrumb) : "no field",
-		};
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		expect(seen, "the header and the card rise in; the breadcrumb shows at once").toEqual({
-			title: 0,
-			cardAfterHeader: true,
-			breadcrumb: -1,
+test("at the foot of a Health Report's page รายงานสุขภาพอื่น heads the first three others in the list's order, the page's own left out wherever it stands, as the list's rows titled with an H3 in a white panel on the tint, under รายงานสุขภาพทั้งหมด to the list", async ({
+	page,
+}) => {
+	const type = await createTerm("report_type", "ก รายงานสถานการณ์โรค");
+	const make = async (label: string, day: number) => {
+		const report = await createReport(`foot-${label}`, {
+			data: { report_at: in2032(9, day), summary: REPORT_SUMMARY },
+			taxonomies: { report_type: [type.slug] },
 		});
+		await publishLeading(report);
+		return { report, over: [`${type.label} · ${day} ก.ย. 2575`] };
+	};
+	// Published in another order than their report dates, which place them.
+	const [third, first, fourth, second] = [
+		await make("third", 3),
+		await make("first", 5),
+		await make("fourth", 2),
+		await make("second", 4),
+	];
+	const older = await createReport("foot-older");
+	await publishReport(older, LIST_END);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	const { hero, foot, others } = pageParts(page);
+	for (const [own, rows] of [
+		[older, [first, second, third]],
+		[first.report, [second, third, fourth]],
+		[second.report, [first, third, fourth]],
+		[fourth.report, [first, second, third]],
+	] as const) {
+		await page.goto(pathOf(own));
+		seen[own.title] = {
+			heading: await foot.getByRole("heading", { level: 2 }).allInnerTexts(),
+			list: await foot
+				.getByRole("link", { name: ALL_REPORTS, exact: true })
+				.evaluateAll((links) =>
+					links.map((link) => [
+						link.getAttribute("href"),
+						link.getBoundingClientRect().height,
+						link.querySelector("svg.lucide-arrow-right")?.getAttribute("aria-hidden"),
+					]),
+				),
+			rows: await directoryRowsOf(others, REPORT_ICON),
+		};
+		expected[own.title] = {
+			heading: [OTHER_REPORTS],
+			list: [[REPORTS.path, 44, "true"]],
+			rows: rows.map(({ report, over }) =>
+				directoryRow(REPORTS.path, report, { level: "h3", over, under: [REPORT_SUMMARY] }),
+			),
+		};
+	}
+	const tint = await tokenColor(page, "bg-page");
+	const [rowAt, panel] = [await directoryRowAsSpecified(page), await panelAsSpecified(page, 3)];
+	for (const width of [320, 639, 640, 1024, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		seen[width] = (await others.count()) === 3 && {
+			panel: await panelOf(foot.getByRole("list")),
+			row: await directoryRowLies(others.first(), REPORT_ICON),
+			...(await rowsAtFootLie(foot)),
+			wave: await waveAndNext(hero),
+		};
+		expected[width] = {
+			panel,
+			row: rowAt(width, { under: ["text"] }),
+			...rowsAtFootAsSpecified(width, tint),
+			wave: { wave: tint, whole: true, next: tint },
+		};
+	}
+	expect(seen).toEqual(expected);
+});
+
+/** A Health Report with every part and three others that lead the list, all by `title` or short. */
+async function publishWhole(label: string, title?: string) {
+	const type = await createTerm("report_type", title ? LONGEST_TOPIC : "ก รายงานสถานการณ์โรค");
+	const make = async (
+		name: string,
+		day: number,
+		fields: DraftFields = {},
+		document = reportDocument,
+	) => {
+		const report = await createSyntheticDraft(
+			admin,
+			"health_reports",
+			title ?? "รายงานสุขภาพ",
+			`${label}-${name}`,
+			{
+				...fields,
+				references: { report_document: [document.id] },
+				data: { report_at: in2032(11, day), ...fields.data },
+			},
+		);
+		await publishLeading(report);
+		return report;
+	};
+	const every: DraftFields = {
+		data: {
+			summary: title
+				? `${REPORT_SUMMARY} ${title} https://example.invalid/health/reports/annual-health-report-of-the-district-2570.pdf`
+				: REPORT_SUMMARY,
+			reporting_period: title ?? REPORT_PERIOD,
+			fiscal_year: 2569,
+			owner_source: title ?? REPORT_OWNER,
+		},
+		taxonomies: { report_type: [type.slug] },
+	};
+	const others = [
+		await make("first", 4, every),
+		await make("second", 3, every),
+		await make("third", 2, every),
+	];
+	const own = await make("own", 1, every);
+	return { own, others, type, make, every, path: pathOf(own) };
+}
+
+test("nothing of a Health Report's hero or its card waits as its page opens and its drawings play one round, where the heading and the panel at its foot show as they come into the window or take the keyboard's focus; with reduced motion preferred, and on paper, nothing moves; under forced colours the label, the card, its tile and button, the foot's panel and a row's tile keep an edge", async ({
+	page,
+}) => {
+	const { path, type } = await publishWhole("page-motion");
+	const parts = pageParts(page, type.label);
+	const { hero, label, title, summary, facts, card, tile, download, foot, others } = parts;
+	const motion = await itemPageMotion(page, path, {
+		hero,
+		parts: [label, title, summary, facts, card],
+		last: foot.getByRole("list"),
 	});
+	await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+	await page.goto(path);
+	const edges: unknown[] = [];
+	for (const part of [
+		label,
+		card,
+		tile,
+		download,
+		foot.getByRole("list"),
+		others.first().locator(`svg.lucide-${REPORT_ICON}`).locator("xpath=.."),
+	]) {
+		edges.push(await keepsEdge(part));
+	}
+	expect({ ...motion, edges, lights: await lightsOf(hero) }).toEqual({
+		...itemPageMotionAsSpecified(PAGE_DRAWINGS, 5),
+		edges: Array(6).fill(true),
+		lights: [],
+	});
+});
+
+test("on a Health Report's page the keyboard goes from the breadcrumb to the Document, the download, the list's link and each row at its foot, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
+	page,
+}) => {
+	const { path, others } = await publishWhole("page-keyboard");
+	await page.goto(path);
+	const { main, breadcrumb, card, foot } = pageParts(page);
+	expect(
+		await itemPageKeyboard(page, { main, breadcrumb, parts: [breadcrumb, card, foot], stops: 6 }),
+	).toEqual({
+		order: [
+			`/documents/${reportDocument.slug}`,
+			`/_emdash/api/media/file/${reportDocument.file.storageKey}`,
+			REPORTS.path,
+			...others.map(pathOf),
+		],
+		small: [[], [], [], []],
+		crossed: [],
+	});
+});
+
+test("on /health, /health/reports and a Health Report's page every text is whole from 320 to 1,440 px with the longest title, type, period and source and a long web address, for its Document and at its foot too, with its Document and without, and with its title alone, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(360_000);
+	const file = await uploadSyntheticPdf(admin);
+	const longest = await createSyntheticDraft(admin, "documents", LONGEST_TITLE, "report-whole", {
+		data: { file: file.value },
+	});
+	await publishEntryAt(admin, "documents", longest.id);
+	const { every, make } = await publishWhole("page-whole", LONGEST_TITLE);
+	const document = { ...longest, file };
+	const linked = await make("linked", 6, every, document);
+	const without = await make("without", 7, every, await createSyntheticDocument(admin, "whole"));
+	const bare = await make("bare", 8, { data: { report_at: null } }, document);
+	await expectTextsWhole({ page, playwright, baseURL }, [
+		HUB.path,
+		REPORTS.path,
+		`${REPORTS.path}?page=10000`,
+		...[linked, without, bare].map(pathOf),
+	]);
 });
 
 test("a draft, unpublished or trashed Health Content or Health Report answers the site 404 and stays out of every list", async ({
@@ -2580,6 +2915,7 @@ test.describe("accessibility and reflow", () => {
 		"/health/content",
 		`/health/content/${content.slug}`,
 		"/health/reports",
+		"/health/reports?page=10000",
 		`/health/reports/${report.slug}`,
 		`/health/reports/${unavailable.slug}`,
 	];

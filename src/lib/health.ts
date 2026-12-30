@@ -33,19 +33,17 @@ export const HEALTH_REPORTS_LEAD =
 
 /**
  * The hub's cards, one to each area (Feature 014 #420; spec #417 "The cards"), each with its
- * list's heading icon and its list's lead.
+ * list's lead.
  */
 export const HEALTH_DESTINATIONS: readonly Destination[] = [
 	{
 		href: HEALTH_CONTENT_PATH,
 		title: HEALTH_CONTENT_TITLE,
-		icon: "heart-pulse",
 		summary: HEALTH_CONTENT_LEAD,
 	},
 	{
 		href: HEALTH_REPORTS_PATH,
 		title: HEALTH_REPORTS_TITLE,
-		icon: "file-chart-column",
 		summary: HEALTH_REPORTS_LEAD,
 	},
 ];

@@ -1,0 +1,81 @@
+---
+// The directory row (Feature 021 #706, #708; spec #692 "Shared pieces"): one item as a row of a
+// white panel (DirectoryPanel), which draws the lines between its rows (docs/design/DESIGN.md
+// §7.3): a Health Service (HealthServiceRow) and a Health Report (HealthReportRow). A tile with an
+// icon, which is decorative; a line of facts over the title (FactsLine); then what the row adds.
+//
+// One link named by the title covers the whole row, as a date-tile row's does: under the pointer
+// and on the keyboard's focus the row takes the page's tint and its title is underlined, and the
+// ring lies inside the row, since the panel clips its rows.
+//
+// A row with a link of its own in the slot `beside`, such as a Health Service's map, has two links
+// and two keyboard stops, and answers no pointer. The title's link reaches over and under its line,
+// as a file row's does, and its focus ring lies inside that room. The second link has a column at
+// the row's right from `sm` and stands under the words below it.
+//
+// In a panel narrower than 14 times the visitor's text size, a phone with text at 200 %, the tile
+// stands over the words, and a word that ThaiTitle keeps whole may break. The panel is the
+// container that measures it.
+import type { ComponentProps } from "astro/types";
+import FactsLine from "./FactsLine.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props extends ComponentProps<typeof FactsLine> {
+	href: string;
+	title: string;
+	/** The title's heading level: 2 in a list right under the page's H1. */
+	level: 2 | 3;
+	/** The slot `beside` holds a second link. */
+	twoLinks?: boolean;
+}
+
+const { href, title, level, facts, twoLinks = false } = Astro.props;
+const Title = level === 2 ? "h2" : "h3";
+const titleId = `directory-row-${crypto.randomUUID()}`;
+---
+
+<article
+	class:list={[
+		"grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 px-[clamp(1rem,2.2vw,1.5rem)] py-4 @max-[14rem]:grid-cols-1 @max-[14rem]:gap-y-3",
+		twoLinks
+			? "sm:grid-cols-[auto_minmax(0,1fr)_auto]"
+			: "group relative hover:bg-bg-page has-focus-visible:bg-bg-page motion-safe:transition-colors",
+	]}
+>
+	<span
+		aria-hidden="true"
+		class="grid size-13 place-items-center rounded-16 bg-surface-soft text-brand-dark forced-colors:border"
+	>
+		<slot name="icon" />
+	</span>
+	<div class="min-w-0">
+		<FactsLine facts={facts} />
+		<Title
+			id={titleId}
+			class:list={[
+				"text-picture-card-title wrap-anywhere text-brand-dark decoration-2 underline-offset-4 @max-[14rem]:[&_span]:whitespace-normal",
+				twoLinks ? "flow-root" : "group-hover:underline group-has-focus-visible:underline",
+			]}
+		>
+			{twoLinks ? (
+				<a
+					href={href}
+					class="-mx-3 -my-2.75 block w-fit px-3 py-2.75 decoration-2 underline-offset-4 -outline-offset-11 hover:underline"
+				>
+					<ThaiTitle text={title} />
+				</a>
+			) : (
+				<ThaiTitle text={title} />
+			)}
+		</Title>
+		<slot />
+	</div>
+	<slot name="beside" />
+	{!twoLinks && (
+		<a
+			href={href}
+			aria-labelledby={titleId}
+			class="absolute inset-0 rounded-24 -outline-offset-3"
+		></a>
+	)}
+</article>

@@ -2,9 +2,10 @@
 // decisions 4 to 8 and 14).
 //
 // - /health shows Health Content and Health Reports, in that order; /about its six sub-pages in
-//   `01` §3 order. Each card links to the destination's address, is named by the destination's
-//   name and carries the icon its page shows in its heading; โครงสร้างองค์กร, whose page has no
-//   heading icon, carries `network`.
+//   `01` §3 order. Each card links to the destination's address and is named by the destination's
+//   name. /about's carries the icon its page shows in its heading; โครงสร้างองค์กร, whose page has
+//   no heading icon, carries `network`. /health's shows a drawing in its place, chosen by its
+//   address (src/lib/drawing-choice.ts; Feature 021 #708).
 // - A card's summary is the lead its destination's page opens with. โครงสร้างองค์กร's is the
 //   published `organization` Basic Page's summary, and it has none while that page is not
 //   published or gives none.
@@ -13,26 +14,23 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { aboutDestinations } from "../../src/lib/about.ts";
-import type { Destination } from "../../src/lib/destinations.ts";
 import { HEALTH_DESTINATIONS } from "../../src/lib/health.ts";
 
 /** A destination as the card shows it: its address, name, icon and summary. */
-const shown = (destinations: readonly Destination[]) =>
+const shown = (destinations: ReturnType<typeof aboutDestinations>) =>
 	destinations.map(({ href, title, icon, summary }) => ({ href, title, icon, summary }));
 
 describe("/health's destinations", () => {
-	it("are Health Content then Health Reports, each with its heading icon and its list's lead", () => {
-		assert.deepEqual(shown(HEALTH_DESTINATIONS), [
+	it("are Health Content then Health Reports, each with its list's lead and no icon", () => {
+		assert.deepEqual(HEALTH_DESTINATIONS, [
 			{
 				href: "/health/content",
 				title: "ความรู้สุขภาพ",
-				icon: "heart-pulse",
 				summary: "ความรู้ด้านสุขภาพสำหรับประชาชนในอำเภอสอง เลือกประเด็นสุขภาพที่สนใจได้",
 			},
 			{
 				href: "/health/reports",
 				title: "รายงานสุขภาพ",
-				icon: "file-chart-column",
 				summary:
 					"รายงานด้านสุขภาพของสำนักงานสาธารณสุขอำเภอสองและเครือข่าย พร้อมเอกสารรายงานฉบับเต็ม",
 			},

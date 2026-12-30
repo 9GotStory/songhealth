@@ -1,5 +1,5 @@
 ---
-// A destination's card on /health and /about (Feature 014 #420; spec #417 "The cards", decisions 4
+// A destination's card on /about (Feature 014 #420; spec #417 "The cards", decisions 4
 // to 8 and 14): a white card with the destination's page's heading icon in a tile
 // (DestinationIcon), its name, its page's lead as the summary from `sm`, none where it gives none
 // (src/lib/destinations.ts), and an arrow, arrow-right (Product Owner, 2026-11-11: #241 comment
@@ -30,12 +30,12 @@
 // pointer (Product Owner, 2026-11-11: #242 comment 6797113372, item 2). Under forced colours the
 // card keeps an outline.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
-import type { Destination } from "../lib/destinations";
+import type { AboutDestination } from "../lib/destinations";
 import DestinationIcon from "./DestinationIcon.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
-	destination: Destination;
+	destination: AboutDestination;
 }
 
 const { href, title, summary, icon } = Astro.props.destination;

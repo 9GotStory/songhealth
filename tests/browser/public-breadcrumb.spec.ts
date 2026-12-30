@@ -1,11 +1,13 @@
 // Phone breadcrumbs (Feature 007 #192; spec #190 "Breadcrumb below 640 px", Seam A).
 // Only the current label clips below 640 px; ancestors, full text and the H1 survive.
-// A synthetic Health Report exercises the deeper public hierarchy through the existing harness.
-// A page on the light hero keeps its breadcrumb on one line at a phone's width too (Feature 021
-// #698; Product Owner, 2026-12-28: #698 comment 8138046527). The current page's name takes a line
-// of its own in a window under 15 times the visitor's text size, 480 px at 200%, and under three
-// ancestors, as on a Health Content page, below 640 px (#700 comments 8156577440 and
-// 8154288090). Every other page wraps it as above until its own ticket.
+// A list under /about, which is still on the deep field, shows it. The one page on the field whose
+// last crumb staff write is the office's own /about/organization, so the long case writes its name
+// into the list's breadcrumb and H1. A page on the light hero keeps its breadcrumb on one line at a
+// phone's width too (Feature 021 #698; Product Owner, 2026-12-28: #698 comment 8138046527). The
+// current page's name takes a line of its own in a window under 15 times the visitor's text size,
+// 480 px at 200%, and under three ancestors, as on a Health Content page and a Health Report's,
+// below 640 px (#700 comments 8156577440 and 8154288090). Every other page wraps it as above until
+// its own ticket.
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -43,6 +45,8 @@ const CONTENT_ANCESTORS = [
 	SECTION_CRUMBS.health,
 	["ความรู้สุขภาพ", "/health/content"],
 ] as const;
+/** A list on the deep field, whose name is short. */
+const FIELD_LIST = { path: "/about/personnel", title: "บุคลากร" };
 const LONG_LABEL = "แนวทางดูแลสุขภาพและป้องกันโรคสำหรับประชาชนทุกช่วงวัยในอำเภอสอง "
 	.repeat(4)
 	.trim();
@@ -50,7 +54,25 @@ const LONG_LABEL = "แนวทางดูแลสุขภาพและป
 let admin: CmsActor;
 let report: DraftFixture;
 let content: DraftFixture;
-const reportPath = () => `/health/reports/${report.slug}`;
+
+/** A page on the light hero under three ancestors. */
+interface ThreeDeep {
+	path: string;
+	ancestors: typeof REPORT_ANCESTORS | typeof CONTENT_ANCESTORS;
+	title: string;
+}
+const threeDeep = (): ThreeDeep[] => [
+	{
+		path: `/health/content/${content.slug}`,
+		ancestors: CONTENT_ANCESTORS,
+		title: content.title,
+	},
+	{
+		path: `/health/reports/${report.slug}`,
+		ancestors: REPORT_ANCESTORS,
+		title: report.title,
+	},
+];
 
 /** Measure rendered text lines and clipping, independently of classes or wrapper choices. */
 async function textLayout(label: Locator) {
@@ -85,18 +107,26 @@ test.afterAll(() => removeSuiteFixtures(admin));
 // Both sides of the phone breakpoint, plus the representative phone and desktop widths (#192).
 for (const width of [320, 375, 639, 640, 1440]) {
 	for (const long of [true, false]) {
-		test(`at ${width} px the ${long ? "long" : "short"} breadcrumb preserves its text, ancestors and full H1`, async ({
+		test(`at ${width} px the ${long ? "long" : "short"} breadcrumb on the deep field preserves its text, its ancestors and the full H1`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
-			const title = long ? report.title : "รายงานสุขภาพ";
-			const ancestors = long ? REPORT_ANCESTORS : REPORT_ANCESTORS.slice(0, -1);
-			const response = await page.goto(long ? reportPath() : "/health/reports");
+			const title = long ? LONG_LABEL : FIELD_LIST.title;
+			const ancestors = [HOME_CRUMB, SECTION_CRUMBS.about];
+			const response = await page.goto(FIELD_LIST.path);
 			expect(response?.status()).toBe(200);
 			await page.evaluate(() => document.fonts.ready);
-			await expectBreadcrumb(page, ancestors, title);
 			const trail = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
 			const current = trail.locator('[aria-current="page"]');
+			const heading = page.getByRole("heading", { level: 1 });
+			if (long) {
+				for (const words of [current, heading]) {
+					await words.evaluate((label, words) => {
+						label.textContent = words;
+					}, title);
+				}
+			}
+			await expectBreadcrumb(page, ancestors, title);
 			await expect(current).toHaveCount(1);
 			await expect(current).not.toHaveAttribute("href");
 			const layout = await textLayout(current);
@@ -128,7 +158,6 @@ for (const width of [320, 375, 639, 640, 1440]) {
 				expect(box.x).toBeGreaterThanOrEqual(bounds.x);
 				expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
 			}
-			const heading = page.getByRole("heading", { level: 1 });
 			await expect(heading).toHaveText(title);
 			const h1 = await textLayout(heading);
 			expect(h1, "the complete H1 remains inside its box").toMatchObject({
@@ -148,7 +177,7 @@ for (const width of [320, 375, 639, 640, 1440]) {
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		for (const path of [reportPath(), "/health/reports"]) {
+		for (const path of [FIELD_LIST.path, `/health/reports/${report.slug}`]) {
 			await page.goto(path);
 			await expectNoAxeViolations(page, path);
 			await expectVisibleFocusOnEveryStop(page, path);
@@ -156,7 +185,7 @@ for (const width of [320, 375, 639, 640, 1440]) {
 	});
 }
 
-test("on the light hero of /news, /news/health and /health/content the breadcrumb takes one line from 320 px, its links whole and 44 px high; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
+test("on the light hero of /news, /news/health, /health/content and /health/reports the breadcrumb takes one line from 320 px, its links whole and 44 px high; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
 	page,
 	playwright,
 	baseURL,
@@ -169,6 +198,7 @@ test("on the light hero of /news, /news/health and /health/content the breadcrum
 			["/news", [HOME_CRUMB], "ข่าวสาร"],
 			["/news/health", [HOME_CRUMB, SECTION_CRUMBS.news], "ข่าวสุขภาพ"],
 			["/health/content", [HOME_CRUMB, SECTION_CRUMBS.health], "ความรู้สุขภาพ"],
+			["/health/reports", [HOME_CRUMB, SECTION_CRUMBS.health], "รายงานสุขภาพ"],
 		] as const) {
 			await view.goto(path);
 			await view.evaluate(() => document.fonts.ready);
@@ -183,11 +213,11 @@ test("on the light hero of /news, /news/health and /health/content the breadcrum
 				expected[where] = {
 					name: large && width < 480 ? "on its own line" : "on the links' line",
 					links: crumbs.map(() => ({ whole: true, tall: true })),
-					// "ข้อมูลสุขภาพ" leaves the longest of the three names the least room.
+					// "ข้อมูลสุขภาพ" leaves its two lists' names less room than they need.
 					current: {
 						lines: 1,
 						ellipsis: true,
-						cut: large && width === 480 && path === "/health/content",
+						cut: large && width === 480 && path.startsWith("/health/"),
 					},
 				};
 				if ((await trail.count()) !== 1) {
@@ -232,23 +262,24 @@ test("on the light hero of /news, /news/health and /health/content the breadcrum
 	expect(seen).toEqual(expected);
 });
 
-test("on the light hero of a Health Content page, under three ancestors, the current page's name takes a line of its own below 640 px, cut with an ellipsis, and the ancestors stand on one line above it, or on more at a text size of 200%; from 640 px all four share one line; every link is whole and 44 px high, and the text and the H1 are kept", async ({
+test("on the light hero of a Health Content page and of a Health Report's, under three ancestors, the current page's name takes a line of its own below 640 px, cut with an ellipsis, and the ancestors stand on one line above it, or on more at a text size of 200%; from 640 px all four share one line; every link is whole and 44 px high, and the text and the H1 are kept", async ({
 	page,
 	playwright,
 	baseURL,
 }) => {
-	test.setTimeout(60_000);
+	test.setTimeout(90_000);
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
-	const read = async (view: Page, state: string, widths: readonly number[]) => {
-		await view.goto(`/health/content/${content.slug}`);
+	const read = async (view: Page, state: string, widths: readonly number[], item: ThreeDeep) => {
+		const { path, ancestors, title } = item;
+		await view.goto(path);
 		await view.evaluate(() => document.fonts.ready);
-		await expectBreadcrumb(view, CONTENT_ANCESTORS, content.title);
-		await expect(view.getByRole("heading", { level: 1 })).toHaveText(content.title);
+		await expectBreadcrumb(view, ancestors, title);
+		await expect(view.getByRole("heading", { level: 1 })).toHaveText(title);
 		const trail = view.getByTestId("page-hero").getByRole("navigation", { name: "เส้นทางนำทาง" });
 		for (const width of widths) {
 			await view.setViewportSize({ width, height: 900 });
-			const where = `${state} at ${width} px`;
+			const where = `${path}, ${state}, at ${width} px`;
 			await expectNoHorizontalScroll(view, where);
 			const own = width < 640;
 			expected[where] = {
@@ -256,7 +287,7 @@ test("on the light hero of a Health Content page, under three ancestors, the cur
 				name: own ? "on its own line" : "on the ancestors' line",
 				roomy: true,
 				current: { lines: 1, ellipsis: true, cut: true },
-				links: CONTENT_ANCESTORS.map(() => ({ whole: true, tall: true })),
+				links: ancestors.map(() => ({ whole: true, tall: true })),
 			};
 			if ((await trail.count()) !== 1) {
 				seen[where] = "no light hero";
@@ -295,8 +326,13 @@ test("on the light hero of a Health Content page, under three ancestors, the cur
 			};
 		}
 	};
-	await read(page, "as it is", HERO_WIDTHS);
-	await withLargeText({ playwright, baseURL }, (large) => read(large, "at 200%", [320, 375]));
+	for (const item of threeDeep()) {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await read(page, "as it is", HERO_WIDTHS, item);
+		await withLargeText({ playwright, baseURL }, (large) =>
+			read(large, "at 200%", [320, 375], item),
+		);
+	}
 	expect(seen).toEqual(expected);
 });
 
@@ -307,22 +343,28 @@ test.describe("without client JavaScript", () => {
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
-			for (const [name, href] of REPORT_ANCESTORS) {
-				await page.goto(reportPath());
-				await expectBreadcrumb(page, REPORT_ANCESTORS, report.title);
-				await expect(page.getByRole("heading", { level: 1 })).toHaveText(report.title);
-				const trail = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
-				await page.evaluate(() => document.fonts.ready);
-				expect(await textLayout(trail.locator('[aria-current="page"]'))).toMatchObject({
-					clipped: width < 640,
-					ellipsis: width < 640,
-				});
-				const ancestor = trail.getByRole("link", { name, exact: true });
-				await ancestor.focus();
-				await expect(ancestor).toBeFocused();
-				await ancestor.press("Enter");
-				await expect(page).toHaveURL(new URL(href, admin.baseUrl).href);
-				await expectNoHorizontalScroll(page, href);
+			const [, onHero] = threeDeep();
+			const onField = { ...FIELD_LIST, ancestors: [HOME_CRUMB, SECTION_CRUMBS.about] };
+			for (const { path, ancestors, title } of [onField, onHero]) {
+				// The light hero cuts a long name at every width.
+				const cut = path === onHero.path;
+				for (const [name, href] of ancestors) {
+					await page.goto(path);
+					await expectBreadcrumb(page, ancestors, title);
+					await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+					const trail = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
+					await page.evaluate(() => document.fonts.ready);
+					expect(await textLayout(trail.locator('[aria-current="page"]'))).toMatchObject({
+						clipped: cut,
+						ellipsis: cut || width < 640,
+					});
+					const ancestor = trail.getByRole("link", { name, exact: true });
+					await ancestor.focus();
+					await expect(ancestor).toBeFocused();
+					await ancestor.press("Enter");
+					await expect(page).toHaveURL(new URL(href, admin.baseUrl).href);
+					await expectNoHorizontalScroll(page, href);
+				}
 			}
 		});
 	}
