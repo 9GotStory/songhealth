@@ -1401,9 +1401,9 @@ export async function lightRowTileStates(page: Page, lines: readonly ExpectedTil
 }
 
 /**
- * The parts of a Document row a citizen meets, found by what they say and do: on /documents and
- * the About Document pages, titled H2 (Feature 010 #315; Feature 012 #366), and under a page's
- * "เอกสารที่เกี่ยวข้อง", titled H3 (Feature 012 #368).
+ * The parts of a Document row a citizen meets, found by what they say and do: on the About Document
+ * pages, titled H2 (Feature 012 #366), and under "เอกสารที่เกี่ยวข้อง" on a Service's page, titled H3
+ * (Feature 011 #344).
  */
 export function documentRowParts(row: Locator, level: 2 | 3 = 2) {
 	return {
@@ -3531,14 +3531,14 @@ export async function expectDestinationCardsUnderPointer(
 	await page.emulateMedia({ reducedMotion: "reduce" });
 }
 
-/** The widest header on the field (a Document's page, a Service's), 48 rem. */
+/** The widest header on the field (a Health Report's page, a Service's), 48 rem. */
 export const HEADER_WIDEST = 768;
 
 /** The page's gutter beside its column: 16 px, 24 px from 768 and 40 px from 1,100 (#693). */
 export const gutterAt = (width: number) => (width < 768 ? 16 : width < 1100 ? 24 : 40);
 
 /**
- * A page as it lies on the deep field, such as a Document's: the field, the breadcrumb,
+ * A page as it lies on the deep field, such as a Health Report's: the field, the breadcrumb,
  * the header, the title, and the white card over the field's edge, a part with no role.
  */
 export function fieldParts(page: Page) {
@@ -3953,8 +3953,8 @@ function wordsIn(download: Locator) {
 }
 
 /**
- * The file block first in a page's card over the field's edge, a Document's (spec #311 "The card
- * over the field's edge") and a Health Report's (spec #338 "The card over the field's edge"), and
+ * The file block first in a Health Report's card over the field's edge (spec #338 "The card over
+ * the field's edge"), and
  * what follows it in the card: the file's tile, the H2 `heading`, the file's type and size `label`,
  * the download reading "ดาวน์โหลดเอกสาร" and the label (src/components/FileBlock.astro), then the
  * card's rule and details.
@@ -4000,8 +4000,8 @@ export async function fileBlockLook(block: FileBlock) {
 }
 
 /**
- * A file block's look as spec #311 sets it and spec #338 takes it (docs/design/DESIGN.md §9.5,
- * §9.6): the light file tile (spec #417 "The light row tile"); the H2 at body-large, semibold,
+ * A file block's look as spec #311 sets it and spec #338 takes it (docs/design/DESIGN.md §9.6): the
+ * light file tile (spec #417 "The light row tile"); the H2 at body-large, semibold,
  * brand-dark; the type and size at small size in text-secondary; the brand-primary download with
  * its words semibold, the type and size regular and the 20 px icon, linking to `file` at EmDash's
  * media URL under its name; a 1 px border-default rule.
@@ -4090,7 +4090,7 @@ export async function fileBlockAt(block: FileBlock, lines: Locator[], width: num
 
 /**
  * A file block's places at `width` as spec #311 sets them and spec #338 takes them
- * (docs/design/DESIGN.md §9.5, §9.6): the block
+ * (docs/design/DESIGN.md §9.6): the block
  * 20 px inside the card's corner, the tile centred on the text, 68 px with radius 14 below `sm`
  * and 92 px with radius 18 from `sm`, the H2 16 px beside it and each of `lines` lines straight
  * under it; from `sm` the download at the card's right, 52 px high and 16 px or more beside the

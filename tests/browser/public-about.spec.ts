@@ -8,7 +8,7 @@
 // Basic Pages `privacy` and `accessibility` only while they are published. /about/policies,
 // /about/plans and /about/results list the published Documents of the Document Type `policy`,
 // `plan` and `result`, newest publication first. Each opens on the deep field under the label
-// เกี่ยวกับเรา, with /documents' rows and their downloads, its pager and its empty states over the
+// เกี่ยวกับเรา, with Document rows and their downloads, its pager and its empty states over the
 // field's lower edge (Feature 012 #366; spec #365 decisions 4 and 5; public.helpers.ts
 // testListOnField).
 //
@@ -65,6 +65,7 @@ import {
 	fileRowsAsSpecified,
 	fileRowsLie,
 	fileRowsOf,
+	keepsEdge,
 	fileTileLines,
 	lightRowTile,
 	rowTileLook,
@@ -189,7 +190,7 @@ const aboutCards = (organization: string | undefined): DestinationCard[] => [
 /** The About sub-pages /about links to, in `01` §3 order, by their names. */
 const ABOUT_SUBPAGES = aboutCards(undefined).map(({ title }) => title);
 
-/** A title longer than two lines at every width, as /documents' longest row title. */
+/** A title longer than two lines at every width, as a long row title. */
 const LONG_TITLE =
 	"ซึ่งมีชื่อเรื่องยาวเกินกว่าสองบรรทัดของหน้าทุกความกว้างของหน้าจอ แม้บนจอกว้างที่สุดที่หัวเรื่องมีพื้นที่มากที่สุด เพื่อดูว่าชื่อเรื่องยังอ่านได้ครบถ้วนและไม่ล้นขอบหน้าจอ พร้อมสรุป เนื้อหา และเอกสารที่เกี่ยวข้องทั้งหมด";
 
@@ -319,8 +320,8 @@ test.afterAll(() => removeSuiteFixtures(admin));
 
 // First in the suite, while the runtime holds only its own Documents (Feature 012 #366; spec #365
 // decision 5): each About Document page opens on the deep field under the label เกี่ยวกับเรา, with
-// its Document rows, its pager and its empty states over the field's lower edge, as /documents
-// without its filter form (public.helpers.ts testListOnField).
+// its Document rows, its pager and its empty states over the field's lower edge, with no filter
+// form (public.helpers.ts testListOnField).
 for (const { path, type, title, lead, icon } of ABOUT_DOCUMENT_PAGES) {
 	testListOnField({
 		path,
@@ -384,7 +385,7 @@ const LONG_SUMMARY = `${SYNTHETIC_FIXTURE_MARK} ${"สรุปเอกสา�
 /** When a Document of the rows' cases was written, as its facts line shows it. */
 const DOCUMENT_AT = "2026-09-23T17:30:00.000Z";
 
-// Feature 012 #366 (spec #365 "The About Document pages"): each page's rows are /documents' rows
+// Feature 012 #366 (spec #365 "The About Document pages"): each page's rows are Document rows
 // with their downloads (DocumentDownloadRow), titles H2, 14 px apart.
 test.describe("an About Document page's rows", () => {
 	/** Each page's three Documents, newest first: superseded, expired and current. */
@@ -924,6 +925,39 @@ test.describe("/about on the field", () => {
 			};
 		}
 		expect(seen, "/about's body and เอกสารที่เกี่ยวข้อง after the cards").toEqual(expected);
+	});
+
+	test("on /about the file rows under เอกสารที่เกี่ยวข้อง are whole from 320 to 1,440 px with SC 1.4.12's spacing and at a text size of 200%, and under forced colours each row, tile and button keeps an edge", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		await publishedAbout();
+		const faults: string[] = [];
+		const read = async (view: Page, state: string) => {
+			await view.goto("/about");
+			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
+			for (const width of HERO_WIDTHS) {
+				await view.setViewportSize({ width, height: 900 });
+				const where = `${state}, at ${width} px`;
+				for (const check of [
+					() => expectNoHorizontalScroll(view, where),
+					() => expectNoTextCutOff(view, where, 'section[aria-labelledby="related-documents"]'),
+				]) {
+					await check().catch((error: Error) => faults.push(error.message.slice(0, 600)));
+				}
+			}
+		};
+		await read(page, "spacing");
+		await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
+		await page.emulateMedia({ forcedColors: "active" });
+		await page.goto("/about");
+		const row = page.getByRole("region", { name: RELATED_TITLE }).getByRole("article").first();
+		const edges: unknown[] = [];
+		for (const part of [row, row.getByTestId("file-kind"), row.getByRole("link").last()]) {
+			edges.push(await keepsEdge(part));
+		}
+		expect({ faults, edges }).toEqual({ faults: [], edges: [true, true, true] });
 	});
 
 	test("/about moves only when motion is allowed: the header's title and summary rise in as the page opens while the breadcrumb, the body and the related Documents show at once, each card reveals as it comes into the window and shows whole while it holds the keyboard's focus, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({

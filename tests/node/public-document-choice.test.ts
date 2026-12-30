@@ -84,6 +84,12 @@ describe("typeAndYear", () => {
 		assert.equal(typeAndYear(document("own", [])), undefined);
 		assert.equal(typeAndYear(document("own", [PLAN], null)), undefined);
 	});
+
+	it("takes a year from 1 to 9999, as the list's filter does, and no other", () => {
+		const years = [-1, 0, 1, 9999, 10_000, 25_690];
+		const taken = years.filter((year) => typeAndYear(document("own", [PLAN], year)));
+		assert.deepEqual(taken, [1, 9999]);
+	});
 });
 
 describe("fieldsWithValues", () => {

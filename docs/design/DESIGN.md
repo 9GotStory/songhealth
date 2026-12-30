@@ -275,7 +275,7 @@ health-service network.
   H1, lays its location first in the card, then its details, and follows them with the Services it
   offers as the catalog's cards (§9.8; #345). Feature 012 brings the list's heading to the About
   Document pages, `/about/policies`, `/about/plans` and `/about/results` (spec #365; §7.8; #366),
-  under the label "เกี่ยวกับเรา", and over the field's edge the Document repository's rows with
+  under the label "เกี่ยวกับเรา", and over the field's edge Document rows with
   their downloads (§7.3). `/about/leadership` is headed the same way under the label "บุคลากร",
   with the first leader in a featured card across the row and the others in white cards over the
   field's edge, each with the picture in a ringed circle (§7.3; #367).
@@ -1309,7 +1309,9 @@ comment 6707205912, FilterForm B) serves Services and the Health Service Directo
   high with a 1 px `border-input` edge and radius 14; "แสดงผล" across it as a `brand-dark` pill 48 px high,
   `brand-primary` under the pointer; and "ล้างตัวกรอง" centred under it, a link 44 px high in `brand-dark` at
   600, whose 2 px underline is `brand-dark` at 30 % and whole under the pointer. A field with no value to
-  offer is left out (`src/lib/document-choice.ts`).
+  offer is left out (`src/lib/document-choice.ts`). A value in the address that no published entry has matches
+  nothing, and its field then shows its first choice, such as "ทุกปีงบประมาณ" (Product Owner, 2026-12-30: #705
+  comment 8205470466, item 1).
 - The public-browser suite goes through all three lists, with Documents' three selects and the
   directory's Area and name fields. The applied and draft states, the first-page restart and the
   keyboard run at 320 px, and JavaScript-disabled pages at 320 and 1,440 px. Target height, look and
@@ -2484,7 +2486,8 @@ Feature 021 #705 (spec #692 "Documents", "New rules" 4; Product Owner, 2026-12-3
   type, the title as the page's one H1 in `page-title-44`, its status, the next one, the summary and the facts.
   A part the Document lacks is left out, and no publication date shows.
   - **The type** is a label and no link: `surface-base` with a 1 px `border-default` edge, `15`, 12 px over the
-    title. Several types stand in it by name with commas between.
+    title (Product Owner, 2026-12-30: #705 comment 8205470466, item 2). Several types stand in it by name with
+    commas between.
   - **The status** is "ถูกแทนที่แล้ว" or "หมดอายุแล้ว" in an `accent-warm` pill (`StatePill`) in the size of an
     Announcement's state (§9.4), 16 to 24 px under the title. It and the next one come before the summary, so
     that a visitor reads them first (the same comment, item 1).
@@ -2734,8 +2737,8 @@ a list's field before its tiles, with the same body and related Documents after 
   Documents, one superseded), when `/pages/{slug}` had this look too, the lowest of each text: the breadcrumb's links 9.09:1 and its
   current page 5.27:1 (320 px); the H1 5.34:1 (`/pages/privacy`, 375 px) and the summary 6.19:1;
   the body's headings 11.52:1 and text 15.61:1; the label "เอกสารเผยแพร่" 6.09:1 and the H2
-  15.47:1; a row's facts and summary 4.97:1, its title 16.54:1, "PDF" 10.94:1 on the light tile (#418: read on `/about`'s related rows, which are a Basic Page's, with `scripts/measure-text-contrast.ts --all-text --fold` at `2d2b027`), the download
-  6.45:1 and "ถูกแทนที่แล้ว" 7.75:1.
+  15.47:1. The file rows since #705 (at `4ff1788`, on `/about`'s): the facts 5.92:1, a title 12.21:1, the kind on its tile 10.94:1 and
+  "ดาวน์โหลด" 12.21:1.
 
 **`/about`** (Feature 012 #371; spec #365 "`/about`", decisions 2, 3, 8 and 10, "Motion"; P1 A):
 
@@ -2780,7 +2783,8 @@ a list's field before its tiles, with the same body and related Documents after 
   the demo dataset and the `no-organization` case) the cards' names 16.54:1 and their summaries
   5.07:1 (1,024 px, over the corner circle), ผู้บริหาร's and ผลการดำเนินงาน's 5.66:1; the body's
   headings 11.52:1 and text 15.61:1;
-  "เอกสารเผยแพร่" 6.09:1, a row's facts and summary 4.97:1, "PDF" 10.94:1 on the light tile (#418: `scripts/measure-text-contrast.ts --all-text --fold` at `2d2b027`) and the download 6.45:1.
+  "เอกสารเผยแพร่" 6.09:1, and since #705 (at `4ff1788`) a file row's facts 5.92:1, its title 12.21:1, the kind on its tile 10.94:1 and
+  "ดาวน์โหลด" 12.21:1.
   `scripts/measure-focus-contrast.ts` on the tiles of the first row, which meet the field, and of
   the second: beside the ring, with focus, no pixel under 3:1 at any of the five widths, where the
   ring alone over the field reads 1.00:1. On the cards since #420 (at `2b70970`, the first card
@@ -2878,7 +2882,7 @@ Post page, and lays its body over the field's edge as a list does (§7.8).
 - **On it,** the Post page's header (`PostHeader`, §9.1), 48 rem wide at most: the breadcrumb in
   white (หน้าแรก › ITA › ปีงบประมาณ YYYY › MOIT n, the year's crumb only while the year has its
   page, §8.3); 24 px under it the fiscal year's title, "ITA ปีงบประมาณ พ.ศ. YYYY", in the outlined
-  pill (13 / 20 semibold, a 1 px edge), as a Document's type is on its page; the H1, "MOIT n" in
+  pill (13 / 20 semibold, a 1 px edge), as a Health Report's type is on its page; the H1, "MOIT n" in
   `accent-warm` (`PostHeader`'s `titlePrefix`) and the title in `surface-base`, at H3 size below `sm` and
   H2 size from `sm`, with no larger size from `lg` (`largest="h2"`), since a title of the length
   the office has published ran to six lines at H1 size (spec #392 decision 13); the summary at
@@ -3619,8 +3623,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   last line (`PostHeader`; #318 comment 6935876072, item 3; for Feature 011's three pages, #346
   comment 6997998925, item 3; for a Basic Page, #368 comment 7028435491, item 3).
 - **"ติดต่อเรา" in the unavailable notice** on a Health Report's page is a link about 22 px high inside its
-  sentence until the page's ticket; on a Document's page it is 44 px high since #705 (#318 comment 6919234068;
-  (52 × 22 px at the five widths, measured at `9f31dc0` with `scripts/capture-with-fixtures.ts`'s close-up on the report pages of `scripts/screenshot-fixtures/lists-by-count.ts`, `docs/evidence/346-health-reports-services-health-services-evidence-round.md`; #346 comment 6997998925, item 3).
+  sentence until the page's ticket; on a Document's page it is 44 px high since #705 (#318 comment 6919234068).
+  The Health Report's (52 × 22 px at the five widths, measured at `9f31dc0` with `scripts/capture-with-fixtures.ts`'s close-up on the report pages of `scripts/screenshot-fixtures/lists-by-count.ts`, `docs/evidence/346-health-reports-services-health-services-evidence-round.md`; #346 comment 6997998925, item 3).
 - **The catalog's card's focus ring** lies on the card's own white at 5.51:1 or more,
   as Feature 008 accepted it (#242 comment 6797113372, item 2; #340 comment 6947302659, item 3).
   The same card over the field's edge on `/health` and `/about` reads the same way since Feature

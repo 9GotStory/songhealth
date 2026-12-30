@@ -2182,7 +2182,7 @@ test("a Health Report page shows its summary, type, report date, reporting perio
 		"href",
 		`${origin}/health/reports/${report.slug}`,
 	);
-	// The file's type and size under the Document's title, as a Document's page states them.
+	// The file's type and size under the Document's title.
 	await expect(documentSection.getByText("PDF, 2 KB", { exact: true })).toBeVisible();
 });
 

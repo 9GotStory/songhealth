@@ -30,8 +30,9 @@ const KEPT_WORD_MAX = 15;
  * 2026-12-29: #702 comment 8180236982), and "จัดซื้อ", "จัดจ้าง", "เฉพาะเจาะจง" and "ความคิดเห็น"
  * (Product Owner, 2026-12-29: #703 comment 8184443850), and "จ้างเหมา", "สอบราคา", "ห้องประชุม",
  * "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", each seen broken on an Announcement's page (#704, by #703
- * comment 8186308163), and the 33 from "หน่วยงาน" on, which the segmentation splits and the office's
- * own titles use often (Product Owner, 2026-12-30: #705 comment 8201292271).
+ * comment 8186308163), and the 33 from "หน่วยงาน" to "ตรวจเยี่ยม", which the segmentation splits and
+ * the office's own titles use often (Product Owner, 2026-12-30: #705 comment 8201292271), and
+ * "คณะทำงาน" and "ความครอบคลุม", seen broken on /documents (#705, by #703 comment 8186308163).
  * scripts/thai-title-widths.ts measures how wide each one is on the page.
  */
 export const KEPT_WORDS = [

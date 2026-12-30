@@ -22,11 +22,14 @@ const typesOf = ({ data }: Typed): DocumentType[] => data.terms?.document_type ?
 /** The most Documents a Document's page shows at its foot. */
 const FOOT_SIZE = 3;
 
-/** The first Document Type a Document carries and its fiscal year, when it has both. */
+/**
+ * The first Document Type a Document carries and its fiscal year, when it has both. A year outside
+ * 1 to 9999, which the list's filter does not take, is none: the list could not be narrowed to it.
+ */
 export function typeAndYear(document: Typed): { type: DocumentType; year: number } | undefined {
 	const [type] = typesOf(document);
 	const year = document.data.fiscal_year;
-	return type && year ? { type, year } : undefined;
+	return type && year && year >= 1 && year <= 9999 ? { type, year } : undefined;
 }
 
 /**

@@ -1252,6 +1252,25 @@ test("a Document's page opens on the light hero: the breadcrumb, a white label o
 	expect(seen).toEqual(expected);
 });
 
+test("the demo dataset's superseded plan says ถูกแทนที่แล้ว and leads to the plan after it, its file still there to download", async ({
+	page,
+}) => {
+	await page.goto("/documents/demo-document-plan-2569");
+	const { status, nextLink, download } = pageParts(page);
+	expect({
+		status: await status.allInnerTexts(),
+		next: await nextLink.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+		download: await download.count(),
+	}).toEqual({
+		status: ["ถูกแทนที่แล้ว"],
+		next: ["/documents/demo-document-plan-2570"],
+		download: 1,
+	});
+	await nextLink.click();
+	await expect(page).toHaveURL("/documents/demo-document-plan-2570");
+	await expect(pageParts(page).status).toHaveCount(0);
+});
+
 test("the card of a Document's page: white, radius 28, the lift shadow; the H2 ไฟล์เอกสาร at 22 px, 14 px under it the file's tile beside PDF · 2 KB, and 16 px under them one button ดาวน์โหลดเอกสาร across the card at every width, 48 px high with the 20 px download icon, brand-primary under the pointer, when the card stays as it is; the drawings at its corners take no press", async ({
 	page,
 }) => {
