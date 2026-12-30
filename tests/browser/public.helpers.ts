@@ -4034,6 +4034,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	document: ["scale"],
 	syringe: ["scale", "translate"],
 	station: ["translate"],
+	chart: ["translate"],
 };
 
 /** The one round of each drawing named, as the page opens unless `waits` says otherwise. */

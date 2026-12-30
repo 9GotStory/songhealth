@@ -86,6 +86,7 @@ const others = othersAtFoot((await listHealthReports(1)).entries, report.id, 3);
 			summary={report.summary}
 			next="bg-page"
 			card
+			clearsDrawing
 			around={{ topLeft: "chart", topRight: "document" }}
 		>
 			{typeLabels && (

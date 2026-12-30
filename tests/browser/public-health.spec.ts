@@ -457,17 +457,21 @@ test("/health and /health/reports open on the centred hero: the breadcrumb, the 
 	const expected: typeof seen = {};
 	for (const area of [HUB, REPORTS]) {
 		await page.goto(area.path);
-		const { main, hero, title } = areaParts(page, area);
+		const { hero, breadcrumb, title } = areaParts(page, area);
+		const shown = (await hero.count()) === 1;
 		seen[area.path] = {
 			title: await page.getByRole("heading", { level: 1 }).allInnerTexts(),
-			label: await main.getByText("สุขภาพ", { exact: true }).count(),
-			icon: await hero.locator("svg.lucide").count(),
+			// No label over the H1: the hero's words are the breadcrumb, the H1 and the lead.
+			words: shown && (await hero.innerText()).split(/\n+/),
+			icons:
+				(await hero.locator("svg.lucide").count()) -
+				(await breadcrumb.locator("svg.lucide").count()),
 			wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
 		};
 		expected[area.path] = {
 			title: [area.title],
-			label: 0,
-			icon: 0,
+			words: ["หน้าแรก", ...(area === HUB ? [] : [HUB.title]), area.title, area.title, area.lead],
+			icons: 0,
 			wave: { wave: tint, whole: true, next: tint },
 		};
 		for (const width of HERO_WIDTHS) {
@@ -2333,7 +2337,7 @@ function pageParts(page: Page, types = "") {
 		breadcrumb: page.getByRole("navigation", { name: "เส้นทางนำทาง" }),
 		label: hero.getByText(types || "no type", { exact: true }),
 		title: main.getByRole("heading", { level: 1 }),
-		summary: main.getByText(REPORT_SUMMARY, { exact: true }),
+		summary: hero.getByText(REPORT_SUMMARY, { exact: true }),
 		facts: hero.locator("dl"),
 		card,
 		documentLink: card.locator('a[href^="/documents/"]'),
