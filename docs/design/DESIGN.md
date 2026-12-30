@@ -807,8 +807,8 @@ this document names:
   keyboard's focus (§8.12). Their focus rings lie on the card's white, inside its edge, where the
   first row meets the field too, so they need no band. A summary longer than three lines is cut at
   the third. At `2b70970` (#420), `--all-text --fold`
-  at the five widths read each name 16.54:1 and each summary 5.07:1 at its lowest (768 px on
-  `/health`, 1,024 px on `/about`, over the corner circle), as the prototype did (§9.9).
+  at the five widths read each name 16.54:1 and each summary 5.07:1 at its lowest (1,024 px on
+  `/about`, over the corner circle), as the prototype did (§9.9).
 - **The date-tile row** (`DateTileRow`; Feature 021 #702; spec #692 "Shared pieces"), an Announcement on
   `/announcements`, in a group's panel on the Homepage (§8.7; #703) and at the foot of an Announcement's page (§9.4; #704). The rows lie in one white panel, radius 24 with the
   `soft` shadow, a 1 px `border-default` line between two of them, and a 1 px edge around the panel
@@ -1494,7 +1494,7 @@ of the deep field (§7.8), `Pagination` (§7.6) and `EmptyState`.
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
     picture or, an Announcement's, with files, on a Document's and a Health Report's page, on a Health Service's with a place, hours or a contact, on a Service's with a provider or an external link, and on the Documents list and
     the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
-    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 px under the words below it. On the two pages of the Health Services (Product Owner, 2026-12-30: #706 comment 8212965762) on a Service's (#707 comment 8218154201, item 1) and on a Health Report's (#708 comment 8222829012, item 4) it is 36 to 45 px under them, clear of the drawing at its corner. A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
+    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 px under the words below it. On the two pages of the Health Services (Product Owner, 2026-12-30: #706 comment 8212965762), on a Service's (#707 comment 8218154201, item 1) and on a Health Report's (#708 comment 8222829012, item 4) it is 36 to 45 px under them, clear of the drawing at its corner. A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
     around it, the upper two 7 % of the window from its sides (Product Owner, 2026-12-28: #699 comment
     8151526250, item 3).
@@ -2746,7 +2746,7 @@ Post page, and lays its body over the field's edge as a list does (§7.8).
 - **On it,** the Post page's header (`PostHeader`, §9.1), 48 rem wide at most: the breadcrumb in
   white (หน้าแรก › ITA › ปีงบประมาณ YYYY › MOIT n, the year's crumb only while the year has its
   page, §8.3); 24 px under it the fiscal year's title, "ITA ปีงบประมาณ พ.ศ. YYYY", in the outlined
-  pill (13 / 20 semibold, a 1 px edge), as a Health Report's type is on its page; the H1, "MOIT n" in
+  pill (13 / 20 semibold, a 1 px edge); the H1, "MOIT n" in
   `accent-warm` (`PostHeader`'s `titlePrefix`) and the title in `surface-base`, at H3 size below `sm` and
   H2 size from `sm`, with no larger size from `lg` (`largest="h2"`), since a title of the length
   the office has published ran to six lines at H1 size (spec #392 decision 13); the summary at
@@ -3504,7 +3504,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - **Under forced colours** (Windows High Contrast)
   `/contact`'s route cards and its filled "แจ้งเรื่องออนไลน์" pill lose their outlines, while their
   labels and arrows stay links; #383 takes them up outside Feature 012 (#371 comment 7031308188;
-  #369 comment 7037025716, C1). `/health`'s and `/about`'s cards keep a 1 px edge since
+  #369 comment 7037025716, C1). `/about`'s cards keep a 1 px edge since
   Feature 014 (§7.3; #420; spec #417 "Accessibility").
 - **A date** that `DateText` shows can break between its month and its year where a line ends, as
   on the demo's MOIT 2 at 375 px ("9 พ.ย." / "2569"); #409 takes it up for every page outside

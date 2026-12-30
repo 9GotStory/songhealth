@@ -198,11 +198,11 @@ test("on the light hero of /news, /news/health, /health/content and /health/repo
 				expected[where] = {
 					name: large && width < 480 ? "on its own line" : "on the links' line",
 					links: crumbs.map(() => ({ whole: true, tall: true })),
-					// "ข้อมูลสุขภาพ" leaves the longer of its two lists' names the least room.
+					// "ข้อมูลสุขภาพ" leaves its two lists' names less room than they need.
 					current: {
 						lines: 1,
 						ellipsis: true,
-						cut: large && width === 480 && path === "/health/content",
+						cut: large && width === 480 && path.startsWith("/health/"),
 					},
 				};
 				if ((await trail.count()) !== 1) {
