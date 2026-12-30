@@ -134,7 +134,7 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 		),
 		...atWidths("health-service-hospital", `/health-services/${slugs.get("hospital")}`),
 		...atWidths("health-service-closed", `/health-services/${slugs.get("ban-klang")}`),
-		...atWidths("health-service-bare", `/health-services/${slugs.get("old-station")}`),
+		...atWidths("health-service-centred", `/health-services/${slugs.get("old-station")}`),
 	];
 };
 
