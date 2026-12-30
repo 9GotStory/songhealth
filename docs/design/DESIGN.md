@@ -368,11 +368,11 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `text-secondary` | `#65736d` | leads, meta lines |
 | `bg-page` | `#f6f9f7` | the page |
 | `surface-base` | `#ffffff` | cards, white bands |
-| `surface-soft` | `#eaf5f0` | soft bands, the hero's band (§8.1); the ground of a row's light tile (`RowTile`): the file tile of a Document row, and a MOIT's and a search result's row's tile (§7.3, §8.3; Feature 014 #418; Feature 015 #434), the tile of a directory row (§7.3; #706, #708), the date tile of an Announcement's row (§7.3, §8.7; #702, #703), and the tile of a file row, which the card on a Document's and a Health Report's page has too (`FileKind`, §7.3, §9.5, §9.6; #704, #705, #708) |
-| `border-default` | `#dce7e2` | borders; the lines between the rows of a panel, the edge of a panel of Announcements on white (§8.7, §9.4; #703, #704), the edge of the label over a Document's title (§9.5; #705), a Health Service's and a Health Report's (§9.6, §9.8; #706, #708) and the 1 px edge of a closed Announcement's date tile (§7.3; Feature 021 #702) |
+| `surface-soft` | `#eaf5f0` | soft bands, the hero's band (§8.1); the ground of a row's light tile, whatever it holds (an icon, a date, a file's kind, "MOIT"; §7.3, §8.3), and of the file's tile in a hero's card (`FileKind`, §9.5) |
+| `border-default` | `#dce7e2` | borders; the lines between the rows of a panel, the edge of a panel of Announcements on white (§8.7, §9.4; #703, #704), the edge of the label over a title on the light hero (`HeroLabel`, §7.1) and the 1 px edge of a closed Announcement's date tile (§7.3; Feature 021 #702) |
 | `divider` | `#dbe8e3` | separators inside a white box: the line above a post's topics |
 | `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
-| `text-secondary-on-soft` | `#5a6761` | secondary text on `surface-soft` (contrast fix, #51), and on the light hero the dates of a News item (§9.3; #699) and of a Health Content (§9.14; #700), on a row of the Announcements list its type and the edge and words of "ปิดแล้ว" (§7.3; #702), which an Announcement's page has too with its dates' names, a Document's page its facts' names (§9.5; #705), a file row its facts line (§7.3; #704), a directory row its facts line, its official name and a Health Report's period, a Health Report's page its facts' names (§7.3, §9.6; #708), both pages of the Health Services their facts' names (§7.3, §7.9, §9.8; #706), and the card of a Service's page the unit's name over it and the line under its link (§9.7; #707). Its value keeps 4.5:1 where that hero's blue and green lights mix (Product Owner, 2026-12-28: #700 comment 8157518684) |
+| `text-secondary-on-soft` | `#5a6761` | secondary text on `surface-soft` (contrast fix, #51); on the light hero, the small text beside a title: its dates and its facts' names (`HeroFacts`, §9.2), and in the hero's card a term and a note; on a row, its type or facts line and the small lines under its title (§7.3); and the edge and words of "ปิดแล้ว" (§7.3; #702). Its value keeps 4.5:1 where that hero's blue and green lights mix (Product Owner, 2026-12-28: #700 comment 8157518684) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
 | `procurement-border` | `#c9dbf3` | Feature 008's (#239), named for a badge's edge that left with #703; in Feature 021 the `blue` ground of a card with a drawing (§8.4) |
 | `status-error` | `#b42318` | a refused field's message and the required mark `*`; the failed send's alert: its 1.5 px edge, its `circle-alert` and "ส่งเรื่องไม่สำเร็จ" (§9.12; spec #512, P2; Feature 018 #513) |
@@ -396,9 +396,9 @@ visitor's text size:
 | --- | --- | --- |
 | `headline` | 32 to 68 / 1.25 / 500 | the Homepage's headline |
 | `page-title` | 30 to 52 / 1.25 / 500 | an inner page's H1 (§7.9) |
-| `page-title-44`, `-40`, `-36` | 26 to 44 / 1.3, 26 to 40 / 1.35, 24 to 36 / 1.4, at 500 | the H1's smaller steps for a long title; the H1 of a News item (§9.3; #699), of a Health Content (§9.14; #700), of an Activity (§9.2; #701), of an Announcement (§9.4; #704), of a Document (§9.5; #705), of the Health Service Directory (§7.9; #706), of a Health Service (§9.8; #706), of a Service (§9.7; #707) and of a Health Report (§9.6; #708) is `page-title-44` |
+| `page-title-44`, `-40`, `-36` | 26 to 44 / 1.3, 26 to 40 / 1.35, 24 to 36 / 1.4, at 500 | the H1's smaller steps for a long title; `page-title-44` is the H1 of every item's page with the light hero but a Basic Page's (§9), and of the Health Service Directory (§7.9; #706) |
 | `section-heading` | 26 to 38 / 1.25 / 500 | a section's H2, on the Homepage, on a list with the light hero (§7.9) and at the foot of an item's page (§9) |
-| `card-title-large`, `card-title` | 22, 20 / 1.4 / 500 | a card's title, a hero's card's among them (§7.9, §8.1), the first the heading of an Announcement's files, of a Document's file, of a Health Report's Document, of a Health Service's place and contact and of a Service's provider (§9.4 to §9.8; #704 to #708), and the Leadership strip's H2 (§8.5); the shell's telephone number is `card-title` at 600 (§7.4) |
+| `card-title-large`, `card-title` | 22, 20 / 1.4 / 500 | a card's title, a hero's card's among them (§7.9, §8.1), the first the heading of the card beside an item's title (`HeroDetailsCard`, §9.4 to §9.8), and the Leadership strip's H2 (§8.5); the shell's telephone number is `card-title` at 600 (§7.4) |
 | `service-name` | 17 to 22 / 1.35 / 500 | the name on a card with a drawing (§8.4; #695 comment 8115974934, item 4) |
 | `card-title-fluid` | 17 to 22 / 1.4 / 500 | the title of a text card (§7.3; #697) |
 | `tile-label` | 17 / 1.4 / 500 | the label of a Quick Access tile (§8.11; the same comment) |
@@ -538,17 +538,11 @@ is stated in text with colour in support.
   `astro.config.mjs`, `src/assets/fonts/README.md`), and no font request leaves the site. An `h1` to
   `h6` takes Mitr by itself; a title that is no heading, such as the site title or a Quick Access
   tile's label, takes `font-heading`. Until Mitr's files arrive its text shows in Anuphan.
-- **Feature 021's scale** is §3.1's first table. A page takes it with its own ticket, and the
-  Homepage has it in its hero, its section headings (§8, §8.1; #694), the Leadership strip, the
-  Services and Quick Access (§8.4, §8.5, §8.11; #695), News and the Activities (§8.6, §8.10; #696), and
-  Health Information and the Contact Summary (§8.8, §8.11; #697); `/news` and Health News have it
-  since #698 (§7.9), a News item's page and `/pages/{slug}` since #699, whose body keeps
-  `body-large` (§9.3, §9.9), the Health Content list and its pages since #700 (§7.9, §9.14), the Activities list and an Activity's page since #701 (§7.9, §9.2), the Announcements list since #702 (§7.9), the Homepage's Announcements since #703 (§8.7), an Announcement's page since #704 (§9.4), the Documents list and a Document's page since #705 (§7.9, §9.5), the Health Service Directory and a Health Service's page since #706 (§7.9, §9.8), the Service catalog and a Service's page since #707 (§7.9, §9.7), and the Health Information hub, the Health Reports list and a Health Report's page since #708 (§7.9, §9.6); the sizes below are of what waits for its ticket.
-- **Headings:** the H1 in an inner page's light hero is `page-title` (§7.9), and a News item's, a Health Content's, an Activity's, an Announcement's, a Document's and a Health Report's, whose title is a
-  sentence, `page-title-44` (§9.2 to §9.6, §9.14). Another page's H1 is H3
-  size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1
-  of a list page on the deep field (the About Document pages'
-  among them) is `section-title` instead, under its label (§7.8). A Homepage section's H2 is `section-heading` (§8). The
+- **Feature 021's scale** is §3.1's first table. The Homepage has it, and every page that opens on the light hero (`InnerHero`, §7.9); the body of a News item and of a Basic Page keeps
+  `body-large` (§9.3, §9.9). The sizes below are of a page that waits for its ticket.
+- **Headings:** the H1 in an inner page's light hero is `page-title` or `page-title-44` (§3.1). Another
+  page's H1 is H3 size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1 of a list page on
+  the deep field (the About Document pages' among them) is `section-title` instead, under its label (§7.8). A Homepage section's H2 is `section-heading` (§8). The
   Homepage's H1, the site title, is out of sight: the hero's headline shows in its place (§8.1).
   The Leadership strip's H2 is `card-title`, its compact heading (§8.5). Keep the `h1` → `h2`
   → `h3` order whatever the visual size.

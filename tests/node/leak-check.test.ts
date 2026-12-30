@@ -296,6 +296,50 @@ const inRepository = (
 
 type Write = (path: string, text: string) => Promise<void>;
 
+describe("the commits a file names (#708 retro)", needsGitleaks, () => {
+	it("stop it by file and line when the repository holds none of that name", () =>
+		inRepository({ "a.md": "One.\n" }, async ({ folder, write, run }) => {
+			const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: folder, encoding: "utf8" });
+			const commit = head.stdout.trim();
+			await write("held.md", `Built by ${commit.slice(0, 8)}, whole ${commit}.\n`);
+			const held = run(["held.md"]);
+			assert.equal(held.status, 0, held.stderr);
+
+			await write("note.md", "One.\nBuilt by `1d607ce1`.\n");
+			const { status, stderr } = run(["held.md", "note.md"]);
+			assert.equal(status, 1);
+			assert.match(stderr, /^note\.md:2: 1d607ce1 names no commit here$/m);
+			assert.equal(stderr.includes("held.md"), false);
+		}));
+
+	it("stay out of the output while the file holds a private name", () =>
+		inRepository({ "a.md": "One.\n" }, async ({ write, run }) => {
+			await write("note.md", `${WRITTEN}, built by 1d607ce1.\n`);
+			const { status, stderr } = run(["note.md"]);
+			assert.equal(status, 1);
+			assert.match(stderr, /^note\.md:1: a private name$/m);
+			assert.equal(stderr.includes("1d607ce1"), false);
+		}));
+
+	it("are not looked up outside a repository, which it says", () =>
+		withRules(RULES, async ({ folder, run }) => {
+			await writeFile(join(folder, "note.md"), "Built by 1d607ce1.\n");
+			const { status, stderr } = run(["note.md"]);
+			assert.equal(status, 0, stderr);
+			assert.match(stderr, /no commit looked up: .* not in a git repository/);
+		}));
+
+	it("are left alone in the tree and in the staged changes", () =>
+		inRepository({ "a.md": "Built by 1d607ce1.\n" }, async ({ git, write, run }) => {
+			await write("b.md", "Built by 1d607ce1.\n");
+			git("add", ".");
+			for (const option of ["--tree", "--staged"]) {
+				const { status, stderr } = run([option]);
+				assert.equal(status, 0, stderr);
+			}
+		}));
+});
+
 describe("the staged changes checked against the private rules", needsGitleaks, () => {
 	const HELD = {
 		"docs/held.md": `The ${WRITTEN} host.\n`,

@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 
 import {
 	addedLines,
+	commitNames,
 	inputOf,
 	linesOf,
 	pieceAt,
@@ -100,6 +101,33 @@ describe("the lines a file gains", () => {
 
 	it("are none in an empty diff", () => {
 		assert.deepEqual(addedLines("x", ""), []);
+	});
+});
+
+describe("the commits a text names (#708 retro)", () => {
+	it("are its words of 7 to 40 hex digits, alone, in a range, in a link and in an address", () => {
+		const full = "4dfbaf84efd356a08afeff5931181ca61b5c7cdd";
+		for (const [text, names] of [
+			["fixed in `1d607ce5`.", ["1d607ce5"]],
+			["d9b255e6..c688113f", ["d9b255e6", "c688113f"]],
+			[`[a picture](https://github.com/o/r/blob/${full}/a.png?raw=true)`, [full]],
+			["1d607ce5 and 1d607ce5", ["1d607ce5"]],
+		] as const)
+			assert.deepEqual(commitNames(text), names, text);
+	});
+
+	it("are no comment's number, word, colour, digest or part of an id", () => {
+		for (const text of [
+			"comment 8222829012",
+			"the defaced facade",
+			"#dce7e2 and #dce7e2ff",
+			"sha256:4cfccf41",
+			`sha256:${"4cfccf41".repeat(8)}`,
+			"ce962815-bfb3-49b6-9630-03cc50f896d5",
+			"session_015e",
+			"1d607c",
+		])
+			assert.deepEqual(commitNames(text), [], text);
 	});
 });
 

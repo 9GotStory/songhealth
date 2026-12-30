@@ -63,6 +63,17 @@ export function addedLines(file: string, diff: string): Line[] {
 	return added;
 }
 
+/**
+ * What a text may name a commit by: 7 to 40 hex digits, a letter and a digit among them, that stand
+ * alone. A digest is written after `sha256:`, and a comment's number has no letter.
+ */
+const COMMIT = /(?<![\w#-]|sha256:)(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{7,40}(?![\w-])/g;
+
+/** The commits a text names, each once. */
+export function commitNames(text: string): string[] {
+	return [...new Set(text.match(COMMIT))];
+}
+
 /** The longest piece of a line, in characters, and how far each piece reaches into the next. */
 const PIECE = 4000;
 const OVERLAP = 200;
