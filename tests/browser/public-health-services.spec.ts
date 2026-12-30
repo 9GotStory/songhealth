@@ -1762,9 +1762,11 @@ test("at the foot of a Health Service's page หน่วยบริการ�
 						inArticle: foot.closest("article") !== null,
 						ground: getComputedStyle(foot).backgroundColor,
 						heading: parseFloat(getComputedStyle(heading).fontSize).toFixed(1),
-						room: Math.round(
+						rooms: [
+							foot.firstElementChild!.getBoundingClientRect().top -
+								foot.getBoundingClientRect().top,
 							foot.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom,
-						),
+						].map(Math.round),
 					};
 				})),
 				wave: await waveAndNext(hero),
@@ -1775,7 +1777,7 @@ test("at the foot of a Health Service's page หน่วยบริการ�
 				inArticle: false,
 				ground: tint,
 				heading: fluid(width, 26, 0.032, 38).toFixed(1),
-				room: Math.round(fluid(width, 28, 0.04, 56)),
+				rooms: Array(2).fill(Math.round(fluid(width, 28, 0.04, 56))),
 				wave: { wave: next, whole: true, next },
 			};
 		}
