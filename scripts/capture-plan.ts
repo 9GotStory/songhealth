@@ -47,7 +47,7 @@ export const FORM_FILLINGS: Record<string, FormFilling> = {
 };
 
 /** A file-name stem for a path: "/" is "home", "/news/x" is "news-x". Thai letters stay. */
-function stem(path: string): string {
+export function stem(path: string): string {
 	const trimmed = path.replace(/^\/+|\/+$/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-");
 	return trimmed === "" ? "home" : trimmed;
 }

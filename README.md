@@ -545,7 +545,10 @@ third argument of the runner, such as
 `'section[aria-labelledby=home-leadership]'`, captures that element alone on each page, to look at
 one part of a long page. `--only <name-prefix>` keeps the pages whose capture's name starts with it,
 for a selector the module's other pages lack. A module whose capture's name another module already
-took into the folder stops before it captures. `scripts/screenshot-fixtures/news.ts` is the example. The Admin's sidebar, as an
+took into the folder stops before it captures.
+`scripts/dev-runtime-env.sh node scripts/site-look.ts before <dir>`, and `after <dir> [<address>...]`
+once the change is served, name every page of the demo dataset's site that looks otherwise than
+before; it fails while one the change did not mean to touch is among them. `scripts/screenshot-fixtures/news.ts` is the example. The Admin's sidebar, as an
 Administrator, an Editor or an Author sees it, comes from
 `scripts/dev-runtime-env.sh node scripts/capture-admin.ts <out-dir> [<role>]`.
 

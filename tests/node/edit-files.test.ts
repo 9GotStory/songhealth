@@ -242,14 +242,14 @@ describe("node scripts/edit-files.ts", () => {
 	});
 
 	/** A folder with a.md and b.md, and what the command answers for `edits` there. */
-	function run(edits: unknown, prepare: (folder: string) => void = () => {}) {
+	function run(edits: unknown, prepare: (folder: string) => void = () => {}, file = "edits.json") {
 		const folder = mkdtempSync(join(tmpdir(), "songhealth-edit-files-"));
 		folders.push(folder);
 		writeFileSync(join(folder, "a.md"), "one\n");
 		writeFileSync(join(folder, "b.md"), "two\n");
 		writeFileSync(join(folder, "edits.json"), JSON.stringify(edits));
 		prepare(folder);
-		const { status, stdout, stderr } = spawnSync(process.execPath, [COMMAND, "edits.json"], {
+		const { status, stdout, stderr } = spawnSync(process.execPath, [COMMAND, file], {
 			cwd: folder,
 			encoding: "utf8",
 		});
@@ -297,5 +297,20 @@ describe("node scripts/edit-files.ts", () => {
 			a: "one\n",
 			b: "two\n",
 		});
+	});
+
+	it("reads the edits a module gives as its default export, as it reads JSON", () => {
+		assert.deepEqual(
+			run(
+				{},
+				(folder) =>
+					writeFileSync(
+						join(folder, "edits.mjs"),
+						'export default { "a.md": [[`one`, `1\n\t2`]] };\n',
+					),
+				"edits.mjs",
+			),
+			{ status: 0, stdout: "a.md: 1 replacements\n", stderr: "", a: "1\n\t2\n", b: "two\n" },
+		);
 	});
 });
