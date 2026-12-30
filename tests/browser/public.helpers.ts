@@ -928,8 +928,10 @@ function textsUnderRing(link: Locator): Promise<string[]> {
 					: NodeFilter.FILTER_ACCEPT,
 		);
 		for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+			const words = text.textContent!;
 			const range = document.createRange();
-			range.selectNodeContents(text);
+			range.setStart(text, words.length - words.trimStart().length);
+			range.setEnd(text, words.trimEnd().length);
 			const height = Number.parseFloat(getComputedStyle(text.parentElement!).lineHeight);
 			for (const { left, right, top, bottom } of range.getClientRects()) {
 				const over = Math.max(0, (bottom - top - height) / 2);
@@ -942,7 +944,7 @@ function textsUnderRing(link: Locator): Promise<string[]> {
 					line.right < inner.right + 0.5 &&
 					line.top > inner.top - 0.5 &&
 					line.bottom < inner.bottom + 0.5;
-				if (meets && !within) crossed.add(text.textContent!.trim().slice(0, 40));
+				if (meets && !within) crossed.add(words.trim().slice(0, 40));
 			}
 		}
 		return [...crossed];
