@@ -18,7 +18,8 @@
 //   longitude fields are never read (Product Owner, 2026-12-14, #546 comment 7694136543: no
 //   migration and no fallback).
 // - The line over the directory's rows says how many Health Services the list holds, the number of
-//   all that match (Feature 021 #706; Product Owner, 2026-12-30: comment 8207951842, item 4).
+//   all that match, and names the Area and the name searched (Feature 021 #706; Product Owner,
+//   2026-12-30: comments 8207951842, item 4, and 8209719427, item 2).
 // - A Health Service's page ends with every other Health Service of its first Area, in the
 //   directory's order; one without an Area has none (#706; spec #692 "New rules" 4).
 
@@ -255,6 +256,13 @@ describe("the directory's address", () => {
 		const params = new URLSearchParams("area=%20tambon-song%20&name=%20รพ.สต.%20&page=2");
 		assert.deepEqual(parseDirectoryFilters(params), { area: "tambon-song", name: "รพ.สต." });
 		assert.deepEqual(parseDirectoryFilters(new URLSearchParams()), { area: "", name: "" });
+	});
+
+	it("takes a name that shows nothing, such as a zero-width space, for none", () => {
+		for (const name of ["%E2%80%8B", "%20%E2%80%8B%20"]) {
+			const params = new URLSearchParams(`name=${name}`);
+			assert.deepEqual(parseDirectoryFilters(params), { area: "", name: "" });
+		}
 	});
 
 	it("builds the list's address with the filters that are set", () => {

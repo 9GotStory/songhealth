@@ -43,7 +43,7 @@ import {
 	shownName,
 	withCoordinates,
 } from "../../lib/health-service-directory";
-import { healthServicesInFirstArea, type HealthServiceData } from "../../lib/health-services";
+import { publishedOthersInFirstArea, type HealthServiceData } from "../../lib/health-services";
 import { mapHref } from "../../lib/map-link";
 import { REFERENCES_LIMIT } from "../../lib/references";
 import { SERVICES_PATH, servicePath } from "../../lib/service-catalog";
@@ -78,9 +78,9 @@ const services = (entry.references?.offered_services.entries ?? []).flatMap((ser
 		? [{ ...service, data: service.data as unknown as ServiceData }]
 		: [],
 );
-const inFirstArea = await healthServicesInFirstArea(entry);
-const term = "text-14 text-text-secondary-on-soft";
-const words = "wrap-anywhere whitespace-pre-line";
+const inFirstArea = await publishedOthersInFirstArea(entry);
+const termLook = "text-14 text-text-secondary-on-soft";
+const wordsLook = "wrap-anywhere whitespace-pre-line";
 ---
 
 <SiteLayout
@@ -148,9 +148,9 @@ const words = "wrap-anywhere whitespace-pre-line";
 					<dl class="grid gap-3 text-copy text-text-primary">
 						{(address || hasMap) && (
 							<div>
-								<dt class={term}>ที่ตั้ง</dt>
+								<dt class={termLook}>ที่ตั้ง</dt>
 								<dd>
-									{address && <p class={words}>{address}</p>}
+									{address && <p class={wordsLook}>{address}</p>}
 									<MapLink
 										latitude={latitude}
 										longitude={longitude}
@@ -163,14 +163,14 @@ const words = "wrap-anywhere whitespace-pre-line";
 						)}
 						{opening_hours && (
 							<div>
-								<dt class={term}>เวลาทำการ</dt>
-								<dd class={words}>{opening_hours}</dd>
+								<dt class={termLook}>เวลาทำการ</dt>
+								<dd class={wordsLook}>{opening_hours}</dd>
 							</div>
 						)}
 						{public_contact && (
 							<div>
-								<dt class={term}>ช่องทางติดต่อ</dt>
-								<dd class={words}>{public_contact}</dd>
+								<dt class={termLook}>ช่องทางติดต่อ</dt>
+								<dd class={wordsLook}>{public_contact}</dd>
 							</div>
 						)}
 					</dl>

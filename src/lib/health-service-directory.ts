@@ -99,9 +99,11 @@ export function healthServicePath(slug: string): string {
 
 /** The filters a list address asks for, trimmed. */
 export function parseDirectoryFilters(params: URLSearchParams): DirectoryFilters {
+	const name = params.get(FILTER_PARAMS.name)?.trim() ?? "";
 	return {
 		area: params.get(FILTER_PARAMS.area)?.trim() ?? "",
-		name: params.get(FILTER_PARAMS.name)?.trim() ?? "",
+		// A name of zero-width characters alone looks for nothing (`matchesName`).
+		name: normalizeText(name) === "" ? "" : name,
 	};
 }
 
@@ -122,7 +124,6 @@ export function directoryPath(filters: Partial<DirectoryFilters> = {}): string {
 /** Whether `name` appears in the Health Service's official name or display name. */
 function matchesName(data: DirectoryData, name: string): boolean {
 	const wanted = normalizeText(name);
-	if (wanted === "") return true;
 	return [data.title, data.display_name].some(
 		(candidate) => typeof candidate === "string" && normalizeText(candidate).includes(wanted),
 	);

@@ -1414,7 +1414,7 @@ test("a Health Service's page opens on the light hero: the breadcrumb, a white l
 		if (displayName) under.push(["official name", official, status ? () => 12 : () => 8]);
 		for (const width of HERO_WIDTHS) {
 			const where = `${name} at ${width} px`;
-			const hero = await itemHeroAt(page, width, {
+			const read = await itemHeroAt(page, width, {
 				parts,
 				under,
 				labelled: words !== "",
@@ -1423,8 +1423,8 @@ test("a Health Service's page opens on the light hero: the breadcrumb, a white l
 				factsLast: true,
 				drawings: DRAWINGS,
 			});
-			seen[where] = hero.seen;
-			expected[where] = hero.expected;
+			seen[where] = read.seen;
+			expected[where] = read.expected;
 			if (width === 375 || width === 1440) await expectNoAxeViolations(page, where);
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
@@ -1691,7 +1691,8 @@ test("at the foot of a Health Service's page หน่วยบริการ�
 	const closed = await make("closed", "ค รพ.สต.ปิดอยู่", [near], {
 		data: { operational_status: "temporarily_closed" },
 	});
-	const own = await make("own", "ข รพ.สต.ของหน้า", [near, far]);
+	// Tagged the other way round: the first Area is the one whose name comes first.
+	const own = await make("own", "ข รพ.สต.ของหน้า", [far, near]);
 	const mapped = await make("mapped", "ก รพ.สต.มีแผนที่", [near], { data: AT_SONG, ...offers });
 	const elsewhere = await make("elsewhere", "ง รพ.สต.อีกตำบล", [far]);
 	const alone = await make("alone", "จ รพ.สต.แห่งเดียว", [lonely]);
@@ -1885,12 +1886,15 @@ test("nothing of a Health Service's hero or its card waits as its page opens and
 	});
 });
 
-test("on a Health Service's page the keyboard goes from the breadcrumb to its map, its Areas, the Services' list, each Service, the directory and each row at its foot, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
+test("on a Health Service's page the menu marks บริการประชาชน, and the keyboard goes from the breadcrumb, with the directory before the name, to its map, its Areas, the Services' list, each Service, the directory and each row at its foot, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
 	page,
 }) => {
-	const { path, areas, service, mapped, linked } = await publishWhole("page-keyboard");
+	const { own, path, areas, service, mapped, linked } = await publishWhole("page-keyboard");
 	await page.goto(path);
 	const { main, hero, breadcrumb, services, foot } = pageParts(page);
+	await expect(menuEntry(page, "บริการประชาชน")).toHaveAttribute("aria-current", "true");
+	const directory = [DIRECTORY_TITLE, "/health-services"] as const;
+	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.services, directory], own.title);
 	expect(
 		await itemPageKeyboard(page, { main, breadcrumb, parts: [hero, services, foot], stops: 9 }),
 	).toEqual({

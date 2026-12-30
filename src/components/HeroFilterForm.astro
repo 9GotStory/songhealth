@@ -5,8 +5,8 @@
 // filters stay in the address. Submitting starts the list again from its first page, since the form
 // carries no page number.
 //
-// A field is a select of options or a text field, such as the directory's name. A form that
-// `searches` has "ค้นหา" after the search icon on its button, and any other "แสดงผล".
+// A field is a select of options or a text field, such as the directory's name. A form with
+// a text field has "ค้นหา" after the search icon on its button, and any other "แสดงผล".
 //
 // Its fields stand one under another, each as wide as the card, then the button, then the link that
 // clears the filters. That link shows while the server has a filter applied, whichever fields show
@@ -43,11 +43,10 @@ interface Props {
 	fields: ReadonlyArray<SelectField | TextField>;
 	/** Whether the server has a filter applied. */
 	filtered: boolean;
-	/** The form looks for what is typed, so its button says "ค้นหา". */
-	searches?: boolean;
 }
 
-const { label, action, fields, filtered, searches = false } = Astro.props;
+const { label, action, fields, filtered } = Astro.props;
+const searches = fields.some(({ kind }) => kind === "text");
 const control =
 	"min-h-12 w-full min-w-0 rounded-14 border border-border-input bg-surface-base px-3.5 text-text-primary";
 ---

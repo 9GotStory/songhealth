@@ -58,8 +58,8 @@ export type HealthServiceEntry = ContentEntry<HealthServiceData>;
 
 /**
  * What a Health Service row shows of its entry (Feature 003 #57; Feature 011 #341): its shown name
- * and page, its facts (its Facility Types, then its Areas, each joined into one fact, `MetaLine`'s
- * input), and its status when it should stop a citizen from travelling there.
+ * and page, its facts (its Facility Types, then its Areas, each joined into one fact, as
+ * `MetaLine` takes them), and its status when it should stop a citizen from travelling there.
  */
 export function healthServiceRowParts({ id, data }: HealthServiceEntry) {
 	const facts = ["facility_type", "area"].map((taxonomy) => {
@@ -89,10 +89,13 @@ function withCoordinatesEach(entries: HealthServiceEntry[]): HealthServiceEntry[
 	return entries.map((entry) => ({ ...entry, data: withCoordinates(entry.data) }));
 }
 
-/** Every published Health Service. */
-async function publishedHealthServices(): Promise<HealthServiceEntry[]> {
+/** Every published Health Service, or those `where` selects. */
+async function publishedHealthServices(
+	where?: Record<string, string | string[]>,
+): Promise<HealthServiceEntry[]> {
 	const { entries, error } = await getEmDashCollection<"health_services", HealthServiceData>(
 		"health_services",
+		where ? { where } : {},
 	);
 	if (error) throw error;
 	return withCoordinatesEach(entries);
@@ -114,8 +117,9 @@ export async function listHealthServices(
 }
 
 /** The published others of a Health Service's first Area, for the foot of its page. */
-export async function healthServicesInFirstArea(own: { data: HealthServiceData }) {
-	return othersInFirstArea(await publishedHealthServices(), own);
+export async function publishedOthersInFirstArea(own: { data: HealthServiceData }) {
+	const [area] = termsOf(own.data, "area");
+	return area && othersInFirstArea(await publishedHealthServices({ area: area.slug }), own);
 }
 
 /**
@@ -127,10 +131,5 @@ export async function healthServicesInFirstArea(own: { data: HealthServiceData }
  */
 export async function healthServicesById(ids: string[]): Promise<HealthServiceEntry[]> {
 	if (ids.length === 0) return [];
-	const { entries, error } = await getEmDashCollection<"health_services", HealthServiceData>(
-		"health_services",
-		{ where: { id: ids } },
-	);
-	if (error) throw error;
-	return byName(withCoordinatesEach(entries));
+	return byName(await publishedHealthServices({ id: ids }));
 }
