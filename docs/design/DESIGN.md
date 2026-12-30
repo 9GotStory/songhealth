@@ -1629,7 +1629,7 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
     picture or, an Announcement's, with files, on a Document's page, on a Health Service's with a place, hours or a contact, and on the Documents list and
     the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
-    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 to 45 px under the words below it, clear of the drawing at its corner. A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
+    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 px under the words below it. On the two pages of the Health Services it is 36 to 45 px under them, clear of the drawing at its corner (Product Owner, 2026-12-30: #706 comment 8212965762). A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
     around it, the upper two 7 % of the window from its sides (Product Owner, 2026-12-28: #699 comment
     8151526250, item 3).
@@ -4678,4 +4678,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `FactsLine` come out of a Document's page and a file row. Six more words stay whole in a title (§4). `PostHeader` loses its `attention` pill, `FilterForm`
   its text field and `HomeServiceCard` its H3, each with its last user. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6,
   §7.7, §7.8, §7.9, §8.4, §8.9, §8.12, §9, §9.1, §9.7 and §10 follow. No token changes. Authority: spec #692 "Health Services",
-  "Shared pieces" and "New rules" 4, and #706 comments 8207951842, 8209719427 and 8210829819.
+  "Shared pieces" and "New rules" 4, and #706 comments 8207951842, 8209719427, 8210829819 and 8212965762.
