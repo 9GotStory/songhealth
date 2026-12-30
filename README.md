@@ -262,6 +262,8 @@ node scripts/leak-check.ts --staged    # the staged changes: .githooks/pre-commi
 - **What it prints:** the file and the line of each finding, never the name. A file whose own name
   holds one is given by its number: among the files given, or in a list the message names, such as
   `git ls-files`.
+- **A file's commits:** the first one also looks up each commit the text names and stops on one the
+  repository lacks, such as a mistyped one (#708 retro). A digest is written after `sha256:`.
 - **The commit's message:** `.githooks/commit-msg` runs the first one on it (Product Owner, #527
   comment 7797910399).
 - **A post to GitHub:** `scripts/post-check.ts`, a Claude Code hook on this workstation, runs the

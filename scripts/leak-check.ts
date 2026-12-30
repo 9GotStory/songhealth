@@ -12,6 +12,9 @@
 // repository (README "Private names"). While the repository holds the migration script, the files
 // and the tree are read against the Legacy site's newest export too, through its leak-check.
 //
+// A file's commits are looked up in the repository of the folder it runs in, so a mistyped one
+// stops the post (#708 retro). Each is printed by its name, once no private name is found.
+//
 // It prints the file and the line of each finding, never what a rule finds. Exit 0: nothing found,
 // or no rule file or export to read, which it says. Exit 1: a finding, or a check that could not be
 // made. Exit 2: a wrong use. It reads text in UTF-8 alone.
@@ -26,9 +29,16 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { errorName, failureText, isMissing, OwnWords, toolEnding } from "./command-failure.ts";
+import {
+	errorName,
+	failureText,
+	isMissing,
+	OwnWords,
+	runTool,
+	toolEnding,
+} from "./command-failure.ts";
 import { findIn, git, namesFrom, stagedChanges } from "./leak-check/gitleaks.ts";
-import { linesOf, ruleCount, sharesId, type Line } from "./leak-check/plan.ts";
+import { commitNames, linesOf, ruleCount, sharesId, type Line } from "./leak-check/plan.ts";
 import { newestExport } from "./migration/newest-export.ts";
 
 const USAGE = `usage: node scripts/leak-check.ts <file>...
@@ -152,6 +162,33 @@ function exportPasses(args: string[], unnamed: Map<string, string>): boolean {
 	return result.status === 0;
 }
 
+/** Prints the commits the files name that the repository lacks, and gives whether there is none. */
+function commitsPass(files: string[], unnamed: Map<string, string>): boolean {
+	const named = files.flatMap((file) =>
+		linesOf(unnamed.get(file) ?? file, readFileSync(file, "utf8")).flatMap(({ text, ...place }) =>
+			commitNames(text).map((commit) => ({ ...place, commit })),
+		),
+	);
+	if (named.length === 0) return true;
+	const inside = spawnSync("git", ["rev-parse", "--git-dir"], { encoding: "utf8" });
+	if (inside.status === 128) {
+		console.error("leak-check: no commit looked up: this folder is not in a git repository");
+		return true;
+	}
+	const input = named.map(({ commit }) => `${commit}\n`).join("");
+	const asked = { tool: "git", doing: "looking up the commits", input };
+	const result = runTool("leak-check", "git", ["cat-file", "--batch-check"], asked);
+	if ("failure" in result) throw new OwnWords(result.failure);
+	// One line answers each name, in order: "<name> missing" for one git does not know.
+	const answers = result.output.split("\n");
+	const lost = named.filter((_, index) => answers[index].endsWith(" missing"));
+	for (const { file, line, commit } of lost)
+		console.error(`${file}:${line}: ${commit} names no commit here`);
+	if (lost.length > 0)
+		console.error("leak-check: correct it, fetch it, or write a digest after sha256:");
+	return lost.length === 0;
+}
+
 function check(args: string[]): boolean {
 	const rules = privateRules();
 	const unnamed = new Map<string, string>();
@@ -170,7 +207,9 @@ function check(args: string[]): boolean {
 		passes = rulesPass(rules.file, reading, unnamed);
 		console.log(`leak-check: private rules read: ${rules.count}`);
 	}
-	return (args[0] === "--staged" || exportPasses(args, unnamed)) && passes;
+	if (args[0] === "--staged") return passes;
+	passes = exportPasses(args, unnamed) && passes;
+	return passes && (args[0] === "--tree" || commitsPass(args, unnamed));
 }
 
 function main(args: string[]): number {
