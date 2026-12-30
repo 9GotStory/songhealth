@@ -1,7 +1,8 @@
 // The Node check run whole (#661 retro): scripts/check-node.sh against the pin of this checkout's
-// `package.json`, with a stand-in `node` on a private PATH that answers another version. And
-// scripts/local-checks.sh, which asks it before the first check (#684 retro: a run outside
-// `fnm exec` failed six node tests on the other Node, minutes in).
+// `package.json`, with a stand-in `node` on a private PATH that answers another version. And the
+// commands that ask it before their first step: scripts/local-checks.sh (#684 retro: a run outside
+// `fnm exec` failed six node tests on the other Node, minutes in), scripts/whole-suites.sh and
+// scripts/evidence-round.sh (#705 retro: four suites read "failed" that had not started).
 
 import { readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -64,23 +65,28 @@ describe("the Node check", () => {
 				has: [`running Node ${running}`, `pins ${PINNED}`, "fnm exec <command>"],
 			}));
 
-	it("stops the local checks before their first one", async () => {
-		const box = new NodeBox();
-		try {
-			for (const name of ["mkdir", "git", "wc", "date", "grep"])
-				symlinkSync(tool(name), box.path(`bin/${name}`));
-			box.script("bin/npm", "echo THE-CHECKS-RAN >&2; exit 1");
-			const env = { PATH: box.path("bin"), RUNNING: `${major}.${minor}.${patch + 1}` };
-			const ran = await runProgram(
-				box,
-				tool("bash"),
-				[join(ROOT, "scripts/local-checks.sh"), box.path("out")],
-				{ env },
-			);
-			const wanted = { want: 2, has: ["fnm exec <command>"], lacks: ["typecheck:"] };
-			expectAsWanted(ran, misses(ran, wanted));
-		} finally {
-			box.remove();
-		}
-	});
+	for (const [command, args, first] of [
+		["local-checks", [], "typecheck:"],
+		["whole-suites", ["HEAD"], "public-demo-dataset:"],
+		["evidence-round", [], "evidence-round:"],
+	] as const)
+		it(`stops scripts/${command}.sh before its first step`, async () => {
+			const box = new NodeBox();
+			try {
+				for (const name of ["mkdir", "git", "wc", "date", "grep"])
+					symlinkSync(tool(name), box.path(`bin/${name}`));
+				box.script("bin/npm", "echo THE-CHECKS-RAN >&2; exit 1");
+				const env = { PATH: box.path("bin"), RUNNING: `${major}.${minor}.${patch + 1}` };
+				const ran = await runProgram(
+					box,
+					tool("bash"),
+					[join(ROOT, `scripts/${command}.sh`), box.path("out"), ...args],
+					{ env },
+				);
+				const wanted = { want: 2, has: ["fnm exec <command>"], lacks: [first] };
+				expectAsWanted(ran, misses(ran, wanted));
+			} finally {
+				box.remove();
+			}
+		});
 });

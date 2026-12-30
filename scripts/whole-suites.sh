@@ -7,7 +7,8 @@
 # suite that passes leaves <runs-dir>/whole/<suite>-<blob>.txt, where <blob> is the suite file as it
 # ran, committed or not, and scripts/evidence-round.sh looks for that file: a suite changed after
 # its run, such as by a review's fix, runs again. One that has passed as it stands is not run
-# again. Exits 1 when a suite failed; its output is <suite>-failed.txt.
+# again. Exits 1 when a suite failed; its output is <suite>-failed.txt. Exits 2 before the first on
+# another Node than package.json pins (scripts/check-node.sh; #705 retro: each read "failed").
 # A run of a clean worktree whose HEAD the runtime serves ends its file with that commit, and
 # scripts/evidence-round.sh does not run the suite again at the same commit (#697 retro: three
 # suites had passed whole in 20 minutes and ran again in the round that followed).
@@ -22,6 +23,7 @@ set -uo pipefail
 mkdir -p "$1/whole" || exit 2
 out=$(cd "$1/whole" && pwd)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+scripts/check-node.sh || exit 2
 # shellcheck source=scripts/memory-room.sh
 source scripts/memory-room.sh || exit 2
 changed=$(git diff --name-only --diff-filter=d "$2" -- 'tests/browser/*.spec.ts') || exit 2

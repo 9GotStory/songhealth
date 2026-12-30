@@ -37,6 +37,8 @@ class RoundBox extends Sandbox {
 				"repo/scripts/dev-runtime-env.sh",
 				'echo "called: $*"; echo "failed pages: $PLAYWRIGHT_OUTPUT_DIR"; exit "${SUITES_EXIT:-0}"',
 			);
+			// The pin's check has cases of its own (check-node-command.test.ts).
+			this.script("repo/scripts/check-node.sh", "exit 0");
 			this.script("repo/scripts/dev-runtime-verify.sh", 'echo "VERIFY: PASS"');
 			this.script(
 				"repo/scripts/dev-runtime-residue.sh",

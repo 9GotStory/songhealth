@@ -9,7 +9,8 @@
 // Services each under an icon of its own (#248); and the ITA landing leads to the
 // dataset's fiscal year, whose page lists its MOITs, one of them with a file removed from the
 // library (#126). Every public template but the 404 page, as the dataset fills it, passes the axe
-// and focus checks at each width and does not scroll sideways at 320 px (#67). The suite only
+// and focus checks at each width and does not scroll sideways at 320 px (#67), nor at a text size
+// of 200%, but for the pages listed with the ticket that ends it (#705 retro). The suite only
 // reads. It skips while the dataset is not installed, and fails while it is installed in part.
 
 import { demoDataset } from "../../scripts/demo-dataset/content.ts";
@@ -94,6 +95,17 @@ const ENTRY_PAGES = Object.entries(CANONICAL_URL_PATTERNS).flatMap(([collection,
 	const entry = DEMO_ENTRIES.find((candidate) => candidate.collection === collection);
 	return entry === undefined ? [] : [pattern.replace("{slug}", entry.slug)];
 });
+
+/**
+ * The pages that still scroll sideways at 320 px and a text size of 200%, each with the ticket that
+ * gives it Feature 021's look (#692 comment 8206332435). The ticket takes its page off the list.
+ */
+const SCROLLS_AT_LARGE_TEXT: Record<string, string> = {
+	"/health-services": "#706",
+	"/health/reports/demo-report-dengue-q4": "#708",
+	"/contact/feedback": "#711",
+	"/contact": "#714",
+};
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
@@ -237,15 +249,20 @@ test("/contact shows Office Contact", async ({ page }) => {
 	await expect(page.getByRole("main").getByRole("link", { name: "เปิดแผนที่" })).toBeVisible();
 });
 
-test("at 320 px and a text size of 200% no title of the dataset's pages runs past the window for a word it keeps whole", async ({
+test("at 320 px and a text size of 200% no page of the dataset scrolls sideways but those a ticket is to change, and no title runs past the window for a word it keeps whole", async ({
 	playwright,
 	baseURL,
 }) => {
 	test.setTimeout(120_000);
 	const past: string[] = [];
+	const scrolls: string[] = [];
 	await withLargeText({ playwright, baseURL }, async (large) => {
 		await large.setViewportSize({ width: 320, height: 900 });
 		for (const path of [
+			"/",
+			"/health",
+			"/contact",
+			"/contact/feedback",
 			...LIST_PAGES,
 			...ENTRY_PAGES,
 			...ITA_PAGES,
@@ -254,6 +271,10 @@ test("at 320 px and a text size of 200% no title of the dataset's pages runs pas
 		]) {
 			await large.goto(path);
 			await large.evaluate(() => document.fonts.ready);
+			const { scrollWidth, clientWidth } = await large
+				.locator("html")
+				.evaluate(({ scrollWidth, clientWidth }) => ({ scrollWidth, clientWidth }));
+			if (scrollWidth > clientWidth) scrolls.push(path);
 			const titles = await large.locator("main :is(h1, h2, h3)").evaluateAll(
 				(headings, kept) =>
 					headings
@@ -270,7 +291,10 @@ test("at 320 px and a text size of 200% no title of the dataset's pages runs pas
 			past.push(...titles.map((title) => `${path}: ${title}`));
 		}
 	});
-	expect(past).toEqual([]);
+	expect({ past, scrolls: scrolls.sort() }).toEqual({
+		past: [],
+		scrolls: Object.keys(SCROLLS_AT_LARGE_TEXT).sort(),
+	});
 });
 
 // Every public template with the dataset's content (#67), beside each suite's own sweep with its
