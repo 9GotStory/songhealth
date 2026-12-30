@@ -51,14 +51,12 @@ import {
 	SECTION_CRUMBS,
 	SHOWN_BY_FOCUS_ALONE,
 	dateTileRowAnswers,
-	drawingRounds,
 	drawingsPressed,
 	drawingsShown,
 	emptyStateAsSpecified,
 	emptyStateShown,
 	emptyViewAsSpecified,
 	emptyViewShown,
-	entersAfter,
 	expect,
 	expectBreadcrumb,
 	expectFocusRingWhole,
@@ -68,7 +66,6 @@ import {
 	expectTextsWhole,
 	expectVisibleFocusOnEveryStop,
 	fluid,
-	heldBack,
 	heroFactsAsSpecified,
 	heroFactsForm,
 	heroFormAsSpecified,
@@ -88,12 +85,10 @@ import {
 	listedTitles,
 	menuEntry,
 	ownTitles,
-	pageDrawn,
 	pressLowerCorner,
 	pressOpens,
 	pressedView,
 	roomUnderHero,
-	roundsOf,
 	shownAddress,
 	shownBox,
 	shownWhole,
@@ -110,6 +105,13 @@ import {
 	withLargeText,
 	AT_SONG,
 	unitRowsOf,
+	directoryRowLies,
+	directoryRowAsSpecified,
+	rowsAtFootAsSpecified,
+	rowsAtFootLie,
+	rowsMotion,
+	tileOverWords,
+	wholeRowOpens,
 	unitRow,
 	panelOf,
 	panelAsSpecified,
@@ -231,103 +233,6 @@ async function listHero(page: Page) {
 /** The same as DESIGN.md §7.9 has it, of `words` parts beside its form or over it. */
 const listHeroAsSpecified = (width: number, words: number) =>
 	heroFormAsSpecified(width, { words, card: true, drawings: DRAWINGS });
-
-/** How `row`, a directory row, lies as the page is laid out now, and the look of its parts. */
-const unitRowLies = (row: Locator) =>
-	row.evaluate((row) => {
-		// A length a hair under 0 rounds to -0, which toEqual tells from 0.
-		const px = (length: number) => Math.round(length) + 0;
-		const box = (part: Element) => part.getBoundingClientRect();
-		const type = (part: Element | undefined | null) => {
-			if (!part) return "none";
-			const { fontSize, fontWeight, color } = getComputedStyle(part);
-			return [fontSize, fontWeight, color];
-		};
-		const icon = row.querySelector("svg.lucide-hospital");
-		const holder = icon?.parentElement;
-		const heading = row.querySelector("h2, h3");
-		const map = row.querySelector('a[href*="maps"]');
-		if (!icon || !holder || !heading) return "a part is missing";
-		const [place, tile, words] = [box(row), box(holder), box(heading.parentElement!)];
-		const { paddingTop, paddingBottom, paddingLeft, paddingRight } = getComputedStyle(row);
-		const [left, right] = [
-			place.left + parseFloat(paddingLeft),
-			place.right - parseFloat(paddingRight),
-		];
-		const link = map && box(map);
-		const under = [...heading.parentElement!.querySelectorAll(":is(h2, h3) ~ p")];
-		const look = getComputedStyle(holder);
-		return {
-			inside: [paddingTop, paddingBottom, paddingLeft, paddingRight].map((side) =>
-				px(parseFloat(side)),
-			),
-			tile: [px(tile.width), px(tile.height), look.borderTopLeftRadius, look.backgroundColor],
-			icon: [px(box(icon).width), getComputedStyle(icon).color],
-			atStart: px(tile.left - left),
-			toWords: px(words.left - tile.right),
-			middle: Math.abs(tile.top + tile.height / 2 - words.top - words.height / 2) <= 1,
-			facts: type(heading.previousElementSibling),
-			name: type(heading.querySelector("a") ?? heading),
-			under: under.map((line) => type(line.querySelector("span") ?? line)),
-			stacked: under.every(
-				(line) => box(line).top >= box(line.previousElementSibling!).bottom - 0.5,
-			),
-			map: !link
-				? { wordsEnd: px(right - words.right) }
-				: link.left >= words.right
-					? {
-							right: px(right - link.right),
-							fromWords: px(link.left - words.right),
-							middle: Math.abs(link.top + link.height / 2 - place.top - place.height / 2) <= 1,
-						}
-					: { under: link.top >= words.bottom, start: px(link.left - words.left) },
-		};
-	});
-
-/**
- * The same as DESIGN.md §7.3 has it at a width, for a row with a facts line or without, the lines
- * `under` its name and a map link or none.
- */
-async function unitRowAsSpecified(page: Page) {
-	const [dark, soft, quiet, ink] = [
-		await tokenColor(page, "brand-dark"),
-		await tokenColor(page, "surface-soft"),
-		await tokenColor(page, "text-secondary-on-soft"),
-		await tokenColor(page, "text-primary"),
-	];
-	const looks = {
-		status: ["14px", "600", dark],
-		official: ["14px", "400", quiet],
-		address: ["15px", "400", ink],
-	};
-	return (
-		width: number,
-		{
-			facts = true,
-			under = [],
-			map,
-		}: { facts?: boolean; under?: Array<keyof typeof looks>; map: boolean },
-	): unknown => {
-		const side = Math.round(fluid(width, 16, 0.022, 24));
-		return {
-			inside: [16, 16, side, side],
-			tile: [52, 52, "16px", soft],
-			icon: [24, dark],
-			atStart: 0,
-			toWords: 16,
-			middle: true,
-			facts: facts ? ["14px", "400", quiet] : "none",
-			name: ["18px", "500", dark],
-			under: under.map((line) => looks[line]),
-			stacked: true,
-			map: !map
-				? { wordsEnd: 0 }
-				: width >= 640
-					? { right: 0, fromWords: 16, middle: true }
-					: { under: true, start: 0 },
-		};
-	};
-}
 
 /** The underlined "เปิดแผนที่" of a row or of a page's card, its two icons and its height. */
 const mapLinkLook = (map: Locator) =>
@@ -661,19 +566,19 @@ test("a directory row lies the same whatever it lacks: a 52 px tile, radius 16, 
 		[lonely, 1],
 	] as const) {
 		await page.goto(address);
-		const rowAt = await unitRowAsSpecified(page);
+		const rowAt = await directoryRowAsSpecified(page);
 		seen[address] = await panelOf(list);
 		expected[address] = await panelAsSpecified(page, count);
 		for (const width of HERO_WIDTHS) {
 			await page.setViewportSize({ width, height: 900 });
 			for (const [name, fixture, parts] of count === 1
-				? ([["a name alone", bare, { facts: false, under: ["official"], map: false }]] as const)
+				? ([["a name alone", bare, { facts: false, under: ["quiet"], map: false }]] as const)
 				: ([
-						["every line", whole, { under: ["official", "address"], map: true }],
-						["closed", closed, { under: ["status", "official", "address"], map: false }],
+						["every line", whole, { under: ["quiet", "text"], map: true }],
+						["closed", closed, { under: ["label", "quiet", "text"], map: false }],
 						["an Area and a name", plain, { map: false }],
 					] as const)) {
-				seen[`${name} at ${width} px`] = await unitRowLies(row(fixture));
+				seen[`${name} at ${width} px`] = await directoryRowLies(row(fixture), "hospital");
 				expected[`${name} at ${width} px`] = rowAt(width, {
 					...parts,
 					under: "under" in parts ? [...parts.under] : [],
@@ -683,21 +588,14 @@ test("a directory row lies the same whatever it lacks: a 52 px tile, radius 16, 
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 	}
 	// In a panel under 14 times the visitor's text size the tile stands over the words.
-	const over = (view: Page) =>
-		listedItem(view, whole.title).evaluate((row) => {
-			const tile = row.querySelector("svg.lucide-hospital")?.parentElement;
-			const words = row.querySelector("h2")?.parentElement;
-			return (
-				!!tile &&
-				!!words &&
-				tile.getBoundingClientRect().bottom <= words.getBoundingClientRect().top
-			);
-		});
 	await withLargeText({ playwright, baseURL }, async (large) => {
 		await large.goto(path);
 		for (const width of [320, 1440]) {
 			await large.setViewportSize({ width, height: 900 });
-			seen[`the tile over the words at ${width} px and 200%`] = await over(large);
+			seen[`the tile over the words at ${width} px and 200%`] = await tileOverWords(
+				listedItem(large, whole.title),
+				"hospital",
+			);
 			expected[`the tile over the words at ${width} px and 200%`] = width === 320;
 		}
 	});
@@ -715,30 +613,10 @@ test("a directory row without a map position answers the pointer and the keyboar
 	const { seen, expected } = await dateTileRowAnswers(page, () => page.goto(path), [
 		{ name: "without a map", row: linked },
 	]);
-	// Each press lands on a row at rest.
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	const tileOf = (row: Locator) => row.locator("svg.lucide-hospital").locator("xpath=..");
-	const press = async (row: Locator) => {
-		const tile = await shownBox(tileOf(row));
-		if (!tile) return "no tile";
-		const middle = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
-		return pressOpens(page, row, middle, "the row's tile", "/health-services");
-	};
-	seen["covers the row"] = [await linkCoversRow(linked), await linkCoversRow(mapped)];
-	expected["covers the row"] = [true, false];
-	await linked.scrollIntoViewIfNeeded();
-	seen["the tile"] = await press(linked);
-	expected["the tile"] = pathOf(plain);
-	await page.goto(path);
-	await pressLowerCorner(page, linked, "a row without a map");
-	await page.waitForURL(`**${pathOf(plain)}`, { timeout: 2_000 }).catch(() => undefined);
-	seen["the lower corner"] = shownAddress(page);
-	expected["the lower corner"] = pathOf(plain);
-	await page.goto(path);
-	await linked.getByRole("link").press("Enter");
-	await page.waitForURL(`**${pathOf(plain)}`, { timeout: 2_000 }).catch(() => undefined);
-	seen["by Enter"] = shownAddress(page);
-	expected["by Enter"] = pathOf(plain);
+	const icon = "hospital";
+	const list = "/health-services";
+	seen.opens = await wholeRowOpens(page, { path, list, row: linked, icon });
+	expected.opens = { covers: true, opened: [pathOf(plain)] };
 
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.goto(path);
@@ -776,7 +654,12 @@ test("a directory row without a map position answers the pointer and the keyboar
 		expected[`with a map, its ${part} pointed at`] = { ...change, row: rest.row };
 		await page.mouse.move(0, 0);
 	}
-	seen["with a map, the tile"] = await press(mapped);
+	const tile = await shownBox(mapped.locator("svg.lucide-hospital").locator("xpath=.."));
+	const middle = tile && { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
+	seen["with a map, covered"] = await linkCoversRow(mapped);
+	expected["with a map, covered"] = false;
+	seen["with a map, the tile"] =
+		middle && (await pressOpens(page, mapped, middle, "the row's tile", list));
 	expected["with a map, the tile"] = "/health-services";
 	expect(seen).toEqual(expected);
 });
@@ -952,34 +835,15 @@ test.describe("a full page of the directory", () => {
 	test("the directory's hero, its search, the line, the rows and the pager show at once with motion allowed, as an empty state does, and its drawings play one round; with reduced motion preferred, and on paper, nothing moves", async ({
 		page,
 	}) => {
-		const { main, hero, title, lead, facts, form, line, list, pager, message } = listParts(page);
-		const running = () => page.evaluate(() => document.getAnimations().length);
-		const enters = async (parts: Locator[]) => {
-			const seconds: unknown[] = [];
-			for (const part of parts) {
-				seconds.push((await part.count()) === 1 ? await entersAfter(part) : "missing");
-			}
-			return seconds;
-		};
-		const rounds = async () => ((await hero.count()) ? drawingRounds(hero) : "no hero");
-		await page.goto(first());
-		const still = [await running(), await heldBack(main)];
-		await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
-		await page.goto(first());
-		const paper = [await running(), await heldBack(main)];
-		await page.emulateMedia({ media: "screen" });
-		await page.goto(first());
-		await pageDrawn(page);
-		const parts = [title, lead, facts, form, line, list, list.getByRole("listitem").last(), pager];
-		const moving = [await enters(parts), await heldBack(main), await rounds()];
-		await page.goto(listPath({ area: area.slug, page: 10000 }));
-		const empty = [await enters([title, form, message]), await rounds()];
-		expect({ still, paper, moving, empty }).toEqual({
-			still: [0, []],
-			paper: [0, []],
-			moving: [Array(8).fill(-1), [], roundsOf(DRAWINGS)],
-			empty: [[-1, -1, -1], roundsOf(DRAWINGS)],
+		const { hero, title, lead, facts, form, line, list, pager, message } = listParts(page);
+		const { seen, expected } = await rowsMotion(page, {
+			paths: { first: first(), empty: listPath({ area: area.slug, page: 10000 }) },
+			hero,
+			parts: [title, lead, facts, form, line, list, list.getByRole("listitem").last(), pager],
+			emptyParts: [title, form, message],
+			drawings: DRAWINGS,
 		});
+		expect(seen).toEqual(expected);
 	});
 
 	test("on /health-services the keyboard goes from the breadcrumb to each field, ค้นหา, ล้างตัวกรอง, each row's name and its map link or the row that is one link, and the pager, each stop's ring whole; every target is 44 px high and wide at least, and axe finds nothing at 320, 375 and 1,440 px, on a first page, a searched one and an empty one", async ({
@@ -1660,7 +1524,7 @@ test("at the foot of a Health Service's page หน่วยบริการ�
 	}
 
 	const [tint, white] = [await tokenColor(page, "bg-page"), await tokenColor(page, "surface-base")];
-	const [rowAt, panel] = [await unitRowAsSpecified(page), await panelAsSpecified(page, 2)];
+	const [rowAt, panel] = [await directoryRowAsSpecified(page), await panelAsSpecified(page, 2)];
 	for (const [unit, next] of [
 		[own, tint],
 		[mapped, white],
@@ -1671,29 +1535,14 @@ test("at the foot of a Health Service's page หน่วยบริการ�
 			const where = `${unit.title} at ${width} px`;
 			seen[where] = (await others.count()) === 2 && {
 				panel: await panelOf(foot.getByRole("list")),
-				row: unit === own && (await unitRowLies(others.first())),
-				...(await foot.evaluate((foot) => {
-					const [heading, list] = [foot.querySelector("h2")!, foot.querySelector("ul")!];
-					return {
-						inArticle: foot.closest("article") !== null,
-						ground: getComputedStyle(foot).backgroundColor,
-						heading: parseFloat(getComputedStyle(heading).fontSize).toFixed(1),
-						rooms: [
-							foot.firstElementChild!.getBoundingClientRect().top -
-								foot.getBoundingClientRect().top,
-							foot.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom,
-						].map(Math.round),
-					};
-				})),
+				row: unit === own && (await directoryRowLies(others.first(), "hospital")),
+				...(await rowsAtFootLie(foot)),
 				wave: await waveAndNext(hero),
 			};
 			expected[where] = {
 				panel,
-				row: unit === own && rowAt(width, { under: ["official"], map: true }),
-				inArticle: false,
-				ground: tint,
-				heading: fluid(width, 26, 0.032, 38).toFixed(1),
-				rooms: Array(2).fill(Math.round(fluid(width, 28, 0.04, 56))),
+				row: unit === own && rowAt(width, { under: ["quiet"], map: true }),
+				...rowsAtFootAsSpecified(width, tint),
 				wave: { wave: next, whole: true, next },
 			};
 		}

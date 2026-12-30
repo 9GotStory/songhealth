@@ -67,6 +67,9 @@ import {
 	boxOf,
 	detailOf,
 	drawingsPressed,
+	fileCardAnswers,
+	fileCardAsSpecified,
+	fileCardLies,
 	emptyStateAsSpecified,
 	emptyStateShown,
 	emptyViewAsSpecified,
@@ -115,7 +118,6 @@ import {
 	testAccessibilityAndReflow,
 	textStyle,
 	tokenColor,
-	tokenShadow,
 	waveAndNext,
 	whileNonePublished,
 } from "./public.helpers";
@@ -1184,98 +1186,17 @@ test("the card of a Document's page: white, radius 28, the lift shadow; the H2 �
 	await publish(document);
 	await page.goto(`/documents/${document.slug}`);
 	const { hero, card, download } = pageParts(page);
-	const [white, dark, soft, primary, ink] = [
-		await tokenColor(page, "surface-base"),
-		await tokenColor(page, "brand-dark"),
-		await tokenColor(page, "surface-soft"),
-		await tokenColor(page, "brand-primary"),
-		await tokenColor(page, "text-primary"),
-	];
-	const lift = await tokenShadow(page, "lift");
+	const cardAt = await fileCardAsSpecified(page);
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
-	const read = () =>
-		card.evaluate((card) => {
-			const px = (length: number) => Math.round(length);
-			const [heading, tile, words, button] = [
-				card.querySelector("h2"),
-				card.querySelector('[data-testid="file-kind"]'),
-				card.querySelector('[data-testid="file-kind"] + *'),
-				card.querySelector("a[download]"),
-			];
-			if (!heading || !tile || !words || !button) return "a part is missing";
-			const [holder, title, kind, said, get, icon] = [
-				card,
-				heading,
-				tile,
-				words,
-				button,
-				button.querySelector("svg.lucide-download")!,
-			].map((part) => part.getBoundingClientRect());
-			const look = getComputedStyle(card);
-			const type = (part: Element) => {
-				const { fontSize, fontWeight, color } = getComputedStyle(part);
-				return [fontSize, fontWeight, color];
-			};
-			const { backgroundColor, borderTopLeftRadius } = getComputedStyle(button);
-			return {
-				card: [look.borderTopLeftRadius, look.backgroundColor, look.boxShadow],
-				inside: [px(title.left - holder.left), px(title.top - holder.top)],
-				after: px(holder.bottom - get.bottom),
-				heading: type(heading),
-				tile: [
-					px(kind.top - title.bottom),
-					px(kind.width),
-					px(kind.height),
-					tile.textContent.trim(),
-					getComputedStyle(tile).backgroundColor,
-					tile.closest('[aria-hidden="true"]') !== null,
-				],
-				words: [words.textContent.trim(), px(said.left - kind.right), ...type(words)],
-				middle: Math.abs(said.top + said.height / 2 - kind.top - kind.height / 2) <= 1,
-				button: [
-					px(get.top - kind.bottom),
-					px(get.left - title.left),
-					px(holder.right - get.right) === px(title.left - holder.left),
-					px(get.height),
-					borderTopLeftRadius,
-					backgroundColor,
-					...type(button),
-				],
-				icon: [px(icon.width), px(icon.height)],
-			};
-		});
 	for (const width of HERO_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
-		seen[width] = (await card.count()) === 1 && (await read());
-		const inside = Math.round(fluid(width, 16, 0.024, 28));
-		expected[width] = {
-			card: ["28px", white, lift],
-			inside: [inside, inside],
-			after: Math.round(fluid(width, 32, 0.036, 48)),
-			heading: ["22px", "500", dark],
-			tile: [14, 52, 60, "PDF", soft, true],
-			words: ["PDF · 2 KB", 14, "16px", "400", ink],
-			middle: true,
-			button: [16, 0, true, 48, "999px", dark, "16px", "600", white],
-			icon: [20, 20],
-		};
+		seen[width] = (await card.count()) === 1 && (await fileCardLies(card));
+		expected[width] = cardAt(width);
 	}
 	await page.setViewportSize(DESKTOP_VIEWPORT);
-	const place = async () => [await shownBox(card), (await read()) !== "a part is missing"];
-	const rest = (await card.count()) === 1 && (await place());
-	if (rest && (await download.count()) === 1) {
-		await download.hover();
-		await page.waitForTimeout(400);
-		seen.hover = [
-			await download.evaluate((link) => getComputedStyle(link).backgroundColor),
-			await place(),
-		];
-	}
-	expected.hover = [primary, rest];
-	seen.pressed = (await hero.count()) === 1 && new Set(await drawingsPressed(hero));
-	expected.pressed = new Set([false]);
-	expect(seen).toEqual(expected);
+	const answers = await fileCardAnswers(page, { hero, card, download });
+	expect({ ...seen, ...answers.seen }).toEqual({ ...expected, ...answers.expected });
 });
 
 test("a Document whose file was deleted keeps its card with ไฟล์เอกสาร over ไฟล์ไม่พร้อมให้บริการ and ติดต่อเรา, 44 px high, without a tile or a download, answers 200 and tells nothing about storage", async ({

@@ -2,12 +2,13 @@
 // Others of a Health Service's first Area at the foot of its page (Feature 021 #706; spec #692 "New
 // rules" 4): "หน่วยบริการอื่นใน<Area>", with "หน่วยบริการทั้งหมด" to the whole directory (Product Owner,
 // 2026-12-30: #706 comment 8207951842, item 3), over a white panel of directory rows
-// (HealthServicePanel) on the page's colour. The page chooses them
+// (HealthServiceRow, DirectoryPanel) on the page's colour. The page chooses them
 // (src/lib/health-service-directory.ts) and leaves the section out without any. The heading and the
 // panel rise in as they come into the window, where motion is allowed.
 import { directoryPath, type DirectoryTerm } from "../lib/health-service-directory";
 import type { HealthServiceEntry } from "../lib/health-services";
-import HealthServicePanel from "./HealthServicePanel.astro";
+import DirectoryPanel from "./DirectoryPanel.astro";
+import HealthServiceRow from "./HealthServiceRow.astro";
 import SectionTitle from "./SectionTitle.astro";
 
 interface Props {
@@ -26,6 +27,12 @@ const { area, healthServices } = Astro.props;
 			link={{ href: directoryPath(), text: "หน่วยบริการทั้งหมด" }}
 			class="scroll-reveal"
 		/>
-		<HealthServicePanel healthServices={healthServices} level={3} class="scroll-reveal" />
+		<DirectoryPanel class="scroll-reveal">
+			{healthServices.map((healthService) => (
+				<li>
+					<HealthServiceRow healthService={healthService} level={3} />
+				</li>
+			))}
+		</DirectoryPanel>
 	</div>
 </section>

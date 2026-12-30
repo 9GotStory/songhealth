@@ -1,23 +1,20 @@
 ---
 // The Health Reports list, /health/reports (Feature 003 #59; spec #51 "Public reads" (Health
-// Reports), `03` §9): published Health Reports, the latest report date first, each without a
-// report date placed by its publication (src/lib/health-reports.ts, ADR 0004). A fixed number per
-// page, with the page number in the query string. Each row states the report's reporting period
-// and fiscal year (#51 user story 45).
+// Reports), `03` §9; Feature 021 #708: spec #692 "The Health hub and the Health Reports"):
+// published Health Reports, the latest report date first, each without a report date placed by its
+// publication (src/lib/health-reports.ts, ADR 0004). A fixed number per page, with the page number
+// in the query string. Each row states the report's reporting period and fiscal year (#51 user
+// story 45).
 //
 // The canonical address keeps a valid page number, as on the News lists.
 //
-// The page opens on the deep field (Feature 011 #339; spec #338
-// "Decisions", 5; ListHeading), under the label "สุขภาพ" with the file-chart-column icon and no
-// link; the rows, the empty state and the pager follow over the field's lower edge (ListBody).
-// The rows are 14 px apart, and each reveals as it comes into the window (`scroll-reveal`;
-// Feature 011 #342, spec #338 "The Health Reports list", "Motion").
-import FileChartColumn from "@lucide/astro/icons/file-chart-column";
-import EmptyState from "../../../components/EmptyState.astro";
+// It opens on the light hero, centred (InnerHero.astro). The reports follow on the page's colour as
+// directory rows in one white panel (HealthReportRow.astro), or an empty state; both show at once.
+import DirectoryPanel from "../../../components/DirectoryPanel.astro";
+import EmptyPanel from "../../../components/EmptyPanel.astro";
 import HealthReportRow from "../../../components/HealthReportRow.astro";
-import ListBody from "../../../components/ListBody.astro";
-import ListHeading from "../../../components/ListHeading.astro";
-import Pagination from "../../../components/Pagination.astro";
+import InnerHero from "../../../components/InnerHero.astro";
+import Pager from "../../../components/Pager.astro";
 import SiteLayout from "../../../layouts/SiteLayout.astro";
 import {
 	HEALTH_REPORTS_LEAD,
@@ -35,32 +32,37 @@ const listUrl = new URL(HEALTH_REPORTS_PATH, Astro.url);
 ---
 
 <SiteLayout title={title} section="health" description={lead} canonical={pageHref(listUrl, page)}>
-	<ListHeading
+	<InnerHero
 		section="health"
 		crumbs={[{ label: title }]}
-		label="สุขภาพ"
 		title={title}
 		lead={lead}
-	>
-		<FileChartColumn slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
-		{entries.length > 0 ? (
-			<ul class="flex flex-col gap-3.5">
-				{entries.map((report) => (
-					<li class="scroll-reveal">
-						<HealthReportRow report={report} />
-					</li>
-				))}
-			</ul>
-		) : page > 1 ? (
-			<EmptyState
-				message="ไม่พบรายงานสุขภาพในหน้านี้"
-				action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
-			/>
-		) : (
-			<EmptyState message="ยังไม่มีรายงานสุขภาพ" />
-		)}
-		{entries.length > 0 && <Pagination page={page} hasMore={hasMore} />}
-	</ListBody>
+		next="bg-page"
+		card={false}
+		around={{ topLeft: "document", topRight: "folder" }}
+	/>
+	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			{entries.length > 0 ? (
+				<>
+					<DirectoryPanel>
+						{entries.map((report) => (
+							<li>
+								<HealthReportRow report={report} level={2} />
+							</li>
+						))}
+					</DirectoryPanel>
+					<Pager page={page} hasMore={hasMore} />
+				</>
+			) : page > 1 ? (
+				<EmptyPanel
+					drawing="chart"
+					message="ไม่พบรายงานสุขภาพในหน้านี้"
+					action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
+				/>
+			) : (
+				<EmptyPanel drawing="chart" message="ยังไม่มีรายงานสุขภาพ" />
+			)}
+		</div>
+	</div>
 </SiteLayout>

@@ -13,7 +13,7 @@
 // Under the hero come, each only when it holds something, the guidance in one column
 // (StoryText.astro) and a fixed order (channels, eligibility, steps, documents to prepare, contact
 // and location, duration, fees and notes), "เอกสารที่เกี่ยวข้อง" (RelatedDocuments.astro), and
-// "หน่วยบริการสุขภาพที่ให้บริการนี้" as the directory's rows (HealthServicePanel.astro), with a link to the
+// "หน่วยบริการสุขภาพที่ให้บริการนี้" as the directory's rows (HealthServiceRow.astro), with a link to the
 // directory (the same comment, item 2). They stand on white and on the page's colour in turn, white
 // first.
 //
@@ -35,7 +35,8 @@ import { getEmDashEntry, isSafeHref } from "emdash";
 import ChipRow from "../../components/ChipRow.astro";
 import ContentLink from "../../components/ContentLink.astro";
 import DetailSection from "../../components/DetailSection.astro";
-import HealthServicePanel from "../../components/HealthServicePanel.astro";
+import DirectoryPanel from "../../components/DirectoryPanel.astro";
+import HealthServiceRow from "../../components/HealthServiceRow.astro";
 import HeroDetailsCard from "../../components/HeroDetailsCard.astro";
 import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
@@ -268,7 +269,13 @@ const linkClass =
 							title="หน่วยบริการสุขภาพที่ให้บริการนี้"
 							link={{ href: directoryPath(), text: "หน่วยบริการทั้งหมด" }}
 						/>
-						<HealthServicePanel healthServices={healthServices} level={3} on={healthServicesOn} />
+						<DirectoryPanel on={healthServicesOn}>
+							{healthServices.map((healthService) => (
+								<li>
+									<HealthServiceRow healthService={healthService} level={3} />
+								</li>
+							))}
+						</DirectoryPanel>
 					</div>
 				</div>
 			</section>

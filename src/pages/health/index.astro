@@ -1,36 +1,51 @@
 ---
-// The Health Information hub, /health (Feature 003 #59; spec #51 "Public reads", `03` §9 and §19):
-// it links to Health Content and to Health Reports (src/lib/health.ts), so citizens choose
-// knowledge or reports (#51 user story 43).
+// The Health Information hub, /health (Feature 003 #59; spec #51 "Public reads", `03` §9 and §19;
+// Feature 021 #708: spec #692 "The Health hub and the Health Reports"): it links to Health Content
+// and to Health Reports (src/lib/health.ts), so citizens choose knowledge or reports (#51 user
+// story 43).
 //
-// The page opens on the deep field as the lists do (Feature 011 #339; spec #338 "Decisions", 5,
-// and "`/health`"; ListHeading): the label "สุขภาพ" with
-// the heart-pulse icon, over its H1. Its two destinations follow over the field's lower edge as
-// white cards (Feature 014 #420; spec #417 "The cards"; HomeServiceCard),
-// each with its list's heading icon and from `sm` its list's lead (src/lib/health.ts), one to a
-// row below `sm` and two from `sm`, 12 px apart below `sm` and 20 px from `sm`, each revealed as it
-// comes into the window (`scroll-reveal`).
-import HeartPulse from "@lucide/astro/icons/heart-pulse";
-import HomeServiceCard from "../../components/HomeServiceCard.astro";
-import ListBody from "../../components/ListBody.astro";
-import ListHeading from "../../components/ListHeading.astro";
+// It opens on the light hero, centred (InnerHero.astro). Its two destinations follow on the page's
+// colour as cards with a drawing (ServiceCard.astro), each on a tint of its own, with its list's
+// lead: one to a row below `sm` and two from it. Each card reveals as it comes into the window.
+import InnerHero from "../../components/InnerHero.astro";
+import ServiceCard from "../../components/ServiceCard.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { HEALTH_DESTINATIONS, HEALTH_PATH, HEALTH_TITLE } from "../../lib/health";
+import { drawingForDestination } from "../../lib/drawing-choice";
+import {
+	HEALTH_CONTENT_PATH,
+	HEALTH_DESTINATIONS,
+	HEALTH_PATH,
+	HEALTH_TITLE,
+} from "../../lib/health";
+import { ownSiteOrigin } from "../../lib/site-identity";
 
 const lead = "ความรู้สุขภาพสำหรับประชาชน และรายงานสุขภาพของสำนักงานสาธารณสุขอำเภอสองและเครือข่าย";
 ---
 
 <SiteLayout title={HEALTH_TITLE} section="health" description={lead} canonical={HEALTH_PATH}>
-	<ListHeading section="health" crumbs={[]} label="สุขภาพ" title={HEALTH_TITLE} lead={lead}>
-		<HeartPulse slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
-		<ul class="grid gap-3 sm:grid-cols-2 sm:gap-5">
-			{HEALTH_DESTINATIONS.map((destination) => (
-				<li class="scroll-reveal min-w-0">
-					<HomeServiceCard destination={destination} />
+	<InnerHero
+		section="health"
+		crumbs={[]}
+		title={HEALTH_TITLE}
+		lead={lead}
+		next="bg-page"
+		card={false}
+		around={{ topLeft: "heart", topRight: "leaf" }}
+	/>
+	<section class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<ul class="page-container grid gap-3 sm:grid-cols-2 md:gap-4 wide:gap-6">
+			{HEALTH_DESTINATIONS.map(({ href, title, summary }) => (
+				<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
+					<ServiceCard
+						href={href}
+						title={title}
+						summary={summary}
+						level={2}
+						drawing={drawingForDestination(href, ownSiteOrigin(Astro.url))}
+						tint={href === HEALTH_CONTENT_PATH ? "blue" : "sage"}
+					/>
 				</li>
 			))}
 		</ul>
-	</ListBody>
+	</section>
 </SiteLayout>

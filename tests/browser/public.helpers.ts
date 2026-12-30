@@ -1017,8 +1017,8 @@ export function textStyle(part: Locator) {
 }
 
 /**
- * The white surface of a row that moves inside its place under the pointer (a Health Report's
- * row, a search result's row), found by its test id: its left edge and its shadow as `rowShadow`
+ * The white surface of a row that moves inside its place under the pointer (a search
+ * result's row), found by its test id: its left edge and its shadow as `rowShadow`
  * reads it, so a surface with no shadow reads as neither `card` nor `deep` (#342 retro); or nothing
  * when the row has no such surface.
  */
@@ -1323,7 +1323,7 @@ export const fileTileLines = (type: string) =>
 	] as const satisfies readonly ExpectedTileLine[];
 
 /** A row's tile's width, height and corner radius at the window's width, "no tile" without one. */
-export async function rowTileShape(tile: Locator) {
+async function rowTileShape(tile: Locator) {
 	if ((await tile.count()) !== 1) return "no tile";
 	return tile.evaluate((element) => {
 		const box = element.getBoundingClientRect();
@@ -1369,7 +1369,7 @@ export const rowTileShapeAcrossAsSpecified = () =>
  * A row's tile at rest, with the pointer on the tile's middle (so on its row too) and with `link`
  * focused (the pointer away), each as rowTileLook reads it: the tile stays as it is under both
  * (spec #417 decision 3). The pointer moves to the tile's place rather than hovering it, since on a
- * Health Report row the row's link lies over the tile.
+ * search result's row the row's link lies over the tile.
  */
 export async function rowTileStates(tile: Locator, link: Locator) {
 	const rest = await rowTileLook(tile);
@@ -2844,8 +2844,7 @@ export const LIST_END = "2001-01-01T03:00:00.000Z";
 
 /**
  * A list page of rows that opens on the deep field (Feature 010 #312; spec #311 "Decisions", 3 and
- * 4): the Health Reports and the About section's Documents, until their pages' tickets (#708,
- * #712).
+ * 4): the About section's Documents, until their pages' ticket (#712).
  */
 export interface ListOnField extends HeadingOnField {
 	/** The collection the list shows. */
@@ -3085,7 +3084,7 @@ export function listedItem(page: Page, title: string) {
 }
 
 /**
- * What a destination's card on /health and /about shows at the window's width (Feature 014 #420;
+ * What a destination's card on /about shows at the window's width (Feature 014 #420;
  * spec #417 "The cards"): its
  * name's level and type, its surface's fill and radius and from 640 px whether it is 144 px high or
  * more, its icon tile's size, radius and fill and its icon's size and colour, its summary, its
@@ -3414,15 +3413,15 @@ export async function expectDestinationCardsUnderPointer(
 	await page.emulateMedia({ reducedMotion: "reduce" });
 }
 
-/** The widest header on the field (a Health Report's page, a Service's), 48 rem. */
+/** The widest header on the field (a MOIT's page), 48 rem. */
 export const HEADER_WIDEST = 768;
 
 /** The page's gutter beside its column: 16 px, 24 px from 768 and 40 px from 1,100 (#693). */
 export const gutterAt = (width: number) => (width < 768 ? 16 : width < 1100 ? 24 : 40);
 
 /**
- * A page as it lies on the deep field, such as a Health Report's: the field, the breadcrumb,
- * the header, the title, and the white card over the field's edge, a part with no role.
+ * A page as it lies on the deep field, such as a MOIT's: the field, the breadcrumb, the header and
+ * the title.
  */
 export function fieldParts(page: Page) {
 	const field = deepField(page);
@@ -3431,7 +3430,6 @@ export function fieldParts(page: Page) {
 		breadcrumb: field.getByRole("navigation", { name: "เส้นทางนำทาง" }),
 		header: field.locator("header"),
 		title: field.getByRole("heading", { level: 1 }),
-		card: page.getByTestId("field-card"),
 	};
 }
 
@@ -3477,88 +3475,6 @@ export function pillStyle(pill: Locator) {
 	});
 }
 
-/**
- * Where the page's card lies against the field's lower edge and the header at each of `widths`,
- * and how it looks; "no card" when the page has none. `cardOverFieldEdgeAsSpecified` gives what
- * spec #311 "The card over the field's edge" sets.
- */
-export async function cardOverFieldEdge(page: Page, widths: number[]) {
-	const parts = fieldParts(page);
-	if ((await parts.card.count()) === 0) return "no card";
-	const places: Record<number, unknown> = {};
-	for (const width of widths) {
-		await page.setViewportSize({ width, height: 900 });
-		const at = `at ${width} px`;
-		const edge = await fieldEdge(parts.field, at);
-		const card = await boxOf(parts.card, `${at}: the card`);
-		const header = await boxOf(parts.header, `${at}: the header`);
-		const crumbs = await boxOf(parts.breadcrumb, `${at}: the breadcrumb`);
-		places[width] = {
-			cardOverEdge: Math.round(edge - card.y),
-			headerAboveEdge: Math.round(edge - header.y - header.height),
-			cardStart: Math.round(card.x - crumbs.x),
-			cardWidth: Math.round(card.width),
-		};
-	}
-	const look = await parts.card.evaluate((card) => {
-		const style = getComputedStyle(card);
-		return {
-			fill: style.backgroundColor,
-			corners: style.borderTopLeftRadius,
-			shadow: style.boxShadow,
-			inside: [style.paddingTop, style.paddingLeft],
-		};
-	});
-	return { places, look };
-}
-
-/**
- * The card over the field's edge as spec #311 sets it: the header ends 80 px above the edge below
- * `sm` and 96 px from `sm`, and the card starts 48 px above it below `sm` and 56 px from `sm`, at
- * the breadcrumb's start, 48 rem wide at most; white, radius 24, the `deep` shadow, 20 px inside.
- */
-export async function cardOverFieldEdgeAsSpecified(page: Page, widths: number[]) {
-	return {
-		places: Object.fromEntries(
-			widths.map((width) => [
-				width,
-				{
-					cardOverEdge: width < 640 ? 48 : 56,
-					headerAboveEdge: width < 640 ? 80 : 96,
-					cardStart: 0,
-					cardWidth: Math.min(HEADER_WIDEST, width - 2 * gutterAt(width)),
-				},
-			]),
-		),
-		look: {
-			fill: await tokenColor(page, "surface-base"),
-			corners: "24px",
-			shadow: expect.stringMatching(/rgba\(13, 46, 36, 0\.35\) 0px 30px 60px -20px$/),
-			inside: ["20px", "20px"],
-		},
-	};
-}
-
-/**
- * The page's one H1 in a Post page's sizes on both sides of `sm` and `lg`: H3 below 640 px, H2
- * from 640 px and H1 from 1,024 px (docs/design/DESIGN.md §9.1).
- */
-export async function expectPostTitleSizes(page: Page): Promise<void> {
-	await expect(page.getByRole("heading", { level: 1 }), "one H1").toHaveCount(1);
-	for (const [width, size] of [
-		[639, "24px"],
-		[640, "34px"],
-		[1023, "34px"],
-		[1024, "46px"],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		await expect(
-			page.getByRole("heading", { level: 1 }),
-			`the title at ${width} px: H3 below 640 px, H2 from 640 px and H1 from 1,024 px`,
-		).toHaveCSS("font-size", size);
-	}
-}
-
 /** One title-named native target over the card's whole surface, and one keyboard stop. */
 export async function expectWholeCardLink(
 	page: Page,
@@ -3588,7 +3504,7 @@ export async function expectWholeCardLink(
 }
 
 /**
- * A destination's card on /health and /about (Feature 014 #420; spec #417 "The cards"): the
+ * A destination's card on /about (Feature 014 #420; spec #417 "The cards"): the
  * whole-card link named by the name, an H2; at rest a white card with
  * the `card` shadow; under the pointer the card turns brand-primary with the `deep` shadow and,
  * with reduced motion preferred, stays in its place; the focus ring, the global 3 px outline, lies
@@ -3774,225 +3690,6 @@ export async function readHeaderOnField(page: Page, header: HeaderOnField) {
 		};
 	}
 	return { seen, expected };
-}
-
-/**
- * Where a card's unavailable notice lies, first in it under the H2 `heading` and saying `message`,
- * and what it asks and links to; false when the card holds no such H2 and notice
- * (src/components/UnavailableNotice.astro).
- */
-export async function unavailableNoticeIn(card: Locator, heading: string, message: string) {
-	const title = card.getByRole("heading", { level: 2, name: heading });
-	const notice = card.getByText(message, { exact: true });
-	if ((await title.count()) !== 1 || (await notice.count()) !== 1) return false;
-	return {
-		headingFirst: Math.round((await boxOf(title, "the H2")).y - (await boxOf(card, "the card")).y),
-		noticeUnderHeading: (await boxOf(notice, "the notice")).y > (await boxOf(title, "the H2")).y,
-		asks: await card.getByText("หากต้องการเอกสารนี้ โปรดติดต่อสำนักงาน", { exact: true }).count(),
-		contact: await card.getByRole("link", { name: "ติดต่อเรา", exact: true }).getAttribute("href"),
-		contactHigh: Math.round(
-			(await boxOf(card.getByRole("link", { name: "ติดต่อเรา", exact: true }), "ติดต่อเรา")).height,
-		),
-	};
-}
-
-/** A part's type size, weight and colour as the page is laid out now. */
-function typeOf(part: Locator) {
-	return part.evaluate((element) => {
-		const style = getComputedStyle(element);
-		return [parseFloat(style.fontSize), style.fontWeight, style.color];
-	});
-}
-
-/**
- * How a download's words lie in it: on how many lines they and their type and size in parentheses
- * run, how they align, and whether they keep 8 px or more from its upper and lower edges.
- */
-function wordsIn(download: Locator) {
-	return download.evaluate((link) => {
-		const size = [...link.querySelectorAll("span")].find((span) =>
-			span.textContent?.trim().startsWith("("),
-		);
-		const words = size?.parentElement;
-		if (!size || !words) return "no type and size";
-		const box = link.getBoundingClientRect();
-		const text = words.getBoundingClientRect();
-		const range = document.createRange();
-		range.selectNodeContents(words);
-		const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
-		return {
-			lines: tops.size,
-			align: getComputedStyle(words).textAlign,
-			sizeLines: size.getClientRects().length,
-			inset: Math.min(text.top - box.top, box.bottom - text.bottom) >= 8 - 0.5,
-		};
-	});
-}
-
-/**
- * The file block first in a Health Report's card over the field's edge (spec #338 "The card over
- * the field's edge"), and
- * what follows it in the card: the file's tile, the H2 `heading`, the file's type and size `label`,
- * the download reading "ดาวน์โหลดเอกสาร" and the label (src/components/FileBlock.astro), then the
- * card's rule and details.
- */
-export function fileBlockOf(card: Locator, heading: string, label: string) {
-	return {
-		card,
-		tile: card.locator("svg.lucide-file-text").locator("xpath=.."),
-		heading: card.getByRole("heading", { level: 2, name: heading }),
-		typeAndSize: card.getByText(label, { exact: true }),
-		download: card.getByRole("link", { name: `ดาวน์โหลดเอกสาร (${label})`, exact: true }),
-		label,
-		rule: card.getByRole("separator"),
-		details: card.locator("dl"),
-	};
-}
-
-type FileBlock = ReturnType<typeof fileBlockOf>;
-
-/** How a file block's tile, H2, type and size, download and rule look; false without one. */
-export async function fileBlockLook(block: FileBlock) {
-	if ((await block.download.count()) !== 1 || (await block.rule.count()) !== 1) return false;
-	return {
-		tile: await rowTileLook(block.tile),
-		heading: await typeOf(block.heading),
-		typeAndSize: await typeOf(block.typeAndSize),
-		download: {
-			fill: await block.download.evaluate((link) => getComputedStyle(link).backgroundColor),
-			words: await typeOf(block.download),
-			typeAndSize: (await typeOf(block.download.getByText(`(${block.label})`, { exact: true })))[1],
-			icon: await block.download.locator("svg.lucide-download").evaluate((icon) => {
-				const box = icon.getBoundingClientRect();
-				return [box.width, box.height];
-			}),
-			href: await block.download.getAttribute("href"),
-			filename: await block.download.getAttribute("download"),
-		},
-		rule: await block.rule.evaluate((element) => {
-			const style = getComputedStyle(element);
-			return [style.borderTopWidth, style.borderTopStyle, style.borderTopColor];
-		}),
-	};
-}
-
-/**
- * A file block's look as spec #311 sets it and spec #338 takes it (docs/design/DESIGN.md §9.6): the
- * light file tile (spec #417 "The light row tile"); the H2 at body-large, semibold,
- * brand-dark; the type and size at small size in text-secondary; the brand-primary download with
- * its words semibold, the type and size regular and the 20 px icon, linking to `file` at EmDash's
- * media URL under its name; a 1 px border-default rule.
- */
-export async function fileBlockLookAsSpecified(
-	page: Page,
-	type: string,
-	file: { storageKey: string; filename: string },
-) {
-	return {
-		tile: await lightRowTile(page, fileTileLines(type)),
-		heading: [18, "600", await tokenColor(page, "brand-dark")],
-		typeAndSize: [13, "400", await tokenColor(page, "text-secondary")],
-		download: {
-			fill: await tokenColor(page, "brand-primary"),
-			words: [14, "600", await tokenColor(page, "surface-base")],
-			typeAndSize: "400",
-			icon: [20, 20],
-			href: `/_emdash/api/media/file/${file.storageKey}`,
-			filename: file.filename,
-		},
-		rule: ["1px", "solid", await tokenColor(page, "border-default")],
-	};
-}
-
-/**
- * Where a file block's parts lie at `width`: the block at the card's inner corner, the tile
- * centred on the text beside it (the taller of the two sets the block's height) and its size, the
- * H2 beside it, the gap above each of `lines` (the parts under the H2, the type and size last),
- * the download at the card's right from `sm` or across it below, the rule under the block and the
- * details under the rule, and how the download's words lie.
- */
-export async function fileBlockAt(block: FileBlock, lines: Locator[], width: number) {
-	await block.card.page().setViewportSize({ width, height: 900 });
-	const wide = width >= 640;
-	const at = `at ${width} px`;
-	const cardBox = await boxOf(block.card, `${at}: the card`);
-	const tileBox = await boxOf(block.tile, `${at}: the tile`);
-	const text = [await boxOf(block.heading, `${at}: the H2`)];
-	for (const [index, line] of lines.entries()) {
-		text.push(await boxOf(line, `${at}: line ${index + 1} under the H2`));
-	}
-	const downloadBox = await boxOf(block.download, `${at}: the download`);
-	const ruleBox = await boxOf(block.rule, `${at}: the rule`);
-	const detailsBox = await boxOf(block.details, `${at}: the details`);
-	const inner = { left: cardBox.x + 20, width: cardBox.width - 40 };
-	const textRight = Math.max(...text.map((box) => box.x + box.width));
-	const last = text.at(-1)!;
-	const textTop = text[0].y;
-	const textEnd = last.y + last.height;
-	const fileEnd = Math.max(tileBox.y + tileBox.height, downloadBox.y + downloadBox.height, textEnd);
-	return {
-		tileFirst: [
-			Math.round(tileBox.x - inner.left),
-			Math.round(Math.min(tileBox.y, textTop) - cardBox.y - 20),
-		],
-		tileCentred: Math.abs(tileBox.y + tileBox.height / 2 - (textTop + textEnd) / 2) <= 1,
-		tile: await rowTileShape(block.tile),
-		headingBesideTile: Math.round(text[0].x - tileBox.x - tileBox.width),
-		linesUnderHeading: text
-			.slice(1)
-			.map((box, index) => Math.round(box.y - text[index].y - text[index].height)),
-		download: wide
-			? {
-					right: Math.round(inner.left + inner.width - downloadBox.x - downloadBox.width),
-					height: Math.round(downloadBox.height),
-					besideText: downloadBox.x - textRight >= 16,
-				}
-			: {
-					across: [
-						Math.round(downloadBox.x - inner.left),
-						Math.round(downloadBox.width - inner.width),
-					],
-					tall: downloadBox.height >= 44,
-					under: Math.round(downloadBox.y - Math.max(tileBox.y + tileBox.height, textEnd)),
-				},
-		rule: [
-			Math.round(ruleBox.y - fileEnd),
-			Math.round(ruleBox.height),
-			Math.round(ruleBox.width - inner.width),
-		],
-		detailsUnderRule: Math.round(detailsBox.y - ruleBox.y - ruleBox.height),
-		words: await wordsIn(block.download),
-	};
-}
-
-/**
- * A file block's places at `width` as spec #311 sets them and spec #338 takes them
- * (docs/design/DESIGN.md §9.6): the block
- * 20 px inside the card's corner, the tile centred on the text, 68 px with radius 14 below `sm`
- * and 92 px with radius 18 from `sm`, the H2 16 px beside it and each of `lines` lines straight
- * under it; from `sm` the download at the card's right, 52 px high and 16 px or more beside the
- * text, below `sm` across the card 16 px under the tile and the text, 44 px high or more; the rule
- * 20 px under the block across the card and the details 20 px under it. The download's words take
- * `wordLines` lines, centred, the type and size kept on one, 8 px inside its edges.
- */
-export function fileBlockAsSpecified(
-	width: number,
-	{ lines, wordLines }: { lines: number; wordLines: number },
-) {
-	const wide = width >= 640;
-	return {
-		tileFirst: [0, 0],
-		tileCentred: true,
-		tile: rowTileShapeAt(width),
-		headingBesideTile: 16,
-		linesUnderHeading: Array.from({ length: lines }, () => 0),
-		download: wide
-			? { right: 0, height: 52, besideText: true }
-			: { across: [0, 0], tall: true, under: 16 },
-		rule: [20, 1, 0],
-		detailsUnderRule: 20,
-		words: { lines: wordLines, align: "center", sizeLines: 1, inset: true },
-	};
 }
 
 /** The value a record page states for one of its details, by the detail's Thai name. */
@@ -5111,33 +4808,42 @@ export const mapOf = (name: string, href = AT_SONG_MAP) => [
 	"noopener",
 ];
 
-/** What each directory row of `rows` says and opens, in order (HealthServiceRow.astro). */
-export const unitRowsOf = (rows: Locator) =>
-	rows.evaluateAll((all) =>
-		all.map((row) => {
-			// The line breaks staff typed stay in an address.
-			const said = (part: Element) =>
-				(part as HTMLElement).innerText.replace(/[^\S\n]+/g, " ").trim();
-			const tile = row.querySelector("svg.lucide-hospital")?.parentElement;
-			const map = row.querySelector<HTMLAnchorElement>('a[href*="maps"]');
-			return {
-				tile: tile ? [said(tile), tile.closest('[aria-hidden="true"]') !== null] : "none",
-				level: row.querySelector("h2, h3")?.localName,
-				lines: [...row.querySelectorAll("p, h2, h3")].map(said),
-				page: row.querySelector('a[href^="/health-services/"]')?.getAttribute("href"),
-				map: map && [
-					map.textContent.replace(/\s+/g, " ").trim(),
-					map.getAttribute("href"),
-					map.target,
-					map.rel,
-				],
-				links: row.querySelectorAll("a").length,
-			};
-		}),
+/**
+ * What each directory row of `rows`, with the Lucide `icon` in its tile, says and opens, in order
+ * (DirectoryRow.astro).
+ */
+export const directoryRowsOf = (rows: Locator, icon: string) =>
+	rows.evaluateAll(
+		(all, name) =>
+			all.map((row) => {
+				// The line breaks staff typed stay in an address.
+				const said = (part: Element) =>
+					(part as HTMLElement).innerText.replace(/[^\S\n]+/g, " ").trim();
+				const tile = row.querySelector(`svg.lucide-${name}`)?.parentElement;
+				const map = row.querySelector<HTMLAnchorElement>('a[href*="maps"]');
+				return {
+					tile: tile ? [said(tile), tile.closest('[aria-hidden="true"]') !== null] : "none",
+					level: row.querySelector("h2, h3")?.localName,
+					lines: [...row.querySelectorAll("p, h2, h3")].map(said),
+					page: row.querySelector('a:not([href*="maps"])')?.getAttribute("href"),
+					map: map && [
+						map.textContent.replace(/\s+/g, " ").trim(),
+						map.getAttribute("href"),
+						map.target,
+						map.rel,
+					],
+					links: row.querySelectorAll("a").length,
+				};
+			}),
+		icon,
 	);
 
-/** The same as a row should give it for `fixture`, with `lines` around its name. */
-export const unitRow = (
+/** The same for the rows of Health Services (HealthServiceRow.astro). */
+export const unitRowsOf = (rows: Locator) => directoryRowsOf(rows, "hospital");
+
+/** The same as a row should give it for `fixture`, with the lines `over` and `under` its title. */
+export const directoryRow = (
+	page: string,
 	fixture: DraftFixture,
 	{
 		over = [],
@@ -5149,10 +4855,14 @@ export const unitRow = (
 	tile: ["", true],
 	level,
 	lines: [...over, fixture.title, ...under],
-	page: `/health-services/${fixture.slug}`,
+	page: `${page}/${fixture.slug}`,
 	map: map ? mapOf(fixture.title) : null,
 	links: map ? 2 : 1,
 });
+
+/** The same for a Health Service's row. */
+export const unitRow = (fixture: DraftFixture, lines?: Parameters<typeof directoryRow>[2]) =>
+	directoryRow("/health-services", fixture, lines);
 
 /** The white panel `list` that holds directory rows, and the line between two of them. */
 export const panelOf = (list: Locator) =>
@@ -5189,6 +4899,229 @@ export async function panelAsSpecified(page: Page, rows: number, { onWhite = fal
 			"clip",
 		],
 		lines: Array.from({ length: rows }, (_, index) => (index === 0 ? "none" : line)),
+	};
+}
+
+/**
+ * How `row`, a directory row with the Lucide `icon` in its tile, lies as the page is laid out now,
+ * and the look of its parts (DirectoryRow.astro).
+ */
+export const directoryRowLies = (row: Locator, icon: string) =>
+	row.evaluate((row, name) => {
+		// A length a hair under 0 rounds to -0, which toEqual tells from 0.
+		const px = (length: number) => Math.round(length) + 0;
+		const box = (part: Element) => part.getBoundingClientRect();
+		const type = (part: Element | undefined | null) => {
+			if (!part) return "none";
+			const { fontSize, fontWeight, color } = getComputedStyle(part);
+			return [fontSize, fontWeight, color];
+		};
+		const icon = row.querySelector(`svg.lucide-${name}`);
+		const holder = icon?.parentElement;
+		const heading = row.querySelector("h2, h3");
+		const map = row.querySelector('a[href*="maps"]');
+		if (!icon || !holder || !heading) return "a part is missing";
+		const [place, tile, words] = [box(row), box(holder), box(heading.parentElement!)];
+		const { paddingTop, paddingBottom, paddingLeft, paddingRight } = getComputedStyle(row);
+		const [left, right] = [
+			place.left + parseFloat(paddingLeft),
+			place.right - parseFloat(paddingRight),
+		];
+		const link = map && box(map);
+		const under = [...heading.parentElement!.querySelectorAll(":is(h2, h3) ~ p")];
+		const look = getComputedStyle(holder);
+		return {
+			inside: [paddingTop, paddingBottom, paddingLeft, paddingRight].map((side) =>
+				px(parseFloat(side)),
+			),
+			tile: [px(tile.width), px(tile.height), look.borderTopLeftRadius, look.backgroundColor],
+			icon: [px(box(icon).width), getComputedStyle(icon).color],
+			atStart: px(tile.left - left),
+			toWords: px(words.left - tile.right),
+			middle: Math.abs(tile.top + tile.height / 2 - words.top - words.height / 2) <= 1,
+			facts: type(heading.previousElementSibling),
+			name: type(heading.querySelector("a") ?? heading),
+			under: under.map((line) => type(line.querySelector("span") ?? line)),
+			stacked: under.every(
+				(line) => box(line).top >= box(line.previousElementSibling!).bottom - 0.5,
+			),
+			map: !link
+				? { wordsEnd: px(right - words.right) }
+				: link.left >= words.right
+					? {
+							right: px(right - link.right),
+							fromWords: px(link.left - words.right),
+							middle: Math.abs(link.top + link.height / 2 - place.top - place.height / 2) <= 1,
+						}
+					: { under: link.top >= words.bottom, start: px(link.left - words.left) },
+		};
+	}, icon);
+
+/**
+ * The same as DESIGN.md §7.3 has it at a width, for a row with a facts line or without, the lines
+ * `under` its title and a map link or none.
+ */
+export async function directoryRowAsSpecified(page: Page) {
+	const [dark, soft, quiet, ink] = [
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "surface-soft"),
+		await tokenColor(page, "text-secondary-on-soft"),
+		await tokenColor(page, "text-primary"),
+	];
+	const looks = {
+		label: ["14px", "600", dark],
+		quiet: ["14px", "400", quiet],
+		text: ["15px", "400", ink],
+	};
+	return (
+		width: number,
+		{
+			facts = true,
+			under = [],
+			map = false,
+		}: { facts?: boolean; under?: Array<keyof typeof looks>; map?: boolean },
+	): unknown => {
+		const side = Math.round(fluid(width, 16, 0.022, 24));
+		return {
+			inside: [16, 16, side, side],
+			tile: [52, 52, "16px", soft],
+			icon: [24, dark],
+			atStart: 0,
+			toWords: 16,
+			middle: true,
+			facts: facts ? ["14px", "400", quiet] : "none",
+			name: ["18px", "500", dark],
+			under: under.map((line) => looks[line]),
+			stacked: true,
+			map: !map
+				? { wordsEnd: 0 }
+				: width >= 640
+					? { right: 0, fromWords: 16, middle: true }
+					: { under: true, start: 0 },
+		};
+	};
+}
+
+/** Whether the tile of a directory row, with the Lucide `icon`, stands over its words. */
+export const tileOverWords = (row: Locator, icon: string) =>
+	row.evaluate((row, name) => {
+		const tile = row.querySelector(`svg.lucide-${name}`)?.parentElement;
+		const words = row.querySelector("h2, h3")?.parentElement;
+		return (
+			!!tile && !!words && tile.getBoundingClientRect().bottom <= words.getBoundingClientRect().top
+		);
+	}, icon);
+
+/**
+ * What a directory row that is one link opens, on the page at `path`: whether the link covers the
+ * row, and the address that a press on its tile, on each of its lines and on its lower corner, and
+ * Enter, each open from `list`, the address its items' pages are under.
+ */
+export async function wholeRowOpens(
+	page: Page,
+	{ path, list, row, icon }: { path: string; list: string; row: Locator; icon: string },
+) {
+	// Each press lands on a row at rest.
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto(path);
+	const covers = await linkCoversRow(row);
+	const opened: string[] = [];
+	const tile = row.locator(`svg.lucide-${icon}`).locator("xpath=..");
+	for (const part of [tile, ...(await row.locator("p, h2, h3").all())]) {
+		await page.goto(path);
+		await row.scrollIntoViewIfNeeded();
+		const box = await shownBox(part);
+		const middle = box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+		opened.push(middle ? await pressOpens(page, row, middle, "a part of the row", list) : "none");
+	}
+	for (const press of [
+		() => pressLowerCorner(page, row, "the row"),
+		() => row.getByRole("link").press("Enter"),
+	]) {
+		await page.goto(path);
+		await press();
+		await page
+			.waitForURL(new RegExp(`${RegExp.escape(list)}/.`), { timeout: 2_000 })
+			.catch(() => undefined);
+		opened.push(shownAddress(page));
+	}
+	return { covers, opened: [...new Set(opened)] };
+}
+
+/**
+ * How the section of directory rows at a page's foot lies in a window of `width`, and its ground.
+ */
+export const rowsAtFootLie = (foot: Locator) =>
+	foot.evaluate((foot) => {
+		const [heading, list] = [foot.querySelector("h2")!, foot.querySelector("ul")!];
+		return {
+			inArticle: foot.closest("article") !== null,
+			ground: getComputedStyle(foot).backgroundColor,
+			heading: parseFloat(getComputedStyle(heading).fontSize).toFixed(1),
+			rooms: [
+				foot.firstElementChild!.getBoundingClientRect().top - foot.getBoundingClientRect().top,
+				foot.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom,
+			].map(Math.round),
+		};
+	});
+
+/** The same as DESIGN.md §7.3 has it, on `ground`. */
+export const rowsAtFootAsSpecified = (width: number, ground: string) => ({
+	inArticle: false,
+	ground,
+	heading: fluid(width, 26, 0.032, 38).toFixed(1),
+	rooms: Array(2).fill(Math.round(fluid(width, 28, 0.04, 56))) as number[],
+});
+
+/** A list on the light hero whose rows stand in one panel, and so show at once. */
+export interface ListOfRows {
+	/** A first page, and a page that holds nothing. */
+	paths: { first: string; empty: string };
+	hero: Locator;
+	/** What a first page and an empty one show. */
+	parts: Locator[];
+	emptyParts: Locator[];
+	drawings: readonly string[];
+}
+
+/**
+ * How a list of rows moves, and how it should (DESIGN.md §8.12): with reduced motion preferred, and
+ * on paper, nothing does; else each part shows at once and the hero's drawings play one round.
+ */
+export async function rowsMotion(
+	page: Page,
+	{ paths, hero, parts, emptyParts, drawings }: ListOfRows,
+) {
+	const main = page.getByRole("main");
+	const running = () => page.evaluate(() => document.getAnimations().length);
+	const enters = async (all: Locator[]) => {
+		const seconds: unknown[] = [];
+		for (const part of all) {
+			seconds.push((await part.count()) === 1 ? await entersAfter(part) : "missing");
+		}
+		return seconds;
+	};
+	const rounds = async () => ((await hero.count()) ? drawingRounds(hero) : "no hero");
+	await page.goto(paths.first);
+	const still = [await running(), await heldBack(main)];
+	await page.emulateMedia({ reducedMotion: "no-preference", media: "print" });
+	await page.goto(paths.first);
+	const paper = [await running(), await heldBack(main)];
+	await page.emulateMedia({ media: "screen" });
+	await page.goto(paths.first);
+	await pageDrawn(page);
+	const moving = [await enters(parts), await heldBack(main), await rounds()];
+	await page.goto(paths.empty);
+	const empty = [await enters(emptyParts), await rounds()];
+	const once = (all: Locator[]) => all.map(() => -1);
+	return {
+		seen: { still, paper, moving, empty },
+		expected: {
+			still: [0, []],
+			paper: [0, []],
+			moving: [once(parts), [], roundsOf(drawings)],
+			empty: [once(emptyParts), roundsOf(drawings)],
+		},
 	};
 }
 
@@ -5314,6 +5247,130 @@ export async function itemHeroAt(
 			over: underCard ? fluid(width, 36, 0.044, 46) : 0,
 		}),
 		small: [],
+	};
+	return { seen, expected };
+}
+
+/**
+ * How the card of a file in an item's hero lies as the page is laid out now, and the look of its
+ * parts: its heading, the link to the file's Document where there is one, the kind's tile beside
+ * the kind and size, and the button.
+ */
+export const fileCardLies = (card: Locator) =>
+	card.evaluate((card) => {
+		const px = (length: number) => Math.round(length);
+		const document = card.querySelector('a[href^="/documents/"]');
+		const [heading, tile, words, button] = [
+			card.querySelector("h2"),
+			card.querySelector('[data-testid="file-kind"]'),
+			card.querySelector('[data-testid="file-kind"] + *'),
+			card.querySelector("a[download]"),
+		];
+		if (!heading || !tile || !words || !button) return "a part is missing";
+		const [holder, title, kind, said, get, icon] = [
+			card,
+			heading,
+			tile,
+			words,
+			button,
+			button.querySelector("svg.lucide-download")!,
+		].map((part) => part.getBoundingClientRect());
+		const look = getComputedStyle(card);
+		const type = (part: Element) => {
+			const { fontSize, fontWeight, color } = getComputedStyle(part);
+			return [fontSize, fontWeight, color];
+		};
+		const { backgroundColor, borderTopLeftRadius } = getComputedStyle(button);
+		const link = document?.getBoundingClientRect();
+		return {
+			card: [look.borderTopLeftRadius, look.backgroundColor, look.boxShadow],
+			inside: [px(title.left - holder.left), px(title.top - holder.top)],
+			after: px(holder.bottom - get.bottom),
+			heading: type(heading),
+			document:
+				document && link
+					? [
+							px(link.top - title.bottom),
+							link.height >= 44,
+							...type(document),
+							getComputedStyle(document).textDecorationLine,
+						]
+					: "none",
+			tile: [
+				px(kind.top - (link ?? title).bottom),
+				px(kind.width),
+				px(kind.height),
+				tile.textContent.trim(),
+				getComputedStyle(tile).backgroundColor,
+				tile.closest('[aria-hidden="true"]') !== null,
+			],
+			words: [words.textContent.trim(), px(said.left - kind.right), ...type(words)],
+			middle: Math.abs(said.top + said.height / 2 - kind.top - kind.height / 2) <= 1,
+			button: [
+				px(get.top - kind.bottom),
+				px(get.left - title.left),
+				px(holder.right - get.right) === px(title.left - holder.left),
+				px(get.height),
+				borderTopLeftRadius,
+				backgroundColor,
+				...type(button),
+			],
+			icon: [px(icon.width), px(icon.height)],
+		};
+	});
+
+/** The same as DESIGN.md §9.6 has it in a window of `width`, for a PDF of 2 KB. */
+export async function fileCardAsSpecified(page: Page, { linked = false } = {}) {
+	const [white, dark, soft, ink] = [
+		await tokenColor(page, "surface-base"),
+		await tokenColor(page, "brand-dark"),
+		await tokenColor(page, "surface-soft"),
+		await tokenColor(page, "text-primary"),
+	];
+	const lift = await tokenShadow(page, "lift");
+	return (width: number): unknown => {
+		const inside = Math.round(fluid(width, 16, 0.024, 28));
+		return {
+			card: ["28px", white, lift],
+			inside: [inside, inside],
+			after: Math.round(fluid(width, 32, 0.036, 48)),
+			heading: ["22px", "500", dark],
+			document: linked ? [14, true, "16px", "600", dark, "underline"] : "none",
+			tile: [linked ? 12 : 14, 52, 60, "PDF", soft, true],
+			words: ["PDF · 2 KB", 14, "16px", "400", ink],
+			middle: true,
+			button: [16, 0, true, 48, "999px", dark, "16px", "600", white],
+			icon: [20, 20],
+		};
+	};
+}
+
+/**
+ * How the file card of an item's page answers the pointer on its `download`: the button's colour,
+ * the card's place and parts beside those at rest, and whether a drawing of the hero takes a press.
+ */
+export async function fileCardAnswers(
+	page: Page,
+	{ hero, card, download }: Record<"hero" | "card" | "download", Locator>,
+) {
+	const place = async () => [
+		await shownBox(card),
+		(await fileCardLies(card)) !== "a part is missing",
+	];
+	const rest = (await card.count()) === 1 && (await place());
+	const seen: Record<string, unknown> = {};
+	if (rest && (await download.count()) === 1) {
+		await download.hover();
+		await page.waitForTimeout(400);
+		seen.hover = [
+			await download.evaluate((link) => getComputedStyle(link).backgroundColor),
+			await place(),
+		];
+	}
+	seen.pressed = (await hero.count()) === 1 && new Set(await drawingsPressed(hero));
+	const expected = {
+		hover: [await tokenColor(page, "brand-primary"), rest],
+		pressed: new Set([false]),
 	};
 	return { seen, expected };
 }

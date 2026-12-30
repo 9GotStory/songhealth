@@ -7,8 +7,8 @@
 // facts, each only when it is set. "ฉบับปัจจุบัน" is a fact (the same comment), and the other two
 // statuses are the pill's alone.
 //
-// The hero's card holds its file: the kind's tile beside the kind and the size, and one button for
-// the download, or, when the file cannot be served, the unavailable notice. Then come the first
+// The hero's card holds its file (FileBlock.astro): its kind and size, and one button for the
+// download, or, when the file cannot be served, the unavailable notice. Then come the first
 // three others of its first type and its fiscal year (DocumentsAtFoot.astro). The page's own file
 // stands before theirs, since the migration's check reads the first download on the page
 // (scripts/migration/verify.ts).
@@ -20,16 +20,14 @@
 // signed preview token for it (src/query.ts resolveEmDashEntry). Anything else answers with the
 // site 404 page, which EmDash records in its 404 log. A slug that changed is redirected by
 // EmDash's middleware before this page runs.
-import Download from "@lucide/astro/icons/download";
 import { getEmDashEntry } from "emdash";
 import DocumentsAtFoot from "../../components/DocumentsAtFoot.astro";
-import FileKind from "../../components/FileKind.astro";
+import FileBlock from "../../components/FileBlock.astro";
 import HeroDetailsCard from "../../components/HeroDetailsCard.astro";
 import HeroFacts from "../../components/HeroFacts.astro";
 import HeroLabel from "../../components/HeroLabel.astro";
 import HeroSpacer from "../../components/HeroSpacer.astro";
 import InnerHero from "../../components/InnerHero.astro";
-import PillLink from "../../components/PillLink.astro";
 import StatePill from "../../components/StatePill.astro";
 import ThaiTitle from "../../components/ThaiTitle.astro";
 import UnavailableNotice from "../../components/UnavailableNotice.astro";
@@ -155,27 +153,9 @@ const UNDER_TITLE = "mt-[clamp(1rem,2vw,1.5rem)]";
 				roomAtEnd="control"
 			>
 				{file ? (
-					<>
-						<div class="flex items-center gap-3.5 text-copy text-text-primary">
-							<FileKind kind={file.type} />
-							<p>{[file.type, file.size].filter(Boolean).join(" · ")}</p>
-						</div>
-						<PillLink
-							href={file.href}
-							download={file.filename}
-							class="mt-4 w-full justify-center text-center"
-						>
-							<Download class="shrink-0" size={20} />
-							<span>
-								ดาวน์โหลดเอกสาร{" "}
-								<span class="sr-only">
-									{document.title} ({file.label})
-								</span>
-							</span>
-						</PillLink>
-					</>
+					<FileBlock file={file} title={document.title} />
 				) : (
-					<UnavailableNotice message={FILE_UNAVAILABLE} tallLink />
+					<UnavailableNotice message={FILE_UNAVAILABLE} />
 				)}
 			</HeroDetailsCard>
 		</InnerHero>

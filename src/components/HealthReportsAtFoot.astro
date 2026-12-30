@@ -1,0 +1,36 @@
+---
+// Other Health Reports at the foot of a Health Report's page (Feature 021 #708; spec #692 "New
+// rules" 4): "รายงานสุขภาพอื่น", with "รายงานสุขภาพทั้งหมด" to the list (Product Owner, 2026-12-30: #708
+// comment 8222829012, item 1), over a white panel of the list's rows on the page's colour. The page
+// chooses them (src/lib/page-foot.ts) and leaves the section out without any. The heading and the
+// panel rise in as they come into the window, where motion is allowed.
+import { HEALTH_REPORTS_PATH } from "../lib/health";
+import type { HealthReportEntry } from "../lib/health-reports";
+import DirectoryPanel from "./DirectoryPanel.astro";
+import HealthReportRow from "./HealthReportRow.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+interface Props {
+	reports: HealthReportEntry[];
+}
+
+const { reports } = Astro.props;
+---
+
+<section aria-labelledby="other-reports" class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+	<div class="page-container">
+		<SectionTitle
+			id="other-reports"
+			title="รายงานสุขภาพอื่น"
+			link={{ href: HEALTH_REPORTS_PATH, text: "รายงานสุขภาพทั้งหมด" }}
+			class="scroll-reveal"
+		/>
+		<DirectoryPanel class="scroll-reveal">
+			{reports.map((report) => (
+				<li>
+					<HealthReportRow report={report} level={3} />
+				</li>
+			))}
+		</DirectoryPanel>
+	</div>
+</section>

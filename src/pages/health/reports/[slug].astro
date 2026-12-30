@@ -1,19 +1,17 @@
 ---
 // A Health Report page, /health/reports/{slug} (Feature 003 #59; spec #51 "Public reads" (Health
-// Reports) and "Errors, redirects, preview and SEO", `02` §16, `03` §14): its summary, Report
-// Type, report date, reporting period, fiscal year and source, and its report Document, the
-// report's authoritative content (#51 user story 45).
+// Reports) and "Errors, redirects, preview and SEO", `02` §16, `03` §14; Feature 021 #708: spec
+// #692 "The Health hub and the Health Reports"): it describes the report and links to its report
+// Document, the report's authoritative content (#51 user story 45).
 //
-// It opens on the deep field with the Post page's header, though it is not a Post page (Feature 011
-// #343; spec #338 "The three pages: the header", "The card over the field's edge", decisions 4, 8
-// and 9): "วันที่รายงาน" and its report date in an accent-warm pill, only when it has one, never its
-// publication date, then its Report Type outlined, then its title and summary. One white card over
-// the field's lower edge (src/components/CardOverField.astro) holds first its report Document
-// (src/components/FileBlock.astro): the file's tile, the H2
-// "เอกสารรายงาน", the Document's title linking to its page, the file's type and size, and the
-// download "ดาวน์โหลดเอกสาร", so citizens get the report in one step (Product Owner, 2026-10-30:
-// #59 comment 6515961560). Then a rule and the details, each row only when set. The page gives the
-// shell no crumbs, since the header shows them on the field.
+// It opens on the light hero as a Document's page does (InnerHero.astro): its Report Types in a
+// label over its title; then its summary and its facts, each only when it is set. A report without
+// a report date shows none, never its publication date.
+//
+// The hero's card holds the report Document: its title linking to its page, the file's kind and
+// size, and one button for the download, so citizens get the report in one step (Product Owner,
+// 2026-10-30: #59 comment 6515961560). Then come the first three other reports in the list's order
+// (HealthReportsAtFoot.astro).
 //
 // The report Document is read through the reference field. EmDash resolves it only while it is
 // published, or a draft in preview (emdash 1.1.0 src/query.ts attachReferences); the page reads
@@ -26,17 +24,25 @@
 // site 404 page, which EmDash records in its 404 log. A slug that changed is redirected by
 // EmDash's middleware before this page runs.
 import { getEmDashEntry } from "emdash";
-import CardOverField from "../../../components/CardOverField.astro";
-import DateText from "../../../components/DateText.astro";
-import DetailItem from "../../../components/DetailItem.astro";
 import FileBlock from "../../../components/FileBlock.astro";
-import PostHeader from "../../../components/PostHeader.astro";
+import HealthReportsAtFoot from "../../../components/HealthReportsAtFoot.astro";
+import HeroDetailsCard from "../../../components/HeroDetailsCard.astro";
+import HeroFacts from "../../../components/HeroFacts.astro";
+import HeroLabel from "../../../components/HeroLabel.astro";
+import HeroSpacer from "../../../components/HeroSpacer.astro";
+import InnerHero from "../../../components/InnerHero.astro";
 import ThaiTitle from "../../../components/ThaiTitle.astro";
+import UnavailableNotice from "../../../components/UnavailableNotice.astro";
 import SiteLayout from "../../../layouts/SiteLayout.astro";
 import { documentPath, documentsById } from "../../../lib/documents";
 import { HEALTH_REPORTS_PATH, HEALTH_REPORTS_TITLE } from "../../../lib/health";
-import { healthReportPath, type HealthReportData } from "../../../lib/health-reports";
+import {
+	healthReportPath,
+	listHealthReports,
+	type HealthReportData,
+} from "../../../lib/health-reports";
 import { downloadableFile } from "../../../lib/media";
+import { othersAtFoot } from "../../../lib/page-foot";
 import { targetIds } from "../../../lib/references";
 import { termsOf } from "../../../lib/terms";
 
@@ -50,16 +56,12 @@ if (error) throw error;
 if (!entry) return Astro.rewrite("/404");
 
 const report = entry.data;
-const types = termsOf(report, "report_type");
-const typeLabels = types.map((type) => type.label).join(", ");
+const typeLabels = termsOf(report, "report_type")
+	.map((type) => type.label)
+	.join(", ");
 const [document] = await documentsById(targetIds(entry.references?.report_document.entries));
 const file = document && (await downloadableFile(document.data.file, Astro.locals.emdash));
-const hasDetails =
-	types.length > 0 ||
-	!!report.report_at ||
-	!!report.reporting_period ||
-	!!report.fiscal_year ||
-	!!report.owner_source;
+const others = othersAtFoot((await listHealthReports(1)).entries, report.id, 3);
 ---
 
 <SiteLayout
@@ -75,61 +77,58 @@ const hasDetails =
 	}}
 	noindex={isPreview}
 >
-	<article class="pb-16 lg:pb-20">
-		<CardOverField>
-			<PostHeader
-				slot="header"
-				section="health"
-				crumbs={[
-					{ label: HEALTH_REPORTS_TITLE, href: HEALTH_REPORTS_PATH },
-					{ label: report.title },
+	<article>
+		<InnerHero
+			section="health"
+			crumbs={[{ label: HEALTH_REPORTS_TITLE, href: HEALTH_REPORTS_PATH }, { label: report.title }]}
+			title={report.title}
+			titleSize={44}
+			summary={report.summary}
+			next="bg-page"
+			card
+			around={{ topLeft: "chart", topRight: "document" }}
+		>
+			{typeLabels && (
+				<HeroLabel slot="over-title" centred={false}>
+					{typeLabels}
+				</HeroLabel>
+			)}
+			<HeroFacts
+				facts={[
+					{ label: "วันที่รายงาน", date: report.report_at },
+					{ label: "ช่วงเวลาของรายงาน", text: report.reporting_period },
+					{ label: "ปีงบประมาณ", text: report.fiscal_year },
+					{ label: "เจ้าของ/แหล่งที่มา", text: report.owner_source },
 				]}
-				title={report.title}
-				summary={report.summary}
-				reportDate={report.report_at}
-				outlined={typeLabels || undefined}
+				centred={false}
 			/>
-			<div slot="card" class="flex flex-col gap-5">
-				<FileBlock
-					id="report-document"
-					heading="เอกสารรายงาน"
-					file={file}
-					unavailable="เอกสารรายงานไม่พร้อมให้บริการ"
-				>
-					{document && (
+			<HeroDetailsCard
+				slot="card"
+				id="report-document"
+				heading="เอกสารรายงาน"
+				upper="chart"
+				lower="document"
+				roomAtEnd="control"
+			>
+				{document && file ? (
+					<>
 						<p>
 							<a
-								class="font-heading font-semibold wrap-anywhere text-brand-primary underline underline-offset-4"
+								class="-mx-2.25 block w-fit max-w-[calc(100%+18px)] px-2.25 py-2.25 text-copy font-semibold wrap-anywhere text-brand-dark underline underline-offset-4 -outline-offset-9 hover:decoration-2 @max-[12rem]:[&_span]:whitespace-normal"
 								href={documentPath(document.id)}
 							>
 								<ThaiTitle text={document.data.title} />
 							</a>
 						</p>
-					)}
-				</FileBlock>
-				{hasDetails && (
-					<>
-						<hr class="border-border-default" />
-						<dl class="flex flex-col gap-3">
-							{types.length > 0 && <DetailItem term="ประเภทรายงาน">{typeLabels}</DetailItem>}
-							{report.report_at && (
-								<DetailItem term="วันที่รายงาน">
-									<DateText value={report.report_at} />
-								</DetailItem>
-							)}
-							{report.reporting_period && (
-								<DetailItem term="ช่วงเวลาของรายงาน">{report.reporting_period}</DetailItem>
-							)}
-							{report.fiscal_year && (
-								<DetailItem term="ปีงบประมาณ">{report.fiscal_year}</DetailItem>
-							)}
-							{report.owner_source && (
-								<DetailItem term="เจ้าของ/แหล่งที่มา">{report.owner_source}</DetailItem>
-							)}
-						</dl>
+						<div class="mt-3">
+							<FileBlock file={file} title={document.data.title} />
+						</div>
 					</>
+				) : (
+					<UnavailableNotice message="เอกสารรายงานไม่พร้อมให้บริการ" />
 				)}
-			</div>
-		</CardOverField>
+			</HeroDetailsCard>
+		</InnerHero>
 	</article>
+	{others.length > 0 ? <HealthReportsAtFoot reports={others} /> : <HeroSpacer />}
 </SiteLayout>

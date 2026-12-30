@@ -71,7 +71,7 @@ const {
 } = Astro.props;
 
 // Rendered once here, since `Astro.slots.has` tells only that a page passed the slot, not that it
-// shows something (CardOverField.astro).
+// shows something.
 const underCard = withCard ? (await Astro.slots.render("under-card"))?.trim() : undefined;
 ---
 
