@@ -74,11 +74,11 @@ const fixtures: Fixtures = async ({ admin, helpers, block }) => {
 	}
 	const q = encodeURIComponent("วัคซีน");
 	return [
-		{ name: "search-start", path: "/search" },
-		{ name: "search-results", path: `/search?q=${q}` },
-		{ name: "search-group", path: `/search?q=${q}&group=news` },
-		{ name: "search-too-short", path: `/search?q=${encodeURIComponent("ก")}` },
-		{ name: "search-nothing", path: `/search?q=${encodeURIComponent("มาลาเรียขึ้นเขา")}` },
+		{ name: "search-page-start", path: "/search" },
+		{ name: "search-page-results", path: `/search?q=${q}` },
+		{ name: "search-page-group", path: `/search?q=${q}&group=news` },
+		{ name: "search-page-too-short", path: `/search?q=${encodeURIComponent("ก")}` },
+		{ name: "search-page-nothing", path: `/search?q=${encodeURIComponent("มาลาเรียขึ้นเขา")}` },
 	];
 };
 

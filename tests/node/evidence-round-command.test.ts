@@ -153,6 +153,17 @@ describe("the evidence round", () => {
 			},
 		));
 
+	it("takes the suites with commas between them too", () =>
+		round(
+			["--suites", "public-news,public-cards"],
+			{ want: 0, has: ["whole/public-news-"] },
+			{
+				calls: [
+					"called: npm run test:browser -- tests/browser/public-cards.spec.ts tests/browser/public-shell.spec.ts",
+				],
+			},
+		));
+
 	it("runs no browser suite when each one named has passed whole at this commit, never the full suite", async () => {
 		const box = new RoundBox();
 		try {

@@ -41,10 +41,10 @@ const fixtures: Fixtures = async ({ admin, helpers, term }) => {
 	);
 
 	const lists = [
-		{ name: "services", path: `/services?category=${category}` },
-		{ name: "documents", path: `/documents?type=${type}&topic=${topic}&year=${FISCAL_YEAR}` },
+		{ name: "services-clear", path: `/services?category=${category}` },
+		{ name: "documents-clear", path: `/documents?type=${type}&topic=${topic}&year=${FISCAL_YEAR}` },
 		{
-			name: "health-services",
+			name: "health-services-clear",
 			path: `/health-services?area=${area}&name=${encodeURIComponent(NAME_WORD)}`,
 		},
 	];

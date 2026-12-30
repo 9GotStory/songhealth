@@ -5,7 +5,8 @@
 #   scripts/evidence-round.sh <out-dir> [--wait] [--before-review] [--suites <suite>...]
 # `--suites` runs the suites it names, such as public-news, with the three that read the shared
 # parts on every page (SHARED below), in place of the full suite (#693 retro: the list
-# scripts/suites-for-change.ts gives held 24 to 31 of 39 suites for four page tickets).
+# scripts/suites-for-change.ts gives held 24 to 31 of 39 suites for four page tickets). Spaces or
+# commas part the names (#706 retro).
 # It is the last step before the pull request: it refuses, exit 2, while <out-dir>'s ticket folder
 # (.tmp/<ticket>/runs/<out-dir>) holds no /code-review report, reviews/<sha>..<sha>-<axis>.md,
 # since a fix after it needs a second round (#693 retro: two rounds of about 50 minutes). It refuses
@@ -70,7 +71,7 @@ if ((${#named[@]} > 0)); then
       exit 2
     }
     suites+=("tests/browser/$suite.spec.ts")
-  done < <(printf '%s\n' "${named[@]}" "${SHARED[@]}" | sed 's|.*/||; s|\.spec\.ts$||' | LC_ALL=C sort -u)
+  done < <(printf '%s\n' "${named[@]}" "${SHARED[@]}" | tr ',' '\n' | sed '/^$/d; s|.*/||; s|\.spec\.ts$||' | LC_ALL=C sort -u)
 fi
 reviews=$(realpath -m "$out/../../reviews")
 runs=$(dirname "$out")
