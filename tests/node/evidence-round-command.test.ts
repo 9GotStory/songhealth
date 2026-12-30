@@ -35,7 +35,7 @@ class RoundBox extends Sandbox {
 			}
 			this.script(
 				"repo/scripts/dev-runtime-env.sh",
-				'echo "called: $*"; echo "failed pages: $PLAYWRIGHT_OUTPUT_DIR"; exit "${SUITES_EXIT:-0}"',
+				'echo "called: $*"; echo "failed pages: $PLAYWRIGHT_OUTPUT_DIR"; echo "beside it:" $(ls "$(dirname "$PLAYWRIGHT_OUTPUT_DIR")"); exit "${SUITES_EXIT:-0}"',
 			);
 			// The pin's check has cases of its own (check-node-command.test.ts).
 			this.script("repo/scripts/check-node.sh", "exit 0");
@@ -287,6 +287,25 @@ describe("the changed suites run whole", () => {
 			box.write("repo/tests/browser/public-news.spec.ts", "// changed by a review's fix\n");
 			const changed = await wholeSuites(box);
 			assert.deepEqual([changed.code, passed()], [0, 2], changed.out + changed.err);
+		} finally {
+			box.remove();
+		}
+	});
+
+	// #707 retro: a suite that was still running was read, and told, as one that had failed.
+	it("calls a run's file failed only once it has failed", async () => {
+		const box = new RoundBox();
+		try {
+			const files = () =>
+				readdirSync(box.path("693/runs/whole")).filter((name) => /^public-news-/.test(name));
+			await wholeSuites(box, 1);
+			assert.deepEqual(files(), ["public-news-failed.txt"]);
+			await wholeSuites(box);
+			const [passed, ...others] = files();
+			assert.deepEqual(others, [], "the failed run's file goes once the suite runs again");
+			const during = /^beside it:.*$/m.exec(box.read(`693/runs/whole/${passed}`) ?? "")?.[0] ?? "";
+			assert.match(during, / public-news-running\.txt\b/);
+			assert.doesNotMatch(during, /public-news-failed\.txt/);
 		} finally {
 			box.remove();
 		}

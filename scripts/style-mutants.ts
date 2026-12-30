@@ -11,13 +11,15 @@
 //   { "date-wraps": { "case": "a text card's date stays whole",
 //                     "css": "article time { white-space: normal !important }" } }
 //
-// The unchanged suite runs the named cases first, as "none": they must pass. Each wrong style then
-// runs its own case, one at a time, since the suites share the one runtime. A line each: "caught"
-// with the failed check's own message, "PASSES" for a style no check notices, or "DID NOT RUN" for
-// words no title holds. The copies (mut-<name>.spec.ts, beside the suite) are removed after their
-// run, and each whole output goes to <out-dir>/mutant-<name>.txt. The last line counts them, for
-// the evidence log (#705 retro: a log typed 21 of 23 where the file held 20 of 22). It exits 1 when
-// a style is not caught, and 2 when it cannot start.
+// It stops before the first run when no title of the suite holds the words of a case. The unchanged
+// suite runs the named cases first, as "none": they must pass. Each wrong style then runs its own
+// case, one at a time, since the suites share the one runtime. A line each: "caught" with the
+// failed check's own message and the first value that differs, "PASSES" for a style no check
+// notices, with whether it changed the page as it opened (a style of a state, such as hover,
+// changes nothing then), or "DID NOT RUN". The copies (mut-<name>.spec.ts, beside the suite) are
+// removed after their run, and each whole output goes to <out-dir>/mutant-<name>.txt. The last line
+// counts them, for the evidence log (#705 retro: a log typed 21 of 23 where the file held 20 of
+// 22). It exits 1 when a style is not caught, and 2 when it cannot start.
 //
 // The style reaches the pages of the `page` fixture and those a browser the case launches itself
 // opens by `newPage`, as the cases at a text size of 200 % do. A page of a new context and a page
@@ -34,6 +36,7 @@ import {
 	styleCopy,
 	styleTally,
 	styleVerdict,
+	unknownCases,
 } from "./mutants/style-plan.ts";
 
 const [suitePath, listPath, folder] = process.argv.slice(2);
@@ -47,6 +50,19 @@ if ("error" in mutants) {
 	process.exit(2);
 }
 const suite = { path: suitePath, text: readFileSync(suitePath, "utf8") };
+const list = spawnSync("npx", ["playwright", "test", suitePath, "--list"], { encoding: "utf8" });
+if (list.status !== 0) {
+	console.error(`style-mutants: ${suitePath} lists no case: ${list.stdout}${list.stderr}`);
+	process.exit(2);
+}
+const unknown = unknownCases(
+	list.stdout,
+	mutants.map((mutant) => mutant.case),
+);
+if (unknown.length > 0) {
+	console.error(`style-mutants: no title of ${suitePath} holds: ${unknown.join(" | ")}`);
+	process.exit(2);
+}
 mkdirSync(folder, { recursive: true });
 
 /** Runs `cases` of the suite's copy with `css` in its pages, and gives the run's line. */
