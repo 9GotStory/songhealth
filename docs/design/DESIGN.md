@@ -2467,7 +2467,7 @@ the light hero with a card, as a Document's (§7.9, §9.5), on `bg-page`.
   "ปีงบประมาณ" and "เจ้าของ/แหล่งที่มา". What a report lacks is left out, and one without a report date shows none,
   never its publication date.
 - **The card** (`HeroDetailsCard`) holds the H2 "เอกสารรายงาน"; 14 px under it the report Document's title, whole, a
-  link 44 px high to its page, in `copy` at 600, `brand-dark`, underlined, its underline 2 px under the pointer and
+  link 44 px high to its page, in `copy` in Mitr at 600 (§4), `brand-dark`, underlined, its underline 2 px under the pointer and
   its focus ring inside its height; and 12 px under that the file as in a Document's card (§9.5; `FileBlock`): its kind
   and size, and "ดาวน์โหลดเอกสาร" across the card, so citizens get the report in one step (Product Owner, 2026-10-30:
   #59 comment 6515961560). `chart` and `document` stand at its corners.
