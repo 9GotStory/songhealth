@@ -194,11 +194,17 @@ describe("listedLine", () => {
 		assert.equal(listedLine(23, none, areas), "ทั้งหมด 23 แห่ง เรียงตามชื่อ");
 	});
 
-	it("names the Area searched, with a name or without, and gives the number alone for a name", () => {
+	it("names what was searched: the Area, the name as it was typed, or both", () => {
 		const area = "huai-mai";
 		assert.equal(listedLine(2, { area, name: "" }, areas), "พบ 2 แห่งในตำบลห้วยหม้าย");
-		assert.equal(listedLine(1, { area, name: "รพ.สต." }, areas), "พบ 1 แห่งในตำบลห้วยหม้าย");
-		assert.equal(listedLine(17, { area: "", name: "รพ.สต." }, areas), "พบ 17 แห่ง");
+		assert.equal(
+			listedLine(1, { area, name: "รพ.สต." }, areas),
+			"พบ 1 แห่งในตำบลห้วยหม้าย ที่ชื่อมี “รพ.สต.”",
+		);
+		assert.equal(
+			listedLine(17, { area: "", name: "รพ.สต." }, areas),
+			"พบ 17 แห่ง ที่ชื่อมี “รพ.สต.”",
+		);
 	});
 });
 

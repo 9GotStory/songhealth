@@ -571,7 +571,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์" and "บ้านกลาง", on a Health Service's page (#706).
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3).
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -1626,7 +1626,7 @@ of the deep field (§7.8), `Pagination` (§7.6), `EmptyState` and, where a list 
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
     picture or, an Announcement's, with files, on a Document's page, on a Health Service's with a place, hours or a contact, and on the Documents list and
     the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
-    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 to 46 px under the words below it, clear of the drawing at its corner;
+    at their right from `lg`, 45 to 55 with 56 px between, and the card 36 to 46 px under the words below it, clear of the drawing at its corner. A Health Service's facts, under the words from `lg`, are under the card below it (§9.8);
   - **centred,** without one: the words are one centred column and, from `lg`, drawings of 92 px stand
     around it, the upper two 7 % of the window from its sides (Product Owner, 2026-12-28: #699 comment
     8151526250, item 3).
@@ -1762,7 +1762,7 @@ rules" 2):
   with `station` and `heart` at its corners: "พื้นที่รับผิดชอบ", only while there is an Area to offer, and
   "ชื่อหน่วยบริการ".
 - **A line** in `15`, `text-primary`, 28 to 56 px under the hero, gives the number that match, the same on every
-  page of them (the same item): "ทั้งหมด n แห่ง เรียงตามชื่อ", "พบ n แห่งใน<Area>", or "พบ n แห่ง" for a name alone.
+  page of them (the same item): "ทั้งหมด n แห่ง เรียงตามชื่อ", or for a search "พบ n แห่งใน<Area>", "พบ n แห่ง ที่ชื่อมี “<name>”", or both, "พบ n แห่งใน<Area> ที่ชื่อมี “<name>”" (Product Owner, 2026-12-30: #706 comment 8209719427, item 2).
 - **The Health Services** are directory rows (§7.3) in one panel on `bg-page`, 12 px under the line, an H2 their
   name, twenty to a page. One out of service keeps its place among them.
 - **The pager** and the canonical address keep the search.
@@ -2677,7 +2677,9 @@ the light hero (§7.9), with `station` and `heart` as its drawings.
     place on the page that says so (item 2);
   - **the official name,** when the shown one differs, where another page has its summary;
   - **the facts** (`HeroFacts`, §9.2): "รหัสหน่วยบริการ", "สังกัด", "สถานะการให้บริการ" with "เปิดให้บริการ" alone, and
-    "พื้นที่รับผิดชอบ", each Area an underlined link 44 px high to the directory narrowed to it.
+    "พื้นที่รับผิดชอบ", each Area an underlined link 44 px high to the directory narrowed to it. Below `lg` they stand under the card, 52 to
+    66 px from it, so a phone shows the place, the hours and the contact first, and in the page's order they
+    come after it at every width (Product Owner, 2026-12-30: #706 comment 8209719427, item 1).
 - **The card** (`HeroDetailsCard`, as a Document's, §9.5) holds the H2 "ที่ตั้งและการติดต่อ" and, 14 px under it and
   12 px apart, each only when it is set, "ที่ตั้ง", "เวลาทำการ" and "ช่องทางติดต่อ" in `14`,
   `text-secondary-on-soft`, over their words in `copy` with the line breaks staff typed. "เปิดแผนที่" stands 6 px under the
@@ -4669,7 +4671,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   its name alone, its official name and its facts behind green rules, its place and contact in the card, its
   Services as cards with a drawing, and every other one of its first Area at the foot (§9.8). "เปิดแผนที่" is
   underlined text on both. `HeroFilesCard` is `HeroDetailsCard`, since it now holds more than files; `HeroLabel` and
-  `FactsLine` come out of a Document's page and a file row. Two more words stay whole in a title (§4). `PostHeader` loses its `attention` pill, `FilterForm`
+  `FactsLine` come out of a Document's page and a file row. Six more words stay whole in a title (§4). `PostHeader` loses its `attention` pill, `FilterForm`
   its text field and `HomeServiceCard` its H3, each with its last user. §2, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6,
   §7.7, §7.8, §7.9, §8.4, §8.9, §8.12, §9, §9.1, §9.7 and §10 follow. No token changes. Authority: spec #692 "Health Services",
-  "Shared pieces" and "New rules" 4, and #706 comment 8207951842.
+  "Shared pieces" and "New rules" 4, and #706 comments 8207951842 and 8209719427.

@@ -186,7 +186,8 @@ export function filterDirectory<E extends { data: DirectoryData }>(
 
 /**
  * The line over the directory's rows: how many Health Services the search matches on every page of
- * it together, and the Area it names (Product Owner, 2026-12-30: #706 comment 8207951842, item 4).
+ * it together (Product Owner, 2026-12-30: #706 comment 8207951842, item 4), with the Area and the
+ * name searched (the same day: comment 8209719427, item 2).
  * Without a search it gives them all, and their order.
  */
 export function listedLine(
@@ -196,7 +197,9 @@ export function listedLine(
 ): string {
 	if (!isFiltered(filters)) return `ทั้งหมด ${count} แห่ง เรียงตามชื่อ`;
 	const area = areas.find(({ slug }) => slug === filters.area);
-	return `พบ ${count} แห่ง${area ? `ใน${area.label}` : ""}`;
+	const inArea = area ? `ใน${area.label}` : "";
+	const named = filters.name ? ` ที่ชื่อมี “${filters.name}”` : "";
+	return `พบ ${count} แห่ง${inArea}${named}`;
 }
 
 /**

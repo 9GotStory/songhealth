@@ -460,7 +460,7 @@ const mapLinkAsSpecified = async (page: Page, pointed = false) => ({
 
 // First in the suite, while the runtime holds only its own Health Services: each is returned to
 // draft for this test and published again at its own date.
-test("the hero counts the published Health Services and the Areas they have, whatever a search narrows the list to, and the form offers those Areas; the line over the rows gives the number that match; with none published the counts, the Area field and the line leave, and the empty state's card says ยังไม่มีข้อมูลหน่วยบริการ with no way back", async ({
+test("the hero counts the published Health Services and the Areas they have, whatever a search narrows the list to, and the form offers those Areas; the line over the rows gives the number that match and names what was searched; with none published the counts, the Area field and the line leave, and the empty state's card says ยังไม่มีข้อมูลหน่วยบริการ with no way back", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -538,13 +538,13 @@ test("the hero counts the published Health Services and the Areas they have, wha
 					...searched,
 					chosen: first.slug,
 					typed: "count-two",
-					line: [`พบ 1 แห่งใน${first.label}`],
+					line: [`พบ 1 แห่งใน${first.label} ที่ชื่อมี “count-two”`],
 					rows: 1,
 				},
 			],
 			[
 				listPath({ area: "", name: "count" }),
-				{ ...searched, typed: "count", line: ["พบ 3 แห่ง"], rows: 3 },
+				{ ...searched, typed: "count", line: ["พบ 3 แห่ง ที่ชื่อมี “count”"], rows: 3 },
 			],
 			// An Area that no published one has leaves the field on ทุกพื้นที่ (#705 comment
 			// 8205470466, item 1), and what was typed comes back as it was.
@@ -934,6 +934,8 @@ test("the Area and name filters narrow /health-services alone and combined, and 
 	expect(params()).toMatchObject({ area: north.slug, name: "รพ.สต." });
 	expect(ownTitles(await listedTitles(page), all), "by Area and name").toEqual([northClinic.title]);
 	await expect(nameField).toHaveValue("รพ.สต.");
+	// The field is called "name", where a browser would offer the visitor's own.
+	await expect(nameField).toHaveAttribute("autocomplete", "off");
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		"href",
 		`${origin}/health-services?${new URLSearchParams({ area: north.slug, name: "รพ.สต." })}`,
@@ -1260,7 +1262,7 @@ const pairsOf = (list: Locator) =>
 		),
 	);
 
-test("a Health Service's page opens on the light hero: the breadcrumb, a white label of its types, no link, 12 px over its shown name, the page's one H1, 44 px at most; under it ปิดให้บริการชั่วคราว or ไม่เปิดให้บริการแล้ว in an accent-warm pill, its official name when that differs, and its code, affiliation, เปิดให้บริการ and each Area's link behind green rules, each only when it is set; the card ที่ตั้งและการติดต่อ at their right from 1,024 px and under them below, with the address and its map, the hours and the contact it has, or no card and the words in the middle; a station and a heart that reach no word; axe finds no violation in any of these at 375 and 1,440 px", async ({
+test("a Health Service's page opens on the light hero: the breadcrumb, a white label of its types, no link, 12 px over its shown name, the page's one H1, 44 px at most; under it ปิดให้บริการชั่วคราว or ไม่เปิดให้บริการแล้ว in an accent-warm pill, its official name when that differs, and its code, affiliation, เปิดให้บริการ and each Area's link behind green rules, each only when it is set; the card ที่ตั้งและการติดต่อ at their right from 1,024 px, and below that under the names and over the code and the rest, with the address and its map, the hours and the contact it has, or no card and the words in the middle; a station and a heart that reach no word; axe finds no violation in any of these at 375 and 1,440 px", async ({
 	page,
 }) => {
 	test.setTimeout(240_000);
@@ -1418,6 +1420,7 @@ test("a Health Service's page opens on the light hero: the breadcrumb, a white l
 				labelled: words !== "",
 				says: facts,
 				withCard: pairs !== undefined,
+				factsLast: true,
 				drawings: DRAWINGS,
 			});
 			seen[where] = hero.seen;
@@ -1880,7 +1883,7 @@ test("nothing of a Health Service's hero or its card waits as its page opens and
 	});
 });
 
-test("on a Health Service's page the keyboard goes from the breadcrumb to its Areas, its map, the Services' list, each Service, the directory and each row at its foot, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
+test("on a Health Service's page the keyboard goes from the breadcrumb to its map, its Areas, the Services' list, each Service, the directory and each row at its foot, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
 	page,
 }) => {
 	const { path, areas, service, mapped, linked } = await publishWhole("page-keyboard");
@@ -1890,8 +1893,8 @@ test("on a Health Service's page the keyboard goes from the breadcrumb to its Ar
 		await itemPageKeyboard(page, { main, breadcrumb, parts: [hero, services, foot], stops: 9 }),
 	).toEqual({
 		order: [
-			...areas.map(({ slug }) => listPath({ area: slug })),
 			AT_SONG_MAP,
+			...areas.map(({ slug }) => listPath({ area: slug })),
 			"/services",
 			`/services/${service.slug}`,
 			"/health-services",

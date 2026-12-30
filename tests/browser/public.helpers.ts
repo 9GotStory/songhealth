@@ -4683,7 +4683,20 @@ export async function heroFactsForm(
 /** The same as DESIGN.md §9.2 has it, for `facts`, each a label and its words. */
 export const heroFactsAsSpecified = (
 	facts: ReadonlyArray<readonly string[]>,
-	{ width, centred, rule, value }: { width: number; centred: boolean; rule: string; value: string },
+	{
+		width,
+		centred,
+		rule,
+		value,
+		over = 0,
+	}: {
+		width: number;
+		centred: boolean;
+		rule: string;
+		value: string;
+		/** The room of the hero's own over the facts, more than theirs, such as under its card. */
+		over?: number;
+	},
 ): unknown =>
 	facts.length === 0
 		? "none"
@@ -4694,7 +4707,7 @@ export const heroFactsAsSpecified = (
 					label: "14px",
 					value: ["16px", "600", value],
 				})),
-				under: Math.round(fluid(width, 16, 0.02, 24)),
+				under: Math.round(over + fluid(width, 16, 0.02, 24)),
 				centred: centred ? true : expect.any(Boolean),
 				fromTitle: centred ? expect.any(Number) : 0,
 				hugs: centred ? true : expect.any(Boolean),
@@ -5237,6 +5250,7 @@ export async function itemHeroAt(
 		labelled,
 		says,
 		withCard,
+		factsLast = false,
 		drawings,
 	}: {
 		parts: Record<"hero" | "breadcrumb" | "label" | "title" | "facts" | "card", Locator>;
@@ -5245,9 +5259,12 @@ export async function itemHeroAt(
 		/** Each fact's label and words. */
 		says: ReadonlyArray<readonly string[]>;
 		withCard: boolean;
+		/** The facts stand under the card where the card stands under the words. */
+		factsLast?: boolean;
 		drawings: readonly string[];
 	},
 ) {
+	const underCard = factsLast && withCard && width < 1024;
 	await page.setViewportSize({ width, height: 900 });
 	const top = await shownBox(title);
 	const kind = await shownBox(label);
@@ -5269,7 +5286,7 @@ export async function itemHeroAt(
 				label,
 				title,
 				...under.map(([, part]) => part),
-				...(withCard ? [facts] : []),
+				...(withCard && !underCard ? [facts] : []),
 			],
 			title,
 			card,
@@ -5277,14 +5294,17 @@ export async function itemHeroAt(
 		label: kind && top && Math.round(top.y - kind.y - kind.height),
 		rooms,
 		size: top && Math.round((await textStyle(title)).size * 10),
-		facts: await heroFactsForm(page, { facts, title, over: under.at(-1)?.[1] ?? title }).catch(
-			() => "no facts row",
-		),
+		facts: await heroFactsForm(page, {
+			facts,
+			title,
+			over: underCard ? card : (under.at(-1)?.[1] ?? title),
+		}).catch(() => "no facts row"),
 		small: await smallTargets(hero),
 	};
 	const expected = {
 		hero: heroFormAsSpecified(width, {
-			words: 2 + under.length + (labelled ? 1 : 0) + (withCard && says.length > 0 ? 1 : 0),
+			words:
+				2 + under.length + (labelled ? 1 : 0) + (withCard && !underCard && says.length > 0 ? 1 : 0),
 			card: withCard,
 			drawings,
 		}),
@@ -5296,6 +5316,7 @@ export async function itemHeroAt(
 			centred: !withCard,
 			rule: await tokenColor(page, "brand-primary"),
 			value: await tokenColor(page, "brand-dark"),
+			over: underCard ? fluid(width, 36, 0.044, 46) : 0,
 		}),
 		small: [],
 	};

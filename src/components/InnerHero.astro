@@ -8,7 +8,10 @@
 // (Product Owner, 2026-12-30: #705 comment 8203073533).
 //
 // It has two forms. With a card in the slot `card` the words stand at the left and the card at
-// their right from `lg`, and the card under them below it; beside a `tall` card, such as a
+// their right from `lg`, and the card under them below it. What a page puts in the slot
+// `under-card`, such as a Health Service's code and Areas, is under the words from `lg` and under
+// the card below it, where the card is what a visitor came for (Product Owner, 2026-12-30: #706
+// comment 8209719427, item 1); beside a `tall` card, such as a
 // portrait picture's, they start at its top, not half-way down it. Without one the words are one
 // centred column, with a drawing at each of the hero's corners `around` names from `lg`, where the
 // window has room for them.
@@ -59,6 +62,10 @@ const {
 	tall = false,
 	around,
 } = Astro.props;
+
+// Rendered once here, since `Astro.slots.has` tells only that a page passed the slot, not that it
+// shows something (CardOverField.astro).
+const underCard = withCard ? (await Astro.slots.render("under-card"))?.trim() : undefined;
 ---
 
 <div data-testid="page-hero">
@@ -102,6 +109,8 @@ const {
 					withCard &&
 						"grid gap-[clamp(2.25rem,4.4vw,2.875rem)] lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:gap-14",
 					withCard && (tall ? "lg:items-start" : "lg:items-center"),
+					// The words and what is under them are the two rows in the middle of the card's height.
+					underCard && "lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-y-0",
 				]}
 			>
 				<div
@@ -109,6 +118,7 @@ const {
 						"@container min-w-0",
 						!withCard && "mx-auto text-center lg:max-w-[min(54rem,66vw)]",
 						withCard && tall && "lg:pt-[clamp(1rem,3vw,2.75rem)]",
+						underCard && "lg:row-start-2",
 					]}
 				>
 					<slot name="over-title" />
@@ -139,8 +149,20 @@ const {
 						</p>
 					)}
 					<slot />
+					{!withCard && <slot name="under-card" />}
 				</div>
-				<slot name="card" />
+				{underCard ? (
+					<>
+						<div class="min-w-0 lg:col-start-2 lg:row-span-4 lg:row-start-1">
+							<slot name="card" />
+						</div>
+						<div class="min-w-0 lg:col-start-1 lg:row-start-3">
+							<Fragment set:html={underCard} />
+						</div>
+					</>
+				) : (
+					<slot name="card" />
+				)}
 			</div>
 		</div>
 	</HeroBand>
