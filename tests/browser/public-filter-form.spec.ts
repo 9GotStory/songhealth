@@ -537,7 +537,7 @@ const cardForm = (form: Locator) =>
 			const { fontSize, fontWeight, color } = getComputedStyle(part);
 			return [fontSize, fontWeight, color];
 		};
-		const [look, field, pill] = [form, fields[0], button].map((part) => getComputedStyle(part));
+		const [look, pill] = [form, button].map((part) => getComputedStyle(part));
 		const inside = box(labels[0]).left - holder.left;
 		return {
 			card: [look.borderTopLeftRadius, look.backgroundColor, look.boxShadow],
@@ -552,13 +552,16 @@ const cardForm = (form: Locator) =>
 				px(holder.right - box(part).right - inside),
 				px(box(part).height),
 			]),
-			field: [
-				field.borderTopWidth,
-				field.borderTopColor,
-				field.borderTopLeftRadius,
-				field.backgroundColor,
-				...type(fields[0]),
-			],
+			fields: fields.map((part) => {
+				const field = getComputedStyle(part);
+				return [
+					field.borderTopWidth,
+					field.borderTopColor,
+					field.borderTopLeftRadius,
+					field.backgroundColor,
+					...type(part),
+				];
+			}),
 			apart: [
 				...labels.slice(1).map((label, index) => px(box(label).top - box(fields[index]).bottom)),
 				px(get.top - box(fields.at(-1)!).bottom),
@@ -603,7 +606,7 @@ for (const list of IN_CARD) {
 				after: Math.round(fluid(width, 32, 0.036, 48)),
 				labels: Array(fields).fill([6, "16px", "500", ink]),
 				across: Array(fields + 1).fill([0, 0, 48]),
-				field: ["1px", edge, "14px", white, "16px", "400", ink],
+				fields: Array(fields).fill(["1px", edge, "14px", white, "16px", "400", ink]),
 				apart: Array(fields + 1).fill(14),
 				button: [dark, "999px", "16px", "600", white],
 				clear: [true, 44, "16px", "600", dark, true],

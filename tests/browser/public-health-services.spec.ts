@@ -1517,7 +1517,7 @@ test("the card of a Health Service's page: white, radius 28, the lift shadow; th
 			parts: {
 				card: ["28px", white, lift],
 				inside: [inside, inside],
-				after: Math.round(fluid(width, 32, 0.036, 48)),
+				after: Math.round(fluid(width, 40, 0.046, 64)),
 				heading: ["22px", "500", dark],
 				apart: [14, 12, 12],
 				lines: ["0px", "0px", "0px"],
