@@ -1817,7 +1817,7 @@ test.describe("/about/organization", () => {
 		});
 	});
 
-	test("its table never scrolls sideways from 320 to 1,440 px, with three columns or six, a long web address in a cell and the widths staff set, each word whole inside its own cell, with SC 1.4.12's spacing and at a text size of 200% too, and from 640 px a short column's name stays on one line beside two long ones; a table with more columns than a phone has room for scrolls inside its frame; under forced colours the frame and the lines between rows stay; a table on a Basic Page keeps EmDash's look", async ({
+	test("its table never scrolls sideways from 320 to 1,440 px, with three columns or six, a long web address in a cell and the widths staff set, each word whole inside its own cell, with SC 1.4.12's spacing and at a text size of 200% too, and from `sm` a short column's name stays on one line beside two long ones; a table with more columns than a phone has room for scrolls inside its frame; under forced colours the frame and the lines between rows stay; a table on a Basic Page keeps EmDash's look", async ({
 		page,
 		playwright,
 		baseURL,
@@ -1869,7 +1869,8 @@ test.describe("/about/organization", () => {
 					const lines = new Set(
 						[...range.getClientRects()].map(({ bottom }) => Math.round(bottom)),
 					);
-					if (index === 0 && window.innerWidth >= 640 && lines.size > 1) {
+					// `sm` is 40rem, 1,280 px at a text size of 200%.
+					if (index === 0 && matchMedia("(width >= 40rem)").matches && lines.size > 1) {
 						faults.push(`"${name.textContent.trim()}" on ${lines.size} lines`);
 					}
 					return faults;
