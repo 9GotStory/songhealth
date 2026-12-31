@@ -70,11 +70,14 @@ const refusedBy = (field: keyof FeedbackRefusals, describedBy: string[] = []) =>
 const labelClass = "text-copy font-medium text-text-primary";
 const fieldClass =
 	"block min-h-13 w-full rounded-14 border-[1.5px] border-border-input bg-surface-base px-3.5 text-copy text-text-primary aria-invalid:border-status-error";
-const refusalClass = "text-15 font-medium text-status-error";
+const refusalClass = "text-15 font-medium wrap-anywhere text-status-error";
 const dividedClass = "flex flex-col gap-4 border-t border-border-default pt-6";
 /** A sentence with its 16 px icon before it. */
 const sentenceClass = "flex items-start gap-2 text-15";
-/** A link in a sentence: its padding makes it 44 px to touch, and its margins keep the line. */
+/**
+ * A link in a sentence: its padding makes it 44 px to touch, and its margins keep the line. The
+ * sentence has 9 px at its end for the padding of a link that ends a line.
+ */
 const linkClass =
 	"-mx-[9px] -my-2.5 inline-block px-[9px] py-2.5 font-semibold text-brand-dark underline underline-offset-4 -outline-offset-9 hover:decoration-2";
 
@@ -90,7 +93,7 @@ const contactFields = [
 	action={actions.feedback}
 	novalidate
 	data-testid="feedback-card"
-	class="flex min-w-0 flex-col gap-6 rounded-24 bg-surface-base p-[clamp(20px,3vw,36px)] text-text-primary shadow-soft forced-colors:border"
+	class="@container flex min-w-0 flex-col gap-6 rounded-24 bg-surface-base p-[clamp(20px,3vw,36px)] text-text-primary shadow-soft forced-colors:border"
 >
 	{(failed || refused) && (
 		<div
@@ -102,7 +105,7 @@ const contactFields = [
 				<p class="font-semibold text-status-error">
 					{failed ? "ส่งเรื่องไม่สำเร็จ" : "ส่งเรื่องไม่ได้"}
 				</p>
-				<p class="text-15 wrap-anywhere text-text-primary">
+				<p class="pr-[9px] text-15 wrap-anywhere text-text-primary">
 					{failed ? failed.before : "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง"}
 					{failed && "telephone" in failed && (
 						<>
@@ -120,7 +123,7 @@ const contactFields = [
 			</div>
 		</div>
 	)}
-	<fieldset class="flex flex-col gap-2">
+	<fieldset class="flex min-w-0 flex-col gap-2">
 		<legend class:list={[labelClass, "mb-2.5"]}>
 			ประเภทเรื่อง{" "}
 			<span aria-hidden="true" class="text-status-error">
@@ -131,7 +134,7 @@ const contactFields = [
 			{FEEDBACK_TYPES.map(({ value, label }) => {
 				const Icon = ICONS[value];
 				return (
-					<label class="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-18 border-[1.5px] border-border-input bg-surface-base px-3.5 py-2.5 hover:border-brand-primary has-checked:border-brand-dark has-checked:bg-surface-soft has-checked:inset-ring has-checked:inset-ring-brand-dark has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-brand-primary has-aria-invalid:border-status-error has-aria-invalid:inset-ring-status-error forced-colors:has-checked:border-3">
+					<label class="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-18 border-[1.5px] border-border-input bg-surface-base px-3.5 py-2.5 hover:border-brand-primary has-checked:border-brand-dark has-checked:bg-surface-soft has-checked:inset-ring has-checked:inset-ring-brand-dark has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-brand-primary has-aria-invalid:border-status-error has-aria-invalid:inset-ring-status-error @max-[14rem]:flex-wrap forced-colors:has-checked:border-3">
 						<input
 							type="radio"
 							name="type"
@@ -147,7 +150,9 @@ const contactFields = [
 						>
 							<Icon class="shrink-0" size={20} />
 						</span>
-						<span class="min-w-0 text-copy font-medium text-text-primary">{label}</span>
+						<span class="min-w-0 text-copy font-medium text-text-primary @max-[14rem]:order-last @max-[14rem]:w-full">
+							{label}
+						</span>
 						<CircleCheckBig
 							class="invisible ml-auto shrink-0 text-brand-primary peer-checked:visible"
 							size={20}
@@ -164,7 +169,7 @@ const contactFields = [
 	</fieldset>
 	<div class="flex items-start gap-3 rounded-18 bg-bg-page px-4 py-3.5 text-15 text-text-primary forced-colors:border">
 		<ShieldAlert class="mt-0.5 shrink-0 text-brand-primary" size={20} />
-		<p>
+		<p class="pr-[9px]">
 			เรื่องทุจริต หากไม่สะดวกแจ้งผ่านสำนักงาน แจ้งได้ที่{" "}
 			<b class="font-semibold">สำนักงานสาธารณสุขจังหวัดแพร่</b> หรือ{" "}
 			<b class="font-semibold">
@@ -260,7 +265,7 @@ const contactFields = [
 	<div class={dividedClass}>
 		<p class={sentenceClass}>
 			<Lock class="mt-1 shrink-0 text-brand-primary" size={16} />
-			<span>
+			<span class="pr-[9px]">
 				ข้อมูลที่กรอกส่งถึงผู้รับผิดชอบงานร้องเรียนของสำนักงานทางอีเมลเท่านั้น
 				เว็บไซต์ไม่เก็บข้อมูลนี้ไว้{" "}
 				<a class={linkClass} href={basicPagePath("privacy")}>

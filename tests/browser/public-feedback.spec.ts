@@ -1803,7 +1803,8 @@ test("a post from another site, or with no Origin, answers the failed state with
 			form: { type: "service", details, name: "", telephone: "", email: "" },
 			headers: origin === undefined ? {} : { origin },
 		});
-		const html = await response.text();
+		// The number has a place to break after each hyphen (#711).
+		const html = (await response.text()).replaceAll("<wbr>", "");
 		return {
 			status: response.status(),
 			failed: html.includes("ส่งเรื่องไม่สำเร็จ"),

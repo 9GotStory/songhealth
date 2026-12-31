@@ -75,25 +75,27 @@ const hasOther = !sent && officeContactShown(contact);
 			</p>
 		)}
 	</InnerHero>
-	<div class="page-container py-[clamp(1.75rem,4vw,3.5rem)]">
-		{outcome?.state === "sent" ? (
-			<FeedbackSent referenceNumber={outcome.referenceNumber} />
-		) : (
-			<div
-				class:list={[
-					"grid gap-6",
-					hasOther
-						? "lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8"
-						: "mx-auto max-w-184",
-				]}
-			>
-				<FeedbackForm
-					values={outcome?.values ?? EMPTY}
-					refusals={outcome?.state === "refused" ? outcome.refusals : {}}
-					failed={outcome?.state === "failed" ? failedSentence(contact.telephone) : undefined}
-				/>
-				{hasOther && <FeedbackOtherWays contact={contact} />}
-			</div>
-		)}
+	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			{outcome?.state === "sent" ? (
+				<FeedbackSent referenceNumber={outcome.referenceNumber} />
+			) : (
+				<div
+					class:list={[
+						"grid gap-6",
+						hasOther
+							? "lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8"
+							: "mx-auto max-w-184",
+					]}
+				>
+					<FeedbackForm
+						values={outcome?.values ?? EMPTY}
+						refusals={outcome?.state === "refused" ? outcome.refusals : {}}
+						failed={outcome?.state === "failed" ? failedSentence(contact.telephone) : undefined}
+					/>
+					{hasOther && <FeedbackOtherWays contact={contact} />}
+				</div>
+			)}
+		</div>
 	</div>
 </SiteLayout>
