@@ -110,7 +110,8 @@ import {
 	rowsAtFootAsSpecified,
 	rowsAtFootLie,
 	rowsMotion,
-	tileOverWords,
+	tileAtLargeText,
+	tileAtLargeTextAsSpecified,
 	wholeRowOpens,
 	unitRow,
 	panelOf,
@@ -592,10 +593,10 @@ test("a directory row lies the same whatever it lacks: a 52 px tile, radius 16, 
 		await large.goto(path);
 		for (const width of [320, 1440]) {
 			await large.setViewportSize({ width, height: 900 });
-			seen[`the tile over the words at ${width} px and 200%`] = await tileOverWords(
+			seen[`the tile at ${width} px and 200%`] = await tileAtLargeText(
 				listedItem(large, whole.title),
 			);
-			expected[`the tile over the words at ${width} px and 200%`] = width === 320;
+			expected[`the tile at ${width} px and 200%`] = tileAtLargeTextAsSpecified(width);
 		}
 	});
 	expect(seen).toEqual(expected);

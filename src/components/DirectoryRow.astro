@@ -5,9 +5,10 @@
 // (ItaMoitRow). A tile with an icon or a number, which is decorative; a line of facts over the
 // title (FactsLine); then what the row adds. A tile grows with a number wider than it.
 //
-// One link named by the title covers the whole row, as a date-tile row's does: under the pointer
-// and on the keyboard's focus the row takes the page's tint and its title is underlined, and the
-// ring lies inside the row, since the panel clips its rows.
+// One link, named by the title and, on a MOIT's row, by its number before it, covers the whole row,
+// as a date-tile row's does: under the pointer and on the keyboard's focus the row takes the page's
+// tint and its title is underlined, and the ring lies inside the row, since the panel clips its
+// rows.
 //
 // A row with a link of its own in the slot `beside`, such as a Health Service's map, has two links
 // and two keyboard stops, and answers no pointer. The title's link reaches over and under its line,
@@ -50,9 +51,9 @@ const titleId = `directory-row-${crypto.randomUUID()}`;
 >
 	<span
 		aria-hidden="true"
-		class="grid min-h-13 min-w-13 place-content-center place-items-center rounded-16 bg-surface-soft px-1 text-brand-dark forced-colors:border"
+		class="grid min-h-13 min-w-13 place-content-center place-items-center justify-self-start rounded-16 bg-surface-soft px-1 text-brand-dark forced-colors:border"
 	>
-		<slot name="icon" />
+		<slot name="tile" />
 	</span>
 	<div class="min-w-0">
 		<FactsLine facts={facts} />

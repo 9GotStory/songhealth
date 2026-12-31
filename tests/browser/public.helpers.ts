@@ -1156,8 +1156,7 @@ const tileLinesIn = (page: Page, lines: readonly ExpectedTileLine[]) =>
 /**
  * The light row tile as spec #417 sets it ("The light row tile", P1 A): hidden from assistive
  * technology, on flat `surface-soft` without an edge, with `lines` in order, each in its token: the
- * icon or a MOIT's number `brand-primary`, the file's type, "MOIT" or a report's fiscal year
- * `brand-dark`.
+ * icon `brand-primary`, the file's type `brand-dark`.
  */
 export async function lightRowTile(page: Page, lines: readonly ExpectedTileLine[]) {
 	return {
@@ -1370,6 +1369,30 @@ export async function rowTileShapeAcross(tile: Locator) {
 /** rowTileShapeAcross as RowTile.astro specifies it (rowTileShapeAt at each width). */
 export const rowTileShapeAcrossAsSpecified = () =>
 	Object.fromEntries(ROW_TILE_WIDTHS.map((width) => [width, rowTileShapeAt(width)]));
+
+/**
+ * A row's light tile at rest, with the pointer on the tile's middle (so on its row too) and with
+ * `link` focused (the pointer away), each as rowTileLook reads it: the tile stays as it is under
+ * both (spec #417 decision 3). The pointer moves to the tile's place rather than hovering it, since
+ * on a search result's row the row's link lies over the tile.
+ */
+export async function rowTileStates(tile: Locator, link: Locator) {
+	const rest = await rowTileLook(tile);
+	const box = await boxOf(tile, "the tile");
+	await tile.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	const pointed = await rowTileLook(tile);
+	await tile.page().mouse.move(0, 0);
+	await link.focus();
+	const focused = await rowTileLook(tile);
+	await link.blur();
+	return { rest, pointer: pointed, focus: focused };
+}
+
+/** What rowTileStates reads of a light tile with `lines` (lightRowTile). */
+export async function lightRowTileStates(page: Page, lines: readonly ExpectedTileLine[]) {
+	const look = await lightRowTile(page, lines);
+	return { rest: look, pointer: look, focus: look };
+}
 
 /**
  * The parts of a Document row a citizen meets, found by what they say and do: on the About Document
@@ -1604,7 +1627,7 @@ export async function readFocusBelowWindow(part: Locator): Promise<FocusBelowWin
  * A list's grid, `grid`, at `path` in a window shorter than the deep field, with motion allowed:
  * each of its items opens below the window, waits there unseen and shows whole once scrolled into
  * the window, and the last, given the keyboard's focus below the window, shows whole. `what` names
- * one item, such as "a tile" (the ITA landing, #393).
+ * one item, such as "a row" (the search page, #434).
  */
 export async function expectGridRevealsBelowShortWindow(
 	page: Page,
@@ -2587,10 +2610,10 @@ export interface MovingCards {
  * the window and shows whole while it holds the keyboard's focus; and nothing runs by itself for
  * more than five seconds (WCAG 2.2 SC 2.2.2). A list whose items do not move yet, such as the
  * Documents list until Feature 010's rows (#315), names its `grid` alone. The empty state that
- * `empty.path` shows, reading `empty.message`, shows at once too; a page without
- * one, such as the ITA landing, gives none. With reduced motion preferred,
- * and on paper, nothing moves. The page's height and each part's place are the same either way, at
- * the desktop width, 375 px and 320 px. The page ends on a screen with motion allowed.
+ * `empty.path` shows, reading `empty.message`, shows at once too; a page without one gives none.
+ * With reduced motion preferred, and on paper, nothing moves. The page's height and each part's
+ * place are the same either way, at the desktop width, 375 px and 320 px. The page ends on a screen
+ * with motion allowed.
  */
 export async function expectListMovesOnlyWhenAllowed(
 	page: Page,
@@ -2752,8 +2775,8 @@ interface HeadingOnField {
 	crumbs: ReadonlyArray<readonly [label: string, href: string]>;
 	heading: ListHeadingText;
 	/**
-	 * The breadcrumb's current page where it is not the H1, such as the ITA landing's "ITA", the main
-	 * navigation's word (Feature 013 #393; #124 comment 6577248920).
+	 * The breadcrumb's current page where it is not the H1, such as the search page's
+	 * "ค้นหา".
 	 */
 	current?: string;
 	/** The Lucide icon in the heading's tile. */
@@ -4792,8 +4815,8 @@ export const serviceCardTints = (cards: Locator) =>
 /** The ground of the section around `list`, and its room over and under the list, in px. */
 export const sectionAround = (list: Locator) =>
 	list.evaluate((list) => {
-		const band = list.closest("section");
-		if (!band) return "no section";
+		const band = list.closest("main > *");
+		if (!band) return "outside main";
 		const [outer, inner] = [band.getBoundingClientRect(), list.getBoundingClientRect()];
 		return [
 			getComputedStyle(band).backgroundColor,
@@ -5072,15 +5095,27 @@ export async function directoryRowAsSpecified(page: Page) {
 	};
 }
 
-/** Whether the tile of a directory row stands over its words. */
-export const tileOverWords = (row: Locator) =>
+/**
+ * How the tile of a directory row lies at a text size of 200%: whether it stands over its words,
+ * and whether it keeps its square, 52 px at the usual size, and does not widen to the row's column.
+ */
+export const tileAtLargeText = (row: Locator) =>
 	row.evaluate((row) => {
 		const tile = row.querySelector(':scope > [aria-hidden="true"]');
 		const words = row.querySelector("h2, h3")?.parentElement;
-		return (
-			!!tile && !!words && tile.getBoundingClientRect().bottom <= words.getBoundingClientRect().top
-		);
+		if (!tile || !words) return "no tile";
+		const { bottom, width, height } = tile.getBoundingClientRect();
+		return {
+			over: bottom <= words.getBoundingClientRect().top,
+			size: [Math.round(width), Math.round(height)],
+		};
 	});
+
+/** tileAtLargeText as DirectoryRow.astro specifies it in a window `width` wide. */
+export const tileAtLargeTextAsSpecified = (width: number) => ({
+	over: width === 320,
+	size: [104, 104],
+});
 
 /**
  * What a directory row that is one link opens, on the page at `path`: whether the link covers the

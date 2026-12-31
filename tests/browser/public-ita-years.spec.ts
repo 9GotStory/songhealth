@@ -96,7 +96,8 @@ import {
 	testAccessibilityAndReflow,
 	textStyle,
 	thaiDate,
-	tileOverWords,
+	tileAtLargeText,
+	tileAtLargeTextAsSpecified,
 	tokenColor,
 	tokenShadow,
 	waveAndNext,
@@ -112,8 +113,8 @@ const OLDER = 2402;
 const DRAFTS_ONLY = 2404;
 /** A year without any MOIT. */
 const NO_MOIT = 2405;
-/** The newest of the five years the landing's layout is read with, one MOIT each. */
-const BY_COUNT = 2408;
+/** The five years the landing's layout is read with, newest first, one MOIT each. */
+const BY_COUNT = [2413, 2411, 2410, 2409, 2408];
 /**
  * A year with a MOIT whose title has the published length, one numbered 100 and one of ten digits.
  */
@@ -413,8 +414,8 @@ test("the ITA landing shows a Service card for each fiscal year on the page's ti
 }) => {
 	test.setTimeout(180_000);
 	const moits: MoitFixture[] = [];
-	for (let index = 0; index < 5; index += 1) {
-		moits.push(await createMoit(`count-${index}`, BY_COUNT - index, 1));
+	for (const year of BY_COUNT) {
+		moits.push(await createMoit(`count-${year}`, year, 1));
 	}
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
@@ -426,11 +427,11 @@ test("the ITA landing shows a Service card for each fiscal year on the page's ti
 					await publishEntryAt(admin, "moit", moit.id);
 					published.push(moit);
 				}
-				const years = moits.slice(0, count).map((_, index) => BY_COUNT - index);
+				const years = BY_COUNT.slice(0, count);
 				const paths = years.map((year) => [String(year), `/ita/${year}`] as const);
-				await page.goto(`/ita/${BY_COUNT}`);
+				await page.goto(`/ita/${BY_COUNT[0]}`);
 				seen[`the chips of ${count}`] = await chipsOf(itaParts(page, LANDING).chips);
-				expected[`the chips of ${count}`] = await chipsWith(page, paths, String(BY_COUNT));
+				expected[`the chips of ${count}`] = await chipsWith(page, paths, String(BY_COUNT[0]));
 
 				await page.goto("/ita");
 				const { list, items: cards } = itaParts(page, LANDING);
@@ -717,7 +718,7 @@ test("a fiscal year's page has a chip for each fiscal year /ita lists, in its or
 	expect(seen).toEqual(expected);
 });
 
-test("a MOIT's row lies as a directory row: a 52 px tile, radius 16, on surface-soft, 16 px from the words and in their middle, MOIT at 12 px over the number at 22 px in brand-dark, a number of three digits inside it and one of ten widening it; the title at 18 px, whole at 320 px with 175 characters, and the facts at 14 px 4 px under it, each fact whole; the rows in one white panel, radius 24 with the soft shadow, a line between two; at 320 px and a text size of 200% the tile stands over the words", async ({
+test("a MOIT's row lies as a directory row: a 52 px tile, radius 16, on surface-soft, 16 px from the words and in their middle, MOIT at 12 px over the number at 22 px in brand-dark, a number of three digits inside it and one of ten widening it; the title at 18 px, whole at 320 px with 175 characters, and the facts at 14 px 4 px under it, each fact whole; the rows in one white panel, radius 24 with the soft shadow, a line between two; 28 to 56 px over and under it on the page's tint; at 320 px and a text size of 200% the tile stands over the words, as wide as it is high", async ({
 	page,
 	playwright,
 	baseURL,
@@ -729,6 +730,7 @@ test("a MOIT's row lies as a directory row: a 52 px tile, radius 16, on surface-
 	const { list, items } = itaParts(page, NEWER_PAGE);
 	const rowAt = await directoryRowAsSpecified(page);
 	const dark = await tokenColor(page, "brand-dark");
+	const ground = await tokenColor(page, "bg-page");
 	const seen: Record<string, unknown> = {
 		panel: (await list.count()) === 1 && (await panelOf(list)),
 	};
@@ -736,6 +738,9 @@ test("a MOIT's row lies as a directory row: a 52 px tile, radius 16, on surface-
 	for (const width of HERO_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
 		await expectNoHorizontalScroll(page, `${path} at ${width} px`);
+		const room = Math.round(fluid(width, 28, 0.04, 56));
+		seen[`the panel's room at ${width} px`] = await sectionAround(list);
+		expected[`the panel's room at ${width} px`] = [ground, room, room];
 		for (const [name, moit] of [
 			["a long title", longTitle],
 			["three digits", hundredth],
@@ -764,10 +769,8 @@ test("a MOIT's row lies as a directory row: a 52 px tile, radius 16, on surface-
 		await large.goto(path);
 		for (const width of [320, 1440]) {
 			await large.setViewportSize({ width, height: 900 });
-			seen[`over the words at ${width} px and 200%`] = await tileOverWords(
-				moitRow(large, longTitle),
-			);
-			expected[`over the words at ${width} px and 200%`] = width === 320;
+			seen[`the tile at ${width} px and 200%`] = await tileAtLargeText(moitRow(large, longTitle));
+			expected[`the tile at ${width} px and 200%`] = tileAtLargeTextAsSpecified(width);
 		}
 	});
 	expect(seen).toEqual(expected);

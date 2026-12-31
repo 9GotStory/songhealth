@@ -16,7 +16,7 @@ const { id, data } = Astro.props.moit;
 ---
 
 <DirectoryRow href={moitPath(id)} title={data.title} numbered={moitLabel(data.number)} level={2}>
-	<Fragment slot="icon">
+	<Fragment slot="tile">
 		<span class="text-tile-month font-semibold">MOIT</span>
 		<span class="text-center text-tile-day wrap-anywhere">{data.number}</span>
 	</Fragment>

@@ -170,7 +170,8 @@ import {
 	testAccessibilityAndReflow,
 	textStyle,
 	thaiDate,
-	tileOverWords,
+	tileAtLargeText,
+	tileAtLargeTextAsSpecified,
 	tokenColor,
 	tokenShadow,
 	unsizedPicture,
@@ -2091,8 +2092,8 @@ test("a report's row lies the same whatever it lacks: a 52 px tile, radius 16, o
 		for (const width of [320, 1440]) {
 			await large.setViewportSize({ width, height: 900 });
 			const row = listedItem(large, full.report.title);
-			seen[`over the words at ${width} px and 200%`] = await tileOverWords(row);
-			expected[`over the words at ${width} px and 200%`] = width === 320;
+			seen[`the tile at ${width} px and 200%`] = await tileAtLargeText(row);
+			expected[`the tile at ${width} px and 200%`] = tileAtLargeTextAsSpecified(width);
 		}
 	});
 	expect(seen).toEqual(expected);
