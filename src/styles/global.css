@@ -78,8 +78,9 @@
 	--color-sage: #9ccdb9;
 
 	/*
-	 * The type styles of the pages that wait for their own ticket of Feature 021: size / line height
-	 * / weight in px. A weight of 700 shows the 600 face, the heaviest the typefaces are served in.
+	 * The type styles of the pages that wait for their own ticket of Feature 021, of the shell and of
+	 * a sent Feedback's Reference number and copy button (#711): size / line height / weight in px. A
+	 * weight of 700 shows the 600 face, the heaviest the typefaces are served in.
 	 */
 	--text-*: initial;
 	--text-display: 3.75rem; /* 60 / 72 / 700 */

@@ -7,7 +7,8 @@
 // The number keeps to one line (#512 comment 7557355131, item 4): 34 px from `sm`, 24 px below it
 // and 19 px in a box under 16 rem, which cannot hold the widest letters at 24. In a box under 13
 // rem, a phone's at a text size of 200%, no size of it fits, and it breaks after a hyphen alone
-// (Product Owner, #711 comment 8255348948, item 2).
+// (Product Owner, #711 comment 8255348948, item 2). Its 24 px is `max-sm` because Tailwind writes a
+// container variant's rules after a breakpoint's, so it would hold from `sm` too.
 //
 // "คัดลอก" copies the number (Feature 018 #515; spec #512 "Mechanism": the site's second client
 // script; Product Owner, #515 comments 7577911855 and 7578700272, the icons 20 px; #711 comment

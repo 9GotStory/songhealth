@@ -31,12 +31,12 @@
 // script judges no reading. It exits 1, once all are printed, when a selector's element showed at
 // no width (#710 retro: "details a" found the closed menu's links, and the run passed unread).
 //
-// --fixtures takes a module of scripts/screenshot-fixtures/, through scripts/dev-runtime-env.sh, a
-// path followed by "~filling" is read after its form is sent, as scripts/measure-text-contrast.ts,
-// and a prototype's page is measured with its folder as the origin, as
-// scripts/measure-text-contrast.ts does. --style adds CSS to each page before it is read, so a ring
-// is measured before it is built (#283: the band offered to the Product Owner). Pages are read
-// anonymously; the origin is PLAYWRIGHT_BASE_URL, else http://127.0.0.1:4324.
+// Three things are as in scripts/measure-text-contrast.ts: --fixtures takes a module of
+// scripts/screenshot-fixtures/, through scripts/dev-runtime-env.sh; a path followed by "~filling"
+// is read after its form is sent; a prototype's page is measured with its folder as the origin.
+// --style adds CSS to each page before it is read, so a ring is measured before it is built (#283:
+// the band offered to the Product Owner). Pages are read anonymously; the origin is
+// PLAYWRIGHT_BASE_URL, else http://127.0.0.1:4324.
 
 import type { Locator, Page } from "@playwright/test";
 

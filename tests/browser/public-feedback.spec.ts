@@ -179,10 +179,11 @@ async function sendValid(page: Page, details?: string) {
 /**
  * Send a valid Feedback the page answers with the failed state: the development runtime's sender
  * never fails, but a post whose `Origin` is not the site's own does (#514), and under the referrer
- * policy `no-referrer` a browser posts a form with `Origin: null`. Chromium refuses to send such a
- * post with the suites' own `Referer` on it, so that header leaves for the post alone.
+ * policy `no-referrer` Chromium posts a form with `Origin: null`. It stops such a post with
+ * `net::ERR_BLOCKED_BY_CLIENT` while the suites' own `Referer` is on it, so that header leaves for
+ * the post alone (both seen in Playwright 1.63.0's Chromium).
  */
-async function sendFailing(page: Page) {
+async function sendFailing(page: Page, details?: string) {
 	await page.goto(PATH);
 	await page.evaluate(() => {
 		const policy = document.createElement("meta");
@@ -191,7 +192,7 @@ async function sendFailing(page: Page) {
 		document.head.append(policy);
 	});
 	await page.context().setExtraHTTPHeaders({});
-	await sendValid(page);
+	await sendValid(page, details);
 	await page.context().setExtraHTTPHeaders({ referer: SYNTHETIC_REFERRER });
 	await expect(page.getByRole("alert")).toBeVisible();
 }
@@ -684,7 +685,7 @@ test("a kind is chosen by the pointer or by the keyboard, whose arrows move amon
 				const style = getComputedStyle(tile);
 				return {
 					edge: style.borderTopColor,
-					doubled: style.boxShadow.includes("inset"),
+					doubled: style.boxShadow.includes(`${style.borderTopColor} 0px 0px 0px 1px inset`),
 					fill: style.backgroundColor,
 					square: [getComputedStyle(square).backgroundColor, getComputedStyle(square).color],
 					mark: mark?.checkVisibility({ visibilityProperty: true })
@@ -701,7 +702,10 @@ test("a kind is chosen by the pointer or by the keyboard, whose arrows move amon
 							})()
 						: null,
 					// Chromium computes an outline's width as `medium` while its style is none.
-					ring: style.outlineStyle === "none" ? "none" : [style.outlineStyle, style.outlineWidth],
+					ring:
+						style.outlineStyle === "none"
+							? "none"
+							: [style.outlineStyle, style.outlineWidth, style.outlineColor, style.outlineOffset],
 				};
 			}),
 		);
@@ -719,7 +723,7 @@ test("a kind is chosen by the pointer or by the keyboard, whose arrows move amon
 		fill: soft,
 		square: [white, dark],
 		mark: [20, 20, true],
-		ring: ring ? ["solid", "3px"] : "none",
+		ring: ring ? ["solid", "3px", primary, "3px"] : "none",
 	});
 	const seen: Record<string, unknown> = {};
 	const expected: Record<string, unknown> = {};
@@ -930,6 +934,13 @@ test("ติดต่อทางอื่น lists Office Contact in one column
 		);
 		seen.terms = await other.getByRole("term").allInnerTexts();
 		expected.terms = [...OTHER_ROWS];
+		// The hours and the address keep the line breaks the office typed.
+		const [hours, address] = [
+			await other.getByRole("definition").nth(1).innerText(),
+			await other.getByRole("definition").nth(2).innerText(),
+		];
+		seen.lines = [hours.trim(), address.trim().slice(0, String(values.address).length)];
+		expected.lines = [values.opening_hours, values.address];
 		const heading = other.getByRole("heading", { level: 2, name: "ติดต่อทางอื่น" });
 		seen.heading = [await textStyle(heading), await linesUnder(other.locator("dl"))];
 		expected.heading = [
@@ -1057,6 +1068,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 				.find((part) => part?.getAttribute("data-refusal") !== null);
 			return {
 				invalid: element.getAttribute("aria-invalid"),
+				hinted: id.split(" ").includes("feedback-details-hint"),
 				message: message?.textContent?.trim() ?? null,
 				colour: message ? getComputedStyle(message).color : null,
 				// A radio's message lies under the tiles, a field's under the field.
@@ -1070,12 +1082,17 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 					: null,
 			};
 		});
-	const refused = (message: string) => ({ invalid: "true", message, colour: error, under: true });
-	const accepted = { invalid: null, message: null, colour: null, under: null };
-	const [input, soft, plainEdge] = await Promise.all([
+	const refused = (message: string, hinted = false) => ({
+		invalid: "true",
+		hinted,
+		message,
+		colour: error,
+		under: true,
+	});
+	const accepted = { invalid: null, hinted: false, message: null, colour: null, under: null };
+	const [input, soft] = await Promise.all([
 		tokenColor(page, "border-input"),
 		tokenColor(page, "status-error-soft"),
-		tokenColor(page, "border-input"),
 	]);
 	const edgeOf = (part: Locator) =>
 		part.evaluate((element) => getComputedStyle(element).borderTopColor);
@@ -1141,6 +1158,8 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	};
 	// Focus stays where the browser puts it, so the summary shows in the first window of a phone.
 	await page.setViewportSize({ width: 375, height: 667 });
+	seen.focus = await page.evaluate(() => document.activeElement === document.body);
+	expected.focus = true;
 	seen.inFirstWindow =
 		(await page.evaluate(() => scrollY)) === 0 &&
 		bottomOf(
@@ -1162,7 +1181,7 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 	expected.first = {
 		url: PATH,
 		radios: TYPES.map(() => refused(REFUSALS.type)),
-		details: refused(REFUSALS.empty),
+		details: refused(REFUSALS.empty, true),
 		email: refused(REFUSALS.email),
 		name: accepted,
 		values: ["   ", "ชื่อสังเคราะห์", "000 000 0000", "no-address"],
@@ -1201,14 +1220,14 @@ test("a refused Feedback answers on the page with ส่งเรื่องไ
 		},
 	};
 	expected.second = {
-		details: refused(REFUSALS.long),
+		details: refused(REFUSALS.long, true),
 		radios: TYPES.map(() => accepted),
 		checked: [false, false, false, true],
 		kept: true,
 		email: "name@example.com",
 		signal: refusedSignal,
 		edges: {
-			tiles: [plainEdge, plainEdge, plainEdge, await tokenColor(page, "brand-dark")],
+			tiles: [input, input, input, await tokenColor(page, "brand-dark")],
 			details: error,
 			email: input,
 		},
@@ -1227,6 +1246,8 @@ test("a failed Feedback answers on the page with ส่งเรื่องไ�
 	];
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
+	// The HTML parser drops a textarea's first line break, which is a part of what was typed.
+	const details = "\nรายละเอียดสังเคราะห์ที่ขึ้นต้นด้วยบรรทัดว่าง";
 	for (const [state, contact, sentence] of [
 		[
 			"with a telephone",
@@ -1236,7 +1257,7 @@ test("a failed Feedback answers on the page with ส่งเรื่องไ�
 		["without one", {}, "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง หรือติดต่อสำนักงานในเวลาทำการ"],
 	] as const) {
 		await withOfficeContact(admin, contact, {}, async () => {
-			await sendFailing(page);
+			await sendFailing(page, details);
 			const parts = feedbackParts(page);
 			const alert = parts.card.getByRole("alert");
 			const link = alert.getByRole("link");
@@ -1272,6 +1293,7 @@ test("a failed Feedback answers on the page with ส่งเรื่องไ�
 								await link.getAttribute("href"),
 								(await textStyle(link)).weight,
 								(await textStyle(link)).colour,
+								(await textStyle(link)).underline,
 								(await boxOf(link, "the telephone")).height >= 44,
 							],
 			};
@@ -1280,9 +1302,9 @@ test("a failed Feedback answers on the page with ส่งเรื่องไ�
 				title: true,
 				words: ["ส่งเรื่องไม่สำเร็จ", sentence],
 				look: [true, error, soft, "18px"],
-				kept: [true, "รายละเอียดสังเคราะห์ของเรื่องที่แจ้ง", "000 000 0000"],
+				kept: [true, details, "000 000 0000"],
 				shown: [1, telephone ? 1 : 0, 0, 0],
-				link: telephone ? ["tel:054591234", "600", dark, true] : "none",
+				link: telephone ? ["tel:054591234", "600", dark, true, true] : "none",
 			};
 		});
 	}
@@ -1933,8 +1955,13 @@ test("under forced colours the chip, both cards, each kind and its square, the n
 			["chip", parts.chip],
 			["form", parts.card],
 			["other", parts.other],
-			["kind", parts.tiles.first()],
-			["square", parts.tiles.first().locator("span[aria-hidden=true]")],
+			...TYPES.flatMap(
+				([kind], index) =>
+					[
+						[kind, parts.tiles.nth(index)],
+						[`${kind}: its square`, parts.tiles.nth(index).locator("span[aria-hidden=true]")],
+					] as const,
+			),
 			["note", parts.note.locator("xpath=ancestor::div[1]")],
 			["field", parts.details],
 			["alert", parts.card.getByRole("alert")],
@@ -1983,13 +2010,20 @@ test("every text of the page is whole from 320 to 1,440 px in the form, the refu
 	);
 });
 
-test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone, the copy button's word stays on one line and a refusal's sentence breaks inside no word", async ({
+test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone, the copy button's word stays on one line, a kind's name goes under its square and a refusal's sentence breaks inside no word", async ({
 	playwright,
 	baseURL,
 }) => {
 	await withLargeText({ playwright, baseURL }, async (large) => {
 		await large.setViewportSize(MOBILE_VIEWPORT);
 		await STATES.at(-1)![1](large);
+		const under = () =>
+			feedbackParts(large)
+				.tiles.first()
+				.evaluate((tile) => {
+					const [square, name] = tile.querySelectorAll("span");
+					return name.getBoundingClientRect().top >= square.getBoundingClientRect().bottom;
+				});
 		const lines = await feedbackParts(large)
 			.sent.locator("[data-reference-number]")
 			.evaluate((number) => {
@@ -2013,6 +2047,10 @@ test("at a text size of 200% on a 320 px screen, where no line holds it, the wid
 					words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).lineHeight),
 			);
 		await openRefused(large);
+		const names = [await under()];
+		await large.setViewportSize(DESKTOP_VIEWPORT);
+		names.push(await under());
+		await large.setViewportSize(MOBILE_VIEWPORT);
 		const word = await feedbackParts(large)
 			.card.getByText(REFUSED_SUMMARY[1], { exact: true })
 			.evaluate((sentence) => {
@@ -2022,7 +2060,8 @@ test("at a text size of 200% on a 320 px screen, where no line holds it, the wid
 				range.setEnd(words, words.textContent!.indexOf("เครื่องหมาย") + "เครื่องหมาย".length);
 				return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
 			});
-		expect({ lines, label, word }, "the texts at 320 px and 200%").toEqual({
+		expect({ lines, label, word, names }, "the texts at 320 px and 200%").toEqual({
+			names: [true, false],
 			lines: ["SH-", "WWWW-", "WWWW"],
 			label: 1,
 			word: 1,
