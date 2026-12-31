@@ -8,7 +8,8 @@
 //
 // A Health Service's place, in a directory row and in the card of its page's hero, is underlined
 // text at 600 with the 20 px map-pin before it (Product Owner, 2026-12-30: #706 comment 8207951842,
-// item 1). It takes the Health Service's shown name as `context`, read after the visible words by
+// item 1), and so is the office's in "ติดต่อทางอื่น" on the Feedback page (#711). A Health Service's
+// takes its shown name as `context`, read after the visible words by
 // assistive technology only, so a page of rows tells its maps apart (WCAG 2.2 SC 2.4.4, 2.5.3), as
 // a file row's download does.
 import ArrowUpRight from "@lucide/astro/icons/arrow-up-right";
@@ -19,7 +20,7 @@ interface Props {
 	latitude: number | null | undefined;
 	longitude: number | null | undefined;
 	/**
-	 * The outlined pill, underlined text, or a Health Service's place, underlined and semibold with
+	 * The outlined pill, underlined text, or a place's row, underlined and semibold with
 	 * the map-pin before the words.
 	 */
 	variant?: "pill" | "text" | "place";

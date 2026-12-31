@@ -40,11 +40,7 @@
 
 	/* Colours the Figma frame uses without a variable */
 	--color-divider: #dbe8e3; /* Separators inside a white box */
-	/*
-	 * The label over the feedback form's heading (spec #512), and the fill and border of a secondary
-	 * link on a dark surface (Figma frame §3)
-	 */
-	--color-hero-chip: rgb(255 255 255 / 0.12);
+	/* The fill and border of a secondary link on a dark surface (Figma frame §3) */
 	--color-hero-secondary-fill: rgb(255 255 255 / 0.06);
 	--color-hero-secondary-border: rgb(255 255 255 / 0.28);
 
@@ -82,8 +78,9 @@
 	--color-sage: #9ccdb9;
 
 	/*
-	 * The type styles of the pages that wait for their own ticket of Feature 021: size / line height
-	 * / weight in px. A weight of 700 shows the 600 face, the heaviest the typefaces are served in.
+	 * The type styles of the pages that wait for their own ticket of Feature 021, of the shell and of
+	 * a sent Feedback's Reference number and copy button (#711): size / line height / weight in px. A
+	 * weight of 700 shows the 600 face, the heaviest the typefaces are served in.
 	 */
 	--text-*: initial;
 	--text-display: 3.75rem; /* 60 / 72 / 700 */

@@ -63,8 +63,8 @@ export const FEEDBACK_PATH = "/contact/feedback";
 
 /**
  * How the office handles a Feedback, as its own complaint manual states it (spec #512: the MOIT 9
- * Evidence's manual, section 10), on the page's field and in the sent card. A no-break space keeps
- * "1 วันทำการ" on one line (Product Owner, #513 comment 7568283528, item 2).
+ * Evidence's manual, section 10), in the chip of the page's hero and in the sent card. A no-break
+ * space keeps "1 วันทำการ" on one line (Product Owner, #513 comment 7568283528, item 2).
  */
 export const FEEDBACK_HANDLING =
 	"สำนักงานตรวจสอบเรื่องทุกวันทำการ และรับเรื่องเพื่อประสานแก้ไขภายใน 1\u00a0วันทำการ";

@@ -3957,6 +3957,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	syringe: ["scale", "translate"],
 	station: ["translate"],
 	chart: ["translate"],
+	complaint: ["scale"],
 };
 
 /** The one round of each drawing named, as the page opens unless `waits` says otherwise. */
@@ -4502,7 +4503,9 @@ export async function withLargeText(
  * Fail unless every text of the main content at each of `paths`, pages on the light hero, is whole
  * at `HERO_WIDTHS`: as it is, with SC 1.4.12's spacing and at a text size of 200%. Nothing is cut
  * off or scrolls the page sideways, a date keeps to one line, no heading is held to a number of
- * lines and no drawing reaches a word of the hero. The test needs four minutes for five pages.
+ * lines and no drawing reaches a word of the hero. The test needs four minutes for five pages. A
+ * page's state that has no address of its own, such as a form's answer, is given as its name and
+ * how it is opened.
  */
 export async function expectTextsWhole(
 	{
@@ -4510,12 +4513,13 @@ export async function expectTextsWhole(
 		playwright,
 		baseURL,
 	}: { page: Page } & Pick<PlaywrightWorkerArgs & PlaywrightTestOptions, "playwright" | "baseURL">,
-	paths: readonly string[],
+	paths: ReadonlyArray<string | readonly [name: string, open: (page: Page) => Promise<unknown>]>,
 ): Promise<void> {
 	const faults: string[] = [];
 	const read = async (view: Page, state: string) => {
-		for (const path of paths) {
-			await view.goto(path);
+		for (const page of paths) {
+			const [path, open] = typeof page === "string" ? [page, (at: Page) => at.goto(page)] : page;
+			await open(view);
 			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
 			const main = view.getByRole("main");
 			const hero = main.getByTestId("page-hero");

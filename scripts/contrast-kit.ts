@@ -5,6 +5,7 @@
 import { chromium, type Page } from "@playwright/test";
 
 import { SYNTHETIC_REFERRER } from "../playwright.config.ts";
+import { formFilling, sendForm } from "./capture-plan.ts";
 import { fixturePath } from "./contrast/plan.ts";
 
 const WIDTHS = [1440, 1024, 768, 375, 320];
@@ -84,7 +85,9 @@ export interface Target {
  * selector stands for the targets it gives on that page, a line each under its own name. With a
  * fixtures module of scripts/screenshot-fixtures/, its content is made first and removed
  * afterwards, as scripts/capture-with-fixtures.ts does; a path written "fixture:<name>" is then
- * the page of the module's capture of that name, whose slug the module made (#287 retro). The
+ * the page of the module's capture of that name, whose slug the module made (#287 retro). A path
+ * followed by "~filling" is read after the form it names in scripts/capture-plan.ts FORM_FILLINGS
+ * is filled and sent, as scripts/capture-screenshots.mjs captures it (#711). The
  * measuring runs in this process without blocking it, so the fixture kit's restore still reaches
  * the runtime (a blocked event loop failed a menu restore in #241). Pages are read anonymously.
  */
@@ -108,7 +111,9 @@ export async function measureAtEachWidth(
 	if (path.startsWith(FIXTURE) && fixtures === undefined) {
 		throw new Error(`${path} needs --fixtures, the module that makes the page`);
 	}
-	const measure = async (path: string) => {
+	const measure = async (target: string) => {
+		const [path = "", filling] = target.split("~", 2);
+		const form = filling === undefined ? undefined : formFilling(filling);
 		const browser = await chromium.launch();
 		try {
 			for (const width of WIDTHS) {
@@ -117,6 +122,7 @@ export async function measureAtEachWidth(
 					extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
 				});
 				await page.goto(new URL(path, ORIGIN).href);
+				if (form !== undefined) await sendForm(page, form);
 				if (style !== undefined) await page.addStyleTag({ content: style });
 				await page.evaluate(() => {
 					for (const node of document.querySelectorAll<HTMLElement>("*")) {

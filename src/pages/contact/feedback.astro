@@ -4,25 +4,24 @@
 // compliment or a suggestion, with or without their name, and gets a Reference number; the office's
 // complaints officer gets it by email, and the website keeps nothing of it.
 //
-// The page opens on /contact's deep field and heading (§7.8, §9.10) with this page's breadcrumb,
-// label, H1, message-square and lead, and the handling sentence in a pill 16 px under the lead, as
-// the office's complaint manual states it (spec #512). The form posts to this page through the
-// `feedback` Action (src/actions/index.ts), which answers with one of three states:
-// - sent: the card over the field's edge holds the Reference number (FeedbackSent), and the field
-//   no pill;
+// The page opens on the centred light hero (InnerHero; Feature 021 #711; spec #692 "The pages"
+// (Feedback)), with the handling promise in a white chip under the lead, as the office's complaint
+// manual states it (spec #512). From `lg` the form stands in one white card and "ติดต่อทางอื่น"
+// (FeedbackOtherWays) in a narrower one beside it; on a narrower screen the second is under the
+// form. With no Office Contact set there is no second card and the form is one column in the middle
+// (Product Owner, 2026-12-31: #711 comment 8255348948, item 4). The form posts to this page through
+// the `feedback` Action (src/actions/index.ts), which answers with one of three states:
+// - sent: a card in the middle holds the Reference number (FeedbackSent), and the hero no chip;
 // - refused: the form again under the title "แก้ไขข้อมูล – …", the summary first in the card, each
 //   refused field marked and every value kept (Product Owner, #513 comment 7568283528, item 1);
 // - failed: the form again with the alert first in the card, every value kept, no number.
-// "ติดต่อทางอื่น" follows the form with Office Contact's rows, each while it is set, and is left out
-// when none is (OfficeContactDetails `other`). Only the heading moves, as on /contact.
+// Nothing waits as the page opens; the hero's drawings alone move.
 import Clock from "@lucide/astro/icons/clock";
-import MessageSquare from "@lucide/astro/icons/message-square";
 import { actions } from "astro:actions";
 import FeedbackForm from "../../components/FeedbackForm.astro";
+import FeedbackOtherWays from "../../components/FeedbackOtherWays.astro";
 import FeedbackSent from "../../components/FeedbackSent.astro";
-import ListHeading from "../../components/ListHeading.astro";
-import OfficeContactDetails from "../../components/OfficeContactDetails.astro";
-import ThaiTitle from "../../components/ThaiTitle.astro";
+import InnerHero from "../../components/InnerHero.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import {
 	FEEDBACK_HANDLING,
@@ -52,6 +51,7 @@ const outcome: FeedbackOutcome | undefined =
 	result?.data ?? (result?.error ? { state: "failed", values: EMPTY } : undefined);
 const { contact } = await readOfficeContact();
 const sent = outcome?.state === "sent";
+const hasOther = !sent && officeContactShown(contact);
 ---
 
 <SiteLayout
@@ -59,40 +59,43 @@ const sent = outcome?.state === "sent";
 	description={`ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึง${OFFICE_NAME}ทางออนไลน์ ได้เลขอ้างอิงไว้ติดตามเรื่อง`}
 	canonical={FEEDBACK_PATH}
 >
-	<ListHeading
+	<InnerHero
 		crumbs={[{ label: "ติดต่อเรา", href: "/contact" }, { label: TITLE }]}
-		label="ติดต่อ"
 		title={TITLE}
 		lead="แจ้งเรื่องถึงสำนักงานสาธารณสุขอำเภอสองได้ที่นี่ ไม่ต้องระบุชื่อก็ได้ ส่งแล้วได้เลขอ้างอิงไว้ติดตามเรื่อง"
+		wideLead
+		next="bg-page"
+		card={false}
+		around={{ topLeft: "complaint", topRight: "megaphone" }}
 	>
-		<MessageSquare slot="icon" class="shrink-0" size={24} />
 		{!sent && (
-			<p
-				slot="under-lead"
-				class="inline-flex items-center gap-2 self-start rounded-pill bg-hero-chip px-4 py-2 text-label font-semibold text-surface-base"
-			>
-				<Clock class="shrink-0" size={16} />
+			<p class="mx-auto mt-4 flex w-fit items-start gap-2 rounded-22 border border-border-default bg-surface-base px-4.5 py-2 text-left text-15 font-medium text-brand-dark">
+				<Clock class="mt-[0.3em] shrink-0 text-brand-primary" size={16} />
 				<span>{FEEDBACK_HANDLING}</span>
 			</p>
 		)}
-	</ListHeading>
-	<div class="page-container relative -mt-16 flex flex-col gap-12 pb-16 sm:-mt-22 lg:pb-20">
-		{outcome?.state === "sent" ? (
-			<FeedbackSent referenceNumber={outcome.referenceNumber} />
-		) : (
-			<FeedbackForm
-				values={outcome?.values ?? EMPTY}
-				refusals={outcome?.state === "refused" ? outcome.refusals : {}}
-				failed={outcome?.state === "failed" ? failedSentence(contact.telephone) : undefined}
-			/>
-		)}
-		{!sent && officeContactShown(contact) && (
-			<section aria-labelledby="feedback-other" class="flex max-w-3xl flex-col gap-4">
-				<h2 id="feedback-other" class="text-h3 text-text-primary">
-					<ThaiTitle text="ติดต่อทางอื่น" />
-				</h2>
-				<OfficeContactDetails contact={contact} other />
-			</section>
-		)}
+	</InnerHero>
+	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			{outcome?.state === "sent" ? (
+				<FeedbackSent referenceNumber={outcome.referenceNumber} />
+			) : (
+				<div
+					class:list={[
+						"grid gap-6",
+						hasOther
+							? "lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8"
+							: "mx-auto max-w-184",
+					]}
+				>
+					<FeedbackForm
+						values={outcome?.values ?? EMPTY}
+						refusals={outcome?.state === "refused" ? outcome.refusals : {}}
+						failed={outcome?.state === "failed" ? failedSentence(contact.telephone) : undefined}
+					/>
+					{hasOther && <FeedbackOtherWays contact={contact} />}
+				</div>
+			)}
+		</div>
 	</div>
 </SiteLayout>

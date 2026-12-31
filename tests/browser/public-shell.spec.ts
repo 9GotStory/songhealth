@@ -1456,6 +1456,7 @@ test("headings and titles are set in Mitr, their numbers too, and every other te
 		"/ita/demo-moit-2-2570",
 		"/health/reports/demo-report-dengue-q4",
 		"/contact",
+		"/contact/feedback",
 		unknownPath(),
 	]) {
 		const place = path.includes("unknown") ? "the 404 page" : path;

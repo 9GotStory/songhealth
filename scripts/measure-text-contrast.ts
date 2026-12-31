@@ -32,7 +32,9 @@
 // scripts/screenshot-fixtures/, through scripts/dev-runtime-env.sh: its content is made first and
 // removed afterwards, as scripts/capture-with-fixtures.ts does. A path written "fixture:<name>" is
 // the page of the module's capture of that name, such as "fixture:health-content-plain" for the
-// post scripts/screenshot-fixtures/post-empty-row.ts makes; any other path is opened as written.
+// post scripts/screenshot-fixtures/post-empty-row.ts makes; a path followed by "~filling",
+// such as "/contact/feedback~feedback-refused", is read after its form is sent, for a state only a
+// POST reaches, as in scripts/capture-screenshots.mjs (#711); any other path is opened as written.
 // A prototype's page is measured the same way before its look is offered to the Product Owner
 // (#245 retro), with its folder as the origin and its file as the path:
 //   PLAYWRIGHT_BASE_URL=file:///…/home-redesign/ node scripts/measure-text-contrast.ts \
