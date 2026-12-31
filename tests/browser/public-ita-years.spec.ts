@@ -408,7 +408,7 @@ test("/ita and a fiscal year's page open on the centred hero: the breadcrumb, th
 	expect(seen).toEqual(expected);
 });
 
-test("the ITA landing shows a Service card for each fiscal year on the page's tint, whatever their count: ปีงบประมาณ over the year, an H2 of 28 to 36 px, over ตัวชี้วัด n รายการ, whole at every width, with the ITA drawing, one link named ปีงบประมาณ and the year; the tint in turn through sage, sky, peach and sun; one to a row at 639 px, two from 640 px and four from 1,024 px, a column wide each, 12 px apart, 16 px from 768 px and 24 px from 1,100 px; and a year's page has as many chips, one alone for one year", async ({
+test("the ITA landing shows a Service card for each fiscal year on the page's tint, whatever their count: ปีงบประมาณ at 13 px over the year, an H2 of 28 to 36 px, over ตัวชี้วัด n รายการ at 15 px, whole at every width, with the ITA drawing, one link named ปีงบประมาณ and the year; the tint in turn through sage, sky, peach and sun; one to a row at 639 px, two from 640 px and four from 1,024 px, a column wide each, 12 px apart, 16 px from 768 px and 24 px from 1,100 px; and a year's page has as many chips, one alone for one year", async ({
 	page,
 }) => {
 	test.setTimeout(180_000);
@@ -448,6 +448,10 @@ test("the ITA landing shows a Service card for each fiscal year on the page's ti
 						.getByRole("heading")
 						.evaluateAll((all) => all.map((name) => name.localName)),
 					drawings: (await list.count()) === 1 && (await drawingsShown(list)),
+					small: await cards
+						.first()
+						.locator("p")
+						.evaluateAll((all) => all.map((words) => getComputedStyle(words).fontSize)),
 					tints: await serviceCardTints(cards),
 				};
 				expected[`${count} cards`] = {
@@ -455,6 +459,7 @@ test("the ITA landing shows a Service card for each fiscal year on the page's ti
 					named: years.map(() => 1),
 					levels: years.map(() => "h2"),
 					drawings: { names: years.map(() => "ita"), hidden: true },
+					small: ["13px", "15px"],
 					tints: years.map((_, index) => tints[index % 4]),
 				};
 				const drawn = (await cards.count()) === count;
