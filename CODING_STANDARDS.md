@@ -600,6 +600,9 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   guarantees after §18 became the ITA model. `tests/node/document-versions.test.ts` checks the
   cited versions, and `tests/node/removed-names.test.ts` the name of a component a commit removes,
   so that commit carries its citers' changes (#368 retro).
+- **Sentences made false.** `node scripts/document-mentions.ts --before "## 13." docs/design/DESIGN.md
+  <word>...` prints each place that names a page, a component or a prop the change touched, with the
+  words around it whatever the line's length; each one still holds, or is corrected (#710 retro).
 - **Decisions.** A change that brings the documents into line with a decision greps each clause of
   the decision in its own words over `docs/` and `README.md`, beyond the ticket's summary of it. In
   #452 the ticket said "nothing is built on the host", the decision also said the host "never

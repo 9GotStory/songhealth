@@ -191,7 +191,12 @@ async function openPage(path, viewport, large, click, form) {
 		for (const image of document.images) image.loading = "eager";
 		await Promise.all([...document.images].map((image) => image.decode().catch(() => {})));
 	});
-	if (click !== undefined) await page.getByText(click, { exact: true }).click();
+	if (click !== undefined) {
+		await page.getByText(click, { exact: true }).click();
+		// The click scrolled to its element, and the header that stays in view would stand there in a
+		// full-page capture (#710 retro).
+		await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+	}
 	return page;
 }
 
