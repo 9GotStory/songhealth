@@ -1805,7 +1805,8 @@ export async function createSyntheticMoit(
 	}: { year: number; number: number; evidence: Record<string, unknown>[]; name?: string },
 	{ data, ...fields }: DraftFields = {},
 ): Promise<MoitFixture> {
-	const suite = basename(test.info().file).replace(/^mut-/, "");
+	// Not test.info().file: public.helpers.ts declares some of the suites' cases.
+	const suite = basename(test.info().titlePath[0]).replace(/^mut-/, "");
 	if (suiteOfYear.get(year) !== suite) {
 		throw new Error(`createSyntheticMoit: MOIT_YEARS does not give ${year} to ${suite}`);
 	}
