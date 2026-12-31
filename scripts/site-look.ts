@@ -1,5 +1,5 @@
 // Every page of the demo dataset's site before and after a ticket, and the pages that changed
-// (#706 retro; scripts/site-look/plan.ts): about six minutes a side, on the development runtime.
+// (#706 retro; scripts/site-look/plan.ts): about five minutes a side, on the development runtime.
 //
 //   scripts/dev-runtime-env.sh node scripts/site-look.ts before <dir>
 //   scripts/dev-runtime-env.sh node scripts/site-look.ts after <dir> [<address>...]

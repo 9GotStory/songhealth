@@ -78,7 +78,7 @@ import {
 } from "./public.helpers";
 
 /** The suite's fiscal year, so the fixtures stay apart from the runtime's own. */
-const FISCAL_YEAR = MOIT_YEARS.ita;
+const FISCAL_YEAR = MOIT_YEARS["public-ita.spec.ts"].only;
 
 let admin: CmsActor;
 let origin: string;

@@ -48,6 +48,7 @@
 // uncertain outcome is read again, and an unresolved fixture stays registered for a later retry.
 
 import { appendFile, lstat, readFile, stat } from "node:fs/promises";
+import { basename } from "node:path";
 import { env } from "node:process";
 import { crc32, deflateSync } from "node:zlib";
 
@@ -1754,46 +1755,44 @@ export interface MoitFixture extends DraftFixture {
 	heading: string;
 }
 
+/** The year that stays without a MOIT: public-ita-years.spec.ts reads that it has no page. */
+export const YEAR_WITHOUT_MOIT = 2405;
+
 /**
- * The fiscal years of the suites' MOITs, which no real MOIT has. Each suite takes its own, so its
- * ITA pages and lists hold only its own MOITs; a new one adds the next free year here.
+ * The fiscal years of each suite's MOITs, by the suite's file, which no real MOIT has. Each suite
+ * takes its own, so its ITA pages and lists hold only its own MOITs; a new one adds the next free
+ * year here.
  */
 export const MOIT_YEARS = {
-	/** public-ita.spec.ts */
-	ita: 2401,
-	/** public-ita-years.spec.ts */
-	itaYears: {
+	"public-ita.spec.ts": { only: 2401 },
+	"public-ita-years.spec.ts": {
 		older: 2402,
 		newer: 2403,
 		draftsOnly: 2404,
 		longTitle: 2412,
 		byCount: [2413, 2411, 2410, 2409, 2408],
+		mistyped: 240_700_000,
 	},
-	/** public-search.spec.ts */
-	search: { year: 2406, next: 2407 },
+	"public-search.spec.ts": { year: 2406, next: 2407 },
 };
 
-/** The year that stays without a MOIT: public-ita-years.spec.ts reads that it has no page. */
-export const YEAR_WITHOUT_MOIT = 2405;
-
-/** Every year of MOIT_YEARS. A year that stands there twice, or is YEAR_WITHOUT_MOIT, throws. */
-const moitYears = (() => {
-	const { ita, itaYears, search } = MOIT_YEARS;
-	const years = [ita, ...Object.values(itaYears).flat(), ...Object.values(search)];
-	const taken = new Set([YEAR_WITHOUT_MOIT]);
-	for (const year of years) {
-		if (taken.has(year)) throw new Error(`MOIT_YEARS: ${year} is taken`);
-		taken.add(year);
+/** Each year of MOIT_YEARS with its suite. A year given twice, or kept without a MOIT, throws. */
+const suiteOfYear = new Map([[YEAR_WITHOUT_MOIT, "no suite"]]);
+for (const [suite, years] of Object.entries(MOIT_YEARS)) {
+	for (const year of Object.values(years).flat()) {
+		const other = suiteOfYear.get(year);
+		if (other !== undefined) throw new Error(`MOIT_YEARS: ${year} is ${other}'s already`);
+		suiteOfYear.set(year, suite);
 	}
-	return new Set(years);
-})();
+}
 
 /**
  * A synthetic MOIT draft of fiscal year `year`, numbered `number`, with `evidence` as its blocks,
  * titled `${mark} ${name} ${label} ${ending}`. The block types are the runtime's own model
- * (seed/seed.json). A refusal throws, and so does a year that is not in
- * MOIT_YEARS (#709 retro: a suite counted down into another's years and the one without a MOIT, and
- * the case that reads that year still passed).
+ * (seed/seed.json). A refusal throws, and so does a year that MOIT_YEARS does not give to the
+ * running suite, or to the one a "mut-" copy is made from (scripts/style-mutants.ts). In #709 a
+ * suite counted down into another's years and the one without a MOIT, and the case that reads that
+ * year still passed.
  */
 export async function createSyntheticMoit(
 	actor: CmsActor,
@@ -1806,7 +1805,10 @@ export async function createSyntheticMoit(
 	}: { year: number; number: number; evidence: Record<string, unknown>[]; name?: string },
 	{ data, ...fields }: DraftFields = {},
 ): Promise<MoitFixture> {
-	if (!moitYears.has(year)) throw new Error(`createSyntheticMoit: ${year} is not in MOIT_YEARS`);
+	const suite = basename(test.info().file).replace(/^mut-/, "");
+	if (suiteOfYear.get(year) !== suite) {
+		throw new Error(`createSyntheticMoit: MOIT_YEARS does not give ${year} to ${suite}`);
+	}
 	const moit = await createSyntheticDraft(actor, "moit", name, label, {
 		data: { fiscal_year: year, number, evidence, ...data },
 		...fields,

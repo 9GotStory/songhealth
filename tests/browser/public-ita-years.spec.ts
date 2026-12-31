@@ -109,15 +109,16 @@ import {
 } from "./public.helpers";
 
 /** The fiscal years of the suite's MOITs. */
-const { newer: NEWER, older: OLDER } = MOIT_YEARS.itaYears;
+const YEARS = MOIT_YEARS["public-ita-years.spec.ts"];
+const { newer: NEWER, older: OLDER } = YEARS;
 /** A year whose only MOIT is a draft. */
-const DRAFTS_ONLY = MOIT_YEARS.itaYears.draftsOnly;
+const DRAFTS_ONLY = YEARS.draftsOnly;
 /** The five years the landing's layout is read with, newest first, one MOIT each. */
-const BY_COUNT = MOIT_YEARS.itaYears.byCount;
+const BY_COUNT = YEARS.byCount;
 /**
  * A year with a MOIT whose title has the published length, one numbered 100 and one of ten digits.
  */
-const LONG_TITLE = MOIT_YEARS.itaYears.longTitle;
+const LONG_TITLE = YEARS.longTitle;
 
 /** The ITA landing (#709; spec #692 "ITA"). */
 const LANDING = {
@@ -829,7 +830,7 @@ test("on /ita and on a fiscal year's page every text is whole from 320 to 1,440 
 	baseURL,
 }) => {
 	test.setTimeout(300_000);
-	const mistyped = await createMoit("mistyped-year", 240_700_000, 1);
+	const mistyped = await createMoit("mistyped-year", YEARS.mistyped, 1);
 	await publishEntryAt(admin, "moit", mistyped.id);
 	try {
 		await expectTextsWhole({ page, playwright, baseURL }, ["/ita", `/ita/${LONG_TITLE}`]);

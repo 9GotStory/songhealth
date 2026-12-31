@@ -117,7 +117,7 @@ import {
 const PAGE_SIZE = 20;
 
 /** The fiscal years of the suite's MOITs. */
-const { year: FISCAL_YEAR, next: NEXT_FISCAL_YEAR } = MOIT_YEARS.search;
+const { year: FISCAL_YEAR, next: NEXT_FISCAL_YEAR } = MOIT_YEARS["public-search.spec.ts"];
 
 /** Text a citizen-facing state must never show: what an exception, a stack or a database says. */
 const INTERNAL_DETAIL =
