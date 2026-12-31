@@ -5,11 +5,13 @@
 // the assessment and the year, as a MOIT page's header does, and its crumb the year alone (Product
 // Owner, 2026-11-02: #124 comment 6577248920).
 //
-// The page opens on the centred hero (Feature 021 #709; spec #692 "ITA"), with a chip for each
-// fiscal year the landing lists, in its order, this one chosen. One year alone keeps its one chip
-// (Product Owner, 2026-12-31: #709 comment 8240904405, item 2). The MOITs follow as directory rows
-// (ItaMoitRow) in one panel, which shows at once. A year's page always holds a MOIT, so it has no
-// empty state.
+// The page opens on the centred hero (Feature 021 #709; spec #692 "ITA"), its lead as wide as the
+// landing's, and "พ.ศ." on one line with its year in the H1 and the lead, while the head has the
+// words as they are (Product Owner, 2026-12-31: #709 comment 8242854378, items 1 and 3). It has a
+// chip for each fiscal year the landing lists, in its order, this one chosen. One year alone keeps
+// its one chip (Product Owner, 2026-12-31: #709 comment 8240904405, item 2). The MOITs follow as
+// directory rows (ItaMoitRow) in one panel, which shows at once. A year's page always holds a MOIT,
+// so it has no empty state.
 import SiteLayout from "../layouts/SiteLayout.astro";
 import { inMoitOrder, itaYearLabel, itaYearPath, itaYearTitle } from "../lib/ita";
 import type { MoitEntry } from "../lib/moits";
@@ -29,6 +31,8 @@ interface Props {
 const { year, years, moits } = Astro.props;
 const title = itaYearTitle(year);
 const lead = `ตัวชี้วัด MOIT ${moits.length} รายการของปีงบประมาณ พ.ศ. ${year} พร้อมหลักฐานที่เผยแพร่`;
+/** `words` with a no-break space between "พ.ศ." and its year. */
+const yearKept = (words: string) => words.replace("พ.ศ. ", "พ.ศ.\u00a0");
 const chips = years.map((one) => ({
 	href: itaYearPath(one),
 	label: String(one),
@@ -40,8 +44,9 @@ const chips = years.map((one) => ({
 	<InnerHero
 		section="ita"
 		crumbs={[{ label: itaYearLabel(year) }]}
-		title={title}
-		lead={lead}
+		title={yearKept(title)}
+		lead={yearKept(lead)}
+		wideLead
 		next="bg-page"
 		card={false}
 		around={{ topLeft: "ita", topRight: "document" }}

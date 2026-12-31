@@ -185,7 +185,25 @@ for (const width of [320, 375, 639, 640, 1440]) {
 	});
 }
 
-test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita and a fiscal year's page the breadcrumb takes one line from 320 px, its links whole and 44 px high; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
+/** The room, in whole px, before and after each separator of `trail`, up to the names' words. */
+const gapsBySeparators = (trail: Locator) =>
+	trail.getByRole("listitem").evaluateAll((items) => {
+		const words = document.createRange();
+		const names = items.map((item) => {
+			const name = item.querySelector("a, [aria-current]")!;
+			words.selectNodeContents(name);
+			return words.getBoundingClientRect();
+		});
+		return items.flatMap((item, index) => {
+			const separator = item.querySelector("svg")?.getBoundingClientRect();
+			if (!separator) return [];
+			return [separator.left - names[index - 1].right, names[index].left - separator.right].map(
+				Math.round,
+			);
+		});
+	});
+
+test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita and a fiscal year's page the breadcrumb takes one line from 320 px, its links whole and 44 px high, with 8 px between each name and the separator beside it; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
 	page,
 	playwright,
 	baseURL,
@@ -215,6 +233,7 @@ test("on the light hero of /news, /news/health, /health/content, /health/reports
 				expected[where] = {
 					name: large && width < 480 ? "on its own line" : "on the links' line",
 					links: crumbs.map(() => ({ whole: true, tall: true })),
+					...(!large && { gaps: crumbs.flatMap(() => [8, 8]) }),
 					// "ข้อมูลสุขภาพ" leaves its two lists' names less room than they need, and so does "ITA" a
 					// fiscal year's.
 					current: {
@@ -253,6 +272,7 @@ test("on the light hero of /news, /news/health, /health/content, /health/reports
 								? "on the links' line"
 								: "elsewhere",
 					links,
+					...(!large && { gaps: await gapsBySeparators(trail) }),
 					current: { lines, ellipsis, cut: clipped },
 				};
 			}

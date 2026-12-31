@@ -2006,8 +2006,14 @@ export function smallTargets(part: Locator) {
 	return part.getByRole("link").evaluateAll((links) =>
 		links
 			.filter((link) => {
-				const { width, height } = link.getBoundingClientRect();
-				return width < 44 || height < 44;
+				const { left, top, width, height } = link.getBoundingClientRect();
+				if (height < 44) return true;
+				if (width >= 44) return false;
+				// A short name's target may reach past its words, as "ITA" does in the breadcrumb (#709).
+				return [-21.5, 21.5].some((aside) => {
+					const there = document.elementFromPoint(left + width / 2 + aside, top + height / 2);
+					return there === null || !link.contains(there);
+				});
 			})
 			.map((link) => link.textContent.trim()),
 	);

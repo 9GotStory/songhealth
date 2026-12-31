@@ -359,7 +359,7 @@ test("the ITA landing lists each fiscal year that has a published MOIT once, new
 	});
 });
 
-test("/ita and a fiscal year's page open on the centred hero: the breadcrumb, the H1, 52 px at most, the lead and, on the year's page, the fiscal years as chips, one under another in the middle, with no label and no icon over the H1; the landing's lead is up to 736 px wide; from 1,024 px the ITA drawing at the left with a shield, or with a document, at the top corners reaches no word, and none shows below; the hero's wave is the page's tint, as the section under it", async ({
+test("/ita and a fiscal year's page open on the centred hero: the breadcrumb, the H1, 52 px at most, the lead and, on the year's page, the fiscal years as chips, one under another in the middle, with no label and no icon over the H1; the lead is up to 736 px wide, and พ.ศ. and its year stay on one line; from 1,024 px the ITA drawing at the left with a shield, or with a document, at the top corners reaches no word, and none shows below; the hero's wave is the page's tint, as the section under it", async ({
 	page,
 }) => {
 	test.setTimeout(60_000);
@@ -383,10 +383,12 @@ test("/ita and a fiscal year's page open on the centred hero: the breadcrumb, th
 			lead: Math.round((await boxOf(lead, "the lead")).width) === 736,
 		};
 		expected[area.path] = {
-			words: ["หน้าแรก", ...crumbs, area.title, area.lead],
+			words: ["หน้าแรก", ...crumbs, area.title, area.lead].map((line) =>
+				line.replace("พ.ศ. ", "พ.ศ.\u00a0"),
+			),
 			icons: 0,
 			wave: { wave: tint, whole: true, next: tint },
-			lead: area === LANDING,
+			lead: true,
 		};
 		for (const width of HERO_WIDTHS) {
 			await page.setViewportSize({ width, height: 900 });

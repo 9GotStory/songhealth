@@ -566,7 +566,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707), follow it.
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707), and "ความโปร่งใส" and "เปิดเผย", on `/ita` and a fiscal year's page (#709), follow it.
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -1166,9 +1166,9 @@ which has them (§9.10).
 - The public-browser suite covers long and short labels at 320/375/639/640/1440 px, ancestor
   destinations, H1, clipping, keyboard navigation, axe, reflow and JavaScript-disabled pages.
 - **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line
-  (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors, each 44 px high and wide at least (#709), and the separators keep
+  (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors and the separators keep
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
-  for assistive technology. It is centred with a centred hero, and from `lg` no wider there than 66 % of the window, clear of the drawings at its sides (#706). Beside a card, from `lg`, it ends 108 px
+  for assistive technology. An ancestor's target is 44 px high and wide at least. "ITA" is narrower, so its target reaches past its words, and they keep the 8 px every name has from a separator (Product Owner, 2026-12-31: #709 comment 8242854378, item 2). It is centred with a centred hero, and from `lg` no wider there than 66 % of the window, clear of the drawings at its sides (#706). Beside a card, from `lg`, it ends 108 px
   before the column's right edge, clear of the drawing at the card's upper corner (#700). Under three ancestors, as on a Health
   Content page (§9.14), a Health Report's (§9.6) and a Health Service's (§9.8), one line would leave a phone no room for the page's name: below `sm` (640 px at the usual text size, 1,280 px at 200 %) the name
   takes a line of its own, cut with an ellipsis, and the ancestors stay whole and wrap where a larger
@@ -1477,7 +1477,7 @@ of the deep field (§7.8), `Pagination` (§7.6) and `EmptyState`.
   breadcrumb, on one line but for a long trail on a phone and a large text size (§7.5), the H1 in `page-title`, `brand-dark`, the lead in `copy`,
   `text-primary`, and what the page adds, such as chips. An item's page has its date over the H1 and, in
   the lead's place, the summary staff wrote, with its line breaks, a long web address wrapping anywhere,
-  736 px wide at most, as the ITA landing's lead is, where another lead is 42 characters (#709 comment 8240904405); an Activity's has when and where it was held there (§9.2), an Announcement's its types over the H1 and its state and dates under it (§9.4), and a Document's its type over the H1 and its status and the next one between the H1 and the summary (§9.5), a Health Report's its type over the H1 (§9.6), a Health Service's its type, its status and its official name at the same places (§9.8), and a Service's a chip for each of its categories over the H1 (§9.7). It has two forms:
+  736 px wide at most, as the lead of the ITA landing and of a fiscal year's page is, where another lead is 42 characters (#709 comments 8240904405 and 8242854378); an Activity's has when and where it was held there (§9.2), an Announcement's its types over the H1 and its state and dates under it (§9.4), and a Document's its type over the H1 and its status and the next one between the H1 and the summary (§9.5), a Health Report's its type over the H1 (§9.6), a Health Service's its type, its status and its official name at the same places (§9.8), and a Service's a chip for each of its categories over the H1 (§9.7). It has two forms:
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
     picture or, an Announcement's, with files, on a Document's and a Health Report's page, on a Health Service's with a place, hours or a contact, on a Service's with a provider or an external link, and on the Documents list and
     the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
@@ -1687,11 +1687,12 @@ rules" 2):
 
 **A fiscal year's page** (`/ita/{fiscal-year}`; Feature 021 #709; spec #692 "ITA"):
 
-- **The hero** is centred, with the H1 "ITA ปีงบประมาณ พ.ศ. YYYY", the lead with the number of the year's MOITs, and
-  the fiscal years. `ita` and `document` stand at its two upper corners alone. No label stands over the H1.
+- **The hero** is centred, with the H1 "ITA ปีงบประมาณ พ.ศ. YYYY", the lead with the number of the year's MOITs, 46 rem
+  wide at most, and the fiscal years. "พ.ศ." and its year stay on one line in both (Product Owner, 2026-12-31: #709
+  comment 8242854378, items 1 and 3). `ita` and `document` stand at its two upper corners alone. No label stands over the H1.
 - **The fiscal years** are one row of chips, those the landing lists in its order, the page's own chosen. The row's
-  name, "ปีงบประมาณ", is for assistive technology and not in sight. One year alone keeps its one chip (the same
-  comment, item 2).
+  name, "ปีงบประมาณ", is for assistive technology and not in sight. One year alone keeps its one chip (#709
+  comment 8240904405, item 2).
 - **The year's published MOITs** are directory rows (§7.3) in one panel on `bg-page`, 28 to 56 px under the hero, by
   number, an H2 their title. A year without one has no page, so there is no empty state.
 - **Motion:** the drawings play their round, and everything else shows at once, as in the directory.
@@ -4510,8 +4511,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   drawing, four to a row from `lg`, "ปีงบประมาณ" over the year, whose link is named by both, and four tints in turn
   (§7.9, §8.4). A fiscal year's page has a chip for each of them and its MOITs as directory rows in one panel, "MOIT"
   over the number in the tile and the facts under the title (§7.3, §7.9). "ITA" in the breadcrumb is a target 44 px
-  wide (§7.5). `ServiceCard` takes any of the six tints by
+  wide (§7.5), and "ความโปร่งใส" and "เปิดเผย" join the words a title keeps whole (§4.1). `ServiceCard` takes any of the six tints by
   name and a name that is a number, `DirectoryRow` a number in its tile, `DirectoryPanel` an ordered list,
   `FactsLine` words before a date and `InnerHero` a wider lead. `ItaYearCard` leaves, and `RowTile` holds no MOIT's
-  number. §2, §3.1, §3.2, §6, §7.1, §7.3, §7.5, §7.8, §7.9, §8.3, §8.4 and §8.12 follow. §3.1 gains `card-number`; no other token
-  changes. Authority: spec #692 "ITA" and "Shared pieces", and #709 comment 8240904405.
+  number. §2, §3.1, §3.2, §4.1, §6, §7.1, §7.3, §7.5, §7.8, §7.9, §8.3, §8.4 and §8.12 follow. §3.1 gains `card-number`; no other token
+  changes. Authority: spec #692 "ITA" and "Shared pieces", and #709 comments 8240904405 and 8242854378.

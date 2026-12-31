@@ -36,7 +36,8 @@ const KEPT_WORD_MAX = 15;
  * "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", seen broken on the Health Services' pages (#706), each by
  * #703 comment 8186308163, and "ที่เกี่ยวข้อง" (Product Owner, 2026-12-30: #706 comment 8209719427,
  * item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707, by
- * #703 comment 8186308163).
+ * #703 comment 8186308163), and "ความโปร่งใส" and "เปิดเผย", seen broken on the ITA pages (#709, by
+ * the same comment).
  * scripts/thai-title-widths.ts measures how wide each one is on the page.
  */
 export const KEPT_WORDS = [
@@ -124,6 +125,8 @@ export const KEPT_WORDS = [
 	"สิ่งแวดล้อม",
 	"ขั้นตอน",
 	"หลักประกัน",
+	"ความโปร่งใส",
+	"เปิดเผย",
 ];
 
 /** A part of a title: a listed word kept together, or the plain text around it. */
