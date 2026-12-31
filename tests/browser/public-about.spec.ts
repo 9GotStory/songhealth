@@ -1106,6 +1106,10 @@ test.describe("/about", () => {
 			const wide = Math.min(column, (1200 - (perRow - 1) * gap) / perRow);
 			seen[width] = boxes.length === ABOUT_SUBPAGES.length && {
 				lines: await linesOfAll(),
+				// A summary held to a number of lines is taller inside than its box.
+				cut: await cards
+					.locator("p")
+					.evaluateAll((all) => all.filter((p) => p.scrollHeight > p.clientHeight + 1).length),
 				rows: await itemsPerRow(cards),
 				widths: boxes.filter((box) => Math.abs(box.width - wide) > 1).length,
 				alike: boxes.filter((box, index) => {
@@ -1119,6 +1123,7 @@ test.describe("/about", () => {
 			const room = Math.round(fluid(width, 28, 0.04, 56));
 			expected[width] = {
 				lines: linesWith(summary),
+				cut: 0,
 				rows: Array.from({ length: ABOUT_SUBPAGES.length / perRow }, () => perRow),
 				widths: 0,
 				alike: 0,
@@ -1373,15 +1378,19 @@ test.describe("the six pages of the About section", () => {
 						card: hero.getByTestId("picture-frame"),
 					}),
 					size: Math.round((await textStyle(page.getByRole("heading", { level: 1 }))).size * 10),
-					lead: above !== undefined && above.width <= 736.5,
+					lead: open && (await parts.lead.evaluate((lead) => getComputedStyle(lead).maxWidth)),
 					room: above && row && Math.round(row.y - above.y - above.height),
+					gaps: await chips
+						.locator("ul")
+						.evaluate((list) => [getComputedStyle(list).columnGap, getComputedStyle(list).rowGap]),
 					small: open && (await smallTargets(hero)),
 				};
 				expected[`${href} at ${width} px`] = {
 					form: heroFormAsSpecified(width, { words: 4, card: false, drawings: DRAWINGS[href] }),
 					size: Math.round(fluid(width, 30, 0.044, 52) * 10),
-					lead: true,
+					lead: "736px",
 					room: 16,
+					gaps: ["8px", "8px"],
 					small: [],
 				};
 			}
