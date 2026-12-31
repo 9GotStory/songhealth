@@ -395,6 +395,8 @@ test("the form lies in one white card and ติดต่อทางอื่�
 						Math.round(second.x - (beside ? form.x + form.width : form.x)),
 						Math.round(second.y - (beside ? form.y : bottomOf(form))),
 					],
+					// Each card is as high as its own words.
+					ownHeight: second.height < form.height - 100,
 					inside,
 				};
 			const room = Math.round(fluid(width, 28, 0.04, 56));
@@ -405,6 +407,7 @@ test("the form lies in one white card and ติดต่อทางอื่�
 				start: Math.round((width - column) / 2),
 				widths: beside ? [column - 336 - 32, 336] : [column, column],
 				second: beside ? [32, 0] : [0, 24],
+				ownHeight: true,
 				inside: [
 					[pad, pad],
 					[pad, pad],
@@ -721,19 +724,23 @@ test("a kind is chosen by the pointer or by the keyboard, whose arrows move amon
 	const seen: Record<string, unknown> = {};
 	const expected: Record<string, unknown> = {};
 
+	// The longest name wraps beside the check's room at 320 px, and a choice wraps it no further.
 	const nameAt = () =>
 		parts.tiles
-			.nth(2)
-			.getByText("ชมเชย", { exact: true })
+			.first()
+			.getByText(TYPES[0][0], { exact: true })
 			.evaluate((name) => {
-				const { x, width } = name.getBoundingClientRect();
-				return [x, width];
+				const { x, width, height } = name.getBoundingClientRect();
+				return [x, width, height];
 			});
+	await page.setViewportSize(MOBILE_VIEWPORT);
 	const before = await nameAt();
-	await parts.tiles.nth(2).click();
-	await page.mouse.move(0, 0);
+	await parts.tiles.first().click();
 	seen.nameAt = await nameAt();
 	expected.nameAt = before;
+	await page.setViewportSize(DESKTOP_VIEWPORT);
+	await parts.tiles.nth(2).click();
+	await page.mouse.move(0, 0);
 	seen.pointer = {
 		checked: await parts.radios.evaluateAll((radios) =>
 			radios.map((radio) => (radio as HTMLInputElement).checked),
