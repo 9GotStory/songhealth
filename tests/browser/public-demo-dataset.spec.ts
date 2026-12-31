@@ -101,7 +101,6 @@ const ENTRY_PAGES = Object.entries(CANONICAL_URL_PATTERNS).flatMap(([collection,
  * gives it Feature 021's look (#692 comment 8206332435). The ticket takes its page off the list.
  */
 const SCROLLS_AT_LARGE_TEXT: Record<string, string> = {
-	"/contact/feedback": "#711",
 	"/contact": "#714",
 };
 

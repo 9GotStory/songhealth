@@ -1,0 +1,87 @@
+---
+// "ติดต่อทางอื่น" on the Feedback page (Feature 021 #711; spec #692 "The pages" (Feedback); Feature
+// 018 #512): Office Contact in a white card of its own beside the form, a row for each detail that
+// is set, in the order โทรศัพท์, เวลาทำการ, the address under "ยื่นเรื่องที่สำนักงาน" with "เปิดแผนที่",
+// อีเมล (Product Owner, #513 comment 7557846433, item 4). The page shows it only while one is
+// (officeContactShown, src/lib/office-contact-settings.ts).
+//
+// The telephone number and the email address are underlined text with their icon before it while
+// each is one number or one address (src/lib/contact-links.ts), and plain text otherwise, so
+// neither reads as a link that is not one.
+import Mail from "@lucide/astro/icons/mail";
+import Phone from "@lucide/astro/icons/phone";
+import { emailHref, telephoneHref } from "../lib/contact-links";
+import { mapHref } from "../lib/map-link";
+import type { OfficeContact } from "../lib/office-contact-settings";
+import MapLink from "./MapLink.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	contact: OfficeContact;
+}
+
+const { telephone, openingHours, address, email, latitude, longitude } = Astro.props.contact;
+const telephoneLink = telephone && telephoneHref(telephone);
+const emailLink = email && emailHref(email);
+const hasMap = mapHref(latitude, longitude) !== undefined;
+
+const termLook = "text-14 text-text-secondary-on-soft";
+const linkLook =
+	"inline-flex min-h-11 items-center gap-2 font-semibold text-brand-dark underline underline-offset-4 hover:decoration-2";
+---
+
+<section
+	aria-labelledby="feedback-other"
+	class="rounded-24 bg-surface-base p-[clamp(20px,3vw,36px)] shadow-soft forced-colors:border"
+>
+	<h2 id="feedback-other" class="text-row-title text-brand-dark">
+		<ThaiTitle text="ติดต่อทางอื่น" />
+	</h2>
+	<dl class="mt-3 grid gap-3 border-t border-border-default pt-4 text-copy text-text-primary">
+		{telephone && (
+			<div>
+				<dt class={termLook}>โทรศัพท์</dt>
+				<dd class="wrap-anywhere">
+					{telephoneLink ? (
+						<a class={linkLook} href={telephoneLink}>
+							<Phone class="shrink-0 text-brand-primary" size={20} />
+							<span class="min-w-0">{telephone}</span>
+						</a>
+					) : (
+						telephone
+					)}
+				</dd>
+			</div>
+		)}
+		{openingHours && (
+			<div>
+				<dt class={termLook}>เวลาทำการ</dt>
+				<dd class="wrap-anywhere whitespace-pre-line">{openingHours}</dd>
+			</div>
+		)}
+		{(address || hasMap) && (
+			<div>
+				<dt class={termLook}>ยื่นเรื่องที่สำนักงาน</dt>
+				<dd>
+					{address && <p class="wrap-anywhere whitespace-pre-line">{address}</p>}
+					<MapLink latitude={latitude} longitude={longitude} variant="place" />
+				</dd>
+			</div>
+		)}
+		{email && (
+			<div>
+				<dt class={termLook}>อีเมล</dt>
+				<dd class="wrap-anywhere">
+					{emailLink ? (
+						<a class={linkLook} href={emailLink}>
+							<Mail class="shrink-0 text-brand-primary" size={20} />
+							<span class="min-w-0">{email}</span>
+						</a>
+					) : (
+						email
+					)}
+				</dd>
+			</div>
+		)}
+	</dl>
+</section>

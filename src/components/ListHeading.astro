@@ -13,10 +13,6 @@
 // the field then ends 40 px under its last part, the lead or /search's pill, below `sm` and 48 px
 // from `sm`, as a header's field without a card does (TextUnderField.astro).
 //
-// The `under-lead` slot lays a part 16 px under the lead, in the heading's column: the Feedback
-// page's handling sentence in its pill (Feature 018 #513; spec #512 "The page as built from variant
-// A"). It shows at once.
-//
 // /search (Feature 015 #433; spec #432 "`/search`: on the field") shows its lead in the start
 // state alone, and lays the site's search pill on the field under the heading block through the
 // default slot, 24 px under it below `sm` and 32 px from `sm`, as the breadcrumb is above it.
@@ -77,7 +73,6 @@ const { section, crumbs, label, title, lead, overEdge = true } = Astro.props;
 			{lead && (
 				<p class="hero-enter max-w-prose text-body-large [--hero-enter-delay:0.1s]">{lead}</p>
 			)}
-			<slot name="under-lead" />
 		</div>
 		<slot />
 	</div>
