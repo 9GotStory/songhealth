@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { runInNewContext } from "node:vm";
 
 import {
 	grepFor,
@@ -58,6 +59,32 @@ describe("the wrong styles of a browser suite", () => {
 		});
 	});
 
+	// Playwright gives every test of a worker the same `playwright`.
+	it("puts the style once into each page of a browser a case launches, in a second case too (#711 retro)", async () => {
+		const hooks: ((fixtures: object) => Promise<void>)[] = [];
+		const added = styleCopy(SUITE, "flat", "a {}").text.slice(SUITE.text.length);
+		const beforeEach = (hook: (typeof hooks)[number]) => hooks.push(hook);
+		runInNewContext(added, { test: { beforeEach } });
+		const newPage = () => {
+			let exposed = 0;
+			return {
+				exposeFunction: () => (exposed += 1),
+				addInitScript: () => {},
+				times: () => exposed,
+			};
+		};
+		const playwright = {
+			chromium: {
+				launch: () => Promise.resolve({ newPage: () => Promise.resolve(newPage()) }),
+			},
+		};
+		for (const name of ["the first case", "the second case"]) {
+			for (const hook of hooks) await hook({ page: newPage(), playwright });
+			const page = await (await playwright.chromium.launch()).newPage();
+			assert.equal(page.times(), 1, name);
+		}
+	});
+
 	it("counts a failed case as caught, with its message, and a run without one as not", () => {
 		const failed = [
 			"  1) [chromium] › tests/browser/mut-flat.spec.ts:4:1 › a card ───",
@@ -90,6 +117,18 @@ describe("the wrong styles of a browser suite", () => {
 				false,
 			],
 			["flat", { status: null, output: "" }, "flat: DID NOT RUN, exit null", false],
+			[
+				"flat",
+				{
+					status: 1,
+					output: failed.replace(
+						"the card's edge",
+						'page.exposeFunction: Function "wrongStyleTookEffect" has been already registered',
+					),
+				},
+				'flat: DID NOT RUN, Error: page.exposeFunction: Function "wrongStyleTookEffect" has been already registered',
+				false,
+			],
 		] as const) {
 			assert.deepEqual(styleVerdict(name, run), { line, wanted }, line);
 		}

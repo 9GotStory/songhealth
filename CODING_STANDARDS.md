@@ -624,6 +624,9 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
   in §4 name the part or the kind of page that has it ("every item's page with the light hero"),
   and a page by name only where it differs: six commits of Feature 021 added a page to one such
   list, and #708's review found some ten behind (#708 retro).
+- **What a suite reads.** A sentence that says what a suite covers names what it leaves unread, each
+  part checked against the suite's cases (#711 retro: §9.12 said its suite "reads all of this", and
+  the review found some ten measures no case read).
 - **Preconditions.** A document that has staff rely on an Admin feature states who can use it and
   when it takes effect: the role it needs (`@emdash-cms/auth/src/rbac.ts`), its setup and warning
   states (`@emdash-cms/admin/dist/index.js`), and whether a later change reaches content that
