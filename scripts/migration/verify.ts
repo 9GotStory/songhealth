@@ -98,7 +98,10 @@ const evidenceShown = (html: string) => ({
 const plannedEvidence = (data: Record<string, unknown>) =>
 	(data.evidence as { _type: string }[]).filter(({ _type }) => _type !== "ita_requirement").length;
 
-/** The slugs a fiscal year's page links to (src/components/ItaYearPage.astro). */
+/**
+ * The slugs a fiscal year's page links to, with its chips' years
+ * (src/components/ItaYearPage.astro).
+ */
 const listedMoits = (html: string) =>
 	new Set(
 		[...html.matchAll(/href="\/ita\/([^"#?]+)"/g)].map(([, slug]) => decodeURIComponent(slug)),

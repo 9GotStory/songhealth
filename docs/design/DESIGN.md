@@ -630,7 +630,7 @@ own module.
   `folder-open` for a Document, `shield-check` for a MOIT) or `info` for a Basic Page, which has no
   list, a reserved one under `/about` too (`src/lib/search-matcher.ts` `KIND_ICONS`), and the same
   round arrow (§7.3; Feature 015 #434). A file row's tile holds the file's kind in words, with no icon (§7.3; Product Owner,
-  2026-12-29: #704 comment 8187103682, item 4). A directory row's holds its list's icon at 24 px in `brand-dark`, `hospital` or `file-chart-column` (#706, #708), "เปิดแผนที่" on a Health Service's row and on a Health Service's page the 20 px `map-pin` and the 16 px `arrow-up-right` around its words, and "ค้นหา" in the directory's form the 20 px `search` (§7.3, §7.7, §9.8; #706).
+  2026-12-29: #704 comment 8187103682, item 4). A directory row's holds its list's icon at 24 px in `brand-dark`, `hospital` or `file-chart-column` (#706, #708), or a MOIT's "MOIT" and number, with no icon (#709), "เปิดแผนที่" on a Health Service's row and on a Health Service's page the 20 px `map-pin` and the 16 px `arrow-up-right` around its words, and "ค้นหา" in the directory's form the 20 px `search` (§7.3, §7.7, §9.8; #706).
 - **A Service has a drawing, not an icon** (§5.1). Staff choose it in the Service editor from a fixed set of
   18 Thai names for a picture, the Service `icon` field in `seed/seed.json`; the name is the stored value
   (Product Owner, 2026-11-12: #248 comment 6826430670).
@@ -1472,7 +1472,7 @@ without a breadcrumb.
 
 Feature 021's inner pages open on the light hero (spec #692 "The hero (every page)"), first `/news` and
 Health News (#698), then a News item's page and a Basic Page (#699; §9.3, §9.9), then the Health
-Content list and its pages (#700; §9.14), then the Activities list and an Activity's page (#701; §9.2), then the Announcements list (#702) and an Announcement's page (#704; §9.4), then the Documents list and a Document's page (#705; §9.5), then the Health Service Directory and a Health Service's page (#706; §9.8), then the Service catalog and a Service's page (#707; §9.7), then the Health Information hub, the Health Reports list and a Health Report's page (#708; §9.6). Its pieces are shared: the other pages take them with their own tickets, in place
+Content list and its pages (#700; §9.14), then the Activities list and an Activity's page (#701; §9.2), then the Announcements list (#702) and an Announcement's page (#704; §9.4), then the Documents list and a Document's page (#705; §9.5), then the Health Service Directory and a Health Service's page (#706; §9.8), then the Service catalog and a Service's page (#707; §9.7), then the Health Information hub, the Health Reports list and a Health Report's page (#708; §9.6), then the ITA landing and a fiscal year's page (#709). Its pieces are shared: the other pages take them with their own tickets, in place
 of the deep field (§7.8), `Pagination` (§7.6) and `EmptyState`.
 
 - **The hero** (`InnerHero`) lies on the Homepage's band (`HeroBand` with `inner`, §8.1), lower than
@@ -1835,7 +1835,7 @@ file, which is kept unchanged (ADR 0007).
 
 | Area | V1 live/public version | Future state |
 | --- | --- | --- |
-| ITA | `/ita`, `/ita/{fiscal-year}` and `/ita/{slug}`; "ITA" is the main navigation's last item; Quick Access may point to `/ita`; no Homepage section of its own (`03` §2 and §11, `04` §10.1) | None: the pages below are live |
+| ITA | `/ita`, `/ita/{fiscal-year}` and `/ita/{slug}`; "ITA" is the main navigation's last item; Quick Access may point to `/ita`; no Homepage section of its own (`03` §2 and §11, `04` §10.1) | None: the three pages are live, the first two in §7.9 (#709) |
 | Dashboard | No V1 `/dashboard` route, main navigation link or Homepage shortcut | Its Figma concepts, for a separately approved future scope |
 
 **The ITA pages have no Figma concept.** The landing and a fiscal year's page have Feature 021's look
@@ -1900,12 +1900,13 @@ a Health Service's page has it since #706 (§9.8), the Service catalog since #70
   width, and has 16 to 28 px of padding, in px so that a larger text size leaves the words their
   room. At the left, in three fifths of the room inside it, stand the name, an H3 in `service-name` and `brand-dark`;
   on the Service catalog and the Health Information hub the name is an H2, and on the catalog a Service Category stands over it, 2 px apart, in `13` and
-  `text-primary`: the one that narrows the view, else the first by name, and none for a Service without one or on another page (#707).
-  A fiscal year's name is its number, an H2 in `card-number`, with "ปีงบประมาณ" over it as the category stands (#709);
+  `text-primary`: the one that narrows the view, else the first by name, and none for a Service without one or on another page (#707);
   the whole summary where there is one, at 15 px in `text-primary`, at every width; and a 20 px
   `arrow-right` in a white circle of 40 px. At the right stands the drawing of the Service's icon
   name (§5.1), 80 to 136 px wide with the window and never wider than the other two fifths. Where a visitor's larger text size leaves the card
   under 14 rem the drawing goes under the words.
+  A fiscal year's name is its number, an H2 in `card-number`, with "ปีงบประมาณ" over it as the category stands
+  and the count of its MOITs in the summary's place (#709).
 - **One link** named by the Service's name covers the card, as on the shared cards (§7.3). A number alone tells
   nothing out of its place, so a fiscal year's link is named "ปีงบประมาณ 2570" (#709 comment 8240904405).
 - **Under the pointer and on the keyboard's focus** the card takes the `lift` shadow; where motion is
@@ -2779,7 +2780,7 @@ Post page, and lays its body over the field's edge as a list does (§7.8).
   the motion, and the page without JavaScript; "the table of contents leads to each card …" reads
   the links at 320 and 1,440 px and the collapse with the keyboard; "accessibility and reflow"
   holds a MOIT of 37 Requirements. `public-ita-years.spec.ts` reads the breadcrumb on the field
-  on the three ITA pages, the neighbour links under the body, a MOIT's page without Evidence or
+  on a MOIT's page, the neighbour links under the body, a MOIT's page without Evidence or
   neighbours that ends with its field, and a MOIT's page with a title of 175 characters at 375 and
   320 px.
 - **Measured** on the development runtime at `4405549` (#395), `scripts/measure-text-contrast.ts
@@ -4518,5 +4519,5 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   wide (§7.5), and "ความโปร่งใส" and "เปิดเผย" join the words a title keeps whole (§4.1). `ServiceCard` takes any of the six tints by
   name and a name that is a number, `DirectoryRow` a number in its tile, `DirectoryPanel` an ordered list,
   `FactsLine` words before a date and `InnerHero` a wider lead. `ItaYearCard` leaves, and `RowTile` holds no MOIT's
-  number. §2, §3.1, §3.2, §4.1, §6, §7.1, §7.3, §7.5, §7.8, §7.9, §8.3, §8.4 and §8.12 follow. §3.1 gains `card-number`; no other token
+  number. §2, §3.1, §3.2, §4.1, §5, §6, §7.1, §7.3, §7.5, §7.8, §7.9, §8.3, §8.4 and §8.12 follow. §3.1 gains `card-number`; no other token
   changes. Authority: spec #692 "ITA" and "Shared pieces", and #709 comments 8240904405 and 8242854378.
