@@ -1968,7 +1968,7 @@ test("every text of the page is whole from 320 to 1,440 px in the form, the refu
 	);
 });
 
-test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone, and the copy button stays inside the box", async ({
+test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone, and the copy button's word stays on one line", async ({
 	playwright,
 	baseURL,
 }) => {
@@ -1990,17 +1990,16 @@ test("at a text size of 200% on a 320 px screen, where no line holds it, the wid
 				}
 				return [...rows.values()];
 			});
-		const past = await feedbackParts(large)
+		const label = await feedbackParts(large)
 			.sent.locator("[data-copy-reference]")
-			.evaluate((button) => {
-				const box = button.closest("div:has(> [role=status])")!;
-				const room =
-					box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight);
-				return button.getBoundingClientRect().right > room + 0.5;
-			});
-		expect({ lines, past }, "the widest number and the button at 320 px and 200%").toEqual({
+			.getByText("คัดลอก", { exact: true })
+			.evaluate(
+				(words) =>
+					words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).lineHeight),
+			);
+		expect({ lines, label }, "the widest number and the button at 320 px and 200%").toEqual({
 			lines: ["SH-", "WWWW-", "WWWW"],
-			past: false,
+			label: 1,
 		});
 	});
 });
