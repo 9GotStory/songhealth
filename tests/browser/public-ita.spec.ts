@@ -1041,7 +1041,7 @@ test.describe("the page", () => {
 		expect(seen, "the contents in view, their focused entries whole").toEqual(expected);
 	});
 
-	test("an entry of the contents leads to its Requirement's card with its head clear of the header, at 1,023 and 1,024 px, and so does an address with #requirement-n opened from outside, the card open; an entry whose card is closed leaves it closed", async ({
+	test("an entry of the contents leads to its Requirement's card with its head clear of the header, at 1,023 and 1,024 px, and so does an address with #requirement-n opened from outside, the card open; an entry whose card is closed leaves it closed; the card it led to alone has a 2 px brand-primary outline", async ({
 		page,
 	}) => {
 		const links = tableOfContents(page).getByRole("link");
@@ -1058,10 +1058,18 @@ test.describe("the page", () => {
 			return {
 				clear: !!head && head.y >= header.y + header.height && head.y < 900,
 				open: await cards.nth(place - 1).evaluate((one) => (one as HTMLDetailsElement).open),
+				marked: await cards.evaluateAll((all) =>
+					all.flatMap((one, index) => {
+						const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(one);
+						return outlineStyle === "none" ? [] : [[index + 1, outlineWidth, outlineColor]];
+					}),
+				),
 			};
 		};
-		const seen: Record<string, unknown> = {};
-		const expected: typeof seen = {};
+		await page.goto(`/ita/${many.slug}`);
+		const green = await tokenColor(page, "brand-primary");
+		const seen: Record<string, unknown> = { "no address to a card": (await arrived(1)).marked };
+		const expected: typeof seen = { "no address to a card": [] };
 		for (const width of [1023, 1024]) {
 			await page.setViewportSize({ width, height: 900 });
 			for (const place of [1, 9, 18]) {
@@ -1072,7 +1080,11 @@ test.describe("the page", () => {
 				await page.goto(`/ita/${many.slug}#requirement-${place}`);
 				seen[`${place} from outside at ${width} px`] = await arrived(place);
 				for (const way of ["pressed", "from outside"]) {
-					expected[`${place} ${way} at ${width} px`] = { clear: true, open: true };
+					expected[`${place} ${way} at ${width} px`] = {
+						clear: true,
+						open: true,
+						marked: [[place, "2px", green]],
+					};
 				}
 			}
 			await page.goto(`/ita/${many.slug}`);
@@ -1080,7 +1092,11 @@ test.describe("the page", () => {
 			await page.evaluate(() => window.scrollTo(0, 0));
 			await links.nth(1).click();
 			seen[`a closed one at ${width} px`] = await arrived(2);
-			expected[`a closed one at ${width} px`] = { clear: true, open: false };
+			expected[`a closed one at ${width} px`] = {
+				clear: true,
+				open: false,
+				marked: [[2, "2px", green]],
+			};
 		}
 		expect(seen).toEqual(expected);
 	});
@@ -1380,7 +1396,7 @@ test.describe("the page", () => {
 		expect(seen, "the Evidence before the first Requirement").toEqual(expected);
 	});
 
-	test("an Evidence is as wide as its words, 44 px high at least, 8 px from the next, and says what it is: a file with the download icon, its Round, its note, its type and size; a page of this site with arrow-right and its status in accent-warm; another website with its host, (เว็บไซต์ภายนอก) and arrow-up-right; an email address; a telephone number; one without a page to open in its edge alone, no link; a file that cannot be served in a dashed edge with ติดต่อเรา, 44 px high; under the pointer a link takes a brand-primary edge on white and the others stay", async ({
+	test("an Evidence is as wide as its words, 44 px high at least, 8 px from the next, and says what it is: a file with the download icon, its Round, its note, its type and size; a page of this site with arrow-right and its status in accent-warm; another website with its host, (เว็บไซต์ภายนอก) and arrow-up-right; an email address; a telephone number; one without a page to open its words alone, no edge and no link; a file that cannot be served in a dashed edge with ติดต่อเรา, 44 px high; under the pointer a link takes a brand-primary edge on white and the others stay", async ({
 		page,
 	}) => {
 		await page.goto(`/ita/${kinds.slug}`);
@@ -1463,7 +1479,7 @@ test.describe("the page", () => {
 				{
 					words: "ไม่มีที่อยู่ให้เปิด",
 					icons: [],
-					look: ["span", clear, "1px", "solid", line],
+					look: ["span", clear, "0px", "solid", dark],
 					pointed: "as it is",
 					links: 0,
 				},
@@ -1501,7 +1517,8 @@ test.describe("the page", () => {
 				...(await items.evaluateAll((all) => {
 					const boxes = all.map((item) => item.firstElementChild!.getBoundingClientRect());
 					return {
-						// A pill on one line is its parts, 16 px of padding and its edge at each side.
+						// A pill on one line is its parts, 16 px of padding and its edge at each side; an
+						// Evidence that leads nowhere is its words alone.
 						hugs: all.every((item, index) => {
 							const parts = [...item.firstElementChild!.children]
 								.map((part) => part.getBoundingClientRect())
@@ -1509,7 +1526,8 @@ test.describe("the page", () => {
 							const left = Math.min(...parts.map((part) => part.left));
 							const right = Math.max(...parts.map((part) => part.right));
 							const { width, height } = boxes[index];
-							return height > 48 || Math.abs(width - (right - left) - 34) <= 1;
+							const room = item.querySelector("a") ? 34 : 0;
+							return height > 48 || Math.abs(width - (right - left) - room) <= 1;
 						}),
 						high: boxes.every(({ height }) => height >= 44),
 						apart: boxes.slice(1).every((box, index) => {

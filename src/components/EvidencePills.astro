@@ -18,6 +18,8 @@
 //   that leaves it (Feature 021 #710). They are decorative (docs/agents/lucide-astro-1.59.0.md).
 // - A pill keeps its icons at its ends and lets its text wrap between them, so on a phone an icon
 //   never sits on a line of its own.
+// - One without an address the page can open is its words alone, so an edge always means a link or
+//   a file that cannot be served (Product Owner, 2026-12-31: #710 comment 8250525383, item 1).
 // - "ติดต่อเรา" in a file's pill that cannot be served is a target 44 px high in the room over and
 //   under its line, and its ring lies inside that room, as a fact's link does (HeroFacts.astro).
 import ArrowRight from "@lucide/astro/icons/arrow-right";
@@ -33,13 +35,13 @@ interface Props {
 
 const { pills } = Astro.props;
 
-const pillBox =
-	"inline-flex min-h-11 max-w-full items-center gap-2 rounded-24 px-4 py-2 text-15 leading-[1.5]";
-/** Each pill's look: a link's, one that leads nowhere, and a file that cannot be served. */
+const words = "inline-flex min-h-11 max-w-full items-center gap-2 py-2 text-15 leading-[1.5]";
+const pillBox = `${words} rounded-24 border px-4`;
+/** Each one's look: a link's, one that leads nowhere, and a file that cannot be served. */
 const pillLooks = {
-	link: `${pillBox} border border-border-default bg-bg-page text-brand-dark hover:border-brand-primary hover:bg-surface-base`,
-	unlinked: `${pillBox} border border-border-default text-brand-dark`,
-	unavailable: `${pillBox} border border-dashed border-border-input text-text-secondary`,
+	link: `${pillBox} border-border-default bg-bg-page text-brand-dark hover:border-brand-primary hover:bg-surface-base`,
+	unlinked: `${words} text-brand-dark`,
+	unavailable: `${pillBox} border-dashed border-border-input text-text-secondary`,
 };
 const pillText = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1";
 const roundTag = "rounded-pill bg-brand-dark px-2 text-small text-surface-base";

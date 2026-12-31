@@ -2680,7 +2680,9 @@ comment 8248544576). The page's content and its order are Feature 004's and Feat
 - **The contents** (`MoitContents`): a white panel with the `soft` shadow, radius 24 and 16 px inside,
   opened by "สารบัญ" in `small-card-title`, `brand-dark`, a paragraph without an icon. An entry for each
   top-level Requirement leads to its card's address, `#requirement-n`, which opens clear of the header
-  (§7.4). An entry whose card is closed leaves it closed. Its number is in `15` at 600, `brand-dark` on a
+  (§7.4). An entry whose card is closed leaves it closed. The card the address
+  names has a 2 px `brand-primary` outline, since near the page's end the window cannot bring it to its top
+  (Product Owner, 2026-12-31: #710 comment 8250525383, item 2). Its number is in `15` at 600, `brand-dark` on a
   `surface-soft` pill 28 px high, "–" for a Requirement without one; an entry is 44 px high and wide at
   least, with radius 14, and its 1 px edge turns `brand-primary` under the pointer. Number, title and
   "n รายการ" name it for assistive technology at every width.
@@ -2705,7 +2707,7 @@ comment 8248544576). The page's content and its order are Feature 004's and Feat
     head, then 16 px of padding and 20 px from `sm` around the Requirement's own Evidence and each
     sub-Requirement's section, 20 px apart, headed by an H3 in `small-card-title`, `text-primary`. A card
     with neither shows its head alone.
-- **An Evidence** (`EvidencePills`) is as wide as its words and wraps inside, 44 px high at least, 8 px
+- **An Evidence** (`EvidencePills`) is as wide as its words, or as the column once they wrap inside it, 44 px high at least, 8 px
   from the next: `15`, a 1 px `border-default` edge, radius 24, and as a link on `bg-page`, white with a
   `brand-primary` edge under the pointer. It holds its Round in a `brand-dark` pill unless that is
   "ไม่ระบุรอบ", its label, a file's note in parentheses, and what it is, in `text-secondary-on-soft`:
@@ -2714,7 +2716,8 @@ comment 8248544576). The page's content and its order are Feature 004's and Feat
   - another website: its host and "(เว็บไซต์ภายนอก)", then a 16 px `arrow-up-right`, and "(เปิดในแท็บใหม่)"
     for assistive technology;
   - an email address or a telephone number: itself, without an icon;
-  - one without an address the page can open: its label in the edge alone, no link;
+  - one without an address the page can open: its words alone, no link and no edge, so an edge always means a
+    link or a file that cannot be served (the same comment, item 1);
   - a file that cannot be served: a dashed `border-input` edge, "ไฟล์ไม่พร้อมให้บริการ" and "ติดต่อเรา", whose
     target is 44 px high in the room over and under its line, its focus ring inside it.
   A link staff marked current carries "ข้อมูลปัจจุบัน" on `accent-warm`, a status that needs attention (the
@@ -3407,8 +3410,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   labels and arrows stay links; #383 takes them up outside Feature 012 (#371 comment 7031308188;
   #369 comment 7037025716, C1). `/about`'s cards keep a 1 px edge since
   Feature 014 (§7.3; #420; spec #417 "Accessibility").
-- **A date** that `DateText` shows can break between its month and its year where a line ends, as
-  on the demo's MOIT 2 at 375 px ("9 พ.ย." / "2569"); #409 takes it up for every page outside
+- **A date** that `DateText` shows can break between its month and its year where a line ends, unless the
+  part that shows it holds it whole, as a light hero's facts do; #409 takes it up for every page outside
   Feature 013 (#395 comment 7079177230, item 1).
 - **A focus ring while tabbing forward** can end 1 to 7 px below the window's lower edge, as on a
   MOIT's page: the browser scrolls until the element's box meets the edge,
@@ -4462,4 +4465,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   short buttons, "MOIT n" under what each leads to. `MoitContents` is new; `InnerHero` takes a line over its title,
   which `PostHeader` loses with its outlined pill and its smaller H1; `SoftTile` grows with a longer number. "ข้อกำหนด"
   joins the words a title keeps whole (§4.1). §2, §3.1, §3.2, §4.1, §5, §7.1, §7.3, §7.5, §7.9, §8.3, §8.12 and §9.1 follow. No token changes. Authority: spec #692 "ITA" and
-  "Shared pieces", and #710 comment 8248544576.
+  "Shared pieces", and #710 comments 8248544576 and 8250525383.

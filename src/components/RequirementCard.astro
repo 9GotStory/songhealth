@@ -3,6 +3,8 @@
 // "ITA"; MoitPage.astro): a native <details>, open at first, that closes without JavaScript
 // (Product Owner, 2026-11-02: #123 comment 6575260213). It is white with the `soft` shadow and
 // radius 24, and its address is #requirement-n, where the contents lead (MoitContents.astro).
+// While the page's address holds it the card has an outline, since near the page's end the window
+// cannot bring the card to its top (Product Owner, 2026-12-31: #710 comment 8250525383, item 2).
 //
 // - **Its head**, the toggle: the number on the soft tile (SoftTile), hidden from assistive
 //   technology and left out for a Requirement without a number; the title as an H2, whose words
@@ -36,7 +38,7 @@ const numbered = card.number !== "";
 <details
 	id={`requirement-${place}`}
 	open
-	class="group rounded-24 bg-surface-base shadow-soft forced-colors:border"
+	class="group rounded-24 bg-surface-base shadow-soft target:outline-2 target:outline-brand-primary forced-colors:border"
 >
 	<summary
 		class:list={[
