@@ -41,6 +41,9 @@ export function unknownCases(list: string, cases: readonly string[]): string[] {
 /** What a copy prints once its style has changed an element of a page as the page opened. */
 export const TOOK_EFFECT = "style-mutants: the wrong style took effect";
 
+/** The function of a page that says so; a failure that names it is the copy's own, no check's. */
+const TOOK_EFFECT_FUNCTION = "wrongStyleTookEffect";
+
 /**
  * Runs in the page: puts `css` last in its head, then calls `tookEffect` when a property the css
  * sets reads another value on an element it selects. Transitions are off between the two readings,
@@ -86,7 +89,9 @@ function addWrongStyle({ css, tookEffect }: { css: string; tookEffect: string })
 /**
  * The copy of `suite` beside it, so that its imports resolve, which puts `css` last in the head of
  * each page of the `page` fixture and of a browser the case launches itself, as `withLargeText`
- * does (#702 retro). It prints TOOK_EFFECT once. The unchanged copy has no `css`.
+ * does (#702 retro). Every case of a worker has the same `playwright`, so each wraps the launch as
+ * it was before the first (#711 retro: wrapped twice, the second case failed on the copy's own
+ * function and read "caught"). It prints TOOK_EFFECT once a case. The unchanged copy has no `css`.
  */
 export function styleCopy(
 	suite: { path: string; text: string },
@@ -97,17 +102,19 @@ export function styleCopy(
 		css === undefined
 			? ""
 			: `
+{
+let launch;
 test.beforeEach(async ({ page, playwright }) => {
 	let told = false;
 	const add = async (page) => {
-		await page.exposeFunction("wrongStyleTookEffect", () => {
+		await page.exposeFunction(${JSON.stringify(TOOK_EFFECT_FUNCTION)}, () => {
 			if (!told) console.log(${JSON.stringify(TOOK_EFFECT)});
 			told = true;
 		});
-		await page.addInitScript(${addWrongStyle.toString()}, ${JSON.stringify({ css, tookEffect: "wrongStyleTookEffect" })});
+		await page.addInitScript(${addWrongStyle.toString()}, ${JSON.stringify({ css, tookEffect: TOOK_EFFECT_FUNCTION })});
 	};
 	await add(page);
-	const launch = playwright.chromium.launch.bind(playwright.chromium);
+	launch ??= playwright.chromium.launch.bind(playwright.chromium);
 	playwright.chromium.launch = async (options) => {
 		const browser = await launch(options);
 		const newPage = browser.newPage.bind(browser);
@@ -119,6 +126,7 @@ test.beforeEach(async ({ page, playwright }) => {
 		return browser;
 	};
 });
+}
 `;
 	return { path: join(dirname(suite.path), `mut-${name}.spec.ts`), text: suite.text + added };
 }
@@ -169,8 +177,8 @@ function firstDifference(report: string): string {
  * A run's line, and whether it is as wanted: the unchanged copy passes and a wrong style is caught.
  * A caught one's line holds the first failed check's own message and the first value that differs,
  * which say whether it is the check meant. One that passes says whether the style changed the page
- * at all (#707 retro: of seven that passed, three had changed nothing). A run that failed no case
- * is not a catch.
+ * at all (#707 retro: of seven that passed, three had changed nothing). A run that failed no case,
+ * or failed on the copy's own function, is not a catch.
  */
 export function styleVerdict(
 	name: string,
@@ -192,6 +200,9 @@ export function styleVerdict(
 		return { line: `${name}: DID NOT RUN, ${why}`, wanted: false };
 	}
 	const failed = /^\s+((?:Error|TimeoutError): .*|Test timeout of .*)$/m.exec(output);
+	if (failed?.[1].includes(TOOK_EFFECT_FUNCTION)) {
+		return { line: `${name}: DID NOT RUN, ${failed[1]}`, wanted: false };
+	}
 	const difference = failed ? firstDifference(output.slice(failed.index)) : "";
 	return {
 		line: `${name}: caught, ${failed?.[1] ?? "no message"}${difference && `, ${difference}`}`,
