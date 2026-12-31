@@ -1,0 +1,60 @@
+before-moit-page-open-1440.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@1440
+before-moit-page-open-1024.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@1024
+before-moit-page-open-768.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@768
+before-moit-page-open-375.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@375
+before-moit-page-open-320.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@320
+before-moit-page-closed-1440.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@1440!2. รายงานผลการดำเนินงานตัวอย่าง
+before-moit-page-closed-1024.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@1024!2. รายงานผลการดำเนินงานตัวอย่าง
+before-moit-page-closed-768.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@768!2. รายงานผลการดำเนินงานตัวอย่าง
+before-moit-page-closed-375.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@375!2. รายงานผลการดำเนินงานตัวอย่าง
+before-moit-page-closed-320.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-5b3e1c0b-ddf0@320!2. รายงานผลการดำเนินงานตัวอย่าง
+before-moit-page-last-1440.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-3b4626aa-ff81@1440
+before-moit-page-last-1024.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-3b4626aa-ff81@1024
+before-moit-page-last-768.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-3b4626aa-ff81@768
+before-moit-page-last-375.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-3b4626aa-ff81@375
+before-moit-page-last-320.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-3b4626aa-ff81@320
+before-moit-demo-1440.png	/ita/demo-moit-1-2570@1440
+before-moit-demo-1024.png	/ita/demo-moit-1-2570@1024
+before-moit-demo-768.png	/ita/demo-moit-1-2570@768
+before-moit-demo-375.png	/ita/demo-moit-1-2570@375
+before-moit-demo-320.png	/ita/demo-moit-1-2570@320
+before-moit-no-evidence-1440.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-f712dd14-29e1@1440
+before-moit-no-evidence-1024.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-f712dd14-29e1@1024
+before-moit-no-evidence-768.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-f712dd14-29e1@768
+before-moit-no-evidence-375.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-f712dd14-29e1@375
+before-moit-no-evidence-320.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-f712dd14-29e1@320
+before-moit-published-sizes-1440.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-86cc4ee0-975e@1440
+before-moit-published-sizes-1024.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-86cc4ee0-975e@1024
+before-moit-published-sizes-768.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-86cc4ee0-975e@768
+before-moit-published-sizes-375.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-86cc4ee0-975e@375
+before-moit-published-sizes-320.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-86cc4ee0-975e@320
+after-moit-page-open-1440.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@1440
+after-moit-page-open-1024.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@1024
+after-moit-page-open-768.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@768
+after-moit-page-open-375.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@375
+after-moit-page-open-320.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@320
+after-moit-page-closed-1440.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@1440!2. รายงานผลการดำเนินงานตัวอย่าง
+after-moit-page-closed-1024.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@1024!2. รายงานผลการดำเนินงานตัวอย่าง
+after-moit-page-closed-768.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@768!2. รายงานผลการดำเนินงานตัวอย่าง
+after-moit-page-closed-375.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@375!2. รายงานผลการดำเนินงานตัวอย่าง
+after-moit-page-closed-320.png	/ita/songhealth-f002-synthetic-shot-moit-page-2-8b28f77d-1642@320!2. รายงานผลการดำเนินงานตัวอย่าง
+after-moit-page-last-1440.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-cf8bfede-9e98@1440
+after-moit-page-last-1024.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-cf8bfede-9e98@1024
+after-moit-page-last-768.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-cf8bfede-9e98@768
+after-moit-page-last-375.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-cf8bfede-9e98@375
+after-moit-page-last-320.png	/ita/songhealth-f002-synthetic-shot-moit-page-3-cf8bfede-9e98@320
+after-moit-demo-1440.png	/ita/demo-moit-1-2570@1440
+after-moit-demo-1024.png	/ita/demo-moit-1-2570@1024
+after-moit-demo-768.png	/ita/demo-moit-1-2570@768
+after-moit-demo-375.png	/ita/demo-moit-1-2570@375
+after-moit-demo-320.png	/ita/demo-moit-1-2570@320
+after-moit-no-evidence-1440.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-c18ac2d0-ad18@1440
+after-moit-no-evidence-1024.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-c18ac2d0-ad18@1024
+after-moit-no-evidence-768.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-c18ac2d0-ad18@768
+after-moit-no-evidence-375.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-c18ac2d0-ad18@375
+after-moit-no-evidence-320.png	/ita/songhealth-f002-synthetic-shot-moit-4-2568-c18ac2d0-ad18@320
+after-moit-published-sizes-1440.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-b79fb70a-9ba9@1440
+after-moit-published-sizes-1024.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-b79fb70a-9ba9@1024
+after-moit-published-sizes-768.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-b79fb70a-9ba9@768
+after-moit-published-sizes-375.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-b79fb70a-9ba9@375
+after-moit-published-sizes-320.png	/ita/songhealth-f002-synthetic-shot-moit-1-2568-b79fb70a-9ba9@320
