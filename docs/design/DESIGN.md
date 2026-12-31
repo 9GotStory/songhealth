@@ -292,7 +292,7 @@ health-service network.
   ของเราดีอยู่แล้ว"); Feature 021 changes the typeface alone of what stayed (§4). A colour or a type
   size the look needs beyond them is a named token or utility with its source (§3 rule 6, §3.1).
 - **Brand-colour fields and layered cards.** Green is a surface as well as an accent: the deep
-  green field under a list's heading or a post's header, and the footer. White cards with soft shadows lie on them and over a section's edge,
+  green field under a list's heading, and the footer. White cards with soft shadows lie on them and over a section's edge,
   and a section opens with an icon tile and a large heading (§7.8). Buttons, badges and chips
   are pills.
 - **The page moves, and never to say something:** an entrance, a reveal, a hover and a loading
@@ -368,7 +368,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `status-error-soft` | `#fef3f2` | the fill of a refused and a failed Feedback's alert (§9.12; spec #512, P2; Feature 018 #513) |
 | `deep-highlight` | `#0f8a70` | the highlight in the deep green field's gradient (Feature 008, #239) |
 | `plain-visual-to` | `#d6ece2` | Feature 008's (#239), named for a visual that left with #701; in Feature 021 the `mint` ground of a card with a drawing (§8.4), the green light of the hero's band (§8.1; #694) and a tint of the drawings' shapes (§5.1) |
-| `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (§8.1; #694), and all three tint the drawings' shapes (§5.1) (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. The grounds come in turn with `mint`, `blue` and `sun`; the Health Information hub's two cards name theirs, and the ITA landing's take four of them in turn (§8.4; #695, #708, #709) |
+| `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (§8.1; #694), and all three tint the drawings' shapes (§5.1) (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. The grounds come in turn with `mint`, `blue` and `sun`; the Health Information hub's two cards and `/about`'s six name theirs, and the ITA landing's take four of them in turn (§8.4; #695, #708, #709) |
 
 The search pill's page and the lists use `deep-highlight`, in the `deep-field` utility's gradient, and
 the hero band `plain-visual-to`, beside `sky` and `peach` (`hero-band`, §8.1). Some fills are a token at an opacity, not a token of their own: the ring on a list's field,
@@ -411,7 +411,7 @@ weight of 700 shows the 600 face:
 | Token | Style | Token | Style |
 | --- | --- | --- | --- |
 | `display` | 60 / 72 / 700, used by no template | `body-large` | 18 / 30 / 400 |
-| `h1` | 46 / 58 / 700 | `body` | 16 / 26 / 400 |
+| `h1` | 46 / 58 / 700, used by no template | `body` | 16 / 26 / 400 |
 | `h2` | 34 / 46 / 600 | `label` | 14 / 22 / 500 |
 | `h3` | 24 / 34 / 600 | `small` | 13 / 20 / 400 |
 
@@ -459,10 +459,9 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `brand-dark` (the office's name, the menu's entries and pages, the telephone number) on `surface-base`, and `surface-base` (the menu's button and "ติดต่อเรา") on `brand-dark` (§7.4) | 12.21:1 |
 | `text-secondary-on-soft` (the opening hours) on the menu's panel, `surface-base` | 5.92:1 |
 | `surface-base` at 80 % (the footer's quiet text) on `brand-dark` | 8.41:1 |
-| `brand-primary` (the icon) and `brand-dark` (the file's type or "ไฟล์") on a row's light tile (`RowTile`, flat `surface-soft`; spec #417 decision 12, prototype P1 A), which a search result's row has, its icon alone (§7.3; Feature 015 #434) | measured with `scripts/measure-text-contrast.ts --all-text --fold` at the five widths at `2d2b027` (#418): `brand-primary` 5.78:1, read on a MOIT's number, which had the tile then; "PDF" and "ไฟล์" 10.94:1, as the token values and the prototype give them |
+| `brand-primary` (the icon) on a row's light tile (`RowTile`, flat `surface-soft`; spec #417 decision 12, prototype P1 A), which a search result's row has, its icon alone (§7.3; Feature 015 #434) | measured with `scripts/measure-text-contrast.ts --all-text --fold` at the five widths at `2d2b027` (#418): `brand-primary` 5.78:1, read on a MOIT's number, which had the tile then |
 | `brand-dark` on `accent-warm` (a status that is not open yet) | 7.75:1 |
 | `surface-base` (the breadcrumb, the label, the H1 and the lead) on the field under a list's heading (`/news`, Health News, Health Content at `fb11b3e`, #287; `/activities`, `/announcements`, `/documents` at `8643ef1`, #312; `/health`, `/health/reports`, `/services`, `/health-services` at `06b4b58`, #339, some of which have the light hero since): measured with `scripts/measure-text-contrast.ts` at the five widths (§7.8) | 6.27:1 or more; the breadcrumb's current page 5.07:1 on `/health-services` at 375 px (#339) |
-| `surface-base` (the breadcrumb, the H1, the summary, a category's words in its outlined pill and Health Content's review date) on the field under a Post page's header, and `brand-dark` on the `accent-warm` pill of "เผยแพร่" and the date: measured at `fb11b3e` with `scripts/measure-text-contrast.ts` on seven demo posts and one synthetic post at the five widths (§9.1, #287) | 5.34:1 or more (the breadcrumb's current page); the date pill 7.75:1 |
 | `brand-primary` focus ring of a list's card against what lies beside it, its `surface-base` band, over the field's lower edge or the page (`focus-ring-banded`, §7.3): measured at `fb11b3e` with `scripts/measure-focus-contrast.ts` on `/news` at the five widths (#283, #287) | 5.09:1 or more; a few blended pixels at the cards' fractional edges at 1,024 and 768 px down to 2.77:1, under 0.5 % of the ring's neighbours |
 | `accent-warm` focus ring of the search pill around its field, on the deep field (§7.8; `/search` and the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more; its button's `brand-primary` ring 6.45:1 under it |
 | `brand-dark` (the headline) and `text-primary` (the subline) on the Homepage's hero band, over its soft lights, with a Featured item and without: measured at `1982cc2` with `scripts/measure-text-contrast.ts --all-text` at the five widths (§8.1, #694) | 9.68:1 or more (768 px); 13.54:1 or more (320 px) |
@@ -515,6 +514,10 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | On its contents and its Requirement cards: `brand-dark` (a number, a count) on `surface-soft`; `brand-dark` (a title, "MOIT n" on a button) and `text-secondary-on-soft` (a count in the contents, the words over "MOIT n") on `surface-base`: the same run | 10.94:1; 12.21:1 and 5.92:1 |
 | In an Evidence: `brand-dark` (its label) and `text-secondary-on-soft` (what it is) on `bg-page`; `surface-base` on `brand-dark` (its Round); `brand-dark` on `accent-warm` ("ข้อมูลปัจจุบัน"); `text-secondary` (a file's label that cannot be served) and `brand-primary` ("ติดต่อเรา") on `surface-base`: the same run | 11.52:1 and 5.58:1; 12.21:1; 7.75:1; 4.97:1 and 6.45:1 |
 | `brand-primary` focus ring on those pages: of a breadcrumb link, "ITA" with its ring inside its room too, and of a chip, on the hero; of a card, on `bg-page`; of a row, inside it: measured at `054c8dd` with `scripts/measure-focus-contrast.ts` at the five widths (§7.3, §7.5, §7.9, #709) | under the ring 5.59:1; 6.09:1; 6.39:1 or more. Beside it 3 % or less of a ring's neighbours are under 3:1, blended pixels at a chip's edge at 375 px |
+| On the light hero of `/about` and of its six pages, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the lead) and `brand-dark` (the H1); a page's chip, and the chosen one: measured at `5f7e83f` with `scripts/measure-text-contrast.ts --all-text` on `main` of the seven with the demo dataset at the five widths (§7.9, §9.9, #712) | 5.15:1 (375 px), 13.85:1 and 9.98:1 (320 px) or more; 16.54:1 and 12.21:1 |
+| On `/about`'s cards, each over its tint and its wave, `brand-dark` (the name) and `text-primary` (the summary): the same run (§8.4, #712) | `sage`, the lowest, 7.06:1 and 9.78:1; `sun` 7.88:1 and 10.87:1; `blue` 8.76:1 and 12.01:1; the others 9.84:1 and 13.36:1 or more |
+| In a framed table on `/about/organization`: `brand-dark` (a column's name) on `surface-soft`; `text-primary` (a cell) on `surface-base`: the same run, with two made-up tables (§9.9, #712) | 10.94:1; 16.54:1 |
+| `brand-primary` focus ring on those pages: of a breadcrumb link and of a chip, on the hero; of a card, on `bg-page`; of a file row's title and its button, inside the row: measured with `scripts/measure-focus-contrast.ts` at the five widths, a card's at `7c01e82` and the others at `5f7e83f` (§7.3, §7.5, §8.4, #712) | under the ring 5.51:1 and 5.40:1; 6.09:1; 6.45:1 or more. Beside it 1 % or less of a ring's neighbours are under 3:1, blended pixels at the edge of a chip, a card or a row |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -536,16 +539,15 @@ is stated in text with colour in support.
   tile's label, takes `font-heading`. Until Mitr's files arrive its text shows in Anuphan.
 - **Feature 021's scale** is §3.1's first table. The Homepage has it, and every page that opens on the light hero (`InnerHero`, §7.9); the body of a News item and of a Basic Page keeps
   `body-large` (§9.3, §9.9). The sizes below are of a page that waits for its ticket.
-- **Headings:** the H1 in an inner page's light hero is `page-title` or `page-title-44` (§3.1). Another
-  page's H1 is H3 size below `sm`, H2 size from `sm` and H1 size from `lg`; the H1 on
-  the deep field is `section-title` instead, under its label (§7.8). A Homepage section's H2 is `section-heading` (§8). The
+- **Headings:** the H1 in an inner page's light hero is `page-title` or `page-title-44` (§3.1); the H1 on
+  the deep field is `section-title`, under its label (§7.8). A Homepage section's H2 is `section-heading` (§8). The
   Homepage's H1, the site title, is out of sight: the hero's headline shows in its place (§8.1).
   The Leadership strip's H2 is `card-title`, its compact heading (§8.5). Keep the `h1` → `h2`
   → `h3` order whatever the visual size.
 - **A size beyond the scale** is `section-title`, up to 42 / 54, a list page's H1 on the deep field
   (§7.8). The header's title scales with the window below 411 px (§7.4).
 - **Copy:** concise, natural Thai. Dates and categories sit below the title in emphasis, wherever
-  they come: on a Post page's header or hero the publication date, on the News lists'
+  they come: in a Post page's hero the publication date, on the News lists'
   cards the publication date, with the Health Topic after it on Health News,
   on an Activity's cards and in its page's hero the Activity date, with the place after it on the list, and on a text card the Health Topic and the date, come before it, and Health Content's review date and the Health Topics of a News item or a Health Content after the summary; an Activity's page has its publication date over the title and when and where it was held under it, an Announcement's its types over the title and its state and dates under it, and a Document's its type over the title and its status, the next one and its facts under it (§7.3, §8.6, §8.10, §9.1 to §9.5, §9.14).
   Colour is never the only cue. No hard-coded dates, opening hours, news, phone numbers or service status.
@@ -1168,7 +1170,8 @@ without a breadcrumb.
 
 - **The field** is the deep green field (`DeepField`, the
   `deep-field` utility): lower corners of radius 32 (24 below `sm`), `surface-base` text and
-  the `accent-warm` focus ring. What lies on it is little, from a measure on the prototype (spec
+  the `accent-warm` focus ring, a breadcrumb link's 6.01:1 or more, read with `scripts/measure-focus-contrast.ts`
+  at 320 px at `47fc28a` on a header that lay on the field then (#316, #318). What lies on it is little, from a measure on the prototype (spec
   #280 "Measured in the prototype": with more glows and rings a list's lead read 3.42:1
   and an outlined link's words 2.47:1):
   - from `sm` its glow is small, 28 % of the field's width by 12 rem at the upper right corner;
@@ -1554,7 +1557,8 @@ rules" 2):
   28 to 56 px under the hero, then the pager; without a Document "ยังไม่มีเอกสาร" and the page's name in the
   empty state, with `folder`, and past the last page "ไม่พบเอกสารในหน้านี้" with the way back.
 - **ผู้บริหาร and บุคลากร** have the leaders' cards and the units' panels of Feature 012 (§7.3) under the hero, on
-  `bg-page` at the same room, and `EmptyState`, until #713 (Product Owner: the same comment, item 1).
+  `bg-page` at the same room, and `EmptyState`, each with an edge under forced colours, until #713 (Product Owner:
+  the same comment, item 1).
 - **Motion** (§8.12): the drawings play their round; each file row, leader's card and unit's panel reveals; the
   chips, the pager and the empty state show at once.
 - `tests/browser/public-about.spec.ts` "the six pages of the About section" reads the hero and the chips on each of
@@ -2361,13 +2365,15 @@ the light hero (§7.9), with `station` and `heart` as its drawings.
   `brand-dark` words at 600; a 1 px `border-default` line between two rows and none between two columns; no
   stripes, and nothing under the pointer. Its words are `15` with a line height of 1.5, 10 px over and under and
   12 px at the sides of a cell, 8 px below `sm`. They wrap inside their cells, so a table of up to six columns
-  never scrolls sideways, at a text size of 200 % too: six columns on a phone break words. From `sm` a column is
-  at least as wide as the longest word of its name. A table whose columns can narrow no further scrolls inside
-  its frame. One that ends the text adds no room of its own under it. The alignment and the merged cells staff
+  with names in ordinary words never scrolls sideways, at a text size of 200 % too: six columns on a phone break words.
+  From `sm` a column is at least as wide as the longest word of its name. A table whose columns can narrow no
+  further, such as one of twelve on a phone, scrolls inside its frame (Product Owner, 2027-01-01: #712 comment
+  8267545714). One that ends the text adds no room of its own under it. The alignment and the merged cells staff
   set stay, and the widths staff set give way where the column has no room for them. A table anywhere else on the site keeps
   EmDash's look and scrolls inside its own box.
 - `tests/browser/public-about.spec.ts` "/about/organization" reads the preview, the text, the table's look and its
-  fit by width, and the motion.
+  fit by width, and the motion. No case reads this page's text without JavaScript, a link in a cell or a table in
+  `/about`'s own text.
 
 The canonical addresses, the heads' titles and descriptions, the 404 of a missing Basic Page and of an unpublished
 `organization`, the 301 of `/pages/about` and `/pages/organization` with the query string, and the signed previews
@@ -4262,7 +4268,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   centred light hero, and the labels "เกี่ยวกับเรา" and "บุคลากร" with their icon tiles leave them. `/about` shows the
   six as cards with a drawing, each on a tint of its own by name, with their whole leads on a phone too, and its text on white (§8.4, §9.9).
   Each of the six has the six as chips (§7.9). The organization page's tables stand in a frame, and their words
-  wrap in place of scrolling sideways (§3, §9.9). The three Document pages list file rows with the pager and the
+  wrap before a table scrolls inside its frame (§3, §9.9). The three Document pages list file rows with the pager and the
   empty state of `/documents` (§7.3, §7.9), and the leaders' cards and the units' panels stay under the new
   hero until #713. "เอกสารที่เกี่ยวข้อง" loses its label and its folder tile on the last two pages that had them.
   `AboutHero`, `ServiceCardGrid` and `DocumentList` are new, the last two from the grids of three pages and the
@@ -4271,4 +4277,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `DocumentFacts`, `FileTile` and `FileDownloadLink` leave with their last user, and `DeepField` has one kind. §2, §3,
   §3.1, §3.2, §4, §5, §5.1, §7.1, §7.3, §7.5, §7.6, §7.8, §7.9, §8.4, §8.12, §9, §9.1, §9.9 and §10 follow. No
   token changes. Authority: spec #692 "About", "Service card", "Shared pieces" and "New rules" 5, and #712
-  comment 8259886955.
+  comments 8259886955 and 8267545714.

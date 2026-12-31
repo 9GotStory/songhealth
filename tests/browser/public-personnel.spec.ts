@@ -73,6 +73,7 @@ import {
 	aboutChips,
 	HERO_WIDTHS,
 	fluid,
+	keepsEdge,
 	sectionAround,
 	itemPageMotion,
 	roundsOf,
@@ -149,6 +150,14 @@ async function roomsAround(page: Page, block: Locator) {
 	return [hero && Math.round(y - hero.y - hero.height), Math.round(footer.y - y - height)];
 }
 
+/** Whether `part` keeps an edge under forced colours, which the page has for this reading alone. */
+async function edgeUnderForcedColours(page: Page, part: Locator) {
+	await page.emulateMedia({ forcedColors: "active" });
+	const edge = await keepsEdge(part);
+	await page.emulateMedia({ forcedColors: "none" });
+	return edge;
+}
+
 /** What of a page's hero shows at once as it opens. */
 const heroWords = (page: Page) => [
 	page.getByRole("heading", { level: 1 }),
@@ -195,8 +204,9 @@ test("/about/leadership and /about/personnel show their empty states while no pu
 		await expectAccessibleAtEachWidth(page, `${path} empty`);
 	}
 
-	// Each page's empty state shows at once with motion allowed, 56 px under the hero and over the
-	// footer, in a window too low to leave room under it by itself.
+	// Each page's empty state shows at once with motion allowed, under the six chips, 56 px under the
+	// hero and over the footer, in a window too low to leave room under it by itself, and keeps an
+	// edge under forced colours.
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	const emptyState = async (path: string, message: string) => {
 		await page.setViewportSize({ width: 1440, height: 300 });
@@ -205,14 +215,19 @@ test("/about/leadership and /about/personnel show their empty states while no pu
 		await expect(state).toBeVisible();
 		expect(await entersAfter(state), `${path}: the empty state shows at once`).toBe(-1);
 		// The message's white card.
-		return roomsAround(page, state.locator("xpath=.."));
+		const card = state.locator("xpath=..");
+		return [
+			...(await roomsAround(page, card)),
+			await aboutChips(page).getByRole("link").count(),
+			await edgeUnderForcedColours(page, card),
+		];
 	};
 	expect([
 		await emptyState(LEADERSHIP.path, "ยังไม่มีข้อมูลผู้บริหาร"),
 		await emptyState(PERSONNEL.path, "ยังไม่มีข้อมูลบุคลากร"),
 	]).toEqual([
-		[56, 56],
-		[56, 56],
+		[56, 56, 6, true],
+		[56, 56, 6, true],
 	]);
 });
 
@@ -738,10 +753,13 @@ test("the featured card is white with the deep shadow and radius 24, its ringed 
 	expect(seen, "the featured card and another card").toEqual(expected);
 });
 
-test("the leaders' cards stand on the page's colour, 28 to 56 px under the hero and over the footer", async ({
+test("the leaders' cards stand on the page's colour, 28 to 56 px under the hero and over the footer, and each keeps an edge under forced colours", async ({
 	page,
 }) => {
-	await publish(await createPerson("ผู้บริหารใต้ส่วนหัว", { leadership_order: 1 }));
+	await publish(
+		await createPerson("ผู้บริหารใต้ส่วนหัว", { leadership_order: 1 }),
+		await createPerson("ผู้บริหารคนถัดมา", { leadership_order: 2 }),
+	);
 	await page.goto(LEADERSHIP.path);
 	const { grid } = cardList(page);
 	const tint = await tokenColor(page, "bg-page");
@@ -753,6 +771,12 @@ test("the leaders' cards stand on the page's colour, 28 to 56 px under the hero 
 		seen[width] = [(await sectionAround(grid))[0], ...(await roomsAround(page, grid))];
 		expected[width] = [tint, room, room];
 	}
+	const cards = page.getByRole("main").getByRole("article");
+	seen.edges = [
+		await edgeUnderForcedColours(page, cards.first()),
+		await edgeUnderForcedColours(page, cards.nth(1)),
+	];
+	expected.edges = [true, true];
 	expect(seen).toEqual(expected);
 });
 
@@ -1079,7 +1103,7 @@ test("a unit's panel is white with the card shadow and radius 24 and 20 px of pa
 	expect(seen, "a unit's panel and a person's row").toEqual(expected);
 });
 
-test("the units' panels stand on the page's colour, 28 to 56 px under the hero and over the footer", async ({
+test("the units' panels stand on the page's colour, 28 to 56 px under the hero and over the footer, and keep an edge under forced colours", async ({
 	page,
 }) => {
 	await publish(await createPerson("บุคลากรใต้ส่วนหัว"));
@@ -1094,6 +1118,9 @@ test("the units' panels stand on the page's colour, 28 to 56 px under the hero a
 		seen[width] = [(await sectionAround(block))[0], ...(await roomsAround(page, block))];
 		expected[width] = [tint, room, room];
 	}
+	const panel = page.getByRole("main").getByRole("region").first();
+	seen.edge = await edgeUnderForcedColours(page, panel);
+	expected.edge = true;
 	expect(seen).toEqual(expected);
 });
 

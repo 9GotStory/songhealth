@@ -125,7 +125,9 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`src/database/repositories/content.ts` `unpublish`), so links changed after it are compared with
   the wrong start: with A changed to B and published, then the entry unpublished, changed back to A
   and published, B stays (#712, seen on `/about`'s Documents). Written while the entry is published,
-  the draft starts from the columns, which hold no such selection, and the links come out as saved.
+  the draft starts from the columns, which hold no such selection, with the live links read beside
+  them (`src/emdash-runtime.ts`: `baseData` is `existing.data` without a draft, and
+  `liveReferenceSelection`), and the links come out as saved.
 - A field on the child side of a relation, such as a Service's `offering_facilities`, reads its
   targets in the order the links were created, not an order staff set
   (`src/database/repositories/relation.ts` `getParentsPageById`). Saving either side's field writes

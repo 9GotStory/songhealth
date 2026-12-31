@@ -147,7 +147,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
   #242 comment 6797113372, item 1). Every
   row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
-  `surface-soft`, its icon `brand-primary`, its type `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
+  `surface-soft`, its icon `brand-primary`; §3.2; spec #417 decision 12; spec #432 decision 10), which
   holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
   #704), and so are a file row's (`FileRow`: §7.3; #704)
   and a directory row's (`DirectoryRow`: §7.3; #706, #708), a MOIT's number in it `brand-dark` (#709).

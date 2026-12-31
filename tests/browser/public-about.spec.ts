@@ -485,8 +485,10 @@ test("while no Document is published, นโยบาย, แผนงาน and
 				rows: await rows.count(),
 				pager: await pager.count(),
 				empty: await emptyStateShown(message, hero),
+				chips: await aboutChips(page).getByRole("link").count(),
 			};
 			expected[path] = {
+				chips: ABOUT_CHIPS.length,
 				status: 200,
 				rows: 0,
 				pager: 0,
@@ -682,6 +684,8 @@ test.describe("a full page of แผนงาน", () => {
 		await pager.getByRole("link", { name: "หน้าถัดไป" }).click();
 		await expect(page).toHaveURL(`${PATH}?page=2`);
 		expect(await listed(), "the second page").toEqual(titles.slice(DOCUMENT_PAGE_SIZE));
+		const chosen = aboutChips(page).getByRole("link", { name: "แผนงาน", exact: true });
+		await expect(chosen, "the second page's chip").toHaveAttribute("aria-current", "true");
 		await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 			"href",
 			`${origin}${PATH}?page=2`,
@@ -694,6 +698,7 @@ test.describe("a full page of แผนงาน", () => {
 			label: "กลับไปหน้าแรกของรายการ",
 		};
 		const response = await page.goto(`${PATH}?page=10000`);
+		await expect(chosen, "the chip past the last page").toHaveAttribute("aria-current", "true");
 		expect([response?.status(), await hero.count(), await emptyViewShown(page, past)]).toEqual([
 			200,
 			1,
@@ -786,7 +791,7 @@ test.describe("a full page of แผนงาน", () => {
 	});
 });
 
-test("on /about, โครงสร้างองค์กร and แผนงาน every text is whole from 320 to 1,440 px with the longest title and a long web address in the summary, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+test("on /about, โครงสร้างองค์กร and the three Document pages every text is whole from 320 to 1,440 px with the longest title and a long web address in the summary, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
 	page,
 	playwright,
 	baseURL,
@@ -810,6 +815,8 @@ test("on /about, โครงสร้างองค์กร and แผนง�
 		"/about/organization",
 		"/about/plans",
 		"/about/plans?page=10000",
+		"/about/policies",
+		"/about/results",
 	]);
 });
 
@@ -1358,8 +1365,11 @@ test.describe("the six pages of the About section", () => {
 					(await hero.locator("svg.lucide").count()) -
 						(await breadcrumb.locator("svg.lucide").count()),
 				wave: open && (await waveAndNext(hero)),
+				// The chips' names alone: what the row is called is not in sight.
+				row: open && (await chips.innerText()).split(/\s+/),
 			};
 			expected[href] = {
+				row: ABOUT_CHIPS.map(([label]) => label),
 				title: [title],
 				lead: [lead],
 				words: ["หน้าแรก", "เกี่ยวกับเรา", title, title].join(" | "),
@@ -2313,7 +2323,7 @@ test.describe("accessibility and reflow", () => {
 	test.beforeAll(async () => {
 		const policy = await createDocument("a11y", "policy");
 		await publish("documents", policy);
-		// The longest title a Basic Page's fixture holds, on the field and in its related row, so
+		// The longest title a Basic Page's fixture holds, in the hero and in its related row, so
 		// nothing passes the window at 320 px (Feature 012 #368).
 		const related = await createSyntheticDocument(admin, "a11y-related", {
 			data: { title: `${SYNTHETIC_FIXTURE_MARK} เอกสาร ${LONG_TITLE}` },

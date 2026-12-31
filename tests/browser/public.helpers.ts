@@ -1155,8 +1155,8 @@ const tileLinesIn = (page: Page, lines: readonly ExpectedTileLine[]) =>
 
 /**
  * The light row tile as spec #417 sets it ("The light row tile", P1 A): hidden from assistive
- * technology, on flat `surface-soft` without an edge, with `lines` in order, each in its token: the
- * icon `brand-primary`, the file's type `brand-dark`.
+ * technology, on flat `surface-soft` without an edge, with `lines` in order, each in its token: a
+ * search result's holds an icon alone, in `brand-primary`.
  */
 export async function lightRowTile(page: Page, lines: readonly ExpectedTileLine[]) {
 	return {
@@ -2597,15 +2597,13 @@ export async function keyboardHrefsFrom(page: Page, start: Locator, count: numbe
 export const gutterAt = (width: number) => (width < 768 ? 16 : width < 1100 ? 24 : 40);
 
 /**
- * A page as it lies on the deep field, such as /contact: the field, the breadcrumb, the header and
- * the title.
+ * A page as it lies on the deep field, such as /contact: the field, the breadcrumb and the title.
  */
 export function fieldParts(page: Page) {
 	const field = deepField(page);
 	return {
 		field,
 		breadcrumb: field.getByRole("navigation", { name: "เส้นทางนำทาง" }),
-		header: field.locator("header"),
 		title: field.getByRole("heading", { level: 1 }),
 	};
 }
