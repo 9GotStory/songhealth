@@ -4,7 +4,7 @@
 // holds the Reference number under เลขอ้างอิงของคุณ and the sentence on keeping it, the handling
 // sentence and the way back to /contact.
 //
-// The number stays on one line (#512 comment 7557355131, item 4): 34 px from `sm`, 24 px below it
+// The number keeps to one line (#512 comment 7557355131, item 4): 34 px from `sm`, 24 px below it
 // and 19 px in a box under 16 rem, which cannot hold the widest letters at 24. In a box under 13
 // rem, a phone's at a text size of 200%, no size of it fits, and it breaks after a hyphen alone
 // (Product Owner, #711 comment 8255348948, item 2).
@@ -54,7 +54,7 @@ const LABEL_CELL = "inline-flex items-center justify-center gap-2 [grid-area:1/1
 			<p
 				translate="no"
 				data-reference-number
-				class="text-[1.2rem] leading-[1.4] font-bold tracking-[0.06em] whitespace-nowrap text-brand-dark tabular-nums max-sm:@min-[16rem]:text-h3 sm:text-h2 @max-[13rem]:whitespace-normal"
+				class="text-[1.2rem] leading-[1.4] font-bold tracking-[0.06em] text-brand-dark tabular-nums max-sm:@min-[16rem]:text-h3 sm:text-h2"
 			>
 				{referenceNumber.split(/(?<=-)/).map((part, index) => (
 					<>

@@ -1968,7 +1968,7 @@ test("every text of the page is whole from 320 to 1,440 px in the form, the refu
 	);
 });
 
-test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone", async ({
+test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone, and the copy button stays inside the box", async ({
 	playwright,
 	baseURL,
 }) => {
@@ -1990,7 +1990,18 @@ test("at a text size of 200% on a 320 px screen, where no line holds it, the wid
 				}
 				return [...rows.values()];
 			});
-		expect(lines, "the widest number's lines at 320 px and 200%").toEqual(["SH-", "WWWW-", "WWWW"]);
+		const past = await feedbackParts(large)
+			.sent.locator("[data-copy-reference]")
+			.evaluate((button) => {
+				const box = button.closest("div:has(> [role=status])")!;
+				const room =
+					box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight);
+				return button.getBoundingClientRect().right > room + 0.5;
+			});
+		expect({ lines, past }, "the widest number and the button at 320 px and 200%").toEqual({
+			lines: ["SH-", "WWWW-", "WWWW"],
+			past: false,
+		});
 	});
 });
 
