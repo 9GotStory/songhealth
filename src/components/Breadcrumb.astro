@@ -13,14 +13,16 @@
 //
 // On an inner page's light hero, `onHero`, it is one line, its links 44 px high, and only the
 // current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28: #698 comment
-// 8138046527, item 2). Each link's target is 44 px wide at least: "ITA" is narrower, and its target
-// reaches past its words, which stand as far from the separators as every other name (Product
-// Owner, 2026-12-31: #709 comment 8242854378, item 2). Where one line would leave the current label
-// no room, it takes a line of its own and the ancestors may wrap: under three ancestors below `sm`
-// (#700 comment 8154288090, item 1), and otherwise in a window under 15 times the visitor's text
-// size, 480 px at 200%, which no phone is at the usual size (#700 comment 8156577440); an ancestor
-// longer than that window, such as the Health Service Directory's, then takes a second line (#706).
-// It starts at the left or stands in the middle, as the hero's words do (InnerHero.astro).
+// 8138046527, item 2). Each link is 44 px wide at least. "ITA", a name
+// under four characters, is narrower: it has 11 px of room at each side, taken back outside, so its
+// words stand as far from the separators as every other name's (Product Owner, 2026-12-31: #709
+// comment 8242854378, item 2), and its focus ring lies in that room, clear of them. Where one line
+// would leave the current label no room, it takes a line of its own and the ancestors may wrap:
+// under three ancestors below `sm` (#700 comment 8154288090, item 1), and otherwise in a window
+// under 15 times the visitor's text size, 480 px at 200%, which no phone is at the usual size (#700
+// comment 8156577440); an ancestor longer than that window, such as the Health Service Directory's,
+// then takes a second line (#706). It starts at the left or stands in the middle, as the hero's
+// words do (InnerHero.astro).
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import type { Crumb } from "../lib/navigation";
 
@@ -82,8 +84,8 @@ const ownLine =
 					<a
 						class:list={[
 							"underline underline-offset-4",
-							onHero &&
-								"relative inline-flex min-h-11 items-center after:absolute after:inset-y-0 after:left-1/2 after:w-[44px] after:-translate-x-1/2",
+							onHero && "inline-flex min-h-11 items-center",
+							onHero && item.label.length < 4 && "-mx-[11px] px-[11px] -outline-offset-3",
 							onField ? "text-surface-base" : "text-brand-primary hover:text-brand-dark",
 						]}
 						href={item.href}

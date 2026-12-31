@@ -1168,7 +1168,7 @@ which has them (§9.10).
 - **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line
   (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors and the separators keep
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
-  for assistive technology. An ancestor's target is 44 px high and wide at least. "ITA" is narrower, so its target reaches past its words, and they keep the 8 px every name has from a separator (Product Owner, 2026-12-31: #709 comment 8242854378, item 2). It is centred with a centred hero, and from `lg` no wider there than 66 % of the window, clear of the drawings at its sides (#706). Beside a card, from `lg`, it ends 108 px
+  for assistive technology. An ancestor's target is 44 px high and wide at least. "ITA" is narrower, so its target reaches 11 px past its words at each side, its focus ring inside it, and the words keep the 8 px every name has from a separator (Product Owner, 2026-12-31: #709 comment 8242854378, item 2). It is centred with a centred hero, and from `lg` no wider there than 66 % of the window, clear of the drawings at its sides (#706). Beside a card, from `lg`, it ends 108 px
   before the column's right edge, clear of the drawing at the card's upper corner (#700). Under three ancestors, as on a Health
   Content page (§9.14), a Health Report's (§9.6) and a Health Service's (§9.8), one line would leave a phone no room for the page's name: below `sm` (640 px at the usual text size, 1,280 px at 200 %) the name
   takes a line of its own, cut with an ellipsis, and the ancestors stay whole and wrap where a larger
