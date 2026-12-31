@@ -12,14 +12,13 @@
 // with such a heading shows the breadcrumb itself, on its field (ListHeading.astro).
 //
 // On an inner page's light hero, `onHero`, it is one line, its links 44 px high and wide at least,
-// "ITA" too (#709), and only the
-// current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28: #698
-// comment 8138046527, item 2). Where one line would leave the current label no room, it takes a
-// line of its own and the ancestors may wrap: under three ancestors below `sm` (#700 comment
-// 8154288090, item 1), and otherwise in a window under 15 times the visitor's text size, 480 px at
-// 200%, which no phone is at the usual size (#700 comment 8156577440); an ancestor longer than that
-// window, such as the Health Service Directory's, then takes a second line (#706). It starts at the
-// left or stands in the middle, as the hero's words do (InnerHero.astro).
+// "ITA" too (#709), and only the current label is cut, with an ellipsis (Feature 021 #698; Product
+// Owner, 2026-12-28: #698 comment 8138046527, item 2). Where one line would leave the current label
+// no room, it takes a line of its own and the ancestors may wrap: under three ancestors below `sm`
+// (#700 comment 8154288090, item 1), and otherwise in a window under 15 times the visitor's text
+// size, 480 px at 200%, which no phone is at the usual size (#700 comment 8156577440); an ancestor
+// longer than that window, such as the Health Service Directory's, then takes a second line (#706).
+// It starts at the left or stands in the middle, as the hero's words do (InnerHero.astro).
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import type { Crumb } from "../lib/navigation";
 
