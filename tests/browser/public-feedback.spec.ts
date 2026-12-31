@@ -778,7 +778,7 @@ test("a kind is chosen by the pointer or by the keyboard, whose arrows move amon
 	expect(seen, "the kinds chosen").toEqual(expected);
 });
 
-test("the fields: the details 7 rows with the static ไม่เกิน 3,000 ตัวอักษร under them at their start, the name, telephone and email optional, marked (ไม่บังคับ) in text-secondary-on-soft, with their autocomplete and input types, one under another below 768 px and three to a row from it, 16 px apart; each field 52 px high, radius 14, a 1.5 px border-input edge, its label at 16 px and 500; the replying sentence and the privacy notice at 15 px in text-primary, then ส่งเรื่อง, a 48 px brand-dark pill with the 20 px send, 12 rem wide at least and brand-primary under the pointer", async ({
+test("the fields: the details 7 rows with the static ไม่เกิน 3,000 ตัวอักษร under them at their start, the name, telephone and email optional, marked (ไม่บังคับ) in text-secondary-on-soft, with their autocomplete and input types, one under another below 768 px and from it the name and the telephone in two equal columns over the email across both, 16 px apart; each field 52 px high, radius 14, a 1.5 px border-input edge, its label at 16 px and 500; the replying sentence and the privacy notice at 15 px in text-primary, then ส่งเรื่อง, a 48 px brand-dark pill with the 20 px send, 12 rem wide at least and brand-primary under the pointer", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -890,19 +890,23 @@ test("the fields: the details 7 rows with the static ไม่เกิน 3,000
 		await page.setViewportSize({ width, height: 900 });
 		// The honeypot (#514) is an input no one sees, outside the grid.
 		const inputs = parts.card.locator(`input:not([type=radio]):not([name=${HONEYPOT}])`);
-		const [first, second] = await inputs.evaluateAll((elements) =>
+		const [first, second, email] = await inputs.evaluateAll((elements) =>
 			elements.map((element) => element.getBoundingClientRect().toJSON() as DOMRect),
 		);
 		layout[width] = {
 			perRow: await itemsPerRow(inputs),
 			across: width >= 768 ? Math.round(second.x - first.x - first.width) : null,
+			equal: width >= 768 ? Math.abs(second.width - first.width) < 1 : null,
+			emailEnds: [email.x - first.x, email.right - (width >= 768 ? second : first).right].map(
+				Math.round,
+			),
 			button: Math.round((await boxOf(parts.submit, "ส่งเรื่อง")).width),
 		};
 	}
 	seen.layout = layout;
-	const alone = { perRow: [1, 1, 1], across: null, button: 192 };
-	const three = { perRow: [3], across: 16, button: 192 };
-	expected.layout = { 320: alone, 767: alone, 768: three, 1024: three, 1440: three };
+	const alone = { perRow: [1, 1, 1], across: null, equal: null, emailEnds: [0, 0], button: 192 };
+	const pair = { perRow: [2, 1], across: 16, equal: true, emailEnds: [0, 0], button: 192 };
+	expected.layout = { 320: alone, 767: alone, 768: pair, 1024: pair, 1440: pair };
 	expect(seen, "the fields and the button").toEqual(expected);
 });
 
@@ -1578,13 +1582,13 @@ test.describe("the copy button", () => {
 		return { sent, button, number, read, settled };
 	}
 
-	test("it is an outlined pill: white, a border-input edge, brand-primary words, semibold, 14 px, 44 px high at least, surface-soft under the pointer, the 20 px copy before คัดลอก; the keyboard's focus rings it", async ({
+	test("it is an outlined pill: white, a border-input edge, brand-primary words, semibold, 14 px, 44 px high at least, bg-page with a brand-primary edge under the pointer, the 20 px copy before คัดลอก; the keyboard's focus rings it", async ({
 		page,
 	}) => {
 		const { sent, button } = await sentWithCopy(page);
 		const back = sent.getByRole("link", { name: "กลับหน้าติดต่อเรา" });
-		const [white, soft, primary, input] = await Promise.all(
-			["surface-base", "surface-soft", "brand-primary", "border-input"].map((name) =>
+		const [white, ground, primary, input] = await Promise.all(
+			["surface-base", "bg-page", "brand-primary", "border-input"].map((name) =>
 				tokenColor(page, name),
 			),
 		);
@@ -1627,8 +1631,8 @@ test.describe("the copy button", () => {
 		);
 		expected.parts = ["svg 20", "คัดลอก"];
 		await quietly(button.hover(SHORT));
-		seen.hover = (await looks(button)).map((look) => look.fill);
-		expected.hover = [soft];
+		seen.hover = (await looks(button)).map(({ fill, edge }) => ({ fill, edge }));
+		expected.hover = [{ fill: ground, edge: ["1px", primary] }];
 		await page.mouse.move(0, 0);
 		// The keyboard reaches the button from the back link after it (a click in the card focuses
 		// `main`, the skip link's target, so Tab would start from the page's top).

@@ -5,20 +5,21 @@
 // send's alert first in the card.
 //
 // Its parts lie 24 px apart: the kinds; the corruption note; the details; under a rule,
-// ข้อมูลติดต่อกลับ with the three optional fields, side by side from `md`; under another, the
-// privacy notice and the button. The kinds are a fieldset of four radios whose cards are their
-// labels, one column below `sm` and two from `sm`; each radio is a real input no one sees, laid
-// over its whole card, so the card takes the pointer, and draws the chosen state and the keyboard's
-// ring through `has-checked` and `has-focus-visible` without a script. The radio is hidden by
-// `appearance: none` with the preflight's transparent fill and no border, never by opacity, which
-// the pages' "shown whole" reading counts as held back; its own ring gives way to the card's. The
-// check mark's room is kept on a card not chosen, so a choice moves no word. The browser checks
-// nothing (`novalidate`): the server refuses, and a refused field takes `aria-invalid`, its edge
-// and its message in `status-error`, the message under it and linked by `aria-describedby`. A
-// refused or failed answer opens the card with an alert in one look, the `status-error` edge on
-// `status-error-soft`: "ส่งเรื่องไม่ได้" over the summary sentence, or "ส่งเรื่องไม่สำเร็จ" over
-// the failed send's sentence (Product Owner, #513 comment 7568283528, item 1; spec #512). Under
-// ข้อมูลติดต่อกลับ lies a honeypot field no person sees or reaches (#514).
+// ข้อมูลติดต่อกลับ with the three optional fields, from `md` the name beside the telephone and
+// the email across the row under them, so a long address shows whole (Product Owner, #711 comment
+// 8257445155, item 1); under another, the privacy notice and the button. The kinds are a fieldset
+// of four radios whose cards are their labels, one column below `sm` and two from `sm`; each radio
+// is a real input no one sees, laid over its whole card, so the card takes the pointer, and draws
+// the chosen state and the keyboard's ring through `has-checked` and `has-focus-visible` without a
+// script. The radio is hidden by `appearance: none` with the preflight's transparent fill and no
+// border, never by opacity, which the pages' "shown whole" reading counts as held back; its own
+// ring gives way to the card's. The check mark's room is kept on a card not chosen, so a choice
+// moves no word. The browser checks nothing (`novalidate`): the server refuses, and a refused field
+// takes `aria-invalid`, its edge and its message in `status-error`, the message under it and linked
+// by `aria-describedby`. A refused or failed answer opens the card with an alert in one look, the
+// `status-error` edge on `status-error-soft`: "ส่งเรื่องไม่ได้" over the summary sentence, or
+// "ส่งเรื่องไม่สำเร็จ" over the failed send's sentence (Product Owner, #513 comment 7568283528, item 1;
+// spec #512). Under ข้อมูลติดต่อกลับ lies a honeypot field no person sees or reaches (#514).
 import CircleAlert from "@lucide/astro/icons/circle-alert";
 import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
 import Info from "@lucide/astro/icons/info";
@@ -214,9 +215,9 @@ const contactFields = [
 		<h2 class="text-row-title text-brand-dark">
 			<ThaiTitle text="ข้อมูลติดต่อกลับ" />
 		</h2>
-		<div class="grid gap-4 md:grid-cols-3">
+		<div class="grid gap-4 md:grid-cols-2">
 			{contactFields.map((field) => (
-				<div class="flex min-w-0 flex-col gap-1.5">
+				<div class="flex min-w-0 flex-col gap-1.5 md:last:col-span-2">
 					<label for={`feedback-${field.name}`} class={labelClass}>
 						{field.label}{" "}
 						<span class="text-14 font-normal text-text-secondary-on-soft">(ไม่บังคับ)</span>

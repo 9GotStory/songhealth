@@ -699,7 +699,7 @@ where an icon is a sign on a control or a fact.
     or title from body to body-large size, and a search result's row shows its round
     arrow (§7.3);
   - `md`, from 768 px: 24 px gutters, the tagline in the header, the menu's panel in three
-    columns (§7.4), text cards two to a row (§7.3), the Homepage's with their dates and summaries (§8.8), and the Feedback form's three optional fields side by side (§9.12);
+    columns (§7.4), text cards two to a row (§7.3), the Homepage's with their dates and summaries (§8.8), and the Feedback form's name beside its telephone (§9.12);
   - `lg`, from 1,024 px: desktop, with the two-column
     layout of a MOIT page and its table of contents and, on the Homepage, up to
     three Services, as in the Service catalog (§7.9), and four Quick Access tiles to a row (§8.11), four fiscal years on the ITA landing (§7.9), the Contact Summary's two halves side
@@ -2798,8 +2798,9 @@ pattern below is the one a later form follows. Its words, limits and answers are
   details 7 rows), radius 14, a 1.5 px `border-input` edge on white, 14 px inside, its words in `copy`;
   the page's own focus ring. Each takes its `autocomplete` and input type (`name`; `tel`; `email`).
   Under the details, at their start, "ไม่เกิน 3,000 ตัวอักษร" at `14` in `text-secondary-on-soft`,
-  static (#512 comment 7557355131, item 3; the field's `maxlength` is 3,000). The three optional
-  fields stand side by side from `md`, 16 px apart, one under another below; under them, with a 16 px
+  static (#512 comment 7557355131, item 3; the field's `maxlength` is 3,000). From `md` the name and
+  the telephone stand side by side, equally wide, with the email across the row under them, 16 px
+  apart, so a long address shows whole (#711 comment 8257445155, item 1); below `md` the three go one under another; under them, with a 16 px
   `info` in `brand-primary`, "หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้ แต่ยังติดตามเรื่องด้วย
   เลขอ้างอิงได้" at `15` in `text-primary`.
 - **The privacy notice and the button**: with a 16 px `lock`, in the look of the sentence above it,
@@ -2842,8 +2843,8 @@ pattern below is the one a later form follows. Its words, limits and answers are
   the button is under both at 320 to 375 px, beside both at 639 px, and at 440 px beside the L's
   and under the W's (`public-feedback.spec.ts` "a sent Feedback answers with its Reference
   number…", `letters`). It is an outlined pill: white, a 1 px `border-input` edge, `brand-primary`
-  words at label size, semibold, 44 px high at least, `surface-soft` under the pointer, and the page's
-  focus ring. A press, by pointer, Enter or Space, puts exactly the Reference number on the clipboard;
+  words at label size, semibold, 44 px high at least, and the page's focus ring. Under the pointer its fill is
+  `bg-page` and its edge `brand-primary`, since `surface-soft` is its box's own colour (#711 comment 8257445155, item 2). A press, by pointer, Enter or Space, puts exactly the Reference number on the clipboard;
   the label becomes "คัดลอกแล้ว" with the 20 px `check` in place of `copy` until the next press, and a
   visually hidden status (`role="status"`) says "คัดลอกเลขอ้างอิงแล้ว". Where the browser refuses the
   copy, the label becomes "คัดลอกไม่ได้", the number is selected for a copy by hand, and the status says
@@ -4476,9 +4477,9 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - **v2.0 the Feedback page (2026-12-31, Feature 021 #711):** the page leaves the deep field for the centred light
   hero, and with it the label "ติดต่อ" and the icon tile; the handling sentence is a white chip under the lead. The
   form lies in one white card with "ติดต่อทางอื่น" in another beside it from `lg`, the kinds are cards of a radio
-  group with a `brand-dark` edge on the chosen one, the three optional fields stand side by side from `md`, and the
+  group with a `brand-dark` edge on the chosen one, the name stands beside the telephone from `md` with the email under them, and the
   button is the filled pill. The sent state is one card in the middle with the Reference number in a `surface-soft`
   box, 19.2 px where 24 has no room for it, and "กลับหน้าติดต่อเรา" underlined text (§9.12). `FeedbackOtherWays` is new;
   `OfficeContactDetails` loses `other`, `ListHeading` its `under-lead` slot and `ActionLink` this page. §3.1, §3.2,
   §5, §6, §7.1, §7.9 and §8.12 follow. The token `hero-chip` leaves with its last user. Authority: spec #692 "Feedback"
-  and "Shared pieces", and #711 comment 8255348948.
+  and "Shared pieces", and #711 comments 8255348948 and 8257445155.

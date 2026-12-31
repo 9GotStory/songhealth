@@ -10,16 +10,17 @@
 // (Product Owner, #711 comment 8255348948, item 2).
 //
 // "คัดลอก" copies the number (Feature 018 #515; spec #512 "Mechanism": the site's second client
-// script; Product Owner, #515 comments 7577911855 and 7578700272, the icons 20 px). It is a
-// progressive enhancement: the button is `hidden` in the HTML, and the inline script at the end
-// shows it only where the browser has the Clipboard API, so without JavaScript, or without that
-// API, there is no button and the number stays selectable text. In a wrapping row 12 px from the
-// number, it sits beside it where the line holds both and under it where not. A press puts exactly
-// the number on the clipboard; the label becomes "คัดลอกแล้ว" with the 20 px `check` until the next
-// press, and the visually hidden status announces it. Where the browser refuses, the label becomes
-// "คัดลอกไม่ได้" and the number is selected for a copy by hand. The three labels, each its icon and
-// words centred, share one grid cell, so the button keeps the width of the longest and a press
-// never moves it; the hidden ones are `invisible`, out of its accessible name.
+// script; Product Owner, #515 comments 7577911855 and 7578700272, the icons 20 px; #711 comment
+// 8257445155, item 2, its look under the pointer). It is a progressive enhancement: the button is
+// `hidden` in the HTML, and the inline script at the end shows it only where the browser has the
+// Clipboard API, so without JavaScript, or without that API, there is no button and the number
+// stays selectable text. In a wrapping row 12 px from the number, it sits beside it where the line
+// holds both and under it where not. A press puts exactly the number on the clipboard; the label
+// becomes "คัดลอกแล้ว" with the 20 px `check` until the next press, and the visually hidden status
+// announces it. Where the browser refuses, the label becomes "คัดลอกไม่ได้" and the number is selected
+// for a copy by hand. The three labels, each its icon and words centred, share one grid cell, so
+// the button keeps the width of the longest and a press never moves it; the hidden ones are
+// `invisible`, out of its accessible name.
 import Check from "@lucide/astro/icons/check";
 import CircleCheckBig from "@lucide/astro/icons/circle-check-big";
 import Clock from "@lucide/astro/icons/clock";
@@ -67,7 +68,7 @@ const LABEL_CELL = "inline-flex items-center justify-center gap-2 [grid-area:1/1
 				type="button"
 				hidden
 				data-copy-reference
-				class="group inline-grid min-h-11 cursor-pointer items-center rounded-pill border border-border-input bg-surface-base px-5 py-2 text-label font-semibold text-brand-primary hover:bg-surface-soft @max-[13rem]:px-2"
+				class="group inline-grid min-h-11 cursor-pointer items-center rounded-pill border border-border-input bg-surface-base px-5 py-2 text-label font-semibold text-brand-primary hover:border-brand-primary hover:bg-bg-page @max-[13rem]:px-2"
 			>
 				<span class={`${LABEL_CELL} group-data-[copy]:invisible`}>
 					<Copy class="shrink-0" size={20} />
