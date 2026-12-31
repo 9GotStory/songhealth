@@ -1117,11 +1117,16 @@ describe("verify of the MOITs", () => {
 
 	type Answer = { status: number; location: string | null; body: string };
 
-	/** A MOIT page's header, as MoitPage.astro writes its counts. */
-	const moitPage = (counts: string): Answer => ({
+	/** A MOIT page's facts, as HeroFacts.astro writes each. */
+	const moitPage = (...facts: [label: string, words: string][]): Answer => ({
 		status: 200,
 		location: null,
-		body: `<p>${counts}</p>`,
+		body: `<dl class="mt-4">${facts
+			.map(
+				([label, words]) =>
+					`<div> <dt class="text-14">${label}</dt> <dd class="x"> ${words} </dd> </div>`,
+			)
+			.join("")}</dl>`,
 	});
 
 	/** A year's page listing `slugs`, as ItaYearPage.astro writes its links. */
@@ -1145,8 +1150,8 @@ describe("verify of the MOITs", () => {
 			moitPost(2, 2569, "<h5>1. รายงาน</h5>"),
 		]);
 		const responses = new Map<string, Answer>([
-			["/ita/moit-1-2569", moitPage("หลักฐาน 2 รายการ ใน 1 ข้อ")],
-			["/ita/moit-2-2569", moitPage("หลักฐาน 0 รายการ ใน 1 ข้อ")],
+			["/ita/moit-1-2569", moitPage(["หลักฐาน", "2 รายการ"], ["ข้อกำหนด", "1 ข้อ"])],
+			["/ita/moit-2-2569", moitPage(["หลักฐาน", "0 รายการ"], ["ข้อกำหนด", "1 ข้อ"])],
 			["/ita/2569", yearPage("moit-1-2569", "moit-2-2569")],
 			["/moit-1-2569/", redirect("/ita/moit-1-2569")],
 			["/moit-2-2569/", redirect("/ita/moit-2-2569")],
@@ -1189,7 +1194,10 @@ describe("verify of the MOITs", () => {
 
 	it("fails a MOIT page that shows less Evidence than the plan holds", async () => {
 		const target = await goodTarget();
-		target.responses.set("/ita/moit-1-2569", moitPage("หลักฐาน 1 รายการ ใน 1 ข้อ"));
+		target.responses.set(
+			"/ita/moit-1-2569",
+			moitPage(["หลักฐาน", "1 รายการ"], ["ข้อกำหนด", "1 ข้อ"]),
+		);
 		const result = await verifyTarget(target);
 		assert.deepEqual(result.moits, { planned: 2, passed: 1 });
 		assert.deepEqual(result.failures, ["/ita/moit-1-2569 shows 1 pieces of Evidence, not 2"]);
@@ -1197,7 +1205,7 @@ describe("verify of the MOITs", () => {
 
 	it("fails a MOIT page that shows no count of Evidence", async () => {
 		const target = await goodTarget();
-		target.responses.set("/ita/moit-1-2569", moitPage("หน้าอื่น"));
+		target.responses.set("/ita/moit-1-2569", moitPage(["หน้าอื่น", "ไม่มีจำนวน"]));
 		const result = await verifyTarget(target);
 		assert.deepEqual(result.failures, ["/ita/moit-1-2569 shows no pieces of Evidence, not 2"]);
 	});
@@ -1206,7 +1214,11 @@ describe("verify of the MOITs", () => {
 		const target = await goodTarget();
 		target.responses.set(
 			"/ita/moit-1-2569",
-			moitPage("หลักฐาน 2 รายการ ใน 1 ข้อ · ไฟล์ที่ไม่พร้อมให้บริการ 1"),
+			moitPage(
+				["หลักฐาน", "2 รายการ"],
+				["ข้อกำหนด", "1 ข้อ"],
+				["ไฟล์ที่ไม่พร้อมให้บริการ", "1 ไฟล์"],
+			),
 		);
 		const result = await verifyTarget(target);
 		assert.deepEqual(result.moits, { planned: 2, passed: 1 });

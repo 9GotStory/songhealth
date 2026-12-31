@@ -48,33 +48,42 @@ import {
 } from "./cms.helpers";
 import {
 	DESKTOP_VIEWPORT,
+	HERO_WIDTHS,
 	HOME_CRUMB,
 	MOBILE_VIEWPORT,
+	PHONE_VIEWPORT,
 	SECTION_CRUMBS,
+	boxOf,
 	expect,
 	expectBreadcrumb,
+	expectFocusRingWhole,
 	expectPreviewRenders,
 	expectSiteNotFound,
-	boxOf,
-	expectFocusRingWhole,
-	expectNoTextCutOff,
-	fieldEdge,
-	fieldParts,
-	FIELD_EDGE,
-	readHeaderMotion,
-	readHeaderOnField,
-	readListField,
-	readWholeAtTwoWidths,
-	ringsOverFieldUnbanded,
-	LIST_FIELD_LOOK,
+	expectTextsWhole,
+	fluid,
+	gutterAt,
+	heroLabelAsSpecified,
+	heroPills,
+	itemHeroAt,
+	itemPageKeyboard,
+	itemPageMotion,
+	itemPageMotionAsSpecified,
+	itemsPerRow,
+	keepsEdge,
+	lightsOf,
 	linkFacts,
+	readWholeAtTwoWidths,
+	shownBox,
 	siteTitleParts,
 	sitemapLocations,
+	smallTargets,
 	test,
 	testAccessibilityAndReflow,
+	textStyle,
 	thaiDate,
 	tokenColor,
 	tokenShadow,
+	waveAndNext,
 } from "./public.helpers";
 
 /** The suite's fiscal year, so the fixtures stay apart from the runtime's own. */
@@ -104,6 +113,18 @@ function card(page: Page, heading: string) {
 		.filter({ has: page.getByRole("heading", { level: 2, name: heading }) });
 }
 
+/** The label over the H1: "ITA ปีงบประมาณ พ.ศ. YYYY", its year on one line with "พ.ศ.". */
+const YEAR_LABEL = `ITA ปีงบประมาณ พ.ศ.\u00a0${FISCAL_YEAR}`;
+
+/** The facts in the hero, each its label and its words. */
+const factsOf = (page: Page) =>
+	page
+		.getByTestId("page-hero")
+		.locator("dl > div")
+		.evaluateAll((all) =>
+			all.map((fact) => ["dt", "dd"].map((part) => fact.querySelector(part)?.textContent?.trim())),
+		);
+
 /** The page's table of contents, its panel. */
 const tableOfContents = (page: Page) => page.getByRole("navigation", { name: "สารบัญข้อกำหนด" });
 
@@ -118,13 +139,6 @@ const LONGEST_REQUIREMENT = "ข้อกำหนดทดสอบความ
 	.repeat(5)
 	.slice(0, 237)
 	.concat("ก");
-
-/** A part's type (size, line height, weight) and colour. */
-const textLook = (part: Locator) =>
-	part.evaluate((element) => {
-		const style = getComputedStyle(element);
-		return { type: [style.fontSize, style.lineHeight, style.fontWeight], colour: style.color };
-	});
 
 /** A box's fill, shadow and corner. */
 const boxLook = (part: Locator) =>
@@ -227,11 +241,8 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 	expect(response?.status(), "GET the MOIT page").toBe(200);
 	const main = page.getByRole("main");
 	await expect(main.getByRole("heading", { level: 1 })).toHaveText(moit.heading);
-	await expect(main.getByText(`ITA ปีงบประมาณ พ.ศ. ${FISCAL_YEAR}`)).toBeVisible();
+	await expect(main.getByText(YEAR_LABEL)).toBeVisible();
 	await expect(main.getByText(summary)).toBeVisible();
-	await expect(main.getByText("หลักฐาน 6 รายการ ใน 2 ข้อ")).toContainText(
-		`ปรับปรุงล่าสุด ${thaiDate(updatedOn)}`,
-	);
 	await expectBreadcrumb(
 		page,
 		[HOME_CRUMB, SECTION_CRUMBS.ita, [`ปีงบประมาณ ${FISCAL_YEAR}`, `/ita/${FISCAL_YEAR}`]],
@@ -310,6 +321,11 @@ test("a MOIT page shows its header, and its Evidence grouped under its Requireme
 	expect(served.status(), "EmDash serves the file at that address").toBe(200);
 	expect(served.headers()["content-type"]).toBe("application/pdf");
 	expect(served.headers()["content-disposition"], "as a download").toMatch(/^attachment/);
+	expect(await factsOf(page), "the facts").toEqual([
+		["หลักฐาน", "6 รายการ"],
+		["ข้อกำหนด", "2 ข้อ"],
+		["ปรับปรุงล่าสุด", thaiDate(updatedOn)],
+	]);
 });
 
 test("a link block to the site's own full address leads to a page of this site and opens in place", async ({
@@ -386,9 +402,6 @@ test("a file deleted from the library shows the unavailable pill with status 200
 	await expect(pill, "the Round still shows").toContainText("รอบ 12 เดือน");
 	await expect(pill.getByRole("link", { name: goneLabel })).toHaveCount(0);
 	await expect(pill.getByRole("link", { name: "ติดต่อเรา" })).toHaveAttribute("href", "/contact");
-	await expect(main.getByText("หลักฐาน 3 รายการ ใน 1 ข้อ")).toContainText(
-		"ไฟล์ที่ไม่พร้อมให้บริการ 1",
-	);
 	const html = await page.content();
 	for (const detail of [gone.storageKey, gone.mediaId, gone.filename]) {
 		expect(html.includes(detail), `the page must not reveal ${detail}`).toBe(false);
@@ -397,9 +410,14 @@ test("a file deleted from the library shows the unavailable pill with status 200
 	expect(await main.getByRole("heading").allTextContents(), "every heading stays").toEqual(
 		headingsBefore,
 	);
+	expect(await factsOf(page), "the facts count the file apart").toEqual([
+		["หลักฐาน", "3 รายการ"],
+		["ข้อกำหนด", "1 ข้อ"],
+		["ไฟล์ที่ไม่พร้อมให้บริการ", "1 ไฟล์"],
+	]);
 });
 
-test("a draft, unpublished or trashed MOIT and an unknown slug answer the site 404, and a signed preview renders the draft with the header on the field", async ({
+test("a draft, unpublished or trashed MOIT and an unknown slug answer the site 404, and a signed preview renders the draft with the same hero", async ({
 	page,
 }) => {
 	const evidence = [requirementBlock("1", "ข้อกำหนดของฉบับร่าง")];
@@ -423,16 +441,26 @@ test("a draft, unpublished or trashed MOIT and an unknown slug answer the site 4
 		`/ita/${draft.slug}`,
 	);
 	await expect(card(page, "1. ข้อกำหนดของฉบับร่าง")).toBeVisible();
-	// The same header as a published MOIT's: the pill, "MOIT 4" opening the H1, the counts line.
-	const { seen, expected } = await readHeaderOnField(page, {
-		pills: [{ words: `ITA ปีงบประมาณ พ.ศ. ${FISCAL_YEAR}`, look: "outlined" }],
-		titlePrefix: "MOIT 4",
+	// The same hero as a published MOIT's: the year's label, "MOIT 4" over the title, the facts.
+	const hero = page.getByTestId("page-hero");
+	expect(
+		{
+			label: await hero.getByText(YEAR_LABEL, { exact: true }).count(),
+			prefix: await hero
+				.getByRole("heading", { level: 1 })
+				.getByText(/^MOIT 4$/)
+				.count(),
+			facts: await factsOf(page),
+		},
+		"the preview shows the hero",
+	).toEqual({
+		label: 1,
+		prefix: 1,
+		facts: [
+			["หลักฐาน", "0 รายการ"],
+			["ข้อกำหนด", "1 ข้อ"],
+		],
 	});
-	seen.counts = await fieldParts(page)
-		.header.getByText(/^หลักฐาน \d+ รายการ/)
-		.allInnerTexts();
-	expected.counts = ["หลักฐาน 0 รายการ ใน 1 ข้อ"];
-	expect(seen, "the preview shows the header on the field").toEqual(expected);
 });
 
 test("a MOIT page carries its title, description, absolute canonical address and OG tags, with the SEO fields first, and the sitemap lists it but never a draft", async ({
@@ -562,15 +590,13 @@ function longEvidence(pdf: SyntheticPdf, requirements = 18): Record<string, unkn
 }
 
 /**
- * A MOIT's page on the deep field (Feature 013 #395; spec #392 "A MOIT's page: the header",
- * decisions 3, 8 and 13): the Post page's header, with the fiscal year in its outlined pill and
- * the H1 no larger than H2 size; and its body over the field's lower edge (Feature 013 #396; spec
- * #392 "A MOIT's page: the body over the field's edge", decision 13; #396 comment 7080124411).
+ * A MOIT's page (Feature 021 #710; spec #692 "The pages"; docs/design/DESIGN.md §9.11): the centred
+ * light hero, the contents over or beside the Requirement cards on the page's tint, the Evidence,
+ * and the two buttons to the MOITs around it.
  */
-test.describe("the page on the field", () => {
-	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปตัวชี้วัดบนพื้นสีเขียว`;
+test.describe("the page", () => {
+	const summary = `${SYNTHETIC_FIXTURE_MARK} สรุปตัวชี้วัดใต้ชื่อเรื่อง`;
 	const updatedOn = "2026-09-23T17:30:00.000Z";
-	const yearPill = `ITA ปีงบประมาณ พ.ศ. ${FISCAL_YEAR}`;
 	/** Summary, date, two Requirements and Evidence. */
 	let full: MoitFixture;
 	/** No summary, no date, and a file that cannot be served. */
@@ -581,9 +607,11 @@ test.describe("the page on the field", () => {
 	let empty: MoitFixture;
 	/** A Requirement without Evidence (#396 comment 7080124411, item 1). */
 	let zero: MoitFixture;
+	/** Each kind of Evidence under one Requirement, and a Requirement without any. */
+	let kinds: MoitFixture;
 	/**
 	 * Evidence before the first Requirement; a Requirement of 238 characters with a sub-Requirement;
-	 * one without a number; one without Evidence.
+	 * one without a number, with a label and a host that have no space; one without Evidence.
 	 */
 	let shapes: MoitFixture;
 	/** Eighteen Requirements. */
@@ -593,7 +621,7 @@ test.describe("the page on the field", () => {
 		const pdf = await uploadSyntheticPdf(admin);
 		const gone = await uploadSyntheticPdf(admin);
 		full = await createMoit(
-			"field-full",
+			"page-full",
 			14,
 			[
 				requirementBlock("1", "ข้อกำหนดใต้ส่วนหัว"),
@@ -603,398 +631,344 @@ test.describe("the page on the field", () => {
 			],
 			{ data: { summary, updated_on: updatedOn } },
 		);
-		bare = await createMoit("field-bare", 15, [
+		bare = await createMoit("page-bare", 15, [
 			requirementBlock("1", "ข้อกำหนดที่มีไฟล์ที่ถูกลบ"),
 			fileBlock("1.1 ไฟล์ที่ยังอยู่", pdf),
 			fileBlock("1.2 ไฟล์ที่ถูกลบ", gone),
 		]);
 		noRequirement = await createMoit(
-			"field-no-requirement",
+			"page-no-requirement",
 			16,
 			[fileBlock("คู่มือการประเมินของตัวชี้วัด", pdf)],
 			{ data: { updated_on: updatedOn } },
 		);
-		empty = await createMoit("field-empty", 17, []);
-		zero = await createMoit("field-zero", 18, [
+		empty = await createMoit("page-empty", 17, []);
+		zero = await createMoit("page-zero", 18, [
 			requirementBlock("1", "ข้อกำหนดที่ยังไม่มีหลักฐานเลย"),
 		]);
-		shapes = await createMoit("field-shapes", 19, [
+		kinds = await createMoit("page-kinds", 19, [
+			requirementBlock("1", "หลักฐานทุกแบบ"),
+			fileBlock("รายงานครึ่งปี", pdf, { round: "รอบ 6 เดือน", note: "ต.ค. – มี.ค." }),
+			linkBlock("หน้าติดต่อ", "/contact", { current: true }),
+			linkBlock("เว็บไซต์อื่น", "https://www.example.org/manual", { round: "รอบ 12 เดือน" }),
+			linkBlock("อีเมล", "mailto:saraban@example.go.th"),
+			linkBlock("โทรศัพท์", "tel:054000000"),
+			linkBlock("ไม่มีที่อยู่ให้เปิด", "#no-page"),
+			fileBlock("ไฟล์ที่ถูกลบ", gone, { round: "รอบ 12 เดือน" }),
+			requirementBlock("2", "ข้อกำหนดที่ยังไม่มีหลักฐาน"),
+		]);
+		shapes = await createMoit("page-shapes", 20, [
 			fileBlock("คู่มือการประเมินก่อนข้อแรก", pdf),
 			requirementBlock("1", LONGEST_REQUIREMENT),
 			fileBlock("1.1 หลักฐานของข้อที่ยาวที่สุด", pdf),
 			requirementBlock("1.2", "ข้อย่อยของข้อแรก"),
 			fileBlock("หลักฐานของข้อย่อย", pdf, { round: "รอบ 6 เดือน" }),
 			requirementBlock(".", "ข้อกำหนดที่ไม่มีเลขข้อ"),
-			fileBlock("หลักฐานของข้อที่ไม่มีเลข", pdf),
+			linkBlock("x".repeat(90), `https://${"a".repeat(60)}.example.org/`),
 			requirementBlock("2", "ข้อกำหนดที่ยังไม่มีหลักฐาน"),
 		]);
-		many = await createMoit("field-many", 20, longEvidence(pdf));
-		for (const moit of [full, bare, noRequirement, empty, zero, shapes, many]) await publish(moit);
+		many = await createMoit("page-many", 22, longEvidence(pdf));
+		const all = [full, bare, noRequirement, empty, zero, kinds, shapes, many];
+		for (const moit of all) await publish(moit);
 		const removed = await deleteMedia(admin, gone.mediaId);
 		expect(removed.ok, `deleting the media item: ${nativeRefusalOf(removed)}`).toBe(true);
 	});
 
-	/** The header's counts line on the field. */
-	const countsLine = (page: Page) => fieldParts(page).header.getByText(/^หลักฐาน \d+ รายการ/);
+	/** The page's parts, its hero's first. */
+	function moitParts(page: Page) {
+		const main = page.getByRole("main");
+		const hero = main.getByTestId("page-hero");
+		const title = hero.getByRole("heading", { level: 1 });
+		return {
+			main,
+			hero,
+			breadcrumb: hero.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+			label: hero.locator("p").filter({ hasText: /^ITA ปีงบประมาณ/ }),
+			title,
+			prefix: title.getByText(/^MOIT \d+$/),
+			summary: hero.getByText(summary, { exact: true }),
+			facts: hero.locator("dl"),
+			card: hero.locator("section"),
+			neighbours: main.getByRole("navigation", { name: "ตัวชี้วัดอื่นในปีงบประมาณเดียวกัน" }),
+		};
+	}
 
-	test("a MOIT page opens on the deep field with the Post page's header: the breadcrumb in white; 24 px under it the fiscal year in the outlined pill; the H1 with MOIT n in accent-warm and the title in surface-base, H3 size at 639 px and H2 size at 640, 1,024 and 1,440 px; the summary at body-large and the counts line at body size, the parts 12 px apart; no icon tile or frame; the field with the small glow and no ring, its content ending 96 px above its edge below 640 px and 128 px from 640 px; the table of contents' panel, and from 1,024 px the first card beside it, starting 64 px above the edge below 640 px and 88 px from 640 px, as on a MOIT whose Requirements hold no Evidence", async ({
+	const DRAWINGS = ["ita", "document"];
+	/** The room over and under the section on the page's tint. */
+	const sectionRoom = (width: number) => Math.round(fluid(width, 28, 0.04, 56));
+
+	test("a MOIT's page opens on the centred hero without a card: the breadcrumb, ITA ปีงบประมาณ พ.ศ. YYYY in the white label with its year on one line with พ.ศ., the H1 of 26 to 44 px with MOIT n on a line of its own over the title, 0.6 of its size in brand-primary, the summary when it has one, and the facts, each only when set: หลักฐาน, 0 too, ข้อกำหนด, ไฟล์ที่ไม่พร้อมให้บริการ and ปรับปรุงล่าสุด; from 1,024 px the ITA and document drawings at the top corners, over no word; the wave is the page's tint, as the section under it", async ({
 		page,
 	}) => {
+		test.setTimeout(150_000);
 		await page.goto(`/ita/${full.slug}`);
-		const parts = fieldParts(page);
-		await expect(page.getByRole("heading", { level: 1 }), "one H1").toHaveCount(1);
-		const { seen, expected } = await readHeaderOnField(page, {
-			pills: [{ words: yearPill, look: "outlined" }],
-			titlePrefix: "MOIT 14",
-			under: { text: summary, lines: 1 },
-		});
-		const onField = (await parts.field.count()) === 1;
-		const white = await tokenColor(page, "surface-base");
-		const pill = parts.field.getByText(yearPill, { exact: true });
-		const summaryLine = parts.header.getByText(summary, { exact: true });
-		const counts = countsLine(page);
-		const toc = tableOfContents(page);
-		const firstCard = card(page, "1. ข้อกำหนดใต้ส่วนหัว");
-
-		seen.look = await readListField(page);
-		expected.look = Object.fromEntries(
-			Object.keys(LIST_FIELD_LOOK).map((width) => [width, { glow: true, rings: 0 }]),
+		const [tint, green, dark] = await Promise.all(
+			["bg-page", "brand-primary", "brand-dark"].map((name) => tokenColor(page, name)),
 		);
-		seen.counts = onField && {
-			text: (await counts.innerText()).trim(),
-			colour: await counts.evaluate((line) => getComputedStyle(line).color),
-			// body, 16 / 26.
-			type: await counts.evaluate((line) => {
-				const style = getComputedStyle(line);
-				return [style.fontSize, style.lineHeight];
-			}),
-		};
-		expected.counts = {
-			text: `หลักฐาน 2 รายการ ใน 2 ข้อ · ปรับปรุงล่าสุด ${thaiDate(updatedOn)}`,
-			colour: white,
-			type: ["16px", "26px"],
-		};
-		seen.decorations = onField && {
-			// The breadcrumb's chevrons are its own; the header holds no other icon.
-			icons: await parts.header
-				.locator("svg")
-				.evaluateAll((icons) => icons.filter((icon) => icon.closest("nav") === null).length),
-			frame: await page.getByTestId("picture-frame").count(),
-		};
-		expected.decorations = { icons: 0, frame: 0 };
+		const date = thaiDate(updatedOn);
+		const parts = moitParts(page);
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const [name, moit, says] of [
+			[
+				"full",
+				full,
+				[
+					["หลักฐาน", "2 รายการ"],
+					["ข้อกำหนด", "2 ข้อ"],
+					["ปรับปรุงล่าสุด", date],
+				],
+			],
+			[
+				"bare",
+				bare,
+				[
+					["หลักฐาน", "2 รายการ"],
+					["ข้อกำหนด", "1 ข้อ"],
+					["ไฟล์ที่ไม่พร้อมให้บริการ", "1 ไฟล์"],
+				],
+			],
+			[
+				"noRequirement",
+				noRequirement,
+				[
+					["หลักฐาน", "1 รายการ"],
+					["ปรับปรุงล่าสุด", date],
+				],
+			],
+			[
+				"zero",
+				zero,
+				[
+					["หลักฐาน", "0 รายการ"],
+					["ข้อกำหนด", "1 ข้อ"],
+				],
+			],
+			["empty", empty, [["หลักฐาน", "0 รายการ"]]],
+		] as const) {
+			await page.setViewportSize(DESKTOP_VIEWPORT);
+			await page.goto(`/ita/${moit.slug}`);
+			const open = (await parts.hero.count()) === 1;
+			seen[name] = open && {
+				named: await page
+					.getByRole("heading", { level: 1, name: moit.heading, exact: true })
+					.count(),
+				label: await heroPills(parts.label),
+				prefix: (await parts.prefix.count()) === 1 && {
+					colour: (await textStyle(parts.prefix)).colour,
+					share:
+						Math.round(
+							((await textStyle(parts.prefix)).size / (await textStyle(parts.title)).size) * 100,
+						) / 100,
+					ownLine: await parts.prefix.evaluate((prefix) => {
+						const rest = document.createRange();
+						rest.setStartAfter(prefix);
+						rest.setEndAfter(prefix.parentElement!.lastChild!);
+						const end = prefix.getBoundingClientRect().bottom;
+						return [...rest.getClientRects()]
+							.filter(({ width }) => width > 1)
+							.every((line) => line.top + line.height / 2 > end);
+					}),
+				},
+				title: (await textStyle(parts.title)).colour,
+				icons:
+					(await parts.hero.locator("svg.lucide").count()) -
+					(await parts.breadcrumb.locator("svg.lucide").count()),
+				wave: await waveAndNext(parts.hero),
+			};
+			expected[name] = {
+				named: 1,
+				label: await heroLabelAsSpecified(page, YEAR_LABEL, 1),
+				prefix: { colour: green, share: 0.6, ownLine: true },
+				title: dark,
+				icons: 0,
+				wave: { wave: tint, whole: true, next: tint },
+			};
+			for (const width of HERO_WIDTHS) {
+				const read = await itemHeroAt(page, width, {
+					parts,
+					under: moit === full ? [["summary", parts.summary, () => 8]] : [],
+					labelled: true,
+					says,
+					withCard: false,
+					drawings: DRAWINGS,
+				});
+				seen[`${name} at ${width} px`] = read.seen;
+				expected[`${name} at ${width} px`] = read.expected;
+			}
+		}
+		expect(seen).toEqual(expected);
+	});
 
-		const sizes: Record<number, unknown> = {};
-		const places: Record<number, unknown> = {};
-		const placesExpected: Record<number, unknown> = {};
-		for (const width of [320, 375, 639, 640, 768, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			sizes[width] = await page
-				.getByRole("heading", { level: 1 })
-				.evaluate((title) => getComputedStyle(title).fontSize);
-			if (!onField) {
-				places[width] = "no field";
-			} else {
-				const [pillBox, titleBox, summaryBox, countsBox, tocBox, cardBox] = [
-					await boxOf(pill, `${at}: the pill`),
-					await boxOf(parts.title, `${at}: the H1`),
-					await boxOf(summaryLine, `${at}: the summary`),
-					await boxOf(counts, `${at}: the counts line`),
-					await boxOf(toc, `${at}: the table of contents`),
-					await boxOf(firstCard, `${at}: the first card`),
+	test("the body lies on the page's tint, 28 to 56 px under the hero, and the two buttons 24 px under it; a MOIT without any block has the buttons alone in its place; the footer follows 28 to 56 px under them", async ({
+		page,
+	}) => {
+		const parts = moitParts(page);
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const [name, moit, first, last] of [
+			["full", full, tableOfContents(page), page.getByRole("main").getByRole("group").last()],
+			["noRequirement", noRequirement, leadCard(page), leadCard(page)],
+			["empty", empty, parts.neighbours, undefined],
+		] as const) {
+			await page.goto(`/ita/${moit.slug}`);
+			for (const width of [320, 1024, 1440]) {
+				await page.setViewportSize({ width, height: 900 });
+				const where = `${name} at ${width} px`;
+				const [hero, start, end, buttons, footer] = [
+					await shownBox(parts.hero),
+					await shownBox(first),
+					last && (await shownBox(last)),
+					await shownBox(parts.neighbours),
+					await shownBox(page.getByRole("contentinfo")),
 				];
-				const edge = await fieldEdge(parts.field, at);
-				places[width] = {
-					apart: [
-						titleBox.y - pillBox.y - pillBox.height,
-						summaryBox.y - titleBox.y - titleBox.height,
-						countsBox.y - summaryBox.y - summaryBox.height,
-					].map(Math.round),
-					room: Math.round(edge - countsBox.y - countsBox.height),
-					overlap: {
-						panel: Math.round(edge - tocBox.y),
-						firstCard: width < 1024 ? "after the panel" : Math.round(edge - cardBox.y),
-					},
+				seen[where] = hero &&
+					start &&
+					buttons &&
+					footer && {
+						underHero: Math.round(start.y - hero.y - hero.height),
+						underBody: end ? Math.round(buttons.y - end.y - end.height) : "no body",
+						toFooter: Math.round(footer.y - buttons.y - buttons.height),
+					};
+				expected[where] = {
+					underHero: sectionRoom(width),
+					underBody: last ? 24 : "no body",
+					toFooter: sectionRoom(width),
 				};
 			}
-			const { room, overlap } = width < 640 ? FIELD_EDGE.phone : FIELD_EDGE.fromSm;
-			placesExpected[width] = {
-				apart: [12, 12, 12],
-				room,
-				overlap: { panel: overlap, firstCard: width < 1024 ? "after the panel" : overlap },
-			};
 		}
-		seen.titleSizes = sizes;
-		// H3 size below 640 px and H2 size from 640 px, with no larger size from 1,024 px.
-		expected.titleSizes = {
-			320: "24px",
-			375: "24px",
-			639: "24px",
-			640: "34px",
-			768: "34px",
-			1023: "34px",
-			1024: "34px",
-			1440: "34px",
-		};
-		seen.places = places;
-		expected.places = placesExpected;
-
-		// A MOIT whose Requirements hold no Evidence lies over the edge as well.
-		await page.goto(`/ita/${zero.slug}`);
-		const zeroOverlap: Record<number, number> = {};
-		for (const width of [375, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const edge = await fieldEdge(parts.field, `${zero.slug} at ${width} px`);
-			zeroOverlap[width] = Math.round(
-				edge - (await boxOf(toc, `at ${width} px: the table of contents`)).y,
-			);
-		}
-		seen.zeroEvidence = zeroOverlap;
-		expected.zeroEvidence = { 375: FIELD_EDGE.phone.overlap, 1440: FIELD_EDGE.fromSm.overlap };
-		expect(seen, "the MOIT's header on the field and its body over the edge").toEqual(expected);
+		expect(seen).toEqual(expected);
 	});
 
-	test("a MOIT's header shows no summary where the MOIT has none, and its counts line without a date where staff set none, with the files that cannot be served, and without ใน m ข้อ for a MOIT without a Requirement; a MOIT without Evidence ends with its field, its neighbour links 32 px under it below 1,024 px and 40 px from 1,024 px", async ({
-		page,
-	}) => {
-		/** The header's lines under the breadcrumb, in order. */
-		const lines = async (moit: MoitFixture) => {
-			await page.goto(`/ita/${moit.slug}`);
-			const header = fieldParts(page).header;
-			return header
-				.locator(":scope > :not(nav) > *")
-				.evaluateAll((parts) => parts.map((part) => part.textContent?.replace(/\s+/g, " ").trim()));
-		};
-		const seen: Record<string, unknown> = {
-			bare: await lines(bare),
-			noRequirement: await lines(noRequirement),
-			empty: await lines(empty),
-		};
-		const expected: Record<string, unknown> = {
-			bare: [yearPill, bare.heading, "หลักฐาน 2 รายการ ใน 1 ข้อ · ไฟล์ที่ไม่พร้อมให้บริการ 1"],
-			noRequirement: [
-				yearPill,
-				noRequirement.heading,
-				`หลักฐาน 1 รายการ · ปรับปรุงล่าสุด ${thaiDate(updatedOn)}`,
-			],
-			empty: [yearPill, empty.heading, "หลักฐาน 0 รายการ"],
-		};
-
-		// The MOIT without Evidence: its field, then the links to its neighbours in the year.
-		const parts = fieldParts(page);
-		const neighbours = page.getByRole("navigation", {
-			name: "ตัวชี้วัดอื่นในปีงบประมาณเดียวกัน",
-		});
-		const reach: Record<number, unknown> = {};
-		for (const width of [320, 639, 640, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			if ((await parts.field.count()) !== 1) {
-				reach[width] = "no field";
-				continue;
-			}
-			const edge = await fieldEdge(parts.field, at);
-			const counts = await boxOf(countsLine(page), `${at}: the counts line`);
-			reach[width] = {
-				fieldUnderHeader: Math.round(edge - counts.y - counts.height),
-				neighboursUnderField: Math.round(
-					(await boxOf(neighbours, `${at}: the neighbours`)).y - edge,
-				),
-			};
-		}
-		seen.emptyPlaces = reach;
-		expected.emptyPlaces = Object.fromEntries(
-			[320, 639, 640, 1023, 1024, 1440].map((width) => [
-				width,
-				{ fieldUnderHeader: width < 640 ? 40 : 48, neighboursUnderField: width < 1024 ? 32 : 40 },
-			]),
-		);
-		expect(seen, "the header's lines and the page without Evidence").toEqual(expected);
-	});
-
-	test("the body over the field's edge: below 1,024 px the table of contents' panel, then the cards 20 px under it, its links a row of 44 px boxes with a 1 px border-default edge and radius 14 showing the number and the count; from 1,024 px the 19 rem panel at the left and the cards 32 px beside it, its links a column 4 px apart without an edge, showing the title on two lines at most, on surface-soft under the pointer; the panel white with the deep shadow, radius 24 and 12 px inside, 16 px from 640 px, opening with สารบัญ after a 20 px list-checks; no ring over the field without its white band", async ({
+	test("the contents: up to 1,023 px a white panel over the cards, 20 px apart, its entries a row of numbers that wraps, each 44 px high and wide at least with a 1 px border-default edge, 8 px apart, their titles and counts for assistive technology alone; from 1,024 px 19 rem wide at the left, the cards 32 px beside it, the entries a column 4 px apart without an edge, each its number, its whole title and its count; the panel white with the soft shadow, radius 24 and 16 px inside, headed สารบัญ at 16 px without an icon; under the pointer an entry takes a brand-primary edge", async ({
 		page,
 	}) => {
 		await page.goto(`/ita/${shapes.slug}`);
 		const toc = tableOfContents(page);
 		const links = toc.getByRole("link");
 		const heading = toc.getByText("สารบัญ", { exact: true });
-		const [white, soft, brandPrimary, secondary, edgeColour] = await Promise.all(
-			["surface-base", "surface-soft", "brand-primary", "text-secondary", "border-default"].map(
+		const [white, soft, green, dark, line] = await Promise.all(
+			["surface-base", "surface-soft", "brand-primary", "brand-dark", "border-default"].map(
 				(name) => tokenColor(page, name),
 			),
 		);
-		const surfaceBase = white;
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-
-		seen.panel = { ...(await boxLook(toc)), heading: await textLook(heading) };
-		seen.icon = await heading
-			.locator("svg")
-			.evaluateAll((icons) =>
-				icons.map((icon) => [icon.getAttribute("width"), icon.getAttribute("aria-hidden")]),
-			);
-		expected.panel = {
-			fill: white,
-			shadow: await tokenShadow(page, "deep"),
-			radius: "24px",
-			heading: { type: ["14px", "22px", "600"], colour: brandPrimary },
+		const clear = "rgba(0, 0, 0, 0)";
+		const seen: Record<string, unknown> = {
+			panel: await boxLook(toc),
+			heading: await textStyle(heading),
+			icons: await toc.locator("svg").count(),
+			names: await links.evaluateAll((all) =>
+				all.map((link) => link.textContent?.replace(/\s+/g, "")),
+			),
 		};
-		expected.icon = [["20", "true"]];
-		// The no-number Requirement's link shows "–"; the others their number.
-		seen.numbers = await links.evaluateAll((all) =>
-			all.map((link) => link.firstElementChild?.textContent?.trim()),
-		);
-		expected.numbers = ["1", "–", "2"];
-
-		/** How the first link and the one after it look and lie at the width the page has now. */
-		const readLinks = async (at: string) => {
+		const expected: typeof seen = {
+			panel: { fill: white, shadow: await tokenShadow(page, "soft"), radius: "24px" },
+			heading: { size: 16, weight: "500", colour: dark, underline: false },
+			icons: 0,
+			names: [
+				`1${LONGEST_REQUIREMENT}2รายการ`,
+				"–ข้อกำหนดที่ไม่มีเลขข้อ1รายการ",
+				"2ข้อกำหนดที่ยังไม่มีหลักฐาน0รายการ",
+			].map((name) => name.replace(/\s+/g, "")),
+		};
+		for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
 			const [first, second] = [
-				await boxOf(links.nth(0), `${at}: the first link`),
-				await boxOf(links.nth(1), `${at}: the second link`),
+				await boxOf(links.nth(0), `the first entry at ${width} px`),
+				await boxOf(links.nth(1), `the second entry at ${width} px`),
 			];
-			const look = await links.nth(0).evaluate((link) => {
-				const style = getComputedStyle(link);
-				const [number, , count] = [...link.children].map((part) => getComputedStyle(part));
-				return {
-					height: Math.round(link.getBoundingClientRect().height),
-					edge: [style.borderTopWidth, style.borderTopColor],
-					radius: style.borderTopLeftRadius,
-					number: [number.backgroundColor, number.color, number.fontWeight],
-					count: count.color,
-				};
-			});
-			const title = links.nth(0).getByText(LONGEST_REQUIREMENT, { exact: true });
-			const titleBox = await title.boundingBox();
-			const lineHeight = await title.evaluate((part) =>
-				Number.parseFloat(getComputedStyle(part).lineHeight),
-			);
-			return {
-				...look,
-				line: Math.round(second.y) === Math.round(first.y) ? "row" : "column",
-				apart:
-					Math.round(second.y) === Math.round(first.y)
-						? Math.round(second.x - first.x - first.width)
-						: Math.round(second.y - first.y - first.height),
-				titleLines:
-					titleBox && titleBox.width > 1 ? Math.round(titleBox.height / lineHeight) : "hidden",
-			};
-		};
-		const widths = [320, 639, 640, 1023, 1024, 1440];
-		const tocLinks: Record<number, unknown> = {};
-		const tocLinksExpected: Record<number, unknown> = {};
-		for (const width of widths) {
-			await page.setViewportSize({ width, height: 900 });
-			tocLinks[width] = await readLinks(`at ${width} px`);
-			tocLinksExpected[width] =
-				width < 1024
-					? {
-							height: 44,
-							edge: ["1px", edgeColour],
-							radius: "14px",
-							number: [soft, brandPrimary, "600"],
-							count: secondary,
-							line: "row",
-							apart: 8,
-							titleLines: "hidden",
-						}
-					: {
-							height: expect.any(Number),
-							edge: ["1px", "rgba(0, 0, 0, 0)"],
-							radius: "14px",
-							number: [soft, brandPrimary, "600"],
-							count: secondary,
-							line: "column",
-							apart: 4,
-							titleLines: 2,
-						};
-		}
-		seen.links = tocLinks;
-		expected.links = tocLinksExpected;
-		// Under the pointer: surface-soft from 1,024 px, its edge still clear; the brand-primary edge
-		// below it, as today.
-		const pointerOn: Record<number, unknown> = {};
-		for (const width of [375, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 812 });
+			const look = () =>
+				links.nth(1).evaluate((link) => {
+					const style = getComputedStyle(link);
+					const number = getComputedStyle(link.firstElementChild!);
+					return {
+						edge: [style.borderTopWidth, style.borderTopColor],
+						radius: style.borderTopLeftRadius,
+						number: [number.backgroundColor, number.color, number.fontWeight, number.height],
+					};
+				});
+			await page.mouse.move(0, 0);
+			const atRest = await look();
+			const sameLine = Math.round(second.y) === Math.round(first.y);
 			await links.nth(1).hover();
-			pointerOn[width] = await links.nth(1).evaluate((link) => {
-				const style = getComputedStyle(link);
-				return { fill: style.backgroundColor, edge: style.borderTopColor };
-			});
-		}
-		seen.underPointer = pointerOn;
-		expected.underPointer = Object.fromEntries(
-			[375, 1023, 1024, 1440].map((width) => [
-				width,
-				width < 1024
-					? { fill: "rgba(0, 0, 0, 0)", edge: brandPrimary }
-					: { fill: soft, edge: "rgba(0, 0, 0, 0)" },
-			]),
-		);
-
-		// The panel beside or above the first card, as the MOIT's Requirements open its body.
-		await page.goto(`/ita/${full.slug}`);
-		const field = fieldParts(page).field;
-		const firstCard = card(page, "1. ข้อกำหนดใต้ส่วนหัว");
-		const layout: Record<number, unknown> = {};
-		const layoutExpected: Record<number, unknown> = {};
-		const unbanded: Record<number, unknown> = {};
-		for (const width of widths) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			const [panel, cardBox] = [
-				await boxOf(toc, `${at}: the panel`),
-				await boxOf(firstCard, `${at}: the first card`),
-			];
-			const beside = panel.x + panel.width <= cardBox.x;
-			layout[width] = {
-				order: beside ? "panel at the left" : panel.y < cardBox.y ? "panel above" : "other",
-				gap: Math.round(
-					beside ? cardBox.x - panel.x - panel.width : cardBox.y - panel.y - panel.height,
+			seen[width] = {
+				...atRest,
+				large: [first, second].every((box) => box.width >= 44 && box.height >= 44),
+				lie: sameLine ? "row" : "column",
+				apart: Math.round(
+					sameLine ? second.x - first.x - first.width : second.y - first.y - first.height,
 				),
-				panelWidth: beside ? Math.round(panel.width) : "the column's",
+				words: (await visibleWords(links.nth(0))).replace(/\s+/g, ""),
+				whole: await links
+					.nth(0)
+					.locator("span")
+					.evaluateAll((spans) =>
+						spans.every((span) => getComputedStyle(span).webkitLineClamp === "none"),
+					),
+				pointed: (await look()).edge,
+			};
+			expected[width] = {
+				edge: ["1px", width < 1024 ? line : clear],
+				radius: "14px",
+				number: [soft, dark, "600", "28px"],
+				large: true,
+				lie: width < 1024 ? "row" : "column",
+				apart: width < 1024 ? 8 : 4,
+				words: width < 1024 ? "1" : `1${LONGEST_REQUIREMENT}2`.replace(/\s+/g, ""),
+				whole: true,
+				pointed: ["1px", green],
+			};
+		}
+
+		// The panel over the first card, or beside it.
+		await page.goto(`/ita/${full.slug}`);
+		const firstCard = card(page, "1. ข้อกำหนดใต้ส่วนหัว");
+		for (const width of [320, 639, 640, 1023, 1024, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			const [panel, box] = [
+				await boxOf(toc, `the panel at ${width} px`),
+				await boxOf(firstCard, `the first card at ${width} px`),
+			];
+			const beside = panel.x + panel.width <= box.x;
+			seen[`the layout at ${width} px`] = {
+				place: beside ? "at the left" : panel.y + panel.height <= box.y ? "over" : "other",
+				apart: Math.round(beside ? box.x - panel.x - panel.width : box.y - panel.y - panel.height),
+				width: beside ? Math.round(panel.width) : panel.width === box.width && "the cards'",
 				padding: await paddingOf(toc),
 			};
-			unbanded[width] = [
-				...(await ringsOverFieldUnbanded(toc, field, surfaceBase)),
-				...(await ringsOverFieldUnbanded(firstCard, field, surfaceBase)),
-			];
-			layoutExpected[width] =
-				width < 1024
-					? {
-							order: "panel above",
-							gap: 20,
-							panelWidth: "the column's",
-							padding: Array(4).fill(width < 640 ? 12 : 16),
-						}
-					: { order: "panel at the left", gap: 32, panelWidth: 304, padding: [16, 16, 16, 16] };
+			expected[`the layout at ${width} px`] = {
+				...(width < 1024
+					? { place: "over", apart: 20, width: "the cards'" }
+					: { place: "at the left", apart: 32, width: 304 }),
+				padding: [16, 16, 16, 16],
+			};
 		}
-		seen.layout = layout;
-		expected.layout = layoutExpected;
-		seen.unbanded = unbanded;
-		expected.unbanded = Object.fromEntries(widths.map((width) => [width, []]));
 
-		// The first card's head over the field keeps its white band under the pointer (#393 note).
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-		const head = firstCard.locator("summary");
-		await head.focus();
-		await head.hover();
-		seen.bandUnderPointer = await head.evaluate((part) => getComputedStyle(part).boxShadow);
-		expected.bandUnderPointer = expect.stringContaining(`${surfaceBase} 0px 0px 0px 7px`);
-		expect(seen, "the panel and the cards over the field's edge").toEqual(expected);
+		// Eighteen numbers wrap, and none lies past the panel.
+		await page.goto(`/ita/${many.slug}`);
+		for (const [width, rows] of [
+			[320, [5, 5, 5, 3]],
+			[375, [6, 6, 6]],
+		] as const) {
+			await page.setViewportSize({ width, height: 900 });
+			seen[`eighteen at ${width} px`] = {
+				rows: await itemsPerRow(links),
+				past: await toc.getByRole("list").evaluate((row) => row.scrollWidth > row.clientWidth),
+			};
+			expected[`eighteen at ${width} px`] = { rows, past: false };
+		}
+		expect(seen).toEqual(expected);
 	});
 
-	test("from 1,024 px the table of contents' panel stays in view under the header while the cards scroll, and with eighteen Requirements scrolls on its own; a focused link of the row at 375 px and of the column at 1,440 px is shown whole", async ({
+	test("from 1,024 px the contents stay in view 24 px under the header while the cards scroll, and with eighteen Requirements scroll on their own; a focused entry of the row at 375 px and of the column at 1,440 px is shown whole", async ({
 		page,
 	}) => {
 		await page.goto(`/ita/${many.slug}`);
 		const toc = tableOfContents(page);
 		const links = toc.getByRole("link");
 		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-		const stays: Record<number, unknown> = {};
-		const staysExpected: Record<number, unknown> = {};
-		for (const width of [1024, 1440]) {
+		const expected: typeof seen = {};
+		for (const width of [1023, 1024, 1440]) {
 			await page.setViewportSize({ width, height: 768 });
 			const top = await page.evaluate(
 				() =>
@@ -1013,34 +987,27 @@ test.describe("the page on the field", () => {
 				places.push(
 					await toc.evaluate((panel) => {
 						const box = panel.getBoundingClientRect();
-						return [Math.round(box.top), box.bottom <= window.innerHeight + 1];
+						return box.bottom < 0
+							? "scrolled away"
+							: [Math.round(box.top), box.bottom <= window.innerHeight + 1];
 					}),
 				);
 			}
-			stays[width] = {
-				places,
-				scrollsOnItsOwn: await toc.evaluate((panel) => {
-					const before = window.scrollY;
-					panel.scrollTop = 120;
-					return (
-						panel.scrollHeight > panel.clientHeight &&
-						panel.scrollTop > 0 &&
-						window.scrollY === before
-					);
-				}),
-			};
-			staysExpected[width] = {
-				places: [0.3, 0.6, 0.9].map(() => [Math.round(top), true]),
-				scrollsOnItsOwn: true,
+			const ownScroll = await toc.evaluate((panel) => {
+				const before = window.scrollY;
+				panel.scrollTop = 120;
+				return panel.scrollTop > 0 && window.scrollY === before;
+			});
+			seen[width] = { places, ownScroll };
+			expected[width] = {
+				places: [0.3, 0.6, 0.9].map(() =>
+					width < 1024 ? "scrolled away" : [Math.round(top), true],
+				),
+				ownScroll: width >= 1024,
 			};
 		}
-		seen.stays = stays;
-		expected.stays = staysExpected;
 
-		// A focused link is scrolled whole into its row or column, its ring uncut.
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-		await page.evaluate(() => window.scrollTo(0, 0));
-		await expectFocusRingWhole(links.last(), "the column's last link at 1,440 px");
+		// A focused entry is scrolled whole into its row or column, its ring uncut.
 		const inside = () =>
 			links.last().evaluate((link) => {
 				const own = link.getBoundingClientRect();
@@ -1052,93 +1019,139 @@ test.describe("the page on the field", () => {
 					own.right <= panel.right
 				);
 			});
-		seen.wholeInColumn = await inside();
-		await page.setViewportSize({ width: 375, height: 812 });
-		await page.reload();
-		await expectFocusRingWhole(links.last(), "the row's last link at 375 px");
-		seen.wholeInRow = await inside();
-		expected.wholeInColumn = true;
-		expected.wholeInRow = true;
-		expect(seen, "the panel in view and its focused links whole").toEqual(expected);
+		for (const viewport of [DESKTOP_VIEWPORT, PHONE_VIEWPORT]) {
+			await page.setViewportSize(viewport);
+			await page.reload();
+			await expectFocusRingWhole(links.last(), `the last entry at ${viewport.width} px`);
+			seen[`the last entry at ${viewport.width} px`] = await inside();
+			expected[`the last entry at ${viewport.width} px`] = true;
+		}
+		expect(seen, "the contents in view, their focused entries whole").toEqual(expected);
 	});
 
-	test("a Requirement card's head: white with the card shadow and radius 24, the cards 16 px apart; 16 px inside, 20 px from 640 px; the number on a 40 px surface-soft tile with radius 14, hidden from assistive technology; the H2 at body-large, semibold, in text-primary, reading the number, a full stop and the title; n รายการ on a surface-soft pill; the chevron turned while open; one line from 640 px, and below it the count's pill 8 px under the first line and the chevron on the tile, a one-line title centred on the tile; a Requirement without a number has no tile", async ({
+	test("an entry of the contents leads to its Requirement's card with its head clear of the header, at 1,023 and 1,024 px, and so does an address with #requirement-n opened from outside, the card open; an entry whose card is closed leaves it closed", async ({
+		page,
+	}) => {
+		const links = tableOfContents(page).getByRole("link");
+		const cards = page.getByRole("main").getByRole("group");
+		/**
+		 * Whether the head of the card in `place` is in the window under the header, and it is open.
+		 */
+		const arrived = async (place: number) => {
+			const head = await cards
+				.nth(place - 1)
+				.locator("summary")
+				.boundingBox();
+			const header = await boxOf(page.getByRole("banner"), "the header");
+			return {
+				clear: !!head && head.y >= header.y + header.height && head.y < 900,
+				open: await cards.nth(place - 1).evaluate((one) => (one as HTMLDetailsElement).open),
+			};
+		};
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const width of [1023, 1024]) {
+			await page.setViewportSize({ width, height: 900 });
+			for (const place of [1, 9, 18]) {
+				await page.goto(`/ita/${many.slug}`);
+				await links.nth(place - 1).click();
+				seen[`${place} pressed at ${width} px`] = await arrived(place);
+				await page.goto("/ita");
+				await page.goto(`/ita/${many.slug}#requirement-${place}`);
+				seen[`${place} from outside at ${width} px`] = await arrived(place);
+				for (const way of ["pressed", "from outside"]) {
+					expected[`${place} ${way} at ${width} px`] = { clear: true, open: true };
+				}
+			}
+			await page.goto(`/ita/${many.slug}`);
+			await cards.nth(1).locator("summary").click();
+			await page.evaluate(() => window.scrollTo(0, 0));
+			await links.nth(1).click();
+			seen[`a closed one at ${width} px`] = await arrived(2);
+			expected[`a closed one at ${width} px`] = { clear: true, open: false };
+		}
+		expect(seen).toEqual(expected);
+	});
+
+	test("a Requirement card's head: white with the soft shadow and radius 24, the cards 16 px apart; 16 px inside, 20 px from 640 px; the number on a surface-soft tile, 40 px at least with radius 14, hidden from assistive technology; the H2 at 18 px in brand-dark, reading the number, a full stop and the title; n รายการ on a surface-soft pill; the chevron turned while open; one line from 640 px, and below it the count's pill 8 px under the first line and the chevron on the tile, a one-line title centred on the tile; a Requirement without a number has no tile", async ({
 		page,
 	}) => {
 		await page.goto(`/ita/${shapes.slug}`);
 		const longest = card(page, `1. ${LONGEST_REQUIREMENT}`);
 		const unnumbered = card(page, "ข้อกำหนดที่ไม่มีเลขข้อ");
 		const parts = cardHead(longest);
-		const bare = cardHead(unnumbered);
-		// A title on one line below 640 px: centred on the tile, the pill 8 px under the tile's line,
-		// as P3 B (Product Owner, #396 review). It fits one line at 639 px and wraps at 320.
+		const bareHead = cardHead(unnumbered);
+		// A title on one line below 640 px: centred on the tile, the pill 8 px under the tile's line
+		// (Product Owner, #396 review). It fits one line at 639 px and wraps at 320.
 		const short = cardHead(card(page, "2. ข้อกำหนดที่ยังไม่มีหลักฐาน"));
-		const [white, soft, brandPrimary, brandDark, primary] = await Promise.all(
-			["surface-base", "surface-soft", "brand-primary", "brand-dark", "text-primary"].map((name) =>
+		const [white, soft, green, dark] = await Promise.all(
+			["surface-base", "surface-soft", "brand-primary", "brand-dark"].map((name) =>
 				tokenColor(page, name),
 			),
 		);
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-		seen.card = await boxLook(longest);
-		expected.card = { fill: white, shadow: await tokenShadow(page, "card"), radius: "24px" };
-		const hasTile = (await parts.tile.count()) === 1;
-		seen.tile = hasTile && {
-			...(await boxLook(parts.tile)),
-			size: await parts.tile.evaluate((tile) => [
-				Math.round(tile.getBoundingClientRect().width),
-				Math.round(tile.getBoundingClientRect().height),
-			]),
-			number: await textLook(parts.tile),
-			words: (await parts.tile.textContent())?.trim(),
-		};
-		expected.tile = {
-			fill: soft,
-			shadow: "none",
-			radius: "14px",
-			size: [40, 40],
-			number: { type: ["16px", "26px", "600"], colour: brandPrimary },
-			words: "1",
-		};
-		seen.title = {
-			look: await textLook(parts.title),
-			shown: await visibleWords(parts.title),
-		};
-		expected.title = {
-			look: { type: ["18px", "30px", "600"], colour: primary },
-			shown: LONGEST_REQUIREMENT,
-		};
-		await expect(parts.title, "the H2 reads the number").toHaveAccessibleName(
-			`1. ${LONGEST_REQUIREMENT}`,
-		);
-		seen.count = {
-			...(await textLook(parts.count)),
-			fill: await parts.count.evaluate((pill) => getComputedStyle(pill).backgroundColor),
-		};
-		expected.count = { type: ["13px", "20px", "400"], colour: brandDark, fill: soft };
 		const turn = () => parts.chevron.evaluate((icon) => getComputedStyle(icon).rotate);
-		seen.chevron = {
-			size: await parts.chevron.getAttribute("width"),
-			colour: await parts.chevron.evaluate((icon) => getComputedStyle(icon).color),
-			open: await turn(),
+		const opened = await turn();
+		await parts.head.click();
+		const closed = await turn();
+		await parts.head.click();
+		const seen: Record<string, unknown> = {
+			card: await boxLook(longest),
+			tile: {
+				...(await boxLook(parts.tile)),
+				size: await parts.tile.evaluate((tile) => {
+					const { width, height } = tile.getBoundingClientRect();
+					return [width, height];
+				}),
+				number: await parts.tile.evaluate((tile) => {
+					const { fontSize, fontWeight, color } = getComputedStyle(tile.firstElementChild ?? tile);
+					return [fontSize, fontWeight, color];
+				}),
+				words: (await parts.tile.textContent())?.trim(),
+			},
+			title: { ...(await textStyle(parts.title)), shown: await visibleWords(parts.title) },
+			named: await longest
+				.getByRole("heading", { level: 2, name: `1. ${LONGEST_REQUIREMENT}`, exact: true })
+				.count(),
+			count: {
+				...(await textStyle(parts.count)),
+				fill: await parts.count.evaluate((pill) => getComputedStyle(pill).backgroundColor),
+			},
+			chevron: {
+				size: await parts.chevron.getAttribute("width"),
+				colour: await parts.chevron.evaluate((icon) => getComputedStyle(icon).color),
+				open: opened,
+				closed,
+			},
+			unnumberedTiles: await bareHead.tile.count(),
 		};
-		await parts.head.click();
-		seen.chevron = { ...(seen.chevron as object), closed: await turn() };
-		await parts.head.click();
-		expected.chevron = { size: "16", colour: brandPrimary, open: "180deg", closed: "none" };
-		seen.unnumbered = { tiles: await bare.tile.count() };
-		expected.unnumbered = { tiles: 0 };
+		const expected: typeof seen = {
+			card: { fill: white, shadow: await tokenShadow(page, "soft"), radius: "24px" },
+			tile: {
+				fill: soft,
+				shadow: "none",
+				radius: "14px",
+				size: [40, 40],
+				number: ["16px", "600", dark],
+				words: "1",
+			},
+			title: {
+				size: 18,
+				weight: "500",
+				colour: dark,
+				underline: false,
+				shown: LONGEST_REQUIREMENT,
+			},
+			named: 1,
+			count: { size: 14, weight: "400", colour: dark, underline: false, fill: soft },
+			chevron: { size: "16", colour: green, open: "180deg", closed: "none" },
+			unnumberedTiles: 0,
+		};
 
 		const centre = (box: { y: number; height: number }) => box.y + box.height / 2;
-		const heads: Record<number, unknown> = {};
-		const headsExpected: Record<number, unknown> = {};
+		const round = (values: number[]) => values.map(Math.round);
 		for (const width of [320, 639, 640, 1023, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			const at = `at ${width} px`;
-			if (!hasTile) {
-				heads[width] = "no tile";
-				continue;
-			}
 			const [head, tile, title, count, chevron] = [
 				await boxOf(parts.head, `${at}: the head`),
 				await boxOf(parts.tile, `${at}: the tile`),
@@ -1146,8 +1159,8 @@ test.describe("the page on the field", () => {
 				await boxOf(parts.count, `${at}: the count`),
 				await boxOf(parts.chevron, `${at}: the chevron`),
 			];
-			const bareTitle = await boxOf(bare.title, `${at}: the title without a number`);
-			const bareChevron = await boxOf(bare.chevron, `${at}: its chevron`);
+			const bareTitle = await boxOf(bareHead.title, `${at}: the title without a number`);
+			const bareChevron = await boxOf(bareHead.chevron, `${at}: its chevron`);
 			const [shortTile, shortTitle, shortCount] = [
 				await boxOf(short.tile, `${at}: the one-line title's tile`),
 				await boxOf(short.title, `${at}: the one-line title`),
@@ -1155,12 +1168,17 @@ test.describe("the page on the field", () => {
 			];
 			const nextCard = await boxOf(unnumbered, `${at}: the card after it`);
 			const thisCard = await boxOf(longest, `${at}: the card`);
-			const round = (values: number[]) => values.map(Math.round);
-			heads[width] = {
+			const phone = width < 640;
+			const inside = phone ? 16 : 20;
+			seen[at] = {
 				padding: await paddingOf(parts.head),
+				target: await page
+					.getByRole("main")
+					.locator("summary")
+					.evaluateAll((heads) => heads.every((one) => one.getBoundingClientRect().height >= 44)),
 				cardsApart: Math.round(nextCard.y - thisCard.y - thisCard.height),
 				apart: round(
-					width < 640
+					phone
 						? [title.x - tile.x - tile.width, chevron.x - title.x - title.width]
 						: [
 								title.x - tile.x - tile.width,
@@ -1168,51 +1186,100 @@ test.describe("the page on the field", () => {
 								chevron.x - count.x - count.width,
 							],
 				),
-				places:
-					width < 640
-						? {
-								firstLine: round([tile.y - head.y, title.y - head.y]),
-								chevronOnTile: Math.round(centre(chevron) - centre(tile)),
-								countUnder: round([count.y - title.y - title.height, count.x - title.x]),
-								unnumberedChevron: Math.round(centre(bareChevron) - (bareTitle.y + 15)),
-								oneLine:
-									width === 639
-										? round([
-												shortTitle.height,
-												centre(shortTitle) - centre(shortTile),
-												shortCount.y - shortTile.y - shortTile.height,
-											])
-										: "wraps at 320 px",
-							}
-						: {
-								centres: round(
-									[centre(tile), centre(count), centre(chevron)].map((y) => y - centre(title)),
-								),
-							},
+				places: phone
+					? {
+							firstLine: round([tile.y - head.y, title.y - head.y]),
+							chevronOnTile: Math.round(centre(chevron) - centre(tile)),
+							countUnder: round([count.y - title.y - title.height, count.x - title.x]),
+							// Its title's first line is 26 px high.
+							unnumberedChevron: Math.round(centre(bareChevron) - (bareTitle.y + 13)),
+							oneLine:
+								width === 639
+									? round([
+											shortTitle.height,
+											centre(shortTitle) - centre(shortTile),
+											shortCount.y - shortTile.y - shortTile.height,
+										])
+									: "wraps at 320 px",
+						}
+					: round([centre(tile), centre(count), centre(chevron)].map((y) => y - centre(title))),
 			};
-			const inside = width < 640 ? 16 : 20;
-			headsExpected[width] = {
+			expected[at] = {
 				padding: [inside, inside, inside, inside],
+				target: true,
 				cardsApart: 16,
-				apart: width < 640 ? [14, 14] : [14, 14, 14],
-				places:
-					width < 640
-						? {
-								firstLine: [16, 16],
-								chevronOnTile: 0,
-								countUnder: [8, 0],
-								unnumberedChevron: 0,
-								oneLine: width === 639 ? [30, 0, 8] : "wraps at 320 px",
-							}
-						: { centres: [0, 0, 0] },
+				apart: phone ? [14, 14] : [14, 14, 14],
+				places: phone
+					? {
+							firstLine: [16, 16],
+							chevronOnTile: 0,
+							countUnder: [8, 0],
+							unnumberedChevron: 0,
+							oneLine: width === 639 ? [26, 0, 8] : "wraps at 320 px",
+						}
+					: [0, 0, 0],
 			};
 		}
-		seen.heads = heads;
-		expected.heads = headsExpected;
 		expect(seen, "a Requirement card's head").toEqual(expected);
 	});
 
-	test("a Requirement card's body, while open and holding Evidence or a sub-Requirement: a 1 px border-default rule under the head, 16 px inside and 20 px from 640 px, the Requirement's pills, then each sub-Requirement's section under an H3, semibold, in text-primary, 20 px apart; a card holding neither shows its head alone", async ({
+	test("a Requirement card's head takes the site's focus ring, whole at 320 and 1,440 px, without a band around it", async ({
+		page,
+	}) => {
+		await page.goto(`/ita/${full.slug}`);
+		const { head } = cardHead(card(page, "1. ข้อกำหนดใต้ส่วนหัว"));
+		for (const width of [320, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			await expectFocusRingWhole(head, `a card's head at ${width} px`);
+		}
+		expect(await head.evaluate((part) => getComputedStyle(part).boxShadow)).toBe("none");
+	});
+
+	test("a Requirement's number longer than its tile widens the tile, and its pill in the contents, and is whole", async ({
+		page,
+	}) => {
+		const moit = await createMoit("page-numbers", 23, [
+			requirementBlock("ภาคผนวก", "ข้อกำหนดที่เลขข้อเป็นคำ"),
+			requirementBlock("10", "ข้อกำหนดที่มีเลขสองหลัก"),
+		]);
+		await publish(moit);
+		await page.goto(`/ita/${moit.slug}`);
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const width of [320, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			for (const [name, heading] of [
+				["ภาคผนวก", "ภาคผนวก. ข้อกำหนดที่เลขข้อเป็นคำ"],
+				["10", "10. ข้อกำหนดที่มีเลขสองหลัก"],
+			] as const) {
+				const { tile } = cardHead(card(page, heading));
+				const pill = tableOfContents(page).getByText(name, { exact: true });
+				const whole = [];
+				for (const part of [tile, pill]) {
+					whole.push(
+						(await part.count()) === 1 &&
+							(await part.evaluate((box) => {
+								const words = document.createRange();
+								words.selectNodeContents(box);
+								const [own, inner] = [box.getBoundingClientRect(), words.getBoundingClientRect()];
+								return (
+									inner.left >= own.left &&
+									inner.right <= own.right &&
+									inner.top >= own.top &&
+									inner.bottom <= own.bottom &&
+									own.height <= 41
+								);
+							})),
+					);
+				}
+				seen[`${name} at ${width} px`] = whole;
+				expected[`${name} at ${width} px`] = [true, true];
+			}
+		}
+		expect(seen).toEqual(expected);
+	});
+
+	test("a Requirement card's body, while open and holding Evidence or a sub-Requirement: a 1 px border-default rule under the head, 16 px inside and 20 px from 640 px, the Requirement's Evidence, then each sub-Requirement's section under an H3 at 16 px in text-primary, 20 px apart; a card holding neither shows its head alone", async ({
 		page,
 	}) => {
 		await page.goto(`/ita/${shapes.slug}`);
@@ -1227,189 +1294,352 @@ test.describe("the page on the field", () => {
 				const style = getComputedStyle(part);
 				return [style.borderTopWidth, style.borderTopStyle, style.borderTopColor];
 			}),
-			sub: await textLook(sub),
 			empty: await card(page, "2. ข้อกำหนดที่ยังไม่มีหลักฐาน").evaluate(
 				(group) => group.children.length,
 			),
+			sub: await textStyle(sub),
 		};
-		const expected: Record<string, unknown> = {
+		const expected: typeof seen = {
 			rule: ["1px", "solid", edgeColour],
-			sub: { type: ["16px", "26px", "600"], colour: primary },
 			empty: 1,
+			sub: { size: 16, weight: "500", colour: primary, underline: false },
 		};
-		const padding: Record<number, unknown> = {};
 		for (const width of [375, 639, 640, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
-			const pills = await boxOf(longest.getByRole("list").first(), `at ${width} px: the pills`);
+			const evidence = await boxOf(
+				longest.getByRole("list").first(),
+				`at ${width} px: the Evidence`,
+			);
 			const section = await boxOf(sub, `at ${width} px: the sub-Requirement`);
-			padding[width] = {
+			seen[width] = {
 				inside: await paddingOf(body),
-				apart: Math.round(section.y - pills.y - pills.height),
+				apart: Math.round(section.y - evidence.y - evidence.height),
 			};
+			expected[width] = { inside: Array(4).fill(width < 640 ? 16 : 20), apart: 20 };
 		}
-		seen.padding = padding;
-		expected.padding = Object.fromEntries(
-			[375, 639, 640, 1440].map((width) => [
-				width,
-				{ inside: Array(4).fill(width < 640 ? 16 : 20), apart: 20 },
-			]),
-		);
 		expect(seen, "a card's body").toEqual(expected);
 	});
 
-	test("Evidence before the first Requirement lies in a white card with radius 24, 20 px inside and 24 px from 640 px: first in the cards' column with the card shadow, 16 px above the first Requirement, and alone over the field's edge with the deep shadow where the MOIT has no Requirement, which has no table of contents", async ({
+	test("Evidence before the first Requirement lies in a white card with the soft shadow and radius 24, 20 px inside and 24 px from 640 px: first in the cards' column, 16 px above the first Requirement, and alone across the page where the MOIT has no Requirement, which has no contents", async ({
 		page,
 	}) => {
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
 		await page.goto(`/ita/${shapes.slug}`);
-		const white = await tokenColor(page, "surface-base");
+		const look = {
+			fill: await tokenColor(page, "surface-base"),
+			shadow: await tokenShadow(page, "soft"),
+			radius: "24px",
+		};
 		const first = card(page, `1. ${LONGEST_REQUIREMENT}`);
-		const hasLead = (await leadCard(page).count()) === 1;
-		const withRequirements: Record<number, unknown> = {};
-		for (const width of [375, 639, 640, 1440]) {
+		const seen: Record<string, unknown> = {
+			evidence: await leadCard(page)
+				.getByRole("link", { name: /คู่มือการประเมินก่อนข้อแรก/ })
+				.count(),
+			look: await boxLook(leadCard(page)),
+		};
+		const expected: typeof seen = { evidence: 1, look };
+		const widths = [375, 639, 640, 1440];
+		for (const width of widths) {
 			await page.setViewportSize({ width, height: 900 });
-			if (!hasLead) {
-				withRequirements[width] = "no card";
-				continue;
-			}
 			const [lead, next] = [
 				await boxOf(leadCard(page), `at ${width} px: the Evidence card`),
 				await boxOf(first, `at ${width} px: the first Requirement`),
 			];
-			withRequirements[width] = {
+			seen[width] = {
 				padding: await paddingOf(leadCard(page)),
 				above: [Math.round(next.y - lead.y - lead.height), Math.round(next.x - lead.x)],
 			};
+			expected[width] = { padding: Array(4).fill(width < 640 ? 20 : 24), above: [16, 0] };
 		}
-		seen.withRequirements = hasLead && {
-			look: await boxLook(leadCard(page)),
-			pill: await leadCard(page)
-				.getByRole("link", { name: /คู่มือการประเมินก่อนข้อแรก/ })
-				.count(),
-			widths: withRequirements,
-		};
-		expected.withRequirements = {
-			look: { fill: white, shadow: await tokenShadow(page, "card"), radius: "24px" },
-			pill: 1,
-			widths: Object.fromEntries(
-				[375, 639, 640, 1440].map((width) => [
-					width,
-					{ padding: Array(4).fill(width < 640 ? 20 : 24), above: [16, 0] },
-				]),
-			),
-		};
 
 		await page.goto(`/ita/${noRequirement.slug}`);
-		const field = fieldParts(page).field;
-		const aloneCard = (await leadCard(page).count()) === 1;
-		const alone: Record<number, unknown> = {};
-		for (const width of [375, 639, 640, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			if (!aloneCard) {
-				alone[width] = "no card";
-				continue;
-			}
-			const edge = await fieldEdge(field, `at ${width} px`);
-			alone[width] = Math.round(edge - (await boxOf(leadCard(page), `at ${width} px`)).y);
-		}
 		seen.alone = {
-			look: aloneCard && (await boxLook(leadCard(page))),
-			toc: await tableOfContents(page).count(),
-			overlap: alone,
+			look: await boxLook(leadCard(page)),
+			contents: await tableOfContents(page).count(),
 		};
-		expected.alone = {
-			look: { fill: white, shadow: await tokenShadow(page, "deep"), radius: "24px" },
-			toc: 0,
-			overlap: {
-				375: FIELD_EDGE.phone.overlap,
-				639: FIELD_EDGE.phone.overlap,
-				640: FIELD_EDGE.fromSm.overlap,
-				1440: FIELD_EDGE.fromSm.overlap,
-			},
-		};
+		expected.alone = { look, contents: 0 };
+		for (const width of widths) {
+			await page.setViewportSize({ width, height: 900 });
+			const { x, width: wide } = await boxOf(leadCard(page), `alone at ${width} px`);
+			seen[`alone at ${width} px`] = [x, wide].map(Math.round);
+			const gutter = Math.max(gutterAt(width), (width - 1200) / 2);
+			expected[`alone at ${width} px`] = [gutter, width - 2 * gutter];
+		}
 		expect(seen, "the Evidence before the first Requirement").toEqual(expected);
 	});
 
-	test("a Requirement title of 238 characters shows whole in its card's head and in the table of contents with nothing past the window at 320 px", async ({
+	test("an Evidence is as wide as its words, 44 px high at least, 8 px from the next, and says what it is: a file with the download icon, its Round, its note, its type and size; a page of this site with arrow-right and its status in accent-warm; another website with its host, (เว็บไซต์ภายนอก) and arrow-up-right; an email address; a telephone number; one without a page to open in its edge alone, no link; a file that cannot be served in a dashed edge with ติดต่อเรา, 44 px high; under the pointer a link takes a brand-primary edge on white and the others stay", async ({
 		page,
 	}) => {
-		await page.setViewportSize(MOBILE_VIEWPORT);
-		await page.goto(`/ita/${shapes.slug}`);
-		await expect(
-			card(page, `1. ${LONGEST_REQUIREMENT}`).getByRole("heading", { level: 2 }),
-		).toBeVisible();
-		await expectNoTextCutOff(page, "a MOIT with a title of 238 characters at 320 px");
-		const past = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+		await page.goto(`/ita/${kinds.slug}`);
+		const items = card(page, "1. หลักฐานทุกแบบ").getByRole("listitem");
+		const [white, tint, green, line, input, dark, warm] = await Promise.all(
+			[
+				"surface-base",
+				"bg-page",
+				"brand-primary",
+				"border-default",
+				"border-input",
+				"brand-dark",
+				"accent-warm",
+			].map((name) => tokenColor(page, name)),
 		);
-		expect(past, "nothing is past the window at 320 px").toBeLessThanOrEqual(0);
-		await page.setViewportSize({ width: 1024, height: 900 });
-		await expectNoTextCutOff(page, "a MOIT with a title of 238 characters at 1,024 px");
+		const clear = "rgba(0, 0, 0, 0)";
+		const lookOf = (item: Locator) =>
+			item.locator(":scope > *").evaluate((pill) => {
+				const style = getComputedStyle(pill);
+				return [
+					pill.localName,
+					style.backgroundColor,
+					style.borderTopWidth,
+					style.borderTopStyle,
+					style.borderTopColor,
+				];
+			});
+		/** Each item's words, icons, tags, look, and its look under the pointer. */
+		const read = [];
+		for (const item of await items.all()) {
+			await page.mouse.move(0, 0);
+			const look = await lookOf(item);
+			await item.locator(":scope > *").hover({ position: { x: 8, y: 20 } });
+			const pointed = await lookOf(item);
+			read.push({
+				words: await visibleWords(item),
+				icons: await item
+					.locator("svg")
+					.evaluateAll((icons) =>
+						icons.map((icon) => [
+							icon.getAttribute("class")?.match(/lucide-(\S+)/)?.[1],
+							icon.getAttribute("width"),
+							icon.getAttribute("aria-hidden"),
+						]),
+					),
+				look,
+				pointed: pointed.join() === look.join() ? "as it is" : pointed,
+				links: await item.getByRole("link").count(),
+			});
+		}
+		const link = ["a", tint, "1px", "solid", line];
+		const pointed = ["a", white, "1px", "solid", green];
+		const seen: Record<string, unknown> = { read };
+		const expected: typeof seen = {
+			read: [
+				{
+					words: "รอบ 6 เดือน รายงานครึ่งปี (ต.ค. – มี.ค.) PDF, 2 KB",
+					icons: [["download", "20", "true"]],
+					look: link,
+					pointed,
+					links: 1,
+				},
+				{
+					words: "หน้าติดต่อ หน้าเว็บของสำนักงาน ข้อมูลปัจจุบัน",
+					icons: [["arrow-right", "16", "true"]],
+					look: link,
+					pointed,
+					links: 1,
+				},
+				{
+					words: "รอบ 12 เดือน เว็บไซต์อื่น www.example.org (เว็บไซต์ภายนอก)",
+					icons: [["arrow-up-right", "16", "true"]],
+					look: link,
+					pointed,
+					links: 1,
+				},
+				{ words: "อีเมล saraban@example.go.th", icons: [], look: link, pointed, links: 1 },
+				{ words: "โทรศัพท์ 054000000", icons: [], look: link, pointed, links: 1 },
+				{
+					words: "ไม่มีที่อยู่ให้เปิด",
+					icons: [],
+					look: ["span", clear, "1px", "solid", line],
+					pointed: "as it is",
+					links: 0,
+				},
+				{
+					words: "รอบ 12 เดือน ไฟล์ที่ถูกลบ ไฟล์ไม่พร้อมให้บริการ ติดต่อเรา",
+					icons: [],
+					look: ["span", clear, "1px", "dashed", input],
+					pointed: "as it is",
+					links: 1,
+				},
+			],
+		};
+		seen.tags = await items.evaluateAll((all) =>
+			all.flatMap((item) =>
+				[...item.querySelectorAll("span")]
+					.filter((part) => /^(รอบ \d+ เดือน|ข้อมูลปัจจุบัน)$/.test(part.textContent.trim()))
+					.map((part) => {
+						const { backgroundColor, color } = getComputedStyle(part);
+						return [part.textContent.trim(), backgroundColor, color];
+					}),
+			),
+		);
+		expected.tags = [
+			["รอบ 6 เดือน", dark, white],
+			["ข้อมูลปัจจุบัน", warm, dark],
+			["รอบ 12 เดือน", dark, white],
+			["รอบ 12 เดือน", dark, white],
+		];
+		await expect(items.nth(2).getByRole("link")).toHaveAccessibleName(
+			/www\.example\.org \(เว็บไซต์ภายนอก\)\s*\(เปิดในแท็บใหม่\)$/,
+		);
+		for (const width of [320, 375, 768, 1440]) {
+			await page.setViewportSize({ width, height: 900 });
+			seen[width] = {
+				...(await items.evaluateAll((all) => {
+					const boxes = all.map((item) => item.firstElementChild!.getBoundingClientRect());
+					return {
+						// A pill on one line is its parts, 16 px of padding and its edge at each side.
+						hugs: all.every((item, index) => {
+							const parts = [...item.firstElementChild!.children]
+								.map((part) => part.getBoundingClientRect())
+								.filter((part) => part.width > 1);
+							const left = Math.min(...parts.map((part) => part.left));
+							const right = Math.max(...parts.map((part) => part.right));
+							const { width, height } = boxes[index];
+							return height > 48 || Math.abs(width - (right - left) - 34) <= 1;
+						}),
+						high: boxes.every(({ height }) => height >= 44),
+						apart: boxes.slice(1).every((box, index) => {
+							const before = boxes[index];
+							const beside = Math.abs(box.left - before.right - 8) <= 1;
+							return beside || box.top - before.bottom >= 7;
+						}),
+					};
+				})),
+				small: await smallTargets(items),
+			};
+			expected[width] = { hugs: true, high: true, apart: true, small: [] };
+		}
+		expect(seen).toEqual(expected);
 	});
 
-	test("a MOIT page moves only when motion is allowed: the header's pill, H1, summary and counts line rise in as the page opens while the breadcrumb, the table of contents, the cards, their Evidence pills and the neighbour links show at once, and a card the table of contents leads to is whole when the page arrives", async ({
+	test("the keyboard goes from the breadcrumb to each entry of the contents, each card's head, its Evidence, and the two buttons, each ring whole and through no text, and every target is 44 px high and wide at least at 320, 375, 1,023 and 1,440 px", async ({
 		page,
 	}) => {
-		const parts = fieldParts(page);
-		const first = card(page, "1. ข้อกำหนดใต้ส่วนหัว");
-		const atOnce: Array<[string, Locator]> = [
-			["the breadcrumb", parts.breadcrumb],
-			["the table of contents", tableOfContents(page)],
-			["the first card", first],
-			["an Evidence pill", first.getByRole("link", { name: /1\.1 หลักฐานใต้ส่วนหัว/ })],
-			[
-				"the neighbour links",
-				page.getByRole("navigation", { name: "ตัวชี้วัดอื่นในปีงบประมาณเดียวกัน" }),
-			],
+		test.setTimeout(120_000);
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.goto(`/ita/${kinds.slug}`);
+		const { main, breadcrumb, neighbours } = moitParts(page);
+		const order = [
+			"#requirement-1",
+			"#requirement-2",
+			// A card's head is no link.
+			null,
+			expect.stringMatching(/^\/_emdash\/api\/media\/file\//),
+			"/contact",
+			"https://www.example.org/manual",
+			"mailto:saraban@example.go.th",
+			"tel:054000000",
+			"/contact",
+			null,
+			`/ita/${zero.slug}`,
+			`/ita/${shapes.slug}`,
 		];
-		const { seen, expected } = await readHeaderMotion(
-			page,
-			`/ita/${full.slug}`,
-			[
-				["the pill", parts.field.getByText(yearPill, { exact: true })],
-				["the H1", parts.title],
-				["the summary", parts.header.getByText(summary, { exact: true })],
-				["the counts line", countsLine(page)],
-			],
-			atOnce,
-			[["the field", parts.field], ["the H1", parts.title], ...atOnce],
-			false,
-		);
+		const seen = await itemPageKeyboard(page, {
+			main,
+			breadcrumb,
+			parts: [breadcrumb, tableOfContents(page), card(page, "1. หลักฐานทุกแบบ"), neighbours],
+			stops: order.length,
+		});
+		expect(seen).toEqual({ order, small: [[], [], [], []], crossed: [] });
+	});
 
-		// A card the table of contents leads to is whole when the page arrives at it.
+	test("a MOIT's page shows its hero, its contents, its cards, their Evidence and its buttons at once with motion allowed, its drawings playing one round, and a card the contents lead to is whole when the page arrives; with reduced motion preferred, and on paper, nothing moves; under forced colours the panel, an entry, a card, an Evidence and a button keep an edge, and the hero draws no light", async ({
+		page,
+	}) => {
+		const { hero, label, title, summary: lead, facts, neighbours } = moitParts(page);
+		const first = card(page, "1. ข้อกำหนดใต้ส่วนหัว");
+		const evidence = first.getByRole("link", { name: /1\.1 หลักฐานใต้ส่วนหัว/ });
+		const path = `/ita/${full.slug}`;
+		const motion = await itemPageMotion(page, path, {
+			hero,
+			parts: [label, title, lead, facts, tableOfContents(page), first, evidence, neighbours],
+		});
+
 		await page.emulateMedia({ reducedMotion: "no-preference" });
-		await page.goto(`/ita/${full.slug}`);
+		await page.goto(path);
 		await tableOfContents(page).getByRole("link").nth(1).click();
 		const second = card(page, "2. ข้อกำหนดข้อที่สองใต้ส่วนหัว");
 		await expect(second).toBeInViewport();
-		seen.reached = await second.evaluate((group) => ({
+		const reached = await second.evaluate((group) => ({
 			running: group.getAnimations({ subtree: true }).length,
 			opacity: getComputedStyle(group).opacity,
 		}));
-		expected.reached = { running: 0, opacity: "1" };
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		expect(seen, "the motion, and nothing moving without it").toEqual(expected);
+
+		await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+		const edges: Record<string, unknown> = {};
+		await page.goto(`/ita/${shapes.slug}`);
+		edges.lead = await keepsEdge(leadCard(page));
+		await page.goto(path);
+		for (const [name, part] of [
+			["contents", tableOfContents(page)],
+			["entry", tableOfContents(page).getByRole("link").first()],
+			["card", first],
+			["evidence", evidence],
+			["button", neighbours.getByRole("link").first()],
+		] as const) {
+			edges[name] = await keepsEdge(part);
+		}
+		const { still, paper, atOnce, drawings } = itemPageMotionAsSpecified(DRAWINGS, 8);
+		expect({ ...motion, reached, edges, lights: await lightsOf(hero) }).toEqual({
+			still,
+			paper,
+			atOnce,
+			drawings,
+			reached: { running: 0, opacity: "1" },
+			edges: {
+				lead: true,
+				contents: true,
+				entry: true,
+				card: true,
+				evidence: true,
+				button: true,
+			},
+			lights: [],
+		});
+	});
+
+	test("every text of a MOIT's page is whole from 320 to 1,440 px with a Requirement of 238 characters, a label and a host without a space, and each kind of Evidence, as it is, with SC 1.4.12's spacing and at a text size of 200%; a date stays on one line, the page never scrolls sideways, no title is held to a number of lines and no drawing reaches a word", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		test.setTimeout(300_000);
+		await expectTextsWhole(
+			{ page, playwright, baseURL },
+			[full, kinds, shapes].map(({ slug }) => `/ita/${slug}`),
+		);
 	});
 
 	test.describe("without JavaScript", () => {
 		test.use({ javaScriptEnabled: false });
 
-		test("a MOIT page shows its header on the field, its table of contents and its cards whole, at 375 and 1440 px", async ({
+		test("a MOIT's page shows its hero, its contents, its cards and its buttons whole, at 375 and 1,440 px, an entry leads to its card, and a card closes to its head and opens again by a press", async ({
 			page,
 		}) => {
 			await page.goto(`/ita/${full.slug}`);
-			const parts = fieldParts(page);
+			const parts = moitParts(page);
+			const second = card(page, "2. ข้อกำหนดข้อที่สองใต้ส่วนหัว");
+			const evidence = second.getByRole("link", { name: /2\.1 หลักฐานข้อที่สอง/ });
 			const { seen, expected } = await readWholeAtTwoWidths(page, [
-				["the breadcrumb on the field", parts.breadcrumb],
-				["the pill on the field", parts.field.getByText(yearPill, { exact: true })],
-				["the H1 on the field", parts.title],
-				["the summary on the field", parts.header.getByText(summary, { exact: true })],
-				["the counts line on the field", countsLine(page)],
-				["the table of contents", tableOfContents(page)],
+				["the breadcrumb", parts.breadcrumb],
+				["the year's label", parts.label],
+				["the H1", parts.title],
+				["the summary", parts.summary],
+				["the facts", parts.facts],
+				["the contents", tableOfContents(page)],
 				["the first card", card(page, "1. ข้อกำหนดใต้ส่วนหัว")],
+				["the buttons", parts.neighbours],
 			]);
-			expect(seen, "each part whole without JavaScript").toEqual(expected);
+			await tableOfContents(page).getByRole("link").nth(1).click();
+			const answers: Record<string, unknown> = { address: new URL(page.url()).hash };
+			for (const state of ["open", "closed", "open again"]) {
+				if (state !== "open") await second.locator("summary").click();
+				answers[state] = await evidence.isVisible();
+			}
+			expect({ ...seen, answers }, "whole without JavaScript").toEqual({
+				...expected,
+				answers: { address: "#requirement-2", open: true, closed: false, "open again": true },
+			});
 		});
 	});
 });

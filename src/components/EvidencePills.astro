@@ -14,12 +14,14 @@
 //   carries "ข้อมูลปัจจุบัน" as a status that needs attention (StatusLabel.astro): it shows today's
 //   data, not the fiscal year's record (ADR 0006).
 // - The icons follow the site's rules (CODING_STANDARDS "Public pages"): a file's download icon at
-//   its start, chevron-right at the end of a link on this site and arrow-up-right at the end of
-//   one that leaves it. They are decorative (docs/agents/lucide-astro-1.59.0.md).
+//   its start, arrow-right at the end of a link on this site and arrow-up-right at the end of one
+//   that leaves it (Feature 021 #710). They are decorative (docs/agents/lucide-astro-1.59.0.md).
 // - A pill keeps its icons at its ends and lets its text wrap between them, so on a phone an icon
 //   never sits on a line of its own.
+// - "ติดต่อเรา" in a file's pill that cannot be served is a target 44 px high in the room over and
+//   under its line, and its ring lies inside that room, as a fact's link does (HeroFacts.astro).
+import ArrowRight from "@lucide/astro/icons/arrow-right";
 import ArrowUpRight from "@lucide/astro/icons/arrow-up-right";
-import ChevronRight from "@lucide/astro/icons/chevron-right";
 import Download from "@lucide/astro/icons/download";
 import type { EvidencePill } from "../lib/ita";
 import { FILE_UNAVAILABLE } from "../lib/media";
@@ -32,10 +34,10 @@ interface Props {
 const { pills } = Astro.props;
 
 const pillBox =
-	"inline-flex min-h-11 max-w-full items-center gap-2 rounded-24 px-4 py-2 text-label";
+	"inline-flex min-h-11 max-w-full items-center gap-2 rounded-24 px-4 py-2 text-15 leading-[1.5]";
 /** Each pill's look: a link's, one that leads nowhere, and a file that cannot be served. */
 const pillLooks = {
-	link: `${pillBox} border border-border-default bg-surface-soft text-brand-dark hover:border-brand-primary hover:bg-surface-base`,
+	link: `${pillBox} border border-border-default bg-bg-page text-brand-dark hover:border-brand-primary hover:bg-surface-base`,
 	unlinked: `${pillBox} border border-border-default text-brand-dark`,
 	unavailable: `${pillBox} border border-dashed border-border-input text-text-secondary`,
 };
@@ -96,7 +98,10 @@ function linkOf(evidence: EvidencePill) {
 							{evidence.kind === "unavailable" && (
 								<>
 									<span class="font-semibold text-brand-dark">{FILE_UNAVAILABLE}</span>
-									<a class="text-brand-primary underline underline-offset-4" href="/contact">
+									<a
+										class="-mx-[9px] -my-2.75 px-[9px] py-2.75 text-brand-primary underline underline-offset-4 -outline-offset-9 hover:decoration-2"
+										href="/contact"
+									>
 										ติดต่อเรา
 									</a>
 								</>
@@ -108,10 +113,12 @@ function linkOf(evidence: EvidencePill) {
 						{evidence.kind === "external" && (
 							<>
 								<span class="sr-only">(เปิดในแท็บใหม่)</span>
-								<ArrowUpRight class="shrink-0" size={16} />
+								<ArrowUpRight class="shrink-0 text-brand-primary" size={16} />
 							</>
 						)}
-						{evidence.kind === "page" && <ChevronRight class="shrink-0" size={16} />}
+						{evidence.kind === "page" && (
+							<ArrowRight class="shrink-0 text-brand-primary" size={16} />
+						)}
 					</Pill>
 				</li>
 			);

@@ -1403,15 +1403,14 @@ for (const [width, viewport] of Object.entries(VIEWPORTS)) {
 
 /**
  * The titles that are no heading: the office's name in the header and the footer, the Homepage's
- * headline, a Quick Access shortcut's label, the MOITs before and after a MOIT, and a report's
- * Document. A `p` counts only as the headline or the name.
+ * headline, a Quick Access shortcut's label, and a report's Document. A `p` counts only as the
+ * headline or the name.
  */
 const OTHER_TITLES = [
 	'header a[href="/"] > span > span:first-child',
 	"footer p",
 	"main h1.sr-only + p",
 	"main a.min-h-22 > span",
-	'main a:is([rel="prev"], [rel="next"]) .font-semibold',
 	'main p > a[href^="/documents/"]',
 ].join(", ");
 

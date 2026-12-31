@@ -29,6 +29,10 @@ interface Props {
 	/** The page's own crumbs; a section's landing page has none. */
 	crumbs: Crumb[];
 	title: string;
+	/**
+	 * Words on a line of their own over the title, inside the H1, such as a MOIT's "MOIT n" (#710).
+	 */
+	titlePrefix?: string;
 	/** The H1's greatest size, in px: 44 for an item whose title is a sentence (#699). */
 	titleSize?: 52 | 44;
 	/** The page's own sentence under the H1. */
@@ -63,6 +67,7 @@ const {
 	section,
 	crumbs,
 	title,
+	titlePrefix,
 	titleSize = 52,
 	lead,
 	wideLead = false,
@@ -139,6 +144,11 @@ const underCard = withCard ? (await Astro.slots.render("under-card"))?.trim() : 
 							titleSize === 44 ? "text-page-title-44" : "text-page-title",
 						]}
 					>
+						{titlePrefix && (
+							<>
+								<span class="block text-[0.6em] text-brand-primary">{titlePrefix}</span>{" "}
+							</>
+						)}
 						<ThaiTitle text={title} />
 					</h1>
 					<slot name="under-title" />

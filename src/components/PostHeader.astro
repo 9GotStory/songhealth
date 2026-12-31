@@ -1,8 +1,7 @@
 ---
 // A page's header on the deep field (Feature 006 #147; Feature 009 #285; spec #280 "Post page: the
-// header"), 48 rem wide at most: the page's breadcrumb in white, then 24 px under it a pill
-// outlined in white, the title as the page's one H1, and the summary under it. What else a page's
-// header holds follows in the default slot. The light hero of Feature 021 is InnerHero.astro.
+// header"), 48 rem wide at most: the page's breadcrumb in white, then 24 px under it the title as
+// the page's one H1, and the summary under it. The light hero of Feature 021 is InnerHero.astro.
 //
 // The summary keeps the line breaks staff typed, and an unbroken run of characters in it, such as a
 // long web address, wraps anywhere rather than pass the field's edge, which would clip it (Product
@@ -10,14 +9,9 @@
 // field's surface-base (DeepField.astro).
 //
 // The two Basic Pages of the About section take it too (Feature 012 #368; spec #365 "A Basic Page",
-// decision 2): title and summary alone, with no pill
+// decision 2): title and summary alone
 // (src/components/BasicPageContent.astro); on /about, on a list's field before its tiles (#371;
 // src/pages/about/index.astro).
-//
-// A MOIT's page takes it too (Feature 013 #395; spec #392 "A MOIT's page: the header", decisions 3,
-// 8 and 13): its fiscal year's title in the outlined pill, "MOIT n" opening the H1 in accent-warm
-// (`titlePrefix`), the H1 no larger than H2 size from `lg` (`largest`; why: docs/design/DESIGN.md
-// §9.11), its summary, and its counts line in the default slot (src/components/MoitPage.astro).
 //
 // The page passes no `crumbs` to the shell, which then shows no breadcrumb above the page
 // (src/layouts/SiteLayout.astro), and gives them here with its section, as ListHeading.astro does.
@@ -36,36 +30,17 @@ interface Props {
 	crumbs: Crumb[];
 	title: string;
 	summary?: string | null;
-	/** The outlined pill's words, such as a MOIT's fiscal year. */
-	outlined?: string;
-	/** Words that open the title in accent-warm, such as a MOIT's "MOIT n". */
-	titlePrefix?: string;
-	/** The title's largest size: H1 from `lg`, or H2, as a MOIT's (H2 from `sm` either way). */
-	largest?: "h1" | "h2";
 }
 
-const { section, crumbs, title, summary, outlined, titlePrefix, largest = "h1" } = Astro.props;
+const { section, crumbs, title, summary } = Astro.props;
 ---
 
 <header class="flex max-w-3xl flex-col gap-6">
 	<Breadcrumb onField items={breadcrumbTrail(section, crumbs)} />
 	<div class="hero-enter flex flex-col gap-3">
-		{outlined && (
-			<p class="flex text-small font-semibold">
-				<span class="rounded-pill border border-surface-base/40 px-3 py-0.5 wrap-anywhere">
-					{outlined}
-				</span>
-			</p>
-		)}
-		<h1 class:list={["text-h3 wrap-anywhere sm:text-h2", largest === "h1" && "lg:text-h1"]}>
-			{titlePrefix && (
-				<>
-					<span class="text-accent-warm">{titlePrefix}</span>{" "}
-				</>
-			)}
+		<h1 class="text-h3 wrap-anywhere sm:text-h2 lg:text-h1">
 			<ThaiTitle text={title} />
 		</h1>
 		{summary && <p class="text-body-large wrap-anywhere whitespace-pre-line">{summary}</p>}
-		<slot />
 	</div>
 </header>

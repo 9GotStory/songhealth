@@ -53,6 +53,14 @@ export function itaYearTitle(year: number): string {
 	return `ITA ปีงบประมาณ พ.ศ. ${year}`;
 }
 
+/**
+ * `words` as a page shows them, with a no-break space between "พ.ศ." and its year (Product Owner,
+ * 2026-12-31: #709 comment 8242854378, item 3). The head keeps the plain words.
+ */
+export function yearKept(words: string): string {
+	return words.replace("พ.ศ. ", "พ.ศ.\u00a0");
+}
+
 /** A MOIT page's address, `/ita/{slug}` (the collection's urlPattern), encoded as EmDash does. */
 export function moitPath(slug: string): string {
 	return `${ITA_PATH}/${encodeURIComponent(slug)}`;

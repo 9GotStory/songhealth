@@ -885,7 +885,7 @@ test.describe("/about on the field", () => {
 				?.summary,
 		);
 		await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", summary);
-		const header = await readHeaderOnField(page, { pills: [] });
+		const header = await readHeaderOnField(page);
 		seen.header = header.seen;
 		expected.header = header.expected;
 		seen.sizes = await titleSizes(page);
@@ -1124,10 +1124,10 @@ test("/about/organization renders the published organization Basic Page under เน
 	await expectAboutSubpage(page, "/about/organization", organization.title);
 	// The Post page's header on the field (Feature 012 #368). A borrowed page comes without the
 	// suite's knowing its summary.
-	const { seen, expected } = await readHeaderOnField(page, {
-		pills: [],
-		under: content && { text: content.summary, lines: 1 },
-	});
+	const { seen, expected } = await readHeaderOnField(
+		page,
+		content && { text: content.summary, lines: 1 },
+	);
 	expect(seen, "the organization page's header on the field").toEqual(expected);
 	expect(await titleSizes(page), "its H1 on both sides of sm and lg").toEqual(TITLE_SIZES);
 	const field = fieldParts(page).field;

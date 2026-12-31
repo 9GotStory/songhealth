@@ -3540,77 +3540,32 @@ async function expectServiceCardInteraction(page: Page, card: Locator, title: st
 	return link;
 }
 
-/** What a page's header on the field shows, for `readHeaderOnField`. */
-export interface HeaderOnField {
-	/**
-	 * The pills over the title in order, each its words on the field, outlined in white, as a
-	 * MOIT's fiscal year; none for a page whose header has no pill.
-	 */
-	pills: Array<{ words: string; look: "outlined" }>;
-	/**
-	 * The words that open the title in `accent-warm`, as a MOIT's "MOIT n" (Feature 013 #395); none
-	 * where the whole title is in `surface-base`, as on every other page with this header.
-	 */
-	titlePrefix?: string;
-	/** The line under the title as staff typed it, and on how many lines it shows at 1,440 px. */
-	under?: { text: string; lines: number };
-}
-
 /**
  * A page's header on the deep field as it is now and as spec #311 and #338 "The three pages: the
- * header" set it (docs/design/DESIGN.md §9.1): at 320, 375 and 1,440 px the breadcrumb in white;
- * 24 px under it the row of pills, each with its 1 px edge in its look, the next 8 px beside the
- * one before it or, where the row wraps, at the row's start 8 px under it; the title under them, or
- * 24 px under the breadcrumb without a pill, its words in `surface-base` after the `titlePrefix`
- * in `accent-warm` where it has one; each on the field, the header 48 rem wide at most; and
- * the line under the title at body-large in white with the line breaks staff typed. The test
- * compares `seen` with `expected`, beside its own reads.
+ * header" set it (docs/design/DESIGN.md §9.1): at 320, 375 and 1,440 px the breadcrumb in white and
+ * the title 24 px under it in `surface-base`, each on the field, the header 48 rem wide at most;
+ * and `under`, the line under the title as staff typed it, at body-large in white, on so many lines
+ * at 1,440 px. The test compares `seen` with `expected`, beside its own reads.
  */
-export async function readHeaderOnField(page: Page, header: HeaderOnField) {
+export async function readHeaderOnField(page: Page, under?: { text: string; lines: number }) {
 	const parts = fieldParts(page);
 	const onField = (await parts.field.count()) === 1;
 	const seen: Record<string, unknown> = { field: onField };
 	const expected: Record<string, unknown> = { field: true };
 	if (!onField) return { seen, expected };
 	const white = await tokenColor(page, "surface-base");
-	const look = {
-		outlined: { fill: "rgba(0, 0, 0, 0)", colour: white },
-		warm: {
-			fill: await tokenColor(page, "accent-warm"),
-			colour: await tokenColor(page, "brand-dark"),
-		},
-	};
-	const pills = header.pills.map(({ words }) => parts.field.getByText(words, { exact: true }));
 	for (const viewport of [MOBILE_VIEWPORT, PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
 		await page.setViewportSize(viewport);
 		const at = `at ${viewport.width} px`;
 		const field = await boxOf(parts.field, `${at}: the field`);
 		const crumbs = await boxOf(parts.breadcrumb, `${at}: the breadcrumb`);
 		const title = await boxOf(parts.title, `${at}: the title`);
-		const boxes: Array<Awaited<ReturnType<typeof boxOf>>> = [];
-		for (const [index, pill] of pills.entries()) {
-			boxes.push(await boxOf(pill, `${at}: ${header.pills[index].words}'s pill`));
-		}
-		const styles = [];
-		for (const pill of pills) styles.push(await pillStyle(pill));
-		const above = boxes.length > 0 ? boxes[0] : title;
 		seen[viewport.width] = {
-			onField: [crumbs, ...boxes, title].every(
+			onField: [crumbs, title].every(
 				(box) => box.y >= field.y && box.y + box.height <= field.y + field.height,
 			),
-			underCrumbs: Math.round(above.y - crumbs.y - crumbs.height),
-			// Each pill follows the one before it 8 px beside it, or starts the next row at the row's
-			// start 8 px under it.
-			pillsInRow: boxes.slice(1).map((box, index) => {
-				const before = boxes[index];
-				return Math.abs(box.y - before.y) <= 1
-					? Math.round(box.x - before.x - before.width) === 8
-					: Math.round(box.x - boxes[0].x) === 0 &&
-							Math.round(box.y - before.y - before.height) === 8;
-			}),
-			titleUnderPills: boxes.every((box) => title.y >= box.y + box.height),
+			underCrumbs: Math.round(title.y - crumbs.y - crumbs.height),
 			headerWidth: Math.round((await boxOf(parts.header, `${at}: the header`)).width),
-			pills: styles,
 			white: [
 				await parts.breadcrumb
 					.getByRole("link")
@@ -3621,61 +3576,35 @@ export async function readHeaderOnField(page: Page, header: HeaderOnField) {
 					.evaluate((crumb) => getComputedStyle(crumb).color),
 				await parts.title.evaluate((heading) => getComputedStyle(heading).color),
 			],
-			// The title's words in runs of one colour, in reading order: the lead's run, then the rest.
-			titleRuns: await parts.title.evaluate((heading, prefix) => {
-				const runs: Array<{ words: string; colour: string }> = [];
-				const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
-				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-					const words = node.textContent?.trim();
-					if (!words || !node.parentElement) continue;
-					const colour = getComputedStyle(node.parentElement).color;
-					const last = runs.at(-1);
-					if (last?.colour === colour) last.words += ` ${words}`;
-					else runs.push({ words, colour });
-				}
-				return runs.map(({ words, colour }, index) =>
-					index === 0 && prefix ? { words, colour } : { colour },
-				);
-			}, header.titlePrefix),
 		};
 		expected[viewport.width] = {
 			onField: true,
 			underCrumbs: 24,
-			pillsInRow: boxes.slice(1).map(() => true),
-			titleUnderPills: true,
 			headerWidth: Math.min(HEADER_WIDEST, viewport.width - 2 * gutterAt(viewport.width)),
-			pills: header.pills.map((pill) => ({
-				...look[pill.look],
-				type: ["13px", "20px", "600"],
-				edge: "1px",
-			})),
 			white: [white, white, white],
-			titleRuns: header.titlePrefix
-				? [{ words: header.titlePrefix, colour: look.warm.fill }, { colour: white }]
-				: [{ colour: white }],
 		};
 	}
 
-	if (header.under) {
+	if (under) {
 		await page.setViewportSize(DESKTOP_VIEWPORT);
-		const under = parts.header.getByText(header.under.text.split("\n")[0]);
-		const shown = (await under.count()) === 1;
+		const line = parts.header.getByText(under.text.split("\n")[0]);
+		const shown = (await line.count()) === 1;
 		seen.under = shown && {
-			text: await under.innerText(),
-			shown: await shownLines(under),
-			colour: await under.evaluate((text) => getComputedStyle(text).color),
+			text: await line.innerText(),
+			shown: await shownLines(line),
+			colour: await line.evaluate((text) => getComputedStyle(text).color),
 			// body-large, 18 / 30.
-			type: await under.evaluate((text) => {
+			type: await line.evaluate((text) => {
 				const style = getComputedStyle(text);
 				return [style.fontSize, style.lineHeight];
 			}),
 			underTitle:
-				(await boxOf(under, "the line under the title")).y >=
+				(await boxOf(line, "the line under the title")).y >=
 				(await boxOf(parts.title, "the title")).y + (await boxOf(parts.title, "the title")).height,
 		};
 		expected.under = {
-			text: header.under.text,
-			shown: { lines: header.under.lines, clamped: false },
+			text: under.text,
+			shown: { lines: under.lines, clamped: false },
 			colour: white,
 			type: ["18px", "30px"],
 			underTitle: true,
