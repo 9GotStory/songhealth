@@ -44,6 +44,7 @@ import {
 	devAdminActor,
 	fileBlock,
 	linkBlock,
+	MOIT_YEARS,
 	nativeItemOf,
 	nativeRefusalOf,
 	portableTextBlock,
@@ -115,9 +116,8 @@ import {
 /** The fixed number of results a page shows. */
 const PAGE_SIZE = 20;
 
-/** The fiscal years of the suite's MOITs, which no real MOIT has (createSyntheticMoit). */
-const FISCAL_YEAR = 2406;
-const NEXT_FISCAL_YEAR = 2407;
+/** The fiscal years of the suite's MOITs. */
+const { year: FISCAL_YEAR, next: NEXT_FISCAL_YEAR } = MOIT_YEARS.search;
 
 /** Text a citizen-facing state must never show: what an exception, a stack or a database says. */
 const INTERNAL_DETAIL =

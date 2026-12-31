@@ -16,6 +16,15 @@ describe("the screenshots a target takes", () => {
 		]);
 	});
 
+	it("takes a page at one width with its text at 200 %, named so when the target names no file", () => {
+		assert.deepEqual(files(["x-large=/services@320:200%", "/services@320:200%"]), [
+			["x-large.png", "/services@320:200%"],
+			["services-large-320.png", "/services@320:200%"],
+		]);
+		const [large, usual] = planShots(["/services@320:200%", "/services@320"]);
+		assert.deepEqual([large.large, large.viewport.width, usual.large], [true, 320, false]);
+	});
+
 	it("takes a page without a width at the three widths, the first target's mobile ones with its menu open too", () => {
 		const shots = planShots(["/news/a", "/about"]);
 		assert.deepEqual(

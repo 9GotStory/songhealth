@@ -11,7 +11,9 @@
 // would bury (#145 retro). The selector is a Playwright locator, so
 // `article:has(h3:has-text("x"))` picks a card by its title. A close-up shows each select in it as
 // the list of all its options, since a screenshot leaves out the pop-up an open select draws
-// (#176). A target that ends in `!text` is captured after a click on the element whose whole text
+// (#176). `:200%` after the width, as in "/news@320:200%", takes the page with the browser's text
+// size at 200 %, into <name>.png or, without a name, news-large-320.png (#709 retro). A target that
+// ends in `!text` is captured after a click on the element whose whole text
 // is `text`, such as a control that opens part of the page (#148). A path followed by `~filling`,
 // such as "/contact/feedback~feedback-refused", is captured after the form it names in
 // scripts/capture-plan.ts FORM_FILLINGS is filled and sent, for a state only a POST reaches: the
@@ -137,6 +139,10 @@ if (taken.length > 0) {
 
 await mkdir(outDir, { recursive: true });
 const browser = await chromium.launch();
+/** A browser whose text size is 200 %, opened for a run that takes such a page. */
+const enlarged = shots.some(({ large }) => large)
+	? await chromium.launch({ args: ["--blink-settings=defaultFontSize=32"] })
+	: undefined;
 /** @type {Map<string, string>} Each file written, with its target as captures.txt records it. */
 const written = new Map();
 /** @type {Map<string, string>} Each close-up's element size in CSS px, by its file. */
@@ -156,13 +162,14 @@ async function pngSize(file) {
  * loaded and decoded, after a click on the element whose whole text is `click`, when given.
  * @param {Shot["path"]} path
  * @param {Shot["viewport"]} viewport
+ * @param {Shot["large"]} large
  * @param {Shot["click"]} click
  * @param {Shot["form"]} form
  */
-async function openPage(path, viewport, click, form) {
+async function openPage(path, viewport, large, click, form) {
 	// With reduced motion preferred a page stands still and whole: the Homepage's reveal holds back
 	// what lies below the window, where a full-page screenshot never scrolls (#249).
-	const page = await browser.newPage({
+	const page = await (large ? enlarged : browser).newPage({
 		viewport,
 		reducedMotion: "reduce",
 		extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
@@ -189,8 +196,8 @@ async function openPage(path, viewport, click, form) {
 }
 
 try {
-	for (const { file: name, target, path, viewport, selector, click, form, menu } of shots) {
-		const page = await openPage(path, viewport, click, form);
+	for (const { file: name, target, path, viewport, large, selector, click, form, menu } of shots) {
+		const page = await openPage(path, viewport, large, click, form);
 		const file = join(outDir, name);
 		if (selector === undefined) await page.screenshot({ path: file, fullPage: true });
 		else {
@@ -213,6 +220,7 @@ try {
 	}
 } finally {
 	await browser.close();
+	await enlarged?.close();
 }
 for (const [file, target] of written) {
 	lines.set(basename(file), target);

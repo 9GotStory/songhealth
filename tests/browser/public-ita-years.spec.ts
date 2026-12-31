@@ -29,6 +29,7 @@ import {
 	linkBlock,
 	listPublishedEntries,
 	mintPreviewLink,
+	MOIT_YEARS,
 	nativeRefusalOf,
 	publishEntryAt,
 	removeSuiteFixtures,
@@ -37,6 +38,7 @@ import {
 	unpublishEntry,
 	uploadSyntheticPdf,
 	withHomepageMenus,
+	YEAR_WITHOUT_MOIT,
 	type CmsActor,
 	type DraftFields,
 	type MoitFixture,
@@ -106,19 +108,16 @@ import {
 	withLargeText,
 } from "./public.helpers";
 
-/** The fiscal years of the suite's MOITs, which no real MOIT has. */
-const NEWER = 2403;
-const OLDER = 2402;
+/** The fiscal years of the suite's MOITs. */
+const { newer: NEWER, older: OLDER } = MOIT_YEARS.itaYears;
 /** A year whose only MOIT is a draft. */
-const DRAFTS_ONLY = 2404;
-/** A year without any MOIT. */
-const NO_MOIT = 2405;
+const DRAFTS_ONLY = MOIT_YEARS.itaYears.draftsOnly;
 /** The five years the landing's layout is read with, newest first, one MOIT each. */
-const BY_COUNT = [2413, 2411, 2410, 2409, 2408];
+const BY_COUNT = MOIT_YEARS.itaYears.byCount;
 /**
  * A year with a MOIT whose title has the published length, one numbered 100 and one of ten digits.
  */
-const LONG_TITLE = 2412;
+const LONG_TITLE = MOIT_YEARS.itaYears.longTitle;
 
 /** The ITA landing (#709; spec #692 "ITA"). */
 const LANDING = {
@@ -229,7 +228,9 @@ async function landingYears(page: Page): Promise<number[]> {
 
 /** The suite's own fiscal years among those the ITA landing lists, in order. */
 const ownListedYears = async (page: Page) =>
-	(await landingYears(page)).filter((year) => [NEWER, OLDER, DRAFTS_ONLY, NO_MOIT].includes(year));
+	(await landingYears(page)).filter((year) =>
+		[NEWER, OLDER, DRAFTS_ONLY, YEAR_WITHOUT_MOIT].includes(year),
+	);
 
 /** The words of a MOIT's tile in `row`, from its top down, and whether the tile holds them. */
 const tileWords = (row: Locator) =>
@@ -841,7 +842,7 @@ test("a fiscal year without a published MOIT answers the site 404, and its draft
 	page,
 }) => {
 	await expectSiteNotFound(page, `/ita/${DRAFTS_ONLY}`, "a year whose only MOIT is a draft");
-	await expectSiteNotFound(page, `/ita/${NO_MOIT}`, "a year without MOITs");
+	await expectSiteNotFound(page, `/ita/${YEAR_WITHOUT_MOIT}`, "a year without MOITs");
 
 	const preview = await page.goto((await mintPreviewLink(admin, "moit", draftsOnly.id)).toString());
 	expect(preview?.status(), "the draft's preview renders").toBe(200);
