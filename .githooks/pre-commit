@@ -7,7 +7,8 @@
 # tracked and non-ignored untracked files. The Node check and the test for Astro's types run first,
 # alone; the rest run side by side (#636), each to its end, so one commit shows every check that
 # fails. A check prints only when it fails, whole and apart from the others; the two scans of the
-# staged changes also say what they read. An interrupted commit ends its checks. CI runs these with
+# staged changes also say what they read. The last lines name each check that failed, with its
+# failed tests. An interrupted commit ends its checks. CI runs these with
 # the build, the full node tests and ESLint on the whole tree on every pull request
 # (.github/workflows/checks.yml). The checks read the working tree, not the staged snapshot: to
 # commit part of the changes, set the rest aside first in a stash under a name of its own (git stash
@@ -39,6 +40,9 @@ if [[ ! -f .astro/types.d.ts ]]; then
 fi
 
 outputs=
+# What failed, for the last lines (#709 retro: a commit was stopped three times over, a check at a
+# time, since only the end of the reports was read).
+all_failed=
 names=()
 pids=()
 failed=0
@@ -118,19 +122,35 @@ start npm run --silent typecheck
 # standard error what it found, or that it read no private rules.
 if ! node scripts/leak-check.ts --staged >/dev/null; then
   printf 'pre-commit: scripts/leak-check.ts --staged failed\n' >&2
+  all_failed+=$'  scripts/leak-check.ts --staged\n'
   failed=1
 fi
 # A finding or a scan that could not be made, such as a Gitleaks other than the pinned version,
 # stops the commit; the command prints each finding's file, line and rule, never the value (#617).
 if ! node scripts/secret-scan.ts --staged >/dev/null; then
   printf 'pre-commit: scripts/secret-scan.ts --staged failed\n' >&2
+  all_failed+=$'  scripts/secret-scan.ts --staged\n'
   failed=1
 fi
+
+# The names of the tests that node:test reports as failed on standard input, each once.
+failed_tests() {
+  local line seen=$'\n'
+  while IFS= read -r line; do
+    [[ $line =~ ^[[:space:]]*(✖\ .+)\ \([0-9.]+ms\)$ ]] || continue
+    [[ $seen == *$'\n'"${BASH_REMATCH[1]}"$'\n'* ]] && continue
+    seen+=${BASH_REMATCH[1]}$'\n'
+    printf '    %s\n' "${BASH_REMATCH[1]}"
+  done
+}
 
 for i in "${!pids[@]}"; do
   if ! wait "${pids[i]}"; then
     report "${names[i]}" "$(<"$outputs/$i")"
+    all_failed+="  ${names[i]:0:72}"$'\n'"$(failed_tests <"$outputs/$i")"
+    all_failed=${all_failed%$'\n'}$'\n'
     failed=1
   fi
 done
+[[ -z $all_failed ]] || printf 'pre-commit: failed, each reported above:\n%s' "$all_failed" >&2
 exit "$failed"

@@ -48,9 +48,10 @@ const PASSED = "leak-check: a word on standard error\nsecret-scan: a word on sta
 /**
  * The stand-in for every tool, by the name it is called by. It writes its command line to
  * `$STAND/calls`, and where `$STAND_FAIL` holds a part of that line, one part a line, it prints
- * two lines and exits 3. With `$STAND_TOGETHER`, a check other than a scan goes on only once that
- * many have started, and fails after ten seconds without them. `$STAND_HANG` makes such a check
- * start a process of its own and wait for it, both named in `$STAND/pids`.
+ * two lines, those of `$STAND_MARKS` between them, and exits 3. With `$STAND_TOGETHER`, a check
+ * other than a scan goes on only once that many have started, and fails after ten seconds without
+ * them. `$STAND_HANG` makes such a check start a process of its own and wait for it, both named in
+ * `$STAND/pids`.
  */
 const STAND_IN = `line="\${0##*/} $*"
 printf '%s\\n' "$line" >> "$STAND/calls"
@@ -80,7 +81,7 @@ case "$line" in
 		sleep 0.1
 	done;;
 esac
-[ -z "$fails" ] || { echo "last line of $line" >&2; exit 3; }`;
+[ -z "$fails" ] || { [ -z "$STAND_MARKS" ] || printf '%s\\n' "$STAND_MARKS"; echo "last line of $line" >&2; exit 3; }`;
 
 /** What a commit stages, and whether the workstation holds a Legacy site export. */
 interface Commit {
@@ -272,6 +273,25 @@ describe("the commit checks", () => {
 			const ran = await box.run({ STAND_FAIL: `${LEAK_CHECK}\nknip` });
 			const has = ["pre-commit: scripts/leak-check.ts --staged failed\n"];
 			expectAsWanted(ran, misses(ran, { want: 1, has }, unreported(ran, "npm run --silent knip")));
+		}));
+
+	it("end on the name of each check that failed, and of each test it names, once", () =>
+		withCommit(WHOLE, async (box) => {
+			const ran = await box.run({
+				STAND_FAIL: `${SECRET_SCAN}\n${COMMENT_WIDTH}\nknip`,
+				STAND_MARKS: [
+					"▶ a suite",
+					"  ✔ passes (1.5ms)",
+					"  ✖ has a word (22.015264ms)",
+					"✖ a suite (81ms)",
+					"✖ failing tests:",
+					"✖ has a word (22.015264ms)",
+				].join("\n"),
+			});
+			const named = "    ✖ has a word\n    ✖ a suite\n";
+			const end = `pre-commit: failed, each reported above:\n  scripts/secret-scan.ts --staged\n  ${COMMENT_WIDTH}\n${named}  npm run --silent knip\n${named}`;
+			const wrong = ran.err.endsWith(end) ? [] : ["does not end on what failed"];
+			expectAsWanted(ran, misses(ran, { want: 1 }, wrong));
 		}));
 
 	for (const { name, signal, group, want } of [

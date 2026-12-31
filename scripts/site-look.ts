@@ -10,6 +10,7 @@
 // addresses are the pages the ticket changes: "/news" is that page, "/news/" the pages under it.
 // Exits 1 while a page that is not among them changed. `scripts/evidence-pairs.ts --cases <dir>`
 // then says where on the page. The 404 page is not read: each read would be logged as a miss.
+// Each page is taken at six widths, and at 320 px with text at 200 % (scripts/site-look/plan.ts).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
@@ -35,8 +36,8 @@ const pages = sitePages(
 	globSync("src/pages/**/*.astro", { cwd: root }),
 	demoDataset(new Date()).entries,
 );
-const picture = (side: string, page: string, width: number) =>
-	join(dir, `${side}-${pictureOf(page, width)}.png`);
+const picture = (side: string, page: string, view: string) =>
+	join(dir, `${side}-${pictureOf(page, view)}.png`);
 
 if (stage === "after") {
 	// A mistake in the call shows before the five minutes, not after them.
@@ -46,7 +47,7 @@ if (stage === "after") {
 		console.error(`site-look: ${(error as Error).message}`);
 		process.exit(2);
 	}
-	if (!existsSync(picture("before", "/", 1440))) {
+	if (!existsSync(picture("before", "/", "1440"))) {
 		console.error(`site-look: ${dir} holds no before pictures`);
 		process.exit(2);
 	}
@@ -73,12 +74,12 @@ if (stage === "before") {
 } else {
 	const { lines, unnamed } = lookReport(
 		pages,
-		(page, width) => {
-			const before = picture("before", page, width);
+		(page, view) => {
+			const before = picture("before", page, view);
 			return (
 				// A page with no before picture is new, so it counts as changed.
 				!existsSync(before) ||
-				!readFileSync(before).equals(readFileSync(picture("after", page, width)))
+				!readFileSync(before).equals(readFileSync(picture("after", page, view)))
 			);
 		},
 		named,

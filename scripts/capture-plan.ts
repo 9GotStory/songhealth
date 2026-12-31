@@ -55,7 +55,8 @@ export function stem(path: string): string {
 /**
  * A target as its file-name base, its path, the one width and element it names, if any, and the
  * text of what to click first, if any: "name=/path" names it, a bare "/path" names itself,
- * "~filling" follows the path, then "@width>selector", and "!text" ends the target.
+ * "~filling" follows the path, then "@width>selector", with ":200%" after the width for a text size
+ * of 200 %, and "!text" ends the target.
  */
 function parseTarget(target: string) {
 	const split = target.startsWith("/") ? -1 : target.indexOf("=");
@@ -63,7 +64,10 @@ function parseTarget(target: string) {
 	const unnamed = split === -1 ? target : target.slice(split + 1);
 	const bang = unnamed.indexOf("!");
 	const rest = bang === -1 ? unnamed : unnamed.slice(0, bang);
-	const one = /^(?<path>.*?)@(?<width>\d+)(?:>(?<selector>.+))?$/.exec(rest)?.groups;
+	const one = /^(?<path>.*?)@(?<width>\d+)(?<large>:200%)?(?:>(?<selector>.+))?$/.exec(
+		rest,
+	)?.groups;
+	const large = one?.large !== undefined;
 	const [path = "", filling] = (one?.path ?? rest).split("~", 2);
 	const form = filling === undefined ? undefined : FORM_FILLINGS[filling];
 	if (filling !== undefined && form === undefined) {
@@ -74,9 +78,10 @@ function parseTarget(target: string) {
 	return {
 		filled: filling === undefined ? "" : `~${filling}`,
 		form,
-		base: name ?? (one ? `${stem(path)}-${one.width}` : stem(path)),
+		base: name ?? (one ? `${stem(path)}-${large ? "large-" : ""}${one.width}` : stem(path)),
 		path,
 		width: one === undefined ? undefined : Number(one.width),
+		large,
 		selector: one?.selector,
 		click: bang === -1 ? undefined : unnamed.slice(bang + 1),
 	};
@@ -89,6 +94,8 @@ type Written = { file: string; target: string };
 export type Shot = Written & {
 	path: string;
 	viewport: { width: number; height: number };
+	/** Whether the visitor's text size is 200 %. */
+	large: boolean;
 	selector?: string | undefined;
 	click?: string | undefined;
 	/** The form to fill and send before the capture. */
@@ -106,16 +113,17 @@ export type Shot = Written & {
 export function planShots(targets: string[]): Shot[] {
 	return targets
 		.map(parseTarget)
-		.flatMap(({ base, path, width, selector, click, filled, form }, index) => {
+		.flatMap(({ base, path, width, large, selector, click, filled, form }, index) => {
 			const clicked = click === undefined ? "" : `!${click}`;
 			if (width !== undefined) {
 				const closeUp = selector === undefined ? "" : `>${selector}`;
 				return [
 					{
 						file: `${base}.png`,
-						target: `${path}${filled}@${width}${closeUp}${clicked}`,
+						target: `${path}${filled}@${width}${large ? ":200%" : ""}${closeUp}${clicked}`,
 						path,
 						viewport: { width, height: 900 },
+						large,
 						selector,
 						click,
 						form,
@@ -128,7 +136,7 @@ export function planShots(targets: string[]): Shot[] {
 					index === 0 && name !== "desktop"
 						? { file: `${base}-${name}-menu.png`, target: `${target} menu open` }
 						: undefined;
-				return { file: `${base}-${name}.png`, target, path, viewport, click, form, menu };
+				return { file: `${base}-${name}.png`, target, path, viewport, large, click, form, menu };
 			});
 		});
 }

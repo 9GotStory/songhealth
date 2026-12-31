@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { LOOK_WIDTHS, lookReport, lookTargets, sitePages } from "../../scripts/site-look/plan.ts";
+import { LOOK_VIEWS, lookReport, lookTargets, sitePages } from "../../scripts/site-look/plan.ts";
 
 describe("sitePages", () => {
 	it("holds each page with an address of its own, a search with results, and each demo entry's page", () => {
@@ -49,9 +49,9 @@ describe("sitePages", () => {
 });
 
 describe("lookTargets", () => {
-	it("takes each page at each width, named by the stage, its address and the width", () => {
+	it("takes each page at each width, and with its text at 200 % on a phone, named by the stage, its address and the width", () => {
 		const targets = lookTargets("before", ["/", "/news/demo-news-a", "/search?q=วัคซีน"]);
-		assert.equal(targets.length, 3 * LOOK_WIDTHS.length);
+		assert.equal(targets.length, 3 * LOOK_VIEWS.length);
 		assert.deepEqual(
 			targets.filter((target) => target.endsWith("@1023")),
 			[
@@ -60,25 +60,34 @@ describe("lookTargets", () => {
 				"before-search-q-วัคซีน-1023=/search?q=วัคซีน@1023",
 			],
 		);
+		assert.deepEqual(
+			targets.filter((target) => target.includes("200%")),
+			[
+				"before-home-large-320=/@320:200%",
+				"before-news-demo-news-a-large-320=/news/demo-news-a@320:200%",
+				"before-search-q-วัคซีน-large-320=/search?q=วัคซีน@320:200%",
+			],
+		);
 	});
 
 	it("reads both sides of the breakpoints where a phone's and a tablet's layout end", () => {
-		for (const width of [639, 640, 1023, 1024]) assert.ok(LOOK_WIDTHS.includes(width), `${width}`);
+		for (const width of ["639", "640", "1023", "1024"])
+			assert.ok(LOOK_VIEWS.includes(width), width);
 	});
 });
 
 describe("lookReport", () => {
 	const pages = ["/", "/news", "/news/demo-news-a", "/news/demo-news-b", "/search?q=วัคซีน"];
 	/** A comparison in which the pages of `changed` differ at the widths beside them. */
-	const differing = (changed: Record<string, number[]>) => (page: string, width: number) =>
-		changed[page]?.includes(width) ?? false;
+	const differing = (changed: Record<string, string[]>) => (page: string, view: string) =>
+		changed[page]?.includes(view) ?? false;
 
 	it("passes when nothing changed, and when each page that changed is named", () => {
 		assert.deepEqual(lookReport(pages, differing({}), []), {
 			lines: ["5 of 5 pages the same at every width"],
 			unnamed: 0,
 		});
-		assert.deepEqual(lookReport(pages, differing({ "/news": [320] }), ["/news"]), {
+		assert.deepEqual(lookReport(pages, differing({ "/news": ["320"] }), ["/news"]), {
 			lines: ["changed, as named (1): /news", "4 of 5 pages the same at every width"],
 			unnamed: 0,
 		});
@@ -86,13 +95,15 @@ describe("lookReport", () => {
 
 	it("names a page that changed and was not named, with its widths", () => {
 		assert.deepEqual(
-			lookReport(pages, differing({ "/news": [320], "/news/demo-news-a": [1023, 1024] }), [
-				"/news",
-			]),
+			lookReport(
+				pages,
+				differing({ "/news": ["320"], "/news/demo-news-a": ["1023", "1024", "320:200%"] }),
+				["/news"],
+			),
 			{
 				lines: [
 					"changed, as named (1): /news",
-					"changed, NOT named: /news/demo-news-a at 1024, 1023 px",
+					"changed, NOT named: /news/demo-news-a at 1024 px, 1023 px, 320 px with text at 200 %",
 					"3 of 5 pages the same at every width",
 				],
 				unnamed: 1,
@@ -102,10 +113,10 @@ describe("lookReport", () => {
 
 	it("takes an address that ends in / for the pages under it alone, and an address for its queries too", () => {
 		const changed = differing({
-			"/": [320],
-			"/news": [320],
-			"/news/demo-news-b": [320],
-			"/search?q=วัคซีน": [320],
+			"/": ["320"],
+			"/news": ["320"],
+			"/news/demo-news-b": ["320"],
+			"/search?q=วัคซีน": ["320"],
 		});
 		assert.deepEqual(lookReport(pages, changed, ["/news/", "/search"]), {
 			lines: [

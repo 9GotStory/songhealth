@@ -553,7 +553,8 @@ example. The Admin's sidebar, as an Administrator, an Editor or an Author sees i
 `scripts/dev-runtime-env.sh node scripts/capture-admin.ts <out-dir> [<role>]`.
 
 To see which pages a change touched, `scripts/dev-runtime-env.sh node scripts/site-look.ts before
-<dir>` takes every page of the demo dataset's site while the runtime serves the base, and `after
+<dir>` takes every page of the demo dataset's site, on a phone with text at 200 % too, while the runtime
+serves the base, and `after
 <dir> [<address>...]`, once it serves the change, names each page that looks otherwise. It fails
 while one of them is not among the addresses given.
 

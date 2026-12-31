@@ -7,10 +7,12 @@ import { CANONICAL_URL_PATTERNS } from "../../tests/canonical-url-patterns.ts";
 import { stem } from "../capture-plan.ts";
 
 /**
- * A desktop, both sides of the breakpoints at 1,024 and 640 px, and the narrowest phone: the News
- * pages' fault showed at 1,023 px and not at 768.
+ * What each page is taken at, as a target of scripts/capture-screenshots.mjs names it after "@": a
+ * desktop, both sides of the breakpoints at 1,024 and 640 px, and the narrowest phone, since the
+ * News pages' fault showed at 1,023 px and not at 768; and that phone with text at 200 %, where a
+ * shared row's tile widened on two pages #709 did not name (#709 retro).
  */
-export const LOOK_WIDTHS = [1440, 1024, 1023, 640, 639, 320];
+export const LOOK_VIEWS = ["1440", "1024", "1023", "640", "639", "320", "320:200%"];
 
 /** Pages Astro shows at another address than their file's: reading one would log a miss. */
 const NO_ADDRESS = ["/404", "/500"];
@@ -42,13 +44,14 @@ export function sitePages(files: readonly string[], entries: readonly Entry[]): 
 	return [...new Set([...own, "/search?q=วัคซีน", ...entries.flatMap(addressesOf)])].sort();
 }
 
-/** A page's picture at a width, without its stage and its ".png". */
-export const pictureOf = (page: string, width: number) => `${stem(page)}-${width}`;
+/** A page's picture in a view, without its stage and its ".png". */
+export const pictureOf = (page: string, view: string) =>
+	`${stem(page)}-${view.replace(/^(\d+):200%$/, "large-$1")}`;
 
 /** The targets of scripts/capture-screenshots.mjs for `stage`, "before" or "after". */
 export const lookTargets = (stage: string, pages: readonly string[]): string[] =>
 	pages.flatMap((page) =>
-		LOOK_WIDTHS.map((width) => `${stage}-${pictureOf(page, width)}=${page}@${width}`),
+		LOOK_VIEWS.map((view) => `${stage}-${pictureOf(page, view)}=${page}@${view}`),
 	);
 
 /** Whether `name` names `page`: the pages under it when it ends in "/", else it, with any query. */
@@ -56,20 +59,22 @@ const names = (name: string, page: string) =>
 	name !== "/" && name.endsWith("/") ? page.startsWith(name) : page.split("?")[0] === name;
 
 /**
- * The pages that differ at some width, those `named` first, then each other one with its widths,
+ * The pages that differ in some view, those `named` first, then each other one with its views,
  * and how many are the same. A name no page has is a mistake in the call, and throws.
  */
 export function lookReport(
 	pages: readonly string[],
-	differs: (page: string, width: number) => boolean,
+	differs: (page: string, view: string) => boolean,
 	named: readonly string[],
 ): { lines: string[]; unnamed: number } {
 	for (const name of named) {
 		if (!pages.some((page) => names(name, page))) throw new Error(`no page at ${name}`);
 	}
+	const words = (view: string) =>
+		view.endsWith(":200%") ? `${view.slice(0, -5)} px with text at 200 %` : `${view} px`;
 	const changed = pages
-		.map((page) => ({ page, widths: LOOK_WIDTHS.filter((width) => differs(page, width)) }))
-		.filter(({ widths }) => widths.length > 0);
+		.map((page) => ({ page, views: LOOK_VIEWS.filter((view) => differs(page, view)) }))
+		.filter(({ views }) => views.length > 0);
 	const isNamed = ({ page }: { page: string }) => named.some((name) => names(name, page));
 	const asNamed = changed.filter(isNamed).map(({ page }) => page);
 	const others = changed.filter((entry) => !isNamed(entry));
@@ -78,7 +83,9 @@ export function lookReport(
 			...(asNamed.length > 0
 				? [`changed, as named (${asNamed.length}): ${asNamed.join(", ")}`]
 				: []),
-			...others.map(({ page, widths }) => `changed, NOT named: ${page} at ${widths.join(", ")} px`),
+			...others.map(
+				({ page, views }) => `changed, NOT named: ${page} at ${views.map(words).join(", ")}`,
+			),
 			`${pages.length - changed.length} of ${pages.length} pages the same at every width`,
 		],
 		unnamed: others.length,
