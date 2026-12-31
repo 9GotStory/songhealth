@@ -17,18 +17,24 @@
 import { getEmDashEntry } from "emdash";
 import ItaYearPage from "../../components/ItaYearPage.astro";
 import MoitPage from "../../components/MoitPage.astro";
-import { fiscalYearOf, type MoitData } from "../../lib/ita";
+import { fiscalYearOf, itaYears, type MoitData } from "../../lib/ita";
 import { publishedMoits, type MoitEntry } from "../../lib/moits";
 
-/** What a segment names: a fiscal year with its published MOITs, or one MOIT. */
-type ItaPage = { year: number; moits: MoitEntry[] } | { entry: MoitEntry; isPreview: boolean };
+/**
+ * What a segment names: a fiscal year with its published MOITs and the years beside it, or one
+ * MOIT.
+ */
+type ItaPage =
+	{ year: number; years: number[]; moits: MoitEntry[] } | { entry: MoitEntry; isPreview: boolean };
 
 /** The fiscal year's page or the MOIT's that `segment` names, or undefined for neither. */
 async function pageFor(segment: string): Promise<ItaPage | undefined> {
 	const year = fiscalYearOf(segment);
 	if (year !== undefined) {
-		const moits = await publishedMoits(year);
-		if (moits.length > 0) return { year, moits };
+		// One read gives the year's MOITs and every year, so a chip and its page always agree.
+		const all = await publishedMoits();
+		const moits = all.filter(({ data }) => data.fiscal_year === year);
+		if (moits.length > 0) return { year, years: itaYears(all).map(({ year }) => year), moits };
 	}
 	const { entry, isPreview, error } = await getEmDashEntry<"moit", MoitData>("moit", segment);
 	if (error) throw error;

@@ -1452,6 +1452,7 @@ test("headings and titles are set in Mitr, their numbers too, and every other te
 		"/announcements",
 		"/documents",
 		"/ita",
+		"/ita/2570",
 		"/ita/demo-moit-2-2570",
 		"/health/reports/demo-report-dengue-q4",
 		"/contact",

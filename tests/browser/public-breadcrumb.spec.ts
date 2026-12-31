@@ -185,7 +185,7 @@ for (const width of [320, 375, 639, 640, 1440]) {
 	});
 }
 
-test("on the light hero of /news, /news/health, /health/content and /health/reports the breadcrumb takes one line from 320 px, its links whole and 44 px high; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
+test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita and a fiscal year's page the breadcrumb takes one line from 320 px, its links whole and 44 px high; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
 	page,
 	playwright,
 	baseURL,
@@ -199,6 +199,8 @@ test("on the light hero of /news, /news/health, /health/content and /health/repo
 			["/news/health", [HOME_CRUMB, SECTION_CRUMBS.news], "ข่าวสุขภาพ"],
 			["/health/content", [HOME_CRUMB, SECTION_CRUMBS.health], "ความรู้สุขภาพ"],
 			["/health/reports", [HOME_CRUMB, SECTION_CRUMBS.health], "รายงานสุขภาพ"],
+			["/ita", [HOME_CRUMB], "ITA"],
+			["/ita/2570", [HOME_CRUMB, SECTION_CRUMBS.ita], "ปีงบประมาณ 2570"],
 		] as const) {
 			await view.goto(path);
 			await view.evaluate(() => document.fonts.ready);

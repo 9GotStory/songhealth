@@ -568,6 +568,12 @@ export async function shownBox(part: Locator) {
 		: undefined;
 }
 
+/** Wait until the page shows another address than `from`, its path and query, for 2 s at most. */
+const addressLeaves = (page: Page, from: string) =>
+	page
+		.waitForURL(({ pathname, search }) => pathname + search !== from, { timeout: 2_000 })
+		.catch(() => undefined);
+
 /** The address the page shows now, its path and query. */
 export const shownAddress = (page: Page) => {
 	const url = new URL(page.url());
@@ -1366,36 +1372,6 @@ export const rowTileShapeAcrossAsSpecified = () =>
 	Object.fromEntries(ROW_TILE_WIDTHS.map((width) => [width, rowTileShapeAt(width)]));
 
 /**
- * A row's tile at rest, with the pointer on the tile's middle (so on its row too) and with `link`
- * focused (the pointer away), each as rowTileLook reads it: the tile stays as it is under both
- * (spec #417 decision 3). The pointer moves to the tile's place rather than hovering it, since on a
- * search result's row the row's link lies over the tile.
- */
-export async function rowTileStates(tile: Locator, link: Locator) {
-	const rest = await rowTileLook(tile);
-	const box = await boxOf(tile, "the tile");
-	await tile.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-	const pointed = await rowTileLook(tile);
-	await tile.page().mouse.move(0, 0);
-	await link.focus();
-	const focused = await rowTileLook(tile);
-	await link.blur();
-	return { rest, pointer: pointed, focus: focused };
-}
-
-/** What rowTileStates reads of a tile that looks as `look` at rest, under the pointer and focus. */
-const unchangedTileStates = <Look>(look: Look) => ({
-	rest: look,
-	pointer: look,
-	focus: look,
-});
-
-/** What rowTileStates reads of a light tile with `lines` (lightRowTile). */
-export async function lightRowTileStates(page: Page, lines: readonly ExpectedTileLine[]) {
-	return unchangedTileStates(await lightRowTile(page, lines));
-}
-
-/**
  * The parts of a Document row a citizen meets, found by what they say and do: on the About Document
  * pages, titled H2 (Feature 012 #366).
  */
@@ -1481,22 +1457,20 @@ export async function expectSecondLinkPlaces(
 }
 
 /**
- * Press `point` on `target`, a part of a row on the list at `list`, and say which address the page
- * then shows; the page goes back to the list when the press opened another.
+ * Press `point` on `target`, a part of an item the page lists, and say which address the page then
+ * shows; the page goes back when the press opened another.
  */
 export async function pressOpens(
 	page: Page,
 	target: Locator,
 	point: { x: number; y: number },
 	label: string,
-	list: string,
 ): Promise<string> {
+	const from = shownAddress(page);
 	await pressInside(page, target, point, label);
-	await page
-		.waitForURL(new RegExp(`${RegExp.escape(list)}/.`), { timeout: 2_000 })
-		.catch(() => undefined);
+	await addressLeaves(page, from);
 	const opened = new URL(page.url()).pathname;
-	if (opened !== list) await page.goBack();
+	if (shownAddress(page) !== from) await page.goBack();
 	return opened;
 }
 
@@ -4022,6 +3996,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	camera: ["scale"],
 	care: ["scale"],
 	leaf: ["rotate", "translate"],
+	ita: ["translate"],
 	shield: ["scale"],
 	megaphone: ["scale"],
 	bulb: ["scale"],
@@ -4804,21 +4779,121 @@ export const mapOf = (name: string, href = AT_SONG_MAP) => [
 	"noopener",
 ];
 
+/** The colour each Service card of `cards` starts its tint with (ServiceCard.astro). */
+export const serviceCardTints = (cards: Locator) =>
+	cards
+		.getByTestId("service-surface")
+		.evaluateAll((all) =>
+			all.map(
+				(surface) => /135deg[^,]*, (.+?\)) 0%/.exec(getComputedStyle(surface).backgroundImage)?.[1],
+			),
+		);
+
+/** The ground of the section around `list`, and its room over and under the list, in px. */
+export const sectionAround = (list: Locator) =>
+	list.evaluate((list) => {
+		const band = list.closest("section");
+		if (!band) return "no section";
+		const [outer, inner] = [band.getBoundingClientRect(), list.getBoundingClientRect()];
+		return [
+			getComputedStyle(band).backgroundColor,
+			Math.round(inner.top - outer.top),
+			Math.round(outer.bottom - inner.bottom),
+		];
+	});
+
 /**
- * What each directory row of `rows`, with the Lucide `icon` in its tile, says and opens, in order
- * (DirectoryRow.astro).
+ * How `card`, a Service card on the page at `path`, answers: the address that a press on each of
+ * `parts` and on its lower corner, and Enter, each open; its shadow at rest, under the pointer and
+ * on the keyboard's focus; and, with motion allowed, the address a press on the strip opens that
+ * the card left as it rose 4 px. A focus ring that is not whole, or a card that does not rise,
+ * fails here.
  */
-export const directoryRowsOf = (rows: Locator, icon: string) =>
+export async function serviceCardAnswers(
+	page: Page,
+	path: string,
+	card: Locator,
+	parts: Locator[],
+) {
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto(path);
+	if ((await card.count()) !== 1) return "no card";
+	const link = card.getByRole("link");
+	const surface = card.getByTestId("service-surface");
+	const opened: string[] = [];
+	for (const part of parts) {
+		await page.goto(path);
+		await card.scrollIntoViewIfNeeded();
+		const box = await shownBox(part);
+		const middle = box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+		opened.push(middle ? await pressOpens(page, card, middle, "a part of the card") : "none");
+	}
+	for (const press of [() => pressLowerCorner(page, card, "the card"), () => link.press("Enter")]) {
+		await page.goto(path);
+		await press();
+		await addressLeaves(page, path);
+		opened.push(shownAddress(page));
+	}
+	await page.goto(path);
+	const shadow = () => surface.evaluate((element) => getComputedStyle(element).boxShadow);
+	await page.mouse.move(0, 0);
+	const atRest = await shadow();
+	await link.hover();
+	const pointed = await shadow();
+	await page.mouse.move(0, 0);
+	await page.keyboard.press("Tab");
+	await expectFocusRingWhole(link, "the card");
+	const shadows = [atRest, pointed, await shadow()];
+	await page.goto(path);
+	await expectRisesUnderPointer(page, card, surface, 4);
+	await addressLeaves(page, path);
+	return { opened: [...new Set(opened)], shadows, risen: shownAddress(page) };
+}
+
+/** The tile of a directory row, with an icon or a number in it (DirectoryRow.astro). */
+export const directoryTile = (row: Locator) => row.locator(':scope > [aria-hidden="true"]').first();
+
+/**
+ * The facts of a directory row's line, over its title or under it, that break though the line has
+ * room for them, and a broken date.
+ */
+export const factsBroken = (row: Locator) =>
+	row.evaluate((row) => {
+		const heading = row.querySelector("h2, h3");
+		const line = heading?.previousElementSibling ?? heading?.nextElementSibling;
+		if (!line) return ["no facts line"];
+		return [...line.children]
+			.filter((fact) => {
+				const alone = fact.cloneNode(true) as HTMLElement;
+				alone.style.cssText =
+					"position:absolute;white-space:nowrap;visibility:hidden;max-width:none";
+				line.append(alone);
+				const width = alone.getBoundingClientRect().width;
+				alone.remove();
+				const words = document.createRange();
+				words.selectNodeContents(fact);
+				const tops = new Set([...words.getClientRects()].map(({ top }) => Math.round(top)));
+				return tops.size > 1 && (width <= line.clientWidth || fact.querySelector("time") !== null);
+			})
+			.map((fact) => fact.textContent);
+	});
+
+/**
+ * What each directory row of `rows` says and opens, in order (DirectoryRow.astro). Its tile reads
+ * "none" where it lacks the Lucide `icon`, when one is named.
+ */
+export const directoryRowsOf = (rows: Locator, icon?: string) =>
 	rows.evaluateAll(
 		(all, name) =>
 			all.map((row) => {
 				// The line breaks staff typed stay in an address.
 				const said = (part: Element) =>
 					(part as HTMLElement).innerText.replace(/[^\S\n]+/g, " ").trim();
-				const tile = row.querySelector(`svg.lucide-${name}`)?.parentElement;
+				const held = row.querySelector(':scope > [aria-hidden="true"]');
+				const tile = !name || held?.querySelector(`svg.lucide-${name}`) ? held : undefined;
 				const map = row.querySelector<HTMLAnchorElement>('a[href*="maps"]');
 				return {
-					tile: tile ? [said(tile), tile.closest('[aria-hidden="true"]') !== null] : "none",
+					tile: tile ? said(tile) : "none",
 					level: row.querySelector("h2, h3")?.localName,
 					lines: [...row.querySelectorAll("p, h2, h3")].map(said),
 					page: row.querySelector('a:not([href*="maps"])')?.getAttribute("href"),
@@ -4848,7 +4923,7 @@ export const directoryRow = (
 		level = "h2",
 	}: { over?: string[]; under?: string[]; map?: boolean; level?: "h2" | "h3" } = {},
 ) => ({
-	tile: ["", true],
+	tile: "",
 	level,
 	lines: [...over, fixture.title, ...under],
 	page: `${list}/${fixture.slug}`,
@@ -4899,10 +4974,10 @@ export async function panelAsSpecified(page: Page, rows: number, { onWhite = fal
 }
 
 /**
- * How `row`, a directory row with the Lucide `icon` in its tile, lies as the page is laid out now,
- * and the look of its parts (DirectoryRow.astro).
+ * How `row`, a directory row with the Lucide `icon` in its tile, or with words there, lies as the
+ * page is laid out now, and the look of its parts (DirectoryRow.astro).
  */
-export const directoryRowLies = (row: Locator, icon: string) =>
+export const directoryRowLies = (row: Locator, icon?: string) =>
 	row.evaluate((row, name) => {
 		// A length a hair under 0 rounds to -0, which toEqual tells from 0.
 		const px = (length: number) => Math.round(length) + 0;
@@ -4912,11 +4987,11 @@ export const directoryRowLies = (row: Locator, icon: string) =>
 			const { fontSize, fontWeight, color } = getComputedStyle(part);
 			return [fontSize, fontWeight, color];
 		};
-		const icon = row.querySelector(`svg.lucide-${name}`);
-		const holder = icon?.parentElement;
+		const holder = row.querySelector(':scope > [aria-hidden="true"]');
+		const icon = name ? holder?.querySelector(`svg.lucide-${name}`) : null;
 		const heading = row.querySelector("h2, h3");
 		const map = row.querySelector('a[href*="maps"]');
-		if (!icon || !holder || !heading) return "a part is missing";
+		if ((name && !icon) || !holder || !heading) return "a part is missing";
 		const [place, tile, words] = [box(row), box(holder), box(heading.parentElement!)];
 		const { paddingTop, paddingBottom, paddingLeft, paddingRight } = getComputedStyle(row);
 		const [left, right] = [
@@ -4931,7 +5006,7 @@ export const directoryRowLies = (row: Locator, icon: string) =>
 				px(parseFloat(side)),
 			),
 			tile: [px(tile.width), px(tile.height), look.borderTopLeftRadius, look.backgroundColor],
-			icon: [px(box(icon).width), getComputedStyle(icon).color],
+			icon: icon ? [px(box(icon).width), getComputedStyle(icon).color] : "none",
 			atStart: px(tile.left - left),
 			toWords: px(words.left - tile.right),
 			middle: Math.abs(tile.top + tile.height / 2 - words.top - words.height / 2) <= 1,
@@ -4952,8 +5027,8 @@ export const directoryRowLies = (row: Locator, icon: string) =>
 	}, icon);
 
 /**
- * The same as DESIGN.md §7.3 has it at a width, for a row with a facts line or without, the lines
- * `under` its title and a map link or none.
+ * The same as DESIGN.md §7.3 has it at a width, for a row with an icon or without, with a facts
+ * line or without, the lines `under` its title and a map link or none.
  */
 export async function directoryRowAsSpecified(page: Page) {
 	const [dark, soft, quiet, ink] = [
@@ -4970,16 +5045,17 @@ export async function directoryRowAsSpecified(page: Page) {
 	return (
 		width: number,
 		{
+			icon = true,
 			facts = true,
 			under = [],
 			map = false,
-		}: { facts?: boolean; under?: Array<keyof typeof looks>; map?: boolean },
+		}: { icon?: boolean; facts?: boolean; under?: Array<keyof typeof looks>; map?: boolean },
 	): unknown => {
 		const side = Math.round(fluid(width, 16, 0.022, 24));
 		return {
 			inside: [16, 16, side, side],
 			tile: [52, 52, "16px", soft],
-			icon: [24, dark],
+			icon: icon ? [24, dark] : "none",
 			atStart: 0,
 			toWords: 16,
 			middle: true,
@@ -4996,37 +5072,33 @@ export async function directoryRowAsSpecified(page: Page) {
 	};
 }
 
-/** Whether the tile of a directory row, with the Lucide `icon`, stands over its words. */
-export const tileOverWords = (row: Locator, icon: string) =>
-	row.evaluate((row, name) => {
-		const tile = row.querySelector(`svg.lucide-${name}`)?.parentElement;
+/** Whether the tile of a directory row stands over its words. */
+export const tileOverWords = (row: Locator) =>
+	row.evaluate((row) => {
+		const tile = row.querySelector(':scope > [aria-hidden="true"]');
 		const words = row.querySelector("h2, h3")?.parentElement;
 		return (
 			!!tile && !!words && tile.getBoundingClientRect().bottom <= words.getBoundingClientRect().top
 		);
-	}, icon);
+	});
 
 /**
  * What a directory row that is one link opens, on the page at `path`: whether the link covers the
  * row, and the address that a press on its tile, on each of its lines and on its lower corner, and
- * Enter, each open from `list`, the address its items' pages are under.
+ * Enter, each open.
  */
-export async function wholeRowOpens(
-	page: Page,
-	{ path, list, row, icon }: { path: string; list: string; row: Locator; icon: string },
-) {
+export async function wholeRowOpens(page: Page, { path, row }: { path: string; row: Locator }) {
 	// Each press lands on a row at rest.
 	await page.emulateMedia({ reducedMotion: "reduce" });
 	await page.goto(path);
 	const covers = await linkCoversRow(row);
 	const opened: string[] = [];
-	const tile = row.locator(`svg.lucide-${icon}`).locator("xpath=..");
-	for (const part of [tile, ...(await row.locator("p, h2, h3").all())]) {
+	for (const part of [directoryTile(row), ...(await row.locator("p, h2, h3").all())]) {
 		await page.goto(path);
 		await row.scrollIntoViewIfNeeded();
 		const box = await shownBox(part);
 		const middle = box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-		opened.push(middle ? await pressOpens(page, row, middle, "a part of the row", list) : "none");
+		opened.push(middle ? await pressOpens(page, row, middle, "a part of the row") : "none");
 	}
 	for (const press of [
 		() => pressLowerCorner(page, row, "the row"),
@@ -5034,9 +5106,7 @@ export async function wholeRowOpens(
 	]) {
 		await page.goto(path);
 		await press();
-		await page
-			.waitForURL(new RegExp(`${RegExp.escape(list)}/.`), { timeout: 2_000 })
-			.catch(() => undefined);
+		await addressLeaves(page, path);
 		opened.push(shownAddress(page));
 	}
 	return { covers, opened: [...new Set(opened)] };

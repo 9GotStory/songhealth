@@ -1,19 +1,21 @@
 ---
 // A card with a drawing (Feature 021 #695; spec #692 "Service card"), first for the Homepage's
-// Frequently Used Services, then a Health Service's page (#706), the Service catalog (#707) and the
-// Health hub's destinations (#708): one
-// link over a tint, with a wave behind its words, the name, the whole summary where there is one,
-// arrow-right in a white circle and a drawing at the right. The catalog's card names a Service
-// Category over the name.
+// Frequently Used Services, then a Health Service's page (#706), the Service catalog (#707), the
+// Health hub's destinations (#708) and the ITA landing's fiscal years (#709): one link over a tint,
+// with a wave behind its words, the name, the whole summary where there is one, arrow-right in a
+// white circle and a drawing at the right. The catalog's card names a Service Category over the
+// name, and a fiscal year's says what its number is there.
 //
 // The card's tint goes by its place among the page's cards, in turn through six (docs/design/
-// DESIGN.md §3.1): mint, sky, peach, blue, sun and sage. A destination's card, whose place never
-// changes, names its own. Its ground runs from the tint to a mix of
+// DESIGN.md §3.1): mint, sky, peach, blue, sun and sage. A card on a page with tints of its own
+// names one. Its ground runs from the tint to a mix of
 // 42 % of it with white, the white under the gradient.
 //
 // A native link named by the name covers the whole card; the category and the summary stay readable
-// outside the link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). The drawing and the
-// arrow are decorative.
+// outside the link's name (WCAG 2.2 SC 2.5.3; #193; #190 comment 6707205912). A name that is a
+// number alone, such as a fiscal year, tells nothing out of its place, so its link's name starts
+// with the category, "ปีงบประมาณ 2570" (#709 comment 8240904405), and the number is larger. The
+// drawing and the arrow are decorative.
 //
 // Under the pointer and on the keyboard's focus the card rises 4 px with the lifted shadow and its
 // drawing plays one round (`drawing-on-point`, src/styles/global.css), where motion is allowed. The
@@ -34,30 +36,32 @@ interface Props {
 	href: string;
 	title: string;
 	summary?: string | null;
-	/** The Service Category's label, over the name. */
+	/** The Service Category's label over the name, or what a `numeral` counts. */
 	category?: string;
+	/** The name is a number, which `category` explains. */
+	numeral?: boolean;
 	/** The name's heading level: 2 on the catalog and the Health hub, right under the page's H1. */
 	level?: 2 | 3;
 	drawing: DrawingName;
 	/** The card's tint: by its name, or by the card's place among the page's cards, from 0. */
-	tint: "blue" | "sage" | number;
+	tint: keyof typeof TINTS | number;
 }
 
-const BLUE = "from-procurement-border to-procurement-border/42";
-const SAGE = "from-sage to-sage/42";
 /** The six tints in turn, each from itself to its lighter mix with the white under it. */
-const TINTS = [
-	"from-plain-visual-to to-plain-visual-to/42",
-	"from-sky to-sky/42",
-	"from-peach to-peach/42",
-	BLUE,
-	"from-accent-warm to-accent-warm/42",
-	SAGE,
-];
+const TINTS = {
+	mint: "from-plain-visual-to to-plain-visual-to/42",
+	sky: "from-sky to-sky/42",
+	peach: "from-peach to-peach/42",
+	blue: "from-procurement-border to-procurement-border/42",
+	sun: "from-accent-warm to-accent-warm/42",
+	sage: "from-sage to-sage/42",
+};
+const IN_TURN = Object.values(TINTS);
 
-const { href, title, summary, category, level = 3, drawing, tint } = Astro.props;
+const { href, title, summary, category, numeral = false, level = 3, drawing, tint } = Astro.props;
 const Name = level === 2 ? "h2" : "h3";
 const titleId = `service-card-${crypto.randomUUID()}`;
+const categoryId = `${titleId}-category`;
 ---
 
 <article class="group drawing-on-point @container h-full">
@@ -65,15 +69,28 @@ const titleId = `service-card-${crypto.randomUUID()}`;
 		data-testid="service-surface"
 		class:list={[
 			"relative isolate grid h-full min-h-[clamp(8rem,17vw,13.5rem)] grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-center gap-2 rounded-28 bg-surface-base bg-linear-135/srgb p-[clamp(16px,2.2vw,28px)] group-hover:shadow-lift group-has-focus-visible:shadow-lift motion-safe:transition motion-safe:duration-250 motion-safe:group-hover:-translate-y-1 motion-safe:group-has-focus-visible:-translate-y-1 @max-[14rem]:grid-cols-1 forced-colors:border forced-colors:bg-none",
-			typeof tint === "number" ? TINTS[tint % TINTS.length] : { blue: BLUE, sage: SAGE }[tint],
+			typeof tint === "number" ? IN_TURN[tint % IN_TURN.length] : TINTS[tint],
 		]}
 	>
 		<span aria-hidden="true" class="absolute inset-0 -z-1 overflow-hidden rounded-28">
 			<CardWave class="absolute inset-x-0 bottom-0 h-[62%] w-full" />
 		</span>
 		<div class="min-w-0">
-			{category && <p class="mb-0.5 text-13 wrap-anywhere text-text-primary">{category}</p>}
-			<Name id={titleId} class="text-service-name wrap-anywhere text-brand-dark">
+			{category && (
+				<p
+					id={numeral ? categoryId : undefined}
+					class="mb-0.5 text-13 wrap-anywhere text-text-primary"
+				>
+					{category}
+				</p>
+			)}
+			<Name
+				id={titleId}
+				class:list={[
+					"wrap-anywhere text-brand-dark",
+					numeral ? "text-card-number" : "text-service-name",
+				]}
+			>
 				<ThaiTitle text={title} />
 			</Name>
 			{summary && <p class="mt-1 text-15 wrap-anywhere text-text-primary">{summary}</p>}
@@ -87,7 +104,7 @@ const titleId = `service-card-${crypto.randomUUID()}`;
 		<ChosenDrawing name={drawing} class="w-full max-w-[clamp(80px,11vw,136px)] justify-self-end" />
 		<a
 			href={href}
-			aria-labelledby={titleId}
+			aria-labelledby={numeral ? `${categoryId} ${titleId}` : titleId}
 			class="absolute inset-0 rounded-28 after:absolute after:inset-x-0 after:top-full after:hidden after:h-1 motion-safe:group-hover:after:block"
 		></a>
 	</div>

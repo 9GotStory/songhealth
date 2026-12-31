@@ -594,7 +594,6 @@ test("a directory row lies the same whatever it lacks: a 52 px tile, radius 16, 
 			await large.setViewportSize({ width, height: 900 });
 			seen[`the tile over the words at ${width} px and 200%`] = await tileOverWords(
 				listedItem(large, whole.title),
-				"hospital",
 			);
 			expected[`the tile over the words at ${width} px and 200%`] = width === 320;
 		}
@@ -613,9 +612,7 @@ test("a directory row without a map position answers the pointer and the keyboar
 	const { seen, expected } = await dateTileRowAnswers(page, () => page.goto(path), [
 		{ name: "without a map", row: linked },
 	]);
-	const icon = "hospital";
-	const list = "/health-services";
-	seen.opens = await wholeRowOpens(page, { path, list, row: linked, icon });
+	seen.opens = await wholeRowOpens(page, { path, row: linked });
 	expected.opens = { covers: true, opened: [pathOf(plain)] };
 
 	await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -659,7 +656,7 @@ test("a directory row without a map position answers the pointer and the keyboar
 	seen["with a map, covered"] = await linkCoversRow(mapped);
 	expected["with a map, covered"] = false;
 	seen["with a map, the tile"] =
-		middle && (await pressOpens(page, mapped, middle, "the row's tile", list));
+		middle && (await pressOpens(page, mapped, middle, "the row's tile"));
 	expected["with a map, the tile"] = "/health-services";
 	expect(seen).toEqual(expected);
 });
@@ -1435,7 +1432,7 @@ test("บริการที่ให้ on white under the hero shows each pu
 		await card.scrollIntoViewIfNeeded();
 		const box = (await shownBox(drawing))!;
 		const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-		opened.push(await pressOpens(page, card, middle, "a card's drawing", "/services"));
+		opened.push(await pressOpens(page, card, middle, "a card's drawing"));
 		for (const press of [
 			() => pressLowerCorner(page, card, "a card"),
 			() => card.getByRole("link").press("Enter"),

@@ -1,8 +1,9 @@
 ---
-// The directory row (Feature 021 #706, #708; spec #692 "Shared pieces"): one item as a row of a
-// white panel (DirectoryPanel), which draws the lines between its rows (docs/design/DESIGN.md
-// §7.3): a Health Service (HealthServiceRow) and a Health Report (HealthReportRow). A tile with an
-// icon, which is decorative; a line of facts over the title (FactsLine); then what the row adds.
+// The directory row (Feature 021 #706, #708, #709; spec #692 "Shared pieces"): one item as a row of
+// a white panel (DirectoryPanel), which draws the lines between its rows (docs/design/DESIGN.md
+// §7.3): a Health Service (HealthServiceRow), a Health Report (HealthReportRow) and a MOIT
+// (ItaMoitRow). A tile with an icon or a number, which is decorative; a line of facts over the
+// title (FactsLine); then what the row adds. A tile grows with a number wider than it.
 //
 // One link named by the title covers the whole row, as a date-tile row's does: under the pointer
 // and on the keyboard's focus the row takes the page's tint and its title is underlined, and the
@@ -20,16 +21,21 @@ import type { ComponentProps } from "astro/types";
 import FactsLine from "./FactsLine.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 
-interface Props extends ComponentProps<typeof FactsLine> {
+interface Props extends Partial<Pick<ComponentProps<typeof FactsLine>, "facts">> {
 	href: string;
 	title: string;
+	/**
+	 * Words before the title for assistive technology alone, in a row that is one link: what its
+	 * tile's number is.
+	 */
+	numbered?: string;
 	/** The title's heading level: 2 in a list right under the page's H1. */
 	level: 2 | 3;
 	/** The slot `beside` holds a second link. */
 	twoLinks?: boolean;
 }
 
-const { href, title, level, facts, twoLinks = false } = Astro.props;
+const { href, title, numbered, level, facts = [], twoLinks = false } = Astro.props;
 const Title = level === 2 ? "h2" : "h3";
 const titleId = `directory-row-${crypto.randomUUID()}`;
 ---
@@ -44,7 +50,7 @@ const titleId = `directory-row-${crypto.randomUUID()}`;
 >
 	<span
 		aria-hidden="true"
-		class="grid size-13 place-items-center rounded-16 bg-surface-soft text-brand-dark forced-colors:border"
+		class="grid min-h-13 min-w-13 place-content-center place-items-center rounded-16 bg-surface-soft px-1 text-brand-dark forced-colors:border"
 	>
 		<slot name="icon" />
 	</span>
@@ -65,7 +71,10 @@ const titleId = `directory-row-${crypto.randomUUID()}`;
 					<ThaiTitle text={title} />
 				</a>
 			) : (
-				<ThaiTitle text={title} />
+				<>
+					{numbered && <span class="sr-only">{`${numbered} `}</span>}
+					<ThaiTitle text={title} />
+				</>
 			)}
 		</Title>
 		<slot />

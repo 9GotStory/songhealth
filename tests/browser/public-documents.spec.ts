@@ -494,14 +494,12 @@ test("in a row of /documents the title is underlined under the pointer and the b
 				tile,
 				{ x: kind.x + kind.width / 2, y: kind.y + kind.height / 2 },
 				"the tile",
-				"/documents",
 			),
 			await pressOpens(
 				page,
 				row,
 				{ x: whole.x + whole.width - 12, y: whole.y + 12 },
 				"the row's corner",
-				"/documents",
 			),
 		];
 	}

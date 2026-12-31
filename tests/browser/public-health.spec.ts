@@ -88,6 +88,10 @@ import {
 	directoryRowAsSpecified,
 	directoryRowLies,
 	directoryRowsOf,
+	factsBroken,
+	sectionAround,
+	serviceCardAnswers,
+	serviceCardTints,
 	drawingRounds,
 	drawingsShown,
 	emptyLook,
@@ -106,7 +110,6 @@ import {
 	expectNoAxeViolations,
 	expectPictureWhole,
 	expectPreviewRenders,
-	expectRisesUnderPointer,
 	expectSiteNotFound,
 	expectTextsWhole,
 	expectVisibleFocusOnEveryStop,
@@ -146,8 +149,6 @@ import {
 	panelOf,
 	PHONE_VIEWPORT,
 	pressedView,
-	pressLowerCorner,
-	pressOpens,
 	readFocusBelowWindow,
 	roomUnderHero,
 	roundsOf,
@@ -498,7 +499,6 @@ test("/health shows its two destinations as Service cards on the page's tint, à¸
 }) => {
 	await page.goto(HUB.path);
 	const { list, items: cards } = areaParts(page, HUB);
-	const surfaces = cards.getByTestId("service-surface");
 	const seen: Record<string, unknown> = {
 		cards: await cards.evaluateAll((all) =>
 			all.map((card) => [
@@ -512,11 +512,7 @@ test("/health shows its two destinations as Service cards on the page's tint, à¸
 			),
 		),
 		drawings: await drawingsShown(list),
-		tints: await surfaces.evaluateAll((all) =>
-			all.map(
-				(surface) => /135deg[^,]*, (.+?\)) 0%/.exec(getComputedStyle(surface).backgroundImage)?.[1],
-			),
-		),
+		tints: await serviceCardTints(cards),
 		names: await cards
 			.getByRole("heading")
 			.evaluateAll((all) => all.map((name) => getComputedStyle(name).fontSize)),
@@ -540,16 +536,7 @@ test("/health shows its two destinations as Service cards on the page's tint, à¸
 				wide ? second.x - first.x - first.width : second.y - first.y - first.height,
 			),
 			alike: !wide || Math.abs(first.height - second.height) < 1,
-			section: await list.evaluate((list) => {
-				const band = list.closest("section");
-				if (!band) return "no section";
-				const [outer, inner] = [band.getBoundingClientRect(), list.getBoundingClientRect()];
-				return [
-					getComputedStyle(band).backgroundColor,
-					Math.round(inner.top - outer.top),
-					Math.round(outer.bottom - inner.bottom),
-				];
-			}),
+			section: await sectionAround(list),
 		};
 		const room = Math.round(fluid(width, 28, 0.04, 56));
 		expected[width] = {
@@ -573,46 +560,13 @@ test("each card of /health opens its area from its drawing, its summary, its low
 	const lifted = await tokenShadow(page, "lift");
 	for (const [index, { title, href, summary }] of HEALTH_CARDS.entries()) {
 		const card = areaParts(page, HUB).items.nth(index);
-		const link = card.getByRole("link");
-		const surface = card.getByTestId("service-surface");
-		const opened: string[] = [];
-		await page.emulateMedia({ reducedMotion: "reduce" });
-		for (const part of [
+		seen[title] = await serviceCardAnswers(page, HUB.path, card, [
 			card.locator('[data-testid^="drawing-"]'),
 			card.getByText(summary, { exact: true }),
-		]) {
-			await page.goto(HUB.path);
-			const box = await shownBox(part);
-			const middle = box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-			opened.push(
-				middle ? await pressOpens(page, card, middle, "a part of the card", HUB.path) : "none",
-			);
-		}
-		for (const press of [() => pressLowerCorner(page, card, title), () => link.press("Enter")]) {
-			await page.goto(HUB.path);
-			await press();
-			await page.waitForURL(`**${href}`, { timeout: 2_000 }).catch(() => undefined);
-			opened.push(shownAddress(page));
-		}
-		await page.goto(HUB.path);
-		const shadow = () => surface.evaluate((element) => getComputedStyle(element).boxShadow);
-		await page.mouse.move(0, 0);
-		const atRest = await shadow();
-		await link.hover();
-		const pointed = await shadow();
-		await page.mouse.move(0, 0);
-		await page.keyboard.press("Tab");
-		await expectFocusRingWhole(link, title);
-		seen[title] = { opened: [...new Set(opened)], shadows: [atRest, pointed, await shadow()] };
-		expected[title] = { opened: [href], shadows: ["none", lifted, lifted] };
+		]);
+		expected[title] = { opened: [href], shadows: ["none", lifted, lifted], risen: href };
 	}
 	expect(seen).toEqual(expected);
-	for (const [index, { href }] of HEALTH_CARDS.entries()) {
-		await page.goto(HUB.path);
-		const card = areaParts(page, HUB).items.nth(index);
-		await expectRisesUnderPointer(page, card, card.getByTestId("service-surface"), 4);
-		await expect(page).toHaveURL(href);
-	}
 });
 
 test("/health moves only when motion is allowed: its hero shows at once, each drawing there plays one round, and a card below the window waits and shows as it comes in or takes the keyboard's focus; with reduced motion preferred, and on paper, nothing moves; under forced colours a card keeps an edge and draws no tint, and the hero draws no light", async ({
@@ -2100,27 +2054,6 @@ test("/health/reports lists each report as a directory row: the report's tile, o
 	});
 });
 
-/** The facts of a row's line that break though the line has room for them, and a broken date. */
-const factsBreak = (row: Locator) =>
-	row.evaluate((row) => {
-		const line = row.querySelector("h2")?.previousElementSibling;
-		if (!line) return ["no facts line"];
-		return [...line.children]
-			.filter((fact) => {
-				const alone = fact.cloneNode(true) as HTMLElement;
-				alone.style.cssText =
-					"position:absolute;white-space:nowrap;visibility:hidden;max-width:none";
-				line.append(alone);
-				const width = alone.getBoundingClientRect().width;
-				alone.remove();
-				const words = document.createRange();
-				words.selectNodeContents(fact);
-				const tops = new Set([...words.getClientRects()].map(({ top }) => Math.round(top)));
-				return tops.size > 1 && (width <= line.clientWidth || fact.querySelector("time") !== null);
-			})
-			.map((fact) => fact.textContent);
-	});
-
 test("a report's row lies the same whatever it lacks: a 52 px tile, radius 16, on surface-soft with the 24 px file-chart-column in brand-dark, 16 px from the words and in their middle; the facts at 14 px over the title at 18 px, whole, the summary at 15 px and the period at 14 px under it; a fact goes to the next line whole, and only one wider than the line breaks; the rows in one white panel, radius 24 with the soft shadow, a line between two; at 320 px and a text size of 200% the tile stands over the words", async ({
 	page,
 	playwright,
@@ -2150,7 +2083,7 @@ test("a report's row lies the same whatever it lacks: a 52 px tile, radius 16, o
 			];
 			expected[`${name} at ${width} px`] = [rowAt(width, { under: [...under] }), true];
 		}
-		seen[`the facts at ${width} px`] = await factsBreak(listedItem(page, full.report.title));
+		seen[`the facts at ${width} px`] = await factsBroken(listedItem(page, full.report.title));
 		expected[`the facts at ${width} px`] = [];
 	}
 	await withLargeText({ playwright, baseURL }, async (large) => {
@@ -2158,7 +2091,7 @@ test("a report's row lies the same whatever it lacks: a 52 px tile, radius 16, o
 		for (const width of [320, 1440]) {
 			await large.setViewportSize({ width, height: 900 });
 			const row = listedItem(large, full.report.title);
-			seen[`over the words at ${width} px and 200%`] = await tileOverWords(row, REPORT_ICON);
+			seen[`over the words at ${width} px and 200%`] = await tileOverWords(row);
 			expected[`over the words at ${width} px and 200%`] = width === 320;
 		}
 	});
@@ -2176,7 +2109,7 @@ test("a report's row answers the pointer and the keyboard's focus as a whole, bg
 	const { seen, expected } = await dateTileRowAnswers(page, () => page.goto(path), [
 		{ name: "a report", row },
 	]);
-	seen.opens = await wholeRowOpens(page, { path, list: path, row, icon: REPORT_ICON });
+	seen.opens = await wholeRowOpens(page, { path, row });
 	expected.opens = { covers: true, opened: [pathOf(report)] };
 	expect(seen).toEqual(expected);
 });

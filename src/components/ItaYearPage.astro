@@ -5,47 +5,58 @@
 // the assessment and the year, as a MOIT page's header does, and its crumb the year alone (Product
 // Owner, 2026-11-02: #124 comment 6577248920).
 //
-// The page opens on the deep field as the lists do (Feature 013 #394; spec #392 "A fiscal year's
-// page", decisions 2 and 12; ListHeading): the label "ITA", the main navigation's word, with the
-// calendar-check icon over its H1, and the lead. The MOITs follow over the field's lower edge in an
-// ordered list, a row each (ItaMoitRow), 14 px apart, each revealed as it comes into the window
-// (`scroll-reveal`). A year's page always holds a MOIT, so it has no empty state.
-import CalendarCheck from "@lucide/astro/icons/calendar-check";
+// The page opens on the centred hero (Feature 021 #709; spec #692 "ITA"), with a chip for each
+// fiscal year the landing lists, in its order, this one chosen. One year alone keeps its one chip
+// (Product Owner, 2026-12-31: #709 comment 8240904405, item 2). The MOITs follow as directory rows
+// (ItaMoitRow) in one panel, which shows at once. A year's page always holds a MOIT, so it has no
+// empty state.
 import SiteLayout from "../layouts/SiteLayout.astro";
 import { inMoitOrder, itaYearLabel, itaYearPath, itaYearTitle } from "../lib/ita";
 import type { MoitEntry } from "../lib/moits";
+import ChipRow from "./ChipRow.astro";
+import DirectoryPanel from "./DirectoryPanel.astro";
+import InnerHero from "./InnerHero.astro";
 import ItaMoitRow from "./ItaMoitRow.astro";
-import ListBody from "./ListBody.astro";
-import ListHeading from "./ListHeading.astro";
 
 interface Props {
 	year: number;
+	/** Every fiscal year that has a page, in the landing's order. */
+	years: number[];
 	/** The year's published MOITs, in any order. */
 	moits: MoitEntry[];
 }
 
-const { year, moits } = Astro.props;
+const { year, years, moits } = Astro.props;
 const title = itaYearTitle(year);
 const lead = `ตัวชี้วัด MOIT ${moits.length} รายการของปีงบประมาณ พ.ศ. ${year} พร้อมหลักฐานที่เผยแพร่`;
+const chips = years.map((one) => ({
+	href: itaYearPath(one),
+	label: String(one),
+	chosen: one === year,
+}));
 ---
 
 <SiteLayout title={title} section="ita" description={lead} canonical={itaYearPath(year)}>
-	<ListHeading
+	<InnerHero
 		section="ita"
 		crumbs={[{ label: itaYearLabel(year) }]}
-		label="ITA"
 		title={title}
 		lead={lead}
+		next="bg-page"
+		card={false}
+		around={{ topLeft: "ita", topRight: "document" }}
 	>
-		<CalendarCheck slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
-		<ol class="flex flex-col gap-3.5">
-			{inMoitOrder(moits).map((moit) => (
-				<li class="scroll-reveal">
-					<ItaMoitRow moit={moit} />
-				</li>
-			))}
-		</ol>
-	</ListBody>
+		<ChipRow label="ปีงบประมาณ" chips={chips} centred class="mt-4" />
+	</InnerHero>
+	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			<DirectoryPanel ordered>
+				{inMoitOrder(moits).map((moit) => (
+					<li>
+						<ItaMoitRow moit={moit} />
+					</li>
+				))}
+			</DirectoryPanel>
+		</div>
+	</div>
 </SiteLayout>
