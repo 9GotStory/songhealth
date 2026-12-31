@@ -2,8 +2,8 @@
 //
 // When a commit removes a file under src/ whose name is a component's, such as DocumentRow.astro,
 // a comment, a test or a rule that still names it reads as the current answer: #368 removed
-// DocumentRow and DocumentFacts.astro still said that it shows the facts line, which only the
-// review caught. tests/node/cited-source-paths.test.ts reads cited paths, not a bare name. Each
+// DocumentRow and another component's comment still said that it shows the facts line, which only
+// the review caught. tests/node/cited-source-paths.test.ts reads cited paths, not a bare name. Each
 // name the staged commit removes (a rename counts) must be gone, as a word, from src/, tests/,
 // scripts/, CODING_STANDARDS.md and docs/design/DESIGN.md before its §13, where the change history
 // keeps it. A file of src/assets/ is no component: a typeface's licence, OFL.txt, is not one

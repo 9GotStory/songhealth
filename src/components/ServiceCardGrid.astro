@@ -1,0 +1,25 @@
+---
+// Cards with a drawing (ServiceCard.astro) in a grid on an inner page: Services
+// (ServiceCards.astro), the Health hub's two destinations, the ITA landing's fiscal years and
+// /about's six pages (Feature 021 #712; spec #692 "Service card"). One to a row below `sm`, two
+// from `sm` and `perRow` from `lg`, at any count. Each card reveals as it comes into the window.
+import type { ComponentProps } from "astro/types";
+import ServiceCard from "./ServiceCard.astro";
+
+interface Props {
+	cards: Array<ComponentProps<typeof ServiceCard>>;
+	/** How many cards stand in a row from `lg`. */
+	perRow: 2 | 3 | 4;
+}
+
+const { cards, perRow } = Astro.props;
+const FROM_LG = { 2: "", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" };
+---
+
+<ul class:list={["grid gap-3 sm:grid-cols-2 md:gap-4 wide:gap-6", FROM_LG[perRow]]}>
+	{cards.map((card) => (
+		<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
+			<ServiceCard {...card} />
+		</li>
+	))}
+</ul>

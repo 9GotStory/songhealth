@@ -18,10 +18,10 @@
 // assertions read. The empty states need none of the runtime's own Personnel visible, so that test
 // borrows them (public.helpers.ts BorrowedEntries).
 //
-// /about/leadership opens on the list's deep field (Feature 012 #367; spec #365 decisions 4, 8, 9
-// and 11, "Leadership"): the label บุคลากร over the H1, the first leader in a featured card across
-// the row and the others in white cards, each with its picture in a ringed circle
-// (public.helpers.ts ringedCircle), over the field's lower edge.
+// Both open on the About pages' light hero with the six pages as chips, which public-about.spec.ts
+// reads on each of the six (Feature 021 #712). Under it stand the first leader in a featured card
+// across the row and the others in white cards, each with its picture in a ringed circle
+// (public.helpers.ts ringedCircle), and a white panel per unit, as they do until #713.
 //
 // Thai order puts a leading vowel by the consonant after it: เกด before ขวัญ, เกษตร before ขนส่ง.
 // Code point order reverses both, so the fixtures tell the two apart.
@@ -43,57 +43,50 @@ import {
 import {
 	BorrowedEntries,
 	DESKTOP_VIEWPORT,
-	HOME_CRUMB,
-	LIST_FIELD_LOOK,
 	OFF_CENTRE_CROP,
 	OFF_CENTRE_FOCAL_POINT,
-	SECTION_CRUMBS,
 	boxOf,
 	cardList,
 	entersAfter,
 	expect,
 	expectAboutSubpage,
 	expectAccessibleAtEachWidth,
-	expectBlocksOverFieldEdge,
 	expectCrop,
 	expectImageLoaded,
-	expectListMovesOnlyWhenAllowed,
 	expectNoHorizontalScroll,
 	expectSiteNotFound,
-	expectStartsOverFieldEdge,
 	itemsPerRow,
-	listHeading,
 	listedItem,
 	listedTitles,
 	ownTitles,
 	pageDrawn,
-	readListField,
 	ringedCircle,
 	shownOpacity,
 	shownWhole,
 	siteTitleParts,
 	test,
 	testAccessibilityAndReflow,
-	testHeadingOnField,
 	textStyle,
 	tokenColor,
 	tokenShadow,
+	shownBox,
+	aboutChips,
+	HERO_WIDTHS,
+	fluid,
+	sectionAround,
+	itemPageMotion,
+	roundsOf,
+	expectTextsWhole,
 } from "./public.helpers";
 
-const LEADERSHIP = { path: "/about/leadership", title: "ผู้บริหาร" } as const;
-
-/** What the Leadership page's heading on the deep field reads (spec #365 decision 4). */
-const LEADERSHIP_HEADING = {
-	label: "บุคลากร",
-	title: LEADERSHIP.title,
+const LEADERSHIP = {
+	path: "/about/leadership",
+	title: "ผู้บริหาร",
 	lead: "ผู้บริหารของสำนักงานสาธารณสุขอำเภอสอง",
 } as const;
-const PERSONNEL = { path: "/about/personnel", title: "บุคลากร" } as const;
-
-/** What the Personnel page's heading on the deep field reads (spec #365 decision 4). */
-const PERSONNEL_HEADING = {
-	label: "เกี่ยวกับเรา",
-	title: PERSONNEL.title,
+const PERSONNEL = {
+	path: "/about/personnel",
+	title: "บุคลากร",
 	lead: "บุคลากรของสำนักงานสาธารณสุขอำเภอสอง แยกตามหน่วยงาน",
 } as const;
 const PAGES = [LEADERSHIP, PERSONNEL] as const;
@@ -146,6 +139,23 @@ async function namesIn(page: Page, unit: string): Promise<string[]> {
 	).map((text) => text.trim());
 }
 
+/** The room between the page's hero and `block`, and between `block` and the footer, in px. */
+async function roomsAround(page: Page, block: Locator) {
+	const [hero, footer] = [
+		await shownBox(page.getByRole("main").getByTestId("page-hero")),
+		await boxOf(page.getByRole("contentinfo"), "the footer"),
+	];
+	const { y, height } = await boxOf(block, "what follows the hero");
+	return [hero && Math.round(y - hero.y - hero.height), Math.round(footer.y - y - height)];
+}
+
+/** What of a page's hero shows at once as it opens. */
+const heroWords = (page: Page) => [
+	page.getByRole("heading", { level: 1 }),
+	page.getByRole("main").getByTestId("page-hero").locator("h1 ~ p"),
+	aboutChips(page),
+];
+
 /** Fail unless the page is the About sub-page `title` at `path`, headed and titled `title`. */
 async function expectPersonnelPage(page: Page, path: string, title: string): Promise<void> {
 	const { siteTitle, separator } = await siteTitleParts(admin);
@@ -185,8 +195,7 @@ test("/about/leadership and /about/personnel show their empty states while no pu
 		await expectAccessibleAtEachWidth(page, `${path} empty`);
 	}
 
-	// Each page's empty state lies over the field's lower edge, as a list's does, and shows at once
-	// with motion allowed (Feature 012 #367, #370; spec #365 decision 9, "Motion").
+	// Each page's empty state shows at once with motion allowed, 56 px under the hero.
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	const emptyState = async (path: string, message: string) => {
 		await page.setViewportSize(DESKTOP_VIEWPORT);
@@ -194,13 +203,16 @@ test("/about/leadership and /about/personnel show their empty states while no pu
 		const state = page.getByRole("main").getByText(message, { exact: true });
 		await expect(state).toBeVisible();
 		expect(await entersAfter(state), `${path}: the empty state shows at once`).toBe(-1);
-		// The message's white card is the block that follows the heading.
-		return state.locator("xpath=..");
+		// The message's white card.
+		return roomsAround(page, state.locator("xpath=.."));
 	};
-	const leadership = await emptyState(LEADERSHIP.path, "ยังไม่มีข้อมูลผู้บริหาร");
-	await expectStartsOverFieldEdge(page, leadership, `${LEADERSHIP.path}: the message's card`);
-	const personnel = await emptyState(PERSONNEL.path, "ยังไม่มีข้อมูลบุคลากร");
-	await expectStartsOverFieldEdge(page, personnel, `${PERSONNEL.path}: the message's card`);
+	expect([
+		await emptyState(LEADERSHIP.path, "ยังไม่มีข้อมูลผู้บริหาร"),
+		await emptyState(PERSONNEL.path, "ยังไม่มีข้อมูลบุคลากร"),
+	]).toEqual([
+		[56, 56],
+		[56, 56],
+	]);
 });
 
 test("/about/leadership lists the publicly visible Personnel with a Leadership order, ascending with ties by name in Thai order", async ({
@@ -449,16 +461,6 @@ test("each person shows their profile image, cropped around its top or around it
 		OFF_CENTRE_CROP,
 		OFF_CENTRE_CROP,
 	]);
-});
-
-// The Leadership page on the deep field (Feature 012 #367; spec #365 decisions 4, 8, 9 and 11,
-// "Leadership"): its heading as every list's (public.helpers.ts testHeadingOnField), then the
-// featured first leader and the others' cards over the field's lower edge.
-testHeadingOnField({
-	path: LEADERSHIP.path,
-	crumbs: [HOME_CRUMB, SECTION_CRUMBS.about],
-	heading: LEADERSHIP_HEADING,
-	icon: "user-round",
 });
 
 /** A name and a position longer than any other the suites hold, for the layout cases. */
@@ -735,39 +737,35 @@ test("the featured card is white with the deep shadow and radius 24, its ringed 
 	expect(seen, "the featured card and another card").toEqual(expected);
 });
 
-test("the field of /about/leadership has the corner glow and, from 1,024 px only, the large ring", async ({
+test("the leaders' cards stand on the page's colour, 28 to 56 px under the hero and over the footer", async ({
 	page,
 }) => {
+	await publish(await createPerson("ผู้บริหารใต้ส่วนหัว", { leadership_order: 1 }));
 	await page.goto(LEADERSHIP.path);
-	expect(await readListField(page), "the field's glow and ring").toEqual(LIST_FIELD_LOOK);
+	const { grid } = cardList(page);
+	const tint = await tokenColor(page, "bg-page");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of HERO_WIDTHS) {
+		await page.setViewportSize({ width, height: 900 });
+		const room = Math.round(fluid(width, 28, 0.04, 56));
+		seen[width] = [(await sectionAround(grid))[0], ...(await roomsAround(page, grid))];
+		expected[width] = [tint, room, room];
+	}
+	expect(seen).toEqual(expected);
 });
 
-test("the leaders' cards start over the field's lower edge, 64 px above it below 640 px and 88 px from 640 px, where the lead ends 96 px and 128 px above it, and no card holds a focus ring that meets the field", async ({
+test("with motion allowed the heading, the lead and the chips of /about/leadership show at once and its drawings play one round; with reduced motion preferred, and on paper, nothing moves", async ({
 	page,
 }) => {
-	await publish(await createPerson("ผู้บริหารขอบแถบ", { leadership_order: 1 }));
-	await page.goto(LEADERSHIP.path);
-	const heading = listHeading(page, LEADERSHIP_HEADING);
-	await expectBlocksOverFieldEdge(
-		page,
-		heading.field,
-		[heading.lead],
-		[["the leaders", cardList(page).grid]],
-	);
-});
-
-test("/about/leadership moves only when motion is allowed: the heading and then the lead rise in as the page opens while the breadcrumb shows at once, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
-	page,
-}) => {
-	test.setTimeout(120_000);
 	await publish(await createPerson("ผู้บริหารเคลื่อนไหว", { leadership_order: 1 }));
-	await expectListMovesOnlyWhenAllowed(
-		page,
-		LEADERSHIP.path,
-		listHeading(page, LEADERSHIP_HEADING),
-		[],
-		{ grid: cardList(page).grid },
-	);
+	const hero = page.getByRole("main").getByTestId("page-hero");
+	expect(await itemPageMotion(page, LEADERSHIP.path, { hero, parts: heroWords(page) })).toEqual({
+		still: [0, []],
+		paper: [0, []],
+		atOnce: [-1, -1, -1],
+		drawings: roundsOf(["people", "heart"]),
+	});
 });
 
 test("with motion allowed each leader's card on /about/leadership, the featured one too, waits below the window and shows as it comes into it", async ({
@@ -778,7 +776,7 @@ test("with motion allowed each leader's card on /about/leadership, the featured 
 			await createPerson(`ผู้บริหารปรากฏ${"กขค"[order - 1]}`, { leadership_order: order }),
 		);
 	}
-	// A window shorter than the field puts the cards below it as the page opens.
+	// A window shorter than the hero puts the cards below it as the page opens.
 	const short = { width: 1440, height: 200 };
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize(short);
@@ -805,7 +803,7 @@ test("with motion allowed each leader's card on /about/leadership, the featured 
 test.describe("/about/leadership without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("/about/leadership shows its heading with its label and its lead, and each leader's card", async ({
+	test("/about/leadership shows its heading, its lead and its chips, and each leader's card", async ({
 		page,
 	}) => {
 		await borrowPersonnel();
@@ -815,29 +813,18 @@ test.describe("/about/leadership without JavaScript", () => {
 		];
 		await publish(...leaders);
 		await page.goto(LEADERSHIP.path);
-		const heading = listHeading(page, LEADERSHIP_HEADING);
 		const seen: Record<string, unknown> = {
 			title: (await page.getByRole("heading", { level: 1 }).textContent())?.trim(),
-			label: await shownWhole(heading.label),
-			lead: await shownWhole(heading.lead),
+			lead: await shownWhole(page.getByRole("main").getByText(LEADERSHIP.lead, { exact: true })),
+			chips: await shownWhole(aboutChips(page)),
 		};
-		const expected: Record<string, unknown> = { title: LEADERSHIP.title, label: true, lead: true };
+		const expected: Record<string, unknown> = { title: LEADERSHIP.title, lead: true, chips: true };
 		for (const { title } of leaders) {
 			seen[title] = await shownWhole(listedItem(page, title));
 			expected[title] = true;
 		}
 		expect(seen, "the page without JavaScript").toEqual(expected);
 	});
-});
-
-// The Personnel page on the deep field (Feature 012 #370; spec #365 decisions 4, 8, 9 and 12,
-// "Personnel"): its heading as every list's (public.helpers.ts testHeadingOnField), then a white
-// panel per unit over the field's lower edge, its people inside as compact rows.
-testHeadingOnField({
-	path: PERSONNEL.path,
-	crumbs: [HOME_CRUMB, SECTION_CRUMBS.about],
-	heading: PERSONNEL_HEADING,
-	icon: "users-round",
 });
 
 /** The units' panels on /about/personnel, in order, and the block that holds them. */
@@ -1090,39 +1077,35 @@ test("a unit's panel is white with the card shadow and radius 24 and 20 px of pa
 	expect(seen, "a unit's panel and a person's row").toEqual(expected);
 });
 
-test("the field of /about/personnel has the corner glow and, from 1,024 px only, the large ring", async ({
+test("the units' panels stand on the page's colour, 28 to 56 px under the hero and over the footer", async ({
 	page,
 }) => {
+	await publish(await createPerson("บุคลากรใต้ส่วนหัว"));
 	await page.goto(PERSONNEL.path);
-	expect(await readListField(page), "the field's glow and ring").toEqual(LIST_FIELD_LOOK);
+	const { block } = unitPanels(page);
+	const tint = await tokenColor(page, "bg-page");
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const width of HERO_WIDTHS) {
+		await page.setViewportSize({ width, height: 900 });
+		const room = Math.round(fluid(width, 28, 0.04, 56));
+		seen[width] = [(await sectionAround(block))[0], ...(await roomsAround(page, block))];
+		expected[width] = [tint, room, room];
+	}
+	expect(seen).toEqual(expected);
 });
 
-test("the units' panels start over the field's lower edge, 64 px above it below 640 px and 88 px from 640 px, where the lead ends 96 px and 128 px above it, and no panel holds a focus ring that meets the field", async ({
+test("with motion allowed the heading, the lead and the chips of /about/personnel show at once and its drawings play one round; with reduced motion preferred, and on paper, nothing moves", async ({
 	page,
 }) => {
-	await publish(await createPerson("บุคลากรขอบแถบ"));
-	await page.goto(PERSONNEL.path);
-	const heading = listHeading(page, PERSONNEL_HEADING);
-	await expectBlocksOverFieldEdge(
-		page,
-		heading.field,
-		[heading.lead],
-		[["the units", unitPanels(page).block]],
-	);
-});
-
-test("/about/personnel moves only when motion is allowed: the heading and then the lead rise in as the page opens while the breadcrumb shows at once, and nothing moves by itself for more than five seconds; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
-	page,
-}) => {
-	test.setTimeout(120_000);
 	await publish(await createPerson("บุคลากรเคลื่อนไหว"));
-	await expectListMovesOnlyWhenAllowed(
-		page,
-		PERSONNEL.path,
-		listHeading(page, PERSONNEL_HEADING),
-		[],
-		{ grid: unitPanels(page).block },
-	);
+	const hero = page.getByRole("main").getByTestId("page-hero");
+	expect(await itemPageMotion(page, PERSONNEL.path, { hero, parts: heroWords(page) })).toEqual({
+		still: [0, []],
+		paper: [0, []],
+		atOnce: [-1, -1, -1],
+		drawings: roundsOf(["people", "care"]),
+	});
 });
 
 test("with motion allowed each unit's panel on /about/personnel waits below the window and shows as it comes into it", async ({
@@ -1138,7 +1121,7 @@ test("with motion allowed each unit's panel on /about/personnel waits below the 
 			}),
 		);
 	}
-	// A window shorter than the field puts the panels well below it as the page opens.
+	// A window shorter than the hero puts the panels well below it as the page opens.
 	const short = { width: 1440, height: 200 };
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.setViewportSize(short);
@@ -1168,7 +1151,7 @@ test("with motion allowed each unit's panel on /about/personnel waits below the 
 test.describe("/about/personnel without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("/about/personnel shows its heading with its label and its lead, and each unit's panel", async ({
+	test("/about/personnel shows its heading, its lead and its chips, and each unit's panel", async ({
 		page,
 	}) => {
 		await borrowPersonnel();
@@ -1178,19 +1161,37 @@ test.describe("/about/personnel without JavaScript", () => {
 			await publish(await createPerson("บุคลากรไม่ใช้สคริปต์", { organizational_unit: unit }));
 		}
 		await page.goto(PERSONNEL.path);
-		const heading = listHeading(page, PERSONNEL_HEADING);
 		const seen: Record<string, unknown> = {
 			title: (await page.getByRole("heading", { level: 1 }).textContent())?.trim(),
-			label: await shownWhole(heading.label),
-			lead: await shownWhole(heading.lead),
+			lead: await shownWhole(page.getByRole("main").getByText(PERSONNEL.lead, { exact: true })),
+			chips: await shownWhole(aboutChips(page)),
 		};
-		const expected: Record<string, unknown> = { title: PERSONNEL.title, label: true, lead: true };
+		const expected: Record<string, unknown> = { title: PERSONNEL.title, lead: true, chips: true };
 		for (const unit of units) {
 			seen[unit] = await shownWhole(unitSection(page, unit));
 			expected[unit] = true;
 		}
 		expect(seen, "the page without JavaScript").toEqual(expected);
 	});
+});
+
+test("on /about/leadership and /about/personnel every text is whole from 320 to 1,440 px with a long name, position and unit, as it is, with SC 1.4.12's spacing and at a text size of 200%; the page never scrolls sideways and no drawing reaches a word", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(150_000);
+	await publish(
+		await createPerson(LONG_NAME, {
+			current_assignment: LONG_POSITION,
+			organizational_unit: marked(LONG_UNIT, crypto.randomUUID().slice(0, 6)),
+			leadership_order: 1,
+		}),
+	);
+	await expectTextsWhole(
+		{ page, playwright, baseURL },
+		PAGES.map(({ path }) => path),
+	);
 });
 
 test.describe("accessibility and reflow", () => {

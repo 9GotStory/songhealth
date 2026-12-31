@@ -191,7 +191,7 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   (`src/content/converters/image-link.ts`). `./src/lib/body-pictures.ts` reads both (#699).
 - `/_emdash/api/media/file/{key}` serves the stored file by key. Safe image, video and audio types
   are served inline; anything else is an attachment, and the header names no file
-  (`src/astro/routes/api/media/file/[...key].ts`). `./src/components/FileDownloadLink.astro` gives the name with the link's `download` attribute.
+  (`src/astro/routes/api/media/file/[...key].ts`). `./src/components/FileRow.astro` gives the name with the link's `download` attribute.
 - Deleting a media item has no in-use guard. It removes the stored file unless another media row
   shares the key, and content keeps the stale value (`src/api/handlers/media.ts` `handleMediaDelete`).
   Pages therefore check media through `./src/lib/media.ts`.
@@ -505,7 +505,11 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   scrolls sideways around a `table.emdash-table`, whose first row is a `thead` of
   `th scope="col"` when `hasHeaderRow` is true and every cell of that row has `isHeader`, and
   each cell's text in a `p` (`src/components/Table.astro`, in `emdashComponents.type` of
-  `src/components/index.ts`). The wrapper takes no keyboard focus. So a plugin that writes a
+  `src/components/index.ts`). The wrapper takes no keyboard focus. The table's least width, 96 px a
+  column or the widths staff set, is a `style` attribute, and the rest of its look stands in scoped
+  styles outside any cascade layer, its stripes and hover in `--color-bg-subtle` and
+  `--color-surface`: a site's rule over it stands outside the layers too, as
+  `./src/styles/global.css` "A table in a frame" does (#712). So a plugin that writes a
   table block into a Portable Text field has it on the public page (the e-GP importer's plan
   rows, `./src/lib/egp-announcements.ts`; seen on the development runtime at 375 and 320 px,
   where the table scrolls inside its wrapper and the page does not, #682 comment 8056939010).

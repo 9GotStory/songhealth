@@ -11,15 +11,13 @@
 //
 // It opens on the light hero (InnerHero.astro) with the filter form in its card
 // (HeroFilterForm.astro). A field with no value to offer is left out, and without any the hero is
-// centred with no form (src/lib/document-choice.ts). The Documents follow as file rows on the
-// page's colour (FileRow.astro), each rising in as it comes into the window, then the pager, or the
-// empty state in their place.
+// centred with no form (src/lib/document-choice.ts). The Documents follow as file rows
+// (DocumentList.astro).
+import DocumentList from "../../components/DocumentList.astro";
 import EmptyPanel from "../../components/EmptyPanel.astro";
-import FileRow from "../../components/FileRow.astro";
 import HeroCardDrawings from "../../components/HeroCardDrawings.astro";
 import HeroFilterForm from "../../components/HeroFilterForm.astro";
 import InnerHero from "../../components/InnerHero.astro";
-import Pager from "../../components/Pager.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { fieldsWithValues } from "../../lib/document-choice";
 import {
@@ -100,34 +98,15 @@ const hasForm = fields.length > 0;
 			</div>
 		)}
 	</InnerHero>
-	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
-		<div class="page-container">
-			{entries.length > 0 ? (
-				<>
-					<ul class="grid gap-3">
-						{entries.map((document) => (
-							<li class="scroll-reveal min-w-0">
-								<FileRow document={document} ground="surface-base" level={2} />
-							</li>
-						))}
-					</ul>
-					<Pager page={page} hasMore={hasMore} />
-				</>
-			) : page > 1 ? (
-				<EmptyPanel
-					drawing="folder"
-					message="ไม่พบเอกสารในหน้านี้"
-					action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
-				/>
-			) : filtered ? (
-				<EmptyPanel
-					drawing="folder"
-					message="ไม่พบเอกสารตามตัวกรองที่เลือก"
-					action={{ href: documentsPath(), label: "ดูเอกสารทั้งหมด" }}
-				/>
-			) : (
-				<EmptyPanel drawing="folder" message="ยังไม่มีเอกสาร" />
-			)}
-		</div>
-	</div>
+	<DocumentList entries={entries} page={page} hasMore={hasMore} listUrl={listUrl}>
+		{filtered ? (
+			<EmptyPanel
+				drawing="folder"
+				message="ไม่พบเอกสารตามตัวกรองที่เลือก"
+				action={{ href: documentsPath(), label: "ดูเอกสารทั้งหมด" }}
+			/>
+		) : (
+			<EmptyPanel drawing="folder" message="ยังไม่มีเอกสาร" />
+		)}
+	</DocumentList>
 </SiteLayout>

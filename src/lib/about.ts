@@ -6,7 +6,8 @@
 // Policies, Plans and Results list the Documents of one Document Type each: the reference terms
 // `policy`, `plan` and `result` that the model-update step adds (scripts/model-update.mjs).
 
-import type { AboutDestination, DestinationIconName } from "./destinations";
+import type { CardTint, Destination } from "./destinations";
+import type { DrawingName } from "./drawing-choice";
 
 /** The About section's own title, its main-navigation label. */
 export const ABOUT_TITLE = "เกี่ยวกับเรา";
@@ -16,26 +17,42 @@ export const ABOUT_PATH = "/about";
 /** Where the reserved Basic Page `organization` renders (src/lib/basic-pages.ts). */
 export const ORGANIZATION_PATH = "/about/organization";
 
-/** An About sub-page that lists records: its address, how it reads and its heading's icon. */
-interface AboutListPage {
+/** What a card on /about shows beside its page's name and summary (ServiceCard.astro). */
+interface CardLook {
+	drawing: DrawingName;
+	tint: CardTint;
+}
+
+/** One of /about's cards. */
+interface AboutDestination extends Destination, CardLook {}
+
+/**
+ * An About sub-page that lists records: its address, how it reads, its card's look on /about and
+ * the drawings at its hero's top corners (Feature 021 #712; spec #692 "About").
+ */
+interface AboutListPage extends CardLook {
 	path: string;
 	title: string;
 	lead: string;
-	icon: DestinationIconName;
+	around: { topLeft: DrawingName; topRight: DrawingName };
 }
 
 export const LEADERSHIP_PAGE: AboutListPage = {
 	path: "/about/leadership",
 	title: "ผู้บริหาร",
 	lead: "ผู้บริหารของสำนักงานสาธารณสุขอำเภอสอง",
-	icon: "user-round",
+	drawing: "people",
+	tint: "sky",
+	around: { topLeft: "people", topRight: "heart" },
 };
 
 export const PERSONNEL_PAGE: AboutListPage = {
 	path: "/about/personnel",
 	title: "บุคลากร",
 	lead: "บุคลากรของสำนักงานสาธารณสุขอำเภอสอง แยกตามหน่วยงาน",
-	icon: "users-round",
+	drawing: "care",
+	tint: "peach",
+	around: { topLeft: "people", topRight: "care" },
 };
 
 /** An About Document page: an About list page of one Document Type, by term slug. */
@@ -49,36 +66,54 @@ export const ABOUT_DOCUMENT_LISTS = {
 		type: "policy",
 		title: "นโยบาย",
 		lead: "เอกสารนโยบายของสำนักงานสาธารณสุขอำเภอสอง",
-		icon: "scroll-text",
+		drawing: "shield",
+		tint: "sun",
+		around: { topLeft: "shield", topRight: "document" },
 	},
 	plans: {
 		path: "/about/plans",
 		type: "plan",
 		title: "แผนงาน",
 		lead: "เอกสารแผนงานของสำนักงานสาธารณสุขอำเภอสอง",
-		icon: "clipboard-list",
+		drawing: "document",
+		tint: "mint",
+		around: { topLeft: "document", topRight: "folder" },
 	},
 	results: {
 		path: "/about/results",
 		type: "result",
 		title: "ผลการดำเนินงาน",
 		lead: "เอกสารผลการดำเนินงานของสำนักงานสาธารณสุขอำเภอสอง",
-		icon: "chart-column",
+		drawing: "folder",
+		tint: "blue",
+		around: { topLeft: "folder", topRight: "ita" },
 	},
 } as const satisfies Record<string, AboutDocumentList>;
 
 /**
- * /about's cards, one to every About sub-page in `01` §3 order (Feature 014 #420; spec #417 "The
- * cards", decisions 4 and 5): each list page with its heading's icon and its lead, and first
- * โครงสร้างองค์กร with `network`, its page having no heading icon, and the published `organization`
- * Basic Page's summary, none while that page is not published or gives none.
+ * /about's cards, one to every About sub-page in `01` §3 order (Feature 014 #420; spec #417
+ * decision 5; Feature 021 #712): each list page with its lead, and first โครงสร้างองค์กร with the
+ * published `organization` Basic Page's summary, none while that page is not published or gives
+ * none. Each About sub-page shows the same list as chips (AboutHero.astro).
  */
 export function aboutDestinations(organizationSummary?: string): AboutDestination[] {
 	const summary = organizationSummary?.trim() ? organizationSummary : undefined;
 	return [
-		{ href: ORGANIZATION_PATH, title: "โครงสร้างองค์กร", icon: "network", summary },
+		{
+			href: ORGANIZATION_PATH,
+			title: "โครงสร้างองค์กร",
+			drawing: "station",
+			tint: "sage",
+			summary,
+		},
 		...[LEADERSHIP_PAGE, PERSONNEL_PAGE, ...Object.values(ABOUT_DOCUMENT_LISTS)].map(
-			({ path, title, icon, lead }) => ({ href: path, title, icon, summary: lead }),
+			({ path, title, drawing, tint, lead }) => ({
+				href: path,
+				title,
+				drawing,
+				tint,
+				summary: lead,
+			}),
 		),
 	];
 }

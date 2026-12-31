@@ -1,0 +1,37 @@
+---
+// The hero each of the six pages under /about opens on (Feature 021 #712; spec #692 "About"): the
+// centred light hero (InnerHero.astro) with a drawing at each top corner, and under the page's
+// words the six pages as chips in /about's order, this one chosen (src/lib/about.ts
+// aboutDestinations). โครงสร้างองค์กร keeps its chip while its Basic Page is not published, as it
+// keeps its card on /about. /about itself has the cards in their place.
+import type { ComponentProps } from "astro/types";
+import { aboutDestinations } from "../lib/about";
+import ChipRow from "./ChipRow.astro";
+import InnerHero from "./InnerHero.astro";
+
+type Props = Pick<
+	ComponentProps<typeof InnerHero>,
+	"title" | "lead" | "summary" | "next" | "around"
+> & {
+	/** The page's own address, whose chip is the chosen one. */
+	path: string;
+};
+
+const { path, title, ...hero } = Astro.props;
+const chips = aboutDestinations().map((page) => ({
+	href: page.href,
+	label: page.title,
+	chosen: page.href === path,
+}));
+---
+
+<InnerHero
+	section="about"
+	crumbs={[{ label: title }]}
+	title={title}
+	{...hero}
+	wideLead
+	card={false}
+>
+	<ChipRow label="หัวข้อในเกี่ยวกับเรา" chips={chips} centred class="mt-4" />
+</InnerHero>

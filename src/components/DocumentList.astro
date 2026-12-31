@@ -1,0 +1,46 @@
+---
+// A page of Documents under a light hero, on /documents and the About Document pages (Feature 021
+// #705, #712; spec #692 "Documents", "About"): file rows on the page's colour (FileRow.astro), each
+// rising in as it comes into the window, then the pager. A page past the last has the empty state
+// with the way back to the first, and a list with nothing to show what the page gives in the slot.
+import type { DocumentEntry } from "../lib/documents";
+import { pageHref } from "../lib/pagination";
+import EmptyPanel from "./EmptyPanel.astro";
+import FileRow from "./FileRow.astro";
+import Pager from "./Pager.astro";
+
+interface Props {
+	entries: DocumentEntry[];
+	page: number;
+	hasMore: boolean;
+	/** The list's own address, with its filters. */
+	listUrl: URL;
+}
+
+const { entries, page, hasMore, listUrl } = Astro.props;
+---
+
+<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+	<div class="page-container">
+		{entries.length > 0 ? (
+			<>
+				<ul class="grid gap-3">
+					{entries.map((document) => (
+						<li class="scroll-reveal min-w-0">
+							<FileRow document={document} ground="surface-base" level={2} />
+						</li>
+					))}
+				</ul>
+				<Pager page={page} hasMore={hasMore} />
+			</>
+		) : page > 1 ? (
+			<EmptyPanel
+				drawing="folder"
+				message="ไม่พบเอกสารในหน้านี้"
+				action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
+			/>
+		) : (
+			<slot />
+		)}
+	</div>
+</div>

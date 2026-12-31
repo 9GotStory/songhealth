@@ -11,6 +11,10 @@
 // carries the inline editor's metadata and renders as the editor (emdash 1.1.0 src/query.ts
 // getEditMeta, src/components/PortableText.astro), so it passes unchanged: staff see the body as
 // stored and can replace the missing image.
+//
+// A table keeps EmDash's look and scrolls sideways where it does not fit. With `framedTables`,
+// /about/organization's (Feature 021 #712; spec #692 "About"), it stands in a frame and its text
+// wraps, so it never scrolls.
 import { getEditMeta } from "emdash";
 import { PortableText, type PortableTextBlock } from "emdash/ui";
 import { availableBody } from "../lib/media";
@@ -18,12 +22,13 @@ import BodyHeading from "./BodyHeading.astro";
 
 interface Props {
 	value: PortableTextBlock[];
+	framedTables?: boolean;
 }
 
-const { value } = Astro.props;
+const { value, framedTables = false } = Astro.props;
 const body = getEditMeta(value) ? value : await availableBody(value, Astro.locals.emdash);
 ---
 
-<div class="rich-text">
+<div class:list={["rich-text", framedTables && "framed-tables"]}>
 	<PortableText value={body} components={{ block: { h1: BodyHeading } }} />
 </div>

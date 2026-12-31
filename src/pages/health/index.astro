@@ -5,10 +5,10 @@
 // story 43).
 //
 // It opens on the light hero, centred (InnerHero.astro). Its two destinations follow on the page's
-// colour as cards with a drawing (ServiceCard.astro), each on a tint of its own, with its list's
-// lead: one to a row below `sm` and two from it. Each card reveals as it comes into the window.
+// colour as cards with a drawing (ServiceCardGrid.astro), each on a tint of its own, with its
+// list's lead: one to a row below `sm` and two from it.
 import InnerHero from "../../components/InnerHero.astro";
-import ServiceCard from "../../components/ServiceCard.astro";
+import ServiceCardGrid from "../../components/ServiceCardGrid.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { drawingForDestination } from "../../lib/drawing-choice";
 import {
@@ -33,19 +33,18 @@ const lead = "ความรู้สุขภาพสำหรับประ
 		around={{ topLeft: "heart", topRight: "leaf" }}
 	/>
 	<section class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
-		<ul class="page-container grid gap-3 sm:grid-cols-2 md:gap-4 wide:gap-6">
-			{HEALTH_DESTINATIONS.map(({ href, title, summary }) => (
-				<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
-					<ServiceCard
-						href={href}
-						title={title}
-						summary={summary}
-						level={2}
-						drawing={drawingForDestination(href, ownSiteOrigin(Astro.url))}
-						tint={href === HEALTH_CONTENT_PATH ? "blue" : "sage"}
-					/>
-				</li>
-			))}
-		</ul>
+		<div class="page-container">
+			<ServiceCardGrid
+				perRow={2}
+				cards={HEALTH_DESTINATIONS.map(({ href, title, summary }) => ({
+					href,
+					title,
+					summary,
+					level: 2,
+					drawing: drawingForDestination(href, ownSiteOrigin(Astro.url)),
+					tint: href === HEALTH_CONTENT_PATH ? "blue" : "sage",
+				}))}
+			/>
+		</div>
 	</section>
 </SiteLayout>

@@ -1,42 +1,28 @@
 ---
 // The Documents a page links to (Feature 003 #56, #58; spec #51 "Public reads"): a "เอกสารที่เกี่ยวข้อง"
-// section, shown only when there is one. They show at once, titles H3.
-//
-// Feature 021's tickets reach the pages that show it one by one (#705; spec #692 "Basic Pages",
-// "Documents"; Product Owner, 2026-12-30: #705 comment 8203073533), so it has a look for each:
-// - `story`, a Basic Page, and a Service without guidance, on white: the section's name alone
-//   (SectionTitle) over file rows (FileRow) on the page's colour, in the page's column.
-// - `on-tint`, /about and /about/organization until their ticket (#712): the heading they had, the
-//   gradient folder-open tile and the label "เอกสารเผยแพร่" (SectionHeading), over white file rows.
+// section, shown only when there is one. They show at once, titles H3, under the section's name
+// alone (SectionTitle; Feature 021 #705; spec #692 "Basic Pages", "Documents"; Product Owner,
+// 2026-12-30: #705 comment 8203073533; 2026-12-31: #712 comment 8259886955). It has two looks:
+// - `story`, on white in the page's column, as on a Basic Page, /about, /about/organization and a
+//   Service without guidance: file rows (FileRow) on the page's colour.
 // - `section`, a Service with guidance (#707 comment 8216328912, item 2), whose Documents stand in
-//   a section of their own on the page's colour: the name alone over white file rows.
-import FolderOpen from "@lucide/astro/icons/folder-open";
+//   a section of their own on the page's colour: white file rows.
 import type { DocumentEntry } from "../lib/documents";
 import FileRow from "./FileRow.astro";
-import SectionHeading from "./SectionHeading.astro";
 import SectionTitle from "./SectionTitle.astro";
 
 interface Props {
 	documents: DocumentEntry[];
-	look: "story" | "section" | "on-tint";
+	look: "story" | "section";
 }
 
 const { documents, look } = Astro.props;
-const HEADING = { id: "related-documents", title: "เอกสารที่เกี่ยวข้อง" };
+const HEADING_ID = "related-documents";
 ---
 
 {documents.length > 0 && (
-	<section
-		aria-labelledby={HEADING.id}
-		class:list={["flex flex-col", look === "on-tint" && "gap-6 sm:gap-7"]}
-	>
-		{look === "on-tint" ? (
-			<SectionHeading {...HEADING} label="เอกสารเผยแพร่">
-				<FolderOpen slot="icon" class="shrink-0" size={24} />
-			</SectionHeading>
-		) : (
-			<SectionTitle {...HEADING} />
-		)}
+	<section aria-labelledby={HEADING_ID} class="flex flex-col">
+		<SectionTitle id={HEADING_ID} title="เอกสารที่เกี่ยวข้อง" />
 		<ul class="flex flex-col gap-3">
 			{documents.map((document) => (
 				<li>
