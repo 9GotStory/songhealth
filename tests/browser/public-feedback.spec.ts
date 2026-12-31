@@ -415,7 +415,7 @@ test("the form lies in one white card and ติดต่อทางอื่�
 	expect(seen, "the two cards").toEqual(expected);
 });
 
-test("the card holds, 24 px apart, the kinds, the corruption note, the details, ข้อมูลติดต่อกลับ, an H2 at 17 px, with its three fields 24 px under a 1 px rule, and the privacy notice and the button 24 px under another; the corruption note is on the page's tint, radius 18, at 15 px in text-primary with the 20 px shield-alert and its channels semibold", async ({
+test("the card holds, 24 px apart, the kinds, the corruption note, the details, ข้อมูลติดต่อกลับ, an H2 at 17 px, with its three fields 24 px under a 1 px rule, and the privacy notice and the button 24 px under another; the corruption note is on the page's tint, radius 18, at 15 px in text-primary with the 20 px shield-alert and its channels semibold, 1567 on the line of its โทร", async ({
 	page,
 }) => {
 	await page.goto(PATH);
@@ -490,6 +490,23 @@ test("the card holds, 24 px apart, the kinds, the corruption note, the details, 
 			["ศูนย์ดำรงธรรม โทร 1567", "600", text],
 		],
 	};
+	// The number stays on the line of its "โทร".
+	const apart: number[] = [];
+	for (const width of [320, 375, 640, 768, 1024, 1280, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const together = await parts.note.getByRole("link").evaluate((link) => {
+			const range = document.createRange();
+			const words = link.previousSibling!;
+			range.setStart(words, words.textContent!.indexOf("โทร"));
+			range.setEnd(words, words.textContent!.indexOf("โทร") + 1);
+			const { top, bottom } = range.getBoundingClientRect();
+			const box = link.getBoundingClientRect();
+			return box.top < bottom && box.bottom > top && box.bottom - bottom < 20;
+		});
+		if (!together) apart.push(width);
+	}
+	seen.apart = apart;
+	expected.apart = [];
 	expect(seen, "the card's parts").toEqual(expected);
 });
 
