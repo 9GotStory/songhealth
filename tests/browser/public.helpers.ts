@@ -3405,7 +3405,7 @@ export async function expectDestinationCardsUnderPointer(
 	await page.emulateMedia({ reducedMotion: "reduce" });
 }
 
-/** The widest header on the field (a MOIT's page), 48 rem. */
+/** The widest header on the field, 48 rem. */
 export const HEADER_WIDEST = 768;
 
 /** The page's gutter beside its column: 16 px, 24 px from 768 and 40 px from 1,100 (#693). */
