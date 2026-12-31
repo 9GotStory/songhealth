@@ -2,6 +2,12 @@
 // captures, without a browser (#287 retro: each ticket found the lowest reading of each text by
 // eye, and wrote a second fixture to read a page whose slug the first had made).
 
+/** The names no width showed, each once: a selector that finds nothing to read. */
+export function neverRead(tries: { name: string; shown: boolean }[]): string[] {
+	const shown = new Set(tries.filter((one) => one.shown).map(({ name }) => name));
+	return [...new Set(tries.map(({ name }) => name))].filter((name) => !shown.has(name));
+}
+
 /** An element's border as its screenshot holds it: its size, the border's width, its radius. */
 export interface Edge {
 	width: number;

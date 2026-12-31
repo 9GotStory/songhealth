@@ -28,7 +28,8 @@
 // retro: a risen card's ring was looked for where the card had been, and read 1.00:1); the page
 // under the ring is then the one at the resting place. Each reading opens with the
 // element's name or first words, and how many the selector matches when it is more than one. The
-// script prints and judges nothing.
+// script judges no reading. It exits 1, once all are printed, when a selector's element showed at
+// no width (#710 retro: "details a" found the closed menu's links, and the run passed unread).
 //
 // --fixtures takes a module of scripts/screenshot-fixtures/, through scripts/dev-runtime-env.sh,
 // and a prototype's page is measured with its folder as the origin, as
@@ -38,6 +39,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 
+import { neverRead } from "./contrast/plan.ts";
 import { contrast, decode, distance, measureAtEachWidth, pixelAt, rgbOf } from "./contrast-kit.ts";
 
 const args = process.argv.slice(2);
@@ -78,11 +80,14 @@ class Reading {
 	}
 }
 
+/** What a selector whose element the page does not show reads. */
+const NOT_SHOWN = "not shown";
+
 /** The contrast of `selector`'s focus ring against the page under it and beside it. */
 async function ringContrast(page: Page, selector: string): Promise<string> {
 	const matches = await page.locator(selector).count();
 	const element = page.locator(selector).first();
-	if (!(await element.isVisible())) return "not shown";
+	if (!(await element.isVisible())) return NOT_SHOWN;
 	// What was measured, so a selector that finds another part first shows it (#318 retro:
 	// "main article a" on an Announcement's page found the breadcrumb, inside the page's article).
 	const words = await element.evaluate((node) =>
@@ -163,7 +168,7 @@ async function readRing(
 ): Promise<string> {
 	await element.evaluate((node) => (node as HTMLElement).blur());
 	const box = await ringed.boundingBox();
-	if (box === null) return "not shown";
+	if (box === null) return NOT_SHOWN;
 	// The element's box widened by the ring's reach and a pixel of its blended edge, in the window.
 	const viewport = page.viewportSize()!;
 	const margin = Math.ceil(ring.offset + ring.width) + 1;
@@ -216,4 +221,12 @@ async function readRing(
 	return `${measured}${still}: ${ring.color}; under the ring: ${under.toString()}; beside it, with focus: ${beside.toString()}; ${covered} px of the ring not in its colour`;
 }
 
-await measureAtEachWidth({ path, selectors, ...options }, ringContrast);
+const tries: { name: string; shown: boolean }[] = [];
+await measureAtEachWidth({ path, selectors, ...options }, async (page, selector, name) => {
+	const reading = await ringContrast(page, selector);
+	tries.push({ name, shown: reading !== NOT_SHOWN });
+	return reading;
+});
+const unread = neverRead(tries);
+for (const name of unread) console.error(`not read at any width: ${name}`);
+if (unread.length > 0) process.exitCode = 1;

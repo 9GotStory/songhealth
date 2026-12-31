@@ -568,7 +568,8 @@ gives one closing line to the texts that differ only in their numbers. A page a 
 named `fixture:<capture's name>`. A focus ring over two surfaces, such as a card over
 the deep field's edge, or on a card that rises with focus, is read the same way with
 `node scripts/measure-focus-contrast.ts [--fixtures <module>] [--style <css>] <path> <selector>...`
-(CODING_STANDARDS "Public pages"); each reading names what it measured.
+(CODING_STANDARDS "Public pages"); each reading names what it measured, and the command
+exits 1 when a selector's element showed at no width.
 
 The runtime holds the demo dataset: content marked `[ตัวอย่าง]` that fills every page for the
 Product Owner's review. `scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add` installs it

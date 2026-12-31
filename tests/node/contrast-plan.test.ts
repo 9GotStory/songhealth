@@ -10,8 +10,24 @@ import {
 	foldedLines,
 	insideBorder,
 	lowestReadings,
+	neverRead,
 	summaryLines,
 } from "../../scripts/contrast/plan.ts";
+
+describe("neverRead", () => {
+	it("names each part no width showed, and none that one width did (#710 retro)", () => {
+		assert.deepEqual(
+			neverRead([
+				{ name: "details a", shown: false },
+				{ name: "nav a", shown: false },
+				{ name: "details a", shown: false },
+				{ name: "nav a", shown: true },
+			]),
+			["details a"],
+		);
+		assert.deepEqual(neverRead([{ name: "nav a", shown: true }]), []);
+	});
+});
 
 describe("insideBorder", () => {
 	it("leaves out a button's curved border, and keeps its words and an element without one", () => {
