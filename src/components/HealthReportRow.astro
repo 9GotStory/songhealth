@@ -34,7 +34,7 @@ const type = termsOf(data, "report_type")[0];
 		data.fiscal_year && `ปีงบประมาณ ${data.fiscal_year}`,
 	]}
 >
-	<FileChartColumn slot="icon" class="shrink-0" size={24} />
+	<FileChartColumn slot="tile" class="shrink-0" size={24} />
 	{data.summary && (
 		<p class="mt-1 text-15 wrap-anywhere whitespace-pre-line text-text-primary">{data.summary}</p>
 	)}

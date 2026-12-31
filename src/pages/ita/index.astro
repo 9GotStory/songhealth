@@ -6,17 +6,14 @@
 // record (src/lib/moits.ts). The heading spells the assessment out, while the menu and the crumb
 // say ITA (Product Owner, 2026-11-02: #124 comment 6577248920).
 //
-// The page opens on the deep field as the lists do (Feature 013 #393; spec #392 "The ITA landing",
-// decisions 2, 7, 9 and 11; ListHeading): the label "ITA", the main navigation's word, with the
-// shield-check icon over its H1. The year cards follow over the field's lower edge (ItaYearCard),
-// one to a row below `sm`, two from `sm` and three from `lg` at any count, 12 px apart below `sm`
-// and 20 px from `sm`, each revealed as it comes into the window (`scroll-reveal`); with no
-// published MOIT, the empty state lies there and shows at once.
-import ShieldCheck from "@lucide/astro/icons/shield-check";
-import EmptyState from "../../components/EmptyState.astro";
-import ItaYearCard from "../../components/ItaYearCard.astro";
-import ListBody from "../../components/ListBody.astro";
-import ListHeading from "../../components/ListHeading.astro";
+// The page opens on the centred hero (Feature 021 #709; spec #692 "ITA"). The years are Service
+// cards on the page's tint, one to a row below `sm`, two from `sm` and four from `lg` at any count,
+// each named by "ปีงบประมาณ" and its number, in turn through four of the six tints, and each comes
+// in as it reaches the window (`scroll-reveal`); with no published MOIT, the empty state is there
+// and shows at once.
+import EmptyPanel from "../../components/EmptyPanel.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import ServiceCard from "../../components/ServiceCard.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { ITA_PATH, itaYearPath, itaYears } from "../../lib/ita";
 import { publishedMoits } from "../../lib/moits";
@@ -25,23 +22,43 @@ const title = "การประเมินคุณธรรมและค�
 const lead =
 	"การประเมินคุณธรรมและความโปร่งใส (MOPH ITA) คือการประเมินสำนักงานสาธารณสุขอำเภอสองที่กระทรวงสาธารณสุขจัดทุกปี เว็บไซต์นี้เผยแพร่หลักฐานการประเมินของแต่ละปีงบประมาณ";
 const years = itaYears(await publishedMoits());
+/** The years' tints in turn. */
+const TINTS = ["sage", "sky", "peach", "sun"] as const;
 ---
 
 <SiteLayout title={title} section="ita" description={lead} canonical={ITA_PATH}>
-	<ListHeading section="ita" crumbs={[]} label="ITA" title={title} lead={lead}>
-		<ShieldCheck slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
+	<InnerHero
+		section="ita"
+		crumbs={[]}
+		title={title}
+		lead={lead}
+		wideLead
+		next="bg-page"
+		card={false}
+		around={{ topLeft: "ita", topRight: "shield" }}
+	/>
+	<section class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
 		{years.length > 0 ? (
-			<ul class="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-				{years.map(({ year, count }) => (
-					<li class="scroll-reveal min-w-0">
-						<ItaYearCard href={itaYearPath(year)} year={year} count={count} />
+			<ul class="page-container grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4 wide:gap-6">
+				{years.map(({ year, count }, index) => (
+					<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
+						<ServiceCard
+							href={itaYearPath(year)}
+							category="ปีงบประมาณ"
+							title={String(year)}
+							numeral
+							summary={`ตัวชี้วัด ${count} รายการ`}
+							level={2}
+							drawing="ita"
+							tint={TINTS[index % TINTS.length]}
+						/>
 					</li>
 				))}
 			</ul>
 		) : (
-			<EmptyState message="ยังไม่มีข้อมูล ITA" />
+			<div class="page-container">
+				<EmptyPanel drawing="ita" message="ยังไม่มีข้อมูล ITA" />
+			</div>
 		)}
-	</ListBody>
+	</section>
 </SiteLayout>

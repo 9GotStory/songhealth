@@ -1,28 +1,37 @@
 ---
-// The line of facts over a row's name (Feature 021 #704, #706, #708; spec #692 "Shared pieces"): a
+// The line of facts of a row (Feature 021 #704, #706, #708, #709; spec #692 "Shared pieces"): a
 // file's type, fiscal year, kind and size (FileRow), a Health Service's types and Areas, or a
-// Health Report's type, report date and fiscal year (DirectoryRow). It goes on to a next line
+// Health Report's type, report date and fiscal year (DirectoryRow), over the row's name; and a
+// MOIT's Evidence count and last update, under it (ItaMoitRow). It goes on to a next line
 // between two facts, so "·" starts none; a long fact wraps and a date never breaks. What a row
 // lacks is left out, and so is the line without any fact.
 import type { Instant } from "../lib/dated-lists";
 import DateText from "./DateText.astro";
 
 interface Props {
-	facts: ReadonlyArray<string | { date: NonNullable<Instant> } | null | undefined | false | 0>;
+	/** A date may have the words that say what it is of before it. */
+	facts: ReadonlyArray<
+		string | { label?: string; date: NonNullable<Instant> } | null | undefined | false | 0
+	>;
+	class?: string;
 }
 
+const { class: className } = Astro.props;
 const facts = Astro.props.facts.filter(Boolean);
 ---
 
 {facts.length > 0 && (
-	<p class="text-14 wrap-anywhere text-text-secondary-on-soft">
+	<p class:list={["text-14 wrap-anywhere text-text-secondary-on-soft", className]}>
 		{facts.map((fact, index) => (
 			<>
 				<span class="inline-block max-w-full">
 					{fact && typeof fact === "object" ? (
-						<span class="whitespace-nowrap">
-							<DateText value={fact.date} />
-						</span>
+						<>
+							{fact.label && `${fact.label} `}
+							<span class="whitespace-nowrap">
+								<DateText value={fact.date} />
+							</span>
+						</>
 					) : (
 						fact
 					)}

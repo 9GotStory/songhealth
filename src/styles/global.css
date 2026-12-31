@@ -23,10 +23,8 @@
 	 * "MOIT n" opening a MOIT's H1 on the deep field (Feature 013 #395; spec #392 decision 8). The
 	 * tile of a destination's card on /about under the pointer. On the field under a
 	 * list's heading (spec #280): the heading's icon tile and the search pill's
-	 * submit button. On
-	 * the gradient tile of a fiscal year's card on the ITA landing (its calendar-check; Feature 013
-	 * #393); the rows' light tile (Feature 014 #418) and an Announcement's date tile (#702) hold
-	 * none. The ring of the featured first leader on /about/leadership (Feature 012
+	 * submit button. The rows' light tile (Feature 014 #418) and an Announcement's date tile (#702)
+	 * hold none. The ring of the featured first leader on /about/leadership (Feature 012
 	 * #367). In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
 	 * (#693), a hero's card's label and the drawings' `sun` (#694, #698), and the ground of a card
 	 * with a drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a
@@ -114,7 +112,7 @@
 	 * Feature 021's type scale (spec #692 "Foundations"), fluid at the large sizes between two rem
 	 * bounds. The Homepage's headline; an inner page's H1, and its three smaller steps for a long
 	 * title; a section's heading; a card's title, in two sizes; the name on a card with a drawing,
-	 * the title of a text card (#697) and
+	 * and one that is a number, a fiscal year's (#709); the title of a text card (#697) and
 	 * the label of a Quick Access tile (#695 comment 8115974934, item 4); the title of the Homepage's
 	 * lead News, of its large Activity tile, of a row, of a list's picture card from `sm` (#698) and
 	 * of a small card (#696); text; the telephone
@@ -147,6 +145,9 @@
 	--text-service-name: clamp(1.0625rem, 1.7vw, 1.375rem); /* 17 to 22 / 1.35 / 500 */
 	--text-service-name--line-height: 1.35;
 	--text-service-name--font-weight: 500;
+	--text-card-number: clamp(1.75rem, 3vw, 2.25rem); /* 28 to 36 / 1.2 / 500 */
+	--text-card-number--line-height: 1.2;
+	--text-card-number--font-weight: 500;
 	--text-card-title-fluid: clamp(1.0625rem, 1.7vw, 1.375rem); /* 17 to 22 / 1.4 / 500 */
 	--text-card-title-fluid--line-height: 1.4;
 	--text-card-title-fluid--font-weight: 500;
@@ -168,10 +169,10 @@
 	--text-small-card-title: 1rem; /* 16 / 1.45 / 500 */
 	--text-small-card-title--line-height: 1.45;
 	--text-small-card-title--font-weight: 500;
-	--text-tile-day: 1.375rem; /* 22 / 1.1 / 600; the day on a row's date tile (#702) */
+	--text-tile-day: 1.375rem; /* 22 / 1.1 / 600; the day on a row's date tile (#702), a MOIT's number (#709) */
 	--text-tile-day--line-height: 1.1;
 	--text-tile-day--font-weight: 600;
-	--text-tile-month: 0.75rem; /* 12 / 1.3 / 400; the month and the year under it */
+	--text-tile-month: 0.75rem; /* 12 / 1.3 / 400; the month and the year under it; at 600, "MOIT" over its number */
 	--text-tile-month--line-height: 1.3;
 	--text-copy: 1rem; /* 16 / 1.7 / 400 */
 	--text-copy--line-height: 1.7;

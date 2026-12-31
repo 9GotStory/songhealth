@@ -77,6 +77,7 @@ import {
 	expectGridRevealsBelowShortWindow,
 	HOME_CRUMB,
 	lightRowTile,
+	lightRowTileStates,
 	LIST_FIELD_LOOK,
 	listedItem,
 	listedTitles,
@@ -92,6 +93,7 @@ import {
 	readWholeAtTwoWidths,
 	rowShadow,
 	rowTileLook,
+	rowTileStates,
 	rowTileShapeAt,
 	searchPath,
 	searchPill,
@@ -378,15 +380,16 @@ test("a reserved Basic Page's result links to its /about address, its tile showi
 	}
 	await search(page, { q: title, group: "about" });
 	const row = listedItem(page, title);
+	const link = row.getByRole("link", { name: title });
 	expect(
 		{
-			href: await row.getByRole("link", { name: title }).getAttribute("href"),
-			tile: await rowTileLook(resultRowParts(row).tile),
+			href: await link.getAttribute("href"),
+			tile: await rowTileStates(resultRowParts(row).tile, link),
 		},
 		"the reserved page's row",
 	).toEqual({
 		href: "/about/organization",
-		tile: await lightRowTile(page, [{ line: "info", token: "brand-primary", size: 24 }]),
+		tile: await lightRowTileStates(page, [{ line: "info", token: "brand-primary", size: 24 }]),
 	});
 });
 

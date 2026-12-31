@@ -33,6 +33,8 @@ interface Props {
 	titleSize?: 52 | 44;
 	/** The page's own sentence under the H1. */
 	lead?: string;
+	/** The lead's measure is 46 rem, where 42 characters break it badly. */
+	wideLead?: boolean;
 	/** What staff wrote of the item, in the lead's place. */
 	summary?: string | null;
 	/** The ground of the section under the hero, which its wave takes. */
@@ -63,6 +65,7 @@ const {
 	title,
 	titleSize = 52,
 	lead,
+	wideLead = false,
 	summary,
 	next,
 	card: withCard,
@@ -141,7 +144,11 @@ const underCard = withCard ? (await Astro.slots.render("under-card"))?.trim() : 
 					<slot name="under-title" />
 					{lead && (
 						<p
-							class:list={["mt-2 max-w-[42ch] text-copy text-text-primary", !withCard && "mx-auto"]}
+							class:list={[
+								"mt-2 text-copy text-text-primary",
+								wideLead ? "max-w-184" : "max-w-[42ch]",
+								!withCard && "mx-auto",
+							]}
 						>
 							{lead}
 						</p>

@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 30 ธันวาคม 2569 (2026-12-30): Feature 021 #698 to #707, the breadcrumb in the light hero of an inner page, and `/announcements?type=` (§6)
+> **Last Updated:** 31 ธันวาคม 2569 (2026-12-31): Feature 021 #698 to #709, the breadcrumb in the light hero of an inner page, `/announcements?type=` (§6) and the links between the fiscal years of ITA (§11)
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -239,7 +239,7 @@ Raw storage filename ไม่ใช่ canonical page URL.
 ```
 
 - `/ita` = ITA landing: หัวข้อ "การประเมินคุณธรรมและความโปร่งใส (ITA)", คำอธิบายสั้นตาม `GLOSSARY.md` และการ์ดของทุกปีงบประมาณที่มี MOIT เผยแพร่อย่างน้อยหนึ่งรายการ เรียงปีใหม่ก่อน พร้อมจำนวน MOIT; เมื่อยังไม่มี MOIT เผยแพร่ แสดง "ยังไม่มีข้อมูล ITA"
-- `/ita/{fiscal-year}` เช่น `/ita/2570` = MOIT ที่เผยแพร่ของปีนั้นเรียงตามเลข แต่ละรายการมี "MOIT n" ชื่อ จำนวน Evidence และ "ปรับปรุงล่าสุด" เมื่อตั้งไว้; ปีที่ไม่มี MOIT เผยแพร่ตอบ 404
+- `/ita/{fiscal-year}` เช่น `/ita/2570` = MOIT ที่เผยแพร่ของปีนั้นเรียงตามเลข แต่ละรายการมี "MOIT n" ชื่อ จำนวน Evidence และ "ปรับปรุงล่าสุด" เมื่อตั้งไว้; มีลิงก์ไปทุกปีงบประมาณที่ `/ita` แสดง (Feature 021 #709); ปีที่ไม่มี MOIT เผยแพร่ตอบ 404
 - `/ita/{slug}` เช่น `/ita/moit-2-2570` = หน้า MOIT ตาม URL pattern ของ collection (`02` §18) ซึ่งมีปีอยู่ใน address ครั้งเดียว; การ์ด "ตัวชี้วัดก่อนหน้า" และ "ตัวชี้วัดถัดไป" ไปยัง MOIT ของปีงบประมาณเดียวกันเท่านั้น
 - `{fiscal-year}` และ `{slug}` ใช้ path segment เดียวกัน: segment ที่เป็นตัวเลขเป็นหน้าปีเมื่อปีนั้นมี MOIT เผยแพร่ ดังนั้น MOIT ที่ slug เป็นตัวเลขล้วนเปิดได้เฉพาะเมื่อไม่มีหน้าปีนั้น; slug ตาม `moit-{number}-{fiscal_year}` ไม่ชนกับหน้าปี
 - MOIT ที่เป็น draft หรือ slug ที่ไม่มีอยู่ตอบหน้า 404 ของเว็บไซต์ (§17); signed preview แสดง draft
@@ -280,7 +280,7 @@ Breadcrumb สะท้อน public information hierarchy ไม่ derive จ�
 ตั้งแต่ 640 px breadcrumb ทุกส่วนตัดบรรทัดได้ตามเดิม (`docs/design/DESIGN.md` §7.5).
 
 ในหัวหน้าสว่างของหน้าภายในตาม Feature 021 (`docs/design/DESIGN.md` §7.9) ซึ่งเริ่มที่ `/news` และ
-`/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) และ `/health/content` กับหน้าความรู้สุขภาพแต่ละเรื่อง (#700) และ `/activities` กับหน้ากิจกรรมแต่ละเรื่อง (#701) และ `/announcements` กับหน้าประกาศแต่ละเรื่อง (#702, #704) และ `/documents` กับหน้าเอกสารแต่ละเรื่อง (#705) และ `/health-services` กับหน้าหน่วยบริการแต่ละแห่ง (#706) และ `/services` กับหน้าบริการแต่ละเรื่อง (#707) และ `/health` กับ `/health/reports` และหน้ารายงานสุขภาพแต่ละเรื่อง (#708) breadcrumb อยู่บรรทัดเดียว. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
+`/news/health` แล้วหน้าข่าวแต่ละเรื่องและ `/pages/{slug}` (#699) และ `/health/content` กับหน้าความรู้สุขภาพแต่ละเรื่อง (#700) และ `/activities` กับหน้ากิจกรรมแต่ละเรื่อง (#701) และ `/announcements` กับหน้าประกาศแต่ละเรื่อง (#702, #704) และ `/documents` กับหน้าเอกสารแต่ละเรื่อง (#705) และ `/health-services` กับหน้าหน่วยบริการแต่ละแห่ง (#706) และ `/services` กับหน้าบริการแต่ละเรื่อง (#707) และ `/health` กับ `/health/reports` และหน้ารายงานสุขภาพแต่ละเรื่อง (#708) และ `/ita` กับหน้าของแต่ละปีงบประมาณ (#709) breadcrumb อยู่บรรทัดเดียว. Ancestor แสดงเต็ม และมีเฉพาะ label ของหน้าปัจจุบัน
 ที่ใช้ ellipsis เมื่อพื้นที่ไม่พอ โดยยังเก็บข้อความเต็มไว้ในหน้าเหมือนข้างต้น (Product Owner, 2026-12-28:
 #698 comment 8138046527). หน้าที่มี ancestor สามชั้น เช่น หน้าความรู้สุขภาพแต่ละเรื่อง หน้ารายงานสุขภาพแต่ละเรื่อง และหน้าหน่วยบริการแต่ละแห่ง แสดง label ของหน้าปัจจุบันในบรรทัดของตัวเอง
 ที่ความกว้างต่ำกว่า 640 px (เมื่อขยายตัวหนังสือเป็น 200% คือต่ำกว่า 1,280 px) และ ancestor ขึ้นบรรทัดใหม่ได้เมื่อผู้ใช้ขยายตัวหนังสือ (Product Owner, 2026-12-28: #700 comment 8154288090

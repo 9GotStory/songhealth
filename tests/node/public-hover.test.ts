@@ -129,12 +129,12 @@ describe("an element with the focus ring's white band", () => {
 		assert.deepEqual(shadowsOf('<a class="focus-ring-banded motion-safe:hover:shadow-deep">'), [
 			["motion-safe:hover:shadow-deep"],
 		]);
-		// The ITA landing's year card since #393.
+		// A card that lifts under the pointer but not on focus.
 		assert.deepEqual(
 			shadowsOf('<a class="focus-ring-banded shadow-card hover:not-focus-visible:shadow-deep">'),
 			[],
 		);
-		// A MOIT row: the hover shadow on the article, the band on the title's link.
+		// A row with the hover shadow on the article and the band on the title's link.
 		assert.deepEqual(
 			shadowsOf(
 				'<article class="shadow-card hover:shadow-deep"><h2><a class="focus-ring-banded" href={moitPath(id)}>',

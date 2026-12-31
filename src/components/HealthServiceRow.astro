@@ -34,7 +34,7 @@ const hasMap = mapHref(data.latitude, data.longitude) !== undefined;
 	facts={facts.map((fact) => fact && fact.text)}
 	twoLinks={hasMap}
 >
-	<Hospital slot="icon" class="shrink-0" size={24} />
+	<Hospital slot="tile" class="shrink-0" size={24} />
 	{status && (
 		<p class="mt-1.5 flex text-14">
 			<StatePill look="attention">{OPERATIONAL_STATUS_LABELS[status]}</StatePill>
