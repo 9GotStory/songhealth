@@ -1043,7 +1043,8 @@ test("a MOIT's page without Evidence or neighbours is its hero alone: no content
 		wave: { wave: tint, whole: true, next: tint },
 	};
 	for (const width of [320, 639, 640, 1023, 1024, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
+		// A low window: the footer of a page shorter than its window stands at the window's foot.
+		await page.setViewportSize({ width, height: 200 });
 		const [top, footer] = [await shownBox(hero), await shownBox(page.getByRole("contentinfo"))];
 		seen[width] = top && footer && Math.round(footer.y - top.y - top.height);
 		expected[width] = Math.round(fluid(width, 28, 0.04, 56));

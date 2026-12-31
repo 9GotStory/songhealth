@@ -813,7 +813,8 @@ test.describe("the page", () => {
 		] as const) {
 			await page.goto(`/ita/${moit.slug}`);
 			for (const width of [320, 1024, 1440]) {
-				await page.setViewportSize({ width, height: 900 });
+				// A low window: the footer of a page shorter than its window stands at the window's foot.
+				await page.setViewportSize({ width, height: 200 });
 				const where = `${name} at ${width} px`;
 				const [hero, start, end, buttons, footer] = [
 					await shownBox(parts.hero),
@@ -1148,7 +1149,8 @@ test.describe("the page", () => {
 		};
 
 		const centre = (box: { y: number; height: number }) => box.y + box.height / 2;
-		const round = (values: number[]) => values.map(Math.round);
+		// -0 is no 0 to toEqual.
+		const round = (values: number[]) => values.map((value) => Math.round(value) + 0);
 		for (const width of [320, 639, 640, 1023, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			const at = `at ${width} px`;
@@ -1403,7 +1405,8 @@ test.describe("the page", () => {
 			await item.locator(":scope > *").hover({ position: { x: 8, y: 20 } });
 			const pointed = await lookOf(item);
 			read.push({
-				words: await visibleWords(item),
+				// The parts are apart by the pill's gap, not by a space.
+				words: (await visibleWords(item)).replace(/\s/g, ""),
 				icons: await item
 					.locator("svg")
 					.evaluateAll((icons) =>
@@ -1424,28 +1427,28 @@ test.describe("the page", () => {
 		const expected: typeof seen = {
 			read: [
 				{
-					words: "รอบ 6 เดือน รายงานครึ่งปี (ต.ค. – มี.ค.) PDF, 2 KB",
+					words: "รอบ6เดือนรายงานครึ่งปี(ต.ค.–มี.ค.)PDF,2KB",
 					icons: [["download", "20", "true"]],
 					look: link,
 					pointed,
 					links: 1,
 				},
 				{
-					words: "หน้าติดต่อ หน้าเว็บของสำนักงาน ข้อมูลปัจจุบัน",
+					words: "หน้าติดต่อหน้าเว็บของสำนักงานข้อมูลปัจจุบัน",
 					icons: [["arrow-right", "16", "true"]],
 					look: link,
 					pointed,
 					links: 1,
 				},
 				{
-					words: "รอบ 12 เดือน เว็บไซต์อื่น www.example.org (เว็บไซต์ภายนอก)",
+					words: "รอบ12เดือนเว็บไซต์อื่นwww.example.org(เว็บไซต์ภายนอก)",
 					icons: [["arrow-up-right", "16", "true"]],
 					look: link,
 					pointed,
 					links: 1,
 				},
-				{ words: "อีเมล saraban@example.go.th", icons: [], look: link, pointed, links: 1 },
-				{ words: "โทรศัพท์ 054000000", icons: [], look: link, pointed, links: 1 },
+				{ words: "อีเมลsaraban@example.go.th", icons: [], look: link, pointed, links: 1 },
+				{ words: "โทรศัพท์054000000", icons: [], look: link, pointed, links: 1 },
 				{
 					words: "ไม่มีที่อยู่ให้เปิด",
 					icons: [],
@@ -1454,7 +1457,7 @@ test.describe("the page", () => {
 					links: 0,
 				},
 				{
-					words: "รอบ 12 เดือน ไฟล์ที่ถูกลบ ไฟล์ไม่พร้อมให้บริการ ติดต่อเรา",
+					words: "รอบ12เดือนไฟล์ที่ถูกลบไฟล์ไม่พร้อมให้บริการติดต่อเรา",
 					icons: [],
 					look: ["span", clear, "1px", "dashed", input],
 					pointed: "as it is",
