@@ -26,7 +26,7 @@
 > tickets; v1.13 is its version, and §13 names the blueprint without one (#681 and its retro).
 > Feature 021's illustration-led redesign of every public page follows spec #692, built from #693:
 > v2.0 is its version, rewritten section by section with its tickets.
-> **Updated:** 2026-12-31 (Feature 021 #710); first drafted 2026-10-30
+> **Updated:** 2026-12-31 (Feature 021 #711); first drafted 2026-10-30
 > **Target:** Songhealth public website (Astro SSR + integrated EmDash)
 > **Repository path:** `docs/design/DESIGN.md`
 > **Source of the design:** the code (the tokens in `src/styles/global.css` and the components in
@@ -367,7 +367,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `surface-soft` | `#eaf5f0` | soft bands, the hero's band (§8.1); the ground of a row's light tile, whatever it holds (an icon, a date, a file's kind, "MOIT" and its number; §7.3), and of the file's tile in a hero's card (`FileKind`, §9.5) |
 | `border-default` | `#dce7e2` | borders; the lines between the rows of a panel, the edge of a panel of Announcements on white (§8.7, §9.4; #703, #704), the edge of the label over a title on the light hero (`HeroLabel`, §7.1) and the 1 px edge of a closed Announcement's date tile (§7.3; Feature 021 #702) |
 | `divider` | `#dbe8e3` | separators inside a white box: the line above a post's topics |
-| `hero-chip`, `hero-secondary-fill`, `hero-secondary-border` | white at 12 %, 6 %, 28 % | the Feedback page's handling pill on the field (§9.12); a secondary link on a dark surface |
+| `hero-secondary-fill`, `hero-secondary-border` | white at 6 %, 28 % | a secondary link on a dark surface |
 | `text-secondary-on-soft` | `#5a6761` | secondary text on `surface-soft` (contrast fix, #51); on the light hero, the small text beside a title: its dates and its facts' names (`HeroFacts`, §9.2), and in the hero's card a term and a note; on a row, its type or facts line and the small lines under its title (§7.3); and the edge and words of "ปิดแล้ว" (§7.3; #702). Its value keeps 4.5:1 where that hero's blue and green lights mix (Product Owner, 2026-12-28: #700 comment 8157518684) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
 | `procurement-border` | `#c9dbf3` | Feature 008's (#239), named for a badge's edge that left with #703; in Feature 021 the `blue` ground of a card with a drawing (§8.4) |
@@ -398,10 +398,10 @@ visitor's text size:
 | `card-number` | 28 to 36 / 1.2 / 500 | the name on a card with a drawing where it is a number, a fiscal year (§8.4; #709) |
 | `card-title-fluid` | 17 to 22 / 1.4 / 500 | the title of a text card (§7.3; #697) |
 | `tile-label` | 17 / 1.4 / 500 | the label of a Quick Access tile (§8.11; the same comment) |
-| `lead-title` | 22 to 30 / 1.3 / 500 | the title of the Homepage's lead News (§8.6; #696) |
+| `lead-title` | 22 to 30 / 1.3 / 500 | the title of the Homepage's lead News (§8.6; #696) and "ส่งเรื่องเรียบร้อยแล้ว" (§9.12; #711) |
 | `large-tile-title` | 18 to 24 / 1.35 / 500 | the title of the Homepage's large Activity tile (§8.10; #696) |
 | `picture-card-title` | 18 / 1.45 / 500 | the title of a list's picture card from `sm` and of a photo card (§7.3; #698, #701), the name on a directory row (§7.3; #706, #708, #709), and the title of a MOIT's Requirement card (§9.11; #710) |
-| `row-title` | 17 / 1.45 / 500 | the title of a News row (§8.6; #696), of a picture card and a photo card below `sm` (§7.3; #698, #701), and of a file row (§7.3; #704) |
+| `row-title` | 17 / 1.45 / 500 | the title of a News row (§8.6; #696), of a picture card and a photo card below `sm` (§7.3; #698, #701), and of a file row (§7.3; #704); the headings in the Feedback page's cards (§9.12; #711) |
 | `small-card-title` | 16 / 1.45 / 500 | the title of a small card (§7.3; #696), of a date-tile row (§7.3; #702) and of a sub-Requirement, and "สารบัญ" on a MOIT's page (§9.11; #710) |
 | `tile-day` | 22 / 1.1 / 600 | the day on a date-tile row's tile (#702), and a MOIT's number on its row's (#709) (§7.3) |
 | `tile-month` | 12 / 1.3 / 400 | the month and the year under it (#702), and at 600 "MOIT" over its number (#709) (§7.3) |
@@ -525,7 +525,7 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
 | `status-error` (a refusal's message, the required mark, a refused field's edge) on `surface-base`; on `bg-page` | 6.57:1; 6.20:1 |
-| `status-error` ("ส่งเรื่องไม่สำเร็จ") and `text-primary` (its sentence) on `status-error-soft`; `brand-primary` (the telephone's link) there | 6.05:1 and 15.22:1; 5.93:1 |
+| `status-error` ("ส่งเรื่องไม่สำเร็จ") and `text-primary` (its sentence) on `status-error-soft`; `brand-dark` (the telephone's link) there | 6.05:1 and 15.22:1; 11.23:1 |
 
 One alert colour, `status-error`, marks the Feedback page's refused fields and its failed send
 (§9.12); there too the words state what happened, and the colour supports them. Every other status
@@ -617,7 +617,7 @@ own module.
 - **Direction:** an onward link on this site ends in `chevron-right`, and a link that leaves it in
   `arrow-up-right` (Product Owner, #51 comments 6536026977, 6536052180). On the Homepage a section
   heading's link, a group of Announcements' (§8.7) and a card take `arrow-right` instead (Product Owner,
-  2026-11-11: #241 comment 6791096480, item 1): 16 px in the heading's link, in the two links in the Service catalog's hero (§7.9; #707) and in the links on the deep field (`FieldLinks`) under the 404 page's search pill, 20 px in the search
+  2026-11-11: #241 comment 6791096480, item 1): 16 px in the heading's link, in the two links in the Service catalog's hero (§7.9; #707), in the sent Feedback's way back (§9.12; #711) and in the links on the deep field (`FieldLinks`) under the 404 page's search pill, 20 px in the search
   pill's submit button (§7.8, on `/search` and the 404 page), after "อ่านรายละเอียด" or "ดูกิจกรรมนี้" on a hero's card (§7.9, §8.1), in the white circle on a card with a drawing (§8.4), on a destination's card (§7.3) and in the circle at the end of a search result's row (§7.3), and at the end of the Contact Summary's two buttons (§8.11), and 16 px in an Evidence that leads to a page of this site (§9.11; #710). A text card has none (§7.3). In the Contact Summary a row opens with a 20 px icon that stands for its name: `map-pin`, `mail`, and one `globe` for all the official channels. A Quick Access tile holds a drawing (§5.1) and no arrow of its own but, to another website, a 16 px `arrow-up-right` after its label (§8.11). The search pill's field, and the hero's search (§8.1), open with a 20 px `search`
   icon, and a section heading's tile holds a 24 px icon; so does the tile that stands in for a picture on the Homepage, on a list's card and at a page's foot, `newspaper` for a News and `camera` for an Activity (§7.3); in a
   list heading's tile `search` on `/search` and `search-x` on the 404 page (§7.8), and so does a row's light tile, its icon in `brand-primary` (§7.3; Feature
@@ -628,7 +628,7 @@ own module.
   `folder-open` for a Document, `shield-check` for a MOIT) or `info` for a Basic Page, which has no
   list, a reserved one under `/about` too (`src/lib/search-matcher.ts` `KIND_ICONS`), and the same
   round arrow (§7.3; Feature 015 #434). A file row's tile holds the file's kind in words, with no icon (§7.3; Product Owner,
-  2026-12-29: #704 comment 8187103682, item 4). A directory row's holds its list's icon at 24 px in `brand-dark`, `hospital` or `file-chart-column` (#706, #708), or a MOIT's "MOIT" and number, with no icon (#709), "เปิดแผนที่" on a Health Service's row and on a Health Service's page the 20 px `map-pin` and the 16 px `arrow-up-right` around its words, and "ค้นหา" in the directory's form the 20 px `search` (§7.3, §7.7, §9.8; #706).
+  2026-12-29: #704 comment 8187103682, item 4). A directory row's holds its list's icon at 24 px in `brand-dark`, `hospital` or `file-chart-column` (#706, #708), or a MOIT's "MOIT" and number, with no icon (#709), "เปิดแผนที่" on a Health Service's row and on a Health Service's page the 20 px `map-pin` and the 16 px `arrow-up-right` around its words, and "ค้นหา" in the directory's form the 20 px `search` (§7.3, §7.7, §9.8; #706). On the Feedback page a contact's link follows a 20 px `phone` or `mail`, and a sentence a 16 px `clock`, `info` or `lock` (§9.12; #711).
 - **A Service has a drawing, not an icon** (§5.1). Staff choose it in the Service editor from a fixed set of
   18 Thai names for a picture, the Service `icon` field in `seed/seed.json`; the name is the stored value
   (Product Owner, 2026-11-12: #248 comment 6826430670).
@@ -699,11 +699,11 @@ where an icon is a sign on a control or a fact.
     or title from body to body-large size, and a search result's row shows its round
     arrow (§7.3);
   - `md`, from 768 px: 24 px gutters, the tagline in the header, the menu's panel in three
-    columns (§7.4), and text cards two to a row (§7.3), the Homepage's with their dates and summaries (§8.8);
+    columns (§7.4), text cards two to a row (§7.3), the Homepage's with their dates and summaries (§8.8), and the Feedback form's three optional fields side by side (§9.12);
   - `lg`, from 1,024 px: desktop, with the two-column
     layout of a MOIT page and its table of contents and, on the Homepage, up to
     three Services, as in the Service catalog (§7.9), and four Quick Access tiles to a row (§8.11), four fiscal years on the ITA landing (§7.9), the Contact Summary's two halves side
-    by side (§8.11), an inner page's hero with its card beside its words, and a list's picture cards and photo cards three to a row (§7.3, §7.9), the lead News beside its rows and the large Activity tile beside its small cards, the two groups of Announcements side by side (§8.7), a News item's words beside its
+    by side (§8.11), an inner page's hero with its card beside its words, the Feedback form beside "ติดต่อทางอื่น" (§9.12), and a list's picture cards and photo cards three to a row (§7.3, §7.9), the lead News beside its rows and the large Activity tile beside its small cards, the two groups of Announcements side by side (§8.7), a News item's words beside its
     picture and "ข่าวล่าสุด" four to a row (§9.3), an Activity's page the same (§9.2), an Announcement's words beside the card of its files (§9.4), a Document's beside its file's (§9.5), a Health Report's beside its Document's (§9.6), a Health Service's beside its place and contact (§9.8), a Service's beside its provider (§9.7), the Documents list's and the Health Service Directory's beside their form (§7.9), a Health Service's Services three to a row (§9.8), and the hero's words beside the
     Featured card, or with nothing Featured the drawings around them (§8.1 to §8.11). The field under a list's heading has its ring
     (§7.8), a Document row's download sits beside its text at the row's right, where from `sm` to `lg` it is
@@ -738,16 +738,16 @@ this document names:
 | Area | Components |
 | --- | --- |
 | Shell | `src/layouts/SiteLayout.astro`: the header with the identity (`SiteLogo`), the search link and the menu's button with its panel; the footer; `OfficeCall`, Office Contact's telephone number and opening hours in the panel's foot (§7.4) |
-| Headings | `InnerHero`, the light hero of an inner page, on the Homepage's `HeroBand`, with `HeroCard`, the white card of one item, which the Homepage's hero has too (§7.9, §8.1; Feature 021 #698), and `HeroPicture`, the white card of an item's own picture (§9.2, §9.3, §9.14; #699 to #701), each with its two drawings, `HeroCardDrawings`, which every card of a light hero has; `HeroDetailsCard`, the card of an item's details, such as an Announcement's files, a Document's file, a Health Report's Document, a Health Service's place and contact or a Service's provider (§9.4 to §9.8; #704 to #708), with `FileBlock`, the file in the card of a Document's and a Health Report's page (§9.5, §9.6); `HeroFacts`, when and where in an Activity's hero, an Announcement's dates in its and a Document's, a Health Report's, a Health Service's and a MOIT's facts in theirs, and the counts in the Health Service Directory's (§7.9, §9.2, §9.4 to §9.6, §9.8, §9.11); `HeroLabel`, what kind of thing an item is, or a MOIT's fiscal year, in a white label over its title (§9.5, §9.6, §9.8, §9.11; #706); `HeroSpacer`, the room before the footer where nothing follows a hero (§7.9); `SectionTitle`, a section's heading in Feature 021's look (§8); `SectionHeading`, Feature 008's, on the pages that wait for their ticket (§7.8); `ListHeading` on its `DeepField` with `ListBody` after it, or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435); on the Feedback page with the handling pill in its `under-lead` slot (§9.12, Feature 018 #513), `ThaiTitle` |
-| Cards | `SmallCard` over `CardPicture`, a News' or an Activity's picture, date and title (the Homepage's News rows and Activities, §7.3, and "ข่าวล่าสุด" and "กิจกรรมล่าสุด" at the foot of a News item's and an Activity's page, §9.2, §9.3), `TextCard`, a card of words alone, in `HealthContentCards` (the Homepage's Health Content, §7.3, §8.8, the Health Content list's, §7.9, and those at the foot of a Health Content page, §9.14; #700), `PictureCard` over `CardPicture`, a list's picture, date and whole title (the News lists, §7.3; Feature 021 #698; the other lists of pictures with their tickets), `PhotoCard` over `CardPicture`, a 3:2 photograph with its date, place, title and story (the Activities list, §7.3; #701), `ServiceCard`, a card with a drawing (the Homepage's Frequently Used Services, §8.4, and in `ServiceCards`, their grid on an inner page, a Health Service's "บริการที่ให้", §9.8; #706, and the Service catalog, §7.9; #707; the Health Information hub's destinations, §7.9; #708; and the ITA landing's fiscal years, §7.9; #709; `/about` with its ticket of Feature 021), `HomeServiceCard` (a destination's card on `/about`, with `DestinationIcon`, Feature 014 #420, §7.3), `HomeQuickLink` (the Homepage's Quick Access tile, §8.11), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the `surface-soft` tile, 40 px at least, that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10, and with `other` the same rows without the card under the Feedback page's "ติดต่อทางอื่น", §9.12); a person's picture in its circle, `PersonPicture`, with a ring on `LeaderCard` and `UnitPanel` (§7.3) and without one in the Homepage's Leadership strip (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
+| Headings | `InnerHero`, the light hero of an inner page, on the Homepage's `HeroBand`, with `HeroCard`, the white card of one item, which the Homepage's hero has too (§7.9, §8.1; Feature 021 #698), and `HeroPicture`, the white card of an item's own picture (§9.2, §9.3, §9.14; #699 to #701), each with its two drawings, `HeroCardDrawings`, which every card of a light hero has; `HeroDetailsCard`, the card of an item's details, such as an Announcement's files, a Document's file, a Health Report's Document, a Health Service's place and contact or a Service's provider (§9.4 to §9.8; #704 to #708), with `FileBlock`, the file in the card of a Document's and a Health Report's page (§9.5, §9.6); `HeroFacts`, when and where in an Activity's hero, an Announcement's dates in its and a Document's, a Health Report's, a Health Service's and a MOIT's facts in theirs, and the counts in the Health Service Directory's (§7.9, §9.2, §9.4 to §9.6, §9.8, §9.11); `HeroLabel`, what kind of thing an item is, or a MOIT's fiscal year, in a white label over its title (§9.5, §9.6, §9.8, §9.11; #706); `HeroSpacer`, the room before the footer where nothing follows a hero (§7.9); `SectionTitle`, a section's heading in Feature 021's look (§8); `SectionHeading`, Feature 008's, on the pages that wait for their ticket (§7.8); `ListHeading` on its `DeepField` with `ListBody` after it, or with `overEdge={false}` and nothing over the field's edge (`/contact` without Office Contact, §7.8, §9.10; `/search` before a search, §7.8), its lead left out on `/search` after a search and the search pill in its slot (§7.8, Feature 015 #433), and without a breadcrumb on the 404 page, the search pill and `FieldLinks` in its slot (§7.8, #435), `ThaiTitle` |
+| Cards | `SmallCard` over `CardPicture`, a News' or an Activity's picture, date and title (the Homepage's News rows and Activities, §7.3, and "ข่าวล่าสุด" and "กิจกรรมล่าสุด" at the foot of a News item's and an Activity's page, §9.2, §9.3), `TextCard`, a card of words alone, in `HealthContentCards` (the Homepage's Health Content, §7.3, §8.8, the Health Content list's, §7.9, and those at the foot of a Health Content page, §9.14; #700), `PictureCard` over `CardPicture`, a list's picture, date and whole title (the News lists, §7.3; Feature 021 #698; the other lists of pictures with their tickets), `PhotoCard` over `CardPicture`, a 3:2 photograph with its date, place, title and story (the Activities list, §7.3; #701), `ServiceCard`, a card with a drawing (the Homepage's Frequently Used Services, §8.4, and in `ServiceCards`, their grid on an inner page, a Health Service's "บริการที่ให้", §9.8; #706, and the Service catalog, §7.9; #707; the Health Information hub's destinations, §7.9; #708; and the ITA landing's fiscal years, §7.9; #709; `/about` with its ticket of Feature 021), `HomeServiceCard` (a destination's card on `/about`, with `DestinationIcon`, Feature 014 #420, §7.3), `HomeQuickLink` (the Homepage's Quick Access tile, §8.11), `LeaderCard` (`/about/leadership`, §7.3), `UnitPanel` (an organizational unit's panel with its people's rows, `/about/personnel`, §7.3), `SoftTile` (the `surface-soft` tile, 40 px at least, that heads a unit's panel and a MOIT's Requirement card, §7.3, §9.11), `OfficeContactDetails` (Office Contact's card on `/contact`, a row per detail with its icon, §9.10), `FeedbackOtherWays` (its details in the card "ติดต่อทางอื่น" of the Feedback page, §9.12; #711); a person's picture in its circle, `PersonPicture`, with a ring on `LeaderCard` and `UnitPanel` (§7.3) and without one in the Homepage's Leadership strip (§8.5), and a person's public contact, `PublicContact`, which `LeaderCard` and `UnitPanel` share |
 | Homepage | `HomeHero` on its `HeroBand`, with `HeroSearch` and the drawings (§8.1; Feature 021 #694); `HomeLeadershipStrip` (§8.5; #695); `HomeNewsLead`, the lead News (§8.6; #696); `HomeActivityTile`, the large Activity tile (§8.10; #696); `HomeAnnouncementGroup`, a group of Announcements (§8.7; #703); `HomeContactCard`, the Contact Summary's panel (§8.11; #697); `SectionTitle`, a section's heading in Feature 021's look (§8) |
 | Drawings | `src/components/drawings/`: a component for each drawing over `Drawing`, `HeroWave` and `CardWave`; `ChosenDrawing`, the drawing of a name (§5.1, §8.1, §8.4) |
 | Search | `SearchPill`, the white search pill on the deep field, `/search`'s and the 404 page's, each with its own placeholder (§7.8; Feature 015 #433, #435) |
 | Fields | `DeepField`: the deep green field under a list's heading (§7.8) and under a page's header (§9.1): `/about/organization`'s (§9.9), and `/about`'s, a list's field under a Basic Page's header (§9.9) |
 | Posts | `StoryText`, the white section of an item's text in one centred column, `MorePictures`, "ภาพเพิ่มเติม", and `LatestAtFoot`, "ข่าวล่าสุด" and "กิจกรรมล่าสุด" (a News item's page, §9.3, and an Activity's, §9.2, and `StoryText` a Basic Page, §9.9, a Health Content page, §9.14, an Announcement's, §9.4, and a Service's guidance, §9.7; Feature 021 #699 to #701, #704, #707); `AnnouncementsAtFoot`, the others of an Announcement's type (§9.4; #704), `DocumentsAtFoot`, those of a Document's type and fiscal year (§9.5; #705), `HealthReportsAtFoot`, "รายงานสุขภาพอื่น" (§9.6; #708), and `HealthServicesAtFoot`, those of a Health Service's first Area (§9.8; #706); `OtherHealthContent`, "ความรู้สุขภาพอื่น" (§9.14; #700); `ActivityPhotos`, "ภาพกิจกรรม" (§9.2); `PostHeader`, `RichText`; `Lightbox`, the script and the icons with which the photos, the post's picture and a News' further pictures open over the page (§9.13; Feature 019 #552); `DetailSection`, one kind of a Service's guidance under its H2 (§9.7); `BasicPageContent`, the Basic Page on `/about/organization`, its header and text in `TextUnderField`, and `BasicPageText`, its body and related Documents, which `/about` shares after its tiles; `PostHeader` heads `/about` too, on a list's field (§9.9) |
-| Forms | `FeedbackForm`, the Feedback page's form in its card over the field's edge, with the type picker's radio tiles, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515) |
+| Forms | `FeedbackForm`, the Feedback page's form in its white card, with the kinds as cards of a radio group, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515; Feature 021 #711) |
 | Chips | `Chip`, Feature 021's: a pill link of one choice, on the Homepage's Health Information (§8.8; #697), and with a chosen state in `ChipRow`, a row of them in an inner page's hero (the News lists, §7.9; #698; the Health Content list, §7.9, #700; the Health Topics of a News item, §9.3, #699, and of a Health Content, §9.14, #700; the types on the Announcements list, §7.9, #702, and of an Announcement, §9.4, #704; the Service Categories on the Service catalog, §7.9, and of a Service, §9.7, #707; the fiscal years on a fiscal year's page, §7.9, #709) |
-| Links | `ListLink`, the link to a list from the part of a page that shows some of it, in `SectionTitle`, in the Leadership strip and in a group of Announcements (§8, §8.5, §8.7), at the foot of an Announcement's page (§9.4) and of a Service's (§9.7), and, twice, in the Service catalog's hero, to its related pages (§7.9; #707); `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10, and the Feedback page's "กลับหน้าติดต่อเรา", §9.12), `PillLink`, the filled link of the pager and the empty state on a list with the light hero (§7.9; #700), of a file row's download (§7.3; #704) and of the one on a Document's and a Health Report's page (§9.5, §9.6; #705, #708), in the look the button of `HeroFilterForm` and a Service's external link share (`src/lib/pill.ts`); `Pager`, the pager there (§7.6, §7.9; #698), `Pagination`, the other lists', `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, `/contact`'s pills (§9.10) and the Contact Summary's official channels (§8.11) |
+| Links | `ListLink`, the link to a list from the part of a page that shows some of it, in `SectionTitle`, in the Leadership strip and in a group of Announcements (§8, §8.5, §8.7), at the foot of an Announcement's page (§9.4) and of a Service's (§9.7), and, twice, in the Service catalog's hero, to its related pages (§7.9; #707), and in a sent Feedback's card, back to `/contact` (§9.12; #711); `ActionLink` (buttons; with `arrow`, semibold with a 16 px `arrow-right`, `/contact`'s routes, §9.10), `PillLink`, the filled link of the pager and the empty state on a list with the light hero (§7.9; #700), of a file row's download (§7.3; #704) and of the one on a Document's and a Health Report's page (§9.5, §9.6; #705, #708), in the look the button of `HeroFilterForm` and a Service's external link share (`src/lib/pill.ts`); `Pager`, the pager there (§7.6, §7.9; #698), `Pagination`, the other lists', `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, `/contact`'s pills (§9.10) and the Contact Summary's official channels (§8.11) |
 | Lists | `NewsListPage`, what `/news` and Health News share (§7.9; Feature 021 #698); `EmptyPanel`, the empty state on a list with the light hero (§7.9; #698), in the place of `EmptyState`, the others'; `DateTileRow`, an Announcement's row on `/announcements`, on the Homepage and at the foot of an Announcement's page (§7.3, §8.7, §9.4; #702 to #704), with `AnnouncementStatePill`, its state, which the page's hero has too, a `StatePill` as a Document's status is (§9.5; #705); `FileRow`, a Document in a row on `/documents`, in the card of an Announcement's page, at the foot of a Document's page and in a Basic Page's and a Service's related Documents (§7.3; #704, #705, #707), with `FileKind`, its tile; `DirectoryRow`, the directory row, in `DirectoryPanel`, the white panel of its rows (§7.3; #706 to #709): in `HealthServiceRow` a Health Service on `/health-services`, at the foot of a Health Service's page and under a Service, with `MapLink`'s `place`, in `HealthReportRow` a Health Report on `/health/reports` and at the foot of a Health Report's page, and in `ItaMoitRow` a MOIT on a fiscal year's page; `FactsLine`, the line of facts over the name in a file row and a directory row, and under a MOIT's; `HeroFilterForm`, the filter form in a light hero's card (§7.7; #705, #706); `DocumentDownloadRow`, the Document row on the About Document pages (§7.3, §7.8), with `FileTile` and `FileDownloadLink`; `SearchResultRow`, a search result's row on `/search` (§7.3, §7.8; Feature 015 #434), on `LinkRow`, the row that is one link with its round arrow (§7.3; #434); `MoitContents`, a MOIT's contents, `RequirementCard`, its Requirement card, `EvidencePills`, the Evidence in it, and `MoitNeighbours`, the buttons to the MOITs before and after it, on a MOIT's page (§9.11; #710); `RowTile`, the light row tile of 68 px and 92 px from `sm` on flat `surface-soft`, which `FileTile` and `SearchResultRow` share, each with its own lines (Feature 014 #418; Feature 015 #434); `RelatedDocuments` |
 
 ### 7.2 Component rules
@@ -1470,7 +1470,7 @@ without a breadcrumb.
 
 Feature 021's inner pages open on the light hero (spec #692 "The hero (every page)"), first `/news` and
 Health News (#698), then a News item's page and a Basic Page (#699; §9.3, §9.9), then the Health
-Content list and its pages (#700; §9.14), then the Activities list and an Activity's page (#701; §9.2), then the Announcements list (#702) and an Announcement's page (#704; §9.4), then the Documents list and a Document's page (#705; §9.5), then the Health Service Directory and a Health Service's page (#706; §9.8), then the Service catalog and a Service's page (#707; §9.7), then the Health Information hub, the Health Reports list and a Health Report's page (#708; §9.6), then the ITA landing and a fiscal year's page (#709) and a MOIT's page (#710; §9.11). Its pieces are shared: the other pages take them with their own tickets, in place
+Content list and its pages (#700; §9.14), then the Activities list and an Activity's page (#701; §9.2), then the Announcements list (#702) and an Announcement's page (#704; §9.4), then the Documents list and a Document's page (#705; §9.5), then the Health Service Directory and a Health Service's page (#706; §9.8), then the Service catalog and a Service's page (#707; §9.7), then the Health Information hub, the Health Reports list and a Health Report's page (#708; §9.6), then the ITA landing and a fiscal year's page (#709) and a MOIT's page (#710; §9.11), then the Feedback page (#711; §9.12). Its pieces are shared: the other pages take them with their own tickets, in place
 of the deep field (§7.8), `Pagination` (§7.6) and `EmptyState`.
 
 - **The hero** (`InnerHero`) lies on the Homepage's band (`HeroBand` with `inner`, §8.1), lower than
@@ -1479,7 +1479,7 @@ of the deep field (§7.8), `Pagination` (§7.6) and `EmptyState`.
   breadcrumb, on one line but for a long trail on a phone and a large text size (§7.5), the H1 in `page-title`, `brand-dark`, the lead in `copy`,
   `text-primary`, and what the page adds, such as chips. An item's page has its date over the H1 and, in
   the lead's place, the summary staff wrote, with its line breaks, a long web address wrapping anywhere,
-  736 px wide at most, as the lead of the ITA landing and of a fiscal year's page is, where another lead is 42 characters (#709 comments 8240904405 and 8242854378); an Activity's has when and where it was held there (§9.2), an Announcement's its types over the H1 and its state and dates under it (§9.4), and a Document's its type over the H1 and its status and the next one between the H1 and the summary (§9.5), a Health Report's its type over the H1 (§9.6), a Health Service's its type, its status and its official name at the same places (§9.8), a Service's a chip for each of its categories over the H1 (§9.7), and a MOIT's its fiscal year over the H1, "MOIT n" inside it and its facts under the summary (§9.11). It has two forms:
+  736 px wide at most, as the lead of the ITA landing, of a fiscal year's page and of the Feedback page (#711) is, where another lead is 42 characters (#709 comments 8240904405 and 8242854378); an Activity's has when and where it was held there (§9.2), an Announcement's its types over the H1 and its state and dates under it (§9.4), and a Document's its type over the H1 and its status and the next one between the H1 and the summary (§9.5), a Health Report's its type over the H1 (§9.6), a Health Service's its type, its status and its official name at the same places (§9.8), a Service's a chip for each of its categories over the H1 (§9.7), and a MOIT's its fiscal year over the H1, "MOIT n" inside it and its facts under the summary (§9.11). It has two forms:
   - **with a card,** on a first page that has an item to lead with and on an item's page with a
     picture or, an Announcement's, with files, on a Document's and a Health Report's page, on a Health Service's with a place, hours or a contact, on a Service's with a provider or an external link, and on the Documents list and
     the Health Service Directory, whose card is their filter form (§7.7): the words at the left and the card
@@ -2063,7 +2063,8 @@ page's one script stays the submit state (§8.1).
   in an inner page's light hero (§7.9; #698): from 0.25 s and
   for 1.5 s the heart beats and its sun rises and settles, the leaf sways and the wind under it
   drifts, each by 8 units of the drawing's 120, the shield's check grows into place and its spark
-  twinkles, and the megaphone's sound draws in and spreads again. Until its round starts a part
+  twinkles, the megaphone's sound draws in and spreads again, and the complaint's mark grows into place while its
+  three lines twinkle (§9.12; #711). Until its round starts a part
   stands as the round's first frame.
   A part changes its `scale`, `rotate` or `translate` alone, and then stands still. The hero's
   words, its search and its card have no entrance.
@@ -2132,7 +2133,7 @@ page's one script stays the submit state (§8.1).
   photographs its control opens show at once (§9.2; #701). On a Document's page the foot's heading and rows
   reveal and the rest shows at once (§9.5; #705), on a Health Report's the foot's heading and panel (§9.6; #708), and on a Health Service's "บริการที่ให้" with its cards and the
   foot's heading and panel (§9.8; #706). On a Service's page nothing under the hero waits: its guidance, its
-  related Documents and its Health Services show at once (§9.7; #707).
+  related Documents and its Health Services show at once (§9.7; #707), nor on the Feedback page, in any of its answers (§9.12; #711).
 - **A Post page's header's motion** (§9.1). `/about/organization`'s
   header text rises in as a list's heading does, starting at 0 s, and its breadcrumb, body and related Documents show at once
   (§9.9; Feature 012 #368). On
@@ -2747,126 +2748,130 @@ comments 8248544576, 8250525383 and 8250994781). The page's content and its orde
   lowest: a breadcrumb's link 5.19:1 (320 px), an entry of the contents, an Evidence and "ติดต่อเรา" 6.45:1, a
   card's head 5.09:1, over the card's shadow, and a button 6.03:1. §3.2 has the texts.
 
-### 9.12 The Feedback page: the form in a card over the field's edge, and its three answers
+### 9.12 The Feedback page: the form in a white card, and its three answers
 
-Feature 018 #513 (spec #512 "The page as built from variant A"; prototype variant A "การ์ดฟอร์มเหนือ
-ขอบ", P1 to P3; Product Owner, #512 comment 7557355131 and #513 comment 7557846433). The page,
-`/contact/feedback`, takes `/contact`'s field and heading (§7.8, §9.10) and holds the site's one
-form with several fields; its pattern below is the one a later form follows.
+Feature 021 #711 (spec #692 "Feedback"; Product Owner, #711 comment 8255348948), on what Feature 018
+#513 to #515 decided (spec #512; Product Owner, #512 comment 7557355131, and #513 comments 7557846433
+and 7568283528): the page, `/contact/feedback`, holds the site's one form with several fields, and its
+pattern below is the one a later form follows. Its words, limits and answers are Feature 018's.
 
-- **The heading** on the field, as `/contact`'s: the breadcrumb หน้าแรก › ติดต่อเรา › ร้องเรียน
-  ชมเชย และเสนอแนะ, the label "ติดต่อ", the H1 "ร้องเรียน ชมเชย และเสนอแนะ" with the `accent-warm`
-  tile and the 24 px `message-square`, the lead, and 16 px under the lead the handling sentence
-  "สำนักงานตรวจสอบเรื่องทุกวันทำการ และรับเรื่องเพื่อประสานแก้ไขภายใน 1 วันทำการ" (the office's
-  complaint manual, section 10; a no-break space keeps "1 วันทำการ" on one line, #513 comment
-  7568283528, item 2) in a pill of `hero-chip` (`surface-base` at 12 %) with a 16 px
-  `clock`, at label size, semibold and white; its words wrap inside it at 375 and 320 px
-  (`ListHeading`'s `under-lead` slot). The sent state has no pill on the field.
-- **The card** (`FeedbackForm`) lies over the field's edge as `/contact`'s details card does: 64 px
-  above it below `sm` and 88 px from `sm`, at the column's start, 48 rem wide at most, white with
-  the `deep` shadow, radius 24, 20 px inside and 32 px from `sm`. Its parts lie 32 px apart: the
-  type picker; the corruption note; the details; a `divider` rule, then 32 px under it the H2
-  "ข้อมูลติดต่อกลับ" at H3 size with the three optional fields; a second rule, then 24 px under it
-  the privacy notice and the button, as the prototype has them.
-- **Radio tiles** (the type picker): a fieldset whose legend, "ประเภทเรื่อง", carries the required
-  mark; four tiles, one column below `sm` and two from `sm`, 12 px apart, each 64 px high at least,
-  radius 16, a 1.5 px `border-default` edge, 16 px inside, a 44 px `surface-soft` square, radius
-  14, with the 20 px icon in `brand-primary` (`message-square-warning`, `shield-alert`,
-  `thumbs-up`, `lightbulb`), then the type's name, semibold. The chosen tile has a `brand-primary`
-  edge on `surface-soft`, its square `brand-primary` with a white icon, and a 20 px
-  `circle-check-big` at its end; under the pointer a tile's edge is `brand-primary`. Each radio is
-  a real input laid over its whole tile, drawn as nothing (`appearance: none` with no fill or
-  border, never opacity), with the tile as its label, so the tile
-  takes the pointer and the keyboard (Tab to the group, the arrows between tiles), and the tile
-  draws the chosen state and the keyboard's 3 px `brand-primary` ring 2 px outside it from the
-  input's state (`has-checked`, `has-focus-visible`), with no script.
-- **The corruption note**: `surface-soft`, radius 16, 16 px inside, a 20 px `shield-alert` in
-  `brand-primary`, at small size in `text-secondary-on-soft`: "เรื่องทุจริต หากไม่สะดวกแจ้งผ่าน
-  สำนักงาน แจ้งได้ที่ **สำนักงานสาธารณสุขจังหวัดแพร่** หรือ **ศูนย์ดำรงธรรม โทร 1567**", the two
-  channels semibold in `text-primary` (Product Owner, #513 comment 7557846433, item 1); "1567" is a
-  `tel:1567` link, underlined in `brand-primary` (#513 comment 7568283528, item 2).
-- **Fields**: a label at label size, semibold, in `text-primary`, 8 px over its field; a required
-  field's label ends with `*` in `status-error`, hidden from assistive technology (the field is
-  `required`), and an optional one's with "(ไม่บังคับ)" in `text-secondary` at normal weight. A
-  field is 52 px high (the details 7 rows), radius 14, a 1.5 px `border-input` edge on white, 16 px
-  inside, its words at body size; the page's own focus ring. Each takes its `autocomplete` and
-  input type (`name`; `tel`; `email`). Under the details, at their end, "ไม่เกิน 3,000 ตัวอักษร"
-  in `text-secondary` at small size, static (#512 comment 7557355131, item 3; the field's
-  `maxlength` is 3,000). The three optional fields run in two columns from `sm`, 20 px apart, one
-  below; under them, with a 16 px `info`, "หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้
-  แต่ยังติดตามเรื่องด้วยเลขอ้างอิงได้" in `text-secondary` at small size.
-- **The privacy notice and the button**: with a 16 px `lock`, "ข้อมูลที่กรอกส่งถึงผู้รับผิดชอบงาน
-  ร้องเรียนของสำนักงานทางอีเมลเท่านั้น เว็บไซต์ไม่เก็บข้อมูลนี้ไว้" and the link
-  "นโยบายความเป็นส่วนตัว" to `/pages/privacy`, underlined in `brand-primary`; then "ส่งเรื่อง"
-  with a 20 px `send`, a `brand-primary` pill 52 px high, its words white at body size, semibold,
-  32 px inside, `brand-dark` under the pointer, the card's width below `sm`.
-- **A refused field** (no type, empty or whitespace-only details, details over 3,000 characters,
+- **The hero** (`InnerHero`, §7.9) is centred, with `complaint` and `megaphone` at its upper corners:
+  the breadcrumb หน้าแรก › ติดต่อเรา › ร้องเรียน ชมเชย และเสนอแนะ, the H1 "ร้องเรียน ชมเชย และเสนอแนะ",
+  with no label over it and no icon, the lead, 736 px wide at most, and 16 px under it the handling
+  sentence "สำนักงานตรวจสอบเรื่องทุกวันทำการ และรับเรื่องเพื่อประสานแก้ไขภายใน 1 วันทำการ" (the
+  office's complaint manual, section 10; a no-break space keeps "1 วันทำการ" on one line, #513 comment
+  7568283528, item 2) in a white chip: a 1 px `border-default` edge, radius 22, 18 px at its sides,
+  its words at `15` and 500 in `brand-dark` from the left after a 16 px `clock` in `brand-primary`. The
+  sent state has no chip.
+- **Two cards on `bg-page`**, white, radius 24, the `soft` shadow, 20 to 36 px inside with the window:
+  the form and, 21 rem wide, "ติดต่อทางอื่น" at its right from `lg`, 32 px apart; below `lg` the
+  form comes first and the other 24 px under it. With no detail of Office Contact set there is no second
+  card, and the form stands in the middle, 46 rem wide at most.
+- **The form** (`FeedbackForm`): its parts lie 24 px apart: the kinds; the corruption note; the details;
+  a 1 px `border-default` rule, then 24 px under it the H2 "ข้อมูลติดต่อกลับ" in `row-title` with the
+  three optional fields; a second rule, then 24 px under it the privacy notice and the button.
+- **The kinds**: a fieldset whose legend, "ประเภทเรื่อง", carries the required mark, 10 px over four
+  cards, one column below `sm` and two from `sm`, 10 px apart. A card is 64 px high at least, radius
+  18, with a 1.5 px `border-input` edge, 14 px at its sides, a 44 px `surface-soft` square, radius 14,
+  with the 20 px icon in `brand-dark` (`message-square-warning`, `shield-alert`, `thumbs-up`,
+  `lightbulb`), then the kind's name in `copy` at 500. The chosen card is `surface-soft` with a
+  `brand-dark` edge, doubled by a 1 px line inside it, its square white, and a 20 px
+  `circle-check-big` in `brand-primary` at its end, whose room is kept on the others, so a choice moves
+  no word; under forced colours its edge is 3 px where another's is not. Under the pointer the edge
+  of a card not chosen is `brand-primary`. Each radio is a real input laid over its whole card, drawn
+  as nothing (`appearance: none` with no fill or border, never opacity), with the card as its label,
+  so the card takes the pointer and the keyboard (Tab to the group, the arrows between cards), and
+  draws the chosen state and the keyboard's 3 px `brand-primary` ring 3 px outside it from the
+  input's state (`has-checked`, `has-focus-visible`), with no script. In a form under 14 rem, a phone's
+  at a text size of 200%, the name goes under its square.
+- **The corruption note**: `bg-page`, radius 18, 14 by 16 px inside, a 20 px `shield-alert` in
+  `brand-primary`, at `15` in `text-primary`: "เรื่องทุจริต หากไม่สะดวกแจ้งผ่านสำนักงาน แจ้งได้ที่
+  **สำนักงานสาธารณสุขจังหวัดแพร่** หรือ **ศูนย์ดำรงธรรม โทร 1567**", the two channels semibold
+  (Product Owner, #513 comment 7557846433, item 1); "1567" is a `tel:1567` link (#513 comment
+  7568283528, item 2) and stays on the line of its "โทร".
+- **A link in a sentence** of the form, "1567", "นโยบายความเป็นส่วนตัว" and the telephone of a failed
+  send, is semibold and underlined in `brand-dark`, its underline 2 px under the pointer, and 44 px to
+  touch by padding that moves no line.
+- **Fields**: a label in `copy` at 500 in `text-primary`, 6 px over its field; a required field's label
+  ends with `*` in `status-error`, hidden from assistive technology (the field is `required`), and an
+  optional one's with "(ไม่บังคับ)" at `14` in `text-secondary-on-soft`. A field is 52 px high (the
+  details 7 rows), radius 14, a 1.5 px `border-input` edge on white, 14 px inside, its words in `copy`;
+  the page's own focus ring. Each takes its `autocomplete` and input type (`name`; `tel`; `email`).
+  Under the details, at their start, "ไม่เกิน 3,000 ตัวอักษร" at `14` in `text-secondary-on-soft`,
+  static (#512 comment 7557355131, item 3; the field's `maxlength` is 3,000). The three optional
+  fields stand side by side from `md`, 16 px apart, one under another below; under them, with a 16 px
+  `info` in `brand-primary`, "หากไม่ให้ช่องทางติดต่อ สำนักงานจะตอบกลับไม่ได้ แต่ยังติดตามเรื่องด้วย
+  เลขอ้างอิงได้" at `15` in `text-primary`.
+- **The privacy notice and the button**: with a 16 px `lock`, in the look of the sentence above it,
+  "ข้อมูลที่กรอกส่งถึงผู้รับผิดชอบงานร้องเรียนของสำนักงานทางอีเมลเท่านั้น เว็บไซต์ไม่เก็บข้อมูลนี้ไว้"
+  and the link "นโยบายความเป็นส่วนตัว" to `/pages/privacy`; then "ส่งเรื่อง" with a 20 px `send`, the
+  filled pill of `src/lib/pill.ts` (`brand-dark`, 48 px high, `brand-primary` under the pointer), 12 rem
+  wide at least at every width.
+- **A refused field** (no kind, empty or whitespace-only details, details over 3,000 characters,
   an email that is no address): the server answers the form again with every value kept, under
   the title "แก้ไขข้อมูล – ร้องเรียน ชมเชย และเสนอแนะ", and first in the card the summary, an alert
-  (`role="alert"`) in the failed send's alert's look: "ส่งเรื่องไม่ได้" over
-  "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง" (#513 comment 7568283528, item 1). Each refused field has
-  `aria-invalid`, its edge in `status-error` (a tile's too), and, under it, its message at small
-  size in `status-error`, named by its `aria-describedby` (the details' after the hint):
-  "เลือกประเภทเรื่อง" under the tiles, each radio pointing to it; "กรอกรายละเอียดของเรื่อง" or
-  "รายละเอียดยาวเกิน 3,000 ตัวอักษร"; "อีเมลไม่ถูกต้อง เช่น name@example.com" (#513 comment
-  7557846433, item 2). The browser's own checks are
-  off (`novalidate`), so the words are the page's.
-- **A failed send**, first in the card: an alert (`role="alert"`), a 1.5 px `status-error` edge on
-  `status-error-soft`, radius 16, 16 px inside, a 20 px `circle-alert` and "ส่งเรื่องไม่สำเร็จ" in
-  `status-error`, semibold, then at small size in `text-primary` "ข้อความที่กรอกยังอยู่
-  ลองกดส่งอีกครั้ง หรือโทร <telephone> ในเวลาทำการ", the number Office Contact's, semibold and a
-  link while it is one number; without a telephone, "… หรือติดต่อสำนักงานในเวลาทำการ" (#513 comment
-  7557846433, item 3). Every value is kept, and no Reference number shows.
-- **Sent** (`FeedbackSent`), the card over the field's edge in the form's place, its parts 24 px
-  apart: the 24 px `circle-check-big` in `brand-primary` with the H2 "ส่งเรื่องเรียบร้อยแล้ว" at H2
-  size, bold; "เลขอ้างอิงของคุณ" at label size in `text-secondary`; the Reference number, bold in
-  `brand-dark` with 0.06 em letter spacing and tabular figures, at H3 size below `sm` and H2 from
-  `sm`, never broken across lines (#512 comment 7557355131, item 4); "จดหรือถ่ายภาพหน้าจอเก็บไว้
-  ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า" at small size in `text-secondary`; the handling sentence in a
-  `surface-soft` pill with the 16 px `clock`, at label size, semibold in `brand-dark`, "1 วันทำการ"
-  kept together as on the field; and
-  "กลับหน้าติดต่อเรา" (`ActionLink` with `arrow`, outlined) to `/contact`.
+  (`role="alert"`): "ส่งเรื่องไม่ได้" over "ตรวจสอบช่องที่ทำเครื่องหมายด้านล่าง" (#513 comment
+  7568283528, item 1). Each refused field has `aria-invalid`, its edge in `status-error` (a kind's too,
+  until the next answer), and, under it, its message at `15` and 500 in `status-error`, named by its
+  `aria-describedby` (the details' after the hint): "เลือกประเภทเรื่อง" under the cards, each radio
+  pointing to it; "กรอกรายละเอียดของเรื่อง" or "รายละเอียดยาวเกิน 3,000 ตัวอักษร"; "อีเมลไม่ถูกต้อง
+  เช่น name@example.com" (#513 comment 7557846433, item 2). The browser's own checks are off
+  (`novalidate`), so the words are the page's. No script moves the focus: the alert shows in the first
+  window of a phone, 375 by 667 px.
+- **A failed send** opens the card with the same alert: a 1.5 px `status-error` edge on
+  `status-error-soft`, radius 18, 14 by 16 px inside, a 20 px `circle-alert` and "ส่งเรื่องไม่สำเร็จ" in
+  `status-error`, semibold, then at `15` in `text-primary` "ข้อความที่กรอกยังอยู่ ลองกดส่งอีกครั้ง
+  หรือโทร <telephone> ในเวลาทำการ", the number Office Contact's, semibold and a link while it is one
+  number; without a telephone, "… หรือติดต่อสำนักงานในเวลาทำการ" (#513 comment 7557846433, item 3).
+  Every value is kept, and no Reference number shows.
+- **Sent** (`FeedbackSent`): one card in the form's look in the middle of the page, 46 rem wide at
+  most, its parts 20 px apart: the 24 px `circle-check-big` in `brand-primary` with the H2
+  "ส่งเรื่องเรียบร้อยแล้ว" in `lead-title`; a `surface-soft` box, radius 20, 18 by 20 px inside, with
+  "เลขอ้างอิงของคุณ" at `15`, the Reference number and its copy button, and "จดหรือถ่ายภาพหน้าจอเก็บไว้
+  ใช้แจ้งเมื่อโทรสอบถามความคืบหน้า" at `14`; the handling sentence as a plain line at `15` after the
+  16 px `clock`; and "กลับหน้าติดต่อเรา" (`ListLink`) to `/contact`.
+- **The Reference number** is bold in `brand-dark`, in Anuphan with 0.06 em letter spacing and tabular
+  figures, on one line at every width (#512 comment 7557355131, item 4): 34 px from `sm`, 24 px
+  below it, and 19.2 px in a box under 16 rem, a window under 368 px, which cannot hold the widest letters at
+  24. In a box under 13 rem, a phone's at a text size of 200%, it breaks after a hyphen alone (#711
+  comment 8255348948, item 2).
 - **The copy button** (Feature 018 #515; Product Owner, #515 comments 7577911855 and
   7578700272): "คัดลอก" with the 20 px `copy` in a wrapping row 12 px from the Reference number,
   beside it where the line holds both and under it, at its start, where not. A random number's
   letters move where that is: with the narrowest letters (eight L's) and the widest (eight W's),
-  the button is under both at 320 and 375 px, beside both at 639 px, and at 414 px beside the L's
+  the button is under both at 320 to 375 px, beside both at 639 px, and at 430 px beside the L's
   and under the W's (`public-feedback.spec.ts` "a sent Feedback answers with its Reference
-  number…", `letters`, at `8fb9472`, in Anuphan since #693). It is the outlined pill of "กลับหน้าติดต่อเรา": white, a 1 px
-  `border-input` edge, `brand-primary` words at label size, semibold, 44 px high at least,
-  `surface-soft` under the pointer, and the page's focus ring. A press, by pointer, Enter or
-  Space, puts exactly the Reference number on the clipboard; the label becomes "คัดลอกแล้ว" with
-  the 20 px `check` in place of `copy` until the next press, and a visually hidden status
-  (`role="status"`) says "คัดลอกเลขอ้างอิงแล้ว". Where the browser refuses the copy, the label becomes "คัดลอกไม่ได้", the number is selected for a copy by
-  hand, and the status says "คัดลอกไม่ได้ เลือกเลขอ้างอิงไว้ให้คัดลอกเองแล้ว". The three labels
-  share one place, so the button keeps the width of the longest and a press never moves it. The
-  button is the site's second client script, inline at the end of `FeedbackSent`, and a
-  progressive enhancement: it is `hidden` in the HTML and shown only where the browser has the
-  Clipboard API, so without JavaScript, or without that API, there is no button and the number
-  stays selectable text.
-- **"ติดต่อทางอื่น"** 48 px under the card: the H2 at H3 size, 16 px over `/contact`'s rows
-  (`OfficeContactDetails` `other`, §9.10) without their card, in the order โทรศัพท์, เวลาทำการ, the
-  address under "ยื่นเรื่องที่สำนักงาน" with "เปิดแผนที่", อีเมล, in one column below `sm` and two
-  from `sm`, each only while its detail is set; no section when none is, and none in the sent
-  state, as the prototype's sent page has it (variant A; #513 comment 7557846433, item 4, for the
-  rows).
-- **Motion** (§8.12): the heading's block and its lead rise in as the page opens, as on `/contact`;
-  the breadcrumb, the handling pill, the card and "ติดต่อทางอื่น" show at once.
+  number…", `letters`). It is an outlined pill: white, a 1 px `border-input` edge, `brand-primary`
+  words at label size, semibold, 44 px high at least, `surface-soft` under the pointer, and the page's
+  focus ring. A press, by pointer, Enter or Space, puts exactly the Reference number on the clipboard;
+  the label becomes "คัดลอกแล้ว" with the 20 px `check` in place of `copy` until the next press, and a
+  visually hidden status (`role="status"`) says "คัดลอกเลขอ้างอิงแล้ว". Where the browser refuses the
+  copy, the label becomes "คัดลอกไม่ได้", the number is selected for a copy by hand, and the status says
+  "คัดลอกไม่ได้ เลือกเลขอ้างอิงไว้ให้คัดลอกเองแล้ว". The three labels share one place, so the button
+  keeps the width of the longest and a press never moves it. The button is the site's second client
+  script, inline at the end of `FeedbackSent`, and a progressive enhancement: it is `hidden` in the
+  HTML and shown only where the browser has the Clipboard API, so without JavaScript, or without that
+  API, there is no button and the number stays selectable text.
+- **"ติดต่อทางอื่น"** (`FeedbackOtherWays`): the H2 in `row-title` over a 1 px `border-default` rule and,
+  one under another, โทรศัพท์ with a 20 px `phone`, เวลาทำการ, the address under "ยื่นเรื่องที่สำนักงาน"
+  with "เปิดแผนที่" (`MapLink` `place`), and อีเมล with a 20 px `mail`: a term at `14` in
+  `text-secondary-on-soft` over its value in `copy`, a link in `brand-dark` at 600, underlined, 44 px
+  high. Each shows only while its detail is set (#513 comment 7557846433, item 4, for the rows), and the
+  sent state has no such card.
+- **Motion** (§8.12): the hero's two drawings play their round as the page opens, and nothing else
+  moves or waits.
 - The page works without JavaScript: the form posts to the page itself through the Astro Action
   `feedback`, which answers the sent, refused or failed state on the same address. Its one script,
   the copy button's, comes with the sent state alone; the form and the refused state have none.
-- `tests/browser/public-feedback.spec.ts` reads the heading at the list heading's widths
-  (`testHeadingOnField`), the pill, the card's place and look at 320, 375, 639, 640, 768, 1,023,
-  1,024 and 1,440 px and its focus rings, its parts and their gaps, the tiles' layout, look and
-  chosen state by pointer and keyboard, the fields, the button, "ติดต่อทางอื่น" with and without
-  Office Contact, the refused and the sent states, the copy button's place, look, focus ring,
-  clipboard, labels and status (and, with the browser's write refused or its Clipboard API
-  missing, the refused label and the selection, or no button), the motion, the page without
-  JavaScript with no copy button and the number selectable, and axe, focus and reflow at 1,440,
-  375 and 320 px in each state it can reach; `public-shell.spec.ts` reads the copy button's script
-  on the sent answer alone. The failed state is
-  `tests/node/feedback.test.ts`' (the development runtime's JSON transport never fails), with the
-  module's validation, Reference number, email and send order.
+- **Contrast** at `6eabfb1`, with `scripts/measure-text-contrast.ts` `--all-text` and
+  `scripts/measure-focus-contrast.ts` at the five widths, in the form, the refused and the sent states:
+  the lowest text is the breadcrumb's "หน้าแรก", 5.12:1, then a term and "(ไม่บังคับ)", 5.92:1; the
+  lowest ring against the page under it is a breadcrumb link's, 5.15:1.
+- `tests/browser/public-feedback.spec.ts` reads all of this but the sender's own failure, which the
+  development runtime's JSON transport never has: there the failed state is a post without the site's own
+  `Origin`, and `tests/node/feedback.test.ts` drives a sender that fails, with the module's
+  validation, Reference number, email and send order. `public-shell.spec.ts` reads the copy button's
+  script on the sent answer alone.
 
 ### 9.13 The lightbox
 
@@ -4468,3 +4473,12 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   which `PostHeader` loses with its outlined pill and its smaller H1; `SoftTile` grows with a longer number. "ข้อกำหนด"
   joins the words a title keeps whole (§4.1). §2, §3.1, §3.2, §4.1, §5, §7.1, §7.3, §7.5, §7.9, §8.3, §8.12 and §9.1 follow. No token changes. Authority: spec #692 "ITA" and
   "Shared pieces", and #710 comments 8248544576, 8250525383 and 8250994781.
+- **v2.0 the Feedback page (2026-12-31, Feature 021 #711):** the page leaves the deep field for the centred light
+  hero, and with it the label "ติดต่อ" and the icon tile; the handling sentence is a white chip under the lead. The
+  form lies in one white card with "ติดต่อทางอื่น" in another beside it from `lg`, the kinds are cards of a radio
+  group with a `brand-dark` edge on the chosen one, the three optional fields stand side by side from `md`, and the
+  button is the filled pill. The sent state is one card in the middle with the Reference number in a `surface-soft`
+  box, 19.2 px where 24 has no room for it, and "กลับหน้าติดต่อเรา" underlined text (§9.12). `FeedbackOtherWays` is new;
+  `OfficeContactDetails` loses `other`, `ListHeading` its `under-lead` slot and `ActionLink` this page. §3.1, §3.2,
+  §5, §6, §7.1, §7.9 and §8.12 follow. The token `hero-chip` leaves with its last user. Authority: spec #692 "Feedback"
+  and "Shared pieces", and #711 comment 8255348948.

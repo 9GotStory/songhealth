@@ -1,7 +1,10 @@
 // The plan of scripts/capture-screenshots.mjs, without a browser: each target as the screenshots it
 // takes, and the files another source already took into the folder (#346 retro: two fixture
 // modules named a capture health-service-inactive, and the second overwrote the first in one
-// folder). tests/node/capture-plan.test.ts reads it.
+// folder). tests/node/capture-plan.test.ts reads it. `sendForm` alone works on a page: the capture
+// and the contrast scripts send a named form with it (#711).
+
+import type { Page } from "@playwright/test";
 
 const WIDTHS = [
 	{ name: "desktop", viewport: { width: 1440, height: 900 } },
@@ -46,6 +49,27 @@ export const FORM_FILLINGS: Record<string, FormFilling> = {
 	},
 };
 
+/** The filling of a "~name", refused with the names there are when there is none of it. */
+export function formFilling(name: string): FormFilling {
+	const form = FORM_FILLINGS[name];
+	if (form === undefined) {
+		throw new Error(
+			`capture-plan: no form filling named ${name}; there are ${Object.keys(FORM_FILLINGS).join(", ")}`,
+		);
+	}
+	return form;
+}
+
+/** Fill `form` on the page as it is, send it and wait for the answer. */
+export async function sendForm(page: Page, form: FormFilling): Promise<void> {
+	if (form.radio !== undefined) {
+		await page.getByRole("radio", { name: form.radio, exact: true }).check();
+	}
+	for (const [selector, value] of form.fields) await page.locator(selector).fill(value);
+	await page.getByRole("button", { name: form.submit, exact: true }).click();
+	await page.waitForLoadState("load");
+}
+
 /** A file-name stem for a path: "/" is "home", "/news/x" is "news-x". Thai letters stay. */
 export function stem(path: string): string {
 	const trimmed = path.replace(/^\/+|\/+$/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-");
@@ -69,12 +93,7 @@ function parseTarget(target: string) {
 	)?.groups;
 	const large = one?.large !== undefined;
 	const [path = "", filling] = (one?.path ?? rest).split("~", 2);
-	const form = filling === undefined ? undefined : FORM_FILLINGS[filling];
-	if (filling !== undefined && form === undefined) {
-		throw new Error(
-			`capture-plan: no form filling named ${filling}; there are ${Object.keys(FORM_FILLINGS).join(", ")}`,
-		);
-	}
+	const form = filling === undefined ? undefined : formFilling(filling);
 	return {
 		filled: filling === undefined ? "" : `~${filling}`,
 		form,

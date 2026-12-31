@@ -59,7 +59,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { chromium } from "@playwright/test";
 import { SYNTHETIC_REFERRER } from "../playwright.config.ts";
-import { clashes, planShots } from "./capture-plan.ts";
+import { clashes, planShots, sendForm } from "./capture-plan.ts";
 
 /** @typedef {import("./capture-plan.ts").Shot} Shot */
 
@@ -175,14 +175,7 @@ async function openPage(path, viewport, large, click, form) {
 		extraHTTPHeaders: { referer: SYNTHETIC_REFERRER },
 	});
 	await page.goto(new URL(path, origin).href);
-	if (form !== undefined) {
-		if (form.radio !== undefined) {
-			await page.getByRole("radio", { name: form.radio, exact: true }).check();
-		}
-		for (const [selector, value] of form.fields) await page.locator(selector).fill(value);
-		await page.getByRole("button", { name: form.submit, exact: true }).click();
-		await page.waitForLoadState("load");
-	}
+	if (form !== undefined) await sendForm(page, form);
 	// A full-page screenshot does not scroll, so lazy pictures below the fold would never load.
 	// Load and decode every picture first, as a reader scrolling down would see it, including those
 	// the click shows.
