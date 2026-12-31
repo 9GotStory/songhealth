@@ -207,7 +207,7 @@ function itaParts(page: Page, { lead }: { lead: string }) {
 
 /** The link of fiscal year `year`'s card on the ITA landing. */
 const yearLink = (page: Page, year: number) =>
-	page.getByRole("main").getByRole("link", { name: `ปีงบประมาณ ${year}`, exact: true });
+	page.getByRole("link", { name: `ปีงบประมาณ ${year}`, exact: true });
 
 /** The ITA landing's card for fiscal year `year`. */
 const yearCard = (page: Page, year: number) =>
@@ -244,7 +244,9 @@ const tileWords = (row: Locator) =>
 		return {
 			words: looks.map(({ fontSize, fontWeight }) => `${fontSize} ${fontWeight}`),
 			colours: looks.map(({ color }) => color),
-			stacked: boxes.length === 2 && boxes[0].bottom <= boxes[1].top + 1,
+			stacked:
+				lines.length === 2 &&
+				lines[0].getBoundingClientRect().bottom <= lines[1].getBoundingClientRect().top + 0.5,
 			inside: boxes.every(
 				(box) => box.left >= left && box.right <= right && box.top >= top && box.bottom <= bottom,
 			),
@@ -463,7 +465,12 @@ test("the ITA landing shows a Service card for each fiscal year on the page's ti
 					const boxes = await Promise.all(
 						(await cards.all()).map((card) => boxOf(card, `a card of ${where}`)),
 					);
-					const grid = await boxOf(list, `the grid of ${where}`);
+					const grid = await list.evaluate((grid) => {
+						const { paddingLeft, paddingRight } = getComputedStyle(grid);
+						const { left, width } = grid.getBoundingClientRect();
+						const [start, end] = [parseFloat(paddingLeft), parseFloat(paddingRight)];
+						return { x: left + start, width: width - start - end };
+					});
 					const perRow = width < 640 ? 1 : width < 1024 ? 2 : 4;
 					const gap = width < 768 ? 12 : width < 1100 ? 16 : 24;
 					const column = (grid.width - (perRow - 1) * gap) / perRow;

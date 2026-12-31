@@ -11,7 +11,8 @@
 // surface-base and its separators lighter (Feature 009 #281; spec #280 "Accessibility"). A page
 // with such a heading shows the breadcrumb itself, on its field (ListHeading.astro).
 //
-// On an inner page's light hero, `onHero`, it is one line, its links 44 px high, and only the
+// On an inner page's light hero, `onHero`, it is one line, its links 44 px high and wide at least,
+// "ITA" too (#709), and only the
 // current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28: #698
 // comment 8138046527, item 2). Where one line would leave the current label no room, it takes a
 // line of its own and the ancestors may wrap: under three ancestors below `sm` (#700 comment
@@ -80,7 +81,7 @@ const ownLine =
 					<a
 						class:list={[
 							"underline underline-offset-4",
-							onHero && "inline-flex min-h-11 items-center",
+							onHero && "inline-flex min-h-11 min-w-11 items-center justify-center",
 							onField ? "text-surface-base" : "text-brand-primary hover:text-brand-dark",
 						]}
 						href={item.href}

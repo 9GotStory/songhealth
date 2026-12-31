@@ -1166,7 +1166,7 @@ which has them (§9.10).
 - The public-browser suite covers long and short labels at 320/375/639/640/1440 px, ancestor
   destinations, H1, clipping, keyboard navigation, axe, reflow and JavaScript-disabled pages.
 - **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line
-  (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors and the separators keep
+  (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors, each 44 px high and wide at least (#709), and the separators keep
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
   for assistive technology. It is centred with a centred hero, and from `lg` no wider there than 66 % of the window, clear of the drawings at its sides (#706). Beside a card, from `lg`, it ends 108 px
   before the column's right edge, clear of the drawing at the card's upper corner (#700). Under three ancestors, as on a Health
@@ -4509,8 +4509,9 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   light hero, and the label "ITA" with its icon tile leaves them. The landing shows its fiscal years as cards with a
   drawing, four to a row from `lg`, "ปีงบประมาณ" over the year, whose link is named by both, and four tints in turn
   (§7.9, §8.4). A fiscal year's page has a chip for each of them and its MOITs as directory rows in one panel, "MOIT"
-  over the number in the tile and the facts under the title (§7.3, §7.9). `ServiceCard` takes any of the six tints by
+  over the number in the tile and the facts under the title (§7.3, §7.9). "ITA" in the breadcrumb is a target 44 px
+  wide (§7.5). `ServiceCard` takes any of the six tints by
   name and a name that is a number, `DirectoryRow` a number in its tile, `DirectoryPanel` an ordered list,
   `FactsLine` words before a date and `InnerHero` a wider lead. `ItaYearCard` leaves, and `RowTile` holds no MOIT's
-  number. §2, §3.1, §3.2, §6, §7.1, §7.3, §7.8, §7.9, §8.3, §8.4 and §8.12 follow. §3.1 gains `card-number`; no other token
+  number. §2, §3.1, §3.2, §6, §7.1, §7.3, §7.5, §7.8, §7.9, §8.3, §8.4 and §8.12 follow. §3.1 gains `card-number`; no other token
   changes. Authority: spec #692 "ITA" and "Shared pieces", and #709 comment 8240904405.
