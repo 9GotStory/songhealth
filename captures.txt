@@ -1,0 +1,41 @@
+before-about-1024.png	/about@1024
+before-about-1440.png	/about@1440
+before-about-320.png	/about@320
+before-about-375.png	/about@375
+before-about-768.png	/about@768
+before-about-leadership-1440.png	/about/leadership@1440
+before-about-leadership-375.png	/about/leadership@375
+before-about-organization-1024.png	/about/organization@1024
+before-about-organization-1440.png	/about/organization@1440
+before-about-organization-320.png	/about/organization@320
+before-about-organization-375.png	/about/organization@375
+before-about-organization-768.png	/about/organization@768
+before-about-personnel-1440.png	/about/personnel@1440
+before-about-personnel-375.png	/about/personnel@375
+before-about-plans-1024.png	/about/plans@1024
+before-about-plans-1440.png	/about/plans@1440
+before-about-plans-320.png	/about/plans@320
+before-about-plans-375.png	/about/plans@375
+before-about-plans-768.png	/about/plans@768
+after-about-1024.png	/about@1024
+after-about-1440.png	/about@1440
+after-about-320.png	/about@320
+after-about-375.png	/about@375
+after-about-768.png	/about@768
+after-about-leadership-1440.png	/about/leadership@1440
+after-about-leadership-375.png	/about/leadership@375
+after-about-organization-1024.png	/about/organization@1024
+after-about-organization-1440.png	/about/organization@1440
+after-about-organization-320.png	/about/organization@320
+after-about-organization-375.png	/about/organization@375
+after-about-organization-768.png	/about/organization@768
+after-about-personnel-1440.png	/about/personnel@1440
+after-about-personnel-375.png	/about/personnel@375
+after-about-plans-1024.png	/about/plans@1024
+after-about-plans-1440.png	/about/plans@1440
+after-about-plans-320.png	/about/plans@320
+after-about-plans-375.png	/about/plans@375
+after-about-plans-768.png	/about/plans@768
+table-1440.png	/about/organization@1440 with two made-up tables
+table-768.png	/about/organization@768 with two made-up tables
+table-320.png	/about/organization@320 with two made-up tables
