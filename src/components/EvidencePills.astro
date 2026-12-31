@@ -19,7 +19,8 @@
 // - A pill keeps its icons at its ends and lets its text wrap between them, so on a phone an icon
 //   never sits on a line of its own.
 // - One without an address the page can open is its words alone, so an edge always means a link or
-//   a file that cannot be served (Product Owner, 2026-12-31: #710 comment 8250525383, item 1).
+//   a file that cannot be served (Product Owner, 2026-12-31: #710 comment 8250525383, item 1). It
+//   has a line of its own, since several side by side read as one sentence (comment 8250994781).
 // - "ติดต่อเรา" in a file's pill that cannot be served is a target 44 px high in the room over and
 //   under its line, and its ring lies inside that room, as a fact's link does (HeroFacts.astro).
 import ArrowRight from "@lucide/astro/icons/arrow-right";
@@ -35,12 +36,12 @@ interface Props {
 
 const { pills } = Astro.props;
 
-const words = "inline-flex min-h-11 max-w-full items-center gap-2 py-2 text-15 leading-[1.5]";
-const pillBox = `${words} rounded-24 border px-4`;
+const wordsBox = "inline-flex min-h-11 max-w-full items-center gap-2 py-2 text-15 leading-[1.5]";
+const pillBox = `${wordsBox} rounded-24 border px-4`;
 /** Each one's look: a link's, one that leads nowhere, and a file that cannot be served. */
 const pillLooks = {
 	link: `${pillBox} border-border-default bg-bg-page text-brand-dark hover:border-brand-primary hover:bg-surface-base`,
-	unlinked: `${words} text-brand-dark`,
+	unlinked: `${wordsBox} text-brand-dark`,
 	unavailable: `${pillBox} border-dashed border-border-input text-text-secondary`,
 };
 const pillText = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1";
@@ -75,7 +76,7 @@ function linkOf(evidence: EvidencePill) {
 			const link = linkOf(evidence);
 			const Pill = link ? "a" : "span";
 			return (
-				<li class="max-w-full">
+				<li class={evidence.kind === "unlinked" ? "w-full" : "max-w-full"}>
 					<Pill
 						class={
 							link

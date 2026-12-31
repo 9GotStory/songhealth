@@ -3412,7 +3412,7 @@ export const HEADER_WIDEST = 768;
 export const gutterAt = (width: number) => (width < 768 ? 16 : width < 1100 ? 24 : 40);
 
 /**
- * A page as it lies on the deep field, such as a MOIT's: the field, the breadcrumb, the header and
+ * A page as it lies on the deep field, such as /contact: the field, the breadcrumb, the header and
  * the title.
  */
 export function fieldParts(page: Page) {

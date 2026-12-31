@@ -272,6 +272,7 @@ describe("moitEvidence", () => {
 		const evidence = await moitEvidence(
 			[
 				fileBlock("คู่มือการประเมิน", "memo.pdf"),
+				fileBlock("คู่มือฉบับเดิม", "deleted.pdf"),
 				requirementBlock("1", "ข้อมูลพื้นฐาน"),
 				linkBlock("1.1 ข้อมูลผู้บริหาร", "/about/leadership"),
 				requirementBlock("1.2", "โครงสร้างหน่วยงาน"),
@@ -284,7 +285,10 @@ describe("moitEvidence", () => {
 
 		assert.deepEqual(
 			evidence.lead.map((pill) => [pill.kind, pill.label]),
-			[["file", "คู่มือการประเมิน"]],
+			[
+				["file", "คู่มือการประเมิน"],
+				["unavailable", "คู่มือฉบับเดิม"],
+			],
 		);
 		assert.deepEqual(
 			evidence.cards.map((card) => ({
@@ -316,8 +320,8 @@ describe("moitEvidence", () => {
 				},
 			],
 		);
-		assert.equal(evidence.total, 4);
-		assert.equal(evidence.unavailable, 2, "the files that cannot be served");
+		assert.equal(evidence.total, 5);
+		assert.equal(evidence.unavailable, 3, "the files that cannot be served, in a card or not");
 	});
 
 	it("offers a file that can be served for download with its type and size, under its uploaded name, and marks one that cannot as unavailable", async () => {

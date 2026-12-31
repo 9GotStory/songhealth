@@ -75,7 +75,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - Icons are Lucide's (Product Owner, 2026-10-31: #51 comments 6536026977, 6536052180). An onward
   link on this site ends in `chevron-right` and a link that leaves it in `arrow-up-right`; on the
   Homepage a section heading's link, a group of Announcements' and a card take `arrow-right` (Product Owner,
-  2026-11-11: #241 comment 6791096480), a text card aside, which has no icon (#697), and so does a hero's card (#698). An icon
+  2026-11-11: #241 comment 6791096480), a text card aside, which has no icon (#697), and so do a hero's card (#698) and an Evidence on a MOIT's page (#710). An icon
   is decorative: Lucide hides it from assistive technology, and the text names the link or button
   (`docs/agents/lucide-astro-1.59.0.md`). Its size follows its role (Product Owner, 2026-10-31:
   #105 comment 6536890963): 16 px for a direction icon beside label or small text, 20 px for an

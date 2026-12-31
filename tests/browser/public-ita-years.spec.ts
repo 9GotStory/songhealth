@@ -946,6 +946,14 @@ test("a MOIT page's two buttons, a white pill each with a 1 px border-default ed
 		previous: look("ตัวชี้วัดก่อนหน้า", "MOIT 1", "chevron-left"),
 		next: look("ตัวชี้วัดถัดไป", "MOIT 5", "chevron-right"),
 	};
+	/** What a button is wider than its chevron and its words together. */
+	const roomBesideParts = (button: Locator) =>
+		button.evaluate((box) => {
+			const parts = [...box.children].map((part) => part.getBoundingClientRect());
+			const left = Math.min(...parts.map((part) => part.left));
+			const right = Math.max(...parts.map((part) => part.right));
+			return Math.round(box.getBoundingClientRect().width - (right - left));
+		});
 	for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		const at = `at ${width} px`;
@@ -965,15 +973,15 @@ test("a MOIT page's two buttons, a white pill each with a 1 px border-default ed
 					? "12 px apart in two"
 					: "elsewhere",
 			high: before.height >= 44 && after.height >= 44,
-			// The small words are the wider: 13 px type, the chevron, its 12 px and 22 px at each side.
-			narrow: before.width <= 190 && after.width <= 190,
+			room: [await roomBesideParts(previous), await roomBesideParts(next)],
 		};
 		expected[at] = {
 			underBody: 24,
 			atTheEnds: [0, 0],
 			lie: width === 320 ? "12 px apart in two" : "in one row",
 			high: true,
-			narrow: true,
+			// 22 px and the edge at each side of the chevron and the words, and nothing more.
+			room: [46, 46],
 		};
 	}
 	await next.hover();

@@ -2,11 +2,11 @@
 //
 // A citizen or an assessor opens a MOIT at /ita/{slug} and reads its Evidence grouped under the
 // manual's Requirements: one card per Requirement, with its sub-Requirements inside, and each piece
-// of Evidence a pill that says what it is (a file with its type and size, a page of this site,
-// another website, an email address or telephone number), its Round, and whether it is current
-// information. A file whose media is gone
-// shows "ไฟล์ไม่พร้อมให้บริการ" and nothing about storage. A draft, unpublished or trashed MOIT
-// answers the site 404 unless a signed preview asks for the draft.
+// of Evidence says what it is (a file with its type and size, a page of this site, another website,
+// an email address or telephone number), its Round, and whether it is current information. One
+// without an address to open is plain words, not a pill. A file whose media is gone shows
+// "ไฟล์ไม่พร้อมให้บริการ" and nothing about storage. A draft, unpublished or trashed MOIT answers the
+// site 404 unless a signed preview asks for the draft.
 //
 // The suite drives the single development runtime over public HTTP through the public-page harness
 // (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px widths).
@@ -653,7 +653,7 @@ test.describe("the page", () => {
 			linkBlock("เว็บไซต์อื่น", "https://www.example.org/manual", { round: "รอบ 12 เดือน" }),
 			linkBlock("อีเมล", "mailto:saraban@example.go.th"),
 			linkBlock("โทรศัพท์", "tel:054000000"),
-			linkBlock("ไม่มีที่อยู่ให้เปิด", "#no-page"),
+			linkBlock("ไม่มีที่อยู่ให้เปิด", "#no-page", { round: "รอบ 6 เดือน", current: true }),
 			fileBlock("ไฟล์ที่ถูกลบ", gone, { round: "รอบ 12 เดือน" }),
 			requirementBlock("2", "ข้อกำหนดที่ยังไม่มีหลักฐาน"),
 		]);
@@ -1396,7 +1396,7 @@ test.describe("the page", () => {
 		expect(seen, "the Evidence before the first Requirement").toEqual(expected);
 	});
 
-	test("an Evidence is as wide as its words, 44 px high at least, 8 px from the next, and says what it is: a file with the download icon, its Round, its note, its type and size; a page of this site with arrow-right and its status in accent-warm; another website with its host, (เว็บไซต์ภายนอก) and arrow-up-right; an email address; a telephone number; one without a page to open its words alone, no edge and no link; a file that cannot be served in a dashed edge with ติดต่อเรา, 44 px high; under the pointer a link takes a brand-primary edge on white and the others stay", async ({
+	test("an Evidence is as wide as its words, 44 px high at least, 8 px from the next, and says what it is: a file with the download icon, its Round, its note, its type and size; a page of this site with arrow-right and its status in accent-warm; another website with its host, (เว็บไซต์ภายนอก) and arrow-up-right; an email address; a telephone number; one without a page to open its words alone on a line of their own, no edge and no link; a file that cannot be served in a dashed edge with ติดต่อเรา, 44 px high; under the pointer a link takes a brand-primary edge on white and the others stay", async ({
 		page,
 	}) => {
 		await page.goto(`/ita/${kinds.slug}`);
@@ -1477,7 +1477,7 @@ test.describe("the page", () => {
 				{ words: "อีเมลsaraban@example.go.th", icons: [], look: link, pointed, links: 1 },
 				{ words: "โทรศัพท์054000000", icons: [], look: link, pointed, links: 1 },
 				{
-					words: "ไม่มีที่อยู่ให้เปิด",
+					words: "รอบ6เดือนไม่มีที่อยู่ให้เปิดข้อมูลปัจจุบัน",
 					icons: [],
 					look: ["span", clear, "0px", "solid", dark],
 					pointed: "as it is",
@@ -1506,6 +1506,8 @@ test.describe("the page", () => {
 			["รอบ 6 เดือน", dark, white],
 			["ข้อมูลปัจจุบัน", warm, dark],
 			["รอบ 12 เดือน", dark, white],
+			["รอบ 6 เดือน", dark, white],
+			["ข้อมูลปัจจุบัน", warm, dark],
 			["รอบ 12 เดือน", dark, white],
 		];
 		await expect(items.nth(2).getByRole("link")).toHaveAccessibleName(
@@ -1529,6 +1531,13 @@ test.describe("the page", () => {
 							const room = item.querySelector("a") ? 34 : 0;
 							return height > 48 || Math.abs(width - (right - left) - room) <= 1;
 						}),
+						// The words alone, on a line that holds no other.
+						ownLine: all.map((item, index) => {
+							const { top, bottom } = item.getBoundingClientRect();
+							return boxes.every(
+								(box, other) => other === index || box.top >= bottom || box.bottom <= top,
+							);
+						})[5],
 						high: boxes.every(({ height }) => height >= 44),
 						apart: boxes.slice(1).every((box, index) => {
 							const before = boxes[index];
@@ -1539,7 +1548,7 @@ test.describe("the page", () => {
 				})),
 				small: await smallTargets(items),
 			};
-			expected[width] = { hugs: true, high: true, apart: true, small: [] };
+			expected[width] = { hugs: true, ownLine: true, high: true, apart: true, small: [] };
 		}
 		expect(seen).toEqual(expected);
 	});

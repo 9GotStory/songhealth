@@ -16,37 +16,19 @@ import type { Fixtures } from "../capture-with-fixtures.ts";
 import { atWidths, HOMEPAGE_WIDTHS } from "./homepage-widths.ts";
 
 const YEAR = 2566;
-const NO_ROUND = "ไม่ระบุรอบ";
 const CLOSED = "รายงานผลการดำเนินงานตัวอย่าง";
 
-const requirement = (number: string, title: string) => ({
-	_type: "ita_requirement",
-	number,
-	title,
-});
-const link = (label: string, url: string, current = false) => ({
-	_type: "ita_link",
-	label,
-	url,
-	round: NO_ROUND,
-	current,
-});
-
 const fixtures: Fixtures = async ({ admin, helpers }) => {
+	const { requirementBlock: requirement, linkBlock: link } = helpers;
 	const mark = helpers.SYNTHETIC_FIXTURE_MARK;
 	const pdf = await helpers.uploadSyntheticPdf(admin, `${mark}-shot-moit-page.pdf`, 245_000);
 	const gone = await helpers.uploadSyntheticPdf(admin, `${mark}-shot-moit-page-gone.pdf`);
-	const file = (label: string, more: Record<string, unknown> = {}) => ({
-		_type: "ita_file",
-		label,
-		file: pdf.value,
-		round: NO_ROUND,
-		...more,
-	});
+	const file = (label: string, more: Record<string, unknown> = {}) =>
+		helpers.fileBlock(label, pdf, more);
 	const evidence = [
 		file("บันทึกข้อความนำตัวอย่าง"),
 		requirement("1", "ข้อมูลพื้นฐานตัวอย่างที่เป็นปัจจุบัน"),
-		link("1.1 รายนามผู้บริหารตัวอย่าง", "/about/leadership", true),
+		link("1.1 รายนามผู้บริหารตัวอย่าง", "/about/leadership", { current: true }),
 		file("1.2 นโยบายของผู้บริหารตัวอย่าง"),
 		link("1.3 คู่มือตัวอย่างของหน่วยงานต้นสังกัด", "https://www.example.org/manual"),
 		link("1.4 อีเมลตัวอย่าง", "mailto:example@example.org"),
