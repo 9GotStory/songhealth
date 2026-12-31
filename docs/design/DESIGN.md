@@ -2664,7 +2664,7 @@ takes a list's field and heading (§7.8), though it lists nothing.
 ### 9.11 A MOIT's page: the contents beside the Requirement cards
 
 `/ita/{slug}` (`MoitPage`, §8.3; Feature 021 #710; spec #692 "ITA"; Product Owner, 2026-12-31: #710
-comment 8248544576). The page's content and its order are Feature 004's and Feature 013's.
+comments 8248544576 and 8250525383). The page's content and its order are Feature 004's and Feature 013's.
 
 - **The hero** (§7.9) is centred, without a card, `ita` and `document` at its two upper corners. The
   breadcrumb has three ancestors (หน้าแรก › ITA › ปีงบประมาณ YYYY › MOIT n; §7.5), the year's only while
@@ -2673,7 +2673,7 @@ comment 8248544576). The page's content and its order are Feature 004's and Feat
   it on a line of its own over the title (`InnerHero`'s `titlePrefix`), at 0.6 of its size in
   `brand-primary`. The summary staff wrote follows, and the facts (`HeroFacts`): "หลักฐาน" "n รายการ", 0 too;
   "ข้อกำหนด" "n ข้อ", the top-level ones; "ไฟล์ที่ไม่พร้อมให้บริการ" "n ไฟล์"; and "ปรับปรุงล่าสุด" with the date
-  when staff set it. Each but the first shows only when there is one (the comment above, items 1 and 4).
+  when staff set it. Each but the first shows only when there is one (#710 comment 8248544576, items 1 and 4).
 - **The body** lies on `bg-page`, 28 to 56 px under the hero and over the footer: the contents over the
   cards below `lg`, 20 px apart, and from `lg` at their left, 19 rem wide and 32 px beside them. Nothing
   of it waits to be revealed, since the contents lead into it (§8.12).
@@ -2687,7 +2687,7 @@ comment 8248544576). The page's content and its order are Feature 004's and Feat
   least, with radius 14, and its 1 px edge turns `brand-primary` under the pointer. Number, title and
   "n รายการ" name it for assistive technology at every width.
   - **Below `lg`** the entries are a row of numbers that wraps, 8 px apart, each with a 1 px
-    `border-default` edge, so every number is in sight at once (the same comment, item 3). Five stand on a
+    `border-default` edge, so every number is in sight at once (#710 comment 8248544576, item 3). Five stand on a
     line at 320 px and six at 375 px.
   - **From `lg`** they are a column, 4 px apart, without an edge at rest: the number, the whole title in
     `15` and the count in `text-secondary-on-soft`. The panel stays in view 24 px under the header as the
@@ -2717,11 +2717,11 @@ comment 8248544576). The page's content and its order are Feature 004's and Feat
     for assistive technology;
   - an email address or a telephone number: itself, without an icon;
   - one without an address the page can open: its words alone, no link and no edge, so an edge always means a
-    link or a file that cannot be served (the same comment, item 1);
+    link or a file that cannot be served (#710 comment 8250525383, item 1);
   - a file that cannot be served: a dashed `border-input` edge, "ไฟล์ไม่พร้อมให้บริการ" and "ติดต่อเรา", whose
     target is 44 px high in the room over and under its line, its focus ring inside it.
-  A link staff marked current carries "ข้อมูลปัจจุบัน" on `accent-warm`, a status that needs attention (the
-  same comment, item 2).
+  A link staff marked current carries "ข้อมูลปัจจุบัน" on `accent-warm`, a status that needs attention
+  (#710 comment 8248544576, item 2).
 - **Evidence before the first Requirement** lies in a white card with the cards' shadow and radius, 20 px
   of padding and 24 px from `sm`: first in the cards' column, or across the page where the MOIT has no
   Requirement, which then has no contents.
