@@ -1614,7 +1614,7 @@ test.describe("/about/organization", () => {
 		expect(seen, "the draft's preview").toEqual(expected);
 	});
 
-	test("its text is one centred column on white, 960 px wide at most, 12 to 28 px under the hero, and 48 px under it เอกสารที่เกี่ยวข้อง in the same column, its name alone, its file rows on the page's tint, then 28 to 56 px; the Documents alone start where the text would, and a page with neither ends with its hero, whose wave takes the page's colour, and that room", async ({
+	test("its text is one centred column on white, 960 px wide at most, 12 to 28 px under the hero, and 48 px under it, a table at its end too, เอกสารที่เกี่ยวข้อง in the same column, its name alone, its file rows on the page's tint, then 28 to 56 px; the Documents alone start where the text would, and a page with neither ends with its hero, whose wave takes the page's colour, and that room", async ({
 		page,
 	}) => {
 		test.setTimeout(60_000);
@@ -1660,6 +1660,15 @@ test.describe("/about/organization", () => {
 		seen.documentsAlone =
 			heroBox && Math.round((await boxOf(region, RELATED)).y - heroBox.y - heroBox.height);
 		expected.documentsAlone = 28;
+		// A table that ends the text leaves the same 48 px as a paragraph does.
+		await rewritePage("organization", {
+			body: [portableTextBlock(START), tableBlock([["ลำดับ"], ["1"]])],
+			documents: related,
+		});
+		await page.goto("/about/organization");
+		const frame = await boxOf(page.getByRole("table").locator("xpath=.."), "the table");
+		seen.afterTable = Math.round((await boxOf(region, RELATED)).y - frame.y - frame.height);
+		expected.afterTable = 48;
 		await rewritePage("organization", { body: [], documents: [] });
 		await page.goto("/about/organization");
 		const tint = await tokenColor(page, "bg-page");
@@ -1672,7 +1681,7 @@ test.describe("/about/organization", () => {
 		expect(seen, "the text and เอกสารที่เกี่ยวข้อง").toEqual(expected);
 	});
 
-	test("its table stands in a frame with a line of border-default and corners of 18 px, as wide as the column, with no line, stripe or hover of EmDash's: a header row of surface-soft with brand-dark words at 600, still a header of its columns, and one line between two rows and none between two columns, its words at 15 px, 10 px and 12 px inside each cell; a table without a header row has the same frame; the alignment staff set and a merged cell stay", async ({
+	test("its table stands in a frame with a line of border-default and corners of 18 px, as wide as the column, with no line, stripe or hover of EmDash's: a header row of surface-soft with brand-dark words at 600, still a header of its columns, and one line between two rows and none between two columns, its words at 15 px, 10 px and 12 px inside each cell, 8 px at the sides below 640 px; a table without a header row has the same frame; the alignment staff set and a merged cell stay", async ({
 		page,
 	}) => {
 		await rewritePage("organization", {
@@ -1780,6 +1789,15 @@ test.describe("/about/organization", () => {
 			}),
 		};
 		const column = Math.round((await boxOf(start, "the text")).width);
+		const paddingAt = async (width: number) => {
+			await page.setViewportSize({ width, height: 900 });
+			return tables
+				.first()
+				.getByRole("cell")
+				.first()
+				.evaluate((cell) => getComputedStyle(cell).padding);
+		};
+		seen.paddings = [await paddingAt(639), await paddingAt(640)];
 		const frame = { edge: line, radius: "18px", clips: true };
 		const [soft, dark] = [await token("surface-soft"), await token("brand-dark")];
 		expect(seen, "the tables").toEqual({
@@ -1795,10 +1813,11 @@ test.describe("/about/organization", () => {
 			],
 			grounds: [["rgba(0, 0, 0, 0)"], ["rgba(0, 0, 0, 0)"]],
 			staff: ["right", 1, "2"],
+			paddings: ["10px 8px", "10px 12px"],
 		});
 	});
 
-	test("its table never scrolls sideways from 320 to 1,440 px, with three columns or six, a long web address in a cell and the widths staff set, each word whole inside its own cell, with SC 1.4.12's spacing too and, with three columns, at a text size of 200%; under forced colours the frame and the lines between rows stay; a table on a Basic Page keeps EmDash's look", async ({
+	test("its table never scrolls sideways from 320 to 1,440 px, with three columns or six, a long web address in a cell and the widths staff set, each word whole inside its own cell, with SC 1.4.12's spacing and at a text size of 200% too, and from 640 px a short column's name stays on one line beside two long ones; a table with more columns than a phone has room for scrolls inside its frame; under forced colours the frame and the lines between rows stay; a table on a Basic Page keeps EmDash's look", async ({
 		page,
 		playwright,
 		baseURL,
@@ -1813,6 +1832,10 @@ test.describe("/about/organization", () => {
 			["ก", "ข", "ค", "ง", "จ", "ฉ"],
 			["1", words, "25,000", "ก.ย. 2570", words, "จ้าง"],
 		]);
+		const twelve = tableBlock([
+			Array.from({ length: 12 }, (_, index) => `ช่อง${index}`),
+			Array.from({ length: 12 }, () => "มี"),
+		]);
 		const widths = tableBlock([
 			[
 				{ text: "กว้าง", colwidth: [500] },
@@ -1824,42 +1847,49 @@ test.describe("/about/organization", () => {
 			],
 		]);
 		await rewritePage("organization", { body: [three, widths, six], documents: [] });
-		/** What of the first `count` tables leaves its cell, its frame or the window. */
-		const outside = (view: Page, count: number) =>
-			view.getByRole("table").evaluateAll(
-				(all, count) =>
-					all.slice(0, count).flatMap((table, index) => {
-						const frame = table.parentElement!;
-						const faults =
-							frame.scrollWidth > frame.clientWidth ? [`table ${index + 1} scrolls`] : [];
-						for (const cell of table.querySelectorAll("th, td")) {
-							const box = cell.getBoundingClientRect();
-							const range = document.createRange();
-							range.selectNodeContents(cell);
-							const past = [...range.getClientRects()].some(
-								(line) => line.left < box.left - 0.5 || line.right > box.right + 0.5,
-							);
-							if (past) faults.push(`table ${index + 1}: ${cell.textContent.trim().slice(0, 20)}`);
-						}
-						return faults;
-					}),
-				count,
+		/** What of the page's tables leaves its cell, its frame or the window. */
+		const outside = (view: Page) =>
+			view.getByRole("table").evaluateAll((all) =>
+				all.flatMap((table, index) => {
+					const frame = table.parentElement!;
+					const faults =
+						frame.scrollWidth > frame.clientWidth ? [`table ${index + 1} scrolls`] : [];
+					for (const cell of table.querySelectorAll("th, td")) {
+						const box = cell.getBoundingClientRect();
+						const range = document.createRange();
+						range.selectNodeContents(cell);
+						const past = [...range.getClientRects()].some(
+							(line) => line.left < box.left - 0.5 || line.right > box.right + 0.5,
+						);
+						if (past) faults.push(`table ${index + 1}: ${cell.textContent.trim().slice(0, 20)}`);
+					}
+					const [name] = table.querySelectorAll("th");
+					const range = document.createRange();
+					range.selectNodeContents(name.querySelector("p") ?? name);
+					const lines = new Set(
+						[...range.getClientRects()].map(({ bottom }) => Math.round(bottom)),
+					);
+					if (index === 0 && window.innerWidth >= 640 && lines.size > 1) {
+						faults.push(`"${name.textContent.trim()}" on ${lines.size} lines`);
+					}
+					return faults;
+				}),
 			);
 		const faults: Record<string, string[]> = {};
-		const read = async (view: Page, state: string, count: number) => {
+		const read = async (view: Page, state: string) => {
 			await view.goto("/about/organization");
 			if (state === "spacing") await view.addStyleTag({ content: TEXT_SPACING });
 			for (const width of HERO_WIDTHS) {
 				await view.setViewportSize({ width, height: 900 });
 				const where = `${state} at ${width} px`;
-				const found = await outside(view, count);
+				const found = await outside(view);
 				await expectNoHorizontalScroll(view, where).catch(() => found.push("the page scrolls"));
 				if (found.length) faults[where] = found;
 			}
 		};
-		await read(page, "as it is", 3);
-		await read(page, "spacing", 3);
-		await withLargeText({ playwright, baseURL }, (large) => read(large, "200%", 2));
+		await read(page, "as it is");
+		await read(page, "spacing");
+		await withLargeText({ playwright, baseURL }, (large) => read(large, "200%"));
 
 		await page.setViewportSize(DESKTOP_VIEWPORT);
 		await page.emulateMedia({ forcedColors: "active" });
@@ -1870,6 +1900,18 @@ test.describe("/about/organization", () => {
 			await keepsEdge(table.getByRole("row").nth(1).getByRole("cell").first()),
 		];
 		await page.emulateMedia({ forcedColors: "none" });
+		await rewritePage("organization", { body: [twelve], documents: [] });
+		await page.setViewportSize({ width: 320, height: 900 });
+		await page.goto("/about/organization");
+		const reaches = await table.evaluate((table) => {
+			const frame = table.parentElement!;
+			frame.scrollLeft = frame.scrollWidth;
+			const last = table.querySelector("th:last-child")!.getBoundingClientRect();
+			const { overflowX } = getComputedStyle(frame);
+			return [overflowX, frame.scrollLeft > 0, last.right <= frame.getBoundingClientRect().right];
+		});
+		await expectNoHorizontalScroll(page, "twelve columns at 320 px");
+		await page.setViewportSize(DESKTOP_VIEWPORT);
 		const basic = await createPage("basic-table", { data: { body: [three] } });
 		await publish("pages", basic);
 		await page.goto(`/pages/${basic.slug}`);
@@ -1882,8 +1924,9 @@ test.describe("/about/organization", () => {
 				cell.padding,
 			];
 		});
-		expect({ faults, forced, elsewhere }).toEqual({
+		expect({ faults, forced, reaches, elsewhere }).toEqual({
 			faults: {},
+			reaches: ["auto", true, true],
 			forced: [true, true],
 			elsewhere: ["288px", "0px", "1px", "12px"],
 		});

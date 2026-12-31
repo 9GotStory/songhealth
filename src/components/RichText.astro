@@ -14,7 +14,7 @@
 //
 // A table keeps EmDash's look and scrolls sideways where it does not fit. With `framedTables`,
 // /about/organization's (Feature 021 #712; spec #692 "About"), it stands in a frame and its text
-// wraps, so it never scrolls.
+// wraps, so it scrolls only where its columns can narrow no further.
 import { getEditMeta } from "emdash";
 import { PortableText, type PortableTextBlock } from "emdash/ui";
 import { availableBody } from "../lib/media";

@@ -2360,9 +2360,11 @@ the light hero (§7.9), with `station` and `heart` as its drawings.
   `border-default` line with corners of radius 18, as wide as the column; a header row of `surface-soft` with
   `brand-dark` words at 600; a 1 px `border-default` line between two rows and none between two columns; no
   stripes, and nothing under the pointer. Its words are `15` with a line height of 1.5, 10 px over and under and
-  12 px at the sides of a cell. They wrap inside their cells at every number of columns, so the table never
-  scrolls sideways: six columns on a phone break words. The alignment and the merged cells staff set stay, and
-  the widths staff set give way where the column has no room for them. A table anywhere else on the site keeps
+  12 px at the sides of a cell, 8 px below `sm`. They wrap inside their cells, so a table of up to six columns
+  never scrolls sideways, at a text size of 200 % too: six columns on a phone break words. From `sm` a column is
+  at least as wide as the longest word of its name. A table whose columns can narrow no further scrolls inside
+  its frame. One that ends the text adds no room of its own under it. The alignment and the merged cells staff
+  set stay, and the widths staff set give way where the column has no room for them. A table anywhere else on the site keeps
   EmDash's look and scrolls inside its own box.
 - `tests/browser/public-about.spec.ts` "/about/organization" reads the preview, the text, the table's look and its
   fit by width, and the motion.

@@ -777,13 +777,19 @@
  * src/components/Table.astro), so these stand outside the layers and name more classes than those
  * do. Its stripes and its hover take their colour from `--color-bg-subtle` and `--color-surface`.
  * It sets each table's least width, 96 px a column, in a `style` attribute, which only
- * `!important` undoes: without it the text wraps in its cells and nothing scrolls. The frame clips
- * the cells to its corners.
+ * `!important` undoes: without it the text wraps in its cells. The room at a cell's sides is in px,
+ * so that larger text does not take the columns' width. EmDash's `overflow-x: auto` on the frame
+ * clips the cells to its corners, and scrolls a table whose columns can narrow no further, which
+ * six at a text size of 200 % on a phone do not reach.
  */
 .rich-text.framed-tables .emdash-table-wrapper {
-	overflow: hidden;
 	border: 1px solid var(--color-border-default);
 	border-radius: var(--radius-18);
+}
+
+/* EmDash's own 24 px under a table would add to the room under the text. */
+.rich-text.framed-tables > .emdash-table-wrapper:last-child {
+	margin-bottom: 0;
 }
 
 .rich-text.framed-tables .emdash-table {
@@ -796,7 +802,11 @@
 
 .rich-text.framed-tables .emdash-table tr > :is(th, td) {
 	border: 0 solid var(--color-border-default);
-	padding: 0.625rem 0.75rem;
+	padding: 10px 8px;
+
+	@media (width >= 40rem) {
+		padding: 10px 12px;
+	}
 }
 
 .rich-text.framed-tables .emdash-table :is(tr + tr, thead + tbody > tr) > :is(th, td) {
@@ -806,4 +816,9 @@
 .rich-text.framed-tables .emdash-table tr > th {
 	background: var(--color-surface-soft);
 	color: var(--color-brand-dark);
+
+	/* A column is as wide as its name's longest word, where the page has the room. */
+	@media (width >= 40rem) {
+		overflow-wrap: break-word;
+	}
 }
