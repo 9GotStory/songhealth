@@ -13,7 +13,7 @@
 // and shows at once.
 import EmptyPanel from "../../components/EmptyPanel.astro";
 import InnerHero from "../../components/InnerHero.astro";
-import ServiceCard from "../../components/ServiceCard.astro";
+import ServiceCardGrid from "../../components/ServiceCardGrid.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { ITA_PATH, itaYearPath, itaYears } from "../../lib/ita";
 import { publishedMoits } from "../../lib/moits";
@@ -38,27 +38,24 @@ const TINTS = ["sage", "sky", "peach", "sun"] as const;
 		around={{ topLeft: "ita", topRight: "shield" }}
 	/>
 	<section class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
-		{years.length > 0 ? (
-			<ul class="page-container grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4 wide:gap-6">
-				{years.map(({ year, count }, index) => (
-					<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
-						<ServiceCard
-							href={itaYearPath(year)}
-							category="ปีงบประมาณ"
-							title={String(year)}
-							numeral
-							summary={`ตัวชี้วัด ${count} รายการ`}
-							level={2}
-							drawing="ita"
-							tint={TINTS[index % TINTS.length]}
-						/>
-					</li>
-				))}
-			</ul>
-		) : (
-			<div class="page-container">
+		<div class="page-container">
+			{years.length > 0 ? (
+				<ServiceCardGrid
+					perRow={4}
+					cards={years.map(({ year, count }, index) => ({
+						href: itaYearPath(year),
+						category: "ปีงบประมาณ",
+						title: String(year),
+						numeral: true,
+						summary: `ตัวชี้วัด ${count} รายการ`,
+						level: 2,
+						drawing: "ita",
+						tint: TINTS[index % TINTS.length],
+					}))}
+				/>
+			) : (
 				<EmptyPanel drawing="ita" message="ยังไม่มีข้อมูล ITA" />
-			</div>
-		)}
+			)}
+		</div>
 	</section>
 </SiteLayout>

@@ -8,43 +8,35 @@
 // unit (#61 comment 6514145827, 2026-10-30). Past about 100 people, the agreed next step is links
 // to each unit, not pages.
 //
-// The page opens on the deep field with the list heading (Feature 012 #370; spec #365 decisions 4,
-// 8, 9 and 12; ListHeading), under the label "เกี่ยวกับเรา" with the users-round icon, and no link.
-// Over the field's lower edge (ListBody) each unit takes its own white panel, 24 px apart, its
-// people inside as compact rows (UnitPanel). Each panel reveals as it comes into the window (spec
-// #365 "Motion"); with no one the empty state lies over the edge and shows at once.
-import UsersRound from "@lucide/astro/icons/users-round";
+// The page opens on the About pages' hero, with the six pages as chips (AboutHero.astro; Feature
+// 021 #712; Product Owner, 2026-12-31: #712 comment 8259886955). On the page's colour under it each
+// unit takes its own white panel, 24 px apart, its people inside as compact rows (Feature 012 #370;
+// spec #365 decision 12; UnitPanel), as they stay until #713. Each panel reveals as it comes into
+// the window; with no one the empty state shows at once.
+import AboutHero from "../../components/AboutHero.astro";
 import EmptyState from "../../components/EmptyState.astro";
-import ListBody from "../../components/ListBody.astro";
-import ListHeading from "../../components/ListHeading.astro";
 import UnitPanel from "../../components/UnitPanel.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
-import { ABOUT_TITLE, PERSONNEL_PAGE } from "../../lib/about";
+import { PERSONNEL_PAGE } from "../../lib/about";
 import { listPersonnelByUnit } from "../../lib/personnel";
 
-const { path, title, lead } = PERSONNEL_PAGE;
+const { path, title, lead, around } = PERSONNEL_PAGE;
 const groups = await listPersonnelByUnit();
 ---
 
 <SiteLayout title={title} section="about" description={lead} canonical={path}>
-	<ListHeading
-		section="about"
-		crumbs={[{ label: title }]}
-		label={ABOUT_TITLE}
-		title={title}
-		lead={lead}
-	>
-		<UsersRound slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<ListBody>
-		{groups.length > 0 ? (
-			<div class="flex flex-col gap-6">
-				{groups.map(({ unit, people }, index) => (
-					<UnitPanel unit={unit} people={people} headingId={`unit-${index + 1}`} />
-				))}
-			</div>
-		) : (
-			<EmptyState message="ยังไม่มีข้อมูลบุคลากร" />
-		)}
-	</ListBody>
+	<AboutHero path={path} title={title} lead={lead} next="bg-page" around={around} />
+	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			{groups.length > 0 ? (
+				<div class="flex flex-col gap-6">
+					{groups.map(({ unit, people }, index) => (
+						<UnitPanel unit={unit} people={people} headingId={`unit-${index + 1}`} />
+					))}
+				</div>
+			) : (
+				<EmptyState message="ยังไม่มีข้อมูลบุคลากร" />
+			)}
+		</div>
+	</div>
 </SiteLayout>

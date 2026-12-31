@@ -147,7 +147,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
   #242 comment 6797113372, item 1). Every
   row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
-  `surface-soft`, its icon `brand-primary`, its type `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
+  `surface-soft`, its icon `brand-primary`; §3.2; spec #417 decision 12; spec #432 decision 10), which
   holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
   #704), and so are a file row's (`FileRow`: §7.3; #704)
   and a directory row's (`DirectoryRow`: §7.3; #706, #708), a MOIT's number in it `brand-dark` (#709).
@@ -261,7 +261,7 @@ Read "Every test", then the heading that fits the ticket's tests.
   assertions after their failing line or failed inside a loop
   (`tests/browser/stopped-short-reporter.ts`): a red run's is empty, each test failing at its last
   assertion (#298 retro: two tests judged the new case first and two inside a loop). A shared
-  helper that reads a structure the page lacks altogether, such as `testListOnField` on a page
+  helper that reads a structure the page lacks altogether, such as `testHeadingOnField` on a page
   before its deep field, stops at its first reading of it: the evidence log names those lines as
   such stops, and no other test stops short (#339 and #366 retros: the field's label and the
   empty-state loop).
@@ -319,7 +319,7 @@ Read "Every test", then the heading that fits the ticket's tests.
   (`pressLowerCorner`, which reads the corner's radius), and Enter (#244 retro: a tile lay in
   front of the large News card's link, and no test pressed it). A card on a page with no entry
   behind it, such as `/about`'s destinations, takes the same three in its page's
-  suite instead, each press through `pressInside` (`expectDestinationCardsUnderPointer`; #420
+  suite instead, each press through `pressInside` (`serviceCardAnswers`; #420
   retro: the cards reached review without them).
 - Every page of a suite prefers reduced motion (`playwright.config.ts`), so a test reads a page
   that stands still. A test of something that moves only where motion is allowed, such as a card
@@ -370,7 +370,7 @@ Read "Every test", then the heading that fits the ticket's tests.
   file's type and size read "PDF, 2 KB", shorter than the demo dataset's longest, "PDF, 12.8 KB",
   so a test that places a download's words gives `uploadSyntheticPdf` 12,083 bytes, "PDF, 11.8 KB"
   (#317 retro: at 320 px the download broke "(PDF, 11.8" from "KB)", and only the frontend gate
-  saw it); `expectSecondLinkPlaces` fails a download without such a size (#366 retro).
+  saw it).
 - A fixture's label carries `SYNTHETIC_FIXTURE_MARK` before its words and a suffix after them,
   some 33 characters more than a real label, so a row of such labels can wrap where real ones
   would not. A

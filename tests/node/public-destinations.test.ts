@@ -3,9 +3,8 @@
 //
 // - /health shows Health Content and Health Reports, in that order; /about its six sub-pages in
 //   `01` §3 order. Each card links to the destination's address and is named by the destination's
-//   name. /about's carries the icon its page shows in its heading; โครงสร้างองค์กร, whose page has
-//   no heading icon, carries `network`. /health's shows a drawing in its place, chosen by its
-//   address (src/lib/drawing-choice.ts; Feature 021 #708).
+//   name. /about's name a drawing and a tint of their own (Feature 021 #712; spec #692 "About");
+//   /health's drawing is chosen by its address (src/lib/drawing-choice.ts; #708).
 // - A card's summary is the lead its destination's page opens with. โครงสร้างองค์กร's is the
 //   published `organization` Basic Page's summary, and it has none while that page is not
 //   published or gives none.
@@ -16,12 +15,8 @@ import { describe, it } from "node:test";
 import { aboutDestinations } from "../../src/lib/about.ts";
 import { HEALTH_DESTINATIONS } from "../../src/lib/health.ts";
 
-/** A destination as the card shows it: its address, name, icon and summary. */
-const shown = (destinations: ReturnType<typeof aboutDestinations>) =>
-	destinations.map(({ href, title, icon, summary }) => ({ href, title, icon, summary }));
-
 describe("/health's destinations", () => {
-	it("are Health Content then Health Reports, each with its list's lead and no icon", () => {
+	it("are Health Content then Health Reports, each with its list's lead", () => {
 		assert.deepEqual(HEALTH_DESTINATIONS, [
 			{
 				href: "/health/content",
@@ -44,50 +39,56 @@ describe("/about's destinations", () => {
 		{
 			href: "/about/leadership",
 			title: "ผู้บริหาร",
-			icon: "user-round",
+			drawing: "people",
+			tint: "sky",
 			summary: "ผู้บริหารของสำนักงานสาธารณสุขอำเภอสอง",
 		},
 		{
 			href: "/about/personnel",
 			title: "บุคลากร",
-			icon: "users-round",
+			drawing: "care",
+			tint: "peach",
 			summary: "บุคลากรของสำนักงานสาธารณสุขอำเภอสอง แยกตามหน่วยงาน",
 		},
 		{
 			href: "/about/policies",
 			title: "นโยบาย",
-			icon: "scroll-text",
+			drawing: "shield",
+			tint: "sun",
 			summary: "เอกสารนโยบายของสำนักงานสาธารณสุขอำเภอสอง",
 		},
 		{
 			href: "/about/plans",
 			title: "แผนงาน",
-			icon: "clipboard-list",
+			drawing: "document",
+			tint: "mint",
 			summary: "เอกสารแผนงานของสำนักงานสาธารณสุขอำเภอสอง",
 		},
 		{
 			href: "/about/results",
 			title: "ผลการดำเนินงาน",
-			icon: "chart-column",
+			drawing: "folder",
+			tint: "blue",
 			summary: "เอกสารผลการดำเนินงานของสำนักงานสาธารณสุขอำเภอสอง",
 		},
 	];
 	const organization = (summary: string | undefined) => ({
 		href: "/about/organization",
 		title: "โครงสร้างองค์กร",
-		icon: "network",
+		drawing: "station",
+		tint: "sage",
 		summary,
 	});
 
 	it("are the six sub-pages in `01` §3 order, โครงสร้างองค์กร first with the organization page's summary", () => {
 		const summary = "โครงสร้างการบริหารงานของสำนักงาน";
-		assert.deepEqual(shown(aboutDestinations(summary)), [organization(summary), ...LISTS]);
+		assert.deepEqual(aboutDestinations(summary), [organization(summary), ...LISTS]);
 	});
 
 	it("give โครงสร้างองค์กร no summary while its page is not published or gives none", () => {
 		for (const summary of [undefined, "", "   "]) {
 			assert.deepEqual(
-				shown(aboutDestinations(summary)),
+				aboutDestinations(summary),
 				[organization(undefined), ...LISTS],
 				`organization summary ${JSON.stringify(summary)}`,
 			);

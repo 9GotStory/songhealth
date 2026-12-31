@@ -1,10 +1,10 @@
 ---
 // A card with a drawing (Feature 021 #695; spec #692 "Service card"), first for the Homepage's
 // Frequently Used Services, then a Health Service's page (#706), the Service catalog (#707), the
-// Health hub's destinations (#708) and the ITA landing's fiscal years (#709): one link over a tint,
-// with a wave behind its words, the name, the whole summary where there is one, arrow-right in a
-// white circle and a drawing at the right. The catalog's card names a Service Category over the
-// name, and a fiscal year's says what its number is there.
+// Health hub's destinations (#708), the ITA landing's fiscal years (#709) and /about's six pages
+// (#712): one link over a tint, with a wave behind its words, the name, the whole summary where
+// there is one, arrow-right in a white circle and a drawing at the right. The catalog's card names
+// a Service Category over the name, and a fiscal year's says what its number is there.
 //
 // The card's tint goes by its place among the page's cards, in turn through six (docs/design/
 // DESIGN.md §3.1): mint, sky, peach, blue, sun and sage. A card on a page with tints of its own
@@ -27,6 +27,7 @@
 // The card's own space is in px and its breaks in rem, so a visitor's larger text size takes no
 // room from the words: where that size leaves the card under 14 rem, the drawing goes under them.
 import ArrowRight from "@lucide/astro/icons/arrow-right";
+import type { CardTint } from "../lib/destinations";
 import type { DrawingName } from "../lib/drawing-choice";
 import ChosenDrawing from "./ChosenDrawing.astro";
 import CardWave from "./drawings/CardWave.astro";
@@ -44,11 +45,11 @@ interface Props {
 	level?: 2 | 3;
 	drawing: DrawingName;
 	/** The card's tint: by its name, or by the card's place among the page's cards, from 0. */
-	tint: keyof typeof TINTS | number;
+	tint: CardTint | number;
 }
 
 /** The six tints in turn, each from itself to its lighter mix with the white under it. */
-const TINTS = {
+const TINTS: Record<CardTint, string> = {
 	mint: "from-plain-visual-to to-plain-visual-to/42",
 	sky: "from-sky to-sky/42",
 	peach: "from-peach to-peach/42",

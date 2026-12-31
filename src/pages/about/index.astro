@@ -1,6 +1,6 @@
 ---
 // The office information page, /about (Feature 003 #60; spec #51 "Public reads" (Basic Pages,
-// About), `03` §5 and §14).
+// About), `03` §5 and §14; Feature 021 #712: spec #692 "About").
 //
 // It renders the reserved Basic Page `about` (src/lib/basic-pages.ts) and links to every About
 // sub-page (src/lib/about.ts). Without a published `about` page it still answers, titled
@@ -8,25 +8,18 @@
 // here only through its signed preview link, which /pages/about passes on. As the section's
 // landing page, its breadcrumb ends at the section, เกี่ยวกับเรา, whatever the page's title.
 //
-// It opens on a list's deep field (Feature 012 #371; spec #365 "`/about`", decisions 2, 8 and 10;
-// DeepField.astro `kind="list"`, the small glow and the large ring from `lg`) with a Basic Page's
-// header (PostHeader.astro): the page's title as the H1 and its summary, or the H1 เกี่ยวกับเรา and
-// no lead without the page. The field's content ends 96 px above its lower edge below `sm` and
-// 128 px from `sm`, as a list's heading's (ListHeading.astro), and the six sub-pages follow over
-// that edge (ListBody.astro) as white cards (Feature 014 #420; spec
-// #417 "The cards"; HomeServiceCard): each name an H2, with its page's heading icon
-// and from `sm` its page's lead, and for โครงสร้างองค์กร `network` and the published `organization`
-// Basic Page's summary, none while that page is not published (src/lib/about.ts); one to a row
-// below `sm`, two from `sm` and three from `lg`, 12 px apart below `sm` and 20 px from `sm`, each
-// revealed as it comes into the window (`scroll-reveal`). 48 px under them follow the page's body
-// and related Documents (BasicPageText.astro), which show at once; with
-// neither the page ends with the cards. The page passes no `crumbs` to the shell, which
-// then shows no breadcrumb above the page, since the header shows it on the field.
-import BasicPageText from "../../components/BasicPageText.astro";
-import DeepField from "../../components/DeepField.astro";
-import HomeServiceCard from "../../components/HomeServiceCard.astro";
-import ListBody from "../../components/ListBody.astro";
-import PostHeader from "../../components/PostHeader.astro";
+// It opens on the light hero, centred (InnerHero.astro), with the page's title and its summary, or
+// the H1 เกี่ยวกับเรา alone without the page. Its six sub-pages follow on the page's colour as cards
+// with a drawing (ServiceCardGrid.astro), three to a row from `lg`: each named by an H2, with a
+// tint of its own and its page's lead, โครงสร้างองค์กร's the published `organization` Basic Page's
+// summary, none while that page is not published. Under them the page's body and the published
+// Documents it links to stand in one column on white (StoryText.astro, RelatedDocuments.astro);
+// with neither the page ends with the cards.
+import InnerHero from "../../components/InnerHero.astro";
+import RelatedDocuments from "../../components/RelatedDocuments.astro";
+import RichText from "../../components/RichText.astro";
+import ServiceCardGrid from "../../components/ServiceCardGrid.astro";
+import StoryText from "../../components/StoryText.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { ABOUT_TITLE, aboutDestinations } from "../../lib/about";
 import { basicPagePath, publishedSummary, readBasicPage } from "../../lib/basic-pages";
@@ -41,6 +34,8 @@ const [page, organizationSummary] = await Promise.all([
 ]);
 const data = page?.entry.data;
 const title = data?.title ?? ABOUT_TITLE;
+const body = data?.body ?? [];
+const documents = page?.documents ?? [];
 ---
 
 <SiteLayout
@@ -58,21 +53,27 @@ const title = data?.title ?? ABOUT_TITLE;
 	}
 	noindex={page?.isPreview}
 >
-	<DeepField kind="list">
-		<div class="page-container relative pt-6 pb-24 sm:pb-32">
-			<PostHeader section="about" crumbs={[]} title={title} summary={data?.summary} />
+	<InnerHero
+		section="about"
+		crumbs={[]}
+		title={title}
+		summary={data?.summary}
+		next="bg-page"
+		card={false}
+		around={{ topLeft: "people", topRight: "station" }}
+	/>
+	<section class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			<ServiceCardGrid
+				perRow={3}
+				cards={aboutDestinations(organizationSummary).map((card) => ({ ...card, level: 2 }))}
+			/>
 		</div>
-	</DeepField>
-	<ListBody>
-		<div class="flex flex-col gap-12">
-			<ul class="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-				{aboutDestinations(organizationSummary).map((destination) => (
-					<li class="scroll-reveal min-w-0">
-						<HomeServiceCard destination={destination} />
-					</li>
-				))}
-			</ul>
-			{page && <BasicPageText page={page} />}
-		</div>
-	</ListBody>
+	</section>
+	{(body.length > 0 || documents.length > 0) && (
+		<StoryText loose>
+			{body.length > 0 && <RichText value={body} />}
+			<RelatedDocuments documents={documents} look="story" />
+		</StoryText>
+	)}
 </SiteLayout>

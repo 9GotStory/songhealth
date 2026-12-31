@@ -20,8 +20,7 @@
 	--color-brand-dark: #123c33;
 	/*
 	 * A status that needs attention (StatusLabel), the skip link and the focus ring on dark surfaces.
-	 * The
-	 * tile of a destination's card on /about under the pointer. On the field under a
+	 * On the field under a
 	 * list's heading (spec #280): the heading's icon tile and the search pill's
 	 * submit button. The rows' light tile (Feature 014 #418) and an Announcement's date tile (#702)
 	 * hold none. The ring of the featured first leader on /about/leadership (Feature 012
@@ -580,9 +579,8 @@
  * The entrance of a part of a page's heading as the page opens: it rises 28 px into its place while
  * it fades in, after --hero-enter-delay. A list's heading and its lead enter this way
  * (src/components/ListHeading.astro; spec #280 "Motion"), the search pill of /search and of the 404
- * page after them (SearchPill.astro; spec #432 "Motion"), and so
- * do a page's header on the field (src/components/PostHeader.astro; spec #311 "Motion"). The
- * Homepage's hero has none: its drawings alone move.
+ * page after them (SearchPill.astro; spec #432 "Motion"). A light hero has none: its drawings
+ * alone move.
  */
 @utility hero-enter {
 	@media screen and (prefers-reduced-motion: no-preference) {
@@ -770,5 +768,57 @@
 	.rich-text :where(img, video, iframe) {
 		max-width: 100%;
 		height: auto;
+	}
+}
+
+/*
+ * A table in a frame, on /about/organization (RichText.astro `framedTables`; Feature 021 #712).
+ * EmDash gives a table its look in unlayered, scoped styles (emdash 1.1.0
+ * src/components/Table.astro), so these stand outside the layers and are more specific, those of a
+ * cell by the `tr` alone. Its stripes and its hover take their colour from `--color-bg-subtle` and
+ * `--color-surface`. It sets each table's least width, 96 px a column or the widths staff set, in a
+ * `style` attribute, which only `!important` undoes: without it the text wraps in its cells. The
+ * room at a cell's sides is in px, so that larger text does not take the columns' width. EmDash's
+ * `overflow-x: auto` on the frame clips the cells to its corners, and scrolls a table whose columns
+ * can narrow no further, which six at a text size of 200 % on a phone do not reach.
+ */
+.rich-text.framed-tables .emdash-table-wrapper {
+	border: 1px solid var(--color-border-default);
+	border-radius: var(--radius-18);
+}
+
+/* EmDash's own 24 px under a table would add to the room under the text. */
+.rich-text.framed-tables > .emdash-table-wrapper:last-child {
+	margin-bottom: 0;
+}
+
+.rich-text.framed-tables .emdash-table {
+	--color-surface: transparent;
+	--color-bg-subtle: transparent;
+	min-width: 0 !important;
+	font-size: var(--text-15);
+	line-height: 1.5;
+}
+
+.rich-text.framed-tables .emdash-table tr > :is(th, td) {
+	border: 0 solid var(--color-border-default);
+	padding: 10px 8px;
+
+	@media (width >= 40rem) {
+		padding: 10px 12px;
+	}
+}
+
+.rich-text.framed-tables .emdash-table :is(tr + tr, thead + tbody > tr) > :is(th, td) {
+	border-top-width: 1px;
+}
+
+.rich-text.framed-tables .emdash-table tr > th {
+	background: var(--color-surface-soft);
+	color: var(--color-brand-dark);
+
+	/* A column is as wide as its name's longest word, where the page has the room. */
+	@media (width >= 40rem) {
+		overflow-wrap: break-word;
 	}
 }

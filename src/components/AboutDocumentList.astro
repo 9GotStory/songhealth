@@ -1,22 +1,17 @@
 ---
-// An About Document page (Feature 003 #60; spec #51 "Public reads" (About), `03` §5 and §14): the
-// published Documents of one Document Type, newest publication first as in the Document repository
-// (src/lib/documents.ts listDocuments), a fixed number per page with the page number in the query
-// string. /about/policies, /about/plans and /about/results each render it for their type
-// (src/lib/about.ts).
+// An About Document page (Feature 003 #60; spec #51 "Public reads" (About), `03` §5 and §14;
+// Feature 021 #712: spec #692 "About"): the published Documents of one Document Type, newest
+// publication first as in the Document repository (src/lib/documents.ts listDocuments), a fixed
+// number per page with the page number in the query string. /about/policies, /about/plans and
+// /about/results each render it for their type (src/lib/about.ts).
 //
-// The page opens on the deep field (Feature 012 #366; spec #365 decisions 4 and 5; ListHeading),
-// under the label "เกี่ยวกับเรา" with the page's own icon, which the page passes in the `icon` slot,
-// and no link. The rows, the empty states and the pager follow over the field's lower edge
-// (ListBody): Document rows with their downloads (DocumentDownloadRow), 14 px
-// apart, each revealed as it comes into the window (spec #365 "Motion").
-import DocumentDownloadRow from "./DocumentDownloadRow.astro";
-import EmptyState from "./EmptyState.astro";
-import ListBody from "./ListBody.astro";
-import ListHeading from "./ListHeading.astro";
-import Pagination from "./Pagination.astro";
+// It opens on the About pages' hero, with the six pages as chips (AboutHero.astro). The Documents
+// follow as file rows with their pager (DocumentList.astro).
+import AboutHero from "./AboutHero.astro";
+import DocumentList from "./DocumentList.astro";
+import EmptyPanel from "./EmptyPanel.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
-import { ABOUT_TITLE, type AboutDocumentList } from "../lib/about";
+import type { AboutDocumentList } from "../lib/about";
 import { listDocuments } from "../lib/documents";
 import { PAGE_PARAM, pageHref, parsePageNumber } from "../lib/pagination";
 
@@ -25,43 +20,15 @@ interface Props {
 }
 
 const { list } = Astro.props;
+const { path, title, lead, around } = list;
 const page = parsePageNumber(Astro.url.searchParams.get(PAGE_PARAM));
 const { entries, hasMore } = await listDocuments(page, { type: list.type, topic: "", year: "" });
-const listUrl = new URL(list.path, Astro.url);
+const listUrl = new URL(path, Astro.url);
 ---
 
-<SiteLayout
-	title={list.title}
-	section="about"
-	description={list.lead}
-	canonical={pageHref(listUrl, page)}
->
-	<ListHeading
-		section="about"
-		crumbs={[{ label: list.title }]}
-		label={ABOUT_TITLE}
-		title={list.title}
-		lead={list.lead}
-	>
-		<slot name="icon" slot="icon" />
-	</ListHeading>
-	<ListBody>
-		{entries.length > 0 ? (
-			<ul class="flex flex-col gap-3.5">
-				{entries.map((document) => (
-					<li class="scroll-reveal">
-						<DocumentDownloadRow document={document} />
-					</li>
-				))}
-			</ul>
-		) : page > 1 ? (
-			<EmptyState
-				message="ไม่พบเอกสารในหน้านี้"
-				action={{ href: pageHref(listUrl, 1), label: "กลับไปหน้าแรกของรายการ" }}
-			/>
-		) : (
-			<EmptyState message={`ยังไม่มีเอกสาร${list.title}`} />
-		)}
-		{entries.length > 0 && <Pagination page={page} hasMore={hasMore} />}
-	</ListBody>
+<SiteLayout title={title} section="about" description={lead} canonical={pageHref(listUrl, page)}>
+	<AboutHero path={path} title={title} lead={lead} next="bg-page" around={around} />
+	<DocumentList entries={entries} page={page} hasMore={hasMore} listUrl={listUrl}>
+		<EmptyPanel drawing="folder" message={`ยังไม่มีเอกสาร${title}`} />
+	</DocumentList>
 </SiteLayout>

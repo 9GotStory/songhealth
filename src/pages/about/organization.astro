@@ -1,27 +1,54 @@
 ---
 // The organization page, /about/organization (Feature 003 #60; spec #51 "Public reads" (Basic
-// Pages), `03` §5 and §14): the reserved Basic Page `organization` under เกี่ยวกับเรา
-// (src/lib/basic-pages.ts). Without a published one it answers the site 404 like any Basic Page;
-// a draft opens here only through its signed preview link, which /pages/organization passes on.
-// It opens on the deep field (src/components/BasicPageContent.astro), its breadcrumb going through
-// เกี่ยวกับเรา.
-import BasicPageContent from "../../components/BasicPageContent.astro";
+// Pages), `03` §5 and §14; Feature 021 #712: spec #692 "About"): the reserved Basic Page
+// `organization` under เกี่ยวกับเรา (src/lib/basic-pages.ts). Without a published one it answers the
+// site 404 like any Basic Page; a draft opens here only through its signed preview link, which
+// /pages/organization passes on.
+//
+// It opens on the About pages' hero with its title, its summary and the six pages as chips
+// (AboutHero.astro). Its body, whose tables stand in a frame (RichText.astro), and the published
+// Documents it links to (RelatedDocuments.astro) follow in one column on white (StoryText.astro). A
+// page with neither ends with its hero.
+import AboutHero from "../../components/AboutHero.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
+import RelatedDocuments from "../../components/RelatedDocuments.astro";
+import RichText from "../../components/RichText.astro";
+import StoryText from "../../components/StoryText.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { basicPagePath, readBasicPage } from "../../lib/basic-pages";
 
 const page = await readBasicPage("organization");
 if (!page) return Astro.rewrite("/404");
-const { entry, isPreview } = page;
+const { entry, isPreview, documents } = page;
 const data = entry.data;
+const body = data.body ?? [];
+const hasText = body.length > 0 || documents.length > 0;
+const path = basicPagePath("organization");
 ---
 
 <SiteLayout
 	title={data.seo?.title || data.title}
 	section="about"
 	description={data.summary ?? undefined}
-	canonical={basicPagePath("organization")}
+	canonical={path}
 	entry={{ collection: "pages", id: data.id, slug: entry.id, publishedAt: data.publishedAt }}
 	noindex={isPreview}
 >
-	<BasicPageContent page={page} section="about" />
+	<article>
+		<AboutHero
+			path={path}
+			title={data.title}
+			summary={data.summary}
+			next={hasText ? "surface-base" : "bg-page"}
+			around={{ topLeft: "station", topRight: "document" }}
+		/>
+		{hasText ? (
+			<StoryText loose>
+				{body.length > 0 && <RichText value={body} framedTables />}
+				<RelatedDocuments documents={documents} look="story" />
+			</StoryText>
+		) : (
+			<HeroSpacer />
+		)}
+	</article>
 </SiteLayout>

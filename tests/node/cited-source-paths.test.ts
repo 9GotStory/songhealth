@@ -158,7 +158,7 @@ describe("cited source paths", () => {
 	});
 
 	it("stay whole on one comment line", async () => {
-		// A path broken at a slash, "(src/components/" with "PostHeader.astro)" on the next line,
+		// A path broken at a slash, "(src/components/" with "InnerHero.astro)" on the next line,
 		// matches no cited path, so the checks below never see it (#345 retro). A comment line that
 		// ends in such a folder, with the next line a comment, keeps the whole path on one line.
 		const broken: string[] = [];

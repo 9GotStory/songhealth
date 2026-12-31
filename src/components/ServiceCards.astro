@@ -1,13 +1,13 @@
 ---
 // Services as cards with a drawing (ServiceCard.astro) on an inner page: the Service catalog and
-// the Services a Health Service offers (Feature 021 #706, #707; spec #692 "Service card"). Three to
-// a row from `lg`, two from `sm` and one below, at any count. Each card takes its tint by its place
-// and reveals as it comes into the window.
+// the Services a Health Service offers (Feature 021 #706, #707; spec #692 "Service card"), three to
+// a row from `lg` (ServiceCardGrid.astro). Each card takes its tint by its place.
 import type { ComponentProps } from "astro/types";
 import { drawingForIcon } from "../lib/drawing-choice";
 import { servicePath } from "../lib/service-catalog";
 import type { ServiceData } from "../lib/services";
-import ServiceCard from "./ServiceCard.astro";
+import type ServiceCard from "./ServiceCard.astro";
+import ServiceCardGrid from "./ServiceCardGrid.astro";
 
 interface Props extends Pick<ComponentProps<typeof ServiceCard>, "level"> {
 	services: Array<{
@@ -21,18 +21,15 @@ interface Props extends Pick<ComponentProps<typeof ServiceCard>, "level"> {
 const { services, level } = Astro.props;
 ---
 
-<ul class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 wide:gap-6">
-	{services.map(({ id, data, category }, index) => (
-		<li class="scroll-reveal min-w-0 [--reveal-end:90%]">
-			<ServiceCard
-				href={servicePath(id)}
-				title={data.title}
-				summary={data.summary}
-				category={category}
-				level={level}
-				drawing={drawingForIcon(data.icon)}
-				tint={index}
-			/>
-		</li>
-	))}
-</ul>
+<ServiceCardGrid
+	perRow={3}
+	cards={services.map(({ id, data, category }, index) => ({
+		href: servicePath(id),
+		title: data.title,
+		summary: data.summary,
+		category,
+		level,
+		drawing: drawingForIcon(data.icon),
+		tint: index,
+	}))}
+/>

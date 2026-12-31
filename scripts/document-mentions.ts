@@ -5,8 +5,8 @@
 //
 // It prints the line, the heading it stands under and some 110 characters on each side, however
 // long the line is (#710 retro: rows of docs/design/DESIGN.md §7.1 run to 2,000 characters, and a
-// search cut at 700 hid the sentence that a MOIT's page used PostHeader). A name is found in any
-// case, across a line's end and with a hyphen (#708 retro: "Health Report", wrapped between its
+// search cut at 700 hid the sentence that named a component a MOIT's page used). A name is found in
+// any case, across a line's end and with a hyphen (#708 retro: "Health Report", wrapped between its
 // words, hid a paragraph). It ends with how often each word stands there. --before leaves out what
 // follows a heading, such as "## 13." for DESIGN.md's change history.
 

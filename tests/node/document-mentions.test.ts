@@ -13,20 +13,20 @@ const DOCUMENT = [
 	"# Design",
 	"## 7. Components",
 	"### 7.1 Families",
-	`| Posts | ${filler(200)}\`PostHeader\` heads a MOIT's page ${filler(200)}|`,
+	`| Posts | ${filler(200)}\`InnerHero\` heads a MOIT's page ${filler(200)}|`,
 	"The card lies on a Health",
 	"  Report's page, a health-report's row.",
 	"## 13. History",
-	"PostHeader was new.",
+	"InnerHero was new.",
 ].join("\n");
 
 describe("the places a document names a word", () => {
 	it("shows the words around a hit far inside a long line, and not the line", () => {
-		const [hit, ...more] = mentions(DOCUMENT, ["PostHeader"], { before: "## 13." });
+		const [hit, ...more] = mentions(DOCUMENT, ["InnerHero"], { before: "## 13." });
 		assert.deepEqual(more, []);
 		assert.equal(hit.line, 4);
 		assert.equal(hit.section, "7.1 Families");
-		assert.match(hit.words, /^….*`PostHeader` heads a MOIT's page.*…$/);
+		assert.match(hit.words, /^….*`InnerHero` heads a MOIT's page.*…$/);
 		assert.ok(hit.words.length < 300, `${hit.words.length} characters`);
 	});
 
@@ -39,7 +39,7 @@ describe("the places a document names a word", () => {
 
 	it("reads the whole document without `before`, and takes a word's signs as they are", () => {
 		assert.deepEqual(
-			mentions(DOCUMENT, ["PostHeader"], {}).map(({ line, section }) => [line, section]),
+			mentions(DOCUMENT, ["InnerHero"], {}).map(({ line, section }) => [line, section]),
 			[
 				[4, "7.1 Families"],
 				[8, "13. History"],
