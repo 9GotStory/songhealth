@@ -1437,7 +1437,7 @@ test("a sent Feedback answers with its Reference number in one white card in the
 	seen.sizes = sizes;
 	// The fit with the narrowest and the widest letters of the number's alphabet in its place,
 	// eight L's and eight W's: under at 320 and 375 px for both, beside at 639 px for both, and at
-	// 430 px the two sides of the edge, L's beside and W's under. W's are on one line inside the box
+	// 440 px the two sides of the edge, L's beside and W's under. W's are on one line inside the box
 	// at each, at 367 and 368 px too, the two sides of the edge between 19 and 24 px.
 	const placeOf = async (letter: string) => {
 		const numberBox = await number.evaluate(
@@ -1460,7 +1460,7 @@ test("a sent Feedback answers with its Reference number in one white card in the
 	};
 	const letters: Record<number, unknown> = {};
 	const widest: Record<number, unknown> = {};
-	for (const width of [320, 367, 368, 375, 430, 639]) {
+	for (const width of [320, 367, 368, 375, 440, 639]) {
 		await page.setViewportSize({ width, height: 900 });
 		letters[width] = { L: await placeOf("L"), W: await placeOf("W") };
 		widest[width] = await number.evaluate((element) => {
@@ -1481,7 +1481,7 @@ test("a sent Feedback answers with its Reference number in one white card in the
 		367: { L: ["under"], W: ["under"] },
 		368: { L: ["under"], W: ["under"] },
 		375: { L: ["under"], W: ["under"] },
-		430: { L: ["beside"], W: ["under"] },
+		440: { L: ["beside"], W: ["under"] },
 		639: { L: ["beside"], W: ["beside"] },
 	};
 	seen.widest = widest;
@@ -1490,7 +1490,7 @@ test("a sent Feedback answers with its Reference number in one white card in the
 		367: [19.2, 1, true],
 		368: [24, 1, true],
 		375: [24, 1, true],
-		430: [24, 1, true],
+		440: [24, 1, true],
 		639: [24, 1, true],
 	};
 	const under = { fits: false, place: ["under", 12, 0] };
@@ -1902,7 +1902,7 @@ test("the keyboard goes from the breadcrumb through the kinds, the note's link, 
 	expect({ small, missed }).toEqual({ small: [], missed: [[], []] });
 });
 
-test("under forced colours the chip, both cards, each kind and its square, the note, a field, the alert, the sent card, the number's box and the copy button keep an edge, the chosen kind's thicker than another's, and the hero draws no light", async ({
+test("under forced colours the chip, both cards, each kind and its square, the note, a field, the alert, the sent card, the number's box and the copy button keep an edge, the chosen kind's thicker than another's with no word moved, and the hero draws no light", async ({
 	page,
 }) => {
 	await page.emulateMedia({ forcedColors: "active" });
@@ -1910,7 +1910,17 @@ test("under forced colours the chip, both cards, each kind and its square, the n
 	await withOfficeContact(admin, syntheticOfficeContact(), {}, async () => {
 		const parts = feedbackParts(page);
 		await openRefused(page);
+		const nameAt = () =>
+			parts.tiles
+				.nth(2)
+				.getByText(TYPES[2][0], { exact: true })
+				.evaluate((name) => {
+					const { x, y } = name.getBoundingClientRect();
+					return [x, y + scrollY].map(Math.round);
+				});
+		const before = await nameAt();
 		await parts.tiles.nth(2).click();
+		seen.still = String(await nameAt()) === String(before);
 		const widthOf = (index: number) =>
 			parts.tiles
 				.nth(index)
@@ -1938,9 +1948,10 @@ test("under forced colours the chip, both cards, each kind and its square, the n
 		);
 		seen.copy = await keepsEdge(parts.sent.getByRole("button"));
 	});
-	const { chosen, lights, ...edges } = seen;
-	expect({ chosen, lights, edges }).toEqual({
+	const { chosen, still, lights, ...edges } = seen;
+	expect({ chosen, still, lights, edges }).toEqual({
 		chosen: true,
+		still: true,
 		lights: [],
 		edges: Object.fromEntries(Object.keys(edges).map((name) => [name, true])),
 	});
@@ -1968,7 +1979,7 @@ test("every text of the page is whole from 320 to 1,440 px in the form, the refu
 	);
 });
 
-test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone, and the copy button's word stays on one line", async ({
+test("at a text size of 200% on a 320 px screen, where no line holds it, the widest Reference number breaks after a hyphen alone, the copy button's word stays on one line and a refusal's sentence breaks inside no word", async ({
 	playwright,
 	baseURL,
 }) => {
@@ -1997,9 +2008,20 @@ test("at a text size of 200% on a 320 px screen, where no line holds it, the wid
 				(words) =>
 					words.getBoundingClientRect().height / parseFloat(getComputedStyle(words).lineHeight),
 			);
-		expect({ lines, label }, "the widest number and the button at 320 px and 200%").toEqual({
+		await openRefused(large);
+		const word = await feedbackParts(large)
+			.card.getByText(REFUSED_SUMMARY[1], { exact: true })
+			.evaluate((sentence) => {
+				const words = sentence.firstChild!;
+				const range = document.createRange();
+				range.setStart(words, words.textContent!.indexOf("เครื่องหมาย"));
+				range.setEnd(words, words.textContent!.indexOf("เครื่องหมาย") + "เครื่องหมาย".length);
+				return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+			});
+		expect({ lines, label, word }, "the texts at 320 px and 200%").toEqual({
 			lines: ["SH-", "WWWW-", "WWWW"],
 			label: 1,
+			word: 1,
 		});
 	});
 });

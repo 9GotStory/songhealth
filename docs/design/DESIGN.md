@@ -2777,7 +2777,7 @@ pattern below is the one a later form follows. Its words, limits and answers are
   `lightbulb`), then the kind's name in `copy` at 500. The chosen card is `surface-soft` with a
   `brand-dark` edge, doubled by a 1 px line inside it, its square white, and a 20 px
   `circle-check-big` in `brand-primary` at its end, whose room is kept on the others, so a choice moves
-  no word; under forced colours its edge is 3 px where another's is not. Under the pointer the edge
+  no word; under forced colours its edge is 3 px where another's is 1, taken from its padding. Under the pointer the edge
   of a card not chosen is `brand-primary`. Each radio is a real input laid over its whole card, drawn
   as nothing (`appearance: none` with no fill or border, never opacity), with the card as its label,
   so the card takes the pointer and the keyboard (Tab to the group, the arrows between cards), and
@@ -2839,7 +2839,7 @@ pattern below is the one a later form follows. Its words, limits and answers are
   7578700272): "คัดลอก" with the 20 px `copy` in a wrapping row 12 px from the Reference number,
   beside it where the line holds both and under it, at its start, where not. A random number's
   letters move where that is: with the narrowest letters (eight L's) and the widest (eight W's),
-  the button is under both at 320 to 375 px, beside both at 639 px, and at 430 px beside the L's
+  the button is under both at 320 to 375 px, beside both at 639 px, and at 440 px beside the L's
   and under the W's (`public-feedback.spec.ts` "a sent Feedback answers with its Reference
   number…", `letters`). It is an outlined pill: white, a 1 px `border-input` edge, `brand-primary`
   words at label size, semibold, 44 px high at least, `surface-soft` under the pointer, and the page's
