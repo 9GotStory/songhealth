@@ -29,11 +29,13 @@ import {
 	inMoitOrder,
 	itaYearPath,
 	itaYears,
+	itaYearTitle,
 	moitEvidence,
 	moitLabel,
 	moitNeighbours,
 	moitPath,
 	type EvidenceBlock,
+	yearKept,
 } from "../../src/lib/ita.ts";
 import type { DownloadableFile } from "../../src/lib/media.ts";
 import { fileBlock, linkBlock, requirementBlock } from "./ita.helpers.ts";
@@ -270,6 +272,7 @@ describe("moitEvidence", () => {
 		const evidence = await moitEvidence(
 			[
 				fileBlock("คู่มือการประเมิน", "memo.pdf"),
+				fileBlock("คู่มือฉบับเดิม", "deleted.pdf"),
 				requirementBlock("1", "ข้อมูลพื้นฐาน"),
 				linkBlock("1.1 ข้อมูลผู้บริหาร", "/about/leadership"),
 				requirementBlock("1.2", "โครงสร้างหน่วยงาน"),
@@ -282,7 +285,10 @@ describe("moitEvidence", () => {
 
 		assert.deepEqual(
 			evidence.lead.map((pill) => [pill.kind, pill.label]),
-			[["file", "คู่มือการประเมิน"]],
+			[
+				["file", "คู่มือการประเมิน"],
+				["unavailable", "คู่มือฉบับเดิม"],
+			],
 		);
 		assert.deepEqual(
 			evidence.cards.map((card) => ({
@@ -314,8 +320,8 @@ describe("moitEvidence", () => {
 				},
 			],
 		);
-		assert.equal(evidence.total, 4);
-		assert.equal(evidence.unavailable, 2, "the files that cannot be served");
+		assert.equal(evidence.total, 5);
+		assert.equal(evidence.unavailable, 3, "the files that cannot be served, in a card or not");
 	});
 
 	it("offers a file that can be served for download with its type and size, under its uploaded name, and marks one that cannot as unavailable", async () => {
@@ -683,6 +689,19 @@ describe("moitNeighbours", () => {
 			previous: "moit-3-2570",
 			next: "moit-5-2570",
 		});
+	});
+});
+
+describe("yearKept", () => {
+	it("puts a no-break space between พ.ศ. and its year, in a title, a sentence and a label, and leaves other words as they are", () => {
+		assert.deepEqual(
+			[itaYearTitle(2570), "ของปีงบประมาณ พ.ศ. 2570 พร้อมหลักฐาน", "ปีงบประมาณ 2570"].map(yearKept),
+			[
+				"ITA ปีงบประมาณ พ.ศ.\u00a02570",
+				"ของปีงบประมาณ พ.ศ.\u00a02570 พร้อมหลักฐาน",
+				"ปีงบประมาณ 2570",
+			],
+		);
 	});
 });
 

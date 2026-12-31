@@ -1,28 +1,23 @@
 ---
-// A top-level Requirement's card on a MOIT's page (Feature 004 #123; Feature 013 #396; spec #392
-// "A MOIT's page: the body over the field's edge", decision 13; MoitPage.astro): a native
-// <details>, open at first, that closes without JavaScript (Product Owner, 2026-11-02: #123
-// comment 6575260213). It is white with the `card` shadow and radius 24, and its address is
-// #requirement-n, where the table of contents leads.
+// A top-level Requirement's card on a MOIT's page (Feature 004 #123; Feature 021 #710; spec #692
+// "ITA"; MoitPage.astro): a native <details>, open at first, that closes without JavaScript
+// (Product Owner, 2026-11-02: #123 comment 6575260213). It is white with the `soft` shadow and
+// radius 24, and its address is #requirement-n, where the contents lead (MoitContents.astro).
+// While the page's address holds it the card has an outline, since near the page's end the window
+// cannot bring the card to its top (Product Owner, 2026-12-31: #710 comment 8250525383, item 2).
 //
-// - **Its head**, the toggle, has 16 px of padding and 20 px from `sm`, its parts 14 px apart: the
-//   number on the 40 px soft tile (SoftTile), at body size, semibold, hidden from assistive
-//   technology and left out for a Requirement without a number; the title as an H2 at body-large,
-//   semibold, in `text-primary`, whose words still open with the number and a full stop for
-//   assistive technology; "n รายการ" at small size in `brand-dark` on a `surface-soft` pill; and
-//   the 16 px chevron-down in `brand-primary`, turned while the card is open. A summary holds
-//   phrasing content and one heading, so its grid places them. From `sm` the four lie in one line,
-//   centred on each other. Below `sm` the tile, the title and the chevron share the first line, the
-//   count's pill 8 px under that line at the title's left edge; the tile sits at the line's top and
-//   the chevron 12 px down, centred on the tile, or, without a tile, centred on the title's first
-//   line (Product Owner, #396 comment 7080124411, item 2). A one-line title is centred on the tile
-//   (Product Owner, #396 review). DESIGN.md §9.11 holds the sizes.
-// - Its focus ring lies over the field's edge where the card is the first in its column, so it
-//   has the lists' white band (`focus-ring-banded`), and follows the card's radius. Nothing under
-//   the pointer changes its shadow, so the band stays there (#393 note on #396).
-// - **Its body**, while the card holds Evidence or a sub-Requirement: a 1 px `border-default` rule
-//   under the head, then 16 px of padding and 20 px from `sm` around the Requirement's own pills
-//   and each sub-Requirement's section, headed by an H3, semibold, in `text-primary`, 20 px apart.
+// - **Its head**, the toggle: the number on the soft tile (SoftTile), hidden from assistive
+//   technology and left out for a Requirement without a number; the title as an H2, whose words
+//   still open with the number and a full stop for assistive technology; "n รายการ" on a
+//   `surface-soft` pill; and the chevron, turned while the card is open. A summary holds phrasing
+//   content and one heading, so its grid places them. From `sm` the four lie in one line, centred
+//   on each other. Below `sm` the tile, the title and the chevron share the first line, the count's
+//   pill 8 px under that line at the title's left edge; the tile sits at the line's top and the
+//   chevron centred on the tile, or, without a tile, on the title's first line (Product Owner, #396
+//   comment 7080124411, item 2). A one-line title is centred on the tile (Product Owner, #396
+//   review). docs/design/DESIGN.md §9.11 holds the sizes.
+// - **Its body**, while the card holds Evidence or a sub-Requirement: a 1 px rule under the head,
+//   then the Requirement's own Evidence and each sub-Requirement's section under an H3.
 //   src/components/EvidencePills.astro shows the Evidence.
 import ChevronDown from "@lucide/astro/icons/chevron-down";
 import type { MoitEvidence } from "../lib/ita";
@@ -40,23 +35,27 @@ const { card, place } = Astro.props;
 const numbered = card.number !== "";
 ---
 
-<details id={`requirement-${place}`} open class="group rounded-24 bg-surface-base shadow-card">
+<details
+	id={`requirement-${place}`}
+	open
+	class="group rounded-24 bg-surface-base shadow-soft target:outline-2 target:outline-brand-primary forced-colors:border"
+>
 	<summary
 		class:list={[
-			"focus-ring-banded grid cursor-pointer list-none items-center gap-x-3.5 gap-y-2 rounded-24 p-4 sm:p-5 [&::-webkit-details-marker]:hidden",
+			"grid cursor-pointer list-none items-center gap-x-3.5 gap-y-2 rounded-24 p-4 sm:p-5 [&::-webkit-details-marker]:hidden",
 			numbered
 				? "grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
 				: "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto]",
 		]}
 	>
 		{numbered && (
-			<SoftTile class="col-start-1 row-start-1 text-body font-semibold max-sm:self-start">
-				{card.number}
+			<SoftTile class="col-start-1 row-start-1 max-w-28 px-1.5 text-center text-copy leading-[1.5] font-semibold wrap-anywhere max-sm:self-start forced-colors:border">
+				<span class="text-brand-dark">{card.number}</span>
 			</SoftTile>
 		)}
 		<h2
 			class:list={[
-				"row-start-1 text-body-large font-semibold wrap-anywhere text-text-primary",
+				"row-start-1 text-picture-card-title wrap-anywhere text-brand-dark",
 				numbered ? "col-start-2" : "col-start-1",
 			]}
 		>
@@ -65,7 +64,7 @@ const numbered = card.number !== "";
 		</h2>
 		<span
 			class:list={[
-				"row-start-2 justify-self-start rounded-pill bg-surface-soft px-3 py-1 text-small text-brand-dark sm:row-start-1",
+				"row-start-2 justify-self-start rounded-pill bg-surface-soft px-3 py-0.5 text-14 text-brand-dark sm:row-start-1",
 				numbered ? "col-start-2 sm:col-start-3" : "col-start-1 sm:col-start-2",
 			]}
 		>
@@ -76,7 +75,7 @@ const numbered = card.number !== "";
 				"row-start-1 max-sm:self-start",
 				numbered
 					? "col-start-3 max-sm:mt-3 sm:col-start-4"
-					: "col-start-2 max-sm:mt-1.75 sm:col-start-3",
+					: "col-start-2 max-sm:mt-1.25 sm:col-start-3",
 			]}
 		>
 			<ChevronDown class="shrink-0 text-brand-primary group-open:rotate-180" size={16} />
@@ -87,7 +86,7 @@ const numbered = card.number !== "";
 			<EvidencePills pills={card.evidence} />
 			{card.subRequirements.map((sub) => (
 				<section class="flex flex-col gap-2">
-					<h3 class="font-semibold wrap-anywhere text-text-primary">
+					<h3 class="text-small-card-title wrap-anywhere text-text-primary">
 						{sub.number} <ThaiTitle text={sub.title} />
 					</h3>
 					<EvidencePills pills={sub.evidence} />

@@ -13,7 +13,7 @@
 // directory rows (ItaMoitRow) in one panel, which shows at once. A year's page always holds a MOIT,
 // so it has no empty state.
 import SiteLayout from "../layouts/SiteLayout.astro";
-import { inMoitOrder, itaYearLabel, itaYearPath, itaYearTitle } from "../lib/ita";
+import { inMoitOrder, itaYearLabel, itaYearPath, itaYearTitle, yearKept } from "../lib/ita";
 import type { MoitEntry } from "../lib/moits";
 import ChipRow from "./ChipRow.astro";
 import DirectoryPanel from "./DirectoryPanel.astro";
@@ -31,8 +31,6 @@ interface Props {
 const { year, years, moits } = Astro.props;
 const title = itaYearTitle(year);
 const lead = `ตัวชี้วัด MOIT ${moits.length} รายการของปีงบประมาณ พ.ศ. ${year} พร้อมหลักฐานที่เผยแพร่`;
-/** `words` with a no-break space between "พ.ศ." and its year. */
-const yearKept = (words: string) => words.replace("พ.ศ. ", "พ.ศ.\u00a0");
 const chips = years.map((one) => ({
 	href: itaYearPath(one),
 	label: String(one),

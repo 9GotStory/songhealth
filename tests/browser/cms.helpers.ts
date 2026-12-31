@@ -1790,9 +1790,9 @@ for (const [suite, years] of Object.entries(MOIT_YEARS)) {
  * A synthetic MOIT draft of fiscal year `year`, numbered `number`, with `evidence` as its blocks,
  * titled `${mark} ${name} ${label} ${ending}`. The block types are the runtime's own model
  * (seed/seed.json). A refusal throws, and so does a year that MOIT_YEARS does not give to the
- * running suite, or to the one a "mut-" copy is made from (scripts/style-mutants.ts). In #709 a
- * suite counted down into another's years and the one without a MOIT, and the case that reads that
- * year still passed.
+ * running suite, or to the one a "mut-" copy is made from, which scripts/style-mutants.ts names in
+ * MUTATED_SUITE. In #709 a suite counted down into another's years and the one without a MOIT, and
+ * the case that reads that year still passed.
  */
 export async function createSyntheticMoit(
 	actor: CmsActor,
@@ -1806,7 +1806,8 @@ export async function createSyntheticMoit(
 	{ data, ...fields }: DraftFields = {},
 ): Promise<MoitFixture> {
 	// Not test.info().file: public.helpers.ts declares some of the suites' cases.
-	const suite = basename(test.info().titlePath[0]).replace(/^mut-/, "");
+	const file = basename(test.info().titlePath[0]);
+	const suite = file.startsWith("mut-") ? process.env.MUTATED_SUITE : file;
 	if (suiteOfYear.get(year) !== suite) {
 		throw new Error(`createSyntheticMoit: MOIT_YEARS does not give ${year} to ${suite}`);
 	}

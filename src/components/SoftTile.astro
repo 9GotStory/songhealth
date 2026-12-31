@@ -1,8 +1,9 @@
 ---
-// The 40 px soft tile that heads a white panel or card (Feature 012 #370, Feature 013 #396; spec
-// #365 "Personnel", spec #392 "A Requirement card"): `surface-soft` with radius 14, its content
-// centred in `brand-primary`. A unit's panel holds its 20 px users-round in it (UnitPanel.astro),
-// and a MOIT's Requirement card its number (RequirementCard.astro). It is decorative: the heading
+// The soft tile that heads a white panel or card, 40 px at least (Feature 012 #370; Feature 021
+// #710; spec #365 "Personnel", spec #692 "ITA"): `surface-soft` with radius 14, its content centred
+// in `brand-primary` unless `class` says otherwise. A unit's panel holds its 20 px users-round in
+// it (UnitPanel.astro), and a MOIT's Requirement card its number in `brand-dark`, which staff write
+// and which may be longer than the tile (RequirementCard.astro). It is decorative: the heading
 // beside it carries what it shows for assistive technology.
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 <span
 	aria-hidden="true"
 	class:list={[
-		"flex size-10 shrink-0 items-center justify-center rounded-14 bg-surface-soft text-brand-primary",
+		"flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-14 bg-surface-soft text-brand-primary",
 		Astro.props.class,
 	]}
 >

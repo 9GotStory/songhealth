@@ -70,7 +70,6 @@ import {
 	expectSiteNotFound,
 	expectTextsWhole,
 	factsBroken,
-	fieldEdge,
 	fluid,
 	heroFormAsSpecified,
 	heroFormOf,
@@ -91,6 +90,7 @@ import {
 	serviceCardAnswers,
 	serviceCardTints,
 	shownAddress,
+	shownBox,
 	shownWhole,
 	siteTitleParts,
 	smallTargets,
@@ -256,9 +256,19 @@ const tileWords = (row: Locator) =>
 		};
 	});
 
-/** The page's breadcrumb where it lies on the deep field. */
-const fieldCrumbs = (page: Page) =>
-	page.getByTestId("deep-field").getByRole("navigation", { name: "เส้นทางนำทาง" });
+/** The page's breadcrumb in its light hero. */
+const heroCrumbs = (page: Page) =>
+	page.getByTestId("page-hero").getByRole("navigation", { name: "เส้นทางนำทาง" });
+
+/** The two buttons to the MOITs around a MOIT, and the landmark that holds them. */
+function neighboursOf(page: Page) {
+	const landmark = page.getByRole("navigation", { name: "ตัวชี้วัดอื่นในปีงบประมาณเดียวกัน" });
+	return {
+		landmark,
+		previous: landmark.getByRole("link", { name: /^ตัวชี้วัดก่อนหน้า/ }),
+		next: landmark.getByRole("link", { name: /^ตัวชี้วัดถัดไป/ }),
+	};
+}
 
 /** The main navigation's ITA item. */
 const itaItem = (page: Page) => menuEntry(page, "ITA");
@@ -839,7 +849,7 @@ test("on /ita and on a fiscal year's page every text is whole from 320 to 1,440 
 	}
 });
 
-test("a fiscal year without a published MOIT answers the site 404, and its draft previewed leads back to ITA without the year, with noindex and its breadcrumb on the field", async ({
+test("a fiscal year without a published MOIT answers the site 404, and its draft previewed leads back to ITA without the year, with noindex and its breadcrumb in the hero", async ({
 	page,
 }) => {
 	await expectSiteNotFound(page, `/ita/${DRAFTS_ONLY}`, "a year whose only MOIT is a draft");
@@ -849,10 +859,7 @@ test("a fiscal year without a published MOIT answers the site 404, and its draft
 	expect(preview?.status(), "the draft's preview renders").toBe(200);
 	await expectBreadcrumb(page, [HOME_CRUMB, SECTION_CRUMBS.ita], "MOIT 1");
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-	await expect(
-		fieldCrumbs(page),
-		"the preview's breadcrumb lies on the field, in the MOIT's header",
-	).toHaveCount(1);
+	await expect(heroCrumbs(page), "the preview's breadcrumb lies in the MOIT's hero").toHaveCount(1);
 });
 
 test("a MOIT page leads to the MOITs before and after it in its fiscal year's number order, past a draft, never into another year, and to none past the year's ends, and a draft in preview to those around its number", async ({
@@ -877,67 +884,126 @@ test("a MOIT page leads to the MOITs before and after it in its fiscal year's nu
 	);
 });
 
-test("a MOIT page's neighbour links lie 24 px under its body: today's two white cards with chevron-left and chevron-right, side by side from 640 px, each with a 1 px brand-primary edge under the pointer, then the page's own 64 px, 80 px from 1,024 px", async ({
+test("a MOIT page's two buttons, a white pill each with a 1 px border-default edge, 44 px high at least: ตัวชี้วัดก่อนหน้า or ตัวชี้วัดถัดไป at 13 px over MOIT n at 16 px and 600 in Anuphan, with chevron-left before the one and chevron-right after the other, the title for assistive technology alone; no wider than their words need, at the two ends of a row, the second under the first at its right end where both do not fit; a MOIT with none before shows the one after at the right end; under the pointer the edge turns brand-primary", async ({
 	page,
 }) => {
-	await page.goto(`/ita/${third.slug}`);
-	const neighbours = page.getByRole("navigation", { name: "ตัวชี้วัดอื่นในปีงบประมาณเดียวกัน" });
-	const [previous, next] = [
-		neighbours.getByRole("link", { name: /^ตัวชี้วัดก่อนหน้า/ }),
-		neighbours.getByRole("link", { name: /^ตัวชี้วัดถัดไป/ }),
-	];
+	const { landmark, previous, next } = neighboursOf(page);
 	const lastCard = page.getByRole("main").getByRole("group").last();
-	const article = page.getByRole("main").getByRole("article");
-	const [white, brandPrimary] = await Promise.all(
-		["surface-base", "brand-primary"].map((name) => tokenColor(page, name)),
+	await page.goto(`/ita/${third.slug}`);
+	const [white, line, green, dark, quiet] = await Promise.all(
+		["surface-base", "border-default", "brand-primary", "brand-dark", "text-secondary-on-soft"].map(
+			(name) => tokenColor(page, name),
+		),
 	);
-	const edgeOf = (link: Locator) =>
+	/** A button's look, its words in sight, and the type of each. */
+	const lookOf = (link: Locator) =>
 		link.evaluate((part) => {
 			const style = getComputedStyle(part);
-			return [style.borderTopWidth, style.borderTopColor];
+			const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+			const words: unknown[] = [];
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const holder = node.parentElement!;
+				if (!node.textContent?.trim() || holder.closest(".sr-only")) continue;
+				const { fontSize, fontWeight, fontFamily, color } = getComputedStyle(holder);
+				words.push([
+					node.textContent.trim(),
+					fontSize,
+					fontWeight,
+					/^"?Anuphan/.test(fontFamily) ? "Anuphan" : fontFamily,
+					color,
+				]);
+			}
+			return {
+				ground: style.backgroundColor,
+				radius: style.borderTopLeftRadius,
+				edge: [style.borderTopWidth, style.borderTopColor],
+				shadow: style.boxShadow,
+				chevron: part
+					.querySelector("svg")
+					?.getAttribute("class")
+					?.match(/lucide-(\S+)/)?.[1],
+				chevronSize: part.querySelector("svg")?.getAttribute("width"),
+				words,
+			};
 		});
+	const look = (small: string, name: string, chevron: string) => ({
+		ground: white,
+		radius: "999px",
+		edge: ["1px", line],
+		shadow: "none",
+		chevron,
+		chevronSize: "16",
+		words: [
+			[small, "13px", "400", "Anuphan", quiet],
+			[name, "16px", "600", "Anuphan", dark],
+		],
+	});
 	const seen: Record<string, unknown> = {
-		look: await previous.evaluate((link) => getComputedStyle(link).backgroundColor),
-		chevrons: [
-			await previous.locator("svg").getAttribute("class"),
-			await next.locator("svg").getAttribute("class"),
-		].map((names) => names?.match(/lucide-chevron-(left|right)/)?.[0]),
+		previous: await lookOf(previous),
+		next: await lookOf(next),
 	};
-	const expected: Record<string, unknown> = {
-		look: white,
-		chevrons: ["lucide-chevron-left", "lucide-chevron-right"],
+	const expected: typeof seen = {
+		previous: look("ตัวชี้วัดก่อนหน้า", "MOIT 1", "chevron-left"),
+		next: look("ตัวชี้วัดถัดไป", "MOIT 5", "chevron-right"),
 	};
-	const places: Record<number, unknown> = {};
-	for (const width of [375, 639, 640, 1023, 1024, 1440]) {
+	/** What a button is wider than its chevron and its words together. */
+	const roomBesideParts = (button: Locator) =>
+		button.evaluate((box) => {
+			const parts = [...box.children].map((part) => part.getBoundingClientRect());
+			const left = Math.min(...parts.map((part) => part.left));
+			const right = Math.max(...parts.map((part) => part.right));
+			return Math.round(box.getBoundingClientRect().width - (right - left));
+		});
+	for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		const at = `at ${width} px`;
-		const [body, before, after, links, content] = [
+		const [body, before, after, row] = [
 			await boxOf(lastCard, `${at}: the last card`),
 			await boxOf(previous, `${at}: the previous MOIT`),
 			await boxOf(next, `${at}: the next MOIT`),
-			await boxOf(neighbours, `${at}: the neighbour links`),
-			await boxOf(article, `${at}: the page's content`),
+			await boxOf(landmark, `${at}: the row`),
 		];
-		places[width] = {
+		const oneRow = Math.round(before.y) === Math.round(after.y);
+		seen[at] = {
 			underBody: Math.round(before.y - body.y - body.height),
-			sideBySide: Math.round(before.y) === Math.round(after.y),
-			roomAfter: Math.round(content.y + content.height - links.y - links.height),
+			atTheEnds: [before.x - row.x, row.x + row.width - after.x - after.width].map(Math.round),
+			lie: oneRow
+				? "in one row"
+				: Math.round(after.y - before.y - before.height) === 12
+					? "12 px apart in two"
+					: "elsewhere",
+			high: before.height >= 44 && after.height >= 44,
+			room: [await roomBesideParts(previous), await roomBesideParts(next)],
+		};
+		expected[at] = {
+			underBody: 24,
+			atTheEnds: [0, 0],
+			lie: width === 320 ? "12 px apart in two" : "in one row",
+			high: true,
+			// 22 px and the edge at each side of the chevron and the words, and nothing more.
+			room: [46, 46],
 		};
 	}
-	seen.places = places;
-	expected.places = Object.fromEntries(
-		[375, 639, 640, 1023, 1024, 1440].map((width) => [
-			width,
-			{ underBody: 24, sideBySide: width >= 640, roomAfter: width < 1024 ? 64 : 80 },
-		]),
-	);
 	await next.hover();
-	seen.underPointer = await edgeOf(next);
-	expected.underPointer = ["1px", brandPrimary];
-	expect(seen, "the neighbour links under the body").toEqual(expected);
+	seen.underPointer = (await lookOf(next)).edge;
+	expected.underPointer = ["1px", green];
+
+	// The year's first MOIT has the one after alone, and its last the one before.
+	for (const [name, moit, only] of [
+		["the first", first, next],
+		["the last", fifth, previous],
+	] as const) {
+		await page.goto(`/ita/${moit.slug}`);
+		const [link, row] = [await boxOf(only, name), await boxOf(landmark, name)];
+		seen[name] = [link.x - row.x, row.x + row.width - link.x - link.width].map((room) =>
+			Math.round(room) === 0 ? "at the edge" : "away",
+		);
+		expected[name] = only === next ? ["away", "at the edge"] : ["at the edge", "away"];
+	}
+	expect(seen).toEqual(expected);
 });
 
-test("the main navigation ends with ITA and marks it on the landing, a year's page and a MOIT's, whose breadcrumb steps down หน้าแรก › ITA › ปีงบประมาณ › MOIT and is the one of the three on a deep field, in white", async ({
+test("the main navigation ends with ITA and marks it on the landing, a year's page and a MOIT's, whose breadcrumb steps down หน้าแรก › ITA › ปีงบประมาณ › MOIT; each of the three lies in its light hero", async ({
 	page,
 }) => {
 	await page.goto("/ita");
@@ -957,106 +1023,75 @@ test("the main navigation ends with ITA and marks it on the landing, a year's pa
 		"MOIT 3",
 	);
 
-	// The MOIT's page keeps the deep field until its own ticket (Feature 021 #710).
-	const white = await tokenColor(page, "surface-base");
-	const seen: Record<string, unknown> = {};
+	const heroes: number[] = [];
 	for (const path of ["/ita", `/ita/${NEWER}`, `/ita/${third.slug}`]) {
 		await page.goto(path);
-		const crumbs = fieldCrumbs(page);
-		seen[path] =
-			(await crumbs.count()) === 1
-				? await crumbs
-						.locator('a, [aria-current="page"]')
-						.evaluateAll((parts) => [...new Set(parts.map((part) => getComputedStyle(part).color))])
-				: "not on the field";
+		heroes.push(await heroCrumbs(page).count());
 	}
-	expect(seen, "the breadcrumb on the field").toEqual({
-		"/ita": "not on the field",
-		[`/ita/${NEWER}`]: "not on the field",
-		[`/ita/${third.slug}`]: [white],
-	});
+	expect(heroes, "the breadcrumb in the hero").toEqual([1, 1, 1]);
 });
 
-test("a MOIT's page without Evidence or neighbours ends with its field, 40 px under the header below 640 px and 48 px from 640 px, nothing after it but the page's own 64 px below 1,024 px and 80 px from 1,024 px", async ({
+test("a MOIT's page without Evidence or neighbours is its hero alone: no contents, card or button, its wave in the page's tint and 28 to 56 px of it before the footer", async ({
 	page,
 }) => {
-	// The year's one MOIT, without Evidence: no table of contents, card or neighbour link.
+	// The year's one MOIT, without Evidence.
 	await page.goto(`/ita/${older.slug}`);
 	const main = page.getByRole("main");
-	const field = page.getByTestId("deep-field");
-	const article = main.getByRole("article");
-	const seen: Record<number, unknown> = {};
-	const expected: Record<number, unknown> = {};
+	const hero = page.getByTestId("page-hero");
+	const seen: Record<string, unknown> = {
+		landmarks: await main.getByRole("navigation").count(),
+		cards: await main.getByRole("group").count(),
+		wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+	};
+	const tint = await tokenColor(page, "bg-page");
+	const expected: typeof seen = {
+		// The breadcrumb's.
+		landmarks: 1,
+		cards: 0,
+		wave: { wave: tint, whole: true, next: tint },
+	};
 	for (const width of [320, 639, 640, 1023, 1024, 1440]) {
-		await page.setViewportSize({ width, height: 900 });
-		const at = `at ${width} px`;
-		if ((await field.count()) !== 1) {
-			seen[width] = "no field";
-		} else {
-			const edge = await fieldEdge(field, at);
-			const counts = await boxOf(field.getByText(/^หลักฐาน \d+ รายการ/), `${at}: the counts line`);
-			const content = await boxOf(article, `${at}: the page's content`);
-			seen[width] = {
-				fieldUnderHeader: Math.round(edge - counts.y - counts.height),
-				// No part of the page's content lies below the field.
-				afterField: await article.evaluate(
-					(content, fieldEnd) =>
-						[...content.querySelectorAll("*")].filter(
-							(part) => part.getBoundingClientRect().bottom > fieldEnd + 0.5,
-						).length,
-					edge,
-				),
-				roomAfterField: Math.round(content.y + content.height - edge),
-			};
-		}
-		expected[width] = {
-			fieldUnderHeader: width < 640 ? 40 : 48,
-			afterField: 0,
-			roomAfterField: width < 1024 ? 64 : 80,
-		};
+		// A low window: the footer of a page shorter than its window stands at the window's foot.
+		await page.setViewportSize({ width, height: 200 });
+		const [top, footer] = [await shownBox(hero), await shownBox(page.getByRole("contentinfo"))];
+		seen[width] = top && footer && Math.round(footer.y - top.y - top.height);
+		expected[width] = Math.round(fluid(width, 28, 0.04, 56));
 	}
-	expect(seen, "the page ends with its field").toEqual(expected);
+	expect(seen).toEqual(expected);
 });
 
-test("a MOIT's page with a title of 175 characters shows its header on the field whole at 375 and 320 px, the breadcrumb's four crumbs on two lines at 320 px, with nothing past the window", async ({
+test("a MOIT's page with a title of 175 characters shows every text whole from 320 to 1,440 px, with SC 1.4.12's spacing and at a text size of 200% too", async ({
+	page,
+	playwright,
+	baseURL,
+}) => {
+	test.setTimeout(180_000);
+	expect(longTitle.title, "the fixture's title").toHaveLength(PUBLISHED_TITLE_LENGTH);
+	await expectTextsWhole({ page, playwright, baseURL }, [`/ita/${longTitle.slug}`]);
+});
+
+test("a MOIT's page shows its breadcrumb's four crumbs on two lines below 640 px and on one from it", async ({
 	page,
 }) => {
-	expect(longTitle.title, "the fixture's title").toHaveLength(PUBLISHED_TITLE_LENGTH);
-	const path = `/ita/${longTitle.slug}`;
 	const seen: Record<number, unknown> = {};
 	const expected: Record<number, unknown> = {};
-	for (const width of [375, 320]) {
+	await page.goto(`/ita/${third.slug}`);
+	const crumbs = heroCrumbs(page).getByRole("listitem");
+	for (const width of [320, 375, 639, 640, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
-		await page.goto(path);
-		await expectNoHorizontalScroll(page, `${path} at ${width} px`);
-		const field = page.getByTestId("deep-field");
-		const crumbs = fieldCrumbs(page);
-		const onField = (await crumbs.count()) === 1;
-		const title = field.getByRole("heading", { level: 1 });
-		seen[width] = onField && {
-			crumbs: await crumbs.getByRole("listitem").count(),
-			// At 320 px the four crumbs take two lines (spec #392 "Testing Decisions").
-			crumbLines: await crumbs
-				.getByRole("listitem")
-				.evaluateAll(
-					(items) => new Set(items.map((item) => Math.round(item.getBoundingClientRect().y))).size,
-				),
-			titleWhole: await shownWhole(title),
-			// Every part of the header lies inside the window.
-			inside: await field
-				.locator("header *")
-				.evaluateAll((parts) =>
-					parts.every((part) => part.getBoundingClientRect().right <= window.innerWidth + 0.5),
-				),
+		const middles = await crumbs.evaluateAll((items) =>
+			items.map((item) => {
+				const { y, height } = item.getBoundingClientRect();
+				return y + height / 2;
+			}),
+		);
+		seen[width] = {
+			crumbs: middles.length,
+			lines: middles.filter((y, index) => index === 0 || y - middles[index - 1] > 10).length,
 		};
-		expected[width] = {
-			crumbs: 4,
-			crumbLines: width === 320 ? 2 : expect.any(Number),
-			titleWhole: true,
-			inside: true,
-		};
+		expected[width] = { crumbs: 4, lines: width < 640 ? 2 : 1 };
 	}
-	expect(seen, "the long MOIT's header at 375 and 320 px").toEqual(expected);
+	expect(seen).toEqual(expected);
 });
 
 test("a Quick Access item that points to /ita shows on the Homepage and leads to the ITA landing", async ({

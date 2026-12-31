@@ -75,7 +75,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - Icons are Lucide's (Product Owner, 2026-10-31: #51 comments 6536026977, 6536052180). An onward
   link on this site ends in `chevron-right` and a link that leaves it in `arrow-up-right`; on the
   Homepage a section heading's link, a group of Announcements' and a card take `arrow-right` (Product Owner,
-  2026-11-11: #241 comment 6791096480), a text card aside, which has no icon (#697), and so does a hero's card (#698). An icon
+  2026-11-11: #241 comment 6791096480), a text card aside, which has no icon (#697), and so do a hero's card (#698) and an Evidence on a MOIT's page (#710). An icon
   is decorative: Lucide hides it from assistive technology, and the text names the link or button
   (`docs/agents/lucide-astro-1.59.0.md`). Its size follows its role (Product Owner, 2026-10-31:
   #105 comment 6536890963): 16 px for a direction icon beside label or small text, 20 px for an
@@ -142,13 +142,10 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   the field's own ring (`src/components/SearchPill.astro`, `HeroSearch.astro`; Product Owner, 2026-11-24: #436 comment 7135305142;
   #436's frontend gate found the reset applied everywhere).
 - `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
-  the one under a list's heading, `/search`'s and the 404 page's among them,
-  or a MOIT's header (spec #280
-  "The field under a heading"; spec #392 decision 8; spec #432 decisions 2
-  and 11), it is 4.10:1 or less,
+  the one under a list's heading, `/search`'s and the 404 page's among them
+  (spec #280 "The field under a heading"; spec #432 decisions 2 and 11), it is 4.10:1 or less,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
-  #242 comment 6797113372, item 1). "MOIT n" opening a MOIT's H1 there is large text, measured at
-  3:1 or more (§3.1, §9.11; spec #392 decision 8). Every
+  #242 comment 6797113372, item 1). Every
   row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
   `surface-soft`, its icon `brand-primary`, its type `brand-dark`; §3.2; spec #417 decision 12; spec #432 decision 10), which
   holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to

@@ -86,11 +86,11 @@ const offeredFilename = (html: string) =>
 		.replaceAll("&amp;", "&");
 
 /**
- * How much Evidence a MOIT's page says it holds, and whether it says a file cannot be served
- * (src/components/MoitPage.astro).
+ * How much Evidence a MOIT's page says it holds, and whether it says a file cannot be served, both
+ * facts of its hero (src/components/MoitPage.astro, src/components/HeroFacts.astro).
  */
 const evidenceShown = (html: string) => ({
-	count: /หลักฐาน (\d+) รายการ/.exec(html)?.[1],
+	count: /<dt\b[^>]*>\s*หลักฐาน\s*<\/dt>\s*<dd\b[^>]*>\s*(\d+) รายการ/.exec(html)?.[1],
 	unavailable: html.includes("ไฟล์ที่ไม่พร้อมให้บริการ"),
 });
 

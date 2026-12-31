@@ -1,0 +1,52 @@
+---
+// The contents of a MOIT's page (Feature 021 #710; spec #692 "ITA"; docs/design/DESIGN.md §9.11):
+// an entry for each top-level Requirement, leading to its card at #requirement-n
+// (RequirementCard.astro). MoitPage.astro lays it over the cards below `lg` and at their left from
+// it, where it stays in view under the site's header and scrolls on its own when it is taller than
+// the window.
+//
+// Below `lg` an entry shows its Requirement's number alone, and the entries wrap, so every number
+// is in sight at once (Product Owner, 2026-12-31: #710 comment 8248544576, item 3). From `lg` it
+// shows the number, the whole title and how much Evidence the card holds. Its name for assistive
+// technology is all three at every width; the entry is positioned, so the words out of sight stay
+// inside it and add no width to the page. A Requirement without a number shows "–". The room at an
+// entry's sides is in px below `lg`, so it does not grow with the text.
+//
+// Focus scrolls an entry's box into view and not its ring, so the panel that scrolls keeps 0.5 rem
+// clear at each end (#247 retro).
+import type { MoitEvidence } from "../lib/ita";
+
+interface Props {
+	cards: MoitEvidence["cards"];
+}
+
+const { cards } = Astro.props;
+---
+
+<nav
+	aria-label="สารบัญข้อกำหนด"
+	class="rounded-24 bg-surface-base p-4 shadow-soft lg:sticky lg:top-[calc(var(--header-offset)+1.5rem)] lg:max-h-[calc(100dvh-var(--header-offset)-3rem)] lg:scroll-py-2 lg:overflow-y-auto forced-colors:border"
+>
+	<p class="mb-2 font-heading text-small-card-title text-brand-dark">สารบัญ</p>
+	<ol class="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-1">
+		{cards.map((card, index) => (
+			<li class="max-w-full">
+				<a
+					href={`#requirement-${index + 1}`}
+					class="relative flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-14 border border-border-default px-[7px] py-1.5 text-15 leading-[1.45] text-brand-dark hover:border-brand-primary lg:justify-start lg:border-transparent lg:hover:border-brand-primary"
+				>
+					<span class="flex min-h-7 max-w-28 min-w-7 shrink-0 items-center justify-center rounded-14 bg-surface-soft px-1 text-center font-semibold wrap-anywhere">
+						{card.number || "–"}
+					</span>
+					<span class="sr-only lg:not-sr-only lg:min-w-0 lg:grow lg:wrap-anywhere">
+						{card.title}
+					</span>
+					<span class="sr-only lg:not-sr-only lg:shrink-0 lg:text-text-secondary-on-soft">
+						{card.count}
+						<span class="sr-only">{" รายการ"}</span>
+					</span>
+				</a>
+			</li>
+		))}
+	</ol>
+</nav>

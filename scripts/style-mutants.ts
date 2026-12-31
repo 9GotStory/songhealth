@@ -27,7 +27,7 @@
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { outputFile, UNCHANGED } from "./mutants/plan.ts";
 import {
@@ -76,7 +76,13 @@ function judged(name: string, cases: string[], css?: string): ReturnType<typeof 
 			{
 				encoding: "utf8",
 				maxBuffer: 64 * 1024 * 1024,
-				env: { ...process.env, PLAYWRIGHT_OUTPUT_DIR: join(folder, `mutant-${name}-failed`) },
+				env: {
+					...process.env,
+					PLAYWRIGHT_OUTPUT_DIR: join(folder, `mutant-${name}-failed`),
+					// The suite the copy is made from: a made-up fiscal year belongs to one suite
+					// (tests/browser/cms.helpers.ts createSyntheticMoit).
+					MUTATED_SUITE: basename(suite.path),
+				},
 			},
 		);
 		const output = `${stdout}${stderr}`;

@@ -1403,15 +1403,15 @@ for (const [width, viewport] of Object.entries(VIEWPORTS)) {
 
 /**
  * The titles that are no heading: the office's name in the header and the footer, the Homepage's
- * headline, a Quick Access shortcut's label, the MOITs before and after a MOIT, and a report's
- * Document. A `p` counts only as the headline or the name.
+ * headline, a Quick Access shortcut's label, the words over a MOIT's contents, and a report's
+ * Document. A `p` counts only as the headline, the name or those words.
  */
 const OTHER_TITLES = [
 	'header a[href="/"] > span > span:first-child',
 	"footer p",
 	"main h1.sr-only + p",
 	"main a.min-h-22 > span",
-	'main a:is([rel="prev"], [rel="next"]) .font-semibold',
+	'main nav[aria-label="สารบัญข้อกำหนด"] > p',
 	'main p > a[href^="/documents/"]',
 ].join(", ");
 
@@ -1469,7 +1469,7 @@ test("headings and titles are set in Mitr, their numbers too, and every other te
 				for (const title of document.querySelectorAll(titles)) {
 					if (
 						title.localName !== "p" ||
-						title.matches("h1.sr-only + p") ||
+						title.matches("h1.sr-only + p, nav > p") ||
 						title.textContent?.trim() === name
 					)
 						title.setAttribute("data-title", "");
