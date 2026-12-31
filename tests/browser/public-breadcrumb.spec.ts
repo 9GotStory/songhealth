@@ -239,12 +239,15 @@ test("on the light hero of /news, /news/health, /health/content, /health/reports
 					name: large && width < 480 ? "on its own line" : "on the links' line",
 					links: crumbs.map(() => ({ whole: true, tall: true })),
 					...(!large && { gaps: crumbs.flatMap(() => [8, 8]) }),
-					// "ข้อมูลสุขภาพ" leaves its two lists' names less room than they need, and so does "ITA" a
-					// fiscal year's.
+					// "ข้อมูลสุขภาพ" leaves its two lists' names less room than they need, and so do "ITA" a
+					// fiscal year's and "เกี่ยวกับเรา" "ผลการดำเนินงาน".
 					current: {
 						lines: 1,
 						ellipsis: true,
-						cut: large && width === 480 && (path.startsWith("/health/") || path === "/ita/2570"),
+						cut:
+							large &&
+							width === 480 &&
+							(path.startsWith("/health/") || path === "/ita/2570" || path === "/about/results"),
 					},
 				};
 				if ((await trail.count()) !== 1) {

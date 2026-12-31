@@ -276,7 +276,10 @@ const createDocument = (label: string, type?: string) =>
 	createSyntheticDocument(admin, label, type ? { taxonomies: { document_type: [type] } } : {});
 
 /** The runtime's own Basic Pages as they were before the running test wrote them anew. */
-const rewritten = new Map<string, { data: Record<string, unknown>; documents: string[] }>();
+const rewritten = new Map<
+	string,
+	{ data: Record<string, unknown>; documents: string[]; publishedAt: string }
+>();
 
 /** The Documents the Basic Page `id` links to, in order, as the native API gives them. */
 async function linkedDocuments(id: string): Promise<string[]> {
@@ -286,16 +289,25 @@ async function linkedDocuments(id: string): Promise<string[]> {
 	return (nativeDataOf(read)?.children as Array<{ id: string }>).map((child) => child.id);
 }
 
-/** Write `data` and `documents` on the unpublished Basic Page `id`. */
-async function writePage(id: string, data: Record<string, unknown>, documents: string[]) {
+/**
+ * Write `data` and `documents` on the Basic Page `id` and publish it. A published page stays so
+ * meanwhile: a page returned to draft would keep the links its last save started from, and drop
+ * one it had before that (docs/agents/emdash-1.1.0.md, "A draft's links").
+ */
+async function writePage(
+	id: string,
+	data: Record<string, unknown>,
+	documents: string[],
+	publishedAt?: string,
+) {
 	const saved = await updateEntry(admin, "pages", id, { data, references: { documents } });
 	expect(saved.ok, `writing the Basic Page ${id}: ${nativeRefusalOf(saved)}`).toBe(true);
+	await publishEntryAt(admin, "pages", id, publishedAt);
 }
 
 /**
  * The Basic Page at a reserved slug, published for the running test with `body` and `documents`,
- * and with `fields` such as a title. afterEach writes the runtime's own page back as it was, before
- * it is published again.
+ * and with `fields` such as a title. afterEach writes the runtime's own page back as it was.
  */
 async function rewritePage(
 	slug: string,
@@ -307,30 +319,29 @@ async function rewritePage(
 ): Promise<string> {
 	const ids = documents.map(({ id }) => id);
 	const known = await readEntry(admin, "pages", slug);
-	let id = known.ok ? String(nativeItemOf(known)!.id) : "";
-	if (rewritten.has(id)) {
-		await unpublish("pages", { id, slug, title: slug });
-	} else {
-		const own = await borrow("pages", slug);
-		id = own?.id ?? (await createPage(slug, { slug })).id;
-		const data = nativeItemOf(await readEntry(admin, "pages", id))!.data as Record<string, unknown>;
+	const own = known.ok ? nativeItemOf(known)! : undefined;
+	const id = own ? String(own.id) : (await createPage(slug, { slug })).id;
+	if (own && !rewritten.has(id)) {
+		expect([own.status, own.draftRevisionId ?? null], `the runtime's own ${slug}`).toEqual([
+			"published",
+			null,
+		]);
+		const data = own.data as Record<string, unknown>;
 		rewritten.set(id, {
 			data: { title: data.title, summary: data.summary, body: data.body ?? [] },
 			documents: await linkedDocuments(id),
+			publishedAt: String(own.publishedAt),
 		});
 	}
-	await writePage(id, { body, ...fields }, ids);
-	await publishEntryAt(admin, "pages", id, borrowed.publishedAtOf(id));
+	await writePage(id, { body, ...fields }, ids, rewritten.get(id)?.publishedAt);
 	return id;
 }
 
-/** Write every page `rewritePage` changed back as it was, still unpublished. */
+/** Write every page `rewritePage` changed back as it was. */
 async function writePagesBack(): Promise<void> {
-	for (const [id, { data, documents }] of rewritten) {
-		if (nativeItemOf(await readEntry(admin, "pages", id))?.status === "published") {
-			await unpublish("pages", { id, slug: id, title: id });
-		}
-		await writePage(id, data, documents);
+	for (const [id, { data, documents, publishedAt }] of rewritten) {
+		await writePage(id, data, documents, publishedAt);
+		expect(await linkedDocuments(id), `the Documents of ${id}, written back`).toEqual(documents);
 		rewritten.delete(id);
 	}
 }
@@ -1204,7 +1215,7 @@ test.describe("/about", () => {
 		expect(seen, "/about's text and เอกสารที่เกี่ยวข้อง").toEqual(expected);
 	});
 
-	test("/about moves only when motion is allowed: its hero shows at once, each drawing there plays one round, and a card below the window waits and shows as it comes in or takes the keyboard's focus; with reduced motion preferred, and on paper, nothing moves; under forced colours a card keeps an edge and draws no tint, and the hero draws no light", async ({
+	test("/about moves only when motion is allowed: its hero shows at once, the building there plays one round while the people stand still, and a card below the window waits and shows as it comes in or takes the keyboard's focus; with reduced motion preferred, and on paper, nothing moves; under forced colours a card keeps an edge and draws no tint, and the hero draws no light", async ({
 		page,
 	}) => {
 		await publishedAbout();
@@ -1225,7 +1236,8 @@ test.describe("/about", () => {
 			),
 			lights: await lightsOf(hero),
 		}).toEqual({
-			...itemPageMotionAsSpecified(DRAWINGS, 2),
+			// The people stand still: that drawing has no part that moves.
+			...itemPageMotionAsSpecified(["station"], 2),
 			edges: ABOUT_CHIPS.map(() => true),
 			tints: ABOUT_CHIPS.map(() => "none"),
 			lights: [],
@@ -1623,7 +1635,13 @@ test.describe("/about/organization", () => {
 			icons:
 				(await region.locator("svg.lucide").count()) - (await rows.locator("svg.lucide").count()),
 			rows: (await fileRowsOf(rows)).map(({ page }) => page),
-			ground: (await sectionAround(start))[0],
+			// The nearest box around the text that paints one.
+			ground: await start.evaluate((text) => {
+				for (let box = text.parentElement; box; box = box.parentElement) {
+					const { backgroundColor } = getComputedStyle(box);
+					if (backgroundColor !== "rgba(0, 0, 0, 0)") return backgroundColor;
+				}
+			}),
 		};
 		const expected: typeof seen = {
 			over: [RELATED],

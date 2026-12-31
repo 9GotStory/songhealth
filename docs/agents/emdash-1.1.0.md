@@ -118,6 +118,14 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   order staff linked them (`src/references/staged.ts` `REFERENCE_PAGE_LIMIT`,
   `src/references/resolve.ts`). Referenced entries come without taxonomy terms or bylines
   (`src/loader.ts` `loadEntriesByGroups`).
+- **A draft's links** are saved beside the selection that was live at the draft's first save, and
+  publishing applies the difference of the two to what is live (`src/api/handlers/staged-references.ts`
+  `applyReferenceDiff`, `src/references/staged.ts` `mergeStagedReferenceBaselines`). An unpublish
+  makes its draft from the live revision with that older selection still in it
+  (`src/database/repositories/content.ts` `unpublish`), so links changed after it are compared with
+  the wrong start: with A changed to B and published, then the entry unpublished, changed back to A
+  and published, B stays (#712, seen on `/about`'s Documents). Written while the entry is published,
+  the draft starts from the columns, which hold no such selection, and the links come out as saved.
 - A field on the child side of a relation, such as a Service's `offering_facilities`, reads its
   targets in the order the links were created, not an order staff set
   (`src/database/repositories/relation.ts` `getParentsPageById`). Saving either side's field writes

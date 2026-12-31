@@ -195,10 +195,11 @@ test("/about/leadership and /about/personnel show their empty states while no pu
 		await expectAccessibleAtEachWidth(page, `${path} empty`);
 	}
 
-	// Each page's empty state shows at once with motion allowed, 56 px under the hero.
+	// Each page's empty state shows at once with motion allowed, 56 px under the hero and over the
+	// footer, in a window too low to leave room under it by itself.
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	const emptyState = async (path: string, message: string) => {
-		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await page.setViewportSize({ width: 1440, height: 300 });
 		await page.goto(path);
 		const state = page.getByRole("main").getByText(message, { exact: true });
 		await expect(state).toBeVisible();
@@ -755,7 +756,7 @@ test("the leaders' cards stand on the page's colour, 28 to 56 px under the hero 
 	expect(seen).toEqual(expected);
 });
 
-test("with motion allowed the heading, the lead and the chips of /about/leadership show at once and its drawings play one round; with reduced motion preferred, and on paper, nothing moves", async ({
+test("with motion allowed the heading, the lead and the chips of /about/leadership show at once and its heart plays one round while the people stand still; with reduced motion preferred, and on paper, nothing moves", async ({
 	page,
 }) => {
 	await publish(await createPerson("ผู้บริหารเคลื่อนไหว", { leadership_order: 1 }));
@@ -764,7 +765,8 @@ test("with motion allowed the heading, the lead and the chips of /about/leadersh
 		still: [0, []],
 		paper: [0, []],
 		atOnce: [-1, -1, -1],
-		drawings: roundsOf(["people", "heart"]),
+		// The people stand still: that drawing has no part that moves.
+		drawings: roundsOf(["heart"]),
 	});
 });
 
@@ -1095,7 +1097,7 @@ test("the units' panels stand on the page's colour, 28 to 56 px under the hero a
 	expect(seen).toEqual(expected);
 });
 
-test("with motion allowed the heading, the lead and the chips of /about/personnel show at once and its drawings play one round; with reduced motion preferred, and on paper, nothing moves", async ({
+test("with motion allowed the heading, the lead and the chips of /about/personnel show at once and the hand with a heart plays one round while the people stand still; with reduced motion preferred, and on paper, nothing moves", async ({
 	page,
 }) => {
 	await publish(await createPerson("บุคลากรเคลื่อนไหว"));
@@ -1104,7 +1106,7 @@ test("with motion allowed the heading, the lead and the chips of /about/personne
 		still: [0, []],
 		paper: [0, []],
 		atOnce: [-1, -1, -1],
-		drawings: roundsOf(["people", "care"]),
+		drawings: roundsOf(["care"]),
 	});
 });
 
