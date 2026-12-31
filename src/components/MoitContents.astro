@@ -15,7 +15,6 @@
 // Focus scrolls an entry's box into view and not its ring, so the panel that scrolls keeps 0.5 rem
 // clear at each end (#247 retro).
 import type { MoitEvidence } from "../lib/ita";
-import ThaiTitle from "./ThaiTitle.astro";
 
 interface Props {
 	cards: MoitEvidence["cards"];
@@ -40,7 +39,7 @@ const { cards } = Astro.props;
 						{card.number || "–"}
 					</span>
 					<span class="sr-only lg:not-sr-only lg:min-w-0 lg:grow lg:wrap-anywhere">
-						<ThaiTitle text={card.title} />
+						{card.title}
 					</span>
 					<span class="sr-only lg:not-sr-only lg:shrink-0 lg:text-text-secondary-on-soft">
 						{card.count}

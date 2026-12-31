@@ -812,6 +812,7 @@ test.describe("the page", () => {
 			["empty", empty, parts.neighbours, undefined],
 		] as const) {
 			await page.goto(`/ita/${moit.slug}`);
+			const tint = await tokenColor(page, "bg-page");
 			for (const width of [320, 1024, 1440]) {
 				// A low window: the footer of a page shorter than its window stands at the window's foot.
 				await page.setViewportSize({ width, height: 200 });
@@ -827,11 +828,18 @@ test.describe("the page", () => {
 					start &&
 					buttons &&
 					footer && {
+						ground: await parts.neighbours.evaluate((part) => {
+							const fill = (box: Element) => getComputedStyle(box).backgroundColor;
+							let ground: Element = part;
+							while (fill(ground) === "rgba(0, 0, 0, 0)") ground = ground.parentElement!;
+							return fill(ground);
+						}),
 						underHero: Math.round(start.y - hero.y - hero.height),
 						underBody: end ? Math.round(buttons.y - end.y - end.height) : "no body",
 						toFooter: Math.round(footer.y - buttons.y - buttons.height),
 					};
 				expected[where] = {
+					ground: tint,
 					underHero: sectionRoom(width),
 					underBody: last ? 24 : "no body",
 					toFooter: sectionRoom(width),
@@ -900,12 +908,15 @@ test.describe("the page", () => {
 					sameLine ? second.x - first.x - first.width : second.y - first.y - first.height,
 				),
 				words: (await visibleWords(links.nth(0))).replace(/\s+/g, ""),
-				whole: await links
-					.nth(0)
-					.locator("span")
-					.evaluateAll((spans) =>
-						spans.every((span) => getComputedStyle(span).webkitLineClamp === "none"),
-					),
+				// Below 1,024 px the title is out of sight.
+				whole:
+					width < 1024 ||
+					(await links.nth(0).evaluate((link) => {
+						const title = link.children[1];
+						return (
+							title.scrollWidth <= title.clientWidth && title.scrollHeight <= title.clientHeight
+						);
+					})),
 				pointed: (await look()).edge,
 			};
 			expected[width] = {
@@ -1546,7 +1557,7 @@ test.describe("the page", () => {
 		expect(seen).toEqual({ order, small: [[], [], [], []], crossed: [] });
 	});
 
-	test("a MOIT's page shows its hero, its contents, its cards, their Evidence and its buttons at once with motion allowed, its drawings playing one round, and a card the contents lead to is whole when the page arrives; with reduced motion preferred, and on paper, nothing moves; under forced colours the panel, an entry, a card, an Evidence and a button keep an edge, and the hero draws no light", async ({
+	test("a MOIT's page shows its hero, its contents, its cards, their Evidence and its buttons at once with motion allowed, its drawings playing one round, and a card the contents lead to is whole when the page arrives; with reduced motion preferred, and on paper, nothing moves; under forced colours the panel, an entry, a card, its number's tile, an Evidence and a button keep an edge, and the hero draws no light", async ({
 		page,
 	}) => {
 		const { hero, label, title, summary: lead, facts, neighbours } = moitParts(page);
@@ -1577,6 +1588,7 @@ test.describe("the page", () => {
 			["contents", tableOfContents(page)],
 			["entry", tableOfContents(page).getByRole("link").first()],
 			["card", first],
+			["tile", first.locator('summary > [aria-hidden="true"]').first()],
 			["evidence", evidence],
 			["button", neighbours.getByRole("link").first()],
 		] as const) {
@@ -1594,6 +1606,7 @@ test.describe("the page", () => {
 				contents: true,
 				entry: true,
 				card: true,
+				tile: true,
 				evidence: true,
 				button: true,
 			},

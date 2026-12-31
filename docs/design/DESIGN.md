@@ -569,7 +569,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707), and "ความโปร่งใส" and "เปิดเผย", on `/ita` and a fiscal year's page (#709), follow it.
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707), "ความโปร่งใส" and "เปิดเผย", on `/ita` and a fiscal year's page (#709), and "ข้อกำหนด", on a MOIT's page (#710), follow it.
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -2693,7 +2693,7 @@ comment 8248544576). The page's content and its order are Feature 004's and Feat
 - **A Requirement card** (`RequirementCard`): a native disclosure, open at first, that closes without
   JavaScript; white, the `soft` shadow, radius 24, the cards 16 px apart. Its head has 16 px of padding
   and 20 px from `sm`, its parts 14 px apart: the number at 16 px and 600, `brand-dark`, on the soft tile
-  (`SoftTile`), 40 px at least and wider for a longer number, hidden from assistive technology and left
+  (`SoftTile`), 40 px at least and wider for a longer number, with an edge under forced colours, hidden from assistive technology and left
   out for a Requirement without a number; the title as an H2 in `picture-card-title`, `brand-dark`, whose
   words still open with the number and a full stop for assistive technology; "n รายการ" in `14` on a
   `surface-soft` pill; the 16 px `chevron-down` in `brand-primary`, turned while the card is open. From
@@ -4460,6 +4460,6 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   whole; below `lg` they are a row of numbers that wraps, in place of one that scrolled sideways. An Evidence is as
   wide as its words on the page's tint, a page of this site with `arrow-right`, and the two cards at the foot are two
   short buttons, "MOIT n" under what each leads to. `MoitContents` is new; `InnerHero` takes a line over its title,
-  which `PostHeader` loses with its outlined pill and its smaller H1; `SoftTile` grows with a longer number. §2, §3.1,
-  §3.2, §5, §7.1, §7.3, §7.5, §7.9, §8.3, §8.12 and §9.1 follow. No token changes. Authority: spec #692 "ITA" and
+  which `PostHeader` loses with its outlined pill and its smaller H1; `SoftTile` grows with a longer number. "ข้อกำหนด"
+  joins the words a title keeps whole (§4.1). §2, §3.1, §3.2, §4.1, §5, §7.1, §7.3, §7.5, §7.9, §8.3, §8.12 and §9.1 follow. No token changes. Authority: spec #692 "ITA" and
   "Shared pieces", and #710 comment 8248544576.
