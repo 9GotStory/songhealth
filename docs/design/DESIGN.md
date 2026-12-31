@@ -2777,7 +2777,7 @@ pattern below is the one a later form follows. Its words, limits and answers are
   `lightbulb`), then the kind's name in `copy` at 500. The chosen card is `surface-soft` with a
   `brand-dark` edge, doubled by a 1 px line inside it, its square white, and a 20 px
   `circle-check-big` in `brand-primary` at its end, whose room is kept on the others, so a choice moves
-  no word; under forced colours its edge is 3 px where another's is 1, taken from its padding. Under the pointer the edge
+  no word; under forced colours its edge is 3 px, the 2 px it gains taken from its padding. Under the pointer the edge
   of a card not chosen is `brand-primary`. Each radio is a real input laid over its whole card, drawn
   as nothing (`appearance: none` with no fill or border, never opacity), with the card as its label,
   so the card takes the pointer and the keyboard (Tab to the group, the arrows between cards), and
