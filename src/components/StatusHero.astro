@@ -38,7 +38,9 @@ const { status, title, sentence, around, alone } = Astro.props;
 		<div class="relative page-container pt-[calc(clamp(1.25rem,4vw,2.75rem)+clamp(0.5rem,1.4vw,1rem))]">
 			<div class="@container mx-auto min-w-0 text-center lg:max-w-[min(54rem,66vw)]">
 				{alone && (
-					<p class="mb-4 text-copy font-semibold wrap-anywhere text-brand-primary">{alone}</p>
+					<p class="mb-4 text-copy font-semibold text-balance wrap-anywhere text-brand-primary">
+						{alone}
+					</p>
 				)}
 				<p aria-hidden="true" class="mb-1 text-status-number tracking-[0.02em] text-brand-primary">
 					{status}

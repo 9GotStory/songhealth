@@ -76,6 +76,7 @@ import {
 	tokenColor,
 	waveAndNext,
 	wordsBox,
+	withLargeText,
 	wordsUnderDrawings,
 } from "./public.helpers";
 
@@ -826,6 +827,36 @@ test("/500 answers 500 with the page a server error shows: the office's name, th
 	expect(seen, "the 500 page").toEqual(expected);
 });
 
+test("the 500 page's office name breaks before อำเภอสอง and never inside it, also at a text size of 200% on a phone", async ({
+	playwright,
+	baseURL,
+}) => {
+	const seen: Record<number, unknown> = {};
+	await withLargeText({ playwright, baseURL }, async (large) => {
+		await large.goto("/500");
+		for (const width of [320, 400, 425, 450]) {
+			await large.setViewportSize({ width, height: 900 });
+			seen[width] = await large
+				.getByText(DEFAULT_SITE_TITLE, { exact: true })
+				.evaluateAll(([office]) => {
+					const text = office?.firstChild;
+					const words = text?.textContent ?? "";
+					/** How many lines `part` of the name takes. */
+					const lines = (part: string) => {
+						if (!text || !words.includes(part)) return "missing";
+						const range = document.createRange();
+						range.setStart(text, words.indexOf(part));
+						range.setEnd(text, words.indexOf(part) + part.length);
+						return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+					};
+					return { name: lines(words.trim()), word: lines("อำเภอสอง") };
+				});
+		}
+	});
+	const whole = { name: 2, word: 1 };
+	expect(seen).toEqual({ 320: whole, 400: whole, 425: whole, 450: whole });
+});
+
 /** The placeholder of the 404 page's site search (spec #692 "Status pages"). */
 const SEARCH_PLACEHOLDER = "คุณกำลังมองหาอะไร?";
 
@@ -967,6 +998,7 @@ for (const status of STATUS_PAGES) {
 					band && {
 						number: Math.round((await textStyle(number)).size),
 						title: Math.round((await textStyle(title)).size * 10),
+						numberUnder: has404 ? "no name" : await gapBetween(office, number),
 						titleUnder: await gapBetween(number, title),
 						sentenceUnder: await gapBetween(title, sentence),
 						search: form && {
@@ -1000,12 +1032,19 @@ for (const status of STATUS_PAGES) {
 							(band.y === 0 &&
 								band.height === 900 &&
 								(await page.evaluate(() => document.documentElement.scrollHeight)) === 900),
+						// The words' middle in the window's, for the room over them and the wave's under them.
+						central:
+							has404 ||
+							Math.abs(
+								((await boxOf(office, "the name")).y + second.y + second.height) / 2 - 450,
+							) <= 12,
 						head: has404 ? Math.round(Number(top) - Number(header)) : "the window's",
 						under,
 					};
 				expected[width] = {
 					number: Math.round(fluid(width, 72, 0.13, 136)),
 					title: Math.round(fluid(width, 26, 0.034, 44) * 10),
+					numberUnder: has404 ? "no name" : 16,
 					titleUnder: 4,
 					sentenceUnder: 8,
 					search: has404
@@ -1023,6 +1062,7 @@ for (const status of STATUS_PAGES) {
 					phrases: [1, 1],
 					lines: width <= 375 ? 2 : 1,
 					fills: true,
+					central: true,
 					head: has404
 						? Math.round(12 + fluid(width, 20, 0.04, 44) + fluid(width, 8, 0.014, 16))
 						: "the window's",
