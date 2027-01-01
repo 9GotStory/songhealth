@@ -4058,16 +4058,17 @@ export const detailsCardLook = (card: Locator) =>
 	});
 
 /**
- * The same as spec #692 "The hero (every page)" has it, with `rows` pairs in a window of `width`.
+ * The same as spec #692 "The hero (every page)" has it, with `rows` pairs `gap` px apart in a
+ * window of `width`.
  */
-export async function detailsCardAsSpecified(page: Page, width: number, rows: number) {
+export async function detailsCardAsSpecified(page: Page, width: number, rows: number, gap = 12) {
 	const inside = Math.round(fluid(width, 16, 0.024, 28));
 	return {
 		card: ["28px", await tokenColor(page, "surface-base"), await tokenShadow(page, "lift")],
 		inside: [inside, inside],
 		after: Math.round(fluid(width, 40, 0.046, 64)),
 		heading: ["22px", "500", await tokenColor(page, "brand-dark")],
-		apart: [14, ...Array<number>(rows - 1).fill(12)],
+		apart: [14, ...Array<number>(rows - 1).fill(gap)],
 		lines: Array(rows).fill("0px"),
 		tiles: 0,
 		terms: Array(rows).fill(["14px", "400", await tokenColor(page, "text-secondary-on-soft")]),

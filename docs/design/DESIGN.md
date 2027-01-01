@@ -2358,14 +2358,15 @@ with their `noindex` are unchanged.
 8272056040).
 
 - **The hero** (`InnerHero`, §7.9): the breadcrumb, หน้าแรก then ติดต่อเรา, since the page belongs to no
-  section; the H1 "ติดต่อเรา"; the lead; and, 16 to 28 px under it with the window, the telephone number. It has no
+  section; the H1 "ติดต่อเรา"; the lead, whose lines are balanced, so none breaks inside "อำเภอสอง" or
+  "จังหวัดแพร่" (#714 comment 8273170164, item 1); and, 16 to 28 px under it with the window, the telephone number. It has no
   label and no icon. `phone` and `heart` are its two drawings, at the card's corners, or at the hero's upper
   corners when it is centred.
 - **The telephone number** is in `telephone-large`, Anuphan and `brand-dark`, under "โทรศัพท์" at `15` in
   `text-secondary-on-soft`. While it is one number, the words and the number are one link that dials it, named
   "โทรศัพท์" and the number, and the number is underlined under the pointer. Otherwise it is plain text as staff
   typed it. Without a number the hero has the H1 and the lead alone.
-- **The details card** (`HeroDetailsCard`), "ที่ตั้งและการติดต่อ", has a row for each part that is set, 12 px
+- **The details card** (`HeroDetailsCard`), "ที่ตั้งและการติดต่อ", has a row for each part that is set, 20 px
   apart, a term at `14` in `text-secondary-on-soft` over its value in `copy`, with no icon tile:
   - ที่ตั้ง, the address with the line breaks staff typed, and 6 px under it "เปิดแผนที่" (`MapLink` `place`,
     §7.3), or that link alone when only the map position is set;
@@ -2382,7 +2383,7 @@ with their `noindex` are unchanged.
   comment, item 1).
 - **The two routes** follow in every state on `bg-page`, with 28 to 56 px over and under them, as
   cards with a drawing (`ServiceCard` in `ServiceCardGrid`, §8.4), two to a row from `sm`, each name an H2 over
-  its sentence and each card one link named by both: "ร้องเรียนและเสนอแนะ" to the Feedback page (§9.12), with
+  its sentence and each card one link named by the H2: "ร้องเรียนและเสนอแนะ" to the Feedback page (§9.12), with
   `complaint` on `peach`, and "ติดต่อหน่วยบริการสุขภาพ" to the Health Service Directory, with `station` on
   `sky`. They have no button.
 - No map is embedded (approved Q3 of Feature 003).
@@ -4227,4 +4228,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `ActionLink` its `arrow` and `SectionHeading` its H2. The known limit on the route cards under forced colours
   ends (§10). §2, §3.1, §3.2, §5.1, §7.1, §7.8, §7.9, §8.4, §8.12, §9.10 and §10 follow. The shadow `tile` leaves with its
   last user; no other token changes. Authority: spec #692 "The pages" (Contact), "Service card" and "Shared pieces",
-  and #714 comment 8272056040.
+  and #714 comments 8272056040 and 8273170164.

@@ -20,7 +20,7 @@
 // settings APIs, the way the Admin saves them, and restores what was there afterwards
 // (cms.helpers.ts showOfficeContact says what the native API cannot restore).
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
 	devAdminActor,
@@ -216,7 +216,20 @@ test("/contact shows the Office Contact saved in the plugin settings, with a map
 	});
 });
 
-test("the page opens on the light hero: the breadcrumb, the H1, 52 px at most, the lead and under โทรศัพท์ the telephone number, with the white card ที่ตั้งและการติดต่อ at their right from 1,024 px and under them below it, its rows ที่ตั้ง, เวลาทำการ, อีเมล, ช่องทางทางการ; the number, the card and each row show only while one is set, and with no card the words stand in the middle with no message in its place; no label ติดต่อ, a phone and a heart that reach no word, and the two routes in every state", async ({
+/** The names of the district and the province in `lead` that a line breaks inside. */
+const brokenNames = (lead: Locator) =>
+	lead.evaluate((element) => {
+		const text = element.firstChild as Text;
+		return ["อำเภอสอง", "จังหวัดแพร่"].filter((name) => {
+			const words = document.createRange();
+			const start = text.data.indexOf(name);
+			words.setStart(text, start);
+			words.setEnd(text, start + name.length);
+			return new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size !== 1;
+		});
+	});
+
+test("the page opens on the light hero: the breadcrumb, the H1, 52 px at most, the lead, whose lines break inside neither the district's name nor the province's, and under โทรศัพท์ the telephone number, with the white card ที่ตั้งและการติดต่อ at their right from 1,024 px and under them below it, its rows ที่ตั้ง, เวลาทำการ, อีเมล, ช่องทางทางการ; the number, the card and each row show only while one is set, and with no card the words stand in the middle with no message in its place; no label ติดต่อ, a phone and a heart that reach no word, and the two routes in every state", async ({
 	page,
 }) => {
 	test.setTimeout(240_000);
@@ -292,6 +305,7 @@ test("the page opens on the light hero: the breadcrumb, the H1, 52 px at most, t
 							? Math.round(holder.y - last.y - last.height)
 							: undefined,
 					routes: await itemsPerRow(routes),
+					broken: await brokenNames(lead),
 				};
 				expected[`${name} at ${width} px`] = {
 					form: heroFormAsSpecified(width, {
@@ -302,6 +316,7 @@ test("the page opens on the light hero: the breadcrumb, the H1, 52 px at most, t
 					size: Math.round(fluid(width, 30, 0.044, 52) * 10),
 					overCard: withCard && width < 1024 ? 36 : undefined,
 					routes: width >= 640 ? [2] : [1, 1],
+					broken: [],
 				};
 			}
 			await page.setViewportSize(DESKTOP_VIEWPORT);
@@ -389,7 +404,7 @@ test("the telephone number is 34 to 52 px, semibold in Anuphan and brand-dark, 1
 	expect(seen, "the telephone").toEqual(expected);
 });
 
-test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px under it each term at 14 px over its value at 16 px, 12 px between two rows, with no icon tile and no line; the address and the hours keep their line breaks; เปิดแผนที่ and the email are underlined semibold words in brand-dark with a 20 px icon before, 44 px high, whose underline thickens under the pointer, when the card stays as it is; the drawings at its corners take no press", async ({
+test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px under it each term at 14 px over its value at 16 px, 20 px between two rows, with no icon tile and no line; the address and the hours keep their line breaks; เปิดแผนที่ and the email are underlined semibold words in brand-dark with a 20 px icon before, 44 px high, whose underline thickens under the pointer, when the card stays as it is; the drawings at its corners take no press", async ({
 	page,
 }) => {
 	const { values, social } = syntheticContact();
@@ -409,7 +424,7 @@ test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px
 				map: (await map.count()) === 1 && (await mapLinkLook(map)),
 			};
 			expected[width] = {
-				parts: await detailsCardAsSpecified(page, width, 4),
+				parts: await detailsCardAsSpecified(page, width, 4, 20),
 				map: await mapLinkAsSpecified(page),
 			};
 		}

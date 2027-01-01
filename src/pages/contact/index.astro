@@ -57,6 +57,7 @@ const termLook = "text-14 text-text-secondary-on-soft";
 		crumbs={[{ label: TITLE }]}
 		title={TITLE}
 		lead={`ที่อยู่ เวลาทำการ และช่องทางติดต่อ${OFFICE_NAME}`}
+		balancedLead
 		next="bg-page"
 		card={hasCard}
 		around={{ topLeft: "phone", topRight: "heart" }}
@@ -90,7 +91,7 @@ const termLook = "text-14 text-text-secondary-on-soft";
 				lower="heart"
 				roomAtEnd="words"
 			>
-				<dl class="grid gap-3 text-copy text-text-primary">
+				<dl class="grid gap-5 text-copy text-text-primary">
 					{hasPlace && (
 						<div>
 							<dt class={termLook}>ที่ตั้ง</dt>
