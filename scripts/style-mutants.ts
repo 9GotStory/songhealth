@@ -19,7 +19,8 @@
 // changes nothing then), or "DID NOT RUN". The copies (mut-<name>.spec.ts, beside the suite) are
 // removed after their run, and each whole output goes to <out-dir>/mutant-<name>.txt. The last line
 // counts them, for the evidence log (#705 retro: a log typed 21 of 23 where the file held 20 of
-// 22). It exits 1 when a style is not caught, and 2 when it cannot start.
+// 22). It exits 1 when a style is not caught, and 2 when it cannot start, such as without the
+// variables dev-runtime-env.sh sets.
 //
 // The style reaches the pages of the `page` fixture and those a browser the case launches itself
 // opens by `newPage`, as the cases at a text size of 200 % do. A page of a new context and a page
@@ -41,7 +42,16 @@ import {
 
 const [suitePath, listPath, folder] = process.argv.slice(2);
 if (suitePath === undefined || listPath === undefined || folder === undefined) {
-	console.error("usage: node scripts/style-mutants.ts <suite> <list.json> <out-dir>");
+	console.error(
+		"usage: scripts/dev-runtime-env.sh node scripts/style-mutants.ts <suite> <list.json> <out-dir>",
+	);
+	process.exit(2);
+}
+// Without them the unchanged suite fails on its fixtures, and its line names no cause (#715 retro).
+if (process.env.SONGHEALTH_DEV_ACCESS === undefined) {
+	console.error(
+		"style-mutants: no credentials for the suite's fixtures: run it through scripts/dev-runtime-env.sh",
+	);
 	process.exit(2);
 }
 const mutants = parseStyleMutants(readFileSync(listPath, "utf8"));
