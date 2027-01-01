@@ -20,14 +20,16 @@
 //   failed state, logged without the query and carrying no detail: a read that answers an error,
 //   as EmDash's query functions do, a read that throws, or the matching. The browser suite cannot
 //   make the development runtime fail, so this is where the failed state is driven (Product
-//   Owner, 2026-10-30: #63 comment 6518347225).
+//   Owner, 2026-10-30: #63 comment 6518347225), and where its words are read.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { format } from "node:util";
 
 import { evidenceLabels, type EvidenceBlock } from "../../src/lib/ita.ts";
 import {
+	FAILED_WORDS,
 	KIND_LABELS,
 	SEARCH_GROUPS,
 	SEARCH_PAGE_SIZE,
@@ -689,6 +691,16 @@ describe("searchOutcome", () => {
 		const line = format(...logged.mock.calls[0].arguments);
 		assert.match(line, /ec_news/, "the log keeps the error");
 		assert.ok(!line.includes("ประวัติผู้ป่วย"), `the log leaves the query out: ${line}`);
+	});
+
+	it("says a failed search in words that neither apologise nor show a detail", () => {
+		assert.deepEqual(FAILED_WORDS, {
+			message: "ระบบค้นหาขัดข้องชั่วคราว",
+			hint: "กรุณาลองใหม่อีกครั้งในภายหลัง หรือเลือกดูข้อมูลจากหมวดต่อไปนี้",
+		});
+		const page = readFileSync(new URL("../../src/pages/search.astro", import.meta.url), "utf8");
+		assert.ok(page.includes("FAILED_WORDS"), "/search shows these words");
+		assert.ok(!page.includes("ขออภัย"), "no state of /search says ขออภัย");
 	});
 
 	it("fails the search when a read throws", async (t) => {

@@ -1,77 +1,36 @@
 ---
-// A list page's heading on the deep field (Feature 009 #281; spec #280 "List heading", "The field
-// under a heading"): the page's breadcrumb in white, the section heading block with the
-// page's H1 (SectionHeading: an accent-warm icon tile, the slashed label and the title in the
-// section title's type) and the lead.
-// The page passes no `crumbs` to the shell, which then shows no breadcrumb above the page
-// (src/layouts/SiteLayout.astro), and gives them here with its section.
-//
-// The field's content ends 96 px above the field's lower edge below `sm` and 128 px from `sm`:
-// the room ListBody.astro lies over. That block, what follows the heading, starts 64 px and 88 px
-// above the edge. A page with nothing over the edge, /search in its start state (#433), passes
-// `overEdge={false}`: the field then ends 40 px under its last part, the lead or /search's pill,
-// below `sm` and 48 px from `sm`.
-//
-// /search (Feature 015 #433; spec #432 "`/search`: on the field") shows its lead in the start
-// state alone, and lays the site's search pill on the field under the heading block through the
-// default slot, 24 px under it below `sm` and 32 px from `sm`, as the breadcrumb is above it.
-//
-// The 404 page (Feature 015 #435; spec #432 "The 404 page", decisions 6 and 11) is this heading
-// without a breadcrumb: it passes `crumbs={null}`. Its heading block starts 40 px under the header
-// below `sm`, 56 px from `sm` and 72 px from `lg`, and with nothing over the field's edge the field
-// ends 48 px, 64 px and 80 px under its last part, the links it lays under the search pill in the
-// default slot (FieldLinks).
+// The 404 page's heading on the deep field (Feature 009 #281: spec #280 "List heading"; Feature 015
+// #435: spec #432 "The 404 page", decisions 6 and 11), the last page to have it until its ticket of
+// Feature 021: the section heading block with the page's H1 (SectionHeading: an accent-warm icon
+// tile, the slashed label and the title in the section title's type) and the lead, without a
+// breadcrumb. It starts 40 px under the header below `sm`, 56 px from `sm` and 72 px from `lg`, and
+// the field ends 48 px, 64 px and 80 px under its last part, the links the page lays under the
+// search pill in the default slot (FieldLinks).
 //
 // With motion allowed the heading block and then the lead rise in as the page opens
-// (`hero-enter`, src/styles/global.css; spec #280 "Motion"). The breadcrumb shows
-// at once, so the keyboard's first stops are never held back. /search's pill and the 404 page's
-// rise in after the lead, held back for 0.22 s (SearchPill.astro; spec #432 "Motion"); the 404
-// page's links show at once.
-import { breadcrumbTrail, type Crumb, type NavigationSection } from "../lib/navigation";
-import Breadcrumb from "./Breadcrumb.astro";
+// (`hero-enter`, src/styles/global.css; spec #280 "Motion"), and the pill after them, held back for
+// 0.22 s (SearchPill.astro; spec #432 "Motion"); the links show at once.
 import DeepField from "./DeepField.astro";
 import SectionHeading from "./SectionHeading.astro";
 
 interface Props {
-	/**
-	 * The main-navigation section the page belongs to, which its breadcrumb goes through; none for
-	 * a page in no section, such as /search.
-	 */
-	section?: NavigationSection;
-	/**
-	 * The page's own crumbs, as the shell takes them (src/layouts/SiteLayout.astro); null for the
-	 * 404 page, which has no breadcrumb. A list page always gives its own, so one left out does not
-	 * type-check, and only the null chooses the 404 page's room.
-	 */
-	crumbs: Crumb[] | null;
 	/** The small label above the H1. */
 	label: string;
 	title: string;
-	/** The sentence under the H1: /search shows it in its start state alone. */
-	lead?: string;
-	/** What follows the heading lies over the field's lower edge, as on every list. */
-	overEdge?: boolean;
+	/** The sentence under the H1. */
+	lead: string;
 }
 
-const { section, crumbs, label, title, lead, overEdge = true } = Astro.props;
+const { label, title, lead } = Astro.props;
 ---
 
 <DeepField>
-	<div
-		class:list={[
-			"page-container relative flex flex-col gap-6 sm:gap-8",
-			crumbs ? "pt-6" : "pt-10 sm:pt-14 lg:pt-18",
-			overEdge ? "pb-24 sm:pb-32" : crumbs ? "pb-10 sm:pb-12" : "pb-12 sm:pb-16 lg:pb-20",
-		]}
-	>
-		{crumbs && <Breadcrumb onField items={breadcrumbTrail(section, crumbs)} />}
+	<div class="page-container relative flex flex-col gap-6 pt-10 pb-12 sm:gap-8 sm:pt-14 sm:pb-16 lg:pt-18 lg:pb-20">
 		<div class="flex min-w-0 flex-col gap-4">
 			<SectionHeading label={label} title={title} class="hero-enter">
 				<slot name="icon" slot="icon" />
 			</SectionHeading>
-			{lead && (
-				<p class="hero-enter max-w-prose text-body-large [--hero-enter-delay:0.1s]">{lead}</p>
-			)}
+			<p class="hero-enter max-w-prose text-body-large [--hero-enter-delay:0.1s]">{lead}</p>
 		</div>
 		<slot />
 	</div>

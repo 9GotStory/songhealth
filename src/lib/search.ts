@@ -66,7 +66,7 @@ import {
 import { servicePath } from "./service-catalog";
 import type { ServiceData } from "./services";
 
-/** The status a result states, by the kind whose status label shows it. */
+/** The status a result states, by its kind, whose list states it. */
 type ResultStatus =
 	| { kind: "announcement"; value: AnnouncementStatus }
 	| { kind: "document"; value: DomainStatus }
@@ -194,7 +194,9 @@ const SOURCES: Source[] = [
 			body: texts(data.reporting_period),
 		},
 		listDate: healthReportDate(data),
-		shownDate: healthReportDate(data),
+		// As in its list, a report without a report date shows none (Product Owner, 2027-01-01: #715
+		// comment 8276153583, item 3).
+		shownDate: data.report_at,
 	})),
 	source<DocumentData>("documents", ({ id, data }) => {
 		const status = listedDomainStatus(data.domain_status);

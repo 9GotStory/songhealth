@@ -105,7 +105,7 @@ start node --test tests/node/invisible-characters.test.ts \
   tests/node/public-width-variants.test.ts tests/node/own-site-origin.test.ts \
   tests/node/lost-output.test.ts tests/node/public-icons.test.ts \
   tests/node/public-hover.test.ts tests/node/public-drawing-choice.test.ts \
-  tests/node/hook-tree-tests.test.ts \
+  tests/node/hook-tree-tests.test.ts tests/node/public-search.test.ts \
   tests/node/measured-contrast.test.ts tests/node/one-constant.test.ts
 # The export stays outside the repository (ADR 0008), so CI has none, and the script leaves with
 # WordPress. The newest export's dated name sorts last. The whole tree is read, not only what the

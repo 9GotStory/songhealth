@@ -16,7 +16,7 @@
 // - under the ring: against the page under each of the ring's own pixels without focus, which is
 //   what a ring alone stands out from;
 // - beside it: against the pixels next to the ring on either side with focus, which counts what
-//   focus draws there too, such as a band of another colour (`focus-ring-banded`).
+//   focus draws there too, such as a band of another colour.
 // The ring's pixels are the band the outline covers, from the element's box with its corners'
 // radius, grown by the outline's offset and then its width; a pixel that the band's edge crosses
 // is a blend and is left out. It also prints how many of the ring's pixels do not show its colour,

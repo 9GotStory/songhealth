@@ -3,17 +3,20 @@
 // first for the Homepage's Health Topics, each to the Health Content list narrowed to it. A long
 // label wraps inside the pill. In a list's hero (ChipRow.astro, #698) the chip of the view or the
 // value the page shows is `chosen`: filled brand-dark with white words and named as current, and
-// under forced colours, where the fill goes, its edge is thicker than another's.
+// under forced colours, where the fill goes, its edge is thicker than another's. A group of search
+// results has its `count` after its label (#715), with "รายการ" for assistive technology alone.
 interface Props {
 	href: string;
 	label: string;
+	/** How many results the chip's group holds. */
+	count?: number;
 	/** The chip stands for what the page shows now. */
 	chosen?: boolean;
 	/** The ground of a chip that is not chosen. */
 	ground?: "surface-soft" | "surface-base";
 }
 
-const { href, label, chosen = false, ground = "surface-soft" } = Astro.props;
+const { href, label, count, chosen = false, ground = "surface-soft" } = Astro.props;
 ---
 
 <a
@@ -27,7 +30,17 @@ const { href, label, chosen = false, ground = "surface-soft" } = Astro.props;
 					"border-border-default text-text-primary hover:border-brand-primary",
 					ground === "surface-base" ? "bg-surface-base" : "bg-surface-soft",
 				],
+		count !== undefined && "gap-2",
 	]}
 >
 	{label}
+	{count !== undefined && (
+		<>
+			{" "}
+			<span class:list={["font-normal", !chosen && "text-text-secondary-on-soft"]}>
+				{count}
+				<span class="sr-only">รายการ</span>
+			</span>
+		</>
+	)}
 </a>

@@ -1,8 +1,9 @@
 ---
 // A row of chips in an inner page's hero (Feature 021 #698; spec #692 "Chips"): the views of a
-// list, or the values that narrow it, each a link to its own address, so a choice works without
-// JavaScript and can be shared. The row is a navigation landmark named by `label`, which shows
-// before the chips where `labelled` asks for it. The chips wrap as the window needs.
+// list, the values that narrow it, or the groups of a search's results with their counts (#715),
+// each a link to its own address, so a choice works without JavaScript and can be shared. The row
+// is a navigation landmark named by `label`, which shows before the chips where `labelled` asks for
+// it. The chips wrap as the window needs.
 //
 // The chosen chip stands for the page or the view it is on (aria-current; Chip.astro). A News
 // item's and a Health Content item's Health Topics have none, since each leads to a list (#699,
@@ -13,7 +14,7 @@ interface Props {
 	label: string;
 	/** Show the label before the chips. */
 	labelled?: boolean;
-	chips: { href: string; label: string; chosen: boolean }[];
+	chips: { href: string; label: string; count?: number; chosen: boolean }[];
 	/** The row is centred, as a centred hero's words are. */
 	centred: boolean;
 	class: string;
@@ -40,7 +41,7 @@ const labelId = `chips-${crypto.randomUUID()}`;
 	<ul class:list={["flex min-w-0 flex-wrap gap-2", centred && "justify-center"]}>
 		{chips.map((chip) => (
 			<li class="flex min-w-0">
-				<Chip href={chip.href} label={chip.label} chosen={chip.chosen} ground="surface-base" />
+				<Chip {...chip} ground="surface-base" />
 			</li>
 		))}
 	</ul>

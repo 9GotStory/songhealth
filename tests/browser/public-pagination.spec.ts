@@ -4,8 +4,8 @@
 // of the illustration redesign (Feature 021 #698; spec #692 "News and Health News"), whose number
 // keeps its own row below 640 px, and Health Content too (#700; public-health.spec.ts), and the
 // Announcements, whose pager keeps the type that narrows them (#702), and the Documents, whose
-// pager keeps the form's filters (#705); search keeps the older look until its own ticket, and is
-// read for it here.
+// pager keeps the form's filters (#705), and search, whose pager keeps the query and its group
+// (#715).
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -131,66 +131,7 @@ async function measurePager(page: Page) {
 	};
 }
 
-type PagerLayout = Awaited<ReturnType<typeof measurePager>>;
-type PagerLayouts = Array<[label: string, layout: PagerLayout]>;
-
-function expectNear(actual: number, expected: number, label: string): void {
-	expect(Math.abs(actual - expected), `${label} (${actual} against ${expected})`).toBeLessThan(1);
-}
-
-/** At every width: 44 px targets, one-line labels, Previous at the left end, Next at the right. */
-function expectLinks({ nav, previous, next }: PagerLayout, label: string): void {
-	for (const link of [previous, next]) {
-		if (link === undefined) continue;
-		expect(link.box.height, `${label}: a 44 px target`).toBeGreaterThanOrEqual(44);
-		expect(link.label.lines, `${label}: a link's label stays on one line`).toBe(1);
-	}
-	if (previous !== undefined) expectNear(previous.box.x, nav.x, `${label}: Previous starts left`);
-	if (next !== undefined) {
-		expectNear(next.box.x + next.box.width, nav.x + nav.width, `${label}: Next ends right`);
-	}
-	if (previous !== undefined && next !== undefined) {
-		expectNear(previous.box.y, next.box.y, `${label}: Previous and Next share a row`);
-		expect(previous.box.x + previous.box.width, `${label}: the links stay apart`).toBeLessThan(
-			next.box.x,
-		);
-	}
-}
-
-/** Below 640 px: the number centered on its own row, above the links. */
-function expectNumberAbove({ nav, number, previous, next }: PagerLayout, label: string): void {
-	for (const link of [previous, next]) {
-		if (link === undefined) continue;
-		expect(link.box.y, `${label}: the number is above the links`).toBeGreaterThanOrEqual(
-			number.bottom,
-		);
-	}
-	expectNear((number.left + number.right) / 2, nav.x + nav.width / 2, `${label}: centered number`);
-}
-
-/** From 640 px: the number between the links on their one row, with even space around it. */
-function expectNumberBetween({ nav, number, previous, next }: PagerLayout, label: string): void {
-	for (const link of [previous, next]) {
-		if (link === undefined) continue;
-		expectNear(
-			(number.top + number.bottom) / 2,
-			link.box.y + link.box.height / 2,
-			`${label}: the number shares the links' row`,
-		);
-		expect(nav.height, `${label}: one row`).toBeLessThan(link.box.height + 1);
-	}
-	const left = previous === undefined ? nav.x : previous.box.x + previous.box.width;
-	const right = next === undefined ? nav.x + nav.width : next.box.x;
-	expectNear(number.left - left, right - number.right, `${label}: even space around the number`);
-}
-
-/** The links' placement on every measured page, then the number's arrangement at `width`. */
-function expectLayouts(width: number, layouts: PagerLayouts): void {
-	const measured = layouts.map(([label, layout]) => [`${label} at ${width} px`, layout] as const);
-	for (const [label, layout] of measured) expectLinks(layout, label);
-	const expectNumber = width < 640 ? expectNumberAbove : expectNumberBetween;
-	for (const [label, layout] of measured) expectNumber(layout, label);
-}
+type PagerLayouts = Array<[label: string, layout: Awaited<ReturnType<typeof measurePager>>]>;
 
 /**
  * Feature 021's pager (`Pager`): its buttons filled brand-dark with white words, 48 px high, the
@@ -435,7 +376,7 @@ for (const width of [320, 639, 640, 1440]) {
 		expect(ownTitles(await listedTitles(page), news), "the one result").toHaveLength(1);
 		await expect(pager(page)).toHaveCount(0);
 
-		expectLayouts(width, layouts);
+		await expectFilledPagers(page, width, layouts);
 	});
 }
 
@@ -482,15 +423,10 @@ test.describe("without client JavaScript", () => {
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
-			const newsLayouts: PagerLayouts = [];
-			const searchLayouts: PagerLayouts = [];
-			for (const [first, second, layouts] of [
-				[listPath(threePages), listPath(threePages, 2), newsLayouts],
-				[
-					searchPath({ q: word, group: "news" }),
-					searchPath({ q: word, group: "news", page: "2" }),
-					searchLayouts,
-				],
+			const layouts: PagerLayouts = [];
+			for (const [first, second] of [
+				[listPath(threePages), listPath(threePages, 2)],
+				[searchPath({ q: word, group: "news" }), searchPath({ q: word, group: "news", page: "2" })],
 			] as const) {
 				await page.goto(first);
 				layouts.push([first, await measurePager(page)]);
@@ -500,9 +436,7 @@ test.describe("without client JavaScript", () => {
 				await pressPagerLink(page, PREVIOUS);
 				await expect(page).toHaveURL(first);
 			}
-			expectLayouts(width, searchLayouts);
-			await page.goto(listPath(threePages));
-			await expectFilledPagers(page, width, newsLayouts);
+			await expectFilledPagers(page, width, layouts);
 		});
 	}
 });

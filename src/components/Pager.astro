@@ -1,10 +1,10 @@
 ---
-// The pager of a list on the light hero (Feature 021 #698; spec #692 "News and Health News"), in
-// the place of Pagination.astro as the lists' own tickets reach them: a link to the previous page
-// where there is one, the page's number, and a link to the next page where there is one
-// (src/lib/pagination.ts). The links are PillLink's. From `sm` they stand on one centred row
-// with the number between them; below it the number keeps its own row above them (Product Owner:
-// #190 comment 6707205912, Pagination B). It keeps the page's address, a Health Topic too.
+// The pager of a list and of the search results (Feature 021 #698; spec #692 "News and Health
+// News"): a link to the previous page where there is one, the page's number, and a link to the next
+// page where there is one (src/lib/pagination.ts). The links are PillLink's. From `sm` they stand
+// on one centred row with the number between them; below it the number keeps its own row above them
+// (Product Owner: #190 comment 6707205912, Pagination B). It keeps the page's address, a Health
+// Topic too.
 import ChevronLeft from "@lucide/astro/icons/chevron-left";
 import ChevronRight from "@lucide/astro/icons/chevron-right";
 import { pageHref } from "../lib/pagination";

@@ -1,28 +1,18 @@
 ---
 // A search result (Feature 003 #63, Feature 004 #125; spec #51 "Search", spec #121 "Public
-// routes", `08` §8) as a row (Feature 015 #434; spec #432 "A result's row", decisions 3 and 10,
-// prototype P2), on the row that is one link (LinkRow). No internal field shows.
+// routes", `08` §8) as a directory row (DirectoryRow.astro; Feature 021 #715; spec #692 "Search").
+// No internal field shows.
 //
-// The light row tile (RowTile) holds the 24 px icon of the result's kind alone, its kind's list
-// heading icon, or `info` for a Basic Page (src/lib/search-matcher.ts KIND_ICONS); it is
-// decorative, since the facts line says the kind in words. Beside it, 4 px apart: the facts line
-// (MetaLine: the kind in Thai, or a MOIT's number and fiscal year, then the date its
-// kind's list shows, none for a kind listed undated); the title, an H2 at body size, semibold,
-// body-large from `sm`, in text-primary, shown whole on as many lines as it needs; the snippet,
-// when the result has one, regular at label size and body size from `sm`, in text-secondary; and
-// the status its kind states, in a status label (StatusLabel), 6 px under the line above it.
+// Its tile holds the icon of the result's kind, or `info` for a Basic Page
+// (src/lib/search-matcher.ts KIND_ICONS); it is decorative, since the facts line says the kind in
+// words: the kind in Thai, or a MOIT's number and fiscal year, then the date its kind's list shows,
+// none for a kind listed undated. Then the title, an H2, which alone names the row's link; the
+// snippet, when the result has one; and the status its kind's list states, in that list's look.
 //
 // The snippet is HTML that src/lib/search-matcher.ts builds: the entry's plain text, escaped, with
 // the matched terms in <mark>. Nothing else is set as HTML. A mark is semibold text-primary without
 // a fill, because the warm fill marks a status that needs attention (Product Owner, 2026-10-30:
 // #63 comment 6518347225).
-//
-// A native link named by the title covers the whole row; the facts, the snippet and the status
-// stay readable outside the link's name. Its focus ring is the lists', with the white band
-// (`focus-ring-banded`), though the groups' card, not a row, lies over the deep field's lower edge
-// (spec #432 "A result's row"). Under the pointer the title turns
-// brand-primary and the arrow's circle accent-warm, and with motion allowed the row moves 10 px to
-// the right with the `deep` shadow (LinkRow; Product Owner, 2026-11-24: #434 comment 7124814084).
 import FileChartColumn from "@lucide/astro/icons/file-chart-column";
 import FileText from "@lucide/astro/icons/file-text";
 import FolderOpen from "@lucide/astro/icons/folder-open";
@@ -33,15 +23,13 @@ import Info from "@lucide/astro/icons/info";
 import MessageSquare from "@lucide/astro/icons/message-square";
 import ShieldCheck from "@lucide/astro/icons/shield-check";
 import Users from "@lucide/astro/icons/users";
+import { OPERATIONAL_STATUS_LABELS } from "../lib/health-service-directory";
 import type { SearchEntry } from "../lib/search";
 import { KIND_ICONS, KIND_LABELS, type SearchKindIcon } from "../lib/search-matcher";
-import AnnouncementStatus from "./AnnouncementStatus.astro";
+import AnnouncementStatePill from "./AnnouncementStatePill.astro";
+import DirectoryRow from "./DirectoryRow.astro";
 import DocumentStatus from "./DocumentStatus.astro";
-import HealthServiceStatus from "./HealthServiceStatus.astro";
-import LinkRow from "./LinkRow.astro";
-import MetaLine from "./MetaLine.astro";
-import RowTile from "./RowTile.astro";
-import ThaiTitle from "./ThaiTitle.astro";
+import StatePill from "./StatePill.astro";
 
 interface Props {
 	entry: SearchEntry;
@@ -65,42 +53,33 @@ const ICONS: Record<SearchKindIcon, typeof Info> = {
 const { entry, snippet } = Astro.props;
 const { status } = entry;
 const Icon = ICONS[KIND_ICONS[entry.kind]];
-const titleId = `result-${crypto.randomUUID()}`;
 ---
 
-<LinkRow href={entry.href} titleId={titleId} surfaceTestId="result-surface">
-	<RowTile>
-		<Icon class="shrink-0" size={24} />
-	</RowTile>
-	<div class="flex min-w-0 flex-1 flex-col gap-1">
-		<MetaLine
-			facts={[
-				...(entry.facts ?? [KIND_LABELS[entry.kind]]).map((text) => ({ text })),
-				entry.shownDate && { date: entry.shownDate },
-			]}
+<DirectoryRow
+	href={entry.href}
+	title={entry.title}
+	level={2}
+	facts={[
+		...(entry.facts ?? [KIND_LABELS[entry.kind]]),
+		entry.shownDate && { date: entry.shownDate },
+	]}
+>
+	<Icon slot="tile" class="shrink-0" size={24} />
+	{snippet && (
+		<p
+			class="mt-1 text-15 wrap-anywhere text-text-secondary-on-soft [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-text-primary"
+			set:html={snippet}
 		/>
-		<h2
-			id={titleId}
-			class="text-body font-semibold wrap-anywhere group-hover:text-brand-primary sm:text-body-large"
-		>
-			<ThaiTitle text={entry.title} />
-		</h2>
-		{snippet && (
-			<p
-				class="text-label font-normal wrap-anywhere text-text-secondary sm:text-body [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-text-primary"
-				set:html={snippet}
-			/>
-		)}
-		{status && (
-			<p class="mt-0.5">
-				{status.kind === "announcement" ? (
-					<AnnouncementStatus status={status.value} />
-				) : status.kind === "document" ? (
-					<DocumentStatus status={status.value} />
-				) : (
-					<HealthServiceStatus status={status.value} />
-				)}
-			</p>
-		)}
-	</div>
-</LinkRow>
+	)}
+	{status && (
+		<p class="mt-1.5 flex text-14">
+			{status.kind === "announcement" ? (
+				<AnnouncementStatePill status={status.value} />
+			) : status.kind === "document" ? (
+				<DocumentStatus status={status.value} />
+			) : (
+				<StatePill look="attention">{OPERATIONAL_STATUS_LABELS[status.value]}</StatePill>
+			)}
+		</p>
+	)}
+</DirectoryRow>

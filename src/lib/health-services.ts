@@ -58,8 +58,8 @@ export type HealthServiceEntry = ContentEntry<HealthServiceData>;
 
 /**
  * What a Health Service row shows of its entry (Feature 003 #57; Feature 011 #341): its shown name
- * and page, its facts (its Facility Types, then its Areas, each joined into one fact, as
- * `MetaLine` takes them), and its status when it should stop a citizen from travelling there.
+ * and page, its facts (its Facility Types, then its Areas, each joined into one fact), and its
+ * status when it should stop a citizen from travelling there.
  */
 export function healthServiceRowParts({ id, data }: HealthServiceEntry) {
 	const facts = ["facility_type", "area"].map((taxonomy) => {
