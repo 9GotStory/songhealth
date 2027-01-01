@@ -212,8 +212,6 @@
 	 * #239 "Tokens")
 	 */
 	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
-	/* A section heading's icon tile on a light surface (spec #239 "Section headings") */
-	--shadow-tile: 0 14px 26px -12px rgb(11 107 87 / 0.7);
 	/* The header's lower edge: a hairline (#693) */
 	--shadow-header: 0 1px 0 var(--color-border-default);
 	/* Feature 021's two card shadows (spec #692 "Foundations"): a card at rest */

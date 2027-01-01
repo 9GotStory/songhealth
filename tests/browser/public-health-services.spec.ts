@@ -99,7 +99,6 @@ import {
 	testAccessibilityAndReflow,
 	textStyle,
 	tokenColor,
-	tokenShadow,
 	waveAndNext,
 	whileNonePublished,
 	withLargeText,
@@ -116,6 +115,10 @@ import {
 	unitRow,
 	panelOf,
 	panelAsSpecified,
+	detailsCardAsSpecified,
+	detailsCardLook,
+	mapLinkAsSpecified,
+	mapLinkLook,
 	mapOf,
 	AT_SONG_MAP,
 } from "./public.helpers";
@@ -234,47 +237,6 @@ async function listHero(page: Page) {
 /** The same as DESIGN.md §7.9 has it, of `words` parts beside its form or over it. */
 const listHeroAsSpecified = (width: number, words: number) =>
 	heroFormAsSpecified(width, { words, card: true, drawings: DRAWINGS });
-
-/** The underlined "เปิดแผนที่" of a row or of a page's card, its two icons and its height. */
-const mapLinkLook = (map: Locator) =>
-	map.evaluate((link) => {
-		const { color, fontSize, fontWeight, backgroundColor, borderTopWidth } = getComputedStyle(link);
-		const { textDecorationLine, textDecorationThickness, textUnderlineOffset } =
-			getComputedStyle(link);
-		const box = link.getBoundingClientRect();
-		const words = document.createRange();
-		words.selectNodeContents(
-			[...link.childNodes].find((node) => node.textContent?.includes("เปิดแผนที่"))!,
-		);
-		const said = words.getBoundingClientRect();
-		return {
-			words: [color, fontSize, fontWeight],
-			pill: [backgroundColor, borderTopWidth],
-			underline: [textDecorationLine, textDecorationThickness, textUnderlineOffset],
-			height: Math.round(box.height),
-			icons: [...link.querySelectorAll("svg")].map((icon) => {
-				const drawn = icon.getBoundingClientRect();
-				return [
-					["map-pin", "arrow-up-right"].find((name) => icon.classList.contains(`lucide-${name}`)),
-					Math.round(drawn.width),
-					drawn.right <= said.left ? "before" : drawn.left >= said.right - 1 ? "after" : "over",
-					icon.getAttribute("aria-hidden"),
-				];
-			}),
-		};
-	});
-
-/** The same as the Product Owner has it (#706 comment 8207951842, item 1). */
-const mapLinkAsSpecified = async (page: Page, pointed = false) => ({
-	words: [await tokenColor(page, "brand-dark"), "16px", "600"],
-	pill: ["rgba(0, 0, 0, 0)", "0px"],
-	underline: ["underline", pointed ? "2px" : "auto", "4px"],
-	height: 44,
-	icons: [
-		["map-pin", 20, "before", "true"],
-		["arrow-up-right", 16, "after", "true"],
-	],
-});
 
 // First in the suite, while the runtime holds only its own Health Services: each is returned to
 // draft for this test and published again at its own date.
@@ -1245,42 +1207,16 @@ test("the card of a Health Service's page: white, radius 28, the lift shadow; th
 	});
 	await page.goto(pathOf(unit));
 	const { hero, card, map } = pageParts(page);
-	const [white, dark, quiet, ink] = [
-		await tokenColor(page, "surface-base"),
-		await tokenColor(page, "brand-dark"),
-		await tokenColor(page, "text-secondary-on-soft"),
-		await tokenColor(page, "text-primary"),
-	];
-	const lift = await tokenShadow(page, "lift");
-	const read = () =>
-		card.evaluate((card) => {
-			const px = (length: number) => Math.round(length);
-			const heading = card.querySelector("h2");
-			const pairs = [...card.querySelectorAll("dl > div")];
-			const link = card.querySelector("a");
-			if (!heading || !link || pairs.length !== 3) return "a part is missing";
-			const box = (part: Element) => part.getBoundingClientRect();
-			const [holder, title, place] = [box(card), box(heading), box(link)];
-			const look = getComputedStyle(card);
-			const type = (part: Element) => {
-				const { fontSize, fontWeight, color } = getComputedStyle(part);
-				return [fontSize, fontWeight, color];
-			};
-			return {
-				card: [look.borderTopLeftRadius, look.backgroundColor, look.boxShadow],
-				inside: [px(title.left - holder.left), px(title.top - holder.top)],
-				after: px(holder.bottom - box(pairs[2]).bottom),
-				heading: type(heading),
-				apart: [
-					px(box(pairs[0]).top - title.bottom),
-					...pairs.slice(1).map((pair, index) => px(box(pair).top - box(pairs[index]).bottom)),
-				],
-				lines: pairs.map((pair) => getComputedStyle(pair).borderTopWidth),
-				terms: pairs.map((pair) => type(pair.querySelector("dt")!)),
-				words: pairs.map((pair) => type(pair.querySelector("dd")!)),
-				map: [px(place.left - title.left), place.top >= box(pairs[0].querySelector("p")!).bottom],
-			};
-		});
+	const read = async () => ({
+		look: await detailsCardLook(card),
+		map: await card.evaluate((card) => {
+			const [heading, link, address] = ["h2", "a", "dd p"].map((part) =>
+				card.querySelector(part)?.getBoundingClientRect(),
+			);
+			if (!heading || !link || !address) return "a part is missing";
+			return [Math.round(link.left - heading.left), link.top >= address.bottom];
+		}),
+	});
 	const seen: Record<string, unknown> = {};
 	const expected: typeof seen = {};
 	for (const width of HERO_WIDTHS) {
@@ -1289,19 +1225,8 @@ test("the card of a Health Service's page: white, radius 28, the lift shadow; th
 			parts: await read(),
 			link: (await map.count()) === 1 && (await mapLinkLook(map)),
 		};
-		const inside = Math.round(fluid(width, 16, 0.024, 28));
 		expected[width] = {
-			parts: {
-				card: ["28px", white, lift],
-				inside: [inside, inside],
-				after: Math.round(fluid(width, 40, 0.046, 64)),
-				heading: ["22px", "500", dark],
-				apart: [14, 12, 12],
-				lines: ["0px", "0px", "0px"],
-				terms: Array(3).fill(["14px", "400", quiet]),
-				words: Array(3).fill(["16px", "400", ink]),
-				map: [0, true],
-			},
+			parts: { look: await detailsCardAsSpecified(page, width, 3), map: [0, true] },
 			link: await mapLinkAsSpecified(page),
 		};
 	}

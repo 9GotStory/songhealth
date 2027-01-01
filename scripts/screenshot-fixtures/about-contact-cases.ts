@@ -26,6 +26,13 @@
 //   contact-empty-<width>.
 // - contact-no-channels: every detail of Office Contact and no official channel. Captured as
 //   contact-no-channels-<width>.
+// - contact-full (Feature 021 #714): every detail and the three official channels. Captured as
+//   contact-full-<width>.
+// - contact-telephone (#714): the telephone number alone. Captured as contact-telephone-<width>.
+// - contact-no-telephone (#714): every detail and channel but the telephone number. Captured as
+//   contact-no-telephone-<width>.
+// - contact-long (#714): two telephone numbers, one with an extension, a long address and a long
+//   email address without a break. Captured as contact-long-<width>.
 //
 //   CASE=people scripts/dev-runtime-env.sh node scripts/capture-with-fixtures.ts \
 //     scripts/screenshot-fixtures/about-contact-cases.ts <out-dir>
@@ -43,6 +50,10 @@ const CASES = [
 	"no-organization",
 	"contact-empty",
 	"contact-no-channels",
+	"contact-full",
+	"contact-telephone",
+	"contact-no-telephone",
+	"contact-long",
 ] as const;
 
 type Case = (typeof CASES)[number];
@@ -307,18 +318,52 @@ async function contactEmpty(kit: FixtureKit): Promise<Capture[]> {
 	return atWidths("contact-empty", "/contact");
 }
 
+const TELEPHONE = { telephone: "054 000 000" };
+
+const OTHER_DETAILS = {
+	address: "[ตัวอย่าง] 99 หมู่ 1 ตำบลบ้านกลาง\nอำเภอสอง จังหวัดแพร่ 54120",
+	email: "contact@example.invalid",
+	opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น.\nเว้นวันหยุดราชการ",
+	coordinates: "18.4686, 100.1834",
+};
+
+const LINE = { line_url: "https://lin.ee/example" };
+
+const SOCIAL = { facebook: "example.songhealth", youtube: "@example-songhealth" };
+
 async function contactNoChannels(kit: FixtureKit): Promise<Capture[]> {
+	await kit.officeContact({ ...TELEPHONE, ...OTHER_DETAILS }, {});
+	return atWidths("contact-no-channels", "/contact");
+}
+
+async function contactFull(kit: FixtureKit): Promise<Capture[]> {
+	await kit.officeContact({ ...TELEPHONE, ...OTHER_DETAILS, ...LINE }, SOCIAL);
+	return atWidths("contact-full", "/contact");
+}
+
+async function contactTelephone(kit: FixtureKit): Promise<Capture[]> {
+	await kit.officeContact(TELEPHONE, {});
+	return atWidths("contact-telephone", "/contact");
+}
+
+async function contactNoTelephone(kit: FixtureKit): Promise<Capture[]> {
+	await kit.officeContact({ ...OTHER_DETAILS, ...LINE }, SOCIAL);
+	return atWidths("contact-no-telephone", "/contact");
+}
+
+async function contactLong(kit: FixtureKit): Promise<Capture[]> {
 	await kit.officeContact(
 		{
-			address: "[ตัวอย่าง] 99 หมู่ 1 ตำบลบ้านกลาง\nอำเภอสอง จังหวัดแพร่ 54120",
-			telephone: "054 000 000",
-			email: "contact@example.invalid",
-			opening_hours: "จันทร์–ศุกร์ 08:30–16:30 น.\nเว้นวันหยุดราชการ",
-			coordinates: "18.4686, 100.1834",
+			...OTHER_DETAILS,
+			...LINE,
+			telephone: "054 000 000 ต่อ 101, 000 000 0000",
+			address:
+				"[ตัวอย่าง] อาคารศูนย์ราชการประจำอำเภอ ชั้นที่สอง เลขที่ 999/99 หมู่ที่ 11 ถนนยันตรกิจโกศล ตำบลบ้านกลาง\nอำเภอสอง จังหวัดแพร่ 54120",
+			email: "prachasamphan.songhealth.district.office@example-subdomain.example.invalid",
 		},
-		{},
+		SOCIAL,
 	);
-	return atWidths("contact-no-channels", "/contact");
+	return atWidths("contact-long", "/contact");
 }
 
 const RUNS: Record<Case, (kit: FixtureKit) => Promise<Capture[]>> = {
@@ -331,6 +376,10 @@ const RUNS: Record<Case, (kit: FixtureKit) => Promise<Capture[]>> = {
 	"no-organization": noOrganization,
 	"contact-empty": contactEmpty,
 	"contact-no-channels": contactNoChannels,
+	"contact-full": contactFull,
+	"contact-telephone": contactTelephone,
+	"contact-no-telephone": contactNoTelephone,
+	"contact-long": contactLong,
 };
 
 const fixtures: Fixtures = (kit) => RUNS[which](kit);
