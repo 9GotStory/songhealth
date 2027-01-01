@@ -1357,16 +1357,22 @@ test.describe("keyboard", () => {
 			[375, 479],
 		]) {
 			await page.setViewportSize({ width, height });
-			await page.goto("/contact");
-			const top = await page.evaluate(() => {
-				const target = [...document.querySelectorAll("main h2[id]")].at(-1)!;
+			await page.goto("/");
+			seen[`${width} × ${height}`] = await page.evaluate(() => {
+				// A heading nearer to the page's end than the window is high never reaches the header,
+				// whatever room the page keeps for it (#714 retro).
+				const end = document.documentElement.scrollHeight - window.innerHeight;
+				const target = [...document.querySelectorAll("main h2[id]")].findLast(
+					(heading) => heading.getBoundingClientRect().top + window.scrollY <= end,
+				);
+				if (!target) return "no heading that can reach the window's top";
 				window.scrollTo(0, document.documentElement.scrollHeight);
 				location.hash = target.id;
 				const header = document.querySelector("header")!.getBoundingClientRect();
-				return target.getBoundingClientRect().top - Math.max(header.bottom, 0);
+				const top = target.getBoundingClientRect().top - Math.max(header.bottom, 0);
+				return top >= 0 ? "clear" : `${Math.round(-top)} px under the header`;
 			});
-			seen[`${width} × ${height}`] = top >= 0;
-			expected[`${width} × ${height}`] = true;
+			expected[`${width} × ${height}`] = "clear";
 		}
 		expect(seen, "whether the anchor stands clear of the header").toEqual(expected);
 	});

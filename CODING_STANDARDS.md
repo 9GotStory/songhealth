@@ -228,6 +228,9 @@ Read "Every test", then the heading that fits the ticket's tests.
   a part that stays still with reduced motion preferred. So has each part a clause says shows, once
   hidden and once moved from its place, such as a heading put after its cards (#698 retro: no
   case read the words over the chips, or that the cards stand under their heading).
+- A case that says nothing shows in a place, such as no message where a card is left out, reads every
+  word of that place. The count of one mark, such as `empty-panel`, passes while another sentence
+  stands there (#714 retro: review found the Contact page's case read so).
 - A case for a refusal reads the refusal's own message, such as the file and line it names, beside
   its exit status: a command that crashes, or is not there yet, exits 1 too (#527 retro: "stops where
   Gitleaks alone passes" passed in the red run, before the command existed).
@@ -603,6 +606,8 @@ one current answer (`00`'s Clean Rebaseline Rule). A change to them is reviewed 
 - **Sentences made false.** `node scripts/document-mentions.ts --before "## 13." docs/design/DESIGN.md
   <word>...` prints each place that names a page, a component or a prop the change touched, with the
   words around it whatever the line's length; each one still holds, or is corrected (#710 retro).
+  The words include each shared component, icon, drawing and colour a page newly takes, whose lists
+  of pages then miss it (#714 retro: four lists left the Contact page out).
 - **Decisions.** A change that brings the documents into line with a decision greps each clause of
   the decision in its own words over `docs/` and `README.md`, beyond the ticket's summary of it. In
   #452 the ticket said "nothing is built on the host", the decision also said the host "never
