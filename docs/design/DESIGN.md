@@ -554,7 +554,7 @@ evidence"). A title therefore keeps the words of a curated list on one line:
   "ห้องประชุม", "ส่งเสริม", "คัดเลือก" and "ข้อเสนอ", seen broken on an Announcement's page (#704),
   and 33 the office's published titles use often, from "หน่วยงาน" to "ตรวจเยี่ยม", which joined in
   one step (Product Owner, 2026-12-30: #705 comment 8201292271), and "คณะทำงาน" and
-  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707), "ความโปร่งใส" and "เปิดเผย", on `/ita` and a fiscal year's page (#709), and "ข้อกำหนด", on a MOIT's page (#710), follow it.
+  "ความครอบคลุม", seen broken on `/documents` (#705), and "ตั้งครรภ์", "บ้านกลาง", "ห้วยหม้าย", "โรงพยาบาลสอง" and "สะเอียบ", in the directory and on a Health Service's page (#706). "ที่เกี่ยวข้อง" joins them by the Product Owner's word, 2026-12-30 (#706 comment 8209719427, item 3), and "สิ่งแวดล้อม", "ขั้นตอน" and "หลักประกัน", seen broken on the Services' pages (#707), "ความโปร่งใส" and "เปิดเผย", on `/ita` and a fiscal year's page (#709), "ข้อกำหนด", on a MOIT's page (#710), and "ฟลูออไรด์", "ประถมศึกษา", "เกียรติบัตร", "ส่วนตัว", "ส่วนบุคคล" and "ขึ้นไป", in `/search`'s results (#715), follow it.
 - **A new word** joins in the ticket that needs it, without an ask, when it was seen broken inside on
   a rendered page, has at most 15 characters, and at every title size is no wider than the widest
   word on the list (`node scripts/thai-title-widths.ts`). The pull request names the word and the
@@ -1470,7 +1470,8 @@ rules" 2):
   Owner, 2027-01-01: #715 comment 8276153583, item 1): the breadcrumb หน้าแรก › ค้นหา, the H1 "ค้นหาข้อมูล" with
   no label and no icon over it (item 2), and the site search. The title in the head stays "ค้นหา". The lead shows in the
   start state alone, an address without `q`, so a phone's first result starts higher, at 375 px no lower than 706 px
-  (spec #432 decision 4); its lines are about as long as one another, as the Contact page's.
+  (spec #432 decision 4); its lines are balanced, as the Contact page's (Product Owner, 2027-01-01: #715 comment 8276963099, item 3), so from
+  375 px the office's name stays on one line; at 320 px it breaks after "สำนักงาน".
 - **The site search** is the Homepage's (`HeroSearch`, §8.1), 26 px under the words, as wide as the column up
   to 640 px. It holds the query, has the placeholder "ค้นหาบริการ ข่าวสาร หน่วยบริการ หรือเอกสาร…" and sends the
   query alone, so a new search starts from ทุกประเภท and the first page. It has no submit state, and the page no script.
@@ -1565,8 +1566,10 @@ the page without a breadcrumb, on the light band.
   the form, and a `brand-dark` pill button that says "ค้นหา", `brand-primary` under the pointer.
   The field and the button are 44 px high or more. It submits to `/search`. While its field has
   focus the whole pill takes the `brand-primary` ring, 3 px wide and 2 px outside it, and the field
-  shows none of its own, where the browser has `:has()` (§7.8); the button has its own ring. Its
-  submit state is below.
+  shows none of its own, where the browser has `:has()` (§7.8); the button has its own ring. A placeholder wider than
+  the field ends in an ellipsis. In a column under 14 rem, which on a phone only a visitor's larger text size makes it,
+  the button stands under the field, as wide as the pill, whose radius is then 28: on one line the field was 29 px wide
+  at 320 px and 200 % (Product Owner, 2027-01-01: #715 comment 8276963099, items 1 and 2). Its submit state is below.
 - **The Featured card** (`HeroCard`, which the News lists' heroes share, §7.9) is one link to the item: a white card, radius 28, with the `lift` shadow. It
   holds the picture, then "เรื่องเด่น" in an `accent-warm` pill, the date the item's own list shows
   it by (a Service has none), the title as the card's H2, and "อ่านรายละเอียด" with a 20 px
@@ -4183,9 +4186,11 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   the label "ค้นหา", its icon tile and the groups' white card leave. Each result is a directory row in one panel, with
   its kind's icon in the 52 px tile, no round arrow and no reveal, and its status in its list's look, and a Health
   Report without a report date shows no date. Each state without results takes the dashed card with a
-  drawing, and the failed one loses "ขออภัย". `HeroSearch` takes a query, a placeholder and a width, `Chip` a count
+  drawing, and the failed one loses "ขออภัย". `HeroSearch` takes a query, a placeholder and a width, and there and on the Homepage its button stands under
+  the field in a column under 14 rem; `Chip` takes a count
   and `EmptyPanel` a slot. `LinkRow`, `RowTile`, `MetaLine`, `ActionLink`, `EmptyState`, `ListBody`, `Pagination`,
   `AnnouncementStatus`, `HealthServiceStatus` and the utility `focus-ring-banded` leave with their last user, and `ListHeading`,
   `SectionHeading`, `SearchPill` and `DeepField` are the 404 page's alone. The known limits on a facts line's
   dot, and on the slashes read as "/ค้นหา/", end for `/search` (§10). §2, §3, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6, §7.8, §7.9, §8.1, §8.12 and
-  §10 follow. No token changes. Authority: spec #692 "The pages" (Search), "Chips" and "Shared pieces", and #715 comment 8276153583.
+  §10 follow. No token changes. Authority: spec #692 "The pages" (Search), "Chips" and "Shared pieces", and #715 comments 8276153583
+  and 8276963099.

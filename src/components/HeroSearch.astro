@@ -3,6 +3,10 @@
 // /search's (#715): a white pill with a 20 px search icon, the field, and a brand-dark button that
 // says "ค้นหา", up to 520 px wide, and 640 px on /search. Its border-input edge shows the field on
 // the light band (Product Owner, 2026-12-27: #694 comment 8112994066).
+// In a column under 14 rem, a phone at a larger text size, the button stands on a line of its own
+// under the field, which would else be too narrow to read a query in; the column is the nearest
+// container (Product Owner, 2027-01-01: #715 comment 8276963099, item 1). A placeholder wider than
+// the field ends in an ellipsis (item 2).
 // The 404 page keeps the pill of the deep field (SearchPill.astro) until its ticket.
 //
 // It is a plain GET form to /search that carries the query alone, so it works without JavaScript
@@ -53,12 +57,12 @@ const {
 	aria-label={SEARCH_NAME}
 	data-submit-state={submitState ? "" : undefined}
 	class:list={[
-		"group/submit flex w-full items-center gap-2 rounded-pill border border-border-input bg-surface-base py-1.5 pr-1.5 pl-4.5 text-brand-dark shadow-soft has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-primary",
+		"group/submit flex w-full items-center gap-2 rounded-pill border border-border-input bg-surface-base py-1.5 pr-1.5 pl-4.5 text-brand-dark shadow-soft has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-brand-primary @max-[14rem]:flex-wrap @max-[14rem]:rounded-28 @max-[14rem]:pl-1.5",
 		wide ? "max-w-160" : "max-w-130",
 		className,
 	]}
 >
-	<label class="shrink-0 cursor-text" for={id}>
+	<label class="shrink-0 cursor-text @max-[14rem]:ml-3" for={id}>
 		<Search class="shrink-0" size={20} />
 		<span class="sr-only">{SEARCH_NAME}</span>
 	</label>
@@ -69,11 +73,11 @@ const {
 		value={value}
 		maxlength={MAX_QUERY_LENGTH}
 		placeholder={placeholder}
-		class="min-h-11 w-full min-w-0 flex-1 rounded-pill bg-transparent text-copy text-text-primary placeholder:text-text-secondary supports-[selector(:has(a))]:focus-visible:outline-none"
+		class="min-h-11 w-full min-w-0 flex-1 rounded-pill bg-transparent text-copy text-text-primary placeholder-shown:text-ellipsis placeholder:text-text-secondary supports-[selector(:has(a))]:focus-visible:outline-none"
 	/>
 	<button
 		type="submit"
-		class="grid min-h-11 shrink-0 cursor-pointer place-items-center rounded-pill border border-transparent bg-brand-dark px-5 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors"
+		class="grid min-h-11 shrink-0 cursor-pointer place-items-center rounded-pill border border-transparent bg-brand-dark px-5 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors @max-[14rem]:w-full"
 	>
 		<span class="col-start-1 row-start-1 group-data-submitting/submit:opacity-0">ค้นหา</span>
 		{submitState && (

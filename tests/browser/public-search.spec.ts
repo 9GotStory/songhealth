@@ -101,6 +101,8 @@ import {
 	rowsMotion,
 	searchPath,
 	searchPill,
+	SEARCH_AT_LARGE_TEXT,
+	searchAtLargeText,
 	searchPillRings,
 	shownAddress,
 	shownBox,
@@ -751,7 +753,7 @@ test.describe("on the light hero", () => {
 		expect(seen).toEqual(expected);
 	});
 
-	test("the site search is the Homepage's: a white pill with the soft shadow and a border-input edge, the 20 px search icon and the button ค้นหา in white on brand-dark, both field and button 44 px high, brand-primary under the pointer, the field at 16 px in text-primary with its placeholder in text-secondary; under focus the whole pill takes the brand-primary ring for its field and the button its own; a press on the icon starts typing", async ({
+	test("the site search is the Homepage's: a white pill with the soft shadow and a border-input edge, the 20 px search icon and the button ค้นหา in white on brand-dark, both field and button 44 px high, brand-primary under the pointer, the field at 16 px in text-primary with its placeholder in text-secondary, which ends in an ellipsis where it is wider than the field; under focus the whole pill takes the brand-primary ring for its field and the button its own; a press on the icon starts typing", async ({
 		page,
 	}) => {
 		const { form, field, button } = searchParts(page);
@@ -777,6 +779,8 @@ test.describe("on the light hero", () => {
 				getComputedStyle(input).fontSize,
 				getComputedStyle(input).color,
 				getComputedStyle(input, "::placeholder").color,
+				// A placeholder wider than the field ends in an ellipsis (#715 comment 8276963099, item 2).
+				getComputedStyle(input).textOverflow,
 			]),
 			button: await button.evaluate((element) => [
 				element.getBoundingClientRect().height,
@@ -807,7 +811,7 @@ test.describe("on the light hero", () => {
 				expected[where] = {
 					pill: { fill: white, shadow: soft, edge: `1px ${edge}`, height: 58, round: true },
 					icon: [[20, dark]],
-					field: [44, "16px", ink, quiet],
+					field: [44, "16px", ink, quiet, params.q ? "clip" : "ellipsis"],
 					button: [44, dark, white],
 				};
 			}
@@ -825,6 +829,15 @@ test.describe("on the light hero", () => {
 		};
 		expected.pressed = true;
 		expect(seen).toEqual(expected);
+	});
+
+	test("at a text size of 200% the site search's button stands under its field on a phone, so the query can be read, and beside it in a window", async ({
+		playwright,
+		baseURL,
+	}) => {
+		expect(await searchAtLargeText({ playwright, baseURL }, searchPath({ q: word }))).toEqual(
+			SEARCH_AT_LARGE_TEXT,
+		);
 	});
 
 	test("the site search is the page's one search landmark, named ค้นหาในเว็บไซต์ as its field is, for assistive technology alone, and its button shows ค้นหา; it holds the query, shows its placeholder when empty and keeps a query to 100 characters; it sends the query alone to /search, so a new search starts from ทุกประเภท and the first page, and shows no spinner after the submit", async ({

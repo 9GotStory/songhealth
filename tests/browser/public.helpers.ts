@@ -25,7 +25,8 @@
 //   lines and its box; the deep field, and what an entrance or a reveal holds
 //   back, when a part enters and when what runs by itself ends.
 // - A light hero (Feature 021): the drawings it shows, how each moves, the words they reach and
-//   its wave; `withLargeText`, a second browser at a text size of 200%.
+//   its wave; `withLargeText`, a second browser at a text size of 200%, and
+//   `searchAtLargeText`, the site search there.
 // - `expectPreviewRenders`: a draft's signed preview link (cms.helpers.ts
 //   mintPreviewLink) at the draft's address, rendering it out of search engines.
 // - `sitemapLocations`: the addresses a sitemap document lists.
@@ -3307,6 +3308,43 @@ export async function withLargeText(
 		await enlarged.close();
 	}
 }
+
+/**
+ * How the site search of the page at `path` lies at a text size of 200% (Product Owner,
+ * 2027-01-01: #715 comment 8276963099, item 1): at each width, whether its button stands under the
+ * field and whether the field is at least half as wide as the pill. On one line at 320 px the field
+ * was 29 px of 288, too narrow to read a query in.
+ */
+export async function searchAtLargeText(
+	browser: Parameters<typeof withLargeText>[0],
+	path: string,
+): Promise<Record<number, { under: boolean; readable: boolean }>> {
+	const seen: Record<number, { under: boolean; readable: boolean }> = {};
+	await withLargeText(browser, async (large) => {
+		await large.goto(path);
+		const { form, field, button } = searchPill(large);
+		for (const width of [320, 375, 1440]) {
+			await large.setViewportSize({ width, height: 900 });
+			const [pill, input, press] = [
+				await boxOf(form, `the site search at ${width} px`),
+				await boxOf(field, `its field at ${width} px`),
+				await boxOf(button, `its button at ${width} px`),
+			];
+			seen[width] = {
+				under: press.y >= input.y + input.height,
+				readable: input.width >= pill.width / 2,
+			};
+		}
+	});
+	return seen;
+}
+
+/** What `searchAtLargeText` reads: the button under the field on a phone, beside it in a window. */
+export const SEARCH_AT_LARGE_TEXT = {
+	320: { under: true, readable: true },
+	375: { under: true, readable: true },
+	1440: { under: false, readable: true },
+};
 
 /**
  * Fail unless every text of the main content at each of `paths`, pages on the light hero, is whole
