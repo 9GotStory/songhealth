@@ -5,44 +5,56 @@
 // comment 6514145827).
 //
 // The page opens on the About pages' hero, with the six pages as chips (AboutHero.astro; Feature
-// 021 #712; Product Owner, 2026-12-31: #712 comment 8259886955). On the page's colour under it the
-// first leader takes the featured card across the row, and the others follow 32 px under it, three
-// to a row from `lg`, two from `sm` and one below, 20 px apart from `sm` and 16 px below (Feature
-// 012 #367; spec #365 decision 11; LeaderCard), as they stay until #713. They are one ordered list.
-// Each card reveals as it comes into the window; with no leader the empty state shows at once.
+// 021 #712). The first leader, the head of the office, stands in the hero's card, and the others
+// follow on the page's colour as person cards, in order, two to a row from `sm` and one below
+// (PersonCard.astro; #713; spec #692 "About"). Each card under the hero reveals as it comes into
+// the window. With no leader the hero is centred, and the empty state shows at once.
 import AboutHero from "../../components/AboutHero.astro";
-import EmptyState from "../../components/EmptyState.astro";
-import LeaderCard from "../../components/LeaderCard.astro";
+import EmptyPanel from "../../components/EmptyPanel.astro";
+import HeroCardDrawings from "../../components/HeroCardDrawings.astro";
+import HeroSpacer from "../../components/HeroSpacer.astro";
+import PersonCard from "../../components/PersonCard.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { LEADERSHIP_PAGE } from "../../lib/about";
 import { listLeadership } from "../../lib/personnel";
 
 const { path, title, lead, around } = LEADERSHIP_PAGE;
-const leaders = await listLeadership();
+const [head, ...others] = await listLeadership();
 ---
 
 <SiteLayout title={title} section="about" description={lead} canonical={path}>
-	<AboutHero path={path} title={title} lead={lead} next="bg-page" around={around} />
-	<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
-		<div class="page-container">
-			{leaders.length > 0 ? (
-				<ol class="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-					{leaders.map((person, index) => (
-						<li
-							class:list={[
-								"scroll-reveal min-w-0",
-								index === 0 && "col-span-full",
-								// 32 px to the cards under it, the grid's gap included.
-								index === 0 && leaders.length > 1 && "mb-4 sm:mb-3",
-							]}
-						>
-							<LeaderCard person={person} featured={index === 0} />
-						</li>
-					))}
-				</ol>
-			) : (
-				<EmptyState message="ยังไม่มีข้อมูลผู้บริหาร" />
-			)}
+	<AboutHero
+		path={path}
+		title={title}
+		lead={lead}
+		next="bg-page"
+		around={around}
+		card={head !== undefined}
+	>
+		{head && (
+			<div slot="card" class="relative min-w-0">
+				<HeroCardDrawings upper="people" lower="heart" />
+				<PersonCard person={head} on="hero" />
+			</div>
+		)}
+	</AboutHero>
+	{head && others.length === 0 ? (
+		<HeroSpacer />
+	) : (
+		<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+			<div class="page-container">
+				{head ? (
+					<ol class="grid gap-4 sm:grid-cols-2">
+						{others.map((person) => (
+							<li class="scroll-reveal min-w-0">
+								<PersonCard person={person} on="page" />
+							</li>
+						))}
+					</ol>
+				) : (
+					<EmptyPanel drawing="people" message="ยังไม่มีข้อมูลผู้บริหาร" />
+				)}
+			</div>
 		</div>
-	</div>
+	)}
 </SiteLayout>

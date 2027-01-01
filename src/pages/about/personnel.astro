@@ -9,12 +9,11 @@
 // to each unit, not pages.
 //
 // The page opens on the About pages' hero, with the six pages as chips (AboutHero.astro; Feature
-// 021 #712; Product Owner, 2026-12-31: #712 comment 8259886955). On the page's colour under it each
-// unit takes its own white panel, 24 px apart, its people inside as compact rows (Feature 012 #370;
-// spec #365 decision 12; UnitPanel), as they stay until #713. Each panel reveals as it comes into
-// the window; with no one the empty state shows at once.
+// 021 #712). On the page's colour under it each unit takes its own white panel, 24 px apart, its
+// people inside as person cards (UnitPanel.astro; #713; spec #692 "About"). Each panel reveals as
+// it comes into the window; with no one the empty state shows at once.
 import AboutHero from "../../components/AboutHero.astro";
-import EmptyState from "../../components/EmptyState.astro";
+import EmptyPanel from "../../components/EmptyPanel.astro";
 import UnitPanel from "../../components/UnitPanel.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { PERSONNEL_PAGE } from "../../lib/about";
@@ -35,7 +34,7 @@ const groups = await listPersonnelByUnit();
 					))}
 				</div>
 			) : (
-				<EmptyState message="ยังไม่มีข้อมูลบุคลากร" />
+				<EmptyPanel drawing="people" message="ยังไม่มีข้อมูลบุคลากร" />
 			)}
 		</div>
 	</div>

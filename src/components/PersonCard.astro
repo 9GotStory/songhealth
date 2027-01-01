@@ -1,0 +1,67 @@
+---
+// A person's card (Feature 021 #713; spec #692 "Person card"): their picture or the tile in its
+// place (PersonPicture), and beside it, centred on it, their shown name, their position and, on the
+// Leadership page, their unit, each only when it is set. A unit's panel names the unit, so a card
+// in it leaves it out. Personnel has no page of its own (`03` §5), so the card links nowhere and
+// keeps still under the pointer. Their public contact shows on no page (Product Owner, 2027-01-01:
+// #713 comment 8269035482, item 1).
+//
+// The ground the card stands on gives its surface:
+// - `hero`, the head of the office's in the Leadership page's hero (item 2 of that comment: with
+//   their unit): white with the `lift` shadow and radius 28, the larger picture and name;
+// - `page`, another leader's on bg-page: white with the `soft` shadow and radius 24;
+// - `panel`, in a unit's white panel (UnitPanel.astro): bg-page with a line, radius 24.
+//
+// The words go under the picture only where a phone's text at 200 % leaves them no room beside it,
+// and a word the name keeps whole (ThaiTitle) may break in a card that narrow.
+import PersonPicture from "./PersonPicture.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+import type { PersonnelEntry } from "../lib/personnel";
+import { shownName } from "../lib/personnel-directory";
+
+interface Props {
+	person: PersonnelEntry;
+	on: "hero" | "page" | "panel";
+}
+
+const { person, on } = Astro.props;
+const { data } = person;
+const hero = on === "hero";
+const unit = on === "panel" ? undefined : data.organizational_unit?.trim();
+const Name = on === "panel" ? "h3" : "h2";
+---
+
+<article
+	class:list={[
+		"@container",
+		hero &&
+			"rounded-28 bg-surface-base p-[clamp(18px,2.6vw,30px)] shadow-lift forced-colors:border",
+		on === "page" && "h-full rounded-24 bg-surface-base p-[14px] shadow-soft forced-colors:border",
+		on === "panel" && "h-full rounded-24 border border-border-default bg-bg-page p-[14px]",
+	]}
+>
+	<div
+		class:list={[
+			"flex h-full items-center @max-[12rem]:flex-col @max-[12rem]:items-start",
+			hero ? "gap-[clamp(16px,2.4vw,28px)]" : "gap-[16px]",
+		]}
+	>
+		<PersonPicture picture={data.profile_image} place={hero ? "hero" : "card"} />
+		<div class="min-w-0 wrap-anywhere">
+			<Name
+				class:list={[
+					"text-brand-dark @max-[17rem]:[&_span]:whitespace-normal",
+					hero ? "text-card-title xl:text-card-title-large" : "text-picture-card-title",
+				]}
+			>
+				<ThaiTitle text={shownName(data)} />
+			</Name>
+			{data.current_assignment && (
+				<p class:list={["text-text-primary", hero ? "mt-1 text-copy" : "text-15"]}>
+					{data.current_assignment}
+				</p>
+			)}
+			{unit && <p class="text-14 text-text-secondary-on-soft">{unit}</p>}
+		</div>
+	</div>
+</article>

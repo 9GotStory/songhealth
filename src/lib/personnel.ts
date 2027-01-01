@@ -21,7 +21,6 @@ interface PersonnelData extends DirectoryData {
 	profile_image?: ImageFieldValue | null;
 	/** The person's current position or assignment. */
 	current_assignment?: string | null;
-	public_contact?: string | null;
 }
 
 export type PersonnelEntry = ContentEntry<PersonnelData>;

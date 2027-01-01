@@ -24,6 +24,8 @@ import {
 	type SyntheticTerm,
 } from "./cms.helpers";
 import {
+	BorrowedEntries,
+	borrowPersonnel,
 	boxOf,
 	expect,
 	expectImageLoaded,
@@ -32,6 +34,7 @@ import {
 	expectRisesUnderPointer,
 	expectVisibleFocusOnEveryStop,
 	expectWholeCardLink,
+	fluid,
 	HOMEPAGE_HEADINGS,
 	homepageSection,
 	listedItem,
@@ -487,22 +490,40 @@ async function expectLowerCornerAndEnter(
 	await expectCardDestination(page, path, fixture);
 }
 
-test("a picture whose size EmDash could not record keeps to its circle for a person (#696 retro)", async ({
+test("a picture whose size EmDash could not record keeps to a person's circle in the Homepage's strip, and to the 4:5 frame of their card in the Leadership page's hero and on the Personnel page (#696 retro, #713)", async ({
 	page,
 }) => {
-	const person = await createSyntheticPerson(admin, "ภาพไม่มีขนาด", {
-		profile_image: await unsizedPicture(admin, page),
-	});
-	await publishEntryAt(admin, "personnel", person.id);
-	for (const width of [1440, 320]) {
-		await page.setViewportSize({ width, height: 900 });
-		await page.goto("/about/personnel");
-		const where = `a person's circle at ${width} px`;
-		const picture = listedItem(page, person.title).locator("img");
-		await expectImageLoaded(picture, where);
-		await expect(picture, `${where}: no size recorded`).not.toHaveAttribute("width");
-		// The ring's box takes its height from the picture, so the circle is read by itself.
-		const box = await boxOf(picture, where);
-		expect.soft(Math.round(box.height), where).toBe(Math.round(box.width));
+	const borrowed = new BorrowedEntries();
+	try {
+		await borrowPersonnel(admin, borrowed);
+		const person = await createSyntheticPerson(admin, "ภาพไม่มีขนาด", {
+			leadership_order: 1,
+			profile_image: await unsizedPicture(admin, page),
+		});
+		await publishEntryAt(admin, "personnel", person.id);
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const width of [1440, 320]) {
+			await page.setViewportSize({ width, height: 900 });
+			const hero = fluid(width, 120, 0.15, 176);
+			for (const [path, box] of [
+				["/", [64, 64]],
+				["/about/leadership", [hero, hero * 1.25]],
+				["/about/personnel", [84, 105]],
+			] as const) {
+				await page.goto(path);
+				const where = `${path} at ${width} px`;
+				const picture = page.getByRole("main").getByTestId("person-picture").locator("img");
+				await expectImageLoaded(picture, where);
+				await expect(picture, `${where}: no size recorded`).not.toHaveAttribute("width");
+				// A frame may take its height from the picture, so the picture is read by itself.
+				const { width: wide, height } = await boxOf(picture, where);
+				seen[where] = [Math.round(wide), Math.round(height)];
+				expected[where] = box.map(Math.round);
+			}
+		}
+		expect(seen).toEqual(expected);
+	} finally {
+		await borrowed.giveBack(admin);
 	}
 });
