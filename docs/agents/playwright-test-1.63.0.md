@@ -106,7 +106,7 @@ When the pinned version changes, re-verify every line and rename this file:
   `./tests/browser/public-cards.spec.ts` do. Observed on the runtime (#283: 15 cases timed out at
   30 s each).
 - **A link keeps its focus styles under the pointer.** After a keyboard check focuses a link, a
-  hover still shows `:focus-visible` styles, such as `focus-ring-banded`'s band. Blur the link
+  hover still shows `:focus-visible` styles, such as a ring. Blur the link
   before reading what the pointer alone does. Observed on the runtime (#283).
 
 ## Locators

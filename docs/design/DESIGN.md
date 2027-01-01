@@ -259,7 +259,7 @@ health-service network.
   and asked for a new design: "รอบนี้ออกแบบใหม่เลย". The Homepage has it (§8), and the shell had it
   until Feature 021's (§7.4). Feature 009 brought it to the News lists and to
   Post pages (spec #280), which have Feature 021's look since #698 to #701; its list heading on the
-  deep field stays (§7.8). Feature 010 brought that heading to the Announcements list and to the
+  deep field is the 404 page's alone (§7.8). Feature 010 brought that heading to the Announcements list and to the
   Documents list, and a Document's page its card over the field's edge (spec #311); they have
   Feature 021's look since #702 and #705 (§7.9, §9.5). Feature 011 brought the list's heading to the
   Health Information hub, the Health Reports list, the Health Service Directory and the Service catalog (spec
@@ -359,11 +359,10 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `plain-visual-to` | `#d6ece2` | Feature 008's (#239), named for a visual that left with #701; in Feature 021 the `mint` ground of a card with a drawing (§8.4), the green light of the hero's band (§8.1; #694) and a tint of the drawings' shapes (§5.1) |
 | `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (§8.1; #694), and all three tint the drawings' shapes (§5.1) (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. The grounds come in turn with `mint`, `blue` and `sun`; the Health Information hub's two cards, `/about`'s six and `/contact`'s two name theirs, and the ITA landing's take four of them in turn (§8.4; #695, #708, #709, #712, #714) |
 
-The search pill's page and the lists use `deep-highlight`, in the `deep-field` utility's gradient, and
-the hero band `plain-visual-to`, beside `sky` and `peach` (`hero-band`, §8.1). Some fills are a token at an opacity, not a token of their own: the ring on a list's field,
+The 404 page uses `deep-highlight`, in the `deep-field` utility's gradient, and
+the hero band `plain-visual-to`, beside `sky` and `peach` (`hero-band`, §8.1). Some fills are a token at an opacity, not a token of their own: the ring on the 404 page's field,
 `surface-base` at 18 % (§7.8), the hero's two paler waves, the
-next section's colour at 32 % and 58 % (§8.1), the footer's quiet text, `surface-base` at 80 % (§7.4), and the breadcrumb's separators on the
-deep field, `surface-base` at 75 % (§7.5).
+next section's colour at 32 % and 58 % (§8.1), and the footer's quiet text, `surface-base` at 80 % (§7.4).
 
 Two scales stand side by side. Feature 021's (spec #692 "Foundations"; #693), as size / line
 height / weight, the size in px between its two ends, which are rem so that it follows the
@@ -447,7 +446,7 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | `text-secondary-on-soft` (the opening hours) on the menu's panel, `surface-base` | 5.92:1 |
 | `surface-base` at 80 % (the footer's quiet text) on `brand-dark` | 8.41:1 |
 | `brand-dark` on `accent-warm` (a status that is not open yet) | 7.75:1 |
-| `surface-base` (the breadcrumb, the label, the H1 and the lead) on the field under a list's heading (`/news`, Health News, Health Content at `fb11b3e`, #287; `/activities`, `/announcements`, `/documents` at `8643ef1`, #312; `/health`, `/health/reports`, `/services`, `/health-services` at `06b4b58`, #339, some of which have the light hero since): measured with `scripts/measure-text-contrast.ts` at the five widths (§7.8) | 6.27:1 or more; the breadcrumb's current page 5.07:1 on `/health-services` at 375 px (#339) |
+| `surface-base` (the label, the H1 and the sentence under it) on the 404 page's field, measured while the lists and hubs had it (`/news`, Health News, Health Content at `fb11b3e`, #287; `/activities`, `/announcements`, `/documents` at `8643ef1`, #312; `/health`, `/health/reports`, `/services`, `/health-services` at `06b4b58`, #339; each has the light hero since): measured with `scripts/measure-text-contrast.ts` at the five widths (§7.8) | 6.27:1 or more; the breadcrumb's current page 5.07:1 on `/health-services` at 375 px (#339) |
 | `accent-warm` focus ring of the search pill around its field, on the deep field (§7.8; the 404 page): measured at `0015f4f` with `scripts/measure-focus-contrast.ts` at the five widths (#436) | under the ring 4.09:1 or more; beside it 3.36:1 or more; its button's `brand-primary` ring 6.45:1 under it |
 | `brand-dark` (the headline) and `text-primary` (the subline) on the Homepage's hero band, over its soft lights, with a Featured item and without: measured at `1982cc2` with `scripts/measure-text-contrast.ts --all-text` at the five widths (§8.1, #694) | 9.68:1 or more (768 px); 13.54:1 or more (320 px) |
 | `brand-primary` focus ring in the hero: around the search pill, on the band; around the pill's button, on the pill; around the Featured card, on the band: measured at `1982cc2`, the card's at `4581c07`, with `scripts/measure-focus-contrast.ts` at the five widths (§8.1, #694) | under the ring 4.86:1 or more; 6.45:1; 1 to 2 % of the card's ring under 3:1, where a drawing lies over the card's corner |
@@ -1037,14 +1036,12 @@ which has them (§9.10).
 `src/components/Breadcrumb.astro` (#192; spec #190 “Breadcrumb below 640 px”; Product Owner,
 #190 comment 6707205912, Breadcrumb B) follows Sitemap `03` §14's public hierarchy:
 
-- Ancestors remain full-text links, root first; the trail can wrap across rows.
-- The current page is text with `aria-current="page"`. Below 640 px its label occupies one line,
-  with ellipsis only when it exceeds its available width. The underlying text remains complete
-  for assistive technology; a short label that fits shows in full.
-- The H1 keeps its full text, type and wrapping. From 640 px the current breadcrumb label wraps
-  as before. Breadcrumb labels remain outside ThaiTitle's word-keeping scope (§4.1).
-- The public-browser suite covers long and short labels at 320/375/639/640/1440 px, ancestor
-  destinations, H1, clipping, keyboard navigation, axe, reflow and JavaScript-disabled pages.
+- Ancestors are full-text links, root first, and the current page is text with
+  `aria-current="page"`, whole in the page for assistive technology.
+- The H1 keeps its full text, type and wrapping. Breadcrumb labels remain outside ThaiTitle's
+  word-keeping scope (§4.1).
+- It lies in an inner page's light hero alone; the Homepage and the 404 page have none.
+  `tests/browser/public-breadcrumb.spec.ts` reads it there.
 - **In an inner page's light hero** (§7.9; Feature 021 #698) the trail takes one line
   (Product Owner, 2026-12-28: #698 comment 8138046527, item 2): the ancestors and the separators keep
   their size and the current page alone gives way, cut with an ellipsis, its text whole in the page
@@ -1055,8 +1052,7 @@ which has them (§9.10).
   text size needs it (Product Owner, 2026-12-28: #700 comment 8154288090, item 1). Every other trail in
   that hero does the same in a window under 15 times the visitor's text size (`15rem`: 480 px at 200 %,
   240 px at the usual size), where the name would have no room left (Product Owner, 2026-12-28: #700
-  comment 8156577440), and there an ancestor wider than the window takes a second line (#706). Each other page keeps
-  the rules above until its ticket.
+  comment 8156577440), and there an ancestor wider than the window takes a second line (#706).
 
 ### 7.6 Pagination
 
@@ -1157,7 +1153,8 @@ until its ticket of Feature 021. Every other page that had it, Search the last (
   6941979791).
 - **Motion** (§8.12): with motion allowed the heading block rises in as the page opens, and the
   lead 0.1 s after it; the links show at once.
-- **Measured** on the development runtime at `fb11b3e`, the head of `009-news-post-redesign`,
+- **Measured** while the lists and the hubs had this field, which gave them the light hero since; no reading below is
+  of the 404 page. On the development runtime at `fb11b3e`, the head of `009-news-post-redesign`,
   with the demo dataset's six News and five Health Content (#287,
   `docs/evidence/287-news-post-redesign-evidence-round.md`):
   - `scripts/measure-text-contrast.ts` on `/news`, `/news/health` and `/health/content` at 1,440,
@@ -1491,7 +1488,8 @@ rules" 2):
     บริการประชาชน, หน่วยบริการสุขภาพที่เกี่ยวข้อง, เอกสารเผยแพร่, ข่าวสาร and ข้อมูลสุขภาพ;
   - a failed search, which answers 500 and shows no detail: "ระบบค้นหาขัดข้องชั่วคราว" with a hint and the same five. No
     state says "ขออภัย". Its words stand in `src/lib/search-matcher.ts` `FAILED_WORDS`, where
-    `tests/node/public-search.test.ts` reads them, since no browser suite can make a search fail;
+    `tests/node/public-search.test.ts` reads them and the page's line that answers 500, since no browser suite can make a search fail; no
+    test reads that state's card;
   - a group at 0: "ไม่พบผลการค้นหาในกลุ่ม<group>" with "ดูผลการค้นหาทุกประเภท", and past the last page
     "ไม่พบผลการค้นหาในหน้านี้" with "กลับไปหน้าแรกของผลการค้นหา", each under the groups and the line.
   A hint is in `copy`, `text-secondary-on-soft`, 704 px wide at most.
@@ -4193,7 +4191,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   the field in a column under 14 rem; `Chip` takes a count
   and `EmptyPanel` a slot. `LinkRow`, `RowTile`, `MetaLine`, `ActionLink`, `EmptyState`, `ListBody`, `Pagination`,
   `AnnouncementStatus`, `HealthServiceStatus` and the utility `focus-ring-banded` leave with their last user, and `ListHeading`,
-  `SectionHeading`, `SearchPill` and `DeepField` are the 404 page's alone. The known limits on a facts line's
-  dot, and on the slashes read as "/ค้นหา/", end for `/search` (§10). §2, §3, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6, §7.8, §7.9, §8.1, §8.12 and
+  `SectionHeading`, `SearchPill` and `DeepField` are the 404 page's alone. The known limit on the slashes read as "/ค้นหา/" ends for `/search` (§10); a facts line that
+  wraps ends with its dot as in every directory row (§7.3). `Breadcrumb` is the light hero's alone, and the shell shows none. §2, §3, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6, §7.8, §7.9, §8.1, §8.12 and
   §10 follow. No token changes. Authority: spec #692 "The pages" (Search), "Chips" and "Shared pieces", and #715 comments 8276153583
   and 8276963099.

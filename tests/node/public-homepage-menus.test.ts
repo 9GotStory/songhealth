@@ -14,8 +14,8 @@
 //   only a fragment. Every page of the site counts, even one at an address shaped like an entry's,
 //   such as /news/health.
 //
-// The Featured card states the date its item's own list shows it by, as a search result does
-// (Feature 008 #241; spec #239 "Hero and Featured"): an Announcement's announcement date, an
+// The Featured card states the date of its item's own kind (Feature 008 #241; spec #239
+// "Hero and Featured"): an Announcement's announcement date, an
 // Activity's date held and a Health Report's report date, each falling back to the publication
 // date; a News or Health Content item's publication date; and none for a Service, which its
 // catalog shows undated.

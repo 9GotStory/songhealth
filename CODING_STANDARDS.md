@@ -121,8 +121,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   element's edge (`tests/node/public-hover.test.ts`). A card that rises still opens from every part
   of its resting place: its link reaches over the strip its surface left, as
   `src/components/ServiceCard.astro` does (#242 retro).
-- A piece that takes the keyboard's focus and lies over two surfaces, such as a card over the deep
-  field's edge, has its focus ring's contrast read against each (3:1, WCAG 2.2 SC 1.4.11), and
+- A piece that takes the keyboard's focus and lies over two surfaces, such as a card over a
+  section's edge, has its focus ring's contrast read against each (3:1, WCAG 2.2 SC 1.4.11), and
   its pull request states the readings of `scripts/measure-focus-contrast.ts`: the ring against
   the page under it, and against what lies beside it with focus. The suites check that a ring
   shows and is whole, and axe does not measure it against what lies behind: in #281 a card's
@@ -257,8 +257,8 @@ Read "Every test", then the heading that fits the ticket's tests.
   assertions after their failing line or failed inside a loop
   (`tests/browser/stopped-short-reporter.ts`): a red run's is empty, each test failing at its last
   assertion (#298 retro: two tests judged the new case first and two inside a loop). A shared
-  helper that reads a structure the page lacks altogether, such as `testHeadingOnField` on a page
-  before its deep field, stops at its first reading of it: the evidence log names those lines as
+  helper that reads a structure the page lacks altogether, such as a hero's on a page
+  before its hero, stops at its first reading of it: the evidence log names those lines as
   such stops, and no other test stops short (#339 and #366 retros: the field's label and the
   empty-state loop).
 - A test that reads the source to enforce a rule counts what it cannot read as breaking the rule:

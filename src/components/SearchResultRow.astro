@@ -5,9 +5,10 @@
 //
 // Its tile holds the icon of the result's kind, or `info` for a Basic Page
 // (src/lib/search-matcher.ts KIND_ICONS); it is decorative, since the facts line says the kind in
-// words: the kind in Thai, or a MOIT's number and fiscal year, then the date its kind's list shows,
-// none for a kind listed undated. Then the title, an H2, which alone names the row's link; the
-// snippet, when the result has one; and the status its kind's list states, in that list's look.
+// words: the kind in Thai, or a MOIT's number and fiscal year, then its date, where it has
+// one to show (src/lib/search.ts `shownDate`). Then the title, an H2, which alone names the row's
+// link; the snippet, when the result has one; and the status its kind's list states, in that list's
+// look.
 //
 // The snippet is HTML that src/lib/search-matcher.ts builds: the entry's plain text, escaped, with
 // the matched terms in <mark>. Nothing else is set as HTML. A mark is semibold text-primary without

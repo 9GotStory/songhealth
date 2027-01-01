@@ -3313,7 +3313,7 @@ export async function withLargeText(
  * How the site search of the page at `path` lies at a text size of 200% (Product Owner,
  * 2027-01-01: #715 comment 8276963099, item 1): at each width, whether its button stands under the
  * field and whether the field is at least half as wide as the pill. On one line at 320 px the field
- * was 29 px of 288, too narrow to read a query in.
+ * is too narrow to read a query in (DESIGN.md §8.1).
  */
 export async function searchAtLargeText(
 	browser: Parameters<typeof withLargeText>[0],

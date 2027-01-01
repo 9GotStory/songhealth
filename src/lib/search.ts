@@ -83,7 +83,11 @@ export interface SearchEntry extends Searchable {
 	 * a MOIT's number and fiscal year.
 	 */
 	facts?: string[];
-	/** The date the result shows; none for a kind its list shows undated. */
+	/**
+	 * The date the result shows: the one its kind's list shows, none for a kind listed undated, and a
+	 * Document's own though its list shows none (Product Owner, 2027-01-01: #715 comment 8276153583,
+	 * items 3 and 4).
+	 */
 	shownDate?: Instant;
 	status?: ResultStatus;
 }

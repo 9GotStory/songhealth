@@ -1,7 +1,7 @@
 // The contrast of a focus ring against what is drawn behind it, on the development runtime (#281
 // retro; Product Owner, 2026-11-13: #281 comment 6848893055, item 2). The suites check that a ring
 // shows and is whole, and axe does not measure it against the page under it, so a piece that takes
-// focus and lies over two surfaces, such as a card over the deep field's edge, reads its ring with
+// focus and lies over two surfaces, such as a card over a section's edge, reads its ring with
 // this (CODING_STANDARDS "Public pages").
 //
 //   node scripts/measure-focus-contrast.ts [--fixtures <module>] [--style <css>] <path> \

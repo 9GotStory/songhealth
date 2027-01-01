@@ -190,8 +190,8 @@ const OWN_DATES: Partial<Record<FeaturedCollection, keyof FeaturedDates>> = {
 };
 
 /**
- * The date the Featured card states (Feature 008 #241; spec #239 "Hero and Featured"): the one the
- * item's own list shows it by, as a search result does (src/lib/search.ts `shownDate`). A Service
+ * The date the Featured card states (Feature 008 #241; spec #239 "Hero and Featured"): the one of
+ * the item's own kind, each falling back to the publication date. A Service
  * has none, since the Service catalog shows no date.
  */
 export function featuredDate(collection: FeaturedCollection, data: FeaturedDates): Instant {

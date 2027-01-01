@@ -7,9 +7,10 @@
 // name the staged commit removes (a rename counts) must be gone, as a word, from src/, tests/,
 // scripts/, CODING_STANDARDS.md and docs/design/DESIGN.md before its §13, where the change history
 // keeps it. A file of src/assets/ is no component: a typeface's licence, OFL.txt, is not one
-// (#693), and neither is a name src/lib still exports, such as the type AnnouncementStatus beside
-// the component that had its name (#715). The pre-commit hook runs this; with nothing staged, as in
-// CI, there is nothing to check.
+// (#693). A name that stays in use as something else is looked for only as a component is written,
+// <Name, `Name` or Name.astro: an ordinary word (ALSO_WORDS), and one src/lib still exports, such
+// as the type AnnouncementStatus beside the component that had its name (#715). The pre-commit hook
+// runs this; with nothing staged, as in CI, there is nothing to check.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -69,7 +70,7 @@ function removedNames(): string[] {
 		.split("\n")
 		.filter(Boolean)
 		.map((file) => basename(file, extname(file)))
-		.filter((name) => COMPONENT.test(name) && !exportedByLib(name));
+		.filter((name) => COMPONENT.test(name));
 }
 
 /** The line DESIGN.md's change history (§13) starts on, in the staged text. */
@@ -87,9 +88,10 @@ it("a component the staged commit removes is no longer named outside DESIGN.md's
 	for (const name of names) {
 		let found = "";
 		try {
-			const asWritten = ALSO_WORDS.has(name)
-				? ["-E", `<${name}\\b|\`${name}\`|\\b${name}\\.astro`]
-				: ["-w", name];
+			const asWritten =
+				ALSO_WORDS.has(name) || exportedByLib(name)
+					? ["-E", `(^|[^[:alnum:]_])<${name}\\b|\`${name}\`|\\b${name}\\.astro`]
+					: ["-w", name];
 			found = git(["grep", "--cached", "-n", ...asWritten, "--", ...PLACES]);
 		} catch {
 			// git grep exits 1 when nothing matches.

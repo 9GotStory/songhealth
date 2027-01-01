@@ -1,7 +1,7 @@
 // The icon a search result's row shows for its kind (Feature 015 #434; spec #432 decision 10, "A
 // result's row"; prototype P2).
 //
-// - A result's row holds the light row tile with one icon, its kind's list heading icon: News
+// - A result's row holds a tile with one icon, its kind's own: News
 //   `message-square`, an Activity `heart`, an Announcement `file-text`, a Service `users`, a Health
 //   Service `hospital`, Health Content `heart-pulse`, a Health Report `file-chart-column`, a
 //   Document `folder-open` and a MOIT `shield-check`.
@@ -17,7 +17,7 @@ import { describe, it } from "node:test";
 import { KIND_ICONS } from "../../src/lib/search-matcher.ts";
 
 describe("a search result's icon", () => {
-	it("is its kind's list heading icon, and a Basic Page's is info", () => {
+	it("is its kind's own, and a Basic Page's is info", () => {
 		assert.deepEqual(KIND_ICONS, {
 			news: "message-square",
 			activity: "heart",

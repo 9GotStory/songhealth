@@ -16,12 +16,12 @@
 // Since Feature 021 #715 (spec #692 "Search") it opens on the centred light hero (InnerHero.astro)
 // with its two drawings in every state (Product Owner, 2027-01-01: #715 comment 8276153583, item
 // 1): the breadcrumb หน้าแรก › ค้นหา, the H1 "ค้นหาข้อมูล", the lead in the start state alone, so a
-// phone's first result starts higher, the site search holding the query (HeroSearch.astro), and
-// with results the eight groups as chips with their counts (ChipRow.astro). The head's title reads
-// "ค้นหา". Under the hero come the count, the results as directory rows in one panel
-// (SearchResultRow.astro) and the pager, or what the state says, in the empty state's card
-// (EmptyPanel.astro); a group at 0 and a page past the last keep the groups and the count. In the
-// start state nothing follows the hero.
+// phone's first result starts higher, its lines balanced (comment 8276963099, item 3), the site
+// search holding the query (HeroSearch.astro), and with results the eight groups as chips with
+// their counts (ChipRow.astro). The head's title reads "ค้นหา". Under the hero come the count, the
+// results as directory rows in one panel (SearchResultRow.astro) and the pager, or what the state
+// says, in the empty state's card (EmptyPanel.astro); a group at 0 and a page past the last keep
+// the groups and the count. In the start state nothing follows the hero.
 import Chip from "../components/Chip.astro";
 import ChipRow from "../components/ChipRow.astro";
 import DirectoryPanel from "../components/DirectoryPanel.astro";
