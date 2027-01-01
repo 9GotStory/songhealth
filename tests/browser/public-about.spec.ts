@@ -9,7 +9,8 @@
 // /about/plans and /about/results list the published Documents of the Document Type `policy`,
 // `plan` and `result`, newest publication first. /about opens on the light hero with its six
 // sub-pages as cards, and each of the six on the same hero with the six as chips (Feature 021 #712;
-// spec #692 "About").
+// spec #692 "About"). /about/leadership lists the publicly visible Personnel that have a Leadership
+// order, ascending, with ties broken by name, the first in its hero's card (#61; #713).
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -34,6 +35,8 @@ import {
 	cmsRequest,
 	createSyntheticDocument,
 	createSyntheticEntry,
+	createSyntheticPerson,
+	deleteMedia,
 	devAdminActor,
 	mintPreviewLink,
 	nativeDataOf,
@@ -47,6 +50,7 @@ import {
 	syntheticSlug,
 	unpublishEntry,
 	updateEntry,
+	uploadSyntheticMedia,
 	uploadSyntheticPdf,
 	type CmsActor,
 	type DraftFields,
@@ -126,6 +130,21 @@ import {
 	pressedView,
 	expectTextsWhole,
 	aboutChips,
+	borrowPersonnel,
+	edgesUnderForcedColours,
+	expectAccessibleAtEachWidth,
+	COMMON_NAMES,
+	LONG_PERSON,
+	namesCutInside,
+	OFF_CENTRE_CROP,
+	OFF_CENTRE_FOCAL_POINT,
+	pageDrawn,
+	personAsSpecified,
+	personCardAsSpecified,
+	personCardLook,
+	personShown,
+	settled,
+	shownOpacity,
 } from "./public.helpers";
 
 /**
@@ -1306,8 +1325,9 @@ test.describe("/about", () => {
 
 // Each of the six About pages opens on the same centred light hero, the six as chips under its
 // heading, its own chosen (Feature 021 #712; spec #692 "About", "New rules" 5). What follows the
-// hero is read below for โครงสร้างองค์กร and the three lists of Documents, and in
-// public-personnel.spec.ts for ผู้บริหาร and บุคลากร.
+// hero is read below for โครงสร้างองค์กร, ผู้บริหาร and the three lists of Documents, and in
+// public-personnel.spec.ts for บุคลากร. ผู้บริหาร has a card in its hero while it has a leader, which
+// its own cases read.
 test.describe("the six pages of the About section", () => {
 	/** The drawings at each page's top corners. */
 	const DRAWINGS: Record<string, readonly [string, string]> = {
@@ -1338,10 +1358,11 @@ test.describe("the six pages of the About section", () => {
 		return { title: fixture.title, lead: await savedSummary(fixture.id) };
 	}
 
-	test("each opens on the light hero, centred: the breadcrumb through เกี่ยวกับเรา, the H1, 52 px at most, its lead, 736 px wide at most, and 16 px under it the chips, one under another, with no label, icon or card; two drawings of its own at the top corners from 1,024 px reach no word and no chip, and none show below; the wave takes the page's colour, or white over โครงสร้างองค์กร's text", async ({
+	test("each, ผู้บริหาร without a leader, opens on the light hero, centred: the breadcrumb through เกี่ยวกับเรา, the H1, 52 px at most, its lead, 736 px wide at most, and 16 px under it the chips, one under another, with no label, icon or card; two drawings of its own at the top corners from 1,024 px reach no word and no chip, and none show below; the wave takes the page's colour, or white over โครงสร้างองค์กร's text", async ({
 		page,
 	}) => {
 		test.setTimeout(120_000);
+		await borrowPersonnel(admin, borrowed);
 		const organization = await publishedOrganization();
 		const seen: Record<string, unknown> = {};
 		const expected: typeof seen = {};
@@ -1519,6 +1540,519 @@ test.describe("the six pages of the About section", () => {
 			}
 			expect(seen).toEqual(expected);
 		});
+	});
+});
+
+// ผู้บริหาร has the head of the office in the hero's card and the other leaders as person cards under
+// it (Feature 021 #713; spec #692 "About" and "Person card"; public.helpers.ts personCardLook).
+// Personnel is non-routable, so nothing links to a per-person address, and a person with
+// `public_visible` off or unset appears nowhere.
+test.describe("/about/leadership", () => {
+	const PATH = "/about/leadership";
+
+	/** A synthetic, publicly visible Personnel draft who leads at `order`. */
+	const createLeader = (name: string, order: number, data?: Record<string, unknown>) =>
+		createSyntheticPerson(admin, name, { leadership_order: order, ...data });
+
+	async function publishPeople(...people: DraftFixture[]): Promise<void> {
+		for (const person of people) await publishEntryAt(admin, "personnel", person.id);
+	}
+
+	/** The page's parts, as it shows them now: its hero, the head's card, and the other leaders'. */
+	function leadershipParts(page: Page) {
+		const main = page.getByRole("main");
+		const hero = main.getByTestId("page-hero");
+		const list = main.getByRole("list").filter({ has: page.getByRole("article") });
+		return {
+			hero,
+			breadcrumb: hero.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+			title: hero.getByRole("heading", { level: 1 }),
+			lead: hero.locator("h1 ~ p"),
+			chips: aboutChips(page),
+			head: hero.getByRole("article"),
+			list,
+			others: list.getByRole("article"),
+			message: main.getByTestId("empty-panel"),
+		};
+	}
+
+	/** The names `cards` show, in order. */
+	const namesOf = async (cards: Locator) =>
+		(await cards.getByRole("heading", { level: 2 }).allTextContents()).map((name) => name.trim());
+
+	test("without a publicly visible leader the hero is centred and has no card, and ยังไม่มีข้อมูลผู้บริหาร shows in the empty state's card with the people, under the six chips, at once with motion allowed", async ({
+		page,
+	}) => {
+		await borrowPersonnel(admin, borrowed);
+		await publishPeople(
+			await createLeader("ซ่อน", 1, { public_visible: false }),
+			await createSyntheticPerson(admin, "ไม่เป็นผู้บริหาร"),
+		);
+		const response = await page.goto(PATH);
+		const { hero, chips, head, list, message, ...words } = leadershipParts(page);
+		const seen: Record<string, unknown> = {
+			status: response?.status(),
+			cards: [await head.count(), await list.count()],
+			chips: await chips.getByRole("link").count(),
+			empty: await emptyStateShown(message, hero),
+			form: await heroFormOf(page, {
+				hero,
+				words: [words.breadcrumb, words.title, words.lead, chips],
+				title: words.title,
+				card: head,
+			}),
+		};
+		const expected: typeof seen = {
+			status: 200,
+			cards: [0, 0],
+			chips: ABOUT_CHIPS.length,
+			empty: await emptyStateAsSpecified(page, "ยังไม่มีข้อมูลผู้บริหาร", "people"),
+			form: heroFormAsSpecified(1440, { words: 4, card: false, drawings: ["people", "heart"] }),
+		};
+		await expectAccessibleAtEachWidth(page, `${PATH} empty`);
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		await page.goto(PATH);
+		seen.enters = (await message.count()) === 1 && (await entersAfter(message));
+		expected.enters = -1;
+		expect(seen).toEqual(expected);
+	});
+
+	test("the first by Leadership order stands in the hero's card and the others follow under it, ascending with ties by name in Thai order; nobody else, hidden, unset or in draft, shows", async ({
+		page,
+	}) => {
+		await borrowPersonnel(admin, borrowed);
+		// The page reads the newest first (EmDash 1.1.0's default order, created_at DESC:
+		// node_modules/emdash/src/loader.ts buildOrderByClause), so เกด is made first and reaches the
+		// rule after ขวัญ, the order the tie by name must overturn.
+		const ked = await createLeader("เกด", 2);
+		const khwan = await createLeader("ขวัญ", 2);
+		const chief = await createLeader("สมหญิง", 1);
+		const tenth = await createLeader("กมล", 10);
+		await createLeader("ร่าง", 1);
+		await publishPeople(
+			tenth,
+			await createSyntheticPerson(admin, "อรุณ"),
+			khwan,
+			await createLeader("ซ่อน", 1, { public_visible: false }),
+			await createLeader("ไม่ตั้งค่า", 1, { public_visible: null }),
+			chief,
+			ked,
+		);
+		await page.goto(PATH);
+		await expectAboutSubpage(page, PATH, "ผู้บริหาร");
+		const { head, list, others } = leadershipParts(page);
+		expect({
+			shown: await listedTitles(page),
+			head: await namesOf(head),
+			others: await namesOf(others),
+			// The others are one ordered list, which the head stands before.
+			list: await list.evaluateAll((lists) =>
+				lists.map((list) => [list.localName, list.children.length]),
+			),
+		}).toEqual({
+			shown: [chief, ked, khwan, tenth].map(({ title }) => title),
+			head: [chief.title],
+			others: [ked, khwan, tenth].map(({ title }) => title),
+			list: [["ol", 3]],
+		});
+	});
+
+	test("the head's card and each other leader's show their picture, cropped around its top or its focal point, the prefix and name as an H2, the position and the unit, and the tile with a person mark, hidden from assistive technology, without a picture or once it is deleted; a part that is not set leaves nothing, and no card shows a public contact or a link", async ({
+		page,
+	}) => {
+		test.setTimeout(90_000);
+		await borrowPersonnel(admin, borrowed);
+		const run = crypto.randomUUID().slice(0, 6);
+		const marked = (words: string) => `${SYNTHETIC_FIXTURE_MARK} ${words} ${run}`;
+		const [position, unit] = [marked("สาธารณสุขอำเภอ"), marked("หน่วยบริหาร")];
+		const [media, goneMedia] = [
+			await uploadSyntheticMedia(admin),
+			await uploadSyntheticMedia(admin),
+		];
+		const facts = { current_assignment: position, organizational_unit: unit };
+		const portrait = { id: media.mediaId };
+		const whole = await createLeader("สมชาย", 1, {
+			...facts,
+			prefix: "นาย",
+			profile_image: portrait,
+			public_contact: marked("โทร 000-000-0000"),
+		});
+		const focused = await createLeader("สมใจ", 2, {
+			...facts,
+			profile_image: { ...portrait, ...OFF_CENTRE_FOCAL_POINT },
+			public_contact: marked("อีเมล"),
+		});
+		const plain = await createLeader("สมศรี", 3, { current_assignment: position });
+		const gone = await createLeader("สมปอง", 4, { profile_image: { id: goneMedia.mediaId } });
+		await publishPeople(whole, focused, plain, gone);
+		const removed = await deleteMedia(admin, goneMedia.mediaId!);
+		expect(removed.ok, "deleting the media item").toBe(true);
+		await expectSiteNotFound(page, `/personnel/${whole.slug}`, "a per-person address");
+
+		// Each in turn heads the office, as the ones before leave, and stands among the others before.
+		const look = {
+			[whole.title]: personAsSpecified("h2", [whole.title, position, unit], "50% 0%"),
+			[focused.title]: personAsSpecified("h2", [focused.title, position, unit], OFF_CENTRE_CROP),
+			[plain.title]: personAsSpecified("h2", [plain.title, position], undefined),
+			[gone.title]: personAsSpecified("h2", [gone.title], undefined),
+		};
+		const people = [whole, focused, plain, gone];
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		for (const [index, first] of people.entries()) {
+			await page.goto(PATH);
+			const { head, others } = leadershipParts(page);
+			seen[`${first.title} heads the office`] = [
+				await personShown(head),
+				...(await Promise.all((await others.all()).map(personShown))),
+			];
+			expected[`${first.title} heads the office`] = people
+				.slice(index)
+				.map(({ title }) => look[title]);
+			if (index === 0) {
+				// The head's picture is in sight as the page opens, and loads first. A square picture is
+				// drawn 5/4 as wide as the 4:5 frame it covers, and is asked for at that width.
+				const loads = (card: Locator) =>
+					card.locator("img").evaluateAll((images) =>
+						images.map((image) => {
+							const { loading, fetchPriority, sizes } = image as HTMLImageElement;
+							return [loading, fetchPriority, sizes];
+						}),
+					);
+				seen.loads = [await loads(head), await loads(others.first())];
+				expected.loads = [
+					[["eager", "high", "(min-width: 1174px) 220px, (min-width: 800px) 19vw, 150px"]],
+					[["lazy", "auto", "105px"]],
+				];
+				seen.addresses = await page.locator('a[href*="/personnel/"]').count();
+				expected.addresses = 0;
+			}
+			const unpublished = await unpublishEntry(admin, "personnel", first.id);
+			expect(unpublished.ok, `unpublish ${first.slug}`).toBe(true);
+		}
+		expect(seen).toEqual(expected);
+	});
+
+	test("the head's card stands beside the hero's words from 1,024 px and 36 px under them below it, with the people at its upper right corner and the heart at its lower left, over no word; the others go two to a row from 640 px and one below, 16 px apart, a last one alone as wide as any, every card of a row as high, 28 to 56 px under the hero and over the footer, at two, three and six leaders; with one no card and no list follows", async ({
+		page,
+	}) => {
+		test.setTimeout(240_000);
+		await borrowPersonnel(admin, borrowed);
+		const run = crypto.randomUUID().slice(0, 6);
+		const leaders: DraftFixture[] = [];
+		for (const order of [1, 2, 3, 4, 5, 6]) {
+			// The fourth is short beside the long third or fifth.
+			const facts = order === 4 ? {} : { current_assignment: LONG_PERSON.position };
+			leaders.push(
+				await createLeader(
+					order === 4 ? "สั้น" : `${LONG_PERSON.name}${"กขคงจฉ"[order - 1]}`,
+					order,
+					{ ...facts, organizational_unit: `${LONG_PERSON.unit} ${run}` },
+				),
+			);
+		}
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		let shown = 0;
+		for (const count of [1, 2, 3, 6]) {
+			await publishPeople(...leaders.slice(shown, count));
+			shown = count;
+			await page.goto(PATH);
+			const { hero, breadcrumb, title, lead, chips, head, list, others } = leadershipParts(page);
+			const tint = await tokenColor(page, "bg-page");
+			seen[`${count}: names`] = [await namesOf(head), await namesOf(others)];
+			expected[`${count}: names`] = [
+				[leaders[0].title],
+				leaders.slice(1, count).map((leader) => leader.title),
+			];
+			seen[`${count}: wave`] = (await hero.count()) === 1 && (await waveAndNext(hero));
+			expected[`${count}: wave`] = { wave: tint, whole: true, next: tint };
+			for (const width of HERO_WIDTHS) {
+				// Lower than the page with one leader, whose footer else goes down to the window's end.
+				await page.setViewportSize({ width, height: 400 });
+				await expectNoHorizontalScroll(page, `${count} leaders at ${width} px`);
+				const room = Math.round(fluid(width, 28, 0.04, 56));
+				const [above, card] = [await shownBox(chips), await shownBox(head)];
+				const boxes = await others.evaluateAll((cards) =>
+					cards.map((one) => {
+						const { x, y, width, height } = one.getBoundingClientRect();
+						return { x, y, width, height };
+					}),
+				);
+				const across = width >= 640 ? 2 : 1;
+				const ground = count > 1 ? (await boxOf(list, "the list")).width : 0;
+				const column = (ground - (across - 1) * 16) / across;
+				const rows = Array.from({ length: Math.ceil((count - 1) / across) }, (_, row) =>
+					Math.min(across, count - 1 - row * across),
+				);
+				const gaps = boxes.slice(1).map((box, index) => {
+					const before = boxes[index];
+					return Math.round(
+						box.x > before.x + 1
+							? box.x - before.x - before.width
+							: box.y - before.y - before.height,
+					);
+				});
+				seen[`${count} at ${width}`] = {
+					form: await heroFormOf(page, {
+						hero,
+						words: [breadcrumb, title, lead, chips],
+						title,
+						card: head,
+					}),
+					under:
+						width < 1024 && above && card ? Math.round(card.y - above.y - above.height) : undefined,
+					rows: await itemsPerRow(others),
+					gaps: [...new Set(gaps)],
+					offColumn: boxes.filter((box) => Math.abs(box.width - column) > 1).length,
+					uneven: boxes.filter((box, index) => {
+						const before = boxes[index - 1];
+						return (
+							before && Math.abs(before.y - box.y) < 1 && Math.abs(before.height - box.height) > 1
+						);
+					}).length,
+					section:
+						(await list.count()) === 1 ? await sectionAround(list) : await roomUnderHero(page),
+				};
+				expected[`${count} at ${width}`] = {
+					form: heroFormAsSpecified(width, {
+						words: 4,
+						card: true,
+						drawings: ["people", "heart"],
+					}),
+					under: width < 1024 ? 36 : undefined,
+					rows,
+					gaps: count > 2 ? [16] : [],
+					offColumn: 0,
+					uneven: 0,
+					section: count > 1 ? [tint, room, room] : room,
+				};
+			}
+		}
+		expect(seen, "the page by its count of leaders").toEqual(expected);
+	});
+
+	test("the head's card is white with the lifted shadow and radius 28, its picture 120 to 176 px wide in a 4:5 frame of radius 20, the name at 20 px and from 1,280 px 22 px, the position at 16 px and the unit at 14 px; another leader's is white with the soft shadow and radius 24, its picture 84 px wide of radius 16, the name at 18 px, the position at 15 px and the unit at 14 px; the words stand beside the picture, each centred on the other, and a card keeps its place and its shadow under the pointer", async ({
+		page,
+	}) => {
+		test.setTimeout(90_000);
+		await borrowPersonnel(admin, borrowed);
+		const { mediaId } = await uploadSyntheticMedia(admin);
+		const facts = { current_assignment: "ตำแหน่ง", organizational_unit: "หน่วยงาน" };
+		const people = [
+			await createLeader("สมชาย", 1, { ...facts, profile_image: { id: mediaId } }),
+			await createLeader("สมศรี", 2, { ...facts, profile_image: { id: mediaId } }),
+			await createLeader("สมใจ", 3, facts),
+		];
+		await publishPeople(...people);
+		await page.goto(PATH);
+		const { head, others } = leadershipParts(page);
+		const cards = [
+			["the head", head, { place: "hero", picture: true }],
+			["another with a picture", others.first(), { place: "page", picture: true }],
+			["another without one", others.nth(1), { place: "page", picture: false }],
+		] as const;
+		const seen: Record<string, unknown> = {};
+		const expected: typeof seen = {};
+		const read = async (state: string) => {
+			for (const width of HERO_WIDTHS) {
+				await page.setViewportSize({ width, height: 900 });
+				for (const [name, card, kind] of cards) {
+					if (state !== "" && name !== "the head") continue;
+					const key = `${name}${state} at ${width}`;
+					seen[key] = (await card.count()) === 1 ? await personCardLook(card) : "missing";
+					expected[key] = await personCardAsSpecified(page, width, kind);
+				}
+			}
+			await page.setViewportSize(DESKTOP_VIEWPORT);
+		};
+		await read("");
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+		const resting = async (card: Locator) =>
+			(await card.count()) === 1 && [
+				await shownBox(card),
+				await card.evaluate((element) => getComputedStyle(element).boxShadow),
+			];
+		for (const [name, card] of cards.slice(0, 2)) {
+			await page.mouse.move(0, 0);
+			if (await card.count()) await card.scrollIntoViewIfNeeded();
+			const rest = await settled(() => resting(card), await resting(card));
+			if (await card.count()) await card.hover();
+			await page.waitForTimeout(400);
+			seen[`${name} under the pointer`] = await resting(card);
+			expected[`${name} under the pointer`] = rest;
+		}
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		// The head without a picture has the same frame, with the mark in it.
+		await unpublishEntry(admin, "personnel", people[0].id);
+		await unpublishEntry(admin, "personnel", people[1].id);
+		await page.goto(PATH);
+		for (const width of HERO_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			const key = `the head without a picture at ${width}`;
+			seen[key] = (await head.count()) === 1 ? await personCardLook(head) : "missing";
+			expected[key] = await personCardAsSpecified(page, width, { place: "hero", picture: false });
+		}
+		expect(seen).toEqual(expected);
+	});
+
+	test("under forced colours the head's card, another leader's, the tile in each and the empty state keep an edge", async ({
+		page,
+	}) => {
+		await borrowPersonnel(admin, borrowed);
+		const people = [await createLeader("หนึ่ง", 1), await createLeader("สอง", 2)];
+		await publishPeople(...people);
+		await page.goto(PATH);
+		const { head, others, message } = leadershipParts(page);
+		const parts = [head, others].flatMap((card) => [card, card.getByTestId("person-visual")]);
+		const edges = await edgesUnderForcedColours(page, parts);
+		for (const { id } of people) await unpublishEntry(admin, "personnel", id);
+		await page.goto(PATH);
+		edges.push(...(await edgesUnderForcedColours(page, [message])));
+		expect(edges).toEqual([true, true, true, true, true]);
+	});
+
+	test("with motion allowed the hero and the head's card show at once, its heart plays one round while the people stand still, and each other leader's card waits below the window and shows as it comes in; with reduced motion preferred, and on paper, nothing moves", async ({
+		page,
+	}) => {
+		await borrowPersonnel(admin, borrowed);
+		for (const order of [1, 2, 3, 4]) {
+			await publishPeople(await createLeader(`ผู้บริหารปรากฏ${"กขคง"[order - 1]}`, order));
+		}
+		const { hero, title, lead, chips, head, list } = leadershipParts(page);
+		const motion = await itemPageMotion(page, PATH, { hero, parts: [title, lead, chips, head] });
+		// A window shorter than the hero puts the cards below it as the page opens.
+		const short = { width: 1440, height: 200 };
+		await page.setViewportSize(short);
+		await page.goto(PATH);
+		await pageDrawn(page);
+		const items = await list.getByRole("listitem").all();
+		const waiting: unknown[] = [];
+		// Every card is read before any comes into the window.
+		for (const item of items) {
+			waiting.push([(await boxOf(item, "a card")).y > short.height, await shownOpacity(item)]);
+		}
+		const shown: unknown[] = [];
+		for (const item of items) {
+			await item.scrollIntoViewIfNeeded();
+			shown.push(await settled(() => shownOpacity(item), 1));
+		}
+		expect({ ...motion, waiting, shown }).toEqual({
+			still: [0, []],
+			paper: [0, []],
+			atOnce: [-1, -1, -1, -1],
+			// The people stand still: that drawing has no part that moves.
+			drawings: roundsOf(["heart"]),
+			waiting: [
+				[true, 0],
+				[true, 0],
+				[true, 0],
+			],
+			shown: [1, 1, 1],
+		});
+	});
+
+	test("every text is whole from 320 to 1,440 px with a long name, position and unit in the head's card and in another's, as it is, with SC 1.4.12's spacing and at a text size of 200%, where the words go under the picture on a phone; the page never scrolls sideways and no drawing reaches a word", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		test.setTimeout(180_000);
+		await borrowPersonnel(admin, borrowed);
+		const facts = {
+			current_assignment: LONG_PERSON.position,
+			organizational_unit: `${SYNTHETIC_FIXTURE_MARK} ${LONG_PERSON.unit}`,
+		};
+		await publishPeople(
+			await createLeader(LONG_PERSON.name, 1, facts),
+			await createLeader(LONG_PERSON.name, 2, facts),
+		);
+		await expectTextsWhole({ page, playwright, baseURL }, [PATH]);
+		const seen: Record<string, unknown> = {};
+		await withLargeText({ playwright, baseURL }, async (large) => {
+			await large.goto(PATH);
+			const { head, others } = leadershipParts(large);
+			for (const width of [1440, 768, 375, 320]) {
+				await large.setViewportSize({ width, height: 900 });
+				const where = [];
+				for (const card of [head, others]) {
+					const look = (await card.count()) === 1 ? await personCardLook(card) : "missing";
+					where.push(typeof look === "string" ? look : [look.words !== "under", look.inside]);
+				}
+				seen[width] = where;
+			}
+		});
+		const [beside, under] = [
+			[true, true],
+			[false, true],
+		];
+		expect(seen, "whether the words stand beside the picture, and inside the card").toEqual({
+			1440: [beside, beside],
+			768: [beside, beside],
+			375: [under, under],
+			320: [under, under],
+		});
+	});
+
+	test("a name of the head's or another leader's takes a new line at its spaces: no part of it breaks inside where the card has room for it, at a text size of 200% too", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		await borrowPersonnel(admin, borrowed);
+		for (const [index, name] of COMMON_NAMES.entries()) {
+			await publishPeople(await createLeader(name, index + 1));
+		}
+		await page.goto(PATH);
+		await expect(page.getByRole("main").getByRole("article")).toHaveCount(COMMON_NAMES.length);
+		expect(
+			await namesCutInside(page, [1440, 1280, 1024, 768, 640, 375, 320]),
+			"the names cut inside",
+		).toEqual([]);
+		await withLargeText({ playwright, baseURL }, async (large) => {
+			await large.goto(PATH);
+			expect(
+				await namesCutInside(large, [1440, 768, 375, 320]),
+				"the names cut inside at a text size of 200%",
+			).toEqual([]);
+		});
+	});
+
+	test.describe("without JavaScript", () => {
+		test.use({ javaScriptEnabled: false });
+
+		test("the page shows its heading, its lead, its chips, the head's card and each other leader's whole", async ({
+			page,
+		}) => {
+			await borrowPersonnel(admin, borrowed);
+			for (const order of [1, 2, 3]) {
+				await publishPeople(await createLeader(`ไม่ใช้สคริปต์${"กขค"[order - 1]}`, order));
+			}
+			await page.goto(PATH);
+			const { title, lead, chips, head, others } = leadershipParts(page);
+			const whole = [];
+			for (const part of [title, lead, chips, head, others.first(), others.nth(1)]) {
+				whole.push(await shownWhole(part));
+			}
+			expect(whole).toEqual([true, true, true, true, true, true]);
+		});
+	});
+
+	test.describe("accessibility and reflow", () => {
+		test.beforeAll(async () => {
+			const { mediaId } = await uploadSyntheticMedia(admin);
+			const facts = {
+				prefix: "นายแพทย์",
+				current_assignment: LONG_PERSON.position,
+				organizational_unit: `${SYNTHETIC_FIXTURE_MARK} ${LONG_PERSON.unit}`,
+			};
+			await publishPeople(
+				await createLeader("ทดสอบการเข้าถึงก", 1, { ...facts, profile_image: { id: mediaId } }),
+				await createLeader("ทดสอบการเข้าถึงข", 1, facts),
+			);
+		});
+
+		testAccessibilityAndReflow("the Leadership page", () => [PATH]);
 	});
 });
 

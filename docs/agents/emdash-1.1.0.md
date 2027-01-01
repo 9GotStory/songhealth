@@ -331,8 +331,8 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
   `object-cover` takes `placeholder={false}` and crops around a focal point:
   `./src/components/ActivityPhotos.astro`, `./src/components/CardPicture.astro`,
   `./src/components/PersonPicture.astro` (a person's
-  picture in its ring, which the Homepage's Leadership strip, the Leadership page's cards and the
-  Personnel page's rows share; Feature 012 #367, #370; #298 comment 6892189972, decision 1), as
+  picture, which the Homepage's Leadership strip and the person cards of the Leadership and
+  Personnel pages share; Feature 012 #367, #370; #298 comment 6892189972, decision 1), as
   the Featured picture in `./src/components/HomeHero.astro` does (above), and
   `./tests/node/public-media.test.ts` fails on one that keeps the placeholder. The portrait also
   carries `object-top`, a class, which the inline `object-position` of a focal point overrides.

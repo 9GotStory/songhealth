@@ -11,6 +11,10 @@
 //   personnel-many-<width>.
 // - leadership-one: one Leadership with a picture and a public contact, and two staff. Captured as
 //   leadership-one-<width>.
+// - people-long: a first leader without a picture and a second with one, each with a long name,
+//   position and unit. Captured as leadership-long-<width> and personnel-long-<width>.
+// - people-none: the demo dataset's Personnel returned to draft, so both pages show their empty
+//   states. Captured as leadership-none-<width> and personnel-none-<width>.
 // - pages: three Basic Pages, one without a summary, one with a title alone and one with related
 //   Documents, the second of them superseded; and the demo dataset's `about` returned to draft, so
 //   /about shows its sub-pages without its Basic Page. Captured as page-no-summary-<width>,
@@ -33,6 +37,8 @@ const CASES = [
 	"plans-full",
 	"people",
 	"leadership-one",
+	"people-long",
+	"people-none",
 	"pages",
 	"no-organization",
 	"contact-empty",
@@ -210,6 +216,35 @@ async function leadershipOne(kit: FixtureKit): Promise<Capture[]> {
 	return atWidths("leadership-one", "/about/leadership");
 }
 
+async function peopleLong(kit: FixtureKit): Promise<Capture[]> {
+	const long = {
+		prefix: "ว่าที่ร้อยตรีหญิง",
+		assignment: "นักวิชาการสาธารณสุขชำนาญการพิเศษ รักษาราชการแทนสาธารณสุขอำเภอสอง",
+		unit: "กลุ่มงานส่งเสริมสุขภาพ ควบคุมโรค และพัฒนาระบบบริการปฐมภูมิของเครือข่ายสุขภาพอำเภอสอง",
+	};
+	await publishPeople(kit, [
+		{ ...long, name: "[ตัวอย่าง] พรรณพิลาสลักษณ์ วัฒนกุลประเสริฐศักดิ์", leadership: 1 },
+		{
+			...long,
+			name: "[ตัวอย่าง] กัลยาณีรัตนาภรณ์ ศรีสุวรรณพงศ์ไพบูลย์",
+			picture: PICTURES[1],
+			leadership: 2,
+		},
+	]);
+	return [
+		...atWidths("leadership-long", "/about/leadership"),
+		...atWidths("personnel-long", "/about/personnel"),
+	];
+}
+
+async function peopleNone(kit: FixtureKit): Promise<Capture[]> {
+	await publishPeople(kit, []);
+	return [
+		...atWidths("leadership-none", "/about/leadership"),
+		...atWidths("personnel-none", "/about/personnel"),
+	];
+}
+
 async function pages(kit: FixtureKit): Promise<Capture[]> {
 	const { helpers, admin, block } = kit;
 	const file = await helpers.uploadSyntheticPdf(admin);
@@ -290,6 +325,8 @@ const RUNS: Record<Case, (kit: FixtureKit) => Promise<Capture[]>> = {
 	"plans-full": plansFull,
 	people,
 	"leadership-one": leadershipOne,
+	"people-long": peopleLong,
+	"people-none": peopleNone,
 	pages,
 	"no-organization": noOrganization,
 	"contact-empty": contactEmpty,

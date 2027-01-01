@@ -15,7 +15,8 @@
 //   revisions are the traceability baseline only, not an assignment history (Q2).
 //
 // Fixtures are synthetic and public-publishable, and are removed after each test. No public page is
-// read here; tests/browser/public-personnel.spec.ts covers the About pages.
+// read here; tests/browser/public-about.spec.ts and public-personnel.spec.ts cover
+// the About pages.
 //
 // Platform behaviour relied on (emdash 1.1.0):
 // - A boolean field is an INTEGER column. Validation accepts true/false and 0/1

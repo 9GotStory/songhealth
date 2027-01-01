@@ -1,24 +1,12 @@
 ---
-// An organizational unit's panel on /about/personnel (Feature 012 #370; spec #365 decision 12,
-// "Personnel"; prototype P3 A): white with the `card` shadow and radius 24, 20 px of padding and
-// 28 px from `sm`. Its head is the 40 px soft tile (SoftTile) with the 20 px users-round in
-// `brand-primary`, decorative, beside the unit's name as an H2 at H3 size, over a 1 px
-// `border-default` rule 16 px under them. Without a unit the heading reads "ไม่ระบุหน่วยงาน".
-//
-// The unit's people follow 20 px under the rule, one to a row below `sm`, two from `sm` and three
-// from `lg`, 24 px across and 20 px down, each a compact row: their picture in a
-// ringed circle (PersonPicture) at 52 px, 60 px from `sm`, with a 2 px gap and the 2 px
-// `border-default` ring; their shown name as an H3 at body size, semibold; their position at label
-// size in `text-secondary`; and their public contact under "ช่องทางติดต่อ" (PublicContact), each
-// only when it is set. The panel names the unit, so a row leaves it out. Personnel has no page of
-// its own (`03` §5), so a row links nowhere.
-import UsersRound from "@lucide/astro/icons/users-round";
-import PersonPicture from "./PersonPicture.astro";
-import PublicContact from "./PublicContact.astro";
-import SoftTile from "./SoftTile.astro";
+// An organizational unit's panel on /about/personnel (Feature 021 #713; spec #692 "About"): white
+// with the `soft` shadow and radius 24. Its head is the unit's name as an H2 and, at the right or
+// under a long name, how many people it has. Without a unit the heading reads "ไม่ระบุหน่วยงาน".
+// Its people follow as person cards (PersonCard.astro), one to a row below `sm`, two from `sm` and
+// three from `lg`. The panel reveals as it comes into the window.
+import PersonCard from "./PersonCard.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 import type { PersonnelEntry } from "../lib/personnel";
-import { shownName } from "../lib/personnel-directory";
 
 interface Props {
 	/** The unit's name, none for the Personnel without one. */
@@ -36,33 +24,21 @@ const { unit, people, headingId } = Astro.props;
 
 <section
 	aria-labelledby={headingId}
-	class="scroll-reveal flex flex-col gap-5 rounded-24 bg-surface-base p-5 shadow-card sm:p-7 forced-colors:border"
+	class="scroll-reveal flex flex-col gap-4 rounded-24 bg-surface-base p-[clamp(18px,2.4vw,28px)] shadow-soft forced-colors:border"
 >
-	<div class="flex items-center gap-3 border-b border-border-default pb-4">
-		<SoftTile>
-			<UsersRound class="shrink-0" size={20} />
-		</SoftTile>
-		<h2 id={headingId} class="min-w-0 text-h3 wrap-anywhere text-text-primary">
+	<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+		<h2
+			id={headingId}
+			class="min-w-0 text-card-title wrap-anywhere text-brand-dark xl:text-card-title-large"
+		>
 			<ThaiTitle text={unit ?? NO_UNIT} />
 		</h2>
+		<p class="text-15 text-text-secondary-on-soft">{`${people.length} คน`}</p>
 	</div>
-	<ul class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-		{people.map(({ data }) => (
+	<ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+		{people.map((person) => (
 			<li class="min-w-0">
-				<article class="flex items-start gap-3.5">
-					<PersonPicture picture={data.profile_image} size={52} ring="plain" />
-					<div class="flex min-w-0 flex-col gap-0.5">
-						<h3 class="text-body font-semibold wrap-anywhere text-text-primary">
-							<ThaiTitle text={shownName(data)} />
-						</h3>
-						{data.current_assignment && (
-							<p class="text-label font-normal wrap-anywhere text-text-secondary">
-								{data.current_assignment}
-							</p>
-						)}
-						<PublicContact contact={data.public_contact} />
-					</div>
-				</article>
+				<PersonCard person={person} on="panel" />
 			</li>
 		))}
 	</ul>

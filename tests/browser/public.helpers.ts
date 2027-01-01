@@ -61,6 +61,7 @@ import {
 	readEntry,
 	unpublishEntry,
 	uploadSyntheticMedia,
+	visiblePublishedPersonnel,
 	type CmsActor,
 	type DraftFixture,
 } from "./cms.helpers.ts";
@@ -2170,29 +2171,6 @@ export const LIST_FIELD_LOOK = Object.fromEntries(
 );
 
 /**
- * A person's picture in its ring (the Homepage's Leadership strip, the Leadership page; spec #365
- * "Scope of the change"), read from `frame`, the ring's box around the circle: the circle's width,
- * the gap between it and the ring, and the ring's width and colour, the one layer of the frame's
- * `box-shadow` with a spread. Every measure in px.
- */
-export function ringedCircle(frame: Locator) {
-	return frame.evaluate((element) => {
-		const own = element.getBoundingClientRect();
-		const circle = element.firstElementChild!.getBoundingClientRect();
-		const rings = getComputedStyle(element)
-			.boxShadow.split(/,\s*(?![^(]*\))/)
-			.map((layer) => /^(.*) 0px 0px 0px ([\d.]+)px$/.exec(layer))
-			.filter((match) => match !== null && Number(match[2]) > 0)
-			.map((match) => ({ width: Number(match![2]), colour: match![1] }));
-		return {
-			circle: Math.round(circle.width),
-			gap: Math.round(((own.width - circle.width) / 2) * 10) / 10,
-			ring: rings.length === 1 ? rings[0] : rings,
-		};
-	});
-}
-
-/**
  * Fail unless a list's heading lies on its deep field at 375 px: the breadcrumb, the label, the
  * H1 and the lead, one under another and each on the field, with every text of the heading in
  * surface-base. `name` names the page in the failures. The viewport ends at 375 px.
@@ -3508,6 +3486,247 @@ export async function unsizedPicture(admin: CmsActor, page: Page) {
 /** The row of the six About pages as chips. */
 export const aboutChips = (page: Page) =>
 	page.getByRole("main").getByRole("navigation", { name: "หัวข้อในเกี่ยวกับเรา", exact: true });
+
+/** A person's name, position and unit, each longer than any other the suites hold. */
+export const LONG_PERSON = {
+	name: "ผู้บริหารที่มีชื่อและนามสกุลยาวมากเพื่อดูการตัดบรรทัดของการ์ด",
+	position: "นักวิชาการสาธารณสุขชำนาญการพิเศษรักษาราชการแทนสาธารณสุขอำเภอสอง",
+	unit: "หน่วยงานทดสอบการเข้าถึงที่มีชื่อยาวมากเพื่อดูการตัดบรรทัด",
+} as const;
+
+/** Borrow the runtime's own visible Personnel, so that a test's people are the only ones shown. */
+export async function borrowPersonnel(admin: CmsActor, borrowed: BorrowedEntries): Promise<void> {
+	for (const id of await visiblePublishedPersonnel(admin)) {
+		await borrowed.borrow(admin, "personnel", id);
+	}
+}
+
+/**
+ * Whether each of `parts` keeps an edge under forced colours, which the page has for this reading
+ * alone.
+ */
+export async function edgesUnderForcedColours(page: Page, parts: readonly Locator[]) {
+	await page.emulateMedia({ forcedColors: "active" });
+	const edges = [];
+	for (const part of parts) edges.push(await keepsEdge(part));
+	await page.emulateMedia({ forcedColors: "none" });
+	return edges;
+}
+
+/**
+ * What a person's card shows (PersonCard.astro): the level of their name, every line from the top
+ * down, its links, and the picture as it is described and cropped, or what the tile in its place
+ * holds and whether assistive technology is kept from it.
+ */
+export async function personShown(card: Locator) {
+	if ((await card.count()) !== 1) return "not shown once";
+	return {
+		lines: await linesOf(card),
+		...(await card.evaluate((element) => {
+			const image = element.querySelector("img");
+			const tile = element.querySelector('[data-testid="person-visual"]');
+			const style = image && getComputedStyle(image);
+			return {
+				name: element.querySelector("h1, h2, h3, h4")?.localName,
+				links: element.querySelectorAll("a, button").length,
+				picture: image
+					? { alt: image.alt, fit: style!.objectFit, from: style!.objectPosition }
+					: {
+							marks: [...(tile?.querySelectorAll("svg") ?? [])].map((mark) =>
+								mark.classList.contains("lucide-user-round"),
+							),
+							hidden: tile?.closest('[aria-hidden="true"]') != null,
+						},
+			};
+		})),
+	};
+}
+
+/** The same as it should be for a picture cropped `from` there, or for the tile without one. */
+export const personAsSpecified = (
+	name: "h2" | "h3",
+	lines: readonly string[],
+	from: string | undefined,
+) => ({
+	lines,
+	name,
+	links: 0,
+	picture: from ? { alt: "", fit: "cover", from } : { marks: [true], hidden: true },
+});
+
+/**
+ * Given and family names of common lengths, which the browser by itself breaks inside ("แก้ว|ใส").
+ */
+export const COMMON_NAMES = [
+	"วีระพงษ์ แก้วใส",
+	"จันทร์เพ็ญ ทองดี",
+	"สุนันทา บุญมา",
+	"ประเสริฐ ศรีสุขสวัสดิ์",
+] as const;
+
+/**
+ * The parts of the people's names, between two spaces, that take two lines in a card with room for
+ * them on one, at each of the widths.
+ */
+export async function namesCutInside(page: Page, widths: readonly number[]) {
+	const cut: string[] = [];
+	for (const width of widths) {
+		await page.setViewportSize({ width, height: 900 });
+		const parts = await page
+			.getByRole("article")
+			.getByRole("heading")
+			.evaluateAll((names) =>
+				names.flatMap((name) => {
+					const room = name.getBoundingClientRect().width;
+					const found: {
+						text: string;
+						lines: { left: number; right: number; bottom: number }[];
+					}[] = [];
+					let part: (typeof found)[number] | undefined;
+					const texts = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+					while (texts.nextNode()) {
+						const text = texts.currentNode as Text;
+						for (let index = 0; index < text.length; index += 1) {
+							if (/\s/.test(text.data[index])) {
+								part = undefined;
+								continue;
+							}
+							if (!part) found.push((part = { text: "", lines: [] }));
+							part.text += text.data[index];
+							const range = document.createRange();
+							range.setStart(text, index);
+							range.setEnd(text, index + 1);
+							const { left, right, bottom, width: wide } = range.getBoundingClientRect();
+							if (!wide) continue;
+							const line = part.lines.at(-1);
+							if (line && Math.abs(line.bottom - bottom) < 12)
+								line.right = Math.max(line.right, right);
+							else part.lines.push({ left, right, bottom });
+						}
+					}
+					return found
+						.filter(({ lines }) => {
+							const whole = lines.reduce((sum, { left, right }) => sum + right - left, 0);
+							return lines.length > 1 && whole <= room;
+						})
+						.map(({ text }) => text);
+				}),
+			);
+		cut.push(...parts.map((part) => `${part} at ${width} px`));
+	}
+	return cut;
+}
+
+/** Where a person's card stands: the Leadership page's hero, its ground, or a unit's panel. */
+type PersonPlace = "hero" | "page" | "panel";
+
+/**
+ * How a person's card lies and looks as the page is laid out now: its surface, its picture's or
+ * its tile's box and ground, the mark in the tile, and its words, beside the picture or under it.
+ */
+export function personCardLook(card: Locator) {
+	return card.evaluate((element) => {
+		const box = (part: Element) => part.getBoundingClientRect();
+		const style = getComputedStyle(element);
+		const shape = element.querySelector('[data-testid="person-picture"]')?.firstElementChild;
+		if (!shape) return "no picture or tile";
+		const [own, picture, inner] = [box(element), box(shape), box(element.firstElementChild!)];
+		const words = [...element.querySelectorAll("h2, h3, p")];
+		const [top, bottom] = [box(words[0]).top, box(words.at(-1)!).bottom];
+		const mark = shape.querySelector("svg");
+		const left = Math.min(...words.map((line) => box(line).left));
+		const edge = parseFloat(style.borderTopWidth);
+		return {
+			surface: {
+				ground: style.backgroundColor,
+				shadow: style.boxShadow,
+				radius: style.borderTopLeftRadius,
+				edge: edge && `${edge}px ${style.borderTopColor}`,
+			},
+			padding: [
+				inner.left - own.left,
+				inner.top - own.top,
+				own.right - inner.right,
+				own.bottom - inner.bottom,
+			].map((side) => Math.round(side - edge)),
+			picture: {
+				size: [Math.round(picture.width), Math.round(picture.height)],
+				radius: getComputedStyle(shape).borderTopLeftRadius,
+				ground: getComputedStyle(shape).backgroundColor,
+				mark: mark && {
+					size: box(mark).width,
+					colour: getComputedStyle(mark).color,
+					inMiddle:
+						Math.abs(box(mark).left + box(mark).right - picture.left - picture.right) <= 2 &&
+						Math.abs(box(mark).top + box(mark).bottom - picture.top - picture.bottom) <= 2,
+				},
+			},
+			words:
+				left >= picture.right
+					? {
+							beside: Math.round(left - picture.right),
+							centred: Math.abs(top + bottom - picture.top - picture.bottom) <= 2,
+						}
+					: top >= picture.bottom
+						? "under"
+						: "over",
+			inside: words.every((line) => box(line).right <= own.right && box(line).bottom <= own.bottom),
+			underName: words[1] && Math.round(box(words[1]).top - box(words[0]).bottom),
+			texts: words.map((line) => {
+				const { fontSize, fontWeight, color, fontFamily } = getComputedStyle(line);
+				return [/^"?(Mitr|Anuphan)/.exec(fontFamily)?.[1], fontSize, fontWeight, color];
+			}),
+		};
+	});
+}
+
+/**
+ * The same as DESIGN.md §7.3 has it in a window of `width`, for a card in `place` with a picture,
+ * or with the tile in its place, and with a position, and a unit where the page gives it.
+ */
+export async function personCardAsSpecified(
+	page: Page,
+	width: number,
+	{ place, picture }: { place: PersonPlace; picture: boolean },
+) {
+	const hero = place === "hero";
+	const [white, tint, soft, line, dark, ink, quiet, green] = await Promise.all(
+		[
+			"surface-base",
+			"bg-page",
+			"surface-soft",
+			"border-default",
+			"brand-dark",
+			"text-primary",
+			"text-secondary-on-soft",
+			"brand-primary",
+		].map((name) => tokenColor(page, name)),
+	);
+	const wide = hero ? fluid(width, 120, 0.15, 176) : 84;
+	return {
+		surface: {
+			ground: place === "panel" ? tint : white,
+			shadow: place === "panel" ? "none" : await tokenShadow(page, hero ? "lift" : "soft"),
+			radius: hero ? "28px" : "24px",
+			edge: place === "panel" ? `1px ${line}` : 0,
+		},
+		padding: Array(4).fill(Math.round(hero ? fluid(width, 18, 0.026, 30) : 14)),
+		picture: {
+			size: [Math.round(wide), Math.round(wide * 1.25)],
+			radius: hero ? "20px" : "16px",
+			ground: soft,
+			mark: picture ? null : { size: 24, colour: green, inMiddle: true },
+		},
+		words: { beside: Math.round(hero ? fluid(width, 16, 0.024, 28) : 16), centred: true },
+		inside: true,
+		underName: hero ? 4 : 0,
+		texts: [
+			["Mitr", hero ? (width >= 1280 ? "22px" : "20px") : "18px", "500", dark],
+			["Anuphan", hero ? "16px" : "15px", "400", ink],
+			...(place === "panel" ? [] : [["Anuphan", "14px", "400", quiet]]),
+		],
+	};
+}
 
 /** The widths the ticket's screenshots take, and the edges the hero changes its form at. */
 export const HERO_WIDTHS = [1440, 1280, 1279, 1024, 1023, 768, 640, 639, 375, 320];

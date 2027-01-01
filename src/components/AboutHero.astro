@@ -3,7 +3,9 @@
 // centred light hero (InnerHero.astro) with a drawing at each top corner, and under the page's
 // words the six pages as chips in /about's order, this one chosen (src/lib/about.ts
 // aboutDestinations). โครงสร้างองค์กร keeps its chip while its Basic Page is not published, as it
-// keeps its card on /about. /about itself has the cards in their place.
+// keeps its card on /about. /about itself has the cards in their place. ผู้บริหาร gives the hero a
+// card of its own in the slot `card` while it has a leader, and the drawings are then the
+// card's own (#713).
 import type { ComponentProps } from "astro/types";
 import { aboutDestinations } from "../lib/about";
 import ChipRow from "./ChipRow.astro";
@@ -15,9 +17,11 @@ type Props = Pick<
 > & {
 	/** The page's own address, whose chip is the chosen one. */
 	path: string;
+	/** Whether the slot `card` holds a card. */
+	card?: boolean;
 };
 
-const { path, title, ...hero } = Astro.props;
+const { path, title, card = false, ...hero } = Astro.props;
 const chips = aboutDestinations().map((page) => ({
 	href: page.href,
 	label: page.title,
@@ -25,13 +29,7 @@ const chips = aboutDestinations().map((page) => ({
 }));
 ---
 
-<InnerHero
-	section="about"
-	crumbs={[{ label: title }]}
-	title={title}
-	{...hero}
-	wideLead
-	card={false}
->
-	<ChipRow label="หัวข้อในเกี่ยวกับเรา" chips={chips} centred class="mt-4" />
+<InnerHero section="about" crumbs={[{ label: title }]} title={title} {...hero} wideLead card={card}>
+	<ChipRow label="หัวข้อในเกี่ยวกับเรา" chips={chips} centred={!card} class="mt-4" />
+	<slot name="card" slot="card" />
 </InnerHero>

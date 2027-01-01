@@ -4,8 +4,8 @@
 // the first three by Leadership order (src/lib/personnel-directory.ts homepageLeadership), and
 // leaves the section out when there is none.
 //
-// Each person shows their round picture, 64 px without a ring (PersonPicture), the shown name and
-// the current assignment; unit and public contact stay on the About pages (`04` §6.1). Personnel
+// Each person shows their round picture, 64 px wide (PersonPicture), the shown name and the
+// current assignment; their unit stays on the About pages (`04` §6.1). Personnel
 // has no page of its own (`03` §5), so no person is a link.
 //
 // From `wide` the strip is one row: the heading, the people and the link. Below it the people lie
@@ -40,7 +40,7 @@ const { path, title } = LEADERSHIP_PAGE;
 	<ol class="grid w-full gap-3 sm:auto-cols-fr sm:grid-flow-col sm:gap-5">
 		{people.map(({ data }) => (
 			<li class="@container flex min-w-0 items-center gap-3.5">
-				<PersonPicture picture={data.profile_image} size={64} />
+				<PersonPicture picture={data.profile_image} place="strip" />
 				<div class="min-w-0">
 					<h3 class="text-copy/[1.35] font-medium wrap-anywhere text-brand-dark @max-[14rem]:[&_span]:whitespace-normal">
 						<ThaiTitle text={shownName(data)} />
