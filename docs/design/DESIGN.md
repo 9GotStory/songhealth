@@ -4193,5 +4193,5 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `AnnouncementStatus`, `HealthServiceStatus` and the utility `focus-ring-banded` leave with their last user, and `ListHeading`,
   `SectionHeading`, `SearchPill` and `DeepField` are the 404 page's alone. The known limit on the slashes read as "/ค้นหา/" ends for `/search` (§10); a facts line that
   wraps ends with its dot as in every directory row (§7.3). `Breadcrumb` is the light hero's alone, and the shell shows none. §2, §3, §3.1, §3.2, §4, §5, §6, §7.1, §7.3, §7.5, §7.6, §7.8, §7.9, §8.1, §8.12 and
-  §10 follow. No token changes. Authority: spec #692 "The pages" (Search), "Chips" and "Shared pieces", and #715 comments 8276153583
-  and 8276963099.
+  §10 follow. No token changes. Authority: spec #692 "The pages" (Search), "Chips" and "Shared pieces", and #715 comments 8276153583,
+  8276963099 and 8278498431 (the "·" on a MOIT's result).

@@ -1,9 +1,9 @@
 # Public Search / Search & Discovery — เว็บไซต์สำนักงานสาธารณสุขอำเภอสอง
 
 > **Document ID:** 08-search
-> **Status:** CLEAN REBASELINE v2.6 — CURRENT native-first V1
-> **Version:** 2.6
-> **Last Updated:** 17 ธันวาคม 2569 (2026-12-17): #600, a MOIT by its number and Thai digits
+> **Status:** CLEAN REBASELINE v2.7 — CURRENT native-first V1
+> **Version:** 2.7
+> **Last Updated:** 1 มกราคม 2570 (2027-01-01): #715, the separator on a MOIT's result
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`, `04-homepage.md`, `05-admin-cms.md`, `06-roles-permissions.md`, `07-publishing-workflow.md`
 > **Purpose:** กำหนด Public Search ที่ใช้ง่ายสำหรับประชาชนโดยใช้ search capability ของ CMS/database ก่อน และไม่สร้าง search platform แยก
 
@@ -163,7 +163,7 @@ Fiscal Year filter แสดงเฉพาะเมื่อเหมาะก�
 
 ไม่แสดง internal score, database ID, editor metadata หรือ private/internal fields.
 
-ผลของ MOIT แสดง "MOIT n • ปีงบประมาณ YYYY" แทนประเภท ตามด้วยชื่อที่ลิงก์ไป `/ita/{slug}` และ snippet จาก summary หรือ "ชื่อหลักฐาน" ที่ match; ไม่แสดงวันที่ (Product Owner, 2026-11-03: #125 comment 6591248342, item 1). คำที่ตรงกับ "MOIT n" ไม่ถูกเน้นใน snippet: `MOIT 5` แสดง summary หรือ "ชื่อหลักฐาน" แรกถ้าไม่มี summary (Product Owner, 2026-12-17: #600 comment 7801213066, item 3).
+ผลของ MOIT แสดง "MOIT n · ปีงบประมาณ YYYY" แทนประเภท ตามด้วยชื่อที่ลิงก์ไป `/ita/{slug}` และ snippet จาก summary หรือ "ชื่อหลักฐาน" ที่ match; ไม่แสดงวันที่ (Product Owner, 2026-11-03: #125 comment 6591248342, item 1; เครื่องหมาย "·" 2027-01-01: #715 comment 8278498431). คำที่ตรงกับ "MOIT n" ไม่ถูกเน้นใน snippet: `MOIT 5` แสดง summary หรือ "ชื่อหลักฐาน" แรกถ้าไม่มี summary (Product Owner, 2026-12-17: #600 comment 7801213066, item 3).
 
 ---
 
