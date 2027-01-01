@@ -47,7 +47,13 @@ const Name = on === "panel" ? "h3" : "h2";
 		]}
 	>
 		<PersonPicture picture={data.profile_image} place={hero ? "hero" : "card"} />
-		<div class="min-w-0 wrap-anywhere">
+		<div
+			class:list={[
+				"min-w-0 wrap-anywhere",
+				// Words taller than the picture keep clear of the drawings at the card's corners.
+				hero && "py-6 @max-[12rem]:pt-0 @max-[12rem]:pb-7",
+			]}
+		>
 			<Name
 				class:list={[
 					"text-brand-dark @max-[17rem]:[&_span]:whitespace-normal",

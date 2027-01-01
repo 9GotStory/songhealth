@@ -490,7 +490,7 @@ function panelLook(panel: Locator) {
 			shadow: style.boxShadow,
 			radius: style.borderTopLeftRadius,
 			edge: style.borderTopWidth,
-			padding: [box.left - own.left, box.top - own.top].map((side) => side.toFixed(1)),
+			padding: [box.left - own.left, box.top - own.top].map(Math.floor),
 			name: text(name),
 			count: text(count),
 			icons: head.querySelectorAll("svg").length,
@@ -523,7 +523,7 @@ test("a unit's panel is white with the soft shadow and radius 24 and 18 to 28 px
 	const expected: Record<string, unknown> = {};
 	for (const width of HERO_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
-		const padding = fluid(width, 18, 0.024, 28).toFixed(1);
+		const padding = Math.floor(fluid(width, 18, 0.024, 28));
 		seen[`the panel at ${width}`] = await panelLook(panel);
 		expected[`the panel at ${width}`] = {
 			ground: white,

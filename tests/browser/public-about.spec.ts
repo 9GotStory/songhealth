@@ -1762,7 +1762,8 @@ test.describe("/about/leadership", () => {
 			seen[`${count}: wave`] = (await hero.count()) === 1 && (await waveAndNext(hero));
 			expected[`${count}: wave`] = { wave: tint, whole: true, next: tint };
 			for (const width of HERO_WIDTHS) {
-				await page.setViewportSize({ width, height: 900 });
+				// Lower than the page with one leader, whose footer else goes down to the window's end.
+				await page.setViewportSize({ width, height: 400 });
 				await expectNoHorizontalScroll(page, `${count} leaders at ${width} px`);
 				const room = Math.round(fluid(width, 28, 0.04, 56));
 				const [above, card] = [await shownBox(chips), await shownBox(head)];
