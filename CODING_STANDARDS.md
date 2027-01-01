@@ -264,7 +264,12 @@ Read "Every test", then the heading that fits the ticket's tests.
 - A test that reads the source to enforce a rule counts what it cannot read as breaking the rule:
   classes held in a constant, a list or a prop, a component imported under another name (#298
   retro: `tests/node/public-media.test.ts` first read only a tag's own text, so a cropped picture
-  whose classes sat in a constant would have passed).
+  whose classes sat in a constant would have passed). It reads the place that uses a name, since
+  the import alone holds the name too (#715 retro: the case for the failed search's words looked
+  for `FAILED_WORDS` in the page, and its `import` line was enough).
+- A case for a value with a fallback, such as an Activity's own date before its publication date,
+  gives the two different values (#715 retro: the search's Activity and Announcement had the
+  publication date alone, and a row that showed the wrong one of the two would have passed).
 - A test that reads a committed file reads what the ticket holds fixed, and sets for itself a value
   the repository's own flow rewrites, such as the image the application unit pins or the package's
   version (#455 retro: `tests/node/release.test.ts` took the unit's `Image=` line for Feature

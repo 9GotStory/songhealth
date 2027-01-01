@@ -1,16 +1,19 @@
-// A removed component's name, still cited (#368 retro item 2).
+// The name of a removed component, utility or test export, still used (#368 retro item 2).
 //
 // When a commit removes a file under src/ whose name is a component's, such as DocumentRow.astro,
 // a comment, a test or a rule that still names it reads as the current answer: #368 removed
 // DocumentRow and another component's comment still said that it shows the facts line, which only
 // the review caught. tests/node/cited-source-paths.test.ts reads cited paths, not a bare name. Each
 // name the staged commit removes (a rename counts) must be gone, as a word, from src/, tests/,
-// scripts/, CODING_STANDARDS.md and docs/design/DESIGN.md before its §13, where the change history
-// keeps it. A file of src/assets/ is no component: a typeface's licence, OFL.txt, is not one
-// (#693). A name that stays in use as something else is looked for only as a component is written,
-// <Name, `Name` or Name.astro: an ordinary word (ALSO_WORDS), and one src/lib still exports, such
-// as the type AnnouncementStatus beside the component that had its name (#715). The pre-commit hook
-// runs this; with nothing staged, as in CI, there is nothing to check.
+// scripts/, docs/agents/, CODING_STANDARDS.md and docs/design/DESIGN.md before its §13, where the
+// change history keeps it. The same holds for a utility of src/styles/global.css and a name a
+// module under tests/ exports, once nothing declares it any more (#715 retro: the review found
+// `focus-ring-banded` in docs/agents/ and a removed test helper in CODING_STANDARDS.md). A file of
+// src/assets/ is no component: a typeface's licence, OFL.txt, is not one (#693). A name that stays
+// in use as something else is looked for only as a component is written, <Name, `Name` or
+// Name.astro: an ordinary word (ALSO_WORDS), and one src/lib still exports, such as the type
+// AnnouncementStatus beside the component that had its name (#715). The pre-commit hook runs this;
+// with nothing staged, as in CI, there is nothing to check.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -22,13 +25,13 @@ const ROOT = new URL("../../", import.meta.url);
 const DESIGN = "docs/design/DESIGN.md";
 
 /** The places a removed name must be gone from. */
-const PLACES = ["src", "tests", "scripts", "CODING_STANDARDS.md", DESIGN];
+const PLACES = ["src", "tests", "scripts", "docs/agents", "CODING_STANDARDS.md", DESIGN];
 
 /** A component's file name: a capital letter, then letters and digits. */
 const COMPONENT = /^[A-Z][A-Za-z0-9]+$/;
 
 function git(args: string[]): string {
-	return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+	return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
 /**
@@ -37,22 +40,45 @@ function git(args: string[]): string {
  */
 const ALSO_WORDS = new Set(["Pagination"]);
 
-/** Whether a module of src/lib exports `name` in the staged text. */
-function exportedByLib(name: string): boolean {
+/** The staged lines under `places` that match `pattern`, each after its file and number. */
+function staged(pattern: readonly string[], places: readonly string[]): string[] {
 	try {
-		git([
-			"grep",
-			"--cached",
-			"-qE",
-			`^export (type|interface|const|function|class) ${name}\\b`,
-			"--",
-			"src/lib",
-		]);
-		return true;
+		const found = git(["grep", "--cached", "-n", ...pattern, "--", ...places]);
+		return found.split("\n").filter(Boolean);
 	} catch {
 		// git grep exits 1 when nothing matches.
-		return false;
+		return [];
 	}
+}
+
+/** Whether a module of src/lib exports `name` in the staged text. */
+function exportedByLib(name: string): boolean {
+	const declared = `^export (type|interface|const|function|class) ${name}\\b`;
+	return staged(["-E", declared], ["src/lib"]).length > 0;
+}
+
+/** The names that `declared` reads on the lines the staged commit takes out of `place`. */
+function takenOut(declared: RegExp, place: string): string[] {
+	const lines = git(["diff", "--cached", "--no-renames", "--unified=0", "--", place]).split("\n");
+	return [...new Set(lines.flatMap((line) => declared.exec(line)?.[1] ?? []))];
+}
+
+/** The stylesheet's utilities that the staged commit removes. */
+function removedUtilities(): string[] {
+	return takenOut(/^-@utility ([\w-]+)/, "src/styles/global.css").filter(
+		(name) => staged(["-E", `^@utility ${name}( |$)`], ["src/styles"]).length === 0,
+	);
+}
+
+/** The names modules under tests/ export that the staged commit removes: nothing declares them. */
+function removedTestExports(): string[] {
+	const declares = "(type|interface|const|let|function|class)";
+	return takenOut(
+		/^-export (?:async )?(?:type|interface|const|let|function|class) (\w+)/,
+		"tests",
+	).filter(
+		(name) => staged(["-E", `\\b${declares} ${name}\\b`], ["src", "tests", "scripts"]).length === 0,
+	);
 }
 
 /** The component names of the files under src/ the staged commit removes. */
@@ -80,23 +106,31 @@ function historyLine(): number {
 	return at === -1 ? Infinity : at + 1;
 }
 
-it("a component the staged commit removes is no longer named outside DESIGN.md's change history", () => {
-	const names = removedNames();
-	if (names.length === 0) return;
+/**
+ * How a removed utility or test export is looked for: between signs that are no part of a name, not
+ * as an object's key, and as code, in backticks, when it is an ordinary word.
+ */
+function asName(name: string): string {
+	return /^[a-z]+$/.test(name) ? `\`${name}\`` : `(^|[^[:alnum:]_-])${name}($|[^[:alnum:]_:-])`;
+}
+
+/** How a removed component is looked for. */
+function asComponent(name: string): string[] {
+	return ALSO_WORDS.has(name) || exportedByLib(name)
+		? ["-E", `(^|[^[:alnum:]_])<${name}\\b|\`${name}\`|\\b${name}\\.astro`]
+		: ["-w", name];
+}
+
+it("a name the staged commit removes is no longer used outside DESIGN.md's change history", () => {
+	const patterns = [
+		...removedNames().map(asComponent),
+		...[...removedUtilities(), ...removedTestExports()].map((name) => ["-E", asName(name)]),
+	];
+	if (patterns.length === 0) return;
 	const history = historyLine();
 	const cited: string[] = [];
-	for (const name of names) {
-		let found = "";
-		try {
-			const asWritten =
-				ALSO_WORDS.has(name) || exportedByLib(name)
-					? ["-E", `(^|[^[:alnum:]_])<${name}\\b|\`${name}\`|\\b${name}\\.astro`]
-					: ["-w", name];
-			found = git(["grep", "--cached", "-n", ...asWritten, "--", ...PLACES]);
-		} catch {
-			// git grep exits 1 when nothing matches.
-		}
-		for (const hit of found.split("\n").filter(Boolean)) {
+	for (const pattern of patterns) {
+		for (const hit of staged(pattern, PLACES)) {
 			const [file, line] = hit.split(":");
 			if (file === DESIGN && Number(line) >= history) continue;
 			cited.push(hit);
@@ -107,6 +141,6 @@ it("a component the staged commit removes is no longer named outside DESIGN.md's
 	assert.deepEqual(
 		cited,
 		[],
-		"a removed component still named: name it only in DESIGN.md §13's entry, and state what holds now elsewhere",
+		"a removed name still used: name it only in DESIGN.md §13's entry, and state what holds now elsewhere",
 	);
 });
