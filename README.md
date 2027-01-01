@@ -562,11 +562,11 @@ Text on a gradient or over a decoration is read with
 `node scripts/measure-text-contrast.ts [--fixtures <module>] [--all-text] [--fold] <path> <selector>...`
 before the suites run: axe leaves such text unmeasured. It prints the lowest contrast under the
 text's own pixels at five widths, then each text's lowest reading; its header says how. With
-`--all-text` a selector is a surface, such as `'main .deep-field'`, or `main` for a whole page, and
+`--all-text` a selector is a surface, such as `'main .hero-band'`, or `main` for a whole page, and
 every text on it is read, which is what a spec's or a hand-off's "every text" asks for; `--fold`
 gives one closing line to the texts that differ only in their numbers. A page a fixtures module makes is
 named `fixture:<capture's name>`. A focus ring over two surfaces, such as a card over
-the deep field's edge, or on a card that rises with focus, is read the same way with
+a hero's edge, or on a card that rises with focus, is read the same way with
 `node scripts/measure-focus-contrast.ts [--fixtures <module>] [--style <css>] <path> <selector>...`
 (CODING_STANDARDS "Public pages"); each reading names what it measured, and the command
 exits 1 when a selector's element showed at no width.

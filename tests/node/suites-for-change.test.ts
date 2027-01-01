@@ -15,7 +15,7 @@ describe("addressOf", () => {
 		assert.equal(addressOf("src/pages/contact.astro"), "/contact");
 		assert.equal(addressOf("src/pages/services/[slug].astro"), "/services/");
 		assert.equal(addressOf("src/pages/rss.xml.ts"), "/rss.xml");
-		assert.equal(addressOf("src/components/ListHeading.astro"), undefined);
+		assert.equal(addressOf("src/components/InnerHero.astro"), undefined);
 	});
 });
 

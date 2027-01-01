@@ -7,3 +7,11 @@
  */
 export const FILLED_PILL =
 	"inline-flex min-h-12 items-center gap-2 rounded-pill border border-transparent bg-brand-dark px-6 py-2 text-copy font-semibold text-surface-base hover:bg-brand-primary motion-safe:transition-colors";
+
+/**
+ * The look of an outlined pill beside or in place of a filled one, on a status page (Feature 021
+ * #716; spec #692 "Status pages"): a 2 px brand-dark edge and brand-dark words on the band, as high
+ * as the filled one, and white at 70% under the pointer.
+ */
+export const OUTLINED_PILL =
+	"inline-flex min-h-12 items-center gap-2 rounded-pill border-2 border-brand-dark px-6 py-2 text-copy font-semibold text-brand-dark hover:bg-surface-base/70 motion-safe:transition-colors";

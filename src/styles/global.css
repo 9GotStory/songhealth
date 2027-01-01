@@ -20,11 +20,10 @@
 	--color-brand-dark: #123c33;
 	/*
 	 * A status that needs attention (StatusLabel), the skip link and the focus ring on dark surfaces.
-	 * On the 404
-	 * page's field (spec #280): the heading's icon tile and the search pill's submit button. In
-	 * Feature 021 (spec #692 "Foundations"): the line under the menu's current entry (#693), a hero's
-	 * card's label and the drawings' `sun` (#694, #698), and the ground of a card with a drawing, as
-	 * `sun` (#695), and the icon's tile on the large Activity tile without a picture (#696).
+	 * In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry (#693), a
+	 * hero's card's label and the drawings' `sun` (#694, #698), and the ground of a card with a
+	 * drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a picture
+	 * (#696).
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;
@@ -59,7 +58,6 @@
 	 */
 	--color-status-error: #b42318;
 	--color-status-error-soft: #fef3f2;
-	--color-deep-highlight: #0f8a70; /* The highlight in the deep green field's gradient */
 	--color-plain-visual-to: #d6ece2; /* A light green ground and tint (DESIGN.md §3.1) */
 	/*
 	 * Feature 021's three tints (spec #692 "Foundations"): the grounds of the cards with a drawing,
@@ -202,10 +200,6 @@
 
 	--shadow-*: initial;
 	--shadow-card: 0 10px 15px rgb(13 46 36 / 0.08);
-	/*
-	 * A card on the deep green field: the 404 page's search pill (spec #239 "Tokens")
-	 */
-	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
 	/* The header's lower edge: a hairline (#693) */
 	--shadow-header: 0 1px 0 var(--color-border-default);
 	/* Feature 021's two card shadows (spec #692 "Foundations"): a card at rest */
@@ -367,57 +361,6 @@
 }
 
 /*
- * The deep green field (src/components/DeepField.astro; spec #239 "Solution"): brand-dark to
- * brand-primary and back, with the deep-highlight glow from its upper right, and below `sm` a
- * smaller one in the corner, so on a phone it stays clear of the text at the left. White text on
- * its lightest part, deep-highlight, is below 4.5:1, so the field carries large text, and smaller
- * text at its darker left. brand-dark lies under the gradients, so the field's white text stays
- * readable where a browser draws neither. The field sets --deep-field-glow from `sm` to a small
- * glow in its corner, clear of its text (spec #280 "The field under a heading").
- */
-@utility deep-field {
-	background-color: var(--color-brand-dark);
-	background-image:
-		radial-gradient(
-			var(--deep-field-glow, 62% 37.5rem at 85% 0%),
-			var(--color-deep-highlight) 0%,
-			transparent 60%
-		),
-		linear-gradient(
-			140deg,
-			var(--color-brand-dark) 0%,
-			var(--color-brand-primary) 70%,
-			var(--color-brand-dark) 130%
-		);
-
-	@media (width < 40rem) {
-		--deep-field-glow: 45% 18rem at 100% 0%;
-	}
-}
-
-/*
- * The H1 on the deep field (SectionHeading; spec #239 "Tokens", spec #280 "List heading"), sizes
- * beyond the type scale: 26 / 38 below `sm`, 36 / 48 from `sm` and 42 / 54 from `lg`. A section's
- * H2 takes `text-section-heading` (SectionTitle).
- */
-@utility section-title {
-	font-size: 1.625rem;
-	line-height: 2.375rem;
-	font-weight: 700;
-	letter-spacing: -0.01em;
-
-	@media (width >= 40rem) {
-		font-size: 2.25rem;
-		line-height: 3rem;
-	}
-
-	@media (width >= 64rem) {
-		font-size: 2.625rem;
-		line-height: 3.375rem;
-	}
-}
-
-/*
  * The pages' motion (Feature 008 #249; spec #239 "Motion and loading"; spec #692 "Motion"), all of
  * it only on a screen under `prefers-reduced-motion: no-preference`, so with reduced motion
  * preferred, and on paper, the page stands still and whole. An entrance or a reveal only holds a
@@ -566,19 +509,6 @@
 }
 
 /*
- * The entrance of a part of a page's heading as the page opens: it rises 28 px into its place while
- * it fades in, after --hero-enter-delay. The 404 page's heading and its lead enter this way
- * (src/components/ListHeading.astro; spec #280 "Motion"), and its search pill after them
- * (SearchPill.astro; spec #432 "Motion"). A light hero has none: its drawings
- * alone move.
- */
-@utility hero-enter {
-	@media screen and (prefers-reduced-motion: no-preference) {
-		animation: rise-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--hero-enter-delay, 0s) backwards;
-	}
-}
-
-/*
  * A part of a drawing that plays one round as the page opens (src/components/drawings; spec #692
  * "Motion"): a quarter of a second after it, for 1.5 s, the keyframes --drawing-move names. The
  * part says from where it turns or grows, measured on its own box. On a card or a tile it waits for
@@ -671,16 +601,6 @@
  */
 @utility focus-ring-on-dark {
 	--focus-ring-color: var(--color-accent-warm);
-}
-
-/*
- * Focus ring on a light surface inside a dark one, such as the search pill's button on its white
- * on the deep field: brand-primary again, since accent-warm does not show on white (spec #239
- * "Accessibility"). The pill's field takes no ring there: the whole pill takes the accent-warm one
- * around it (SearchPill; #436).
- */
-@utility focus-ring-on-light {
-	--focus-ring-color: var(--color-brand-primary);
 }
 
 /*

@@ -1,41 +1,41 @@
 ---
-// The site-designed 404 page (Feature 003 #52; `03` §17).
+// The site-designed 404 page (Feature 003 #52; `03` §17), in the status pages' one shape
+// (StatusHero.astro; Feature 021 #716, spec #692 "Status pages").
 //
 // Astro renders it, with status 404, for every route that matches no page;
 // later detail pages answer unknown, draft, unpublished and trashed entries
 // with the same page. It tells the visitor only that the page is not
 // available, never why, so nothing unpublished is revealed. It belongs to no
-// main-navigation section.
+// main-navigation section and has no breadcrumb.
 //
-// It opens on the deep field without a breadcrumb (ListHeading; Feature 015 #435, spec #432
-// "The 404 page", decisions 5, 6 and 11): the label "ขออภัย" over the H1 with the search-x icon's
-// tile, the sentence, then the site's search pill (SearchPill), empty with its placeholder
-// and up to 640 px from `lg`, and the links to the Homepage and to /contact as
-// links on the field (FieldLinks). The page's own 64 px, 80 px from `lg`, follow before the footer.
-// The pill has no submit state, so the page has no script.
-import SearchX from "@lucide/astro/icons/search-x";
-import FieldLinks from "../components/FieldLinks.astro";
-import ListHeading from "../components/ListHeading.astro";
-import SearchPill from "../components/SearchPill.astro";
+// Under its sentence come the site search (HeroSearch), empty with its placeholder and up to 640 px
+// wide, and outlined links to the Homepage and to /contact. The search has no submit state, so the
+// page has no script.
+import HeroSearch from "../components/HeroSearch.astro";
+import HeroSpacer from "../components/HeroSpacer.astro";
+import PillLink from "../components/PillLink.astro";
+import StatusHero from "../components/StatusHero.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 
 const heading = "ไม่พบหน้าที่คุณต้องการ";
 ---
 
 <SiteLayout title={heading}>
-	<ListHeading
-		label="ขออภัย"
+	<StatusHero
+		status={404}
 		title={heading}
-		lead="ที่อยู่นี้อาจพิมพ์ไม่ถูกต้อง หรือหน้านี้อาจถูกย้ายหรือนำออกแล้ว"
+		sentence="ที่อยู่นี้อาจพิมพ์ไม่ถูกต้อง หรือหน้านี้อาจถูกย้ายหรือนำออกแล้ว"
+		around={{ topLeft: "folder", topRight: "document" }}
 	>
-		<SearchX slot="icon" class="shrink-0" size={24} />
-		<SearchPill id="not-found-query" placeholder="คุณกำลังมองหาอะไร?" />
-		<FieldLinks
-			links={[
-				{ href: "/", label: "กลับไปหน้าแรก" },
-				{ href: "/contact", label: "ติดต่อเรา" },
-			]}
-		/>
-	</ListHeading>
-	<div class="pb-16 lg:pb-20"></div>
+		<HeroSearch id="not-found-query" placeholder="คุณกำลังมองหาอะไร?" wide class="mx-auto mt-6.5" />
+		<div class="mt-5 flex flex-wrap justify-center gap-3">
+			<PillLink href="/" outlined>
+				กลับไปหน้าแรก
+			</PillLink>
+			<PillLink href="/contact" outlined>
+				ติดต่อเรา
+			</PillLink>
+		</div>
+	</StatusHero>
+	<HeroSpacer />
 </SiteLayout>

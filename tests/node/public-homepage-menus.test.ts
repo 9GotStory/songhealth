@@ -297,8 +297,8 @@ describe("Quick Access", () => {
 });
 
 /**
- * The address of each page under src/pages whose route has no parameter, the not-found page aside:
- * the pages Astro serves before a parameter route.
+ * The address of each page under src/pages whose route has no parameter, the 404 and 500 pages
+ * aside: the pages Astro serves before a parameter route.
  */
 function sitePages(): string[] {
 	const root = new URL("../../src/pages/", import.meta.url);

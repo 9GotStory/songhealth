@@ -36,7 +36,7 @@ describe("headings on public pages", () => {
 		const files = new Set((await headings()).map(({ file }) => file));
 		for (const file of [
 			"components/PhotoCard.astro",
-			"components/SectionHeading.astro",
+			"components/StatusHero.astro",
 			"components/SectionTitle.astro",
 			"components/HomeActivityTile.astro",
 			"components/HomeNewsLead.astro",

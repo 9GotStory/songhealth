@@ -21,7 +21,7 @@
 // --all-text reads every text of a surface, the reading a spec or a hand-off asks for (#287 retro:
 // three tickets in a row left a text of a surface unread, a pill's words, a breadcrumb's later
 // links and a card without its picture). Each selector is then a container, such as
-// "main .deep-field" or "main article >> nth=0", or "main" for a whole page's texts in one run
+// "main .hero-band" or "main article >> nth=0", or "main" for a whole page's texts in one run
 // (#318), and every element in it that shows text of its own is read under its tag and first
 // words, with the text in its own colour alone: a part in another colour is read as its own line.
 // A text in a colour with an alpha, which the script cannot set against the page, is named as not

@@ -68,7 +68,6 @@ import {
 	boxOf,
 	chipsOf,
 	chipsWith,
-	deepField,
 	DESKTOP_VIEWPORT,
 	emptyLook,
 	emptyLookAsSpecified,
@@ -578,9 +577,8 @@ for (const list of NEWS_LISTS) {
 			seen[path] = {
 				title: (await title.allTextContents()).map((text) => text.trim()),
 				lead: await lead.allTextContents(),
-				deepFields: await deepField(page).count(),
 			};
-			expected[path] = { title: [list.title], lead: [list.lead], deepFields: 0 };
+			expected[path] = { title: [list.title], lead: [list.lead] };
 			const white = await tokenColor(page, "surface-base");
 			for (const width of HERO_WIDTHS) {
 				await page.setViewportSize({ width, height: 900 });

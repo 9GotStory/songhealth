@@ -1,7 +1,21 @@
 ---
-// The page a server error shows (Feature 021 #716; spec #692 "Status pages"), bare: it stands here
-// to prove that it shows while the database is down, before it is drawn.
-import ThaiTitle from "../components/ThaiTitle.astro";
+// The page a server error shows (Feature 021 #716; spec #692 "Status pages"), in the status pages'
+// one shape (StatusHero.astro). Astro renders it at the address that failed, with status 500, where
+// a page throws before its answer has begun (astro 7.4.14 dist/core/errors/default-handler.js), and
+// a request for /500 answers it too (dist/core/routing/helpers.js).
+//
+// The database may be what failed, so the page stands alone: it reads nothing from it and is not in
+// SiteLayout, whose header and footer do. The office's name is the code's own, and there is no
+// menu, no footer and no telephone number (#692 comment 8062590272, items 6 and 7).
+//
+// "ลองใหม่อีกครั้ง" is a link with an empty address, which a browser reads as the page's own (URL
+// Standard, "relative state"): the address that failed, with its query, and by GET after a form's
+// POST too.
+import { Font } from "astro:assets";
+import "../styles/global.css";
+import PillLink from "../components/PillLink.astro";
+import StatusHero from "../components/StatusHero.astro";
+import { DEFAULT_SITE_TITLE } from "../lib/site-identity";
 
 const heading = "เว็บไซต์ขัดข้องชั่วคราว";
 ---
@@ -11,11 +25,26 @@ const heading = "เว็บไซต์ขัดข้องชั่วคร
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>{heading}</title>
+		<title>{`${heading} | ${DEFAULT_SITE_TITLE}`}</title>
+		<Font cssVariable="--font-anuphan" preload={[{ weight: "400" }]} />
+		<Font cssVariable="--font-mitr" />
 	</head>
-	<body>
-		<h1>
-			<ThaiTitle text={heading} />
-		</h1>
+	<body class="bg-bg-page text-body text-text-primary">
+		<main>
+			<StatusHero
+				status={500}
+				title={heading}
+				sentence="ระบบไม่สามารถแสดงหน้านี้ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งในภายหลัง"
+				around={{ topLeft: "care", topRight: "heart" }}
+				alone={DEFAULT_SITE_TITLE}
+			>
+				<div class="mt-5 flex flex-wrap justify-center gap-3">
+					<PillLink href="">ลองใหม่อีกครั้ง</PillLink>
+					<PillLink href="/" outlined>
+						กลับไปหน้าแรก
+					</PillLink>
+				</div>
+			</StatusHero>
+		</main>
 	</body>
 </html>
