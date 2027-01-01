@@ -199,7 +199,8 @@ validateRuntimeConfiguration(process.env);
 
 export default defineConfig({
   output: "server",
-  // A page is drawn whole before any of it is sent, so a page that fails while it is drawn, as
+  // A page is drawn whole before any of it is sent (@astrojs/runtime 0.1.4
+  // dist/internal/server/render/page.js `renderPage`), so a page that fails while it is drawn, as
   // when the database is down, answers 500 with src/pages/500.astro. Streamed, a page whose own
   // part reads nothing had sent its 200 before the layout's read failed, and the visitor got a
   // broken page (#716 comment 8286006128, item 3). The option is experimental in @astrojs/node

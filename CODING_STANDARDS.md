@@ -136,7 +136,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   `supports-[selector(:has(a))]:focus-visible:outline-none`, and a browser without `:has()` keeps
   the field's own ring (`src/components/HeroSearch.astro`; Product Owner, 2026-11-24: #436 comment 7135305142;
   #436's frontend gate found the reset applied everywhere).
-- `accent-warm` is small text only on `brand-dark`. On `brand-primary` it is 4.10:1,
+- `accent-warm` is small text only on `brand-dark`. On `brand-primary` it is under 4.5:1,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
   #242 comment 6797113372, item 1). A row's tile is
   `surface-soft` and holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to

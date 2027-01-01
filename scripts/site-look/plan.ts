@@ -14,7 +14,10 @@ import { stem } from "../capture-plan.ts";
  */
 export const LOOK_VIEWS = ["1440", "1024", "1023", "640", "639", "320", "320:200%"];
 
-/** Pages Astro shows at another address than their file's: reading one would log a miss. */
+/**
+ * The status pages, which tests/browser/public-shell.spec.ts reads: the 404 page shows at any
+ * missing address, where a reading would log a miss, and the 500 page where a page failed.
+ */
 const NO_ADDRESS = ["/404", "/500"];
 
 /** The reserved Basic Pages the About section shows, at pages of the source. */

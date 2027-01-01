@@ -12,8 +12,8 @@
 // src/assets/ is no component: a typeface's licence, OFL.txt, is not one (#693). A name that stays
 // in use as something else is looked for only as a component is written, <Name, `Name` or
 // Name.astro: an ordinary word (ALSO_WORDS), and one src/lib still exports, such as the type
-// AnnouncementStatus beside the component that had its name (#715). A utility's name that a part
-// keeps as its test id is the id's (#716). The pre-commit hook runs this;
+// AnnouncementStatus beside the component that had its name (#715). A utility's name in a test id
+// is the id's while a part under src/ still gives that id (#716). The pre-commit hook runs this;
 // with nothing staged, as in CI, there is nothing to check.
 
 import assert from "node:assert/strict";
@@ -115,8 +115,13 @@ function asName(name: string): string {
 	return /^[a-z]+$/.test(name) ? `\`${name}\`` : `(^|[^[:alnum:]_-])${name}($|[^[:alnum:]_:-])`;
 }
 
-/** `line` without the test ids it gives or looks for. */
-const withoutTestIds = (line: string) => line.replace(/(data-testid=|getByTestId\()"[\w-]+"/g, "");
+/** How a removed utility is still used: its name as a test id counts once no part gives that id. */
+function utilityHits(name: string): string[] {
+	const hits = staged(["-E", asName(name)], PLACES);
+	if (staged(["-F", `data-testid="${name}"`], ["src"]).length === 0) return hits;
+	const asId = /(data-testid=|getByTestId\()"[\w-]+"/g;
+	return hits.filter((hit) => hit.replace(asId, "").includes(name));
+}
 
 /** How a removed component is looked for. */
 function asComponent(name: string): string[] {
@@ -136,9 +141,7 @@ it("a name the staged commit removes is no longer used outside DESIGN.md's chang
 	const cited: string[] = [];
 	const hits = [
 		...patterns.flatMap((pattern) => staged(pattern, PLACES)),
-		...utilities.flatMap((name) =>
-			staged(["-E", asName(name)], PLACES).filter((hit) => withoutTestIds(hit).includes(name)),
-		),
+		...utilities.flatMap(utilityHits),
 	];
 	for (const hit of hits) {
 		const [file, line] = hit.split(":");

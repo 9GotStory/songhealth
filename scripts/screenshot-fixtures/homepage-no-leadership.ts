@@ -1,6 +1,6 @@
 // Screenshot content for the Homepage with no Leadership (Feature 008 #250; spec #239 "Leadership
 // strip", "Testing Decisions"): the demo dataset's Homepage with every published Personnel
-// returned to draft, so the strip is left out and Latest News follows the deep field. The run
+// returned to draft, so the strip is left out and the section after it follows the hero. The run
 // publishes each again at its own date. Captures / at the five widths the feature's tickets name.
 
 import type { Fixtures } from "../capture-with-fixtures.ts";

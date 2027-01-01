@@ -22,8 +22,8 @@
 //   whether an image loads, shows its whole picture and fills its box; a colour
 //   token as the browser computes it; where parts of a page sit, one under
 //   another or side by side in rows; and how a word of a title lies in its
-//   lines and its box; the deep field, and what an entrance or a reveal holds
-//   back, when a part enters and when what runs by itself ends.
+//   lines and its box; and what an entrance or a reveal holds back, when a part enters and when
+//   what runs by itself ends.
 // - A light hero (Feature 021): the drawings it shows, how each moves, the words they reach and
 //   its wave; `withLargeText`, a second browser at a text size of 200%, and
 //   `searchAtLargeText`, the site search there.
@@ -205,7 +205,7 @@ export const TEXT_SPACING =
 /**
  * Fail when a text on the page as it is now is cut off: wider than its own box, or reaching past
  * the window's edge. The page's own scroll width cannot see such a text inside a box that clips
- * sideways, as the deep field does (`overflow-x-clip`): #368's summary lost the end of a long web
+ * sideways, as the hero's band does (`overflow-x-clip`): #368's summary lost the end of a long web
  * address at 320 px while the page passed `expectNoHorizontalScroll` (#368 retro item 1). A text
  * inside a box made to scroll sideways, a visually hidden one and one cut with an ellipsis are
  * meant to be so and pass. A link or button shaped as a pill also fails when its words come
@@ -2317,7 +2317,7 @@ export const roundsOf = (names: readonly string[], waits = "backwards") =>
 /**
  * The colour the hero's wave ends in, whether the wave reaches the hero's lower edge and both
  * sides of the window, and the colour of the section under the hero, which may stand outside the
- * article that holds the hero.
+ * article that holds the hero: "nothing" on the 500 page, which is the hero alone.
  */
 export function waveAndNext(hero: Locator) {
 	return hero.evaluate((hero) => {
@@ -2333,7 +2333,9 @@ export function waveAndNext(hero: Locator) {
 				box.bottom >= hero.getBoundingClientRect().bottom &&
 				box.left <= 0 &&
 				box.right >= document.documentElement.clientWidth,
-			next: getComputedStyle(holder.nextElementSibling!).backgroundColor,
+			next: holder.nextElementSibling
+				? getComputedStyle(holder.nextElementSibling).backgroundColor
+				: "nothing",
 		};
 	});
 }

@@ -19,14 +19,14 @@ interface Props {
 	 * The page stands without the site's header and footer: the band fills the window, the words in
 	 * its middle, under this name, the office's (#716 comment 8286006128, item 1).
 	 */
-	alone?: string;
+	office?: string;
 }
 
-const { status, title, sentence, around, alone } = Astro.props;
+const { status, title, sentence, around, office } = Astro.props;
 ---
 
 <div data-testid="page-hero">
-	<HeroBand next="bg-page" inner whole={alone !== undefined}>
+	<HeroBand next="bg-page" inner whole={office !== undefined}>
 		<ChosenDrawing
 			name={around.topLeft}
 			class="absolute top-[16%] left-[7%] size-23 -rotate-8 max-lg:hidden"
@@ -37,9 +37,9 @@ const { status, title, sentence, around, alone } = Astro.props;
 		/>
 		<div class="relative page-container pt-[calc(clamp(1.25rem,4vw,2.75rem)+clamp(0.5rem,1.4vw,1rem))]">
 			<div class="@container mx-auto min-w-0 text-center lg:max-w-[min(54rem,66vw)]">
-				{alone && (
+				{office && (
 					<p class="mb-4 text-copy font-semibold text-balance wrap-anywhere text-brand-primary">
-						{alone}
+						{office}
 					</p>
 				)}
 				<p aria-hidden="true" class="mb-1 text-status-number tracking-[0.02em] text-brand-primary">

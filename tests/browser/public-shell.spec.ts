@@ -784,7 +784,7 @@ const FAILED_CONTENT = `- main:
   - link "กลับไปหน้าแรก":
     - /url: /`;
 
-test("/500 answers 500 with the page a server error shows: the office's name, the H1, its sentence and the links ลองใหม่อีกครั้ง and กลับไปหน้าแรก, and nothing else: no menu, no footer, no telephone number, no search, no breadcrumb; ลองใหม่อีกครั้ง leads to the address that failed, with its query", async ({
+test("/500 answers 500 with the page a server error shows: the office's name, the H1, its sentence and the links ลองใหม่อีกครั้ง and กลับไปหน้าแรก, and nothing else: no menu, no footer, no telephone number, no search, no breadcrumb; ลองใหม่อีกครั้ง leads to the address that failed, with its query, and by GET after a form's POST", async ({
 	page,
 }) => {
 	const response = await page.goto("/500");
@@ -822,7 +822,22 @@ test("/500 answers 500 with the page a server error shows: the office's name, th
 		await Promise.all([page.waitForEvent("load", { timeout: 5_000 }), again.click()]);
 	}
 	seen.asked = asked;
-	expected.asked = [`GET ${failed}`, `GET ${failed}`];
+	// A form's POST that failed is not sent again.
+	await Promise.all([
+		page.waitForEvent("load", { timeout: 5_000 }),
+		page.evaluate((address) => {
+			const form = Object.assign(document.createElement("form"), {
+				method: "post",
+				action: address,
+			});
+			document.body.append(form);
+			form.submit();
+		}, failed),
+	]);
+	if ((await again.count()) === 1) {
+		await Promise.all([page.waitForEvent("load", { timeout: 5_000 }), again.click()]);
+	}
+	expected.asked = [`GET ${failed}`, `GET ${failed}`, `POST ${failed}`, `GET ${failed}`];
 	await page.unroute(own);
 	expect(seen, "the 500 page").toEqual(expected);
 });
@@ -904,6 +919,30 @@ function statusParts(page: Page, status: (typeof STATUS_PAGES)[number]) {
 	};
 }
 
+/**
+ * Where each drawing `hero` shows stands: the side of the band it is nearer to, how far in from it
+ * and down from the top, in % of the band, its size in px and its turn.
+ */
+function drawingPlaces(hero: Locator) {
+	return hero.evaluate((root) =>
+		[...root.querySelectorAll('[data-testid^="drawing-"]')]
+			.filter((drawing) => drawing.checkVisibility())
+			.map((drawing) => {
+				const band = root.getBoundingClientRect();
+				const { left, right, top, width, rotate } = getComputedStyle(drawing);
+				const side = parseFloat(left) < parseFloat(right) ? "left" : "right";
+				const inwards = parseFloat(side === "left" ? left : right);
+				return {
+					side,
+					across: Math.round((inwards / band.width) * 100),
+					down: Math.round((parseFloat(top) / band.height) * 100),
+					size: Math.round(parseFloat(width)),
+					turn: rotate,
+				};
+			}),
+	);
+}
+
 /** The space, in px, from the foot of `upper` to the top of `lower`, or "missing". */
 async function gapBetween(upper: Locator, lower: Locator): Promise<number | "missing"> {
 	const [above, below] = [await shownBox(upper), await shownBox(lower)];
@@ -911,9 +950,9 @@ async function gapBetween(upper: Locator, lower: Locator): Promise<number | "mis
 }
 
 for (const status of STATUS_PAGES) {
-	const has404 = status.number === "404";
+	const is404 = status.number === "404";
 	test.describe(status.name, () => {
-		test(`it opens on the centred light hero: the number ${status.number} in brand-primary and Anuphan, 72 to 136 px, hidden from assistive technology, over the H1, 26 to 44 px in Mitr, its sentence 8 px under it${has404 ? ", the site search 26 px under that" : ""} and its two buttons 20 px on, 12 px apart; from 1,024 px a drawing at each upper corner that reaches no word, and none below; its wave ends in the page's colour; nothing is past the window from 320 to 1,440 px`, async ({
+		test(`it opens on the centred light hero: the number ${status.number} in brand-primary and Anuphan, 72 to 136 px, hidden from assistive technology, over the H1, 26 to 44 px in Mitr, its sentence 8 px under it${is404 ? ", the site search 26 px under that" : ""} and its two buttons 20 px on, 12 px apart; from 1,024 px a drawing at each upper corner that reaches no word, and none below; its wave ends in the page's colour; nothing is past the window from 320 to 1,440 px`, async ({
 			page,
 		}) => {
 			test.setTimeout(60_000);
@@ -961,12 +1000,11 @@ for (const status of STATUS_PAGES) {
 					sentence: { size: 16, weight: "400", colour: ink, underline: false },
 				},
 				// The search icon in the field, and none in a button.
-				icons: has404 ? 1 : 0,
+				icons: is404 ? 1 : 0,
 			};
-			if (has404) {
-				seen.wave = shown && (await waveAndNext(hero));
-				expected.wave = { wave: tint, whole: true, next: tint };
-			} else {
+			seen.wave = shown && (await waveAndNext(hero));
+			expected.wave = { wave: tint, whole: true, next: is404 ? tint : "nothing" };
+			if (!is404) {
 				seen.office = (await office.count()) === 1 && (await textStyle(office));
 				expected.office = { size: 16, weight: "600", colour: brand, underline: false };
 			}
@@ -978,11 +1016,11 @@ for (const status of STATUS_PAGES) {
 				const band = await shownBox(hero);
 				const drawings = shown && (await drawingsShown(hero));
 				const covered = shown && (await wordsUnderDrawings(hero));
-				const top = has404 && shown && (await boxOf(number, "the number")).y;
-				const header = has404 && (await boxOf(page.getByRole("banner"), "the header")).height;
+				const top = is404 && shown && (await boxOf(number, "the number")).y;
+				const header = is404 && (await boxOf(page.getByRole("banner"), "the header")).height;
 				// In a window lower than the page, so that the footer is not held at the window's foot.
-				if (has404) await page.setViewportSize({ width, height: 500 });
-				const under = has404 && shown ? await roomUnderHero(page) : "nothing";
+				if (is404) await page.setViewportSize({ width, height: 500 });
+				const under = is404 && shown ? await roomUnderHero(page) : "nothing";
 				const middles: boolean[] = [];
 				for (const part of shown ? [number, title, sentence] : []) {
 					const box = await wordsBox(part);
@@ -998,7 +1036,7 @@ for (const status of STATUS_PAGES) {
 					band && {
 						number: Math.round((await textStyle(number)).size),
 						title: Math.round((await textStyle(title)).size * 10),
-						numberUnder: has404 ? "no name" : await gapBetween(office, number),
+						numberUnder: is404 ? "no name" : await gapBetween(office, number),
 						titleUnder: await gapBetween(number, title),
 						sentenceUnder: await gapBetween(title, sentence),
 						search: form && {
@@ -1006,7 +1044,7 @@ for (const status of STATUS_PAGES) {
 							width: Math.round(form.width),
 							middle: Math.abs(form.x + form.width / 2 - width / 2) <= 1,
 						},
-						buttonsUnder: await gapBetween(has404 ? pill.form : sentence, buttons[0]),
+						buttonsUnder: await gapBetween(is404 ? pill.form : sentence, buttons[0]),
 						rows: oneRow ? 1 : 2,
 						apart: Math.round(
 							oneRow ? second.x - first.x - first.width : second.y - first.y - first.height,
@@ -1015,11 +1053,12 @@ for (const status of STATUS_PAGES) {
 							...middles,
 							oneRow ? centred(first, second) : centred(first, first) && centred(second, second),
 						],
-						foot: has404
+						foot: is404
 							? Math.round(band.y + band.height - second.y - second.height)
 							: "the window's",
 						drawings,
 						covered,
+						corners: await drawingPlaces(hero),
 						phrases: await sentence.evaluate((element) =>
 							[...element.children].map((phrase) => phrase.getClientRects().length),
 						),
@@ -1028,51 +1067,58 @@ for (const status of STATUS_PAGES) {
 							return Math.round(element.getBoundingClientRect().height / line);
 						}),
 						fills:
-							has404 ||
+							is404 ||
 							(band.y === 0 &&
 								band.height === 900 &&
 								(await page.evaluate(() => document.documentElement.scrollHeight)) === 900),
 						// The words' middle in the window's, for the room over them and the wave's under them.
 						central:
-							has404 ||
+							is404 ||
 							Math.abs(
 								((await boxOf(office, "the name")).y + second.y + second.height) / 2 - 450,
 							) <= 12,
-						head: has404 ? Math.round(Number(top) - Number(header)) : "the window's",
+						head: is404 ? Math.round(Number(top) - Number(header)) : "the window's",
 						under,
 					};
 				expected[width] = {
 					number: Math.round(fluid(width, 72, 0.13, 136)),
 					title: Math.round(fluid(width, 26, 0.034, 44) * 10),
-					numberUnder: has404 ? "no name" : 16,
+					numberUnder: is404 ? "no name" : 16,
 					titleUnder: 4,
 					sentenceUnder: 8,
-					search: has404
+					search: is404
 						? { under: 26, width: Math.min(640, width - 2 * gutterAt(width)), middle: true }
 						: undefined,
 					buttonsUnder: 20,
 					// The 500 page's two are wider than the column at 320 px.
-					rows: width === 320 && !has404 ? 2 : 1,
+					rows: width === 320 && !is404 ? 2 : 1,
 					apart: 12,
 					middle: [true, true, true, true],
-					foot: has404 ? Math.round(fluid(width, 52, 0.064, 96)) : "the window's",
+					foot: is404 ? Math.round(fluid(width, 52, 0.064, 96)) : "the window's",
 					drawings: { names: width >= 1024 ? status.drawings : [], hidden: true },
 					covered: [],
+					corners:
+						width >= 1024
+							? [
+									{ side: "left", across: 7, down: 16, size: 92, turn: "-8deg" },
+									{ side: "right", across: 7, down: 14, size: 92, turn: "8deg" },
+								]
+							: [],
 					// Its two phrases, each whole on a line: one under the other on a phone.
 					phrases: [1, 1],
 					lines: width <= 375 ? 2 : 1,
 					fills: true,
 					central: true,
-					head: has404
+					head: is404
 						? Math.round(12 + fluid(width, 20, 0.04, 44) + fluid(width, 8, 0.014, 16))
 						: "the window's",
-					under: has404 ? Math.round(fluid(width, 28, 0.04, 56)) : "nothing",
+					under: is404 ? Math.round(fluid(width, 28, 0.04, 56)) : "nothing",
 				};
 			}
 			expect(seen, `${status.name}'s hero at each width`).toEqual(expected);
 		});
 
-		test(`its buttons are pills 48 px high${has404 ? ", both outlined in brand-dark" : ": ลองใหม่อีกครั้ง filled in brand-dark, กลับไปหน้าแรก outlined"}; each answers the pointer and shows its ring whole on focus, and under forced colours each keeps an edge`, async ({
+		test(`its buttons are pills 48 px high${is404 ? ", both outlined in brand-dark" : ": ลองใหม่อีกครั้ง filled in brand-dark, กลับไปหน้าแรก outlined"}; each answers the pointer and shows its ring whole on focus, and under forced colours each keeps an edge`, async ({
 			page,
 		}) => {
 			await page.goto(status.path());
@@ -1097,6 +1143,14 @@ for (const status of STATUS_PAGES) {
 					};
 				});
 			const clear = "rgba(0, 0, 0, 0)";
+			// What the fill under the pointer computes to: `surface-base` at 70 % on an outlined one.
+			const veil = await page.evaluate(() => {
+				const probe = document.body.appendChild(document.createElement("i"));
+				probe.style.background = "color-mix(in oklab, var(--color-surface-base) 70%, transparent)";
+				const { backgroundColor } = getComputedStyle(probe);
+				probe.remove();
+				return backgroundColor;
+			});
 			const seen: Record<string, unknown> = {};
 			const expected: Record<string, unknown> = {};
 			for (const [index, { words, filled }] of status.buttons.entries()) {
@@ -1107,8 +1161,8 @@ for (const status of STATUS_PAGES) {
 					const resting = await look(button);
 					await button.hover();
 					const pointed = await settled(
-						async () => (await look(button)).fill !== resting.fill,
-						true,
+						async () => (await look(button)).fill,
+						filled ? brand : veil,
 					);
 					await page.mouse.move(0, 0);
 					await expectFocusRingWhole(button, words);
@@ -1130,11 +1184,11 @@ for (const status of STATUS_PAGES) {
 						sides: ["24px", "24px"],
 						round: true,
 					},
-					pointed: true,
+					pointed: filled ? brand : veil,
 					ring: brand,
 				};
 			}
-			const edged = has404 ? [...buttons, pill.form, pill.button] : buttons;
+			const edged = is404 ? [...buttons, pill.form, pill.button] : buttons;
 			seen.edges = await edgesUnderForcedColours(page, edged);
 			expected.edges = edged.map(() => true);
 			expect(seen, `${status.name}'s buttons`).toEqual(expected);
@@ -1144,7 +1198,7 @@ for (const status of STATUS_PAGES) {
 			page,
 		}) => {
 			const { hero, number, title, sentence, pill, buttons } = statusParts(page, status);
-			const parts = [number, title, sentence, ...(has404 ? [pill.form] : []), ...buttons];
+			const parts = [number, title, sentence, ...(is404 ? [pill.form] : []), ...buttons];
 			expect(await itemPageMotion(page, status.path(), { hero, parts })).toEqual({
 				still: [0, []],
 				paper: [0, []],
@@ -1184,7 +1238,7 @@ for (const status of STATUS_PAGES) {
 					["the number", number],
 					["the H1", title],
 					["the sentence", sentence],
-					...(has404 ? ([["the site search", pill.form]] as Array<[string, Locator]>) : []),
+					...(is404 ? ([["the site search", pill.form]] as Array<[string, Locator]>) : []),
 					...buttons.map((button, index): [string, Locator] => [
 						status.buttons[index].words,
 						button,

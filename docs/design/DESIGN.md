@@ -232,7 +232,7 @@ custom CMS or page builder.
 from a prototype, on the branch `prototype/illustration-redesign`. Friendly drawings on tinted
 grounds, white cards with soft shadows, rounded Thai headings in Mitr over text in Anuphan (§4),
 and quiet surfaces between them: sections on white and on the page's tint, `brand-dark` for text
-and the footer. The shell and the typefaces have it on every page since #693 (§7.4); a page's
+and the footer. The typefaces have it on every page since #693, and the shell on every page that has one (§7.4); a page's
 content has it from its own ticket, and until then keeps the direction below. The Homepage has its
 hero, its section headings and its order since #694 (§8, §8.1), its Leadership strip, Services and
 Quick Access since #695 (§8.4, §8.5, §8.11), its News and Activities since #696 (§8.6, §8.10), its
@@ -250,7 +250,7 @@ Personnel pages since #713 (§7.3, §7.9), the Contact page since #714 (§9.10),
 (§7.9), and the 404 page, with the 500 page, which is new, since #716 (§7.8). The proxy's notice alone waits for its ticket.
 
 **Bold modern, on the site's own colours,** the direction of Features 008 to 015, which each page's
-content keeps until its ticket of Feature 021: citizen-first, useful, credible and accessible, in a
+content kept until its ticket of Feature 021: citizen-first, useful, credible and accessible, in a
 layered look that reads as a current official site and stays recognizably connected to the local
 health-service network.
 
@@ -258,8 +258,8 @@ health-service network.
   too plain, "ตอนนี้ฉันอยากปรับปรุง design frontend ทั้งหมด เนื่องจากมันดูเรียบง่ายเกินไป" (2026-11-10),
   and asked for a new design: "รอบนี้ออกแบบใหม่เลย". The Homepage has it (§8), and the shell had it
   until Feature 021's (§7.4). Feature 009 brought it to the News lists and to
-  Post pages (spec #280), which have Feature 021's look since #698 to #701. Feature 010 brought that heading to the Announcements list and to the
-  Documents list, and a Document's page its card over the field's edge (spec #311); they have
+  Post pages (spec #280), which have Feature 021's look since #698 to #701. Feature 010 brought the lists' heading to the Announcements list and to the
+  Documents list, and a Document's page its card (spec #311); they have
   Feature 021's look since #702 and #705 (§7.9, §9.5). Feature 011 brought the list's heading to the
   Health Information hub, the Health Reports list, the Health Service Directory and the Service catalog (spec
   #338), which have Feature 021's look since #706 to #708 (§7.9). Feature 012 brought it to the About section (spec
@@ -1112,7 +1112,7 @@ of the application (`docs/operations/lifecycle.md`).
 - **Motion:** the drawings play their round (§8.12), and everything else shows at once. Neither page has a
   script.
 - `public-shell.spec.ts` reads both: what each says, its measures at every width of `HERO_WIDTHS`, the links,
-  the search, the motion, the page without JavaScript and a large text size. `expectSiteNotFound` reads the 404 page's whole main
+  the search, the motion, the page without JavaScript and a large text size. No suite reads a page that fails because the database is down, nor the server drawing a page whole: those are read by hand on the production image, as `astro.config.mjs` says. `expectSiteNotFound` reads the 404 page's whole main
   content in every suite's case of a missing, draft, unpublished or trashed entry, so no case reads differently.
 
 ### 7.9 The light hero of an inner page, and the lists on it
@@ -4108,8 +4108,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   8276963099 and 8278498431 (the "·" on a MOIT's result).
 - **v2.0 the status pages (2027-01-01, Feature 021 #716):** the 404 page leaves the deep field, the last page on it, for
   the light band: the number 404 over its H1, its sentence, the Homepage's site search and two outlined links; the label
-  "ขออภัย", its icon tile, the entrances and the links' arrows leave. The 500 page is new: a server error showed the framework's
-  plain text before. It has the same shape without the site's header and footer, under the office's name, and reads nothing from the database.
+  "ขออภัย", its icon tile, the entrances and the links' arrows leave. The 500 page is new: a server error gave an empty answer
+  before, or a broken page where part of it had been sent. It has the same shape without the site's header and footer, under the office's name, and reads nothing from the database.
   `StatusHero` and the outlined form of `PillLink` are new, and `HeroBand` can be as high as the window.
   `ListHeading`, `SectionHeading`, `DeepField`, `SearchPill` and `FieldLinks`, the utilities `deep-field`,
   `section-title`, `hero-enter` and `focus-ring-on-light`, the shadow `deep` and the colour `deep-highlight` leave with

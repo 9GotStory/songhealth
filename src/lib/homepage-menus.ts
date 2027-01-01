@@ -53,8 +53,8 @@ const QUICK_ACCESS_LIMIT = 4;
 
 /**
  * The site's own pages: the address of each page under src/pages whose route has no parameter, the
- * not-found page aside. tests/node/public-homepage-menus.test.ts keeps the list equal to
- * src/pages.
+ * not-found page and the 500 page aside. tests/node/public-homepage-menus.test.ts keeps the list
+ * equal to src/pages.
  */
 export const SITE_PAGES: ReadonlySet<string> = new Set([
 	"/",
