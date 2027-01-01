@@ -53,10 +53,9 @@ export const KIND_LABELS = {
 export type SearchKind = keyof typeof KIND_LABELS;
 
 /**
- * The icon a result's row shows in its light row tile, by its Lucide name (Feature 015 #434; spec
- * #432 decision 10, "A result's row"): its kind's list heading icon, and `info` for a Basic Page,
- * which has no list, a reserved one under /about too. The tile is decorative: the facts line says
- * the kind in words.
+ * The icon a result's row shows in its tile, by its Lucide name (Feature 015 #434; spec #432
+ * decision 10): its kind's own, and `info` for a Basic Page, which has no list, a reserved one
+ * under /about too. The tile is decorative: the facts line says the kind in words.
  */
 export const KIND_ICONS = {
 	news: "message-square",
@@ -435,6 +434,15 @@ export interface CollectionRead<E> {
 	entries: E[];
 	error?: unknown;
 }
+
+/**
+ * What /search says of a failed search: no apology and no technical detail (`08` §12; spec #692
+ * confirmation 5). They stand here, since only node:test can drive the failed state.
+ */
+export const FAILED_WORDS = {
+	message: "ระบบค้นหาขัดข้องชั่วคราว",
+	hint: "กรุณาลองใหม่อีกครั้งในภายหลัง หรือเลือกดูข้อมูลจากหมวดต่อไปนี้",
+} as const;
 
 /**
  * The outcome of the search a request asks for, over the collections `read` answers: the start

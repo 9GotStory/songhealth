@@ -130,6 +130,8 @@ import {
 	settled,
 	rowTileLook,
 	searchPill,
+	SEARCH_AT_LARGE_TEXT,
+	searchAtLargeText,
 	searchPillRings,
 	selfRunningEnds,
 	shownBox,
@@ -728,6 +730,13 @@ test("the hero's search has its name, its placeholder, a border-input edge and a
 		inHero: 1,
 		forms: 1,
 	});
+});
+
+test("at a text size of 200% the button of the hero's search stands under its field on a phone, so the query can be read, and beside it in a window", async ({
+	playwright,
+	baseURL,
+}) => {
+	expect(await searchAtLargeText({ playwright, baseURL }, "/")).toEqual(SEARCH_AT_LARGE_TEXT);
 });
 
 test("the skip link shows over the hero when it takes focus", async ({ page }) => {

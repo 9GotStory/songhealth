@@ -782,7 +782,7 @@ async function gapBetween(upper: Locator[], lower: Locator): Promise<number | "m
 }
 
 test.describe("the 404 page", () => {
-	test("it opens on a list's deep field without a breadcrumb: the label ขออภัย, the H1 beside search-x in the accent-warm tile, the sentence at body-large 16 px under the heading, then the search pill and the links to the Homepage and to /contact, one under another 24 px apart below 640 px and 32 px from 640 px, every text in surface-base; no ค้นหาข้อมูล link, no button but the pill's and no 404 numeral", async ({
+	test("it opens on the deep field without a breadcrumb: the label ขออภัย, the H1 beside search-x in the accent-warm tile, the sentence at body-large 16 px under the heading, then the search pill and the links to the Homepage and to /contact, one under another 24 px apart below 640 px and 32 px from 640 px, every text in surface-base; no ค้นหาข้อมูล link, no button but the pill's and no 404 numeral", async ({
 		page,
 	}) => {
 		await page.goto(unknownPath());
@@ -1586,7 +1586,13 @@ async function postedScripts(page: Page): Promise<string[]> {
 test("the shell adds no client JavaScript; the Homepage carries one inline script, the submit state, and the Feedback page's sent state another, the copy button", async ({
 	page,
 }) => {
-	for (const path of ["/contact", "/contact/feedback", unknownPath()]) {
+	for (const path of [
+		"/contact",
+		"/contact/feedback",
+		"/search",
+		searchPath({ q: "สุขภาพ" }),
+		unknownPath(),
+	]) {
 		expect(await pageScripts(page, path), `${path} must not run page JavaScript`).toEqual([]);
 	}
 	// The Homepage's own script (Feature 008 #246; spec #239 "Motion and loading").

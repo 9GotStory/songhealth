@@ -13,26 +13,23 @@
 // is a utility link. The Product Owner decided its text and these choices on 2026-10-30 (#63
 // comment 6518347225).
 //
-// Since Feature 015 #433 (spec #432 decisions 2, 4, 8 and 9; "The search pill", "`/search`: on
-// the field", "`/search`: each state over the field's edge") the page opens on a list's deep
-// field (ListHeading): its breadcrumb หน้าแรก › ค้นหา, the label "ค้นหา", the H1 "ค้นหาข้อมูล" with
-// the search icon's tile, the lead in the start state alone, so a phone's first result starts
-// higher, and the site's search pill holding the query. The head's title and the breadcrumb still
-// read "ค้นหา". In the start state nothing lies over the field's edge. Otherwise the state's empty
-// state lies over it, or, with results, the eight groups and the count on one white card, then the
-// results and the pager, 32 px apart (ListBody); a group at 0 or a page past the last shows its
-// empty state under the card.
-//
-// Since Feature 015 #434 (spec #432 "A result's row", decisions 3 and 10) each result is a white
-// row that is one link, with the light row tile holding its kind's icon (SearchResultRow); the
-// rows are 14 px apart, and each reveals as it comes into the window (`scroll-reveal`).
-import Search from "@lucide/astro/icons/search";
-import ActionLink from "../components/ActionLink.astro";
-import EmptyState from "../components/EmptyState.astro";
-import ListBody from "../components/ListBody.astro";
-import ListHeading from "../components/ListHeading.astro";
-import Pagination from "../components/Pagination.astro";
-import SearchPill from "../components/SearchPill.astro";
+// Since Feature 021 #715 (spec #692 "Search") it opens on the centred light hero (InnerHero.astro)
+// with its two drawings in every state (Product Owner, 2027-01-01: #715 comment 8276153583, item
+// 1): the breadcrumb หน้าแรก › ค้นหา, the H1 "ค้นหาข้อมูล", the lead in the start state alone, so a
+// phone's first result starts higher, its lines balanced (comment 8276963099, item 3), the site
+// search holding the query (HeroSearch.astro), and with results the eight groups as chips with
+// their counts (ChipRow.astro). The head's title reads "ค้นหา". Under the hero come the count, the
+// results as directory rows in one panel (SearchResultRow.astro) and the pager, or what the state
+// says, in the empty state's card (EmptyPanel.astro); a group at 0 and a page past the last keep
+// the groups and the count. In the start state nothing follows the hero.
+import Chip from "../components/Chip.astro";
+import ChipRow from "../components/ChipRow.astro";
+import DirectoryPanel from "../components/DirectoryPanel.astro";
+import EmptyPanel from "../components/EmptyPanel.astro";
+import HeroSearch from "../components/HeroSearch.astro";
+import HeroSpacer from "../components/HeroSpacer.astro";
+import InnerHero from "../components/InnerHero.astro";
+import Pager from "../components/Pager.astro";
 import SearchResultRow from "../components/SearchResultRow.astro";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import { documentsPath } from "../lib/documents";
@@ -40,7 +37,7 @@ import { HEALTH_PATH } from "../lib/health";
 import { DIRECTORY_TITLE, directoryPath } from "../lib/health-service-directory";
 import { pageHref } from "../lib/pagination";
 import { search } from "../lib/search";
-import { GROUP_PARAM, SEARCH_GROUPS, type SearchGroup } from "../lib/search-matcher";
+import { FAILED_WORDS, GROUP_PARAM, SEARCH_GROUPS, type SearchGroup } from "../lib/search-matcher";
 import { servicesPath } from "../lib/service-catalog";
 
 const title = "ค้นหา";
@@ -70,7 +67,15 @@ function groupHref(other: SearchGroup): string {
 	return pageHref(url, 1);
 }
 
-/** Where to browse instead when a search finds nothing or fails (`08` §12). */
+/** What the page says when a search finds nothing or fails, over where to browse instead. */
+const withoutResults =
+	outcome.state === "failed"
+		? FAILED_WORDS
+		: {
+				message: `ไม่พบข้อมูลที่ตรงกับ “${queryText}”`,
+				hint: "ตรวจสอบตัวสะกด ลองใช้คำที่สั้นลงหรือคำอื่นที่มีความหมายใกล้เคียง หรือเลือกดูข้อมูลจากหมวดต่อไปนี้",
+			};
+/** Where to browse instead (`08` §12). */
 const browse = [
 	{ label: "บริการประชาชน", href: servicesPath() },
 	{ label: DIRECTORY_TITLE, href: directoryPath() },
@@ -78,110 +83,93 @@ const browse = [
 	{ label: "ข่าวสาร", href: "/news" },
 	{ label: "ข้อมูลสุขภาพ", href: HEALTH_PATH },
 ];
-const pill = "inline-flex min-h-11 items-center gap-2 rounded-pill px-4 text-label";
+const hint = "mt-3 max-w-176 text-copy text-text-secondary-on-soft";
 ---
 
 <SiteLayout title={title} description={lead} canonical="/search" noindex>
-	<ListHeading
+	<InnerHero
 		crumbs={[{ label: title }]}
-		label="ค้นหา"
 		title="ค้นหาข้อมูล"
 		lead={outcome.state === "start" ? lead : undefined}
-		overEdge={outcome.state !== "start"}
+		wideLead
+		balancedLead
+		next="bg-page"
+		card={false}
+		around={{ topLeft: "news", topRight: "document" }}
 	>
-		<Search slot="icon" class="shrink-0" size={24} />
-		<SearchPill
+		<HeroSearch
 			id="search-query"
 			value={queryText}
 			placeholder="ค้นหาบริการ ข่าวสาร หน่วยบริการ หรือเอกสาร…"
+			wide
+			class="mx-auto mt-6.5"
 		/>
-	</ListHeading>
+		{outcome.state === "found" && (
+			<ChipRow
+				label="กลุ่มผลการค้นหา"
+				chips={SEARCH_GROUPS.map((each) => ({
+					href: groupHref(each),
+					label: each.label,
+					count: outcome.found.counts[each.id],
+					chosen: each.id === group.id,
+				}))}
+				centred
+				class="mt-5"
+			/>
+		)}
+	</InnerHero>
 	{outcome.state === "start" ? (
-		<div class="pb-16 lg:pb-20" />
+		<HeroSpacer />
 	) : (
-		<ListBody>
-			{outcome.state === "too-short" ? (
-				<EmptyState message="คำค้นหาสั้นเกินไป">
-					<p class="text-text-secondary">กรุณาพิมพ์คำค้นหาอย่างน้อย 2 ตัวอักษร</p>
-				</EmptyState>
-			) : outcome.state === "nothing" || outcome.state === "failed" ? (
-				<EmptyState
-					message={
-						outcome.state === "failed"
-							? "ขออภัย ระบบค้นหาขัดข้องชั่วคราว"
-							: `ไม่พบข้อมูลที่ตรงกับ “${queryText}”`
-					}
-				>
-					<p class="max-w-prose text-text-secondary">
-						{outcome.state === "failed"
-							? "กรุณาลองใหม่อีกครั้งในภายหลัง หรือเลือกดูข้อมูลจากหมวดต่อไปนี้"
-							: "ตรวจสอบตัวสะกด ลองใช้คำที่สั้นลงหรือคำอื่นที่มีความหมายใกล้เคียง หรือเลือกดูข้อมูลจากหมวดต่อไปนี้"}
-					</p>
-					<ul class="flex flex-wrap justify-center gap-3">
-						{browse.map((link) => (
-							<li>
-								<ActionLink href={link.href}>{link.label}</ActionLink>
-							</li>
-						))}
-					</ul>
-				</EmptyState>
-			) : (
-				outcome.state === "found" && (
+		<div class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+			<div class="page-container">
+				{outcome.state === "too-short" ? (
+					<EmptyPanel drawing="folder" message="คำค้นหาสั้นเกินไป">
+						<p class={hint}>กรุณาพิมพ์คำค้นหาอย่างน้อย 2 ตัวอักษร</p>
+					</EmptyPanel>
+				) : outcome.state === "found" ? (
 					<>
-						<div class="flex flex-col gap-4 rounded-24 bg-surface-base p-5 shadow-card">
-							<nav aria-label="กลุ่มผลการค้นหา">
-								<ul class="flex flex-wrap gap-2">
-									{SEARCH_GROUPS.map((each) => (
+						<p class="mb-3 text-15 text-text-primary">
+							{`พบ ${outcome.found.counts[group.id]} รายการ${groupSuffix}`}
+						</p>
+						{outcome.found.results.length > 0 ? (
+							<>
+								<DirectoryPanel>
+									{outcome.found.results.map(({ entry, snippet }) => (
 										<li>
-											<a
-												class:list={[
-													pill,
-													each.id === group.id
-														? "bg-brand-primary text-surface-base"
-														: "bg-surface-soft text-brand-dark hover:bg-border-default",
-												]}
-												href={groupHref(each)}
-												aria-current={each.id === group.id ? "true" : undefined}
-											>
-												{each.label}
-												<span class="font-normal">
-													{outcome.found.counts[each.id]}
-													<span class="sr-only"> รายการ</span>
-												</span>
-											</a>
+											<SearchResultRow entry={entry} snippet={snippet} />
 										</li>
 									))}
-								</ul>
-							</nav>
-							<p class="text-label text-text-secondary">
-								{`พบ ${outcome.found.counts[group.id]} รายการ${groupSuffix}`}
-							</p>
-						</div>
-						{outcome.found.results.length > 0 ? (
-							<ul class="flex flex-col gap-3.5">
-								{outcome.found.results.map(({ entry, snippet }) => (
-									<li class="scroll-reveal">
-										<SearchResultRow entry={entry} snippet={snippet} />
-									</li>
-								))}
-							</ul>
+								</DirectoryPanel>
+								<Pager page={page} hasMore={outcome.found.hasMore} />
+							</>
 						) : outcome.found.counts[group.id] > 0 ? (
-							<EmptyState
+							<EmptyPanel
+								drawing="folder"
 								message="ไม่พบผลการค้นหาในหน้านี้"
 								action={{ href: pageHref(Astro.url, 1), label: "กลับไปหน้าแรกของผลการค้นหา" }}
 							/>
 						) : (
-							<EmptyState
+							<EmptyPanel
+								drawing="folder"
 								message={`ไม่พบผลการค้นหา${inGroup(group)}`}
 								action={{ href: groupHref(SEARCH_GROUPS[0]), label: "ดูผลการค้นหาทุกประเภท" }}
 							/>
 						)}
-						{outcome.found.results.length > 0 && (
-							<Pagination page={page} hasMore={outcome.found.hasMore} />
-						)}
 					</>
-				)
-			)}
-		</ListBody>
+				) : (
+					<EmptyPanel drawing="folder" message={withoutResults.message}>
+						<p class={hint}>{withoutResults.hint}</p>
+						<ul class="mt-4 flex flex-wrap justify-center gap-2">
+							{browse.map((link) => (
+								<li class="flex min-w-0">
+									<Chip href={link.href} label={link.label} />
+								</li>
+							))}
+						</ul>
+					</EmptyPanel>
+				)}
+			</div>
+		</div>
 	)}
 </SiteLayout>

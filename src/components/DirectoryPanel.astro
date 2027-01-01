@@ -1,10 +1,10 @@
 ---
-// The white panel of directory rows (Feature 021 #706 to #709; spec #692 "Shared pieces"): Health
-// Services in their directory, at the foot of one's page and under a Service, Health Reports in
-// their list and at the foot of one's page, and a fiscal year's MOITs, whose numbers order them, so
-// their list is an ordered one. The page gives each row (DirectoryRow.astro) in an
-// `li`, and the panel draws a line between two. On the page's colour it has the soft shadow, and on
-// white a 1 px edge in its place. It is the container that measures its rows.
+// The white panel of directory rows (Feature 021 #706 to #709, #715; spec #692 "Shared pieces"):
+// Health Services in their directory, at the foot of one's page and under a Service, Health Reports
+// in their list and at the foot of one's page, a search's results, and a fiscal year's MOITs, whose
+// numbers order them, so their list is an ordered one. The page gives each row (DirectoryRow.astro)
+// in an `li`, and the panel draws a line between two. On the page's colour it has the soft shadow,
+// and on white a 1 px edge in its place. It is the container that measures its rows.
 interface Props {
 	/** The ground of the section the panel stands on. */
 	on?: "bg-page" | "surface-base";

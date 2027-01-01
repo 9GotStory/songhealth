@@ -1,12 +1,9 @@
-// Phone breadcrumbs (Feature 007 #192; spec #190 "Breadcrumb below 640 px", Seam A).
-// Only the current label clips below 640 px; ancestors, full text and the H1 survive.
-// /search, which is still on the deep field, shows it. No page on the field has a last crumb staff
-// write, so the long case writes its name into the page's breadcrumb and H1. A page on the light
-// hero keeps its breadcrumb on one line at a phone's width too (Feature 021 #698; Product Owner,
-// 2026-12-28: #698 comment 8138046527). The current page's name takes a line of its own in a window
-// under 15 times the visitor's text size, 480 px at 200%, and under three ancestors, as on a Health
-// Content page and a Health Report's, below 640 px (#700 comments 8156577440 and 8154288090). Every
-// other page wraps it as above until its own ticket.
+// The breadcrumb of the light hero (Feature 021 #698; spec #692 "The hero (every page)"; first
+// Feature 007 #192). It keeps to one line at a phone's width too, its links whole and the last name
+// cut with an ellipsis (Product Owner, 2026-12-28: #698 comment 8138046527). The current page's
+// name takes a line of its own in a window under 15 times the visitor's text size, 480 px at 200%,
+// and under three ancestors, as on a Health Content page and a Health Report's, below 640 px (#700
+// comments 8156577440 and 8154288090).
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -44,13 +41,6 @@ const CONTENT_ANCESTORS = [
 	SECTION_CRUMBS.health,
 	["ความรู้สุขภาพ", "/health/content"],
 ] as const;
-/** A page on the deep field, whose name is short, and its H1, which says more. */
-const FIELD_PAGE = {
-	path: "/search",
-	title: "ค้นหา",
-	heading: "ค้นหาข้อมูล",
-	ancestors: [HOME_CRUMB],
-};
 const LONG_LABEL = "แนวทางดูแลสุขภาพและป้องกันโรคสำหรับประชาชนทุกช่วงวัยในอำเภอสอง "
 	.repeat(4)
 	.trim();
@@ -108,80 +98,12 @@ test.beforeAll(async () => {
 
 test.afterAll(() => removeSuiteFixtures(admin));
 
-// Both sides of the phone breakpoint, plus the representative phone and desktop widths (#192).
-for (const width of [320, 375, 639, 640, 1440]) {
-	for (const long of [true, false]) {
-		test(`at ${width} px the ${long ? "long" : "short"} breadcrumb on the deep field preserves its text, its ancestors and the full H1`, async ({
-			page,
-		}) => {
-			await page.setViewportSize({ width, height: 900 });
-			const title = long ? LONG_LABEL : FIELD_PAGE.title;
-			const { path, ancestors } = FIELD_PAGE;
-			const response = await page.goto(path);
-			expect(response?.status()).toBe(200);
-			await page.evaluate(() => document.fonts.ready);
-			const trail = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
-			const current = trail.locator('[aria-current="page"]');
-			const heading = page.getByRole("heading", { level: 1 });
-			if (long) {
-				for (const words of [current, heading]) {
-					await words.evaluate((label, words) => {
-						label.textContent = words;
-					}, title);
-				}
-			}
-			await expectBreadcrumb(page, ancestors, title);
-			await expect(current).toHaveCount(1);
-			await expect(current).not.toHaveAttribute("href");
-			const layout = await textLayout(current);
-			if (long && width < 640) {
-				expect(layout).toMatchObject({ lines: 1, clipped: true, ellipsis: true });
-				const first = await boxOf(trail.getByRole("link").first(), "root ancestor");
-				const last = await boxOf(current, "current label");
-				expect(last.y, "the trail still wraps into another row").toBeGreaterThan(first.y);
-			} else {
-				expect(layout).toMatchObject({ clipped: false, outside: false });
-				if (long) {
-					expect(layout.lines, "the wider current label wraps instead of clipping").toBeGreaterThan(
-						1,
-					);
-					expect(layout.ellipsis).toBe(false);
-				} else {
-					expect(layout.lines, "a fitting short label remains complete on one line").toBe(1);
-				}
-			}
-			const bounds = await boxOf(trail, "breadcrumb");
-			for (const [name] of ancestors) {
-				const link = trail.getByRole("link", { name, exact: true });
-				expect(await textLayout(link), `${name} remains fully shown`).toMatchObject({
-					clipped: false,
-					ellipsis: false,
-					outside: false,
-				});
-				const box = await boxOf(link, name);
-				expect(box.x).toBeGreaterThanOrEqual(bounds.x);
-				expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
-			}
-			await expect(heading).toHaveText(long ? title : FIELD_PAGE.heading);
-			const h1 = await textLayout(heading);
-			expect(h1, "the complete H1 remains inside its box").toMatchObject({
-				clipped: false,
-				ellipsis: false,
-				outside: false,
-				verticallyClipped: false,
-			});
-			if (long) expect(h1.lines, "the full H1 still wraps").toBeGreaterThan(1);
-			await expectNoHorizontalScroll(page, `${title} at ${width} px`);
-		});
-	}
-}
-
 for (const width of [320, 375, 639, 640, 1440]) {
 	test(`the breadcrumb pages keep accessible names and visible keyboard focus at ${width} px`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 900 });
-		for (const path of [FIELD_PAGE.path, `/health/reports/${report.slug}`]) {
+		for (const path of ["/search", `/health/reports/${report.slug}`]) {
 			await page.goto(path);
 			await expectNoAxeViolations(page, path);
 			await expectVisibleFocusOnEveryStop(page, path);
@@ -207,7 +129,7 @@ const gapsBySeparators = (trail: Locator) =>
 		});
 	});
 
-test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita, a fiscal year's page, /about and its lists and /contact the breadcrumb takes one line from 320 px, its links whole and 44 px high, with 8 px between each name and the separator beside it; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
+test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita, a fiscal year's page, /about and its lists, /contact and /search the breadcrumb takes one line from 320 px, its links whole and 44 px high, with 8 px between each name and the separator beside it; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
 	page,
 	playwright,
 	baseURL,
@@ -230,6 +152,7 @@ test("on the light hero of /news, /news/health, /health/content, /health/reports
 			["/about/plans", [HOME_CRUMB, SECTION_CRUMBS.about], "แผนงาน"],
 			["/about/results", [HOME_CRUMB, SECTION_CRUMBS.about], "ผลการดำเนินงาน"],
 			["/contact", [HOME_CRUMB], "ติดต่อเรา"],
+			["/search", [HOME_CRUMB], "ค้นหา"],
 		] as const) {
 			await view.goto(path);
 			await view.evaluate(() => document.fonts.ready);
@@ -381,22 +304,28 @@ test.describe("without client JavaScript", () => {
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
 			const [, onHero] = threeDeep();
-			for (const { path, ancestors, title, heading } of [
-				FIELD_PAGE,
-				{ ...onHero, heading: onHero.title },
+			// A page with one ancestor, and one with three, whose long name the hero cuts at every width.
+			const seen: Record<string, unknown> = {};
+			const expected: typeof seen = {};
+			for (const { path, ancestors, title, heading, cut } of [
+				{
+					path: "/search",
+					ancestors: [HOME_CRUMB],
+					title: "ค้นหา",
+					heading: "ค้นหาข้อมูล",
+					cut: false,
+				},
+				{ ...onHero, heading: onHero.title, cut: true },
 			]) {
-				// The light hero cuts a long name at every width.
-				const cut = path === onHero.path;
 				for (const [name, href] of ancestors) {
 					await page.goto(path);
 					await expectBreadcrumb(page, ancestors, title);
 					await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
 					const trail = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
 					await page.evaluate(() => document.fonts.ready);
-					expect(await textLayout(trail.locator('[aria-current="page"]'))).toMatchObject({
-						clipped: cut,
-						ellipsis: cut || width < 640,
-					});
+					const { clipped, ellipsis } = await textLayout(trail.locator('[aria-current="page"]'));
+					seen[path] = { clipped, ellipsis };
+					expected[path] = { clipped: cut, ellipsis: true };
 					const ancestor = trail.getByRole("link", { name, exact: true });
 					await ancestor.focus();
 					await expect(ancestor).toBeFocused();
@@ -405,6 +334,7 @@ test.describe("without client JavaScript", () => {
 					await expectNoHorizontalScroll(page, href);
 				}
 			}
+			expect(seen, "how the current page's name shows").toEqual(expected);
 		});
 	}
 });

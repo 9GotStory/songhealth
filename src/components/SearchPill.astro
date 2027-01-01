@@ -1,12 +1,11 @@
 ---
-// The site search as a white pill on the deep field (Feature 008 #241), which /search (Feature 015
-// #433; spec #432 "The search pill") and the 404 page (#435)
-// show, each with its own placeholder: a 20 px search icon in text-secondary, the field at body
-// size and body-large from `sm`, and a round accent-warm submit button with a 20 px arrow-right in
-// brand-dark, 44 px and 52 px from `sm`, which grows under the pointer only with motion allowed.
-// The pill is 60 px high and 68 px from `sm`, as wide as its column up to 540 px, and up to 640 px
-// from `lg`. The Homepage's hero has its own, on the light band (HeroSearch.astro).
-// While its field has focus, from a click as from Tab, the field shows
+// The site search as a white pill on the deep field (Feature 008 #241), which the 404 page shows
+// (Feature 015 #435; spec #432 "The search pill") until its ticket of Feature 021: a 20 px search
+// icon in text-secondary, the field at body size and body-large from `sm`, and a round accent-warm
+// submit button with a 20 px arrow-right in brand-dark, 44 px and 52 px from `sm`, which grows
+// under the pointer only with motion allowed. The pill is 60 px high and 68 px from `sm`, as wide
+// as its column up to 540 px, and up to 640 px from `lg`. The light heroes have their own
+// (HeroSearch.astro). While its field has focus, from a click as from Tab, the field shows
 // no ring of its own and the whole pill takes the accent-warm ring that other parts on the field
 // take, 3 px wide and 2 px outside it; the button keeps its own brand-primary ring inside the white
 // (`focus-ring-on-light`) (Product Owner, 2026-11-24: #436 comment 7135305142, option A). The field
@@ -26,11 +25,9 @@ interface Props {
 	/** The field's id, unique on the page. */
 	id: string;
 	placeholder: string;
-	/** The query the field holds. */
-	value?: string;
 }
 
-const { id, placeholder, value } = Astro.props;
+const { id, placeholder } = Astro.props;
 ---
 
 <form
@@ -48,7 +45,6 @@ const { id, placeholder, value } = Astro.props;
 		id={id}
 		name={QUERY_PARAM}
 		type="search"
-		value={value}
 		maxlength={MAX_QUERY_LENGTH}
 		placeholder={placeholder}
 		class="min-h-11 w-full min-w-0 flex-1 rounded-pill bg-transparent text-body text-text-primary placeholder:text-text-secondary supports-[selector(:has(a))]:focus-visible:outline-none sm:text-body-large"

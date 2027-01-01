@@ -1,7 +1,7 @@
 // The contrast of a focus ring against what is drawn behind it, on the development runtime (#281
 // retro; Product Owner, 2026-11-13: #281 comment 6848893055, item 2). The suites check that a ring
 // shows and is whole, and axe does not measure it against the page under it, so a piece that takes
-// focus and lies over two surfaces, such as a card over the deep field's edge, reads its ring with
+// focus and lies over two surfaces, such as a card over a section's edge, reads its ring with
 // this (CODING_STANDARDS "Public pages").
 //
 //   node scripts/measure-focus-contrast.ts [--fixtures <module>] [--style <css>] <path> \
@@ -16,7 +16,7 @@
 // - under the ring: against the page under each of the ring's own pixels without focus, which is
 //   what a ring alone stands out from;
 // - beside it: against the pixels next to the ring on either side with focus, which counts what
-//   focus draws there too, such as a band of another colour (`focus-ring-banded`).
+//   focus draws there too, such as a band of another colour.
 // The ring's pixels are the band the outline covers, from the element's box with its corners'
 // radius, grown by the outline's offset and then its width; a pixel that the band's edge crosses
 // is a blend and is left out. It also prints how many of the ring's pixels do not show its colour,

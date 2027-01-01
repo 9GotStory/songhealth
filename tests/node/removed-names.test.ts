@@ -7,7 +7,10 @@
 // name the staged commit removes (a rename counts) must be gone, as a word, from src/, tests/,
 // scripts/, CODING_STANDARDS.md and docs/design/DESIGN.md before its §13, where the change history
 // keeps it. A file of src/assets/ is no component: a typeface's licence, OFL.txt, is not one
-// (#693). The pre-commit hook runs this; with nothing staged, as in CI, there is nothing to check.
+// (#693). A name that stays in use as something else is looked for only as a component is written,
+// <Name, `Name` or Name.astro: an ordinary word (ALSO_WORDS), and one src/lib still exports, such
+// as the type AnnouncementStatus beside the component that had its name (#715). The pre-commit hook
+// runs this; with nothing staged, as in CI, there is nothing to check.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -26,6 +29,30 @@ const COMPONENT = /^[A-Z][A-Za-z0-9]+$/;
 
 function git(args: string[]): string {
 	return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+}
+
+/**
+ * The component names that are ordinary words too: a spec's heading or an option the Product Owner
+ * picked keeps the word ("Pagination B"), so these are looked for only as a component is written.
+ */
+const ALSO_WORDS = new Set(["Pagination"]);
+
+/** Whether a module of src/lib exports `name` in the staged text. */
+function exportedByLib(name: string): boolean {
+	try {
+		git([
+			"grep",
+			"--cached",
+			"-qE",
+			`^export (type|interface|const|function|class) ${name}\\b`,
+			"--",
+			"src/lib",
+		]);
+		return true;
+	} catch {
+		// git grep exits 1 when nothing matches.
+		return false;
+	}
 }
 
 /** The component names of the files under src/ the staged commit removes. */
@@ -61,7 +88,11 @@ it("a component the staged commit removes is no longer named outside DESIGN.md's
 	for (const name of names) {
 		let found = "";
 		try {
-			found = git(["grep", "--cached", "-n", "-w", name, "--", ...PLACES]);
+			const asWritten =
+				ALSO_WORDS.has(name) || exportedByLib(name)
+					? ["-E", `(^|[^[:alnum:]_])<${name}\\b|\`${name}\`|\\b${name}\\.astro`]
+					: ["-w", name];
+			found = git(["grep", "--cached", "-n", ...asWritten, "--", ...PLACES]);
 		} catch {
 			// git grep exits 1 when nothing matches.
 		}

@@ -121,18 +121,13 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   element's edge (`tests/node/public-hover.test.ts`). A card that rises still opens from every part
   of its resting place: its link reaches over the strip its surface left, as
   `src/components/ServiceCard.astro` does (#242 retro).
-- A piece that takes the keyboard's focus and lies over two surfaces, such as a card over the deep
-  field's edge, has its focus ring's contrast read against each (3:1, WCAG 2.2 SC 1.4.11), and
+- A piece that takes the keyboard's focus and lies over two surfaces, such as a card over a
+  section's edge, has its focus ring's contrast read against each (3:1, WCAG 2.2 SC 1.4.11), and
   its pull request states the readings of `scripts/measure-focus-contrast.ts`: the ring against
   the page under it, and against what lies beside it with focus. The suites check that a ring
   shows and is whole, and axe does not measure it against what lies behind: in #281 a card's
   `brand-primary` ring passed every suite at 1.89:1 on the field (#281 retro; Product Owner,
-  2026-11-13: #281 comment 6848893055). Such a card takes `focus-ring-banded`, a white band on
-  both sides of the ring (#283 comment 6854670042). `expectBlocksOverFieldEdge` (`tests/browser/public.helpers.ts`) fails a part over the
-  field's edge whose ring meets the field past its own card without that band (#312 retro). The
-  band is a `box-shadow`, so the element that carries it takes no `hover:shadow-*` unless
-  `not-focus-visible` guards it, or the hover shadow drops the band while the element has focus
-  (`tests/node/public-hover.test.ts`; #393 retro, #408).
+  2026-11-13: #281 comment 6848893055).
 - A link held to its lines carries the clamp itself (`line-clamp-2 w-fit` on the `a`), not its
   heading: the clamp's hidden overflow cuts the link's focus ring, which lies outside the link's
   box (#315 retro: axe's focus check failed the Document row's title).
@@ -141,23 +136,21 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   `supports-[selector(:has(a))]:focus-visible:outline-none`, and a browser without `:has()` keeps
   the field's own ring (`src/components/SearchPill.astro`, `HeroSearch.astro`; Product Owner, 2026-11-24: #436 comment 7135305142;
   #436's frontend gate found the reset applied everywhere).
-- `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field,
-  the one under a list's heading, `/search`'s and the 404 page's among them
-  (spec #280 "The field under a heading"; spec #432 decisions 2 and 11), it is 4.10:1 or less,
+- `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field, the 404
+  page's (spec #280 "The field under a heading"; spec #432 decision 11), it is 4.10:1 or less,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
-  #242 comment 6797113372, item 1). Every
-  row's tile, a search result's on `/search` among them, is the light one (`RowTile`:
-  `surface-soft`, its icon `brand-primary`; §3.2; spec #417 decision 12; spec #432 decision 10), which
-  holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
+  #242 comment 6797113372, item 1). A row's tile is
+  `surface-soft` and holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
   #704), and so are a file row's (`FileRow`: §7.3; #704)
-  and a directory row's (`DirectoryRow`: §7.3; #706, #708), a MOIT's number in it `brand-dark` (#709).
+  and a directory row's (`DirectoryRow`: §7.3; #706, #708), a MOIT's number or a search result's icon in it
+  `brand-dark` (#709, #715).
 - Pages work without client JavaScript. Something that opens without JavaScript opens in the flow of
   the page, but for the header's menu, whose panel lies over the page and hides once focus moves on
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what
   works without it, the first two inline. The Homepage's is its submit state, which a form does not
-  need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.1): the search pill on
-  `/search` and the 404 page has no submit state, and those pages no script (spec #432 "The search
-  pill"). The Feedback page's is the copy button, on its sent state alone, shown only where the
+  need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.1): the site search on
+  `/search` and the 404 page's search pill have no submit state, and those pages no script (spec #432
+  "The search pill"). The Feedback page's is the copy button, on its sent state alone, shown only where the
   browser has the Clipboard API; without it the Reference number stays selectable text, and the
   form and the refused state have no script (spec #512 "Mechanism"; Feature 018 #515; §9.12).
   `tests/browser/public-shell.spec.ts` reads both. The third is the lightbox, on an Activity with
@@ -168,8 +161,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   has reached it, follows the shape of `src/pages/documents/`, whose list has a form in the hero's
   card, or of `src/pages/news/`, whose two lists share `NewsListPage` with chips in place of a form. That shape covers reads through EmDash's query functions, `?page=` and GET
   filters, `Astro.rewrite("/404")` for anything not visible, and the SiteLayout head props. A
-  piece that two pages need moves into `src/components/` or `src/lib/`, as the search pill
-  `/search` and the 404 page share (`SearchPill`; spec #432 "Scope of the change"). So
+  piece that two pages need moves into `src/components/` or `src/lib/`, as the site search the
+  Homepage and `/search` share (`HeroSearch`; #715). So
   does a page's title
   that another page shows as a crumb or link: one constant in its section's module, as
   `HEALTH_CONTENT_TITLE` is.
@@ -264,8 +257,8 @@ Read "Every test", then the heading that fits the ticket's tests.
   assertions after their failing line or failed inside a loop
   (`tests/browser/stopped-short-reporter.ts`): a red run's is empty, each test failing at its last
   assertion (#298 retro: two tests judged the new case first and two inside a loop). A shared
-  helper that reads a structure the page lacks altogether, such as `testHeadingOnField` on a page
-  before its deep field, stops at its first reading of it: the evidence log names those lines as
+  helper that reads a structure the page lacks altogether, such as a hero's on a page
+  before its hero, stops at its first reading of it: the evidence log names those lines as
   such stops, and no other test stops short (#339 and #366 retros: the field's label and the
   empty-state loop).
 - A test that reads the source to enforce a rule counts what it cannot read as breaking the rule:

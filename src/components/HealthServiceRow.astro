@@ -27,13 +27,7 @@ const { name, href, facts, status } = healthServiceRowParts(healthService);
 const hasMap = mapHref(data.latitude, data.longitude) !== undefined;
 ---
 
-<DirectoryRow
-	href={href}
-	title={name}
-	level={level}
-	facts={facts.map((fact) => fact && fact.text)}
-	twoLinks={hasMap}
->
+<DirectoryRow href={href} title={name} level={level} facts={facts} twoLinks={hasMap}>
 	<Hospital slot="tile" class="shrink-0" size={24} />
 	{status && (
 		<p class="mt-1.5 flex text-14">

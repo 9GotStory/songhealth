@@ -20,13 +20,11 @@
 	--color-brand-dark: #123c33;
 	/*
 	 * A status that needs attention (StatusLabel), the skip link and the focus ring on dark surfaces.
-	 * On the field under a
-	 * list's heading (spec #280): the heading's icon tile and the search pill's
-	 * submit button. The rows' light tile (Feature 014 #418) and an Announcement's date tile (#702)
-	 * hold none. In Feature 021 (spec #692 "Foundations"): the line under the menu's current entry
-	 * (#693), a hero's card's label and the drawings' `sun` (#694, #698), and the ground of a card
-	 * with a drawing, as `sun` (#695), and the icon's tile on the large Activity tile without a
-	 * picture (#696).
+	 * On the 404
+	 * page's field (spec #280): the heading's icon tile and the search pill's submit button. In
+	 * Feature 021 (spec #692 "Foundations"): the line under the menu's current entry (#693), a hero's
+	 * card's label and the drawings' `sun` (#694, #698), and the ground of a card with a drawing, as
+	 * `sun` (#695), and the icon's tile on the large Activity tile without a picture (#696).
 	 */
 	--color-accent-warm: #f3c95f;
 	--color-text-primary: #16211d;
@@ -205,8 +203,7 @@
 	--shadow-*: initial;
 	--shadow-card: 0 10px 15px rgb(13 46 36 / 0.08);
 	/*
-	 * A card on the deep green field, such as the search pill, and a card under the pointer (spec
-	 * #239 "Tokens")
+	 * A card on the deep green field: the 404 page's search pill (spec #239 "Tokens")
 	 */
 	--shadow-deep: 0 30px 60px -20px rgb(13 46 36 / 0.35);
 	/* The header's lower edge: a hairline (#693) */
@@ -570,9 +567,9 @@
 
 /*
  * The entrance of a part of a page's heading as the page opens: it rises 28 px into its place while
- * it fades in, after --hero-enter-delay. A list's heading and its lead enter this way
- * (src/components/ListHeading.astro; spec #280 "Motion"), the search pill of /search and of the 404
- * page after them (SearchPill.astro; spec #432 "Motion"). A light hero has none: its drawings
+ * it fades in, after --hero-enter-delay. The 404 page's heading and its lead enter this way
+ * (src/components/ListHeading.astro; spec #280 "Motion"), and its search pill after them
+ * (SearchPill.astro; spec #432 "Motion"). A light hero has none: its drawings
  * alone move.
  */
 @utility hero-enter {
@@ -684,20 +681,6 @@
  */
 @utility focus-ring-on-light {
 	--focus-ring-color: var(--color-brand-primary);
-}
-
-/*
- * Focus ring on a card that lies over two surfaces, such as a list's first row over the deep
- * field's lower edge: the page's brand-primary ring with a surface-base band on both sides, so the
- * ring reads against what lies beside it on either surface (Product Owner, 2026-11-13: #283
- * comment 6854670042). The band is a shadow 7 px wide under the outline, which the global rule
- * draws 2 to 5 px out, so 2 px of it show inside the ring and 2 px outside. On the page's colour it
- * hardly shows. scripts/measure-focus-contrast.ts reads it.
- */
-@utility focus-ring-banded {
-	&:focus-visible {
-		box-shadow: 0 0 0 7px var(--color-surface-base);
-	}
 }
 
 /*

@@ -25,7 +25,8 @@
 //   lines and its box; the deep field, and what an entrance or a reveal holds
 //   back, when a part enters and when what runs by itself ends.
 // - A light hero (Feature 021): the drawings it shows, how each moves, the words they reach and
-//   its wave; `withLargeText`, a second browser at a text size of 200%.
+//   its wave; `withLargeText`, a second browser at a text size of 200%, and
+//   `searchAtLargeText`, the site search there.
 // - `expectPreviewRenders`: a draft's signed preview link (cms.helpers.ts
 //   mintPreviewLink) at the draft's address, rendering it out of search engines.
 // - `sitemapLocations`: the addresses a sitemap document lists.
@@ -464,12 +465,12 @@ export async function expectSiteNotFound(page: Page, path: string, label: string
 	).toBe(NOT_FOUND_CONTENT);
 }
 
-/** The name of the site's search pill and of its field (spec #432 "The search pill"). */
+/** The name of the site search and of its field (spec #432 "The search pill"). */
 const SEARCH_NAME = "ค้นหาในเว็บไซต์";
 
 /**
- * The site's search pill in the page's main content (SearchPill: /search, the 404 page): its
- * search landmark, field, button and icons.
+ * The site search in the page's main content (HeroSearch: the Homepage, /search; SearchPill: the
+ * 404 page): its search landmark, field, button and, on the 404 page, its icons.
  */
 export function searchPill(page: Page) {
 	const form = page.getByRole("main").getByRole("search", { name: SEARCH_NAME });
@@ -484,7 +485,7 @@ export function searchPill(page: Page) {
 }
 
 /**
- * The focus rings of the site's search pill in the page's main content (Product Owner,
+ * The focus rings of the site search in the page's main content (Product Owner,
  * 2026-11-24: #436 comment 7135305142, option A): with focus on its field, the field's own ring
  * and the pill's; then, one Tab on, the button's own ring and the pill's. A ring is its colour,
  * width and offset as the browser computes them, or "none".
@@ -551,8 +552,8 @@ export const shownAddress = (page: Page) => {
 
 /**
  * What lies over `field`'s lower edge in the page's main content and outside the field, each part
- * named by its tag and its first words: nothing on a page whose field has nothing over its edge
- * (/search before a search, the 404 page). "no field" where the page has none.
+ * named by its tag and its first words: nothing on the 404 page. "no field" where the page has
+ * none.
  */
 export async function partsOverFieldEdge(page: Page, field: Locator) {
 	return (await field.count()) === 1
@@ -992,37 +993,8 @@ export function textStyle(part: Locator) {
 }
 
 /**
- * The white surface of a row that moves inside its place under the pointer (a search
- * result's row), found by its test id: its left edge and its shadow as `rowShadow`
- * reads it, so a surface with no shadow reads as neither `card` nor `deep` (#342 retro); or nothing
- * when the row has no such surface.
- */
-export async function movingSurface(row: Locator, testId: string) {
-	const surface = row.getByTestId(testId);
-	if ((await surface.count()) === 0) return undefined;
-	return {
-		x: await surface.evaluate((element) => Math.round(element.getBoundingClientRect().x)),
-		shadow: await rowShadow(surface),
-	};
-}
-
-/**
- * Point at `row`'s left edge, where a moved row leaves a strip, once it has come in, and wait out
- * the 0.3 s move: the row's resting left edge and the point.
- */
-export async function pointAtRowEdge(page: Page, row: Locator) {
-	await row.scrollIntoViewIfNeeded();
-	await expect.poll(() => shownOpacity(row), { message: "the row has come in" }).toBe(1);
-	const place = await boxOf(row, "the row's place");
-	const edge = { x: place.x + 3, y: place.y + place.height / 2 };
-	await page.mouse.move(edge.x, edge.y);
-	await page.waitForTimeout(500);
-	return { x: Math.round(place.x), edge };
-}
-
-/**
- * Whether a row's one link covers the whole row (`LinkRow`, `DateTileRow`), as the page is laid out
- * now.
+ * Whether a row's one link covers the whole row (`DateTileRow`, `DirectoryRow`), as the page is
+ * laid out now.
  */
 export const linkCoversRow = (row: Locator) =>
 	row.evaluate((article) => {
@@ -1040,18 +1012,6 @@ export const linkCoversRow = (row: Locator) =>
  */
 export const PUBLISHED_TITLE_LENGTH = 175;
 
-/** A row's shadow as the page is now: the `deep` one under the pointer, else the `card` one. */
-export function rowShadow(row: Locator) {
-	return row.evaluate((article) => {
-		const shadow = getComputedStyle(article).boxShadow;
-		return shadow.includes("0px 30px 60px -20px")
-			? "deep"
-			: shadow.includes("0px 10px 15px")
-				? "card"
-				: shadow;
-	});
-}
-
 /** A line of a row's tile: an icon by its Lucide name ("file-text"), or the words it shows. */
 interface RowTileLine {
 	line: string;
@@ -1063,7 +1023,7 @@ interface RowTileLine {
 }
 
 /**
- * How a row's tile looks (src/components/RowTile.astro): hidden from assistive technology, its
+ * How a row's tile looks (src/components/DateTileRow.astro): hidden from assistive technology, its
  * ground's colour and image, its edge ("none", or the width, style and colour its four sides
  * share), and each of its lines in order, "no tile" without one. An Announcement's date tile holds
  * its lines in a `time`, so they are read there.
@@ -1106,34 +1066,6 @@ export async function rowTileLook(tile: Locator) {
 			lines,
 		};
 	});
-}
-
-/** A line of a tile as a test expects it: its words or icon, size, weight and colour's token. */
-interface ExpectedTileLine {
-	line: string;
-	token: "brand-primary" | "brand-dark" | "text-secondary";
-	size: number;
-	weight?: string;
-}
-
-/** `lines` as rowTileLook reads them, each in its token's colour. */
-const tileLinesIn = (page: Page, lines: readonly ExpectedTileLine[]) =>
-	Promise.all(
-		lines.map(async ({ token, ...line }) => ({ ...line, colour: await tokenColor(page, token) })),
-	);
-
-/**
- * The light row tile as spec #417 sets it ("The light row tile", P1 A): hidden from assistive
- * technology, on flat `surface-soft` without an edge, with `lines` in order, each in its token: a
- * search result's holds an icon alone, in `brand-primary`.
- */
-export async function lightRowTile(page: Page, lines: readonly ExpectedTileLine[]) {
-	return {
-		decorative: true,
-		ground: [await tokenColor(page, "surface-soft"), "none"],
-		edge: "none",
-		lines: await tileLinesIn(page, lines),
-	};
 }
 
 /** A date-tile row's tile as DESIGN.md §7.3 has it, for the date `shown`. */
@@ -1290,37 +1222,6 @@ export const announcementDateTileOf = (row: Locator) =>
 	row.locator("time").first().locator("xpath=..");
 
 /**
- * A row's tile's shape at `width` (RowTile.astro): 68 px with radius 14 below `sm`, 92 px with
- * radius 18 from `sm`.
- */
-export const rowTileShapeAt = (width: number) =>
-	width >= 640 ? [92, 92, "18px"] : [68, 68, "14px"];
-
-/**
- * A row's light tile at rest, with the pointer on the tile's middle (so on its row too) and with
- * `link` focused (the pointer away), each as rowTileLook reads it: the tile stays as it is under
- * both (spec #417 decision 3). The pointer moves to the tile's place rather than hovering it, since
- * on a search result's row the row's link lies over the tile.
- */
-export async function rowTileStates(tile: Locator, link: Locator) {
-	const rest = await rowTileLook(tile);
-	const box = await boxOf(tile, "the tile");
-	await tile.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-	const pointed = await rowTileLook(tile);
-	await tile.page().mouse.move(0, 0);
-	await link.focus();
-	const focused = await rowTileLook(tile);
-	await link.blur();
-	return { rest, pointer: pointed, focus: focused };
-}
-
-/** What rowTileStates reads of a light tile with `lines` (lightRowTile). */
-export async function lightRowTileStates(page: Page, lines: readonly ExpectedTileLine[]) {
-	const look = await lightRowTile(page, lines);
-	return { rest: look, pointer: look, focus: look };
-}
-
-/**
  * Press `point` on `target`, a part of an item the page lists, and say which address the page then
  * shows; the page goes back when the press opened another.
  */
@@ -1423,44 +1324,6 @@ export async function readFocusBelowWindow(part: Locator): Promise<FocusBelowWin
 		.toBe(1)
 		.catch(() => undefined);
 	return { waiting, focused: await read() };
-}
-
-/**
- * A list's grid, `grid`, at `path` in a window shorter than the deep field, with motion allowed:
- * each of its items opens below the window, waits there unseen and shows whole once scrolled into
- * the window, and the last, given the keyboard's focus below the window, shows whole. `what` names
- * one item, such as "a row" (the search page, #434).
- */
-export async function expectGridRevealsBelowShortWindow(
-	page: Page,
-	path: string,
-	grid: Locator,
-	what: string,
-): Promise<void> {
-	const short = { width: 1440, height: 200 };
-	await page.emulateMedia({ reducedMotion: "no-preference" });
-	await page.setViewportSize(short);
-	await page.goto(path);
-	await pageDrawn(page);
-	const items = grid.getByRole("listitem");
-	for (const item of await items.all()) {
-		expect((await boxOf(item, what)).y, `${what} lies below the window`).toBeGreaterThan(
-			short.height,
-		);
-	}
-	// Items share a row, so each is read before any comes into the window.
-	for (const item of await items.all()) {
-		expect(await shownOpacity(item), `${what} below the window waits`).toBe(0);
-	}
-	for (const item of await items.all()) {
-		await item.scrollIntoViewIfNeeded();
-		await expect.poll(() => shownOpacity(item), { message: `${what} in the window shows` }).toBe(1);
-	}
-	await page.goto(path);
-	expect(
-		await readFocusBelowWindow(items.last()),
-		`the last of ${path}'s items, focused below the window, shows whole`,
-	).toEqual(SHOWN_BY_FOCUS_ALONE);
 }
 
 /**
@@ -2067,47 +1930,23 @@ export async function expectFilteredEmpty(
 	);
 }
 
-/** What the heading of a list page on the deep field reads. */
-export interface ListHeadingText {
-	/** The small label above the H1. */
-	label: string;
-	title: string;
-	lead: string;
-}
-
-/** The parts of the heading a list page opens with, on its deep field. */
-export function listHeading(page: Page, { label, lead }: Pick<ListHeadingText, "label" | "lead">) {
+/** The parts of the heading the 404 page opens with, on its deep field. */
+export function listHeading(page: Page, { label, lead }: { label: string; lead: string }) {
 	const field = deepField(page);
 	return {
 		field,
-		breadcrumb: field.getByRole("navigation", { name: "เส้นทางนำทาง" }),
-		// The label has no role, and a crumb can read the same.
+		// The label has no role.
 		label: field.locator("p").filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }),
 		title: field.getByRole("heading", { level: 1 }),
 		lead: field.getByText(lead, { exact: true }),
 	};
 }
 
-type ListHeadingParts = ReturnType<typeof listHeading>;
-
-/**
- * The cards a list page shows, the list that holds them, and the page's pager.
- */
-export function cardList(page: Page) {
-	const main = page.getByRole("main");
-	const cards = main.getByRole("article");
-	return {
-		cards,
-		grid: main.getByRole("list").filter({ has: page.getByRole("article") }),
-		pager: page.getByRole("navigation", { name: "การแบ่งหน้า" }),
-	};
-}
-
-/** The widths a list's field is read at, on both sides of 640 and 1,024 px. */
+/** The widths the field is read at, on both sides of 640 and 1,024 px. */
 const LIST_FIELD_WIDTHS = [1440, 1024, 1023, 640, 639, 320] as const;
 
 /**
- * What a list's deep field shows at each of `LIST_FIELD_WIDTHS` (spec #280 "The field under a
+ * What the 404 page's deep field shows at each of `LIST_FIELD_WIDTHS` (spec #280 "The field under a
  * heading", DESIGN.md §7.8): whether it has its corner glow and how many of its rings show, or "no
  * field". The viewport ends at 320 px.
  */
@@ -2133,223 +1972,10 @@ export async function readListField(page: Page): Promise<Record<number, unknown>
 	return seen;
 }
 
-/** What `readListField` reads on a list's field: the glow, and the large ring from 1,024 px. */
+/** What `readListField` reads on the field: the glow, and the large ring from 1,024 px. */
 export const LIST_FIELD_LOOK = Object.fromEntries(
 	LIST_FIELD_WIDTHS.map((width) => [width, { glow: true, rings: width >= 1024 ? 1 : 0 }]),
 );
-
-/**
- * Fail unless a list's heading lies on its deep field at 375 px: the breadcrumb, the label, the
- * H1 and the lead, one under another and each on the field, with every text of the heading in
- * surface-base. `name` names the page in the failures. The viewport ends at 375 px.
- */
-async function expectHeadingOnField(
-	page: Page,
-	name: string,
-	heading: ListHeadingParts,
-): Promise<void> {
-	await page.setViewportSize(PHONE_VIEWPORT);
-	const parts: Array<[name: string, part: Locator]> = [
-		["the breadcrumb", heading.breadcrumb],
-		["the label", heading.label],
-		["the H1", heading.title],
-		["the lead", heading.lead],
-	];
-	await expectStacked(`${name} at 375 px`, parts);
-	const field = await boxOf(heading.field, "the deep field");
-	for (const [partName, part] of parts) {
-		const box = await boxOf(part, partName);
-		expect(box.y, `${partName} starts on the field`).toBeGreaterThanOrEqual(field.y);
-		expect(box.y + box.height, `${partName} ends on the field`).toBeLessThanOrEqual(
-			field.y + field.height,
-		);
-	}
-
-	const white = await tokenColor(page, "surface-base");
-	for (const [partName, part] of [
-		...(await heading.breadcrumb.getByRole("link").all()).map(
-			(link) => ["a breadcrumb's link", link] as const,
-		),
-		["the breadcrumb's current page", heading.breadcrumb.locator('[aria-current="page"]')],
-		["the label", heading.label],
-		["the H1", heading.title],
-		["the lead", heading.lead],
-	] as const) {
-		await expect(part, partName).toHaveCSS("color", white);
-	}
-}
-
-/**
- * The widths a list's heading is read at, on both sides of 640 and 1,024 px, each with the H1's
- * size, the radius of the field's lower corners and how far the heading is under the breadcrumb.
- */
-const LIST_HEADING_WIDTHS = [
-	[320, "26px", "24px", 24],
-	[375, "26px", "24px", 24],
-	[639, "26px", "24px", 24],
-	[640, "36px", "32px", 32],
-	[1023, "36px", "32px", 32],
-	[1024, "42px", "32px", 32],
-	[1440, "42px", "32px", 32],
-] as const;
-
-/**
- * Fail unless a list's heading has, at one of `LIST_HEADING_WIDTHS`, that width's H1 size, lower
- * corners and room under the breadcrumb, with nothing past the window. Returns where the label,
- * the H1, the lead and the breadcrumb, which spans the page's column, lie. The viewport stays at
- * the width.
- */
-async function expectHeadingAtWidth(
-	page: Page,
-	name: string,
-	heading: ListHeadingParts,
-	[width, titleSize, corner, gap]: (typeof LIST_HEADING_WIDTHS)[number],
-) {
-	await page.setViewportSize({ width, height: 900 });
-	await expectNoHorizontalScroll(page, `${name} at ${width} px`);
-	await expect(heading.title, `the H1 at ${width} px`).toHaveCSS("font-size", titleSize);
-	for (const side of ["left", "right"]) {
-		await expect(heading.field, `the field at ${width} px`).toHaveCSS(
-			`border-bottom-${side}-radius`,
-			corner,
-		);
-	}
-	const [label, title, lead, column] = await Promise.all([
-		boxOf(heading.label, "the label"),
-		boxOf(heading.title, "the H1"),
-		boxOf(heading.lead, "the lead"),
-		boxOf(heading.breadcrumb, "the breadcrumb"),
-	]);
-	// The heading block starts where its label does.
-	expect(
-		label.y - (column.y + column.height),
-		`the heading is ${gap} px under the breadcrumb at ${width} px`,
-	).toBeCloseTo(gap, 0);
-	return { label, title, lead, column };
-}
-
-/**
- * The parts of `block` that take the keyboard's focus and whose focus ring meets `field` past their
- * own surface, the nearest box that holds them with an opaque background inside `block` (a
- * select's own white does not count), each without the `surfaceBase` band of `focus-ring-banded`:
- * such a ring lies on the deep field beside its card, where `brand-primary` reads under 3:1
- * (CODING_STANDARDS "Public pages"). Each is named by its tag and the first words of its name. In
- * #281 and #312 such a card passed every suite, and only scripts/measure-focus-contrast.ts found
- * it (#312 retro). A disclosure's `summary` takes focus too, as a MOIT's Requirement card's head
- * does over the field's edge (#396).
- */
-async function ringsOverFieldUnbanded(
-	block: Locator,
-	field: Locator,
-	surfaceBase: string,
-): Promise<string[]> {
-	const fieldElement = await field.elementHandle();
-	return block.evaluate(
-		(root, [fieldElement, band]) => {
-			const fieldBottom = fieldElement.getBoundingClientRect().bottom;
-			const opaque = (element: Element) =>
-				!/^rgba\(.*,\s*0\)$|^transparent$/.test(getComputedStyle(element).backgroundColor);
-			const unbanded: string[] = [];
-			for (const part of root.querySelectorAll<HTMLElement>(
-				"a[href], button, input, select, textarea, summary, [tabindex]",
-			)) {
-				if (part.tabIndex < 0 || part.getClientRects().length === 0) continue;
-				part.focus({ preventScroll: true });
-				const style = getComputedStyle(part);
-				const reach =
-					Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
-				const box = part.getBoundingClientRect();
-				if (style.outlineStyle === "none" || box.top - reach >= fieldBottom) continue;
-				let surface: Element | null = part.parentElement;
-				while (surface && root.contains(surface) && !opaque(surface)) {
-					surface = surface.parentElement;
-				}
-				const own = surface && root.contains(surface) ? surface.getBoundingClientRect() : undefined;
-				const onItsSurface =
-					own !== undefined &&
-					box.left - reach >= own.left &&
-					box.right + reach <= own.right &&
-					box.top - reach >= own.top &&
-					box.bottom + reach <= own.bottom;
-				if (onItsSurface || style.boxShadow.includes(`${band} 0px 0px 0px`)) continue;
-				const labelledBy = part.getAttribute("aria-labelledby");
-				const name =
-					part.getAttribute("aria-label") ??
-					(labelledBy ? document.getElementById(labelledBy)?.textContent : part.textContent) ??
-					"";
-				const words = name.trim().replace(/\s+/g, " ").slice(0, 30);
-				unbanded.push(`<${part.tagName.toLowerCase()}> "${words}"`);
-			}
-			(document.activeElement as HTMLElement | null)?.blur();
-			return unbanded;
-		},
-		[fieldElement, surfaceBase] as const,
-	);
-}
-
-/**
- * How far, in px, a list's field reaches below its own content and below the top of what follows
- * its heading (src/components/ListHeading.astro, ListBody.astro).
- */
-const FIELD_EDGE = {
-	phone: { room: 96, overlap: 64 },
-	fromSm: { room: 128, overlap: 88 },
-};
-
-/**
- * Fail unless, on both sides of 640 px, `blocks`, what follows a list's heading, lie 32 px one
- * under another and the first of them starts over the lower edge of `field` by that width's
- * measure, where the field's own content, which the lowest of `fieldContent` ends, stops that
- * width's room above the edge, and no part of them with a focus ring meets the field without
- * its white band (ringsOverFieldUnbanded). The viewport ends at the desktop width.
- */
-export async function expectBlocksOverFieldEdge(
-	page: Page,
-	field: Locator,
-	fieldContent: Locator[],
-	blocks: Array<[name: string, block: Locator]>,
-): Promise<void> {
-	const surfaceBase = await tokenColor(page, "surface-base");
-	for (const [width, { room, overlap }] of [
-		[375, FIELD_EDGE.phone],
-		[639, FIELD_EDGE.phone],
-		[640, FIELD_EDGE.fromSm],
-		[1440, FIELD_EDGE.fromSm],
-	] as const) {
-		await page.setViewportSize({ width, height: 900 });
-		const boxes = [];
-		for (const [name, block] of blocks) boxes.push(await boxOf(block, name));
-		for (const [index, box] of boxes.entries()) {
-			if (index === 0) continue;
-			const above = boxes[index - 1];
-			expect(
-				box.y - (above.y + above.height),
-				`${blocks[index][0]} is 32 px under ${blocks[index - 1][0]} at ${width} px`,
-			).toBeCloseTo(32, 0);
-		}
-		const fieldBox = await boxOf(field, "the deep field");
-		const edge = fieldBox.y + fieldBox.height;
-		expect(
-			edge - boxes[0].y,
-			`${blocks[0][0]} starts ${overlap} px above the field's edge at ${width} px`,
-		).toBeCloseTo(overlap, 0);
-		const ends = [];
-		for (const part of fieldContent) {
-			const box = await boxOf(part, "the field's content");
-			ends.push(box.y + box.height);
-		}
-		expect(
-			edge - Math.max(...ends),
-			`the field's content ends ${room} px above its edge at ${width} px`,
-		).toBeCloseTo(room, 0);
-		for (const [name, block] of blocks) {
-			expect(
-				await ringsOverFieldUnbanded(block, field, surfaceBase),
-				`${name}: what meets the deep field with focus, without a white band, at ${width} px`,
-			).toEqual([]);
-		}
-	}
-}
 
 /** How long `whileNonePublished` keeps for publishing again, in milliseconds. */
 const GIVING_BACK_MS = 30_000;
@@ -2378,70 +2004,6 @@ export async function whileNonePublished(
 	} finally {
 		await borrowed.giveBack(admin);
 	}
-}
-
-/** What a list's heading on the deep field reads, and where the list is. */
-interface HeadingOnField {
-	path: string;
-	/** The crumbs before the list's own, root first. */
-	crumbs: ReadonlyArray<readonly [label: string, href: string]>;
-	heading: ListHeadingText;
-	/**
-	 * The breadcrumb's current page where it is not the H1, such as the search page's
-	 * "ค้นหา".
-	 */
-	current?: string;
-	/** The Lucide icon in the heading's tile. */
-	icon: string;
-}
-
-/**
- * Declare the tests of a list's heading on the deep field (Feature 009 #281, #282; Feature 010
- * #312; Feature 011 #339): its breadcrumb, label, H1 and lead in that order and in surface-base,
- * the icon in its tile, no link on the field but the breadcrumb's, and the H1's size, the field's
- * corners and the room under the breadcrumb on both sides of 640 and 1,024 px.
- */
-export function testHeadingOnField(list: HeadingOnField): void {
-	const { path, heading: text } = list;
-
-	test(`${path} opens on the deep field with its breadcrumb, the label ${text.label}, the H1 ${text.title} and its lead, one under another on a phone and each in surface-base, with the ${list.icon} icon in the heading's tile and no link on the field but the breadcrumb's`, async ({
-		page,
-	}) => {
-		const response = await page.goto(path);
-		expect(response?.status(), `GET ${path}`).toBe(200);
-		const main = page.getByRole("main");
-		await expect(main.getByRole("heading", { level: 1 })).toHaveText(text.title);
-		await expectBreadcrumb(page, list.crumbs, list.current ?? text.title);
-		await expect(main.getByText(text.lead, { exact: true })).toBeVisible();
-
-		const heading = listHeading(page, text);
-		await expect(heading.label, "the label above the H1").toBeVisible();
-		await expect(
-			heading.field.getByRole("link"),
-			"the field's only links are the breadcrumb's",
-		).toHaveText(list.crumbs.map(([label]) => label));
-		// Lucide marks each icon's <svg> with the class "lucide-<name>", the one thing on the page that
-		// tells two icons apart (Product Owner, 2026-11-12: #248 comment 6827280781, item 1). The
-		// tile's icon is its span's child: /search's search pill shows the same icon on the field
-		// (#433).
-		const icon = await boxOf(
-			heading.field.locator(`span > svg.lucide-${list.icon}`),
-			"the tile's icon",
-		);
-		expect([icon.width, icon.height], "the tile's icon is 24 px").toEqual([24, 24]);
-		expect(icon.x + icon.width, "the tile is left of the H1").toBeLessThanOrEqual(
-			(await boxOf(heading.title, "the H1")).x,
-		);
-		await expectHeadingOnField(page, path, heading);
-	});
-
-	test(`the H1 of ${path} is 26 px below 640 px, 36 px from 640 px and 42 px from 1,024 px, the field's lower corners 24 px and from 640 px 32 px, the heading 24 px under the breadcrumb and from 640 px 32 px, and nothing is past the window at any of these widths`, async ({
-		page,
-	}) => {
-		await page.goto(path);
-		const heading = listHeading(page, text);
-		for (const row of LIST_HEADING_WIDTHS) await expectHeadingAtWidth(page, path, heading, row);
-	});
 }
 
 /** A publication date before any real item's and any other test's, so its items end a list. */
@@ -2773,7 +2335,7 @@ export function drawingsShown(scope: Locator): Promise<{ names: string[]; hidden
  * The box of `part`'s own words, since the part's own box fills its column. An icon outside a link
  * counts with them: a separator that starts a line stands in the middle together with its words.
  */
-function wordsBox(part: Locator) {
+export function wordsBox(part: Locator) {
 	return part.evaluate((element) => {
 		const lines: DOMRect[] = [...element.querySelectorAll("svg")]
 			.filter((icon) => icon.checkVisibility() && !icon.closest("a"))
@@ -2950,6 +2512,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	care: ["scale"],
 	leaf: ["rotate", "translate"],
 	ita: ["translate"],
+	news: ["scale"],
 	shield: ["scale"],
 	megaphone: ["scale"],
 	bulb: ["scale"],
@@ -3747,6 +3310,43 @@ export async function withLargeText(
 }
 
 /**
+ * How the site search of the page at `path` lies at a text size of 200% (Product Owner,
+ * 2027-01-01: #715 comment 8276963099, item 1): at each width, whether its button stands under the
+ * field and whether the field is at least half as wide as the pill. On one line at 320 px the field
+ * is too narrow to read a query in (DESIGN.md §8.1).
+ */
+export async function searchAtLargeText(
+	browser: Parameters<typeof withLargeText>[0],
+	path: string,
+): Promise<Record<number, { under: boolean; readable: boolean }>> {
+	const seen: Record<number, { under: boolean; readable: boolean }> = {};
+	await withLargeText(browser, async (large) => {
+		await large.goto(path);
+		const { form, field, button } = searchPill(large);
+		for (const width of [320, 375, 1440]) {
+			await large.setViewportSize({ width, height: 900 });
+			const [pill, input, press] = [
+				await boxOf(form, `the site search at ${width} px`),
+				await boxOf(field, `its field at ${width} px`),
+				await boxOf(button, `its button at ${width} px`),
+			];
+			seen[width] = {
+				under: press.y >= input.y + input.height,
+				readable: input.width >= pill.width / 2,
+			};
+		}
+	});
+	return seen;
+}
+
+/** What `searchAtLargeText` reads: the button under the field on a phone, beside it in a window. */
+export const SEARCH_AT_LARGE_TEXT = {
+	320: { under: true, readable: true },
+	375: { under: true, readable: true },
+	1440: { under: false, readable: true },
+};
+
+/**
  * Fail unless every text of the main content at each of `paths`, pages on the light hero, is whole
  * at `HERO_WIDTHS`: as it is, with SC 1.4.12's spacing and at a text size of 200%. Nothing is cut
  * off or scrolls the page sideways, a date keeps to one line, no heading is held to a number of
@@ -4337,6 +3937,7 @@ export async function directoryRowAsSpecified(page: Page) {
 	const looks = {
 		label: ["14px", "600", dark],
 		quiet: ["14px", "400", quiet],
+		snippet: ["15px", "400", quiet],
 		text: ["15px", "400", ink],
 	};
 	return (
