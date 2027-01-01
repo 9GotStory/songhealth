@@ -3,6 +3,10 @@
 //
 //   scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add
 //   scripts/dev-runtime-env.sh node scripts/demo-dataset.ts remove
+//   scripts/dev-runtime-env.sh node scripts/demo-dataset.ts links
+//
+// `links` changes nothing: it prints a line for each entry of the dataset that has lost a link, and
+// nothing when none has. scripts/dev-runtime-residue.sh counts them, and `add` gives them back.
 //
 // Each command reads the runtime through the native API, plans with scripts/demo-dataset/plan.ts,
 // applies the plan, then reads the runtime again and plans once more: anything still planned fails
@@ -33,6 +37,7 @@ import {
 	DEMO_PREFIX,
 	addSteps,
 	entryName,
+	lostLinks,
 	menuItemFields,
 	planAdd,
 	planRemove,
@@ -50,7 +55,7 @@ import {
 } from "./demo-dataset/plan.ts";
 
 const ORIGIN = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4324";
-const USAGE = "usage: node scripts/demo-dataset.ts add|remove";
+const USAGE = "usage: node scripts/demo-dataset.ts add|remove|links";
 
 /**
  * A media item as the native media API lists or uploads it (emdash 1.1.0
@@ -79,8 +84,26 @@ async function call(
 	return result;
 }
 
-/** The runtime's state, as the planner reads it, with each demo media item in full. */
-async function readRuntime(admin: helpers.CmsActor): Promise<RuntimeState> {
+/** An entry read alone, for its publication instant and the entries it links to by field. */
+async function readLinked(
+	admin: helpers.CmsActor,
+	{ collection, id }: { collection: string; id: string },
+) {
+	const read = await helpers.readEntry(admin, collection, id);
+	if (!read.ok) throw new Error(`reading ${collection}/${id}: ${helpers.nativeRefusalOf(read)}`);
+	return helpers.nativeItemOf(read) as unknown as {
+		publishedAt: string;
+		references: Record<string, { children: { id: string; slug: string }[] }>;
+	};
+}
+
+/** Every entry on the runtime, with the links of the dataset's own. */
+async function readEntries(admin: helpers.CmsActor): Promise<LiveEntry[]> {
+	const linked = new Set(
+		demoDataset(new Date())
+			.entries.filter(({ references }) => references)
+			.map(entryName),
+	);
 	const schema = await call(admin, "listing the collections", "/_emdash/api/schema/collections");
 	const entries: LiveEntry[] = [];
 	for (const { slug: collection } of helpers.nativeItemsOf(schema) as { slug: string }[]) {
@@ -99,6 +122,23 @@ async function readRuntime(admin: helpers.CmsActor): Promise<RuntimeState> {
 			}
 		}
 	}
+	// The native list gives no links; an entry read alone holds them by field (emdash 1.1.0
+	// src/api/handlers/content.ts).
+	for (const entry of entries) {
+		if (entry.trashed || !linked.has(entryName(entry))) continue;
+		entry.links = Object.fromEntries(
+			Object.entries((await readLinked(admin, entry)).references).map(([field, { children }]) => [
+				field,
+				children.map(({ slug }) => slug),
+			]),
+		);
+	}
+	return entries;
+}
+
+/** The runtime's state, as the planner reads it, with each demo media item in full. */
+async function readRuntime(admin: helpers.CmsActor): Promise<RuntimeState> {
+	const entries = await readEntries(admin);
 	const taxonomies = await call(admin, "listing the taxonomies", "/_emdash/api/taxonomies");
 	const terms: LiveTerm[] = [];
 	for (const { name } of helpers.nativeDataOf(taxonomies)!.taxonomies as { name: string }[]) {
@@ -374,6 +414,25 @@ async function add(admin: helpers.CmsActor): Promise<boolean> {
 		if (!published.ok) throw new Error(`publishing ${name}: ${helpers.nativeRefusalOf(published)}`);
 		console.log(`published ${name}`);
 	}
+	// Saved while the entry is published, so the links come out as written
+	// (docs/agents/emdash-1.1.0.md, "A draft's links"). It keeps its own date and what staff added.
+	for (const entry of plan.relink) {
+		const name = entryName(entry);
+		const { collection, id } = placed(entry.slug);
+		const { publishedAt, references } = await readLinked(admin, { collection, id });
+		const saved = await helpers.updateEntry(admin, collection, id, {
+			references: Object.fromEntries(
+				Object.entries(entry.references!).map(([field, slugs]) => {
+					const own = slugs.map((slug) => placed(slug).id);
+					const added = (references[field]?.children ?? []).map((child) => child.id);
+					return [field, [...own, ...added.filter((child) => !own.includes(child))]];
+				}),
+			),
+		});
+		if (!saved.ok) throw new Error(`linking ${name}: ${helpers.nativeRefusalOf(saved)}`);
+		await helpers.publishEntryAt(admin, collection, id, publishedAt);
+		console.log(`linked ${name} again`);
+	}
 	// Deleting a media item leaves the entries that hold it as they are (emdash 1.1.0
 	// src/api/handlers/media.ts handleMediaDelete), and their pages find the file gone and show it
 	// as unavailable (src/lib/media.ts downloadableFile).
@@ -479,7 +538,19 @@ async function remove(admin: helpers.CmsActor): Promise<boolean> {
 	return true;
 }
 
-const COMMANDS: Record<string, (admin: helpers.CmsActor) => Promise<boolean>> = { add, remove };
+async function links(admin: helpers.CmsActor): Promise<boolean> {
+	const lost = lostLinks(demoDataset(new Date()), { entries: await readEntries(admin) });
+	for (const { entry, lost: slugs } of lost) {
+		console.log(`${entryName(entry)}: ${slugs.join(", ")}`);
+	}
+	return true;
+}
+
+const COMMANDS: Record<string, (admin: helpers.CmsActor) => Promise<boolean>> = {
+	add,
+	remove,
+	links,
+};
 
 /** The environment variable naming a rehearsal Administrator's PAT file. */
 const REHEARSAL_ACCESS_ENV = "SONGHEALTH_REHEARSAL_ACCESS";

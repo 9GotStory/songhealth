@@ -15,6 +15,7 @@ import {
 	addSteps,
 	entryName,
 	FIXTURE_MARK,
+	lostLinks,
 	mediaOf,
 	menuItemFields,
 	planAdd,
@@ -112,6 +113,7 @@ function installed(data: DemoDataset): LiveState {
 		title: String(entry.data.title),
 		status: "published",
 		trashed: false,
+		links: entry.references,
 	}));
 	const empty = emptyRuntime();
 	return {
@@ -312,6 +314,52 @@ describe("demo dataset: add", () => {
 		assert.deepEqual(plan.restore, trashed);
 		assert.deepEqual(plan.create, []);
 		assert.deepEqual(names(plan.publish).sort(), ["news/demo-news-flu-vaccine", "pages/about"]);
+	});
+
+	/** The runtime after `add`, with /about's page changed by `fields`. */
+	const withAbout = (fields: Partial<LiveEntry>): LiveState => {
+		const live = installed(dataset);
+		return {
+			...live,
+			entries: live.entries.map((entry) =>
+				entryName(entry) === "pages/about" ? { ...entry, ...fields } : entry,
+			),
+		};
+	};
+	const [policy, plan2570] = entryNamed("pages/about").references!.documents;
+
+	it("links again what an entry lost, one link or all, and says which (#712 retro)", () => {
+		for (const [held, lost] of [
+			[[], [policy, plan2570]],
+			[[policy], [plan2570]],
+			[["an-entry-of-the-office"], [policy, plan2570]],
+		]) {
+			const live = withAbout({ links: { documents: held } });
+			assert.deepEqual(lostLinks(dataset, live), [
+				{ entry: entryNamed("pages/about"), lost: lost.map((slug) => `documents ${slug}`) },
+			]);
+			assert.deepEqual(addSteps(planAdd(dataset, live)), ["link again pages/about"]);
+		}
+		// A reference field the runtime no longer gives has lost them all.
+		assert.equal(lostLinks(dataset, withAbout({ links: {} }))[0].lost.length, 2);
+	});
+
+	it("leaves an entry whose links staff put in another order or added to", () => {
+		for (const documents of [
+			[plan2570, policy],
+			[policy, "an-entry-of-the-office", plan2570],
+		]) {
+			assert.deepEqual(lostLinks(dataset, withAbout({ links: { documents } })), []);
+		}
+	});
+
+	it("finds no lost link in the trash, on an entry of the office's own, or without the dataset", () => {
+		assert.deepEqual(lostLinks(dataset, withAbout({ links: undefined, trashed: true })), []);
+		assert.deepEqual(
+			lostLinks(dataset, withAbout({ links: { documents: [] }, title: "เกี่ยวกับสำนักงาน" })),
+			[],
+		);
+		assert.deepEqual(lostLinks(dataset, emptyRuntime()), []);
 	});
 
 	it("fills the Homepage menus it has items for, Office Contact and the handles on a runtime without them", () => {

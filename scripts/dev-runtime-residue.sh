@@ -25,6 +25,8 @@
 # scripts/demo-dataset/plan.ts) are all published while it is installed. One that is not, such as an
 # entry a browser suite returned to draft and failed to give back, is listed and the exit status is
 # 1: `scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add` publishes it again (#244 retro).
+# One that has lost a link to another entry is listed the same way, and `add` links it again (#712
+# retro: a suite's save took both Documents off /about while the count read NONE).
 # The RESIDUE line reads FOUND whenever the exit status is 1, naming an incomplete demo dataset
 # (#367 retro: "RESIDUE: NONE" above "DEMO DATASET: INCOMPLETE" read as clean in a `tail -2`).
 # --clear-404-log first clears that log through the native API, just before the Product Owner's
@@ -55,7 +57,10 @@ importer=$(db_sql "SELECT count(*) FILTER (WHERE collection = 'notices'),
   (SELECT count(*) FROM options
     WHERE name = 'plugin:songhealth-egp-importer:settings:paused' AND value::text = 'false')
   FROM _plugin_storage WHERE plugin_id = 'songhealth-egp-importer'") || importer=
-python3 -I - "$STATE_DIR/dev-pat" "$ORIGIN" "$clear" "$importer" <<'PY'
+# A line for each demo entry that has lost a link; "unread" when the runtime did not answer.
+links=$(SONGHEALTH_REHEARSAL_ACCESS='' SONGHEALTH_DEV_ACCESS=$STATE_DIR/dev-pat PLAYWRIGHT_BASE_URL=$ORIGIN \
+  node "$(dirname "${BASH_SOURCE[0]}")/demo-dataset.ts" links) || links=unread
+python3 -I - "$STATE_DIR/dev-pat" "$ORIGIN" "$clear" "$importer" "$links" <<'PY'
 import json, sys, urllib.error, urllib.parse, urllib.request
 
 AUTH = {"Authorization": "Bearer " + open(sys.argv[1]).read().strip()}
@@ -149,6 +154,12 @@ except (OSError, KeyError, ValueError) as error:  # urllib's errors and timeouts
     print(f"RESIDUE: UNKNOWN (the {'clear or the ' if clear != 'none' else ''}count failed: {reason})")
     sys.exit(2)
 
+if sys.argv[5] == "unread":
+    print("RESIDUE: UNKNOWN (the demo dataset's links were not read: "
+          "scripts/dev-runtime-env.sh node scripts/demo-dataset.ts links)")
+    sys.exit(2)
+demo_unlinked = sys.argv[5].splitlines()
+
 for kind, count in left.items():
     if count:
         print(f"LEFT: {count} synthetic {kind}")
@@ -162,19 +173,23 @@ print(f"404 log: {misses} synthetic misses counted, not cleared (--clear-404-log
 print(f"404 log: {len(others)} misses without the synthetic marks")
 for miss in others:
     print(f"404 log, not synthetic: {miss}")
-print(f"demo dataset: {demo} entries, {len(demo_unpublished)} not published")
+print(f"demo dataset: {demo} entries, {len(demo_unpublished)} not published, "
+      f"{len(demo_unlinked)} with a link lost")
 for entry in demo_unpublished:
     print(f"demo dataset, not published: {entry}")
-if demo_unpublished:
+for entry in demo_unlinked:
+    print(f"demo dataset, link lost: {entry}")
+incomplete = bool(demo_unpublished or demo_unlinked)
+if incomplete:
     print("DEMO DATASET: INCOMPLETE (scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add)")
 if left["Office Contact values"] or left["social handles"]:
     print("SETTINGS: a test's (scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add)")
 found = any(left.values()) or notices or records or runs or unpaused
-if demo_unpublished:
+if incomplete:
     print("RESIDUE: FOUND (the demo dataset is incomplete)")
 else:
     print("RESIDUE: FOUND" if found else "RESIDUE: NONE")
-sys.exit(1 if found or demo_unpublished else 0)
+sys.exit(1 if found or incomplete else 0)
 PY
 status=$?
 # LC_ALL=C: the host's Thai locale gives journalctl dates it then cannot select by.

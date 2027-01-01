@@ -148,9 +148,10 @@ the real state first and only adds what is missing:
     left behind: synthetic entries (live or in trash), media, terms, bylines, redirects and menu
     items. It exits 1 while any remain. It also counts the demo dataset's entries and lists any
     that is not published, with exit 1: a suite that returns the runtime's content to draft can
-    fail to give it back, and `demo-dataset.ts add` publishes it again. After a suite was stopped
-    part-way, `scripts/dev-runtime-env.sh node scripts/remove-synthetic.ts` lists the entries,
-    terms and media it left, and `--apply` removes them (#694 retro). What the e-GP importer
+    fail to give it back, and `demo-dataset.ts add` publishes it again. A demo entry that has lost
+    a link to another entry counts the same, and `add` links it again (#712 retro). After a suite
+    was stopped part-way, `scripts/dev-runtime-env.sh node scripts/remove-synthetic.ts` lists the
+    entries, terms and media it left, and `--apply` removes them (#694 retro). What the e-GP importer
     keeps counts as residue whatever its marks: its notices, the records of their addresses and
     its last run. After the Announcements are permanently deleted, the plugin's `forget` route
     takes the notices with their records; the run is the row
@@ -339,6 +340,7 @@ That is the Product Owner's exception to the task-run cleanup rule (2026-10-29).
 ```bash
 scripts/dev-runtime-env.sh node scripts/demo-dataset.ts add      # install it, or complete it
 scripts/dev-runtime-env.sh node scripts/demo-dataset.ts remove   # take all of it away
+scripts/dev-runtime-env.sh node scripts/demo-dataset.ts links    # list the links it has lost
 ```
 
 - **What it holds.** `scripts/demo-dataset/content.ts` defines it: News (some of it Health News),
