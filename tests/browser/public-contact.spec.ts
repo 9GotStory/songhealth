@@ -2,19 +2,17 @@
 // "Maps" and "Office Contact plugin", `01` §10, `03` §12).
 //
 // A citizen reaches the office from /contact: the Office Contact staff saved in the Office Contact
-// plugin's settings (address with an "เปิดแผนที่" link built from the coordinates, telephone,
-// email, opening hours), the official channels (the native `social` settings and LINE), a
-// complaint and feedback call to action that leads to the Feedback page (Feature 018 #513; #512
-// comment 7557355131, item 1), and a pointer to the Health Service Directory for facility contacts.
-// No footer shows an official channel (#693). An empty value leaves its line out,
-// and /contact still answers with nothing set. No map is embedded: the map link opens a new tab
-// with rel="noopener".
+// plugin's settings (telephone, address with an "เปิดแผนที่" link built from the coordinates,
+// opening hours, email), the official channels (the native `social` settings and LINE), a card to
+// the Feedback page for complaints and feedback (Feature 018 #513; #512 comment 7557355131, item
+// 1), and one to the Health Service Directory for facility contacts. No footer shows an official
+// channel (#693). An empty value leaves its line out, and /contact still answers with nothing set.
+// No map is embedded: the map link opens a new tab with rel="noopener".
 //
-// The page opens on the list's deep field with the list heading, and the details lie in a white
-// card over the field's lower edge, a row per detail with its icon; the channels follow as pills
-// under the section heading of Feature 008, then the two routes as cards (Feature 012 #369; spec
-// #365 decisions 4, 8, 9 and 13, "`/contact`", "Motion"; Product Owner, 2026-11-20: #369 comment
-// 7034812318).
+// The page has Feature 021's look (#714; spec #692 "The pages" (Contact); DESIGN.md §9.10): the
+// light hero with the telephone number, large, under the lead and the other details and the
+// channels in its white card, centred without a card while no detail and no channel is set, then
+// the two routes as Service cards.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -33,82 +31,91 @@ import {
 } from "./cms.helpers";
 import {
 	DESKTOP_VIEWPORT,
+	HERO_WIDTHS,
 	HOME_CRUMB,
-	MOBILE_VIEWPORT,
-	PHONE_VIEWPORT,
 	VIEWPORTS,
-	boxOf,
-	declaredBorderWidth,
 	detailOf,
+	drawingsPressed,
+	drawingsShown,
+	edgesUnderForcedColours,
 	expect,
 	expectBreadcrumb,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
-	expectNoTextCutOff,
-	wordsInside,
+	expectTextsWhole,
 	expectVisibleFocusOnEveryStop,
-	fieldEdge,
-	fieldParts,
+	fluid,
+	heroFormAsSpecified,
+	heroFormOf,
+	itemPageKeyboard,
+	itemPageMotion,
+	itemPageMotionAsSpecified,
 	itemsPerRow,
-	pillStyle,
-	readHeaderMotion,
-	readWholeAtTwoWidths,
-	ringsOverFieldUnbanded,
+	lightsOf,
+	linesOf,
+	detailsCardAsSpecified,
+	detailsCardLook,
+	mapLinkAsSpecified,
+	mapLinkLook,
+	sectionAround,
+	serviceCardAnswers,
+	serviceCardTints,
+	shownAddress,
+	shownBox,
+	shownWhole,
 	test,
-	testHeadingOnField,
 	textStyle,
 	tokenColor,
 	tokenShadow,
+	waveAndNext,
 } from "./public.helpers";
 
 const CONTACT_TITLE = "ติดต่อเรา";
-const CONTACT_HEADING = {
-	label: "ติดต่อ",
-	title: CONTACT_TITLE,
-	lead: "ที่อยู่ เวลาทำการ และช่องทางติดต่อสำนักงานสาธารณสุขอำเภอสอง จังหวัดแพร่",
-};
-const CHANNELS_HEADING = "ช่องทางทางการ";
+const LEAD = "ที่อยู่ เวลาทำการ และช่องทางติดต่อสำนักงานสาธารณสุขอำเภอสอง จังหวัดแพร่";
+const CARD_HEADING = "ที่ตั้งและการติดต่อ";
+const CHANNELS_TERM = "ช่องทางทางการ";
+/** What a channel's chip says after its name, to assistive technology alone. */
+const LEAVES_THE_SITE = "(เว็บไซต์ภายนอก) (เปิดในแท็บใหม่)";
+/** The drawings of the hero: at its card's corners, or around its centred words. */
+const DRAWINGS = ["phone", "heart"];
 
-/** The two routes onward, in order: heading, sentence, button, destination and the tile's icon. */
+/** The two routes onward, in order, each a card with its drawing and a tint of its own. */
 const ROUTES = [
 	{
-		heading: "ร้องเรียนและเสนอแนะ",
-		sentence: "ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึงสำนักงานทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม",
-		button: "แจ้งเรื่องออนไลน์",
+		title: "ร้องเรียนและเสนอแนะ",
+		summary: "ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึงสำนักงานทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม",
 		href: "/contact/feedback",
-		icon: "message-square",
-		filled: true,
+		drawing: "complaint",
+		tint: "peach",
 	},
 	{
-		heading: "ติดต่อหน่วยบริการสุขภาพ",
-		sentence:
+		title: "ติดต่อหน่วยบริการสุขภาพ",
+		summary:
 			"ที่อยู่ เวลาทำการ และช่องทางติดต่อของโรงพยาบาลและ รพ.สต. อยู่ในหน่วยบริการสุขภาพที่เกี่ยวข้อง",
-		button: "ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง",
 		href: "/health-services",
-		icon: "hospital",
-		filled: false,
+		drawing: "station",
+		tint: "sky",
 	},
 ] as const;
 
-/** The card's rows in order: the term and its icon. */
-const ROWS = [
-	["ที่ตั้ง", "map-pin"],
-	["โทรศัพท์", "phone"],
-	["อีเมล", "mail"],
-	["เวลาทำการ", "clock"],
-] as const;
+/** Every official channel the settings can hold, in the page's order. */
+const SEVEN_CHANNELS = [
+	"Facebook",
+	"LINE",
+	"YouTube",
+	"X (Twitter)",
+	"Instagram",
+	"LinkedIn",
+	"GitHub",
+];
 
-/** The widths the card, the channels and the routes are read at, on both sides of 640 and 1,024. */
-const WIDTHS = [320, 639, 640, 1023, 1024, 1440] as const;
+/** A telephone field that holds more than one number. */
+const TWO_NUMBERS = "054 000 000 ต่อ 101, 000 000 0000";
 
 let admin: CmsActor;
 
 /** A full synthetic Office Contact and two `social` handles, unique to this run. */
-function syntheticContact(): {
-	values: OfficeContactValues;
-	social: Record<string, string>;
-	marker: string;
-} {
+function syntheticContact() {
 	const marker = crypto.randomUUID().slice(0, 8);
 	return {
 		marker,
@@ -119,48 +126,48 @@ function syntheticContact(): {
 			opening_hours: `จันทร์–ศุกร์ 08:30–16:30 น. ${marker}\nเว้นวันหยุดราชการ`,
 			coordinates: "18.4686, 100.1834",
 			line_url: `https://lin.ee/${marker}`,
-		},
+		} satisfies OfficeContactValues,
 		social: { facebook: `songhealth.${marker}`, youtube: `@songhealth${marker}` },
 	};
 }
 
-/** The official channel links /contact shows. */
-function channelLinks(page: Page) {
-	return page.getByRole("main").getByRole("list", { name: CHANNELS_HEADING }).getByRole("link");
-}
+/** The handles that with LINE set all seven channels. */
+const sevenHandles = (marker: string) => ({
+	facebook: `songhealth.${marker}`,
+	youtube: `@songhealth${marker}`,
+	twitter: `songhealth${marker}`,
+	instagram: `songhealth.${marker}`,
+	linkedin: `songhealth-${marker}`,
+	github: `songhealth-${marker}`,
+});
 
-/** The parts of /contact under its heading: the card, its rows, the channels and the routes. */
+/** The parts of /contact as the page shows them now. */
 function contactParts(page: Page) {
 	const main = page.getByRole("main");
-	const card = page.getByTestId("office-contact-card");
-	const channels = main.getByRole("region", { name: CHANNELS_HEADING });
+	const hero = main.getByTestId("page-hero");
+	const card = hero.getByRole("region", { name: CARD_HEADING });
 	return {
-		...fieldParts(page),
-		lead: fieldParts(page).field.getByText(CONTACT_HEADING.lead, { exact: true }),
+		main,
+		hero,
+		breadcrumb: page.getByRole("navigation", { name: "เส้นทางนำทาง" }),
+		title: main.getByRole("heading", { level: 1 }),
+		lead: hero.getByText(LEAD, { exact: true }),
+		/** The number with its label, a link or plain words. */
+		telephone: hero.getByTestId("contact-telephone"),
 		card,
-		rows: card.locator(":scope > div"),
-		channels,
-		// The section heading's block: the tile, the label and the H2.
-		channelsHeading: channels.locator(":scope > div").first(),
-		pills: channelLinks(page),
-		routes: ROUTES.map(({ heading }) => main.getByRole("region", { name: heading })),
+		email: card.getByRole("link", { name: /@/ }),
+		map: card.getByRole("link", { name: /^เปิดแผนที่/ }),
+		chips: detailOf(page, CHANNELS_TERM).getByRole("listitem").getByRole("link"),
+		/** The list of the two routes, and its cards. */
+		list: main.getByRole("list").filter({ has: page.getByRole("article") }),
+		routes: main.getByRole("article"),
 	};
 }
-
-/** Where a part's box ends in the window. */
-const bottomOf = (box: { y: number; height: number }) => box.y + box.height;
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
 test.beforeAll(async () => {
 	admin = await devAdminActor();
-});
-
-testHeadingOnField({
-	path: "/contact",
-	crumbs: [HOME_CRUMB],
-	heading: CONTACT_HEADING,
-	icon: "headset",
 });
 
 test("/contact shows the Office Contact saved in the plugin settings, with a map link built from its coordinates", async ({
@@ -177,11 +184,15 @@ test("/contact shows the Office Contact saved in the plugin settings, with a map
 			"href",
 			`${new URL(page.url()).origin}/contact`,
 		);
+		await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+			"content",
+			"ที่อยู่ โทรศัพท์ อีเมล เวลาทำการ และช่องทางทางการของสำนักงานสาธารณสุขอำเภอสอง จังหวัดแพร่",
+		);
 
 		const location = detailOf(page, "ที่ตั้ง");
-		await expect(location).toContainText(String(values.address).split("\n")[0]);
+		await expect(location).toContainText(values.address.split("\n")[0]);
 		await expect(location).toContainText("อำเภอสอง จังหวัดแพร่ 54120");
-		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)" });
+		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)", exact: true });
 		await expect(map).toHaveAttribute(
 			"href",
 			"https://www.google.com/maps/search/?api=1&query=18.4686%2C100.1834",
@@ -191,228 +202,306 @@ test("/contact shows the Office Contact saved in the plugin settings, with a map
 		await expect(page.locator("iframe, embed, object"), "no map is embedded").toHaveCount(0);
 
 		await expect(
-			detailOf(page, "โทรศัพท์").getByRole("link", { name: "054 591 234" }),
-		).toHaveAttribute("href", "tel:054591234");
-		await expect(
-			detailOf(page, "อีเมล").getByRole("link", { name: String(values.email) }),
+			detailOf(page, "อีเมล").getByRole("link", { name: values.email, exact: true }),
 		).toHaveAttribute("href", `mailto:${values.email}`);
 		expect(
 			await detailOf(page, "เวลาทำการ").evaluate((value) => (value as HTMLElement).innerText),
 			"the opening hours with their line break",
 		).toBe(values.opening_hours);
+		await expect(
+			page
+				.getByRole("main")
+				.getByRole("link", { name: `โทรศัพท์ ${values.telephone}`, exact: true }),
+		).toHaveAttribute("href", "tel:054591234");
 	});
 });
 
-test("the details card lies over the field's lower edge, 64 px above it below 640 px and 88 px from 640 px, at the column's start and 64 rem wide at most: white, radius 24, the deep shadow, 20 px inside and 32 px from 640 px; its rows ที่ตั้ง, โทรศัพท์, อีเมล, เวลาทำการ in one column below 640 px and two from 640 px, 24 px apart down and 40 px across; no focus ring in it meets the field", async ({
+/** The names of the district and the province in `lead` that a line breaks inside. */
+const brokenNames = (lead: Locator) =>
+	lead.evaluate((element) => {
+		const text = element.firstChild as Text;
+		return ["อำเภอสอง", "จังหวัดแพร่"].filter((name) => {
+			const words = document.createRange();
+			const start = text.data.indexOf(name);
+			words.setStart(text, start);
+			words.setEnd(text, start + name.length);
+			return new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size !== 1;
+		});
+	});
+
+test("the page opens on the light hero: the breadcrumb, the H1, 52 px at most, the lead, whose lines break inside neither the district's name nor the province's, and under โทรศัพท์ the telephone number, with the white card ที่ตั้งและการติดต่อ at their right from 1,024 px and under them below it, its rows ที่ตั้ง, เวลาทำการ, อีเมล, ช่องทางทางการ; the number, the card and each row show only while one is set, and with no card the words stand in the middle with no message in its place; no label ติดต่อ, a phone and a heart that reach no word, and the two routes in every state", async ({
 	page,
 }) => {
+	test.setTimeout(240_000);
 	const { values, social } = syntheticContact();
-	await withOfficeContact(admin, values, social, async () => {
-		await page.goto("/contact");
-		const parts = contactParts(page);
-		await expect(parts.card.getByRole("term")).toHaveText(ROWS.map(([term]) => term));
-
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-		const places: Record<number, unknown> = {};
-		const expectedPlaces: Record<number, unknown> = {};
-		for (const width of WIDTHS) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			const edge = await fieldEdge(parts.field, at);
-			const card = await boxOf(parts.card, `${at}: the card`);
-			const column = await boxOf(parts.breadcrumb, `${at}: the breadcrumb`);
-			const rows = await parts.rows.evaluateAll((elements) =>
-				elements.map((element) => {
-					const { x, y, width, height } = element.getBoundingClientRect();
-					return { x, y, right: x + width, bottom: y + height };
+	const { telephone, line_url, ...details } = values;
+	const ALL = ["ที่ตั้ง", "เวลาทำการ", "อีเมล", CHANNELS_TERM];
+	const cases: Array<
+		[name: string, OfficeContactValues, Record<string, string>, number: boolean, terms: string[]]
+	> = [
+		["every part", values, social, true, ALL],
+		["no telephone", { ...details, line_url }, social, false, ALL],
+		["no channel", { ...details, telephone }, {}, true, ALL.slice(0, 3)],
+		["a channel alone", {}, { facebook: social.facebook }, false, [CHANNELS_TERM]],
+		["LINE alone", { line_url }, {}, false, [CHANNELS_TERM]],
+		["the address alone", { address: values.address }, {}, false, ["ที่ตั้ง"]],
+		["the coordinates alone", { coordinates: values.coordinates }, {}, false, ["ที่ตั้ง"]],
+		["the hours alone", { opening_hours: values.opening_hours }, {}, false, ["เวลาทำการ"]],
+		["the email alone", { email: values.email }, {}, false, ["อีเมล"]],
+		["a telephone and the hours", { telephone, opening_hours: "x" }, {}, true, ["เวลาทำการ"]],
+		["the telephone alone", { telephone }, {}, true, []],
+		["two numbers alone", { telephone: TWO_NUMBERS }, {}, true, []],
+		["one coordinate", { coordinates: "18.4686" }, {}, false, []],
+		["nothing", {}, {}, false, []],
+	];
+	const parts = contactParts(page);
+	const { hero, breadcrumb, title, lead, telephone: number, card, routes } = parts;
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [name, contact, handles, withNumber, terms] of cases) {
+		await withOfficeContact(admin, contact, handles, async () => {
+			const response = await page.goto("/contact");
+			const ground = await tokenColor(page, "bg-page");
+			seen[name] = {
+				status: response?.status(),
+				headings: await parts.main.getByRole("heading").allInnerTexts(),
+				label: await parts.main.getByText("ติดต่อ", { exact: true }).count(),
+				...(terms.length === 0 && {
+					words: (await parts.main.innerText()).replace(/\s+/g, " ").trim(),
 				}),
-			);
-			const twoColumns = width >= 640;
-			const lines = twoColumns ? [rows.slice(0, 2), rows.slice(2)] : rows.map((row) => [row]);
-			places[width] = {
-				overEdge: Math.round(edge - card.y),
-				start: Math.round(card.x - column.x),
-				width: Math.round(card.width),
-				inside: await parts.card.evaluate((element) => {
-					const style = getComputedStyle(element);
-					return [style.paddingTop, style.paddingLeft];
+				number: (await number.allInnerTexts()).map((words) => words.replace(/\s+/g, " ")),
+				terms: await parts.main.getByRole("term").allInnerTexts(),
+				maps: await parts.map.count(),
+				wave: (await hero.count()) === 1 && (await waveAndNext(hero)),
+			};
+			expected[name] = {
+				status: 200,
+				headings: [
+					CONTACT_TITLE,
+					...(terms.length > 0 ? [CARD_HEADING] : []),
+					...ROUTES.map((route) => route.title),
+				],
+				label: 0,
+				// With no card, every word of the page: no message stands in the card's place.
+				...(terms.length === 0 && {
+					words: [
+						"หน้าแรก",
+						CONTACT_TITLE,
+						CONTACT_TITLE,
+						LEAD,
+						...(withNumber ? [`โทรศัพท์ ${contact.telephone}`] : []),
+						...ROUTES.flatMap(({ title, summary }) => [title, summary]),
+					].join(" "),
 				}),
-				perRow: await itemsPerRow(parts.rows),
-				down: lines
-					.slice(1)
-					.map((line, index) =>
-						Math.round(
-							Math.min(...line.map((row) => row.y)) -
-								Math.max(...lines[index].map((row) => row.bottom)),
-						),
-					),
-				across: twoColumns
-					? lines.map(([first, second]) => Math.round(second.x - first.right))
-					: [],
+				number: withNumber ? [`โทรศัพท์ ${contact.telephone}`] : [],
+				terms,
+				maps: contact.coordinates === values.coordinates ? 1 : 0,
+				wave: { wave: ground, whole: true, next: ground },
 			};
-			expectedPlaces[width] = {
-				overEdge: twoColumns ? 88 : 64,
-				start: 0,
-				width: Math.min(1024, Math.round(column.width)),
-				inside: twoColumns ? ["32px", "32px"] : ["20px", "20px"],
-				perRow: twoColumns ? [2, 2] : [1, 1, 1, 1],
-				down: twoColumns ? [24] : [24, 24, 24],
-				across: twoColumns ? [40, 40] : [],
-			};
-		}
-		seen.places = places;
-		expected.places = expectedPlaces;
+			for (const width of HERO_WIDTHS) {
+				await page.setViewportSize({ width, height: 900 });
+				await expectNoHorizontalScroll(page, `${name} at ${width} px`);
+				const last = await shownBox(withNumber ? number : lead);
+				const holder = await shownBox(card);
+				const withCard = terms.length > 0;
+				seen[`${name} at ${width} px`] = {
+					form: await heroFormOf(page, {
+						hero,
+						words: [breadcrumb, title, lead, number],
+						title,
+						card,
+					}),
+					size: Math.round((await textStyle(title)).size * 10),
+					overCard:
+						holder && last && width < 1024
+							? Math.round(holder.y - last.y - last.height)
+							: undefined,
+					routes: await itemsPerRow(routes),
+					broken: await brokenNames(lead),
+				};
+				expected[`${name} at ${width} px`] = {
+					form: heroFormAsSpecified(width, {
+						words: withNumber ? 4 : 3,
+						card: withCard,
+						drawings: DRAWINGS,
+					}),
+					size: Math.round(fluid(width, 30, 0.044, 52) * 10),
+					overCard: withCard && width < 1024 ? 36 : undefined,
+					routes: width >= 640 ? [2] : [1, 1],
+					broken: [],
+				};
+			}
+			await page.setViewportSize(DESKTOP_VIEWPORT);
+		});
+	}
+	expect(seen, "the page in each state").toEqual(expected);
+});
 
-		const white = await tokenColor(page, "surface-base");
-		seen.look = await parts.card.evaluate((element) => {
-			const style = getComputedStyle(element);
-			return {
-				fill: style.backgroundColor,
-				corners: style.borderTopLeftRadius,
-				shadow: style.boxShadow,
+test("the telephone number is 34 to 52 px, semibold in Anuphan and brand-dark, 16 to 28 px under the lead, right under its label at 15 px in text-secondary-on-soft; one number is one link, 44 px high and wide at least, whose number alone is underlined under the pointer, and more than one number is plain words at the same size with no underline", async ({
+	page,
+}) => {
+	const { telephone: block, lead } = contactParts(page);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	for (const [name, telephone, href] of [
+		["one number", "054-591 234", "tel:054591234"],
+		["two numbers", TWO_NUMBERS, null],
+	] as const) {
+		await withOfficeContact(admin, { telephone }, {}, async () => {
+			await page.goto("/contact");
+			const [dark, soft] = [
+				await tokenColor(page, "brand-dark"),
+				await tokenColor(page, "text-secondary-on-soft"),
+			];
+			const label = block.getByText("โทรศัพท์", { exact: true });
+			const number = block.getByText(telephone, { exact: true });
+			if ((await block.count()) !== 1) {
+				seen[name] = "no telephone";
+				expected[name] = "the telephone";
+				return;
+			}
+			for (const width of HERO_WIDTHS) {
+				await page.setViewportSize({ width, height: 900 });
+				const [over, word, big, whole] = [
+					(await shownBox(lead))!,
+					(await shownBox(label))!,
+					(await shownBox(number))!,
+					(await shownBox(block))!,
+				];
+				const look = await textStyle(number);
+				seen[`${name} at ${width} px`] = {
+					label: await textStyle(label),
+					number: { ...look, size: Math.round(look.size * 10) },
+					font: await number.evaluate((one) => getComputedStyle(one).fontFamily.slice(0, 9)),
+					gaps: [
+						Math.round(word.y - over.y - over.height),
+						Math.round(big.y - word.y - word.height),
+					],
+					target: whole.height >= 44 && whole.width >= 44,
+				};
+				expected[`${name} at ${width} px`] = {
+					label: { size: 15, weight: "400", colour: soft, underline: false },
+					number: {
+						size: Math.round(fluid(width, 34, 0.046, 52) * 10),
+						weight: "600",
+						colour: dark,
+						underline: false,
+					},
+					font: expect.stringMatching(/^"?Anuphan/) as unknown,
+					gaps: [Math.round(fluid(width, 16, 0.024, 28)), 0],
+					target: true,
+				};
+			}
+			await page.setViewportSize(DESKTOP_VIEWPORT);
+			await number.hover();
+			seen[name] = {
+				href: await block.getAttribute("href"),
+				links: await block.evaluate(
+					(one) => (one.matches("a") ? 1 : 0) + one.querySelectorAll("a").length,
+				),
+				pointed: [(await textStyle(label)).underline, (await textStyle(number)).underline],
+				line: await number.evaluate((one) => {
+					const { textDecorationThickness, textUnderlineOffset } = getComputedStyle(one);
+					return [textDecorationThickness, textUnderlineOffset];
+				}),
+			};
+			expected[name] = {
+				href,
+				links: href === null ? 0 : 1,
+				pointed: [false, href !== null],
+				line: href === null ? ["auto", "auto"] : ["3px", "6px"],
 			};
 		});
-		expected.look = { fill: white, corners: "24px", shadow: await tokenShadow(page, "deep") };
-		const unbanded: Record<number, string[]> = {};
-		for (const viewport of [DESKTOP_VIEWPORT, PHONE_VIEWPORT]) {
-			await page.setViewportSize(viewport);
-			unbanded[viewport.width] = await ringsOverFieldUnbanded(parts.card, parts.field, white);
-		}
-		seen.unbanded = unbanded;
-		expected.unbanded = { 1440: [], 375: [] };
-		expect(seen, "the card over the field's edge and its rows").toEqual(expected);
-	});
+	}
+	expect(seen, "the telephone").toEqual(expected);
 });
 
-test("each row of the card has a 44 px surface-soft tile with its 20 px icon in brand-primary, hidden from assistive technology, then the term at label size in text-secondary over the value; the address keeps its line breaks with เปิดแผนที่ 12 px under it, the outlined pill; the telephone number is at H3 size, semibold, brand-primary and underlined; the email and the opening hours, with its line breaks, at body size", async ({
+test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px under it each term at 14 px over its value at 16 px, 20 px between two rows, with no icon tile and no line; the address and the hours keep their line breaks; เปิดแผนที่, 6 px under the address, and the email are underlined semibold words in brand-dark with a 20 px icon before, 44 px high, whose underline thickens under the pointer, when the card stays as it is; the drawings at its corners take no press", async ({
 	page,
 }) => {
 	const { values, social } = syntheticContact();
+	const { hero, card, map, email } = contactParts(page);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
 	await withOfficeContact(admin, values, social, async () => {
 		await page.goto("/contact");
-		const parts = contactParts(page);
-		const [soft, primary, secondary, text, input] = await Promise.all(
-			["surface-soft", "brand-primary", "text-secondary", "text-primary", "border-input"].map(
-				(name) => tokenColor(page, name),
-			),
-		);
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-
-		const tiles: Record<string, unknown> = {};
-		for (const [term, icon] of ROWS) {
-			const row = parts.rows.filter({
-				has: page.getByRole("term").filter({ hasText: new RegExp(`^${term}$`) }),
-			});
-			const svg = row.locator(`svg.lucide-${icon}`);
-			tiles[term] =
-				(await svg.count()) === 1
-					? await svg.evaluate((element) => {
-							// The tile around the icon, which Lucide hides on its own too.
-							const tile = element.parentElement?.closest('[aria-hidden="true"]') ?? null;
-							const box = tile?.getBoundingClientRect();
-							const own = element.getBoundingClientRect();
-							return {
-								hidden: tile !== null,
-								tile: box ? [Math.round(box.width), Math.round(box.height)] : [],
-								fill: tile ? getComputedStyle(tile).backgroundColor : "",
-								icon: [Math.round(own.width), Math.round(own.height)],
-								colour: getComputedStyle(element).color,
-							};
-						})
-					: "no icon";
-			const termStyle = await textStyle(row.getByRole("term"));
-			tiles[`${term}: term`] = { size: termStyle.size, colour: termStyle.colour };
+		const [dark, primary] = [
+			await tokenColor(page, "brand-dark"),
+			await tokenColor(page, "brand-primary"),
+		];
+		const address = card.getByRole("definition").first().getByRole("paragraph");
+		const hours = card.getByRole("definition").nth(1);
+		for (const width of HERO_WIDTHS) {
+			await page.setViewportSize({ width, height: 900 });
+			const [place, link] = [await shownBox(address), await shownBox(map)];
+			seen[width] = (await card.count()) === 1 && {
+				parts: await detailsCardLook(card),
+				map: (await map.count()) === 1 && (await mapLinkLook(map)),
+				mapUnder: place && link && Math.round(link.y - place.y - place.height),
+			};
+			expected[width] = {
+				parts: await detailsCardAsSpecified(page, width, 4, 20),
+				map: await mapLinkAsSpecified(page),
+				mapUnder: 6,
+			};
 		}
-		seen.tiles = tiles;
-		expected.tiles = Object.fromEntries(
-			ROWS.flatMap(([term]) => [
-				[term, { hidden: true, tile: [44, 44], fill: soft, icon: [20, 20], colour: primary }],
-				[`${term}: term`, { size: 14, colour: secondary }],
-			]),
-		);
-
-		const location = detailOf(page, "ที่ตั้ง");
-		const address = location.getByText(String(values.address).split("\n")[0]);
-		const map = location.getByRole("link", { name: "เปิดแผนที่ (เปิดในแท็บใหม่)" });
-		seen.address = {
-			text: await address.evaluate((element) => (element as HTMLElement).innerText),
-			mapUnder: Math.round(
-				(await boxOf(map, "the map")).y - bottomOf(await boxOf(address, "the address")),
-			),
-			map: { ...(await pillStyle(map)), height: Math.round((await boxOf(map, "the map")).height) },
-		};
-		expected.address = {
-			text: values.address,
-			mapUnder: 12,
-			map: {
-				fill: "rgba(0, 0, 0, 0)",
-				colour: primary,
-				type: ["14px", "22px", "500"],
-				edge: "1px",
-				height: 44,
-			},
-		};
-		await expect(map).toHaveCSS("border-top-color", input);
-
-		const telephone = detailOf(page, "โทรศัพท์").getByRole("link");
-		seen.telephone = {
-			...(await textStyle(telephone)),
-			height: Math.round((await boxOf(telephone, "the telephone")).height),
-		};
-		expected.telephone = { size: 24, weight: "600", colour: primary, underline: true, height: 44 };
-		const email = detailOf(page, "อีเมล").getByRole("link");
-		seen.email = {
-			...(await textStyle(email)),
-			height: Math.round((await boxOf(email, "the email")).height),
-		};
-		expected.email = { size: 16, weight: "400", colour: primary, underline: true, height: 44 };
-		const hours = detailOf(page, "เวลาทำการ");
-		seen.hours = {
-			...(await textStyle(hours)),
-			text: await hours.evaluate((element) => (element as HTMLElement).innerText),
-		};
-		expected.hours = {
-			size: 16,
-			weight: "400",
-			colour: text,
-			underline: false,
-			text: values.opening_hours,
-		};
-		expect(seen, "each row's tile, term and value").toEqual(expected);
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		if ((await email.count()) !== 1) {
+			seen.email = "no card";
+			expected.email = "the email in the card";
+			return;
+		}
+		seen.words = [await address.innerText(), await hours.innerText()];
+		expected.words = [values.address, values.opening_hours];
+		const mail = () =>
+			email.evaluate((link) => {
+				const icon = link.querySelector("svg")!;
+				const style = getComputedStyle(link);
+				return {
+					icon: [
+						icon.classList.contains("lucide-mail"),
+						icon.getBoundingClientRect().width,
+						getComputedStyle(icon).color,
+						icon.getAttribute("aria-hidden"),
+						link.querySelectorAll("svg").length,
+					],
+					line: [style.textDecorationLine, style.textDecorationThickness],
+					look: [style.color, style.fontWeight, link.getBoundingClientRect().height],
+					under: Math.round(
+						link.getBoundingClientRect().top -
+							link.closest("dl > div")!.querySelector("dt")!.getBoundingClientRect().bottom,
+					),
+				};
+			});
+		const mailAs = (thickness: string) => ({
+			icon: [true, 20, primary, "true", 1],
+			line: ["underline", thickness],
+			look: [dark, "600", 44],
+			under: 6,
+		});
+		seen.email = await mail();
+		expected.email = mailAs("auto");
+		const rest = [await detailsCardLook(card), await shownBox(card)];
+		for (const [name, link, look, pointed] of [
+			["map", map, () => mapLinkLook(map), await mapLinkAsSpecified(page, true)],
+			["email", email, mail, mailAs("2px")],
+		] as const) {
+			await link.hover();
+			await page.waitForTimeout(400);
+			seen[`${name} under the pointer`] = [
+				await look(),
+				await detailsCardLook(card),
+				await shownBox(card),
+			];
+			expected[`${name} under the pointer`] = [pointed, ...rest];
+		}
+		seen.pressed = new Set(await drawingsPressed(hero));
+		expected.pressed = new Set([false]);
 	});
+	expect(seen, "the details card").toEqual(expected);
 });
 
-test("an empty value leaves its line out, and /contact still answers with no Office Contact set", async ({
-	page,
-}) => {
-	// Only a telephone number that is not one number, and a พิกัด with one number alone.
-	await withOfficeContact(
-		admin,
-		{ telephone: "054 591 234 ต่อ 12", coordinates: "18.4686" },
-		{},
-		async () => {
-			await page.goto("/contact");
-			await expect(page.getByRole("main").getByRole("term")).toHaveText(["โทรศัพท์"]);
-			await expect(detailOf(page, "โทรศัพท์")).toHaveText("054 591 234 ต่อ 12");
-			await expect(detailOf(page, "โทรศัพท์").getByRole("link")).toHaveCount(0);
-			await expect(page.getByRole("link", { name: /เปิดแผนที่/ })).toHaveCount(0);
-		},
-	);
-
-	await withOfficeContact(admin, {}, {}, async () => {
-		const response = await page.goto("/contact");
-		expect(response?.status(), "GET /contact with nothing set").toBe(200);
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText(CONTACT_TITLE);
-		await expect(page.getByRole("main").getByRole("term")).toHaveCount(0);
-		await expect(page.getByRole("heading", { name: CHANNELS_HEADING })).toHaveCount(0);
-		await expect(page.getByRole("list", { name: CHANNELS_HEADING })).toHaveCount(0);
-		await expect(page.getByRole("link", { name: "แจ้งเรื่องออนไลน์" })).toBeVisible();
-	});
-});
-
-test("an invalid พิกัด leaves out only เปิดแผนที่: the address and every other row stay as they are", async ({
+test("an invalid พิกัด leaves out only เปิดแผนที่: the address and every other row stay as they are; an email that is not one address is plain text", async ({
 	page,
 }) => {
 	// #510: out of range, degrees-minutes-seconds and a space-only separator, each beside a full
@@ -434,104 +523,21 @@ test("an invalid พิกัด leaves out only เปิดแผนที่:
 			};
 		});
 		expected[coordinates] = {
-			terms: ["ที่ตั้ง", "โทรศัพท์", "อีเมล", "เวลาทำการ"],
+			terms: ["ที่ตั้ง", "เวลาทำการ", "อีเมล", CHANNELS_TERM],
 			address: values.address,
 			map: 0,
 		};
 	}
-	expect(seen, "each invalid พิกัด").toEqual(expected);
-});
-
-test("each row shows only while its detail is set, in the card's order; a telephone number that is not one number is plain text at H3 size, semibold, in text-primary and not underlined, and an email that is not one address plain text", async ({
-	page,
-}) => {
-	const { values } = syntheticContact();
-	const cases: Array<[string, OfficeContactValues, string[]]> = [
-		["the coordinates alone", { coordinates: "18.4686, 100.1834" }, ["ที่ตั้ง"]],
-		[
-			"the telephone and the opening hours",
-			{ telephone: values.telephone, opening_hours: values.opening_hours },
-			["โทรศัพท์", "เวลาทำการ"],
-		],
-		[
-			"the address and the email",
-			{ address: values.address, email: values.email },
-			["ที่ตั้ง", "อีเมล"],
-		],
-	];
-	for (const [name, contact, terms] of cases) {
-		await withOfficeContact(admin, contact, {}, async () => {
-			await page.goto("/contact");
-			await expect(contactParts(page).card.getByRole("term"), name).toHaveText(terms);
-		});
-	}
-
-	const plainEmail = "a@example.invalid, b@example.invalid";
-	await withOfficeContact(
-		admin,
-		{ telephone: "054 591 234 ต่อ 12", email: plainEmail },
-		{},
-		async () => {
-			await page.goto("/contact");
-			await expect(detailOf(page, "อีเมล")).toHaveText(plainEmail);
-			await expect(detailOf(page, "อีเมล").getByRole("link")).toHaveCount(0);
-			await expect(detailOf(page, "โทรศัพท์").getByRole("link")).toHaveCount(0);
-			const telephone = detailOf(page, "โทรศัพท์").getByText("054 591 234 ต่อ 12", {
-				exact: true,
-			});
-			expect(await textStyle(telephone), "the telephone number as plain text").toEqual({
-				size: 24,
-				weight: "600",
-				colour: await tokenColor(page, "text-primary"),
-				underline: false,
-			});
-		},
-	);
-});
-
-test("with no detail set /contact has no card and its field ends 40 px under the lead below 640 px and 48 px from 640 px, with nothing over its edge; ช่องทางทางการ follows 32 px under the field below 1,024 px and 40 px from 1,024 px, and without a channel the routes take its place", async ({
-	page,
-}) => {
-	const { values, social } = syntheticContact();
-	const seen: Record<string, unknown> = {};
-	const expected: Record<string, unknown> = {};
-	const read = async (first: Locator) => {
-		const parts = contactParts(page);
-		const places: Record<number, unknown> = {};
-		for (const width of WIDTHS) {
-			await page.setViewportSize({ width, height: 900 });
-			const edge = await fieldEdge(parts.field, `at ${width} px`);
-			places[width] = {
-				fieldUnderLead: Math.round(edge - bottomOf(await boxOf(parts.lead, "the lead"))),
-				firstUnderField: Math.round((await boxOf(first, "the first section")).y - edge),
-			};
-		}
-		return places;
-	};
-	const expectedPlaces = Object.fromEntries(
-		WIDTHS.map((width) => [
-			width,
-			{ fieldUnderLead: width >= 640 ? 48 : 40, firstUnderField: width >= 1024 ? 40 : 32 },
-		]),
-	);
-
-	await withOfficeContact(admin, { line_url: values.line_url }, social, async () => {
+	const email = "a@example.invalid, b@example.invalid";
+	await withOfficeContact(admin, { email }, {}, async () => {
 		await page.goto("/contact");
-		const parts = contactParts(page);
-		await expect(parts.card, "no card").toHaveCount(0);
-		await expect(parts.pills).toHaveCount(3);
-		seen.channels = await read(parts.channels);
-		expected.channels = expectedPlaces;
+		const value = detailOf(page, "อีเมล");
+		seen.email = [await value.innerText(), await value.locator("a, svg").count()];
+		seen.emailUnderlined = (await textStyle(value)).underline;
 	});
-	await withOfficeContact(admin, {}, {}, async () => {
-		await page.goto("/contact");
-		const parts = contactParts(page);
-		await expect(parts.card, "no card").toHaveCount(0);
-		await expect(parts.channels, "no channels").toHaveCount(0);
-		seen.routes = await read(parts.routes[0]);
-		expected.routes = expectedPlaces;
-	});
-	expect(seen, "the field's end and what follows it, with no card").toEqual(expected);
+	expected.email = [email, 0];
+	expected.emailUnderlined = false;
+	expect(seen, "each invalid พิกัด, and two addresses").toEqual(expected);
 });
 
 test("/contact links the official channels that are set, each in a new tab, and no footer shows them", async ({
@@ -539,22 +545,11 @@ test("/contact links the official channels that are set, each in a new tab, and 
 }) => {
 	const { values, social, marker } = syntheticContact();
 	const expected = [
-		["Facebook (เว็บไซต์ภายนอก) (เปิดในแท็บใหม่)", `https://www.facebook.com/songhealth.${marker}`],
-		["LINE (เว็บไซต์ภายนอก) (เปิดในแท็บใหม่)", `https://lin.ee/${marker}`],
-		["YouTube (เว็บไซต์ภายนอก) (เปิดในแท็บใหม่)", `https://www.youtube.com/@songhealth${marker}`],
+		[`Facebook ${LEAVES_THE_SITE}`, `https://www.facebook.com/songhealth.${marker}`],
+		[`LINE ${LEAVES_THE_SITE}`, `https://lin.ee/${marker}`],
+		[`YouTube ${LEAVES_THE_SITE}`, `https://www.youtube.com/@songhealth${marker}`],
 	];
 	await withOfficeContact(admin, values, social, async () => {
-		await page.goto("/contact");
-		await expect(page.getByRole("heading", { level: 2, name: CHANNELS_HEADING })).toBeVisible();
-		const links = channelLinks(page);
-		await expect(links).toHaveCount(expected.length);
-		for (const [index, [name, href]] of expected.entries()) {
-			await expect(links.nth(index), name).toHaveAccessibleName(name);
-			await expect(links.nth(index)).toHaveAttribute("href", href);
-			await expect(links.nth(index)).toHaveAttribute("target", "_blank");
-			await expect(links.nth(index)).toHaveAttribute("rel", "noopener");
-		}
-
 		for (const path of ["/contact", "/"]) {
 			await page.goto(path);
 			await expect(
@@ -562,314 +557,260 @@ test("/contact links the official channels that are set, each in a new tab, and 
 				`the footer of ${path} (#693)`,
 			).toHaveCount(0);
 		}
-	});
-});
-
-test("ช่องทางทางการ follows 48 px under the card with the section heading of Feature 008 (the gradient tile with the 24 px share-2 and the label ติดต่อ), then 24 px under it, 28 px from 640 px, the channels as pills: white with a 1.5 px border-default edge, the network's name alone at body size, semibold, in brand-primary, and the 16 px arrow-up-right, 44 px high and 10 px apart, wrapping inside the column; brand-primary with white words under the pointer", async ({
-	page,
-}) => {
-	const { values, social } = syntheticContact();
-	await withOfficeContact(admin, values, social, async () => {
 		await page.goto("/contact");
-		const parts = contactParts(page);
-		await expect(parts.pills).toHaveCount(3);
-		const [white, primary, border] = await Promise.all(
-			["surface-base", "brand-primary", "border-default"].map((name) => tokenColor(page, name)),
-		);
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
-
-		const tile = parts.channelsHeading.locator('[aria-hidden="true"]').first();
-		const label = parts.channelsHeading.locator("p");
-		seen.heading = {
-			gradient: await tile.evaluate((element) =>
-				getComputedStyle(element).backgroundImage.startsWith("linear-gradient"),
-			),
-			icon: await tile.locator("svg.lucide-share-2").evaluate((element) => {
-				const { width, height } = element.getBoundingClientRect();
-				return [Math.round(width), Math.round(height)];
-			}),
-			label: (await label.textContent())?.trim(),
-			labelColour: (await textStyle(label)).colour,
-		};
-		expected.heading = { gradient: true, icon: [24, 24], label: "ติดต่อ", labelColour: primary };
-
-		const places: Record<number, unknown> = {};
-		const expectedPlaces: Record<number, unknown> = {};
-		for (const width of WIDTHS) {
-			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			const heading = await boxOf(parts.channelsHeading, `${at}: the heading`);
-			const list = await boxOf(channelLinks(page).first(), `${at}: the first pill`);
-			const pills = await parts.pills.evaluateAll((elements) =>
-				elements.map((element) => {
-					const { x, y, width, height } = element.getBoundingClientRect();
-					return { x, y, right: x + width, height };
-				}),
-			);
-			const column = await boxOf(parts.breadcrumb, `${at}: the breadcrumb`);
-			places[width] = {
-				underCard: Math.round(
-					(await boxOf(parts.channels, `${at}: ช่องทางทางการ`)).y -
-						bottomOf(await boxOf(parts.card, `${at}: the card`)),
-				),
-				pillsUnderHeading: Math.round(list.y - bottomOf(heading)),
-				heights: pills.map((pill) => Math.round(pill.height)),
-				apart: pills
-					.slice(1)
-					.map((pill, index) =>
-						Math.abs(pill.y - pills[index].y) < 1
-							? Math.round(pill.x - pills[index].right)
-							: Math.round(pill.y - pills[index].y - pills[index].height),
+		const { chips } = contactParts(page);
+		expect(
+			{
+				links: await chips.evaluateAll((links) =>
+					links.map((link) =>
+						["href", "target", "rel"].map((attribute) => link.getAttribute(attribute)),
 					),
-				inside: pills.every((pill) => pill.right <= column.x + column.width + 0.5),
-			};
-			expectedPlaces[width] = {
-				underCard: 48,
-				pillsUnderHeading: width >= 640 ? 28 : 24,
-				heights: [44, 44, 44],
-				apart: [10, 10],
-				inside: true,
-			};
-		}
-		seen.places = places;
-		expected.places = expectedPlaces;
-
-		const first = parts.pills.first();
-		seen.pill = {
-			// The words a citizen sees: the text the pill holds itself, without the note for
-			// assistive technology.
-			visible: await first.evaluate((element) =>
-				[...element.childNodes]
-					.filter((node) => node.nodeType === Node.TEXT_NODE)
-					.map((node) => node.textContent)
-					.join("")
-					.trim(),
-			),
-			arrow: await first.locator("svg.lucide-arrow-up-right").evaluate((element) => {
-				const { width, height } = element.getBoundingClientRect();
-				return [Math.round(width), Math.round(height)];
-			}),
-			look: await pillStyle(first),
-			edgeColour: await first.evaluate((element) => getComputedStyle(element).borderTopColor),
-			edgeWidth: await declaredBorderWidth(first),
-		};
-		expected.pill = {
-			visible: "Facebook",
-			arrow: [16, 16],
-			look: { fill: white, colour: primary, type: ["16px", "26px", "600"], edge: "1px" },
-			edgeColour: border,
-			edgeWidth: "1.5px",
-		};
-		await page.setViewportSize(DESKTOP_VIEWPORT);
-		await first.hover();
-		const hovered = await pillStyle(first);
-		seen.hovered = { fill: hovered.fill, colour: hovered.colour };
-		expected.hovered = { fill: primary, colour: white };
-		expect(seen, "the channels' heading and pills").toEqual(expected);
+				),
+				named: await Promise.all(
+					expected.map(([name]) => page.getByRole("link", { name, exact: true }).count()),
+				),
+			},
+			"the channels",
+		).toEqual({
+			links: expected.map(([, href]) => [href, "_blank", "noopener"]),
+			named: [1, 1, 1],
+		});
 	});
 });
 
-test("the two routes follow 48 px under the channels, or under the card without a channel: white cards with the card shadow and radius 24, side by side from 640 px and stacked below, 16 px apart and 20 px from 640 px; each with its 52 px gradient tile and 24 px icon, its H2 at H3 size, its sentence in text-secondary and its button with the 16 px arrow-right, semibold: แจ้งเรื่องออนไลน์ filled to the Feedback page, ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง outlined to the Health Service Directory", async ({
+test("each channel is a chip with its name and, 6 px after it, the 16 px arrow-up-right alone, no brand mark: a pill of surface-soft with a 1 px border-default edge, brand-primary under the pointer, 15 px medium words in text-primary, 16 px inside its sides, 44 px high; the chips stand 6 px under their term and 8 px apart, and all seven stay inside the card at every width, wrapping where one row has no room", async ({
 	page,
 }) => {
-	const { values, social } = syntheticContact();
-	const [white, primary, secondary, input] = await (async () => {
-		await page.goto("/contact");
-		return Promise.all(
-			["surface-base", "brand-primary", "text-secondary", "border-input"].map((name) =>
-				tokenColor(page, name),
-			),
-		);
-	})();
+	const { values, marker } = syntheticContact();
+	const { card, chips } = contactParts(page);
 	const seen: Record<string, unknown> = {};
-	const expected: Record<string, unknown> = {};
-
-	await withOfficeContact(admin, values, social, async () => {
+	const expected: typeof seen = {};
+	await withOfficeContact(admin, values, sevenHandles(marker), async () => {
 		await page.goto("/contact");
-		const parts = contactParts(page);
-		const cards: Record<string, unknown> = {};
-		for (const [index, route] of ROUTES.entries()) {
-			const card = parts.routes[index];
-			await expect(card.getByRole("heading", { level: 2 })).toHaveText(route.heading);
-			await expect(card.getByText(route.sentence, { exact: true })).toBeVisible();
-			const button = card.getByRole("link", { name: route.button, exact: true });
-			await expect(button).toHaveAttribute("href", route.href);
-			const tile = card.locator('[aria-hidden="true"]').first();
-			cards[route.heading] = {
-				look: await card.evaluate((element) => {
-					const style = getComputedStyle(element);
+		const look = () =>
+			chips.evaluateAll((all) =>
+				all.map((chip) => {
+					const style = getComputedStyle(chip);
+					const icons = [...chip.querySelectorAll("svg, img")];
+					const name = document.createRange();
+					name.selectNodeContents(
+						[...chip.childNodes].find((node) => node.textContent?.trim()) ?? chip,
+					);
+					const said = name.getBoundingClientRect();
+					const box = chip.getBoundingClientRect();
+					const last = icons.at(-1)?.getBoundingClientRect();
 					return {
-						fill: style.backgroundColor,
-						corners: style.borderTopLeftRadius,
-						shadow: style.boxShadow,
+						across: last && [
+							Math.round(said.left - box.left),
+							Math.round(last.left - said.right),
+							Math.round(box.right - last.right),
+						],
+						words: [...chip.childNodes]
+							.filter((node) => node.nodeType === Node.TEXT_NODE)
+							.map((node) => node.textContent?.trim())
+							.join(""),
+						icons: icons.map((icon) => [
+							icon.classList.contains("lucide-arrow-up-right"),
+							icon.getBoundingClientRect().width,
+							icon.getAttribute("aria-hidden"),
+						]),
+						text: [style.fontSize, style.fontWeight, style.color, style.textDecorationLine],
+						pill: [style.backgroundColor, style.borderTopWidth, style.borderTopLeftRadius],
+						edge: style.borderTopColor,
 					};
 				}),
-				tile: await tile.evaluate((element) => {
-					const { width, height } = element.getBoundingClientRect();
-					return {
-						size: [Math.round(width), Math.round(height)],
-						gradient: getComputedStyle(element).backgroundImage.startsWith("linear-gradient"),
-					};
-				}),
-				icon: await tile.locator(`svg.lucide-${route.icon}`).count(),
-				heading: (await textStyle(card.getByRole("heading", { level: 2 }))).size,
-				sentence: (await textStyle(card.getByText(route.sentence, { exact: true }))).colour,
-				button: {
-					...(await pillStyle(button)),
-					arrow: await button.locator("svg.lucide-arrow-right").evaluate((element) => {
-						const { width, height } = element.getBoundingClientRect();
-						return [Math.round(width), Math.round(height)];
-					}),
-					height: Math.round((await boxOf(button, `${route.button}`)).height),
-				},
-			};
-		}
-		seen.cards = cards;
-		const shadow = await tokenShadow(page, "card");
-		expected.cards = Object.fromEntries(
-			ROUTES.map((route) => [
-				route.heading,
-				{
-					look: { fill: white, corners: "24px", shadow },
-					tile: { size: [52, 52], gradient: true },
-					icon: 1,
-					heading: 24,
-					sentence: secondary,
-					button: {
-						fill: route.filled ? primary : white,
-						colour: route.filled ? white : primary,
-						type: ["14px", "22px", "600"],
-						edge: route.filled ? "0px" : "1px",
-						arrow: [16, 16],
-						height: 44,
-					},
-				},
-			]),
-		);
-		await expect(parts.routes[1].getByRole("link"), "the outlined button's edge").toHaveCSS(
-			"border-top-color",
-			input,
-		);
-
-		const places: Record<number, unknown> = {};
-		const expectedPlaces: Record<number, unknown> = {};
-		for (const width of WIDTHS) {
+			);
+		const edge = await tokenColor(page, "border-default");
+		const chipAs = async (words: string) => ({
+			words,
+			// 16 px of room and the 1 px edge at each side.
+			across: [17, 6, 17],
+			icons: [[true, 16, "true"]],
+			text: ["15px", "500", await tokenColor(page, "text-primary"), "none"],
+			pill: [await tokenColor(page, "surface-soft"), "1px", "999px"],
+			edge,
+		});
+		const all = await Promise.all(SEVEN_CHANNELS.map(chipAs));
+		seen.look = await look();
+		expected.look = all;
+		for (const width of HERO_WIDTHS) {
 			await page.setViewportSize({ width, height: 900 });
-			const at = `at ${width} px`;
-			const [first, second] = await Promise.all(
-				parts.routes.map((route, index) => boxOf(route, `${at}: route ${index + 1}`)),
+			const holder = await shownBox(card);
+			const term = await shownBox(card.getByRole("term").last());
+			const boxes = await chips.evaluateAll((links) =>
+				links.map((link) => link.getBoundingClientRect().toJSON() as DOMRect),
 			);
-			places[width] = {
-				underChannels: Math.round(
-					first.y - bottomOf(await boxOf(parts.channels, `${at}: ช่องทางทางการ`)),
-				),
-				apart:
-					Math.abs(first.y - second.y) < 1
-						? ["across", Math.round(second.x - first.x - first.width)]
-						: ["down", Math.round(second.y - bottomOf(first))],
-				// How far the words of each button lie inside its pill, above and below: a label that
-				// wraps keeps them 8 px inside, its lines centred, as the download's pill (DESIGN.md
-				// §7.3).
-				wordsInside: await Promise.all(
-					ROUTES.map(({ button }, index) =>
-						wordsInside(parts.routes[index].getByRole("link", { name: button, exact: true })),
-					),
-				),
+			const gaps = boxes.slice(1).map((box, index) => {
+				const before = boxes[index];
+				return Math.round(box.y > before.y + 1 ? box.y - before.bottom : box.x - before.right);
+			});
+			seen[width] = {
+				count: boxes.length,
+				gaps: [...new Set(gaps)],
+				heights: [...new Set(boxes.map((box) => Math.round(box.height)))],
+				under: term && boxes[0] && Math.round(boxes[0].y - term.y - term.height),
+				outside: boxes.filter(
+					(box) => !holder || box.x < holder.x || box.right > holder.x + holder.width,
+				).length,
+				wraps: new Set(boxes.map((box) => Math.round(box.y))).size > 1,
 			};
-			expectedPlaces[width] = {
-				underChannels: 48,
-				apart: width >= 640 ? ["across", 20] : ["down", 16],
-				wordsInside: [true, true],
+			expected[width] = {
+				count: 7,
+				gaps: [8],
+				heights: [44],
+				under: 6,
+				outside: 0,
+				// At 1,023 px the card is as wide as the page, and the seven share a row.
+				wraps: width !== 1023,
 			};
 		}
-		seen.places = places;
-		expected.places = expectedPlaces;
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		if ((await chips.count()) > 0) await chips.first().hover();
+		await page.waitForTimeout(400);
+		seen.pointed = (await look()).map((chip) => chip.edge);
+		expected.pointed = [await tokenColor(page, "brand-primary"), ...Array<string>(6).fill(edge)];
 	});
-
-	// Every detail, and neither LINE nor a `social` handle.
-	await withOfficeContact(admin, { ...values, line_url: null }, {}, async () => {
-		await page.goto("/contact");
-		const parts = contactParts(page);
-		await expect(parts.channels, "no channels").toHaveCount(0);
-		const underCard: Record<number, number> = {};
-		for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-			await page.setViewportSize(viewport);
-			underCard[viewport.width] = Math.round(
-				(await boxOf(parts.routes[0], "the first route")).y -
-					bottomOf(await boxOf(parts.card, "the card")),
-			);
-		}
-		seen.underCard = underCard;
-		expected.underCard = { 375: 48, 1440: 48 };
-	});
-	expect(seen, "the two routes").toEqual(expected);
+	expect(seen, "the chips").toEqual(expected);
 });
 
-test("the complaint and feedback call to action leads to the Feedback page, and facility contacts to the Health Service Directory", async ({
+test("the two routes are Service cards on the page's tint, ร้องเรียนและเสนอแนะ in peach with a complaint, then ติดต่อหน่วยบริการสุขภาพ in sky with a station: each one link named by its H2 alone over its sentence, with no button words; one to a row below 640 px and two from 640 px, all of a row as high, 12 px apart, 16 px from 768 px and 24 px from 1,100 px, with the same room over and under them", async ({
 	page,
 }) => {
 	await page.goto("/contact");
-	const complaints = page.getByRole("region", { name: "ร้องเรียนและเสนอแนะ" });
-	await expect(complaints.getByRole("link", { name: "แจ้งเรื่องออนไลน์" })).toHaveAttribute(
-		"href",
-		"/contact/feedback",
-	);
-	const facilities = page.getByRole("region", { name: "ติดต่อหน่วยบริการสุขภาพ" });
-	await expect(
-		facilities.getByRole("link", { name: "ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง" }),
-	).toHaveAttribute("href", "/health-services");
-
-	await complaints.getByRole("link", { name: "แจ้งเรื่องออนไลน์" }).click();
-	await expect(page).toHaveURL("/contact/feedback");
+	const { list, routes: cards } = contactParts(page);
+	const seen: Record<string, unknown> = {
+		cards: await cards.evaluateAll((all) =>
+			all.map((card) => [
+				card.querySelector("h2")?.textContent.trim(),
+				[...card.querySelectorAll("a")].map((link) => link.getAttribute("href")),
+				card.querySelectorAll("svg.lucide-arrow-right").length,
+				card.querySelectorAll("svg.lucide").length,
+			]),
+		),
+		named: await Promise.all(
+			ROUTES.map(({ title }) => cards.getByRole("link", { name: title, exact: true }).count()),
+		),
+		drawings: (await list.count()) === 1 && (await drawingsShown(list)),
+		tints: await serviceCardTints(cards),
+		sameTab: await cards.locator("a[target]").count(),
+	};
+	const expected: typeof seen = {
+		cards: ROUTES.map(({ title, href }) => [title, [href], 1, 1]),
+		named: [1, 1],
+		drawings: { names: ROUTES.map(({ drawing }) => drawing), hidden: true },
+		tints: await Promise.all(ROUTES.map(({ tint }) => tokenColor(page, tint))),
+		sameTab: 0,
+	};
+	const ground = await tokenColor(page, "bg-page");
+	for (const width of [320, 375, 639, 640, 767, 768, 1023, 1024, 1099, 1100, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		const [first, second] = [await shownBox(cards.nth(0)), await shownBox(cards.nth(1))];
+		const wide = width >= 640;
+		const room = Math.round(fluid(width, 28, 0.04, 56));
+		seen[width] = first &&
+			second && {
+				lines: [await linesOf(cards.nth(0)), await linesOf(cards.nth(1))],
+				rows: await itemsPerRow(cards),
+				apart: Math.round(
+					wide ? second.x - first.x - first.width : second.y - first.y - first.height,
+				),
+				alike: !wide || Math.abs(first.height - second.height) < 1,
+				section: await sectionAround(list),
+			};
+		expected[width] = {
+			lines: ROUTES.map(({ title, summary }) => [title, summary]),
+			rows: wide ? [2] : [1, 1],
+			apart: width >= 1100 ? 24 : width >= 768 ? 16 : 12,
+			alike: true,
+			section: [ground, room, room],
+		};
+	}
+	expect(seen, "the two routes").toEqual(expected);
 });
 
-test("/contact moves only when motion is allowed: the heading block and then the lead rise in as the page opens while the breadcrumb, the card, the channels and the routes show at once; with reduced motion preferred, and on paper, nothing moves, and the page's height and each part's place are the same either way", async ({
+test("each route opens its page from its drawing, its sentence, its lower corner and by Enter: the Feedback page, and the Health Service Directory; under the pointer and on the keyboard's focus it takes the lifted shadow, and with motion allowed it rises 4 px", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	const seen: Record<string, unknown> = {};
+	const expected: typeof seen = {};
+	await page.goto("/contact");
+	const lifted = await tokenShadow(page, "lift");
+	for (const [index, { title, href, summary }] of ROUTES.entries()) {
+		const card = contactParts(page).routes.nth(index);
+		seen[title] = await serviceCardAnswers(page, "/contact", card, [
+			card.locator('[data-testid^="drawing-"]'),
+			card.getByText(summary, { exact: true }),
+		]);
+		expected[title] = { opened: [href], shadows: ["none", lifted, lifted], risen: href };
+	}
+	expect(seen).toEqual(expected);
+});
+
+test("/contact moves only when motion is allowed: its hero, its number and its card show at once, each drawing there plays one round, and a route below the window waits and shows as it comes in or takes the keyboard's focus; with reduced motion preferred, and on paper, nothing moves; under forced colours the card, each chip and each route keep an edge, and the hero draws no light", async ({
 	page,
 }) => {
 	const { values, social } = syntheticContact();
+	const { hero, title, lead, telephone, card, chips, routes } = contactParts(page);
 	await withOfficeContact(admin, values, social, async () => {
-		const parts = contactParts(page);
-		const atOnce: Array<[string, Locator]> = [
-			["the breadcrumb", parts.breadcrumb],
-			["the card", parts.card],
-			["ช่องทางทางการ", parts.channels],
-			...ROUTES.map(({ heading }, index): [string, Locator] => [heading, parts.routes[index]]),
-		];
-		const { seen, expected } = await readHeaderMotion(
-			page,
-			"/contact",
-			[
-				["the H1", parts.title],
-				["the lead", parts.lead, 0.1],
-			],
-			atOnce,
-			[["the field", parts.field], ["the H1", parts.title], ...atOnce],
-			false,
-		);
-		expect(seen, "the motion, and nothing moving without it").toEqual(expected);
+		const motion = await itemPageMotion(page, "/contact", {
+			hero,
+			parts: [title, lead, telephone, card],
+			last: routes.last(),
+		});
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await page.goto("/contact");
+		const surfaces = routes.getByTestId("service-surface");
+		const edges = await edgesUnderForcedColours(page, [
+			card,
+			...[0, 1, 2].map((index) => chips.nth(index)),
+			surfaces.nth(0),
+			surfaces.nth(1),
+		]);
+		await page.emulateMedia({ forcedColors: "active" });
+		expect({ ...motion, edges, lights: await lightsOf(hero) }).toEqual({
+			...itemPageMotionAsSpecified(DRAWINGS, 4),
+			edges: Array(6).fill(true),
+			lights: [],
+		});
 	});
 });
 
 test.describe("without JavaScript", () => {
 	test.use({ javaScriptEnabled: false });
 
-	test("/contact shows its heading on the field, the card, the channels and the routes whole, at 375 and 1440 px", async ({
+	test("/contact shows its words, its number, its card and the two routes whole, at 375 and 1440 px, and a route opens its page", async ({
 		page,
 	}) => {
 		const { values, social } = syntheticContact();
 		await withOfficeContact(admin, values, social, async () => {
-			await page.goto("/contact");
-			const parts = contactParts(page);
-			const { seen, expected } = await readWholeAtTwoWidths(page, [
-				["the breadcrumb", parts.breadcrumb],
-				["the H1", parts.title],
-				["the lead", parts.lead],
-				["the card", parts.card],
-				["ช่องทางทางการ", parts.channels],
-				...ROUTES.map(({ heading }, index): [string, Locator] => [heading, parts.routes[index]]),
-			]);
-			expect(seen, "the page whole without JavaScript").toEqual(expected);
+			const { breadcrumb, title, lead, telephone, card, routes } = contactParts(page);
+			const seen: Record<string, unknown> = {};
+			for (const width of [375, 1440]) {
+				await page.setViewportSize({ width, height: 900 });
+				await page.goto("/contact");
+				const whole: boolean[] = [];
+				for (const part of [
+					breadcrumb,
+					title,
+					lead,
+					telephone,
+					card,
+					routes.first(),
+					routes.last(),
+				]) {
+					if ((await part.count()) === 1) await part.scrollIntoViewIfNeeded();
+					whole.push(await shownWhole(part));
+				}
+				seen[width] = whole;
+			}
+			if ((await routes.count()) > 0) {
+				await routes.first().getByRole("link").click();
+				await page.waitForURL("/contact/feedback");
+			}
+			seen.opened = shownAddress(page);
+			const whole = Array<boolean>(7).fill(true);
+			expect(seen).toEqual({ 375: whole, 1440: whole, opened: "/contact/feedback" });
 		});
 	});
 });
@@ -888,22 +829,65 @@ test.describe("accessibility and reflow", () => {
 			};
 			const { values, social } = syntheticContact();
 			await withOfficeContact(admin, values, social, () => check("with Office Contact set"));
+			await withOfficeContact(admin, { telephone: values.telephone }, {}, () =>
+				check("with the telephone number alone"),
+			);
 			await withOfficeContact(admin, {}, {}, () => check("with nothing set"));
 		});
 	}
 
-	test("/contact does not scroll sideways and cuts no text off at 375 and 320 px, even with a long email address", async ({
+	test("the keyboard goes from the breadcrumb to the number, the map, the email, the channels and the two routes, each ring whole and through no text, and every target is 44 px high and wide at least", async ({
 		page,
 	}) => {
 		const { values, social } = syntheticContact();
-		const email = `songhealth-district-public-health-office-${crypto.randomUUID()}@example.invalid`;
-		await withOfficeContact(admin, { ...values, email }, social, async () => {
-			for (const viewport of [PHONE_VIEWPORT, MOBILE_VIEWPORT]) {
-				await page.setViewportSize(viewport);
-				await page.goto("/contact");
-				await expectNoHorizontalScroll(page, `/contact at ${viewport.width} px`);
-				await expectNoTextCutOff(page, `/contact at ${viewport.width} px`);
-			}
+		await withOfficeContact(admin, values, social, async () => {
+			await page.goto("/contact");
+			const { main, hero, breadcrumb, list } = contactParts(page);
+			expect(
+				await itemPageKeyboard(page, { main, breadcrumb, parts: [hero, list], stops: 8 }),
+			).toEqual({
+				order: [
+					"tel:054591234",
+					"https://www.google.com/maps/search/?api=1&query=18.4686%2C100.1834",
+					`mailto:${values.email}`,
+					`https://www.facebook.com/${social.facebook}`,
+					values.line_url,
+					`https://www.youtube.com/${social.youtube}`,
+					"/contact/feedback",
+					"/health-services",
+				],
+				small: [[], [], [], []],
+				crossed: [],
+			});
 		});
+	});
+
+	test("every text of /contact is whole from 320 to 1,440 px, as it is, with SC 1.4.12's spacing and at a text size of 200%, and no drawing reaches a word: with two telephone numbers, a long address, a long email address and all seven channels, with one long number, and with the number alone", async ({
+		page,
+		playwright,
+		baseURL,
+	}) => {
+		test.setTimeout(240_000);
+		const { values, marker } = syntheticContact();
+		const long = {
+			...values,
+			telephone: TWO_NUMBERS,
+			address: `${SYNTHETIC_FIXTURE_MARK} อาคารศูนย์ราชการประจำอำเภอ ชั้นที่สอง เลขที่ 999/99 หมู่ที่ 11 ถนนยันตรกิจโกศล ตำบลบ้านกลาง ${marker}\nอำเภอสอง จังหวัดแพร่ 54120`,
+			email: `songhealth-district-public-health-office-${crypto.randomUUID()}@example.invalid`,
+		};
+		const states: Array<[string, OfficeContactValues, Record<string, string>]> = [
+			["the longest of every part", long, sevenHandles(marker)],
+			["one long number", { ...long, telephone: "(+66) 54 - 591 - 234 - 567" }, {}],
+			["the number alone", { telephone: TWO_NUMBERS }, {}],
+		];
+		const faults: string[] = [];
+		for (const [name, contact, social] of states) {
+			await withOfficeContact(admin, contact, social, () =>
+				expectTextsWhole({ page, playwright, baseURL }, [
+					[`/contact, ${name}`, (at) => at.goto("/contact")],
+				]).catch((error: Error) => void faults.push(error.message)),
+			);
+		}
+		expect(faults).toEqual([]);
 	});
 });

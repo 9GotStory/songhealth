@@ -294,38 +294,6 @@ export async function expectNoTextCutOff(page: Page, label: string, part = "body
 }
 
 /**
- * Whether the words of `button`, a pill, lie at least 8 px inside it, above and below, on every
- * line they take, with each line centred on the others, as a download's pill keeps a label that
- * wraps (DESIGN.md §7.3; #369).
- */
-export function wordsInside(button: Locator): Promise<boolean> {
-	return button.evaluate((element) => {
-		const own = element.getBoundingClientRect();
-		const lines: DOMRect[] = [];
-		for (const node of element.childNodes) {
-			if (node.nodeType !== Node.TEXT_NODE || !node.textContent!.trim()) continue;
-			const words = document.createRange();
-			words.selectNodeContents(node);
-			lines.push(...words.getClientRects());
-		}
-		const top = Math.min(...lines.map(({ top }) => top));
-		const bottom = Math.max(...lines.map(({ bottom }) => bottom));
-		const centres = [...new Set(lines.map((line) => Math.round(line.top)))].map((lineTop) => {
-			const line = lines.filter((rect) => Math.abs(Math.round(rect.top) - lineTop) <= 2);
-			return (
-				(Math.min(...line.map((rect) => rect.left)) + Math.max(...line.map((rect) => rect.right))) /
-				2
-			);
-		});
-		return (
-			top - own.top >= 7.5 &&
-			own.bottom - bottom >= 7.5 &&
-			Math.max(...centres) - Math.min(...centres) <= 1
-		);
-	});
-}
-
-/**
  * Run axe with the WCAG 2.2 AA tag set and the page-structure rules on the page as it is now,
  * scrolled back to its top, and
  * fail with a readable summary (rule, impact and the offending nodes) on any violation. Fail too on
@@ -2270,7 +2238,7 @@ async function expectHeadingAtWidth(
  * it (#312 retro). A disclosure's `summary` takes focus too, as a MOIT's Requirement card's head
  * does over the field's edge (#396).
  */
-export async function ringsOverFieldUnbanded(
+async function ringsOverFieldUnbanded(
 	block: Locator,
 	field: Locator,
 	surfaceBase: string,
@@ -2575,18 +2543,6 @@ export async function keyboardHrefsFrom(page: Page, start: Locator, count: numbe
 export const gutterAt = (width: number) => (width < 768 ? 16 : width < 1100 ? 24 : 40);
 
 /**
- * A page as it lies on the deep field, such as /contact: the field, the breadcrumb and the title.
- */
-export function fieldParts(page: Page) {
-	const field = deepField(page);
-	return {
-		field,
-		breadcrumb: field.getByRole("navigation", { name: "เส้นทางนำทาง" }),
-		title: field.getByRole("heading", { level: 1 }),
-	};
-}
-
-/**
  * The border width the stylesheet gives `part`, as written: Chromium draws a border in whole pixels
  * and reports a 1.5 px one as 1 px in its computed style, at one or two device pixels to the CSS
  * pixel alike (Playwright 1.63.0's Chromium), so the drawn width cannot tell 1.5 px from 1 px.
@@ -2607,12 +2563,6 @@ export function declaredBorderWidth(part: Locator) {
 		for (const sheet of document.styleSheets) read(sheet.cssRules);
 		return widths.at(-1) ?? "none";
 	});
-}
-
-/** Where the field's lower edge lies in the window, as the page is laid out now. */
-export async function fieldEdge(field: Locator, label: string): Promise<number> {
-	const box = await boxOf(field, `${label}: the field`);
-	return box.y + box.height;
 }
 
 /** A pill's fill, words' colour, type (size, line, weight) and edge, as the page is now. */
@@ -3009,6 +2959,7 @@ const DRAWING_MOVES: Record<string, string[]> = {
 	station: ["translate"],
 	chart: ["translate"],
 	complaint: ["scale"],
+	phone: ["rotate", "scale"],
 };
 
 /** The one round of each drawing named, as the page opens unless `waits` says otherwise. */
@@ -4030,6 +3981,100 @@ export const mapOf = (name: string, href = AT_SONG_MAP) => [
 	"_blank",
 	"noopener",
 ];
+
+/** The underlined "เปิดแผนที่" of a row or of a page's card, its two icons and its height. */
+export const mapLinkLook = (map: Locator) =>
+	map.evaluate((link) => {
+		const { color, fontSize, fontWeight, backgroundColor, borderTopWidth } = getComputedStyle(link);
+		const { textDecorationLine, textDecorationThickness, textUnderlineOffset } =
+			getComputedStyle(link);
+		const box = link.getBoundingClientRect();
+		const words = document.createRange();
+		words.selectNodeContents(
+			[...link.childNodes].find((node) => node.textContent?.includes("เปิดแผนที่"))!,
+		);
+		const said = words.getBoundingClientRect();
+		return {
+			words: [color, fontSize, fontWeight],
+			pill: [backgroundColor, borderTopWidth],
+			underline: [textDecorationLine, textDecorationThickness, textUnderlineOffset],
+			height: Math.round(box.height),
+			icons: [...link.querySelectorAll("svg")].map((icon) => {
+				const drawn = icon.getBoundingClientRect();
+				return [
+					["map-pin", "arrow-up-right"].find((name) => icon.classList.contains(`lucide-${name}`)),
+					Math.round(drawn.width),
+					drawn.right <= said.left ? "before" : drawn.left >= said.right - 1 ? "after" : "over",
+					icon.getAttribute("aria-hidden"),
+				];
+			}),
+		};
+	});
+
+/** The same as the Product Owner has it (#706 comment 8207951842, item 1). */
+export const mapLinkAsSpecified = async (page: Page, pointed = false) => ({
+	words: [await tokenColor(page, "brand-dark"), "16px", "600"],
+	pill: ["rgba(0, 0, 0, 0)", "0px"],
+	underline: ["underline", pointed ? "2px" : "auto", "4px"],
+	height: 44,
+	icons: [
+		["map-pin", 20, "before", "true"],
+		["arrow-up-right", 16, "after", "true"],
+	],
+});
+
+/**
+ * The white card of an item's details in a light hero whose rows are pairs of a `dl`, a Health
+ * Service's place and contact or the office's: its look, the room inside it, the heading and each
+ * pair's type, the gaps between them and the parts that are neither a term nor its words.
+ */
+export const detailsCardLook = (card: Locator) =>
+	card.evaluate((card) => {
+		const px = (length: number) => Math.round(length);
+		const heading = card.querySelector("h2");
+		const pairs = [...card.querySelectorAll("dl > div")];
+		if (!heading || pairs.length === 0) return "a part is missing";
+		const box = (part: Element) => part.getBoundingClientRect();
+		const [holder, title] = [box(card), box(heading)];
+		const look = getComputedStyle(card);
+		const type = (part: Element) => {
+			const { fontSize, fontWeight, color } = getComputedStyle(part);
+			return [fontSize, fontWeight, color];
+		};
+		return {
+			card: [look.borderTopLeftRadius, look.backgroundColor, look.boxShadow],
+			inside: [px(title.left - holder.left), px(title.top - holder.top)],
+			after: px(holder.bottom - box(pairs.at(-1)!).bottom),
+			heading: type(heading),
+			apart: [
+				px(box(pairs[0]).top - title.bottom),
+				...pairs.slice(1).map((pair, index) => px(box(pair).top - box(pairs[index]).bottom)),
+			],
+			lines: pairs.map((pair) => getComputedStyle(pair).borderTopWidth),
+			tiles: card.querySelectorAll("dt svg, dl > div > :not(dt, dd)").length,
+			terms: pairs.map((pair) => type(pair.querySelector("dt")!)),
+			words: pairs.map((pair) => type(pair.querySelector("dd")!)),
+		};
+	});
+
+/**
+ * The same as spec #692 "The hero (every page)" has it, in a window of `width`, with `rows` pairs
+ * `gap` px apart, 12 in a Health Service's card (DESIGN.md §9.8).
+ */
+export async function detailsCardAsSpecified(page: Page, width: number, rows: number, gap = 12) {
+	const inside = Math.round(fluid(width, 16, 0.024, 28));
+	return {
+		card: ["28px", await tokenColor(page, "surface-base"), await tokenShadow(page, "lift")],
+		inside: [inside, inside],
+		after: Math.round(fluid(width, 40, 0.046, 64)),
+		heading: ["22px", "500", await tokenColor(page, "brand-dark")],
+		apart: [14, ...Array<number>(rows - 1).fill(gap)],
+		lines: Array(rows).fill("0px"),
+		tiles: 0,
+		terms: Array(rows).fill(["14px", "400", await tokenColor(page, "text-secondary-on-soft")]),
+		words: Array(rows).fill(["16px", "400", await tokenColor(page, "text-primary")]),
+	};
+}
 
 /** The colour each Service card of `cards` starts its tint with (ServiceCard.astro). */
 export const serviceCardTints = (cards: Locator) =>

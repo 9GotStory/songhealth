@@ -4,14 +4,12 @@
 // renders nothing without both. Its accessible name says it opens a new tab. It ends in
 // arrow-up-right, the site's icon for a link that leaves it (Product Owner, 2026-10-31: #51 comment
 // 6536052180), which is decorative (docs/agents/lucide-astro-1.59.0.md). In the Homepage's Contact
-// panel it is underlined text in place of the outlined pill (Feature 021 #697).
+// panel it is underlined text (Feature 021 #697).
 //
-// A Health Service's place, in a directory row and in the card of its page's hero, is underlined
-// text at 600 with the 20 px map-pin before it (Product Owner, 2026-12-30: #706 comment 8207951842,
-// item 1), and so is the office's in "ติดต่อทางอื่น" on the Feedback page (#711). A Health Service's
-// takes its shown name as `context`, read after the visible words by
-// assistive technology only, so a page of rows tells its maps apart (WCAG 2.2 SC 2.4.4, 2.5.3), as
-// a file row's download does.
+// A `place`, in a row or in a card of details, is underlined text at 600 with the 20 px map-pin
+// before it (Product Owner, 2026-12-30: #706 comment 8207951842, item 1). A Health Service's takes
+// its shown name as `context`, read after the visible words by assistive technology only, so a page
+// of rows tells its maps apart (WCAG 2.2 SC 2.4.4, 2.5.3), as a file row's download does.
 import ArrowUpRight from "@lucide/astro/icons/arrow-up-right";
 import MapPin from "@lucide/astro/icons/map-pin";
 import { mapHref } from "../lib/map-link";
@@ -19,30 +17,29 @@ import { mapHref } from "../lib/map-link";
 interface Props {
 	latitude: number | null | undefined;
 	longitude: number | null | undefined;
-	/**
-	 * The outlined pill, underlined text, or a place's row, underlined and semibold with
-	 * the map-pin before the words.
-	 */
-	variant?: "pill" | "text" | "place";
+	/** Underlined text, or a place's row, semibold too with the map-pin before the words. */
+	variant: "text" | "place";
 	/** Read after the words by assistive technology only, such as the place's name. */
 	context?: string;
 	/** Where the link sits in its parent. */
 	class?: string;
 }
 
-const { latitude, longitude, variant = "pill", context, class: className } = Astro.props;
+const { latitude, longitude, variant, context, class: className } = Astro.props;
 const href = mapHref(latitude, longitude);
-const underlined = "text-brand-dark underline underline-offset-4 hover:decoration-2";
 const look = {
-	pill: "gap-2 rounded-pill border border-border-input px-5 text-label text-brand-primary hover:bg-surface-soft",
-	text: `${underlined} gap-1.5 font-medium`,
-	place: `${underlined} gap-2 text-copy font-semibold`,
+	text: "gap-1.5 font-medium",
+	place: "gap-2 text-copy font-semibold",
 }[variant];
 ---
 
 {href && (
 	<a
-		class:list={["inline-flex min-h-11 items-center", look, className]}
+		class:list={[
+			"inline-flex min-h-11 items-center text-brand-dark underline underline-offset-4 hover:decoration-2",
+			look,
+			className,
+		]}
 		href={href}
 		target="_blank"
 		rel="noopener"

@@ -115,8 +115,8 @@ describe("Office Contact's coordinates from พิกัด", () => {
 	});
 });
 
-describe("whether /contact shows Office Contact's card", () => {
-	// Feature 012 #369 (spec #365 decision 9): with no detail set /contact has no card.
+describe("whether the Feedback page shows Office Contact's card", () => {
+	// #711 comment 8255348948, item 4: with no detail set the page has no card.
 	it("shows it while any detail is set: the address, both coordinates, the telephone, the email or the opening hours", () => {
 		for (const contact of [
 			{ address: "123 หมู่ 1" },

@@ -3,70 +3,50 @@
 // §10, `03` §12).
 //
 // /contact is the office's canonical contact page. It shows the Office Contact staff keep on the
-// Office Contact plugin's settings form (src/lib/office-contact.ts) as OfficeContactDetails does:
-// the address with the "เปิดแผนที่" link, the telephone number, the email address and the opening
-// hours, each line only when it is set, and none at all while nothing is; the page still answers.
-// The official channels follow: the native `social` settings and LINE, each a link to another
-// website. Complaints, compliments and suggestions go to the Feedback page, /contact/feedback
-// (Feature 018 #513; #512 comment 7557355131, item 1), and the Health Services keep their own
-// contacts in the Health Service Directory (`03` §12). The page lives in its folder's index so the
-// Feedback page sits under its address. No map is embedded (approved
-// Q3). The page belongs to no main-navigation section: the foot of the menu's panel links here.
+// Office Contact plugin's settings form (src/lib/office-contact.ts) and the official channels: the
+// native `social` settings and LINE, each a link to another website. Complaints, compliments and
+// suggestions go to the Feedback page, /contact/feedback (Feature 018 #513; #512 comment
+// 7557355131, item 1), and the Health Services keep their own contacts in the Health Service
+// Directory (`03` §12). The page lives in its folder's index so the Feedback page sits under its
+// address. No map is embedded (approved Q3). The page belongs to no main-navigation section: the
+// foot of the menu's panel links here.
 //
-// The page opens on the list's deep field with the list heading (Feature 012 #369; spec #365
-// decisions 4, 8, 9 and 13, "`/contact`"; ListHeading), under the label "ติดต่อ" with the
-// headset icon. Over the field's lower edge, as a list's ListBody, lies
-// the details card; with no detail set there is none, and the field ends under the lead with
-// nothing over its edge (decision 9). 48 px under the card, or 32 px under the field below `lg` and
-// 40 px from `lg`, "ช่องทางทางการ" under a section heading with an icon tile (SectionHeading:
-// `share-2`, the label "ติดต่อ"), 24 px and from `sm` 28 px over its pills, each the network's name
-// with the 16 px arrow-up-right and, for assistive technology only, that it leaves the site and
-// opens a new tab, (ContentLink's `compact`; Product Owner, #62 comment 6516956505); no section
-// without a channel. 48 px under them the two routes, white cards side by side from `sm`, each with
-// its gradient tile, its H2 at H3 size, its sentence and its button with the arrow (Product Owner,
-// 2026-11-20: #369 comment 7034812318, item 1). Only the heading moves (spec #365 "Motion").
-import Headset from "@lucide/astro/icons/headset";
-import Hospital from "@lucide/astro/icons/hospital";
-import MessageSquare from "@lucide/astro/icons/message-square";
-import Share2 from "@lucide/astro/icons/share-2";
-import ActionLink from "../../components/ActionLink.astro";
+// It opens on the light hero (InnerHero.astro; Feature 021 #714; spec #692 "The pages" (Contact)):
+// under the lead the telephone number, 34 to 52 px (#697 comment 8132826995, item 1), with
+// its label, and in the white card the address with "เปิดแผนที่", the opening hours, the email
+// address and the channels, a row each, 20 px apart (#714 comment 8273170164, item 2). Each part
+// shows only while it is set. The telephone number has no row, so with it alone, or with nothing
+// set, there is no card and the words stand in the middle, with no message in the card's place
+// (Product Owner, 2027-01-01: #714 comment 8272056040, item 1). The number and the email address
+// are links while each is one number or one address (src/lib/contact-links.ts), and plain text
+// otherwise. A channel's chip has no brand mark (#692 comment 8062590272) and says to assistive
+// technology alone that it leaves the site (ContentLink's `compact`; #714).
+//
+// Under the hero, in every state, the two routes as Service cards.
+import Mail from "@lucide/astro/icons/mail";
 import ContentLink from "../../components/ContentLink.astro";
-import ListHeading from "../../components/ListHeading.astro";
-import OfficeContactDetails from "../../components/OfficeContactDetails.astro";
-import SectionHeading from "../../components/SectionHeading.astro";
-import ThaiTitle from "../../components/ThaiTitle.astro";
+import HeroDetailsCard from "../../components/HeroDetailsCard.astro";
+import InnerHero from "../../components/InnerHero.astro";
+import MapLink from "../../components/MapLink.astro";
+import ServiceCardGrid from "../../components/ServiceCardGrid.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
+import { emailHref, telephoneHref } from "../../lib/contact-links";
 import { FEEDBACK_PATH } from "../../lib/feedback";
 import { directoryPath } from "../../lib/health-service-directory";
+import { mapHref } from "../../lib/map-link";
 import { readOfficeContact } from "../../lib/office-contact";
-import { officeContactShown } from "../../lib/office-contact-settings";
 import { OFFICE_NAME } from "../../lib/site-identity";
 
 const TITLE = "ติดต่อเรา";
 
 const { contact, channels } = await readOfficeContact();
-const shown = officeContactShown(contact);
-
-const routes = [
-	{
-		id: "complaints",
-		icon: MessageSquare,
-		heading: "ร้องเรียนและเสนอแนะ",
-		text: "ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึงสำนักงานทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม",
-		button: "แจ้งเรื่องออนไลน์",
-		href: FEEDBACK_PATH,
-		variant: "primary",
-	},
-	{
-		id: "health-service-contacts",
-		icon: Hospital,
-		heading: "ติดต่อหน่วยบริการสุขภาพ",
-		text: "ที่อยู่ เวลาทำการ และช่องทางติดต่อของโรงพยาบาลและ รพ.สต. อยู่ในหน่วยบริการสุขภาพที่เกี่ยวข้อง",
-		button: "ดูหน่วยบริการสุขภาพที่เกี่ยวข้อง",
-		href: directoryPath(),
-		variant: "secondary",
-	},
-] as const;
+const { address, telephone, email, openingHours, latitude, longitude } = contact;
+const dial = telephone && telephoneHref(telephone);
+const Telephone = dial ? "a" : "p";
+const mailto = email && emailHref(email);
+const hasPlace = !!address || mapHref(latitude, longitude) !== undefined;
+const hasCard = hasPlace || !!openingHours || !!email || channels.length > 0;
+const termLook = "text-14 text-text-secondary-on-soft";
 ---
 
 <SiteLayout
@@ -74,63 +54,127 @@ const routes = [
 	description={`ที่อยู่ โทรศัพท์ อีเมล เวลาทำการ และช่องทางทางการของ${OFFICE_NAME}`}
 	canonical="/contact"
 >
-	<ListHeading
+	<InnerHero
 		crumbs={[{ label: TITLE }]}
-		label="ติดต่อ"
 		title={TITLE}
 		lead={`ที่อยู่ เวลาทำการ และช่องทางติดต่อ${OFFICE_NAME}`}
-		overEdge={shown}
+		balancedLead
+		next="bg-page"
+		card={hasCard}
+		around={{ topLeft: "phone", topRight: "heart" }}
 	>
-		<Headset slot="icon" class="shrink-0" size={24} />
-	</ListHeading>
-	<div
-		class:list={[
-			"page-container flex flex-col gap-12 pb-16 lg:pb-20",
-			shown ? "relative -mt-16 sm:-mt-22" : "pt-8 lg:pt-10",
-		]}
-	>
-		{shown && <OfficeContactDetails contact={contact} />}
-		{channels.length > 0 && (
-			<section aria-labelledby="official-channels" class="flex flex-col gap-6 sm:gap-7">
-				<SectionHeading id="official-channels" label="ติดต่อ" title="ช่องทางทางการ">
-					<Share2 slot="icon" class="shrink-0" size={24} />
-				</SectionHeading>
-				<ul aria-labelledby="official-channels" class="flex flex-wrap gap-2.5">
-					{channels.map((channel) => (
-						<li>
-							<ContentLink
-								compact
-								class="inline-flex min-h-11 items-center gap-2 rounded-pill border-[1.5px] border-border-default bg-surface-base px-5 text-body font-semibold text-brand-primary hover:border-brand-primary hover:bg-brand-primary hover:text-surface-base motion-safe:transition-colors"
-								href={channel.href}
-							>
-								{channel.label}
-							</ContentLink>
-						</li>
-					))}
-				</ul>
-			</section>
-		)}
-		<div class="grid gap-4 sm:grid-cols-2 sm:gap-5">
-			{routes.map(({ icon: Icon, ...route }) => (
-				<section
-					aria-labelledby={route.id}
-					class="flex flex-col items-start gap-4 rounded-24 bg-surface-base p-6 shadow-card sm:p-7"
+		{telephone && (
+			<Telephone
+				data-testid="contact-telephone"
+				class:list={[
+					"mt-[clamp(1rem,2.4vw,1.75rem)] wrap-anywhere text-brand-dark",
+					dial ? "group inline-block" : "block",
+				]}
+				href={dial}
+			>
+				<span class="block text-15 text-text-secondary-on-soft">โทรศัพท์</span>{" "}
+				<span
+					class:list={[
+						"block text-telephone-large",
+						dial && "decoration-3 underline-offset-6 group-hover:underline",
+					]}
 				>
-					<span
-						aria-hidden="true"
-						class="flex size-13 shrink-0 items-center justify-center rounded-16 bg-linear-140 from-brand-primary to-brand-dark text-accent-warm shadow-tile"
-					>
-						<Icon class="shrink-0" size={24} />
-					</span>
-					<h2 id={route.id} class="text-h3 text-text-primary">
-						<ThaiTitle text={route.heading} />
-					</h2>
-					<p class="flex-1 text-text-secondary">{route.text}</p>
-					<ActionLink arrow variant={route.variant} href={route.href}>
-						{route.button}
-					</ActionLink>
-				</section>
-			))}
+					{telephone}
+				</span>
+			</Telephone>
+		)}
+		{hasCard && (
+			<HeroDetailsCard
+				slot="card"
+				id="place-and-contact"
+				heading="ที่ตั้งและการติดต่อ"
+				upper="phone"
+				lower="heart"
+				roomAtEnd="words"
+			>
+				<dl class="grid gap-5 text-copy text-text-primary">
+					{hasPlace && (
+						<div>
+							<dt class={termLook}>ที่ตั้ง</dt>
+							<dd>
+								{address && <p class="wrap-anywhere whitespace-pre-line">{address}</p>}
+								<MapLink latitude={latitude} longitude={longitude} variant="place" class="mt-1.5" />
+							</dd>
+						</div>
+					)}
+					{openingHours && (
+						<div>
+							<dt class={termLook}>เวลาทำการ</dt>
+							<dd class="wrap-anywhere whitespace-pre-line">{openingHours}</dd>
+						</div>
+					)}
+					{email && (
+						<div>
+							<dt class={termLook}>อีเมล</dt>
+							<dd class="wrap-anywhere">
+								{mailto ? (
+									<a
+										class="mt-1.5 inline-flex min-h-11 items-center gap-2 font-semibold text-brand-dark underline underline-offset-4 hover:decoration-2"
+										href={mailto}
+									>
+										<Mail class="shrink-0 text-brand-primary" size={20} />
+										<span class="min-w-0">{email}</span>
+									</a>
+								) : (
+									email
+								)}
+							</dd>
+						</div>
+					)}
+					{channels.length > 0 && (
+						<div>
+							<dt class={termLook}>ช่องทางทางการ</dt>
+							<dd>
+								<ul class="mt-1.5 flex flex-wrap gap-2">
+									{channels.map((channel) => (
+										<li>
+											<ContentLink
+												compact
+												class="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-border-default bg-surface-soft px-4 py-2 text-15 font-medium text-text-primary hover:border-brand-primary motion-safe:transition-colors"
+												href={channel.href}
+											>
+												{channel.label}
+											</ContentLink>
+										</li>
+									))}
+								</ul>
+							</dd>
+						</div>
+					)}
+				</dl>
+			</HeroDetailsCard>
+		)}
+	</InnerHero>
+	<section class="bg-bg-page py-[clamp(1.75rem,4vw,3.5rem)]">
+		<div class="page-container">
+			<ServiceCardGrid
+				perRow={2}
+				cards={[
+					{
+						href: FEEDBACK_PATH,
+						title: "ร้องเรียนและเสนอแนะ",
+						summary:
+							"ส่งเรื่องร้องเรียน ชมเชย หรือเสนอแนะถึงสำนักงานทางออนไลน์ ได้เลขอ้างอิงไว้ติดตาม",
+						level: 2,
+						drawing: "complaint",
+						tint: "peach",
+					},
+					{
+						href: directoryPath(),
+						title: "ติดต่อหน่วยบริการสุขภาพ",
+						summary:
+							"ที่อยู่ เวลาทำการ และช่องทางติดต่อของโรงพยาบาลและ รพ.สต. อยู่ในหน่วยบริการสุขภาพที่เกี่ยวข้อง",
+						level: 2,
+						drawing: "station",
+						tint: "sky",
+					},
+				]}
+			/>
 		</div>
-	</div>
+	</section>
 </SiteLayout>

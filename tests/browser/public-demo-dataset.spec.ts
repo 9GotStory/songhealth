@@ -96,14 +96,6 @@ const ENTRY_PAGES = Object.entries(CANONICAL_URL_PATTERNS).flatMap(([collection,
 	return entry === undefined ? [] : [pattern.replace("{slug}", entry.slug)];
 });
 
-/**
- * The pages that still scroll sideways at 320 px and a text size of 200%, each with the ticket that
- * gives it Feature 021's look (#692 comment 8206332435). The ticket takes its page off the list.
- */
-const SCROLLS_AT_LARGE_TEXT: Record<string, string> = {
-	"/contact": "#714",
-};
-
 test.use({ viewport: DESKTOP_VIEWPORT });
 
 let admin: CmsActor;
@@ -246,7 +238,7 @@ test("/contact shows Office Contact", async ({ page }) => {
 	await expect(page.getByRole("main").getByRole("link", { name: "เปิดแผนที่" })).toBeVisible();
 });
 
-test("at 320 px and a text size of 200% no page of the dataset scrolls sideways but those a ticket is to change, and no title runs past the window for a word it keeps whole", async ({
+test("at 320 px and a text size of 200% no page of the dataset scrolls sideways and no title runs past the window for a word it keeps whole", async ({
 	playwright,
 	baseURL,
 }) => {
@@ -288,10 +280,7 @@ test("at 320 px and a text size of 200% no page of the dataset scrolls sideways 
 			past.push(...titles.map((title) => `${path}: ${title}`));
 		}
 	});
-	expect({ past, scrolls: scrolls.sort() }).toEqual({
-		past: [],
-		scrolls: Object.keys(SCROLLS_AT_LARGE_TEXT).sort(),
-	});
+	expect({ past, scrolls }).toEqual({ past: [], scrolls: [] });
 });
 
 // Every public template with the dataset's content (#67), beside each suite's own sweep with its

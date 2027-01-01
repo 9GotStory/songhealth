@@ -1,6 +1,6 @@
 // Phone breadcrumbs (Feature 007 #192; spec #190 "Breadcrumb below 640 px", Seam A).
 // Only the current label clips below 640 px; ancestors, full text and the H1 survive.
-// /contact, which is still on the deep field, shows it. No page on the field has a last crumb staff
+// /search, which is still on the deep field, shows it. No page on the field has a last crumb staff
 // write, so the long case writes its name into the page's breadcrumb and H1. A page on the light
 // hero keeps its breadcrumb on one line at a phone's width too (Feature 021 #698; Product Owner,
 // 2026-12-28: #698 comment 8138046527). The current page's name takes a line of its own in a window
@@ -44,8 +44,13 @@ const CONTENT_ANCESTORS = [
 	SECTION_CRUMBS.health,
 	["ความรู้สุขภาพ", "/health/content"],
 ] as const;
-/** A page on the deep field, whose name is short. */
-const FIELD_PAGE = { path: "/contact", title: "ติดต่อเรา", ancestors: [HOME_CRUMB] };
+/** A page on the deep field, whose name is short, and its H1, which says more. */
+const FIELD_PAGE = {
+	path: "/search",
+	title: "ค้นหา",
+	heading: "ค้นหาข้อมูล",
+	ancestors: [HOME_CRUMB],
+};
 const LONG_LABEL = "แนวทางดูแลสุขภาพและป้องกันโรคสำหรับประชาชนทุกช่วงวัยในอำเภอสอง "
 	.repeat(4)
 	.trim();
@@ -157,7 +162,7 @@ for (const width of [320, 375, 639, 640, 1440]) {
 				expect(box.x).toBeGreaterThanOrEqual(bounds.x);
 				expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
 			}
-			await expect(heading).toHaveText(title);
+			await expect(heading).toHaveText(long ? title : FIELD_PAGE.heading);
 			const h1 = await textLayout(heading);
 			expect(h1, "the complete H1 remains inside its box").toMatchObject({
 				clipped: false,
@@ -202,7 +207,7 @@ const gapsBySeparators = (trail: Locator) =>
 		});
 	});
 
-test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita, a fiscal year's page and /about and its lists the breadcrumb takes one line from 320 px, its links whole and 44 px high, with 8 px between each name and the separator beside it; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
+test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita, a fiscal year's page, /about and its lists and /contact the breadcrumb takes one line from 320 px, its links whole and 44 px high, with 8 px between each name and the separator beside it; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
 	page,
 	playwright,
 	baseURL,
@@ -224,6 +229,7 @@ test("on the light hero of /news, /news/health, /health/content, /health/reports
 			["/about/policies", [HOME_CRUMB, SECTION_CRUMBS.about], "นโยบาย"],
 			["/about/plans", [HOME_CRUMB, SECTION_CRUMBS.about], "แผนงาน"],
 			["/about/results", [HOME_CRUMB, SECTION_CRUMBS.about], "ผลการดำเนินงาน"],
+			["/contact", [HOME_CRUMB], "ติดต่อเรา"],
 		] as const) {
 			await view.goto(path);
 			await view.evaluate(() => document.fonts.ready);
@@ -375,13 +381,16 @@ test.describe("without client JavaScript", () => {
 		}) => {
 			await page.setViewportSize({ width, height: 900 });
 			const [, onHero] = threeDeep();
-			for (const { path, ancestors, title } of [FIELD_PAGE, onHero]) {
+			for (const { path, ancestors, title, heading } of [
+				FIELD_PAGE,
+				{ ...onHero, heading: onHero.title },
+			]) {
 				// The light hero cuts a long name at every width.
 				const cut = path === onHero.path;
 				for (const [name, href] of ancestors) {
 					await page.goto(path);
 					await expectBreadcrumb(page, ancestors, title);
-					await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+					await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
 					const trail = page.getByRole("navigation", { name: "เส้นทางนำทาง" });
 					await page.evaluate(() => document.fonts.ready);
 					expect(await textLayout(trail.locator('[aria-current="page"]'))).toMatchObject({

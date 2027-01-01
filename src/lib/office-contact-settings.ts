@@ -95,10 +95,10 @@ export function officeContactFrom(settings: Record<string, unknown>): OfficeCont
 }
 
 /**
- * Whether /contact shows Office Contact's card: while any detail it holds is set, the address or
- * the map from both coordinates, the telephone number, the email address or the opening hours.
- * With none the page has no card (Feature 012 #369; spec #365 decision 9). The LINE address is an
- * official channel, which the page lists apart.
+ * Whether the Feedback page shows "ติดต่อทางอื่น", Office Contact's card there: while any detail it
+ * holds is set, the address or the map from both coordinates, the telephone number, the email
+ * address or the opening hours (#711 comment 8255348948, item 4). The LINE address is an official
+ * channel, which the card leaves out.
  */
 export function officeContactShown(contact: OfficeContact): boolean {
 	return (
