@@ -88,3 +88,5 @@ after-search-too-short-1440.png	/search?q=%E0%B8%81@1440
 after-search-too-short-320.png	/search?q=%E0%B8%81@320
 after-search-too-short-375.png	/search?q=%E0%B8%81@375
 after-search-too-short-768.png	/search?q=%E0%B8%81@768
+failed-1440.png	/search?q=วัคซีน@1440
+failed-375.png	/search?q=วัคซีน@375
