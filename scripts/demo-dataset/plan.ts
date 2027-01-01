@@ -143,6 +143,11 @@ export interface LiveEntry {
 	title: string;
 	status: string;
 	trashed: boolean;
+	/**
+	 * The slugs it links to by reference field, read for the dataset's entries that have links, and
+	 * not in the trash.
+	 */
+	links?: Record<string, string[]>;
 }
 
 /** What a menu item points at, and how it is labelled. */
@@ -189,6 +194,8 @@ export interface AddPlan {
 	create: DemoEntry[];
 	/** The entries to publish, created ones included. */
 	publish: DemoEntry[];
+	/** The entries to link again to what they lost, once published. */
+	relink: DemoEntry[];
 	/** The filenames of the files the dataset removes, to delete from the library. */
 	discard: string[];
 	/** The menus to give exactly these items, in place of the dataset's items they hold. */
@@ -306,9 +313,33 @@ function isDemoEntryOf(dataset: DemoDataset): (entry: LiveEntry) => boolean {
 }
 
 /**
+ * Each entry of the dataset that has lost links on the runtime, with what it lost, as
+ * `{field} {slug}` (#712 retro: a suite's save took both Documents off `/about`, whose entry stayed
+ * published). Their order, and a link staff added, are staff's.
+ */
+export function lostLinks(
+	dataset: DemoDataset,
+	{ entries }: Pick<LiveState, "entries">,
+): { entry: DemoEntry; lost: string[] }[] {
+	const isDemo = isDemoEntryOf(dataset);
+	const held = new Map(entries.map((entry) => [entryName(entry), entry]));
+	return dataset.entries.flatMap((entry) => {
+		const holder = held.get(entryName(entry));
+		if (holder?.links === undefined || holder.trashed || !isDemo(holder)) return [];
+		const lost = Object.entries(entry.references ?? {}).flatMap(([field, slugs]) =>
+			slugs
+				.filter((slug) => !holder.links![field]?.includes(slug))
+				.map((slug) => `${field} ${slug}`),
+		);
+		return lost.length > 0 ? [{ entry, lost }] : [];
+	});
+}
+
+/**
  * What `add` does on a runtime in state `live`: create the dataset's terms, media and entries the
- * runtime lacks, take its entries out of the trash, and publish each one that is not published. A
- * term, media item or entry the runtime holds keeps its label, file or fields. An entry of the
+ * runtime lacks, take its entries out of the trash, publish each one that is not published, and
+ * give each back the links it lost. A term, media item or entry the runtime holds keeps its label,
+ * file or fields. An entry of the
  * office's own at a reserved slug stays as it is, and the dataset's entry there is left out. A
  * file the dataset removes is uploaded only for an entry `add` creates, and then deleted, so a
  * runtime that holds the dataset has none. Office Contact and the handles keep the office's own
@@ -327,6 +358,7 @@ export function planAdd(dataset: DemoDataset, live: LiveState): AddPlan {
 		restore: [],
 		create: [],
 		publish: [],
+		relink: lostLinks(dataset, live).map(({ entry }) => entry),
 		discard: [],
 		menus: [],
 		officeContact: {},
@@ -444,6 +476,7 @@ export function addSteps(plan: AddPlan): string[] {
 		...plan.restore.map((entry) => `restore ${entryName(entry)}`),
 		...plan.create.map((entry) => `create ${entryName(entry)}`),
 		...plan.publish.map((entry) => `publish ${entryName(entry)}`),
+		...plan.relink.map((entry) => `link again ${entryName(entry)}`),
 		...plan.discard.map((filename) => `delete ${filename}`),
 		...plan.menus.map(({ name }) => `fill the menu ${name} with the dataset's items`),
 		...Object.keys(plan.officeContact).map((key) => `set Office Contact ${key}`),
