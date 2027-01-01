@@ -352,9 +352,10 @@ const panelHead = (panel: Locator) => panel.getByRole("heading", { level: 2 }).l
  * Where the panels for `units` lie as the page is laid out now: the room between two panels, and in
  * each panel its people's names, its count's words and where they stand by the unit's name, the
  * rows its people sit in, how far under its head the first row starts, the room between two cards
- * across and down ("none" where there is no such pair), and whether the cards are all as wide.
+ * across and down ("none" where there is no such pair), how many cards are not as wide as a column
+ * of `across` is, and how many are lower than another in their row.
  */
-async function panelsLayout(page: Page, units: string[]) {
+async function panelsLayout(page: Page, units: string[], across: number) {
 	const apart: number[] = [];
 	const panels: Record<string, unknown> = {};
 	let above: { y: number; height: number } | undefined;
@@ -363,11 +364,11 @@ async function panelsLayout(page: Page, units: string[]) {
 		const box = await boxOf(panel, unit);
 		if (above) apart.push(Math.round(box.y - (above.y + above.height)));
 		above = box;
-		const people = panel.getByRole("listitem");
+		const people = panel.getByRole("listitem").getByRole("article");
 		const boxes = await people.evaluateAll((elements) =>
 			elements.map((element) => {
-				const { x, y, width, bottom } = element.getBoundingClientRect();
-				return { x, y, width, bottom };
+				const { x, y, width, height, bottom } = element.getBoundingClientRect();
+				return { x, y, width, height, bottom };
 			}),
 		);
 		const tops = [...new Set(boxes.map(({ y }) => Math.round(y)))];
@@ -377,6 +378,7 @@ async function panelsLayout(page: Page, units: string[]) {
 		const [name, count] = [head.getByRole("heading"), head.locator(":scope > p")];
 		const [nameBox, countBox] = [await boxOf(name, "the unit's name"), await shownBox(count)];
 		const right = headBox.x + headBox.width;
+		const column = (headBox.width - (across - 1) * 16) / across;
 		panels[unit] = {
 			names: (await panel.getByRole("heading", { level: 3 }).allTextContents()).map((text) =>
 				text.trim(),
@@ -397,13 +399,16 @@ async function panelsLayout(page: Page, units: string[]) {
 				tops.length > 1
 					? Math.round(tops[1] - Math.max(...firstRow.map(({ bottom }) => bottom)))
 					: "none",
-			widths: new Set(boxes.map(({ width }) => Math.round(width))).size,
+			offColumn: boxes.filter(({ width }) => Math.abs(width - column) > 1).length,
+			uneven: boxes.filter(({ y, height }) =>
+				boxes.some((other) => Math.abs(other.y - y) < 1 && Math.abs(other.height - height) > 1),
+			).length,
 		};
 	}
 	return { apart, panels };
 }
 
-test("the page shows a panel per unit, the units without Leadership in Thai order, 24 px apart, each with its count, at the right of a short name and 4 px under a long one, and its people as H3s by name, one to a row below 640 px, two from 640 px and three from 1,024 px, 16 px apart and under the panel's head, one alone as wide as any, at one, two and four people; a unit whose only person is hidden has none, and nothing passes the window", async ({
+test("the page shows a panel per unit, the units without Leadership in Thai order, 24 px apart, each with its count, at the right of a short name and 4 px under a long one, and its people as H3s by name, one to a row below 640 px, two from 640 px and three from 1,024 px, 16 px apart and under the panel's head, one alone as wide as any and those of a row as high, at one, two and four people; a hidden person is not counted, a unit whose only person is hidden has no panel, and nothing passes the window", async ({
 	page,
 }) => {
 	test.setTimeout(240_000);
@@ -423,7 +428,8 @@ test("the page shows a panel per unit, the units without Leadership in Thai orde
 			unitPeople.push(
 				await createPerson(`${LONG_PERSON.name}${letter}`, {
 					organizational_unit: units[index],
-					current_assignment: marked(LONG_PERSON.position, run),
+					// The second of a unit is short beside the long first.
+					...(letter === "ข" ? {} : { current_assignment: marked(LONG_PERSON.position, run) }),
 				}),
 			);
 		}
@@ -432,6 +438,7 @@ test("the page shows a panel per unit, the units without Leadership in Thai orde
 	await publish(
 		...people.flat(),
 		await createPerson("ซ่อน", { organizational_unit: `ง${run}`, public_visible: false }),
+		await createPerson("ซ่อนในหน่วย", { organizational_unit: units[1], public_visible: false }),
 	);
 	await page.goto(PERSONNEL.path);
 	expect(
@@ -444,7 +451,7 @@ test("the page shows a panel per unit, the units without Leadership in Thai orde
 	for (const width of HERO_WIDTHS) {
 		await page.setViewportSize({ width, height: 900 });
 		await expectNoHorizontalScroll(page, `${PERSONNEL.path} at ${width} px`);
-		seen[`at ${width}`] = await panelsLayout(page, units);
+		seen[`at ${width}`] = await panelsLayout(page, units, rowsOf(3, width)[0]);
 		expected[`at ${width}`] = {
 			apart: [24, 24],
 			panels: Object.fromEntries(
@@ -460,7 +467,8 @@ test("the page shows a panel per unit, the units without Leadership in Thai orde
 							underHead: 16,
 							across: rows[0] > 1 ? 16 : "none",
 							down: rows.length > 1 ? 16 : "none",
-							widths: 1,
+							offColumn: 0,
+							uneven: 0,
 						},
 					];
 				}),
@@ -487,6 +495,15 @@ function panelLook(panel: Locator) {
 		};
 		const own = element.getBoundingClientRect();
 		const box = head.getBoundingClientRect();
+		// A box without a height stands on its line's baseline.
+		const baseline = (part: Element | null) => {
+			const mark = document.createElement("span");
+			mark.style.display = "inline-block";
+			part?.append(mark);
+			const { bottom } = mark.getBoundingClientRect();
+			mark.remove();
+			return bottom;
+		};
 		return {
 			ground: style.backgroundColor,
 			shadow: style.boxShadow,
@@ -495,13 +512,14 @@ function panelLook(panel: Locator) {
 			padding: [box.left - own.left, box.top - own.top].map(Math.floor),
 			name: text(name),
 			count: text(count),
+			oneLine: Math.abs(baseline(name) - baseline(count)) < 1,
 			icons: head.querySelectorAll("svg").length,
 			rule: getComputedStyle(head).borderBottomWidth,
 		};
 	});
 }
 
-test("a unit's panel is white with the soft shadow and radius 24 and 18 to 28 px of padding; its head is the unit's name at 20 px and from 1,280 px 22 px and its count at 15 px, with no icon and no rule; a person's card in it takes the page's tint and a line of border-default, radius 24, its picture or tile 84 px wide in a 4:5 frame of radius 16 beside the name at 18 px and the position at 15 px, each centred on the other", async ({
+test("a unit's panel is white with the soft shadow and radius 24 and 18 to 28 px of padding; its head is the unit's name at 20 px and from 1,280 px 22 px and its count at 15 px on the same line of text, with no icon and no rule; a person's card in it takes the page's tint and a line of border-default, radius 24, its picture or tile 84 px wide in a 4:5 frame of radius 16 beside the name at 18 px and the position at 15 px, each centred on the other", async ({
 	page,
 }) => {
 	await borrowPersonnel(admin, borrowed);
@@ -535,6 +553,7 @@ test("a unit's panel is white with the soft shadow and radius 24 and 18 to 28 px
 			padding: [padding, padding],
 			name: ["Mitr", width >= 1280 ? "22px" : "20px", "500", dark],
 			count: ["Anuphan", "15px", "400", quiet],
+			oneLine: true,
 			icons: 0,
 			rule: "0px",
 		};
@@ -686,8 +705,10 @@ test("every text is whole from 320 to 1,440 px with a long name, position and un
 	});
 });
 
-test("a person's name takes a new line at its spaces: no part of it breaks inside where the card has room for it", async ({
+test("a person's name takes a new line at its spaces: no part of it breaks inside where the card has room for it, at a text size of 200% too", async ({
 	page,
+	playwright,
+	baseURL,
 }) => {
 	await borrowPersonnel(admin, borrowed);
 	const unit = marked("หน่วยงาน", crypto.randomUUID().slice(0, 6));
@@ -700,6 +721,13 @@ test("a person's name takes a new line at its spaces: no part of it breaks insid
 		await namesCutInside(page, [1440, 1280, 1024, 768, 640, 375, 320]),
 		"the names cut inside",
 	).toEqual([]);
+	await withLargeText({ playwright, baseURL }, async (large) => {
+		await large.goto(PERSONNEL.path);
+		expect(
+			await namesCutInside(large, [1440, 768, 375, 320]),
+			"the names cut inside at a text size of 200%",
+		).toEqual([]);
+	});
 });
 
 test.describe("accessibility and reflow", () => {

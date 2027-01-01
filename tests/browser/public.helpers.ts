@@ -3630,7 +3630,7 @@ export function personCardLook(card: Locator) {
 		const style = getComputedStyle(element);
 		const shape = element.querySelector('[data-testid="person-picture"]')?.firstElementChild;
 		if (!shape) return "no picture or tile";
-		const [own, picture] = [box(element), box(shape)];
+		const [own, picture, inner] = [box(element), box(shape), box(element.firstElementChild!)];
 		const words = [...element.querySelectorAll("h2, h3, p")];
 		const [top, bottom] = [box(words[0]).top, box(words.at(-1)!).bottom];
 		const mark = shape.querySelector("svg");
@@ -3643,7 +3643,12 @@ export function personCardLook(card: Locator) {
 				radius: style.borderTopLeftRadius,
 				edge: edge && `${edge}px ${style.borderTopColor}`,
 			},
-			padding: Math.round(picture.left - own.left - edge),
+			padding: [
+				inner.left - own.left,
+				inner.top - own.top,
+				own.right - inner.right,
+				own.bottom - inner.bottom,
+			].map((side) => Math.round(side - edge)),
 			picture: {
 				size: [Math.round(picture.width), Math.round(picture.height)],
 				radius: getComputedStyle(shape).borderTopLeftRadius,
@@ -3666,6 +3671,7 @@ export function personCardLook(card: Locator) {
 						? "under"
 						: "over",
 			inside: words.every((line) => box(line).right <= own.right && box(line).bottom <= own.bottom),
+			underName: words[1] && Math.round(box(words[1]).top - box(words[0]).bottom),
 			texts: words.map((line) => {
 				const { fontSize, fontWeight, color, fontFamily } = getComputedStyle(line);
 				return [/^"?(Mitr|Anuphan)/.exec(fontFamily)?.[1], fontSize, fontWeight, color];
@@ -3704,7 +3710,7 @@ export async function personCardAsSpecified(
 			radius: hero ? "28px" : "24px",
 			edge: place === "panel" ? `1px ${line}` : 0,
 		},
-		padding: Math.round(hero ? fluid(width, 18, 0.026, 30) : 14),
+		padding: Array(4).fill(Math.round(hero ? fluid(width, 18, 0.026, 30) : 14)),
 		picture: {
 			size: [Math.round(wide), Math.round(wide * 1.25)],
 			radius: hero ? "20px" : "16px",
@@ -3713,6 +3719,7 @@ export async function personCardAsSpecified(
 		},
 		words: { beside: Math.round(hero ? fluid(width, 16, 0.024, 28) : 16), centred: true },
 		inside: true,
+		underName: hero ? 4 : 0,
 		texts: [
 			["Mitr", hero ? (width >= 1280 ? "22px" : "20px") : "18px", "500", dark],
 			["Anuphan", hero ? "16px" : "15px", "400", ink],

@@ -1710,16 +1710,20 @@ test.describe("/about/leadership", () => {
 				.slice(index)
 				.map(({ title }) => look[title]);
 			if (index === 0) {
-				// The head's picture is in sight as the page opens, and loads first.
+				// The head's picture is in sight as the page opens, and loads first. A square picture is
+				// drawn 5/4 as wide as the 4:5 frame it covers, and is asked for at that width.
 				const loads = (card: Locator) =>
 					card.locator("img").evaluateAll((images) =>
 						images.map((image) => {
-							const { loading, fetchPriority } = image as HTMLImageElement;
-							return [loading, fetchPriority];
+							const { loading, fetchPriority, sizes } = image as HTMLImageElement;
+							return [loading, fetchPriority, sizes];
 						}),
 					);
 				seen.loads = [await loads(head), await loads(others.first())];
-				expected.loads = [[["eager", "high"]], [["lazy", "auto"]]];
+				expected.loads = [
+					[["eager", "high", "(min-width: 1174px) 220px, (min-width: 800px) 19vw, 150px"]],
+					[["lazy", "auto", "105px"]],
+				];
 				seen.addresses = await page.locator('a[href*="/personnel/"]').count();
 				expected.addresses = 0;
 			}
@@ -1776,6 +1780,8 @@ test.describe("/about/leadership", () => {
 					}),
 				);
 				const across = width >= 640 ? 2 : 1;
+				const ground = count > 1 ? (await boxOf(list, "the list")).width : 0;
+				const column = (ground - (across - 1) * 16) / across;
 				const rows = Array.from({ length: Math.ceil((count - 1) / across) }, (_, row) =>
 					Math.min(across, count - 1 - row * across),
 				);
@@ -1798,7 +1804,7 @@ test.describe("/about/leadership", () => {
 						width < 1024 && above && card ? Math.round(card.y - above.y - above.height) : undefined,
 					rows: await itemsPerRow(others),
 					gaps: [...new Set(gaps)],
-					widths: new Set(boxes.map((box) => Math.round(box.width))).size,
+					offColumn: boxes.filter((box) => Math.abs(box.width - column) > 1).length,
 					uneven: boxes.filter((box, index) => {
 						const before = boxes[index - 1];
 						return (
@@ -1817,7 +1823,7 @@ test.describe("/about/leadership", () => {
 					under: width < 1024 ? 36 : undefined,
 					rows,
 					gaps: count > 2 ? [16] : [],
-					widths: count > 1 ? 1 : 0,
+					offColumn: 0,
 					uneven: 0,
 					section: count > 1 ? [tint, room, room] : room,
 				};
@@ -1988,8 +1994,10 @@ test.describe("/about/leadership", () => {
 		});
 	});
 
-	test("a name of the head's or another leader's takes a new line at its spaces: no part of it breaks inside where the card has room for it", async ({
+	test("a name of the head's or another leader's takes a new line at its spaces: no part of it breaks inside where the card has room for it, at a text size of 200% too", async ({
 		page,
+		playwright,
+		baseURL,
 	}) => {
 		await borrowPersonnel(admin, borrowed);
 		for (const [index, name] of COMMON_NAMES.entries()) {
@@ -2001,6 +2009,13 @@ test.describe("/about/leadership", () => {
 			await namesCutInside(page, [1440, 1280, 1024, 768, 640, 375, 320]),
 			"the names cut inside",
 		).toEqual([]);
+		await withLargeText({ playwright, baseURL }, async (large) => {
+			await large.goto(PATH);
+			expect(
+				await namesCutInside(large, [1440, 768, 375, 320]),
+				"the names cut inside at a text size of 200%",
+			).toEqual([]);
+		});
 	});
 
 	test.describe("without JavaScript", () => {
