@@ -71,7 +71,12 @@ const termLook = "text-14 text-text-secondary-on-soft";
 				href={dial}
 			>
 				<span class="block text-15 text-text-secondary-on-soft">โทรศัพท์</span>{" "}
-				<span class="block text-telephone-large decoration-3 underline-offset-6 group-hover:underline">
+				<span
+					class:list={[
+						"block text-telephone-large",
+						dial && "decoration-3 underline-offset-6 group-hover:underline",
+					]}
+				>
 					{telephone}
 				</span>
 			</Telephone>
@@ -107,7 +112,7 @@ const termLook = "text-14 text-text-secondary-on-soft";
 							<dd class="wrap-anywhere">
 								{mailto ? (
 									<a
-										class="inline-flex min-h-11 items-center gap-2 font-semibold text-brand-dark underline underline-offset-4 hover:decoration-2"
+										class="mt-1.5 inline-flex min-h-11 items-center gap-2 font-semibold text-brand-dark underline underline-offset-4 hover:decoration-2"
 										href={mailto}
 									>
 										<Mail class="shrink-0 text-brand-primary" size={20} />

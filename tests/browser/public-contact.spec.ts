@@ -439,12 +439,17 @@ test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px
 					],
 					line: [style.textDecorationLine, style.textDecorationThickness],
 					look: [style.color, style.fontWeight, link.getBoundingClientRect().height],
+					under: Math.round(
+						link.getBoundingClientRect().top -
+							link.closest("dl > div")!.querySelector("dt")!.getBoundingClientRect().bottom,
+					),
 				};
 			});
 		const mailAs = (thickness: string) => ({
 			icon: [true, 20, primary, "true", 1],
 			line: ["underline", thickness],
 			look: [dark, "600", 44],
+			under: 6,
 		});
 		seen.email = await mail();
 		expected.email = mailAs("auto");
@@ -545,7 +550,7 @@ test("/contact links the official channels that are set, each in a new tab, and 
 	});
 });
 
-test("each channel is a chip with its name and the 16 px arrow-up-right alone, no brand mark: a pill of surface-soft with a 1 px border-default edge, brand-primary under the pointer, 15 px medium words in text-primary, 44 px high; the chips stand 6 px under their term and 8 px apart, and all seven wrap inside the card at every width", async ({
+test("each channel is a chip with its name and the 16 px arrow-up-right alone, no brand mark: a pill of surface-soft with a 1 px border-default edge, brand-primary under the pointer, 15 px medium words in text-primary, 44 px high; the chips stand 6 px under their term and 8 px apart, and all seven stay inside the card at every width, wrapping where one row has no room", async ({
 	page,
 }) => {
 	const { values, marker } = syntheticContact();
@@ -613,7 +618,8 @@ test("each channel is a chip with its name and the 16 px arrow-up-right alone, n
 				heights: [44],
 				under: 6,
 				outside: 0,
-				wraps: true,
+				// At 1,023 px the card is as wide as the page, and the seven share a row.
+				wraps: width !== 1023,
 			};
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);

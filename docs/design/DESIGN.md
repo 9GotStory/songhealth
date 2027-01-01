@@ -2370,7 +2370,7 @@ with their `noindex` are unchanged.
   - ที่ตั้ง, the address with the line breaks staff typed, and 6 px under it "เปิดแผนที่" (`MapLink` `place`,
     §7.3), or that link alone when only the map position is set;
   - เวลาทำการ, with its line breaks;
-  - อีเมล, a link in `brand-dark` at 600, underlined and 44 px high, after a 20 px `mail` in `brand-primary`,
+  - อีเมล, 6 px under it a link in `brand-dark` at 600, underlined and 44 px high, after a 20 px `mail` in `brand-primary`,
     while it is one address, and plain text otherwise;
   - ช่องทางทางการ, a chip for each official channel, 8 px apart and wrapping: `surface-soft`, a 1 px
     `border-default` edge that turns `brand-primary` under the pointer, 44 px high or more, the channel's name
