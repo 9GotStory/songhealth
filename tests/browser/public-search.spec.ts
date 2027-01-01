@@ -1384,7 +1384,7 @@ test.describe("a result's row", () => {
 				{ opens_at: from(7), closes_at: from(14) },
 				["ยังไม่เปิด"],
 			],
-			["without a status", "2026-01-01T03:00:00.000Z", {}, []],
+			["stateless", "2026-01-01T03:00:00.000Z", {}, []],
 		] as const) {
 			const item = await createDraft("announcements", `ประกาศ${word}`, `row-${state}`, { data });
 			rows.push({
