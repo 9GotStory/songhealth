@@ -133,7 +133,9 @@ import {
 	borrowPersonnel,
 	edgesUnderForcedColours,
 	expectAccessibleAtEachWidth,
+	COMMON_NAMES,
 	LONG_PERSON,
+	namesCutInside,
 	OFF_CENTRE_CROP,
 	OFF_CENTRE_FOCAL_POINT,
 	pageDrawn,
@@ -1984,6 +1986,21 @@ test.describe("/about/leadership", () => {
 			375: [under, under],
 			320: [under, under],
 		});
+	});
+
+	test("a name of the head's or another leader's takes a new line at its spaces: no part of it breaks inside where the card has room for it", async ({
+		page,
+	}) => {
+		await borrowPersonnel(admin, borrowed);
+		for (const [index, name] of COMMON_NAMES.entries()) {
+			await publishPeople(await createLeader(name, index + 1));
+		}
+		await page.goto(PATH);
+		await expect(page.getByRole("main").getByRole("article")).toHaveCount(COMMON_NAMES.length);
+		expect(
+			await namesCutInside(page, [1440, 1280, 1024, 768, 640, 375, 320]),
+			"the names cut inside",
+		).toEqual([]);
 	});
 
 	test.describe("without JavaScript", () => {

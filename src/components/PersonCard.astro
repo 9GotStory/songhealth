@@ -12,8 +12,10 @@
 // - `page`, another leader's on bg-page: white with the `soft` shadow and radius 24;
 // - `panel`, in a unit's white panel (UnitPanel.astro): bg-page with a line, radius 24.
 //
-// The words go under the picture only where a phone's text at 200 % leaves them no room beside it,
-// and a word the name keeps whole (ThaiTitle) may break in a card that narrow.
+// A name takes a new line at its spaces alone, unless one part of it is wider than the card's room
+// (docs/design/DESIGN.md §4.1). The words go under the picture only where a phone's text at 200 %
+// leaves them no room beside it, and a word the name keeps whole (ThaiTitle) may break in a card
+// that narrow.
 import PersonPicture from "./PersonPicture.astro";
 import ThaiTitle from "./ThaiTitle.astro";
 import type { PersonnelEntry } from "../lib/personnel";
@@ -29,6 +31,7 @@ const { data } = person;
 const hero = on === "hero";
 const unit = on === "panel" ? undefined : data.organizational_unit?.trim();
 const Name = on === "panel" ? "h3" : "h2";
+const nameParts = shownName(data).trim().split(/\s+/);
 ---
 
 <article
@@ -50,7 +53,7 @@ const Name = on === "panel" ? "h3" : "h2";
 		<div
 			class:list={[
 				"min-w-0 wrap-anywhere",
-				// Words taller than the picture keep clear of the drawings at the card's corners.
+				// The room keeps a long name clear of the drawings at the card's corners.
 				hero && "py-7 @max-[12rem]:pt-0",
 			]}
 		>
@@ -60,7 +63,14 @@ const Name = on === "panel" ? "h3" : "h2";
 					hero ? "text-card-title xl:text-card-title-large" : "text-picture-card-title",
 				]}
 			>
-				<ThaiTitle text={shownName(data)} />
+				{nameParts.map((part, index) => (
+					<>
+						{index > 0 && " "}
+						<span class="inline-block">
+							<ThaiTitle text={part} />
+						</span>
+					</>
+				))}
 			</Name>
 			{data.current_assignment && (
 				<p class:list={["text-text-primary", hero ? "mt-1 text-copy" : "text-15"]}>

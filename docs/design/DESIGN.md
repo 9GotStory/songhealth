@@ -510,10 +510,11 @@ The ratios of the pairs the pages use, computed from the token values (WCAG 2.2 
 | On its contents and its Requirement cards: `brand-dark` (a number, a count) on `surface-soft`; `brand-dark` (a title, "MOIT n" on a button) and `text-secondary-on-soft` (a count in the contents, the words over "MOIT n") on `surface-base`: the same run | 10.94:1; 12.21:1 and 5.92:1 |
 | In an Evidence: `brand-dark` (its label) and `text-secondary-on-soft` (what it is) on `bg-page`; `surface-base` on `brand-dark` (its Round); `brand-dark` on `accent-warm` ("ข้อมูลปัจจุบัน"); `text-secondary` (a file's label that cannot be served) and `brand-primary` ("ติดต่อเรา") on `surface-base`: the same run | 11.52:1 and 5.58:1; 12.21:1; 7.75:1; 4.97:1 and 6.45:1 |
 | `brand-primary` focus ring on those pages: of a breadcrumb link, "ITA" with its ring inside its room too, and of a chip, on the hero; of a card, on `bg-page`; of a row, inside it: measured at `054c8dd` with `scripts/measure-focus-contrast.ts` at the five widths (§7.3, §7.5, §7.9, #709) | under the ring 5.59:1; 6.09:1; 6.39:1 or more. Beside it 3 % or less of a ring's neighbours are under 3:1, blended pixels at a chip's edge at 375 px |
-| On the light hero of `/about` and of its six pages, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the lead) and `brand-dark` (the H1); a page's chip, and the chosen one: measured at `5f7e83f` with `scripts/measure-text-contrast.ts --all-text` on `main` of the seven with the demo dataset at the five widths (§7.9, §9.9, #712) | 5.15:1 (375 px), 13.85:1 and 9.98:1 (320 px) or more; 16.54:1 and 12.21:1 |
+| On the light hero of `/about` and of its six pages, over its soft lights: `brand-primary` (a breadcrumb link), `text-primary` (its last name, the lead) and `brand-dark` (the H1); a page's chip, and the chosen one: measured at `5f7e83f` with `scripts/measure-text-contrast.ts --all-text` on `main` of the seven with the demo dataset at the five widths (§7.9, §9.9, #712), and again at `4372bf2` on the Leadership page, whose hero has a card since #713 | 5.15:1 (375 px), 13.85:1 and 9.98:1 (320 px) or more; 16.54:1 and 12.21:1. On the Leadership page 5.12:1 (1,024 px), 13.43:1 and 9.75:1 (320 px) or more |
+| On a person's card, `brand-dark` (the name), `text-primary` (the position) and `text-secondary-on-soft` (the unit): on `surface-base`, and in a unit's panel on `bg-page`; on the panel's `surface-base`, `brand-dark` (the unit's name) and `text-secondary-on-soft` (how many people): measured at `4372bf2` with `scripts/measure-text-contrast.ts --all-text` and `scripts/screenshot-fixtures/about-contact-cases.ts` at the five widths (§7.3, #713) | 12.21:1, 16.54:1 and 5.92:1; 11.52:1 and 15.61:1; 12.21:1 and 5.92:1 |
 | On `/about`'s cards, each over its tint and its wave, `brand-dark` (the name) and `text-primary` (the summary): the same run (§8.4, #712) | `sage`, the lowest, 7.06:1 and 9.78:1; `sun` 7.88:1 and 10.87:1; `blue` 8.76:1 and 12.01:1; the others 9.84:1 and 13.36:1 or more |
 | In a framed table on `/about/organization`: `brand-dark` (a column's name) on `surface-soft`; `text-primary` (a cell) on `surface-base`: the same run, with two made-up tables (§9.9, #712) | 10.94:1; 16.54:1 |
-| `brand-primary` focus ring on those pages: of a breadcrumb link and of a chip, on the hero; of a card, on `bg-page`; of a file row's title and its button, inside the row: measured with `scripts/measure-focus-contrast.ts` at the five widths, a card's at `7c01e82` and the others at `5f7e83f` (§7.3, §7.5, §8.4, #712) | under the ring 5.51:1 and 5.40:1; 6.09:1; 6.45:1 or more. Beside it 1 % or less of a ring's neighbours are under 3:1, blended pixels at the edge of a chip, a card or a row |
+| `brand-primary` focus ring on those pages: of a breadcrumb link and of a chip, on the hero; of a card, on `bg-page`; of a file row's title and its button, inside the row: measured with `scripts/measure-focus-contrast.ts` at the five widths, a card's at `7c01e82` and the others at `5f7e83f` (§7.3, §7.5, §8.4, #712), the Leadership and Personnel pages again at `4372bf2` (#713) | under the ring 5.19:1 (the Leadership page, 1,024 px) and 5.34:1 (the Personnel page, 320 px); 6.09:1; 6.45:1 or more. Beside it 1 % or less of a ring's neighbours are under 3:1, blended pixels at the edge of a chip, a card or a row |
 | `accent-warm` on `surface-base` | 1.58:1: a fill or decoration, never text |
 | `surface-base` (the lightbox's icons and counter) on their `text-primary` discs; on a button's `brand-primary` one under the pointer; `surface-base` (a failed picture's message) on the ground, `text-primary` at 95 %, over white, its lightest (§9.13) | 16.54:1; 6.45:1; 14.39:1 |
 | `accent-warm` focus ring of the lightbox's buttons, inside their `text-primary` disc; inside the `brand-primary` one (§9.13) | 10.50:1; 4.10:1 |
@@ -578,6 +579,9 @@ evidence"). A title therefore keeps the words of a curated list on one line:
 - **In a narrow window:** under 14 rem, which on a phone only a visitor's larger text size makes it (320 px at 200 %
   is 10 rem), a kept word may break on every page, so that it does not carry a title past the window (#705). A title in
   a narrow column says at its own section where it breaks earlier.
+- **A person's name on a person's card** (§7.3) takes a new line at its spaces: a given or family name breaks inside
+  only where it alone is wider than the card's room for words (Product Owner, 2027-01-01: #713 comment 8269838043).
+  The list holds no person's name, so each part between two spaces is an `inline-block` of its own.
 - **Where it applies:** every page's H1, every section heading (a rich-text body's own headings
   excepted), every card and row title, the Featured title, and the site title in the header and
   the footer.
@@ -986,13 +990,14 @@ this document names:
     around its focal point, with no placeholder. Without one, or with one whose media item was deleted, the frame
     is `surface-soft` with Lucide's `user-round` at 24 px in `brand-primary`, hidden from assistive technology.
   - **The words:** the name is an H2 on the Leadership page and an H3 in a unit's panel, `picture-card-title` in
-    `brand-dark`; the position is `15` in `text-primary` and the unit `14` in `text-secondary-on-soft`.
+    `brand-dark`, and takes a new line at its spaces (§4.1); the position is `15` in `text-primary` and the unit `14` in `text-secondary-on-soft`.
   - **The surface** has radius 24 and 14 px of padding, 16 px between the picture and the words. On `bg-page` it is
     white with the `soft` shadow; in a unit's white panel it is `bg-page` with a 1 px `border-default` edge.
   - **The head of the office's,** in the Leadership page's hero, is white with the `lift` shadow, radius 28 and 18 to
     30 px of padding. Its picture is 120 to 176 px wide, with the window, with radius 20; its name `card-title`, from
     `xl` `card-title-large`; its position `copy`, 4 px under the name; and 16 to 28 px lie between the picture and the words.
-    Words taller than the picture have 28 px more over and under them, clear of the drawings at the card's corners.
+    The words have 28 px of their own over and under them beside the picture, so that a long name keeps clear of the
+    drawings at the card's corners.
   - With text at 200 % on a phone the words go under the picture. Under forced colours the card and the tile without
     a picture keep an edge. A card holds no link or control, so none takes the keyboard's focus.
 - **A unit's panel** (`UnitPanel`; Feature 021 #713; spec #692 "About") shows an organizational unit and its people
@@ -4260,9 +4265,9 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 - **v2.0 the Leadership and Personnel pages (2027-01-01, Feature 021 #713):** a person shows on one card, with the
   picture in a 4:5 frame, or a tile with a person mark, beside the name and the position. The Leadership page has the
   head of the office in the hero's card, with their unit, and the other leaders under it two to a row. The Personnel
-  page has in each unit's panel its name, how many people it has, which is new, and their cards. The person's public
-  contact leaves both pages; its field stays in the Admin. Both empty states take the dashed card with a drawing.
+  page has in each unit's panel its name, how many people it has, which is new, and their cards. A name on a card
+  takes a new line at its spaces. The person's public contact leaves both pages; its field stays in the Admin. Both empty states take the dashed card with a drawing.
   `PersonCard` is new; `LeaderCard` and `PublicContact` leave, `PersonPicture` loses its rings, and `EmptyState` is
-  `/search`'s alone. The known limit on a unit's long name beside its tile ends with the tile. §2, §3.1, §3.2, §5, §6,
-  §7.1, §7.3, §7.9, §8.12 and §10 follow. No token changes. Authority: spec #692 "About" and "Person card", and #713
-  comment 8269035482.
+  `/search`'s alone. The known limit on a unit's long name beside its tile ends with the tile. §2, §3.1, §3.2, §4.1,
+  §5, §6, §7.1, §7.3, §7.9, §8.12 and §10 follow. No token changes. Authority: spec #692 "About" and "Person card",
+  and #713 comments 8269035482 and 8269838043.

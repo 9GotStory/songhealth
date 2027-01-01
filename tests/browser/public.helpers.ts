@@ -3554,6 +3554,69 @@ export const personAsSpecified = (
 	picture: from ? { alt: "", fit: "cover", from } : { marks: [true], hidden: true },
 });
 
+/**
+ * Given and family names of common lengths, which the browser by itself breaks inside ("แก้ว|ใส").
+ */
+export const COMMON_NAMES = [
+	"วีระพงษ์ แก้วใส",
+	"จันทร์เพ็ญ ทองดี",
+	"สุนันทา บุญมา",
+	"ประเสริฐ ศรีสุขสวัสดิ์",
+] as const;
+
+/**
+ * The parts of the people's names, between two spaces, that take two lines in a card with room for
+ * them on one, at each of the widths.
+ */
+export async function namesCutInside(page: Page, widths: readonly number[]) {
+	const cut: string[] = [];
+	for (const width of widths) {
+		await page.setViewportSize({ width, height: 900 });
+		const parts = await page
+			.getByRole("article")
+			.getByRole("heading")
+			.evaluateAll((names) =>
+				names.flatMap((name) => {
+					const room = name.getBoundingClientRect().width;
+					const found: {
+						text: string;
+						lines: { left: number; right: number; bottom: number }[];
+					}[] = [];
+					let part: (typeof found)[number] | undefined;
+					const texts = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+					while (texts.nextNode()) {
+						const text = texts.currentNode as Text;
+						for (let index = 0; index < text.length; index += 1) {
+							if (/\s/.test(text.data[index])) {
+								part = undefined;
+								continue;
+							}
+							if (!part) found.push((part = { text: "", lines: [] }));
+							part.text += text.data[index];
+							const range = document.createRange();
+							range.setStart(text, index);
+							range.setEnd(text, index + 1);
+							const { left, right, bottom, width: wide } = range.getBoundingClientRect();
+							if (!wide) continue;
+							const line = part.lines.at(-1);
+							if (line && Math.abs(line.bottom - bottom) < 12)
+								line.right = Math.max(line.right, right);
+							else part.lines.push({ left, right, bottom });
+						}
+					}
+					return found
+						.filter(({ lines }) => {
+							const whole = lines.reduce((sum, { left, right }) => sum + right - left, 0);
+							return lines.length > 1 && whole <= room;
+						})
+						.map(({ text }) => text);
+				}),
+			);
+		cut.push(...parts.map((part) => `${part} at ${width} px`));
+	}
+	return cut;
+}
+
 /** Where a person's card stands: the Leadership page's hero, its ground, or a unit's panel. */
 type PersonPlace = "hero" | "page" | "panel";
 

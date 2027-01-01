@@ -57,7 +57,9 @@ import {
 	itemPageMotion,
 	itemsPerRow,
 	listedItem,
+	COMMON_NAMES,
 	LONG_PERSON,
+	namesCutInside,
 	OFF_CENTRE_CROP,
 	OFF_CENTRE_FOCAL_POINT,
 	ownTitles,
@@ -682,6 +684,22 @@ test("every text is whole from 320 to 1,440 px with a long name, position and un
 		375: [false, true],
 		320: [false, true],
 	});
+});
+
+test("a person's name takes a new line at its spaces: no part of it breaks inside where the card has room for it", async ({
+	page,
+}) => {
+	await borrowPersonnel(admin, borrowed);
+	const unit = marked("หน่วยงาน", crypto.randomUUID().slice(0, 6));
+	for (const name of COMMON_NAMES) {
+		await publish(await createPerson(name, { organizational_unit: unit }));
+	}
+	await page.goto(PERSONNEL.path);
+	await expect(unitSection(page, unit).getByRole("article")).toHaveCount(COMMON_NAMES.length);
+	expect(
+		await namesCutInside(page, [1440, 1280, 1024, 768, 640, 375, 320]),
+		"the names cut inside",
+	).toEqual([]);
 });
 
 test.describe("accessibility and reflow", () => {
