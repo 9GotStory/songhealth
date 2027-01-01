@@ -372,6 +372,7 @@ async function panelsLayout(page: Page, units: string[], across: number) {
 			}),
 		);
 		const tops = [...new Set(boxes.map(({ y }) => Math.round(y)))];
+		const secondRow = boxes.find(({ y }) => Math.round(y) === tops[1]);
 		const firstRow = boxes.filter(({ y }) => Math.round(y) === tops[0]);
 		const head = panelHead(panel);
 		const headBox = await boxOf(head, `${unit}: the head`);
@@ -395,10 +396,9 @@ async function panelsLayout(page: Page, units: string[], across: number) {
 				firstRow.length > 1
 					? Math.round(firstRow[1].x - (firstRow[0].x + firstRow[0].width))
 					: "none",
-			down:
-				tops.length > 1
-					? Math.round(tops[1] - Math.max(...firstRow.map(({ bottom }) => bottom)))
-					: "none",
+			down: secondRow
+				? Math.round(secondRow.y - Math.max(...firstRow.map(({ bottom }) => bottom)))
+				: "none",
 			offColumn: boxes.filter(({ width }) => Math.abs(width - column) > 1).length,
 			uneven: boxes.filter(({ y, height }) =>
 				boxes.some((other) => Math.abs(other.y - y) < 1 && Math.abs(other.height - height) > 1),
@@ -523,7 +523,8 @@ test("a unit's panel is white with the soft shadow and radius 24 and 18 to 28 px
 	page,
 }) => {
 	await borrowPersonnel(admin, borrowed);
-	const unit = marked("หน่วย", crypto.randomUUID().slice(0, 6));
+	// Short enough for its count to stand beside it at every width.
+	const unit = `ก${crypto.randomUUID().slice(0, 6)}`;
 	const { mediaId } = await uploadSyntheticMedia(admin);
 	const facts = { current_assignment: "ตำแหน่ง", organizational_unit: unit };
 	const people = [
