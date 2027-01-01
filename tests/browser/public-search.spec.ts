@@ -92,6 +92,7 @@ import {
 	listedTitles,
 	LONGEST_TITLE,
 	MOBILE_VIEWPORT,
+	occurrencesOf,
 	ownTitles,
 	panelAsSpecified,
 	panelOf,
@@ -641,6 +642,8 @@ test("the start page, a too-short or empty query and a query that finds nothing 
 
 /** Fail unless the page keeps out of search engines and names /search its canonical address. */
 async function expectSearchHead(page: Page): Promise<void> {
+	await expect(page).toHaveTitle(/^ค้นหา\s/);
+	await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", LEAD);
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 	await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
 		"href",
@@ -714,6 +717,10 @@ test.describe("on the light hero", () => {
 			textWrapStyle: "balance",
 			under: 8,
 		};
+		const brandDark = await tokenColor(page, "brand-dark");
+		const face = await title.evaluate((heading) => getComputedStyle(heading).fontFamily);
+		seen.title = { ...(await textStyle(title)), mitr: /^"?Mitr/.test(face) };
+		expected.title = { size: 52, weight: "500", colour: brandDark, underline: false, mitr: true };
 		seen.drawings = await hero.locator('[data-testid^="drawing-"]').evaluateAll((drawings) =>
 			drawings.map((drawing) => {
 				const { width, height } = getComputedStyle(drawing);
@@ -801,6 +808,7 @@ test.describe("on the light hero", () => {
 					shadow: style.boxShadow,
 					edge: `${style.borderTopWidth} ${style.borderTopColor}`,
 					height,
+					sides: [style.paddingLeft, style.paddingRight],
 					round: parseFloat(style.borderTopLeftRadius) >= height / 2,
 				};
 			}),
@@ -845,7 +853,14 @@ test.describe("on the light hero", () => {
 				const where = `${params.q ? "with a query" : "empty"} at ${width} px`;
 				seen[where] = await look();
 				expected[where] = {
-					pill: { fill: white, shadow: soft, edge: `1px ${edge}`, height: 58, round: true },
+					pill: {
+						fill: white,
+						shadow: soft,
+						edge: `1px ${edge}`,
+						height: 58,
+						sides: ["18px", "6px"],
+						round: true,
+					},
 					icon: [[20, dark]],
 					field: [44, "16px", ink, quiet, params.q ? "clip" : "ellipsis"],
 					button: [44, dark, white, "600"],
@@ -1055,6 +1070,8 @@ test.describe("on the light hero", () => {
 					// A group at 0 is as clear as any other.
 					opacity: getComputedStyle(link).opacity,
 					look: [fontSize, fontWeight, color],
+					// "รายการ" is for assistive technology and not in sight.
+					unitShown: (number.querySelector("span")?.getBoundingClientRect().width ?? 0) > 1,
 					apart: Math.round(
 						number.getBoundingClientRect().left - words.getBoundingClientRect().right,
 					),
@@ -1069,15 +1086,15 @@ test.describe("on the light hero", () => {
 			seen.pointed = await edge();
 		}
 		expected.numbers = [
-			{ opacity: "1", look: ["15px", "400", white], apart: 8 },
-			{ opacity: "1", look: ["15px", "400", quiet], apart: 8 },
+			{ opacity: "1", look: ["15px", "400", white], unitShown: false, apart: 8 },
+			{ opacity: "1", look: ["15px", "400", quiet], unitShown: false, apart: 8 },
 		];
 		expected.atRest = await tokenColor(page, "border-default");
 		expected.pointed = brand;
 		expect(seen).toEqual(expected);
 	});
 
-	test("พบ n รายการ stands at 15 px 12 px over the rows and at their left, 28 to 56 px under the hero, and the pager 28 to 48 px under them, in the lists' look", async ({
+	test("พบ n รายการ stands at 15 px 12 px over the rows and at their left, 28 to 56 px under the hero and as far over the section's end, in the page's column, and the pager 28 to 48 px under them, in the lists' look", async ({
 		page,
 	}) => {
 		const { hero, count, list, pager } = searchParts(page);
@@ -1102,7 +1119,7 @@ test.describe("on the light hero", () => {
 			},
 			next: [await tokenColor(page, "brand-dark"), 48],
 		};
-		for (const width of [320, 768, 1440]) {
+		for (const width of [320, 768, 1099, 1100, 1440]) {
 			await page.setViewportSize({ width, height: 900 });
 			const [top, line, rows, foot] = await Promise.all([hero, count, list, pager].map(shownBox));
 			seen[width] = top &&
@@ -1113,12 +1130,19 @@ test.describe("on the light hero", () => {
 					overRows: Math.round(rows.y - line.y - line.height),
 					atLeft: Math.round((await wordsBox(count)).x - rows.x),
 					pagerUnder: Math.round(foot.y - rows.y - rows.height),
+					underPager: await pager.evaluate((nav) => {
+						const end = document.querySelector("main")!.getBoundingClientRect().bottom;
+						return Math.round(end - nav.getBoundingClientRect().bottom);
+					}),
+					column: Math.round(rows.width),
 				};
 			expected[width] = {
 				underHero: Math.round(fluid(width, 28, 0.04, 56)),
 				overRows: 12,
 				atLeft: 0,
 				pagerUnder: Math.round(fluid(width, 28, 0.04, 48)),
+				underPager: Math.round(fluid(width, 28, 0.04, 56)),
+				column: Math.min(1200, width - 2 * gutterAt(width)),
 			};
 		}
 		expect(seen).toEqual(expected);
@@ -1202,6 +1226,23 @@ test.describe("on the light hero", () => {
 				look: await emptyLookAsSpecified(page, "folder"),
 			};
 		}
+		// The card's corner, its drawing's size and its message's type.
+		await search(page, { q: nothing });
+		const words = message.getByText(/^ไม่พบข้อมูลที่ตรงกับ/);
+		seen.card = (await words.count()) === 1 && [
+			await message.evaluate((card) => getComputedStyle(card).borderTopLeftRadius),
+			await message.getByTestId("drawing-folder").evaluate((drawing) => {
+				const { width, height } = getComputedStyle(drawing);
+				return [width, height];
+			}),
+			await textStyle(words),
+		];
+		const messageInk = await tokenColor(page, "text-primary");
+		expected.card = [
+			"24px",
+			["88px", "88px"],
+			{ size: 18, weight: "500", colour: messageInk, underline: false },
+		];
 		// The hint in the page's own type, and the places to browse as chips on surface-soft.
 		await search(page, { q: nothing });
 		const hint = message.getByText(/^ตรวจสอบตัวสะกด/);
@@ -1437,15 +1478,19 @@ test.describe("a result's row", () => {
 			});
 		}
 
+		// Each of these shows the day it was held or announced, not the day it was published.
+		const heldAt = "2026-01-16T03:00:00.000Z";
+		const announcedAt = "2026-01-12T03:00:00.000Z";
 		const activity = await createDraft("activities", `กิจกรรม${word}`, "row-activity", {
-			data: { summary: summary("กิจกรรม") },
+			data: { summary: summary("กิจกรรม"), activity_at: heldAt },
 		});
+		await publish("activities", activity, "2026-01-06T03:00:00.000Z");
 		rows.push({
 			kind: "Activity",
 			title: activity.title,
 			href: `/activities/${activity.slug}`,
 			icon: "heart",
-			facts: `กิจกรรม · ${await dated("activities", activity, "2026-01-06T03:00:00.000Z")}`,
+			facts: `กิจกรรม · ${thaiDate(heldAt)}`,
 			under: [summary("กิจกรรม")],
 		});
 
@@ -1464,15 +1509,16 @@ test.describe("a result's row", () => {
 				{ opens_at: from(7), closes_at: from(14) },
 				["ยังไม่เปิด"],
 			],
-			["stateless", "2026-01-01T03:00:00.000Z", {}, []],
+			["stateless", "2026-01-01T03:00:00.000Z", { announcement_at: announcedAt }, []],
 		] as const) {
 			const item = await createDraft("announcements", `ประกาศ${word}`, `row-${state}`, { data });
+			const published = await dated("announcements", item, at);
 			rows.push({
 				kind: `Announcement, ${state}`,
 				title: item.title,
 				href: `/announcements/${item.slug}`,
 				icon: "file-text",
-				facts: `ประกาศ · ${await dated("announcements", item, at)}`,
+				facts: `ประกาศ · ${"announcement_at" in data ? thaiDate(data.announcement_at) : published}`,
 				under: [...under],
 			});
 		}
@@ -1770,6 +1816,24 @@ test("in each state every text of /search is whole from 320 to 1,440 px with a t
 		searchPath({ q: longest }),
 		searchPath({ q: "ก" }),
 	]);
+});
+
+test("a result's title keeps ร้องเรียน, a word of the Thai title rule, whole on one line and inside the title at any width from 320 to 1,440 px", async ({
+	page,
+}) => {
+	const word = thaiWord();
+	const times = 3;
+	await publish("news", await createDraft("news", `${word} ${"ร้องเรียน".repeat(times)}`, "kept"));
+	await search(page, { q: word });
+	const title = searchParts(page).rows.getByRole("heading");
+	expect((await occurrencesOf(title, "ร้องเรียน")).found, "ร้องเรียน in the title").toBe(times);
+	const broken: number[] = [];
+	for (let width = 320; width <= 1440; width += 8) {
+		await page.setViewportSize({ width, height: 900 });
+		const { split, outside } = await occurrencesOf(title, "ร้องเรียน");
+		if (split > 0 || outside > 0) broken.push(width);
+	}
+	expect(broken, "the widths where the word is broken or outside").toEqual([]);
 });
 
 test.describe("accessibility and reflow", () => {

@@ -3,13 +3,12 @@
 //
 // It follows the public information hierarchy, root first, and ends with the current page, which is
 // text marked aria-current rather than a link. The separators, chevron-right icons (#105), are
-// decorative (docs/agents/lucide-astro-1.59.0.md). The shell derives the items from the page's
-// section (src/lib/navigation.ts breadcrumbTrail). Below 640 px only the current label is one line
-// with ellipsis; its full text and the H1 remain (#192; #190 comment 6707205912, Breadcrumb B).
+// decorative (docs/agents/lucide-astro-1.59.0.md). The hero derives the items from the page's
+// section (src/lib/navigation.ts breadcrumbTrail).
 //
-// On an inner page's light hero, `onHero`, it is one line, its links 44 px high, and only the
-// current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28: #698 comment
-// 8138046527, item 2). Each link is 44 px wide at least. "ITA", a name
+// It lies on an inner page's light hero (InnerHero.astro): one line, its links 44 px high, and only
+// the current label is cut, with an ellipsis (Feature 021 #698; Product Owner, 2026-12-28: #698
+// comment 8138046527, item 2). Each link is 44 px wide at least. "ITA", a name
 // under four characters, is narrower: it has 11 px of room at each side, taken back outside, so its
 // words stand as far from the separators as every other name's (Product Owner, 2026-12-31: #709
 // comment 8242854378, item 2), and its focus ring lies in that room, clear of them. Where one line
@@ -24,61 +23,49 @@ import type { Crumb } from "../lib/navigation";
 
 interface Props {
 	items: Crumb[];
-	/** The breadcrumb lies on an inner page's light hero, at its start or its middle. */
-	onHero?: "start" | "center";
+	/** Where its words stand: at the hero's start or in its middle. */
+	align: "start" | "center";
 }
 
-const { items, onHero } = Astro.props;
-/**
- * Where the current label has a line of its own on the hero, and how it and the trail lie there.
- */
+const { items, align } = Astro.props;
+/** Where the current label has a line of its own, and how it and the trail lie there. */
 const ownLine =
-	onHero &&
-	(items.length > 3
+	items.length > 3
 		? { trail: "max-sm:flex-wrap", label: "max-sm:basis-full", centred: "max-sm:justify-center" }
 		: {
 				trail: "max-[15rem]:flex-wrap",
 				label: "max-[15rem]:basis-full",
 				centred: "max-[15rem]:justify-center",
-			});
+			};
 ---
 
 <nav aria-label="เส้นทางนำทาง">
 	<ol
 		class:list={[
-			"flex items-center gap-x-2 text-text-secondary",
-			onHero ? "text-15" : "flex-wrap gap-y-1 text-small",
-			onHero === "center" && "justify-center",
-			ownLine?.trail,
+			"flex items-center gap-x-2 text-15 text-text-secondary",
+			align === "center" && "justify-center",
+			ownLine.trail,
 		]}
 	>
 		{items.map((item, index) => (
 			<li
 				class:list={[
 					"flex items-center gap-2",
-					onHero && item.href !== undefined
-						? "shrink-0 max-[15rem]:min-w-0 max-[15rem]:shrink"
-						: "min-w-0",
-					item.href === undefined && [ownLine?.label, onHero === "center" && ownLine?.centred],
+					item.href === undefined
+						? ["min-w-0", ownLine.label, align === "center" && ownLine.centred]
+						: "shrink-0 max-[15rem]:min-w-0 max-[15rem]:shrink",
 				]}
 			>
 				{index > 0 && <ChevronRight class="shrink-0" size={16} />}
 				{item.href === undefined ? (
-					<span
-						aria-current="page"
-						class:list={[
-							"text-text-primary",
-							onHero ? "truncate" : "wrap-anywhere max-sm:truncate",
-						]}
-					>
+					<span aria-current="page" class="truncate text-text-primary">
 						{item.label}
 					</span>
 				) : (
 					<a
 						class:list={[
-							"text-brand-primary underline underline-offset-4 hover:text-brand-dark",
-							onHero && "inline-flex min-h-11 items-center",
-							onHero && item.label.length < 4 && "-mx-[11px] px-[11px] -outline-offset-3",
+							"inline-flex min-h-11 items-center text-brand-primary underline underline-offset-4 hover:text-brand-dark",
+							item.label.length < 4 && "-mx-[11px] px-[11px] -outline-offset-3",
 						]}
 						href={item.href}
 					>

@@ -37,10 +37,8 @@
 // panel over what the page passed, so an editor's SEO description wins over
 // the summary. The <title> stays the page's own (src/page/seo-contributions.ts).
 //
-// An inner page passes its own crumbs, and the shell shows its breadcrumb above
-// the page's main content: หน้าแรก and the page's section, then those crumbs
-// (src/lib/navigation.ts breadcrumbTrail). A page that opens on a light hero
-// passes none and shows the same breadcrumb there (InnerHero.astro).
+// The breadcrumb is not the shell's: a page that opens on a light hero shows it
+// there (InnerHero.astro), and the Homepage and the 404 page have none.
 //
 // The footer is a dark card in the page's column: the site identity and the links to the reserved
 // Basic Pages `privacy` and `accessibility` while they are published (src/lib/basic-pages.ts), and
@@ -54,17 +52,10 @@ import { Font } from "astro:assets";
 import { createPublicPageContext } from "emdash/page";
 import { EmDashHead } from "emdash/ui";
 import "../styles/global.css";
-import Breadcrumb from "../components/Breadcrumb.astro";
 import OfficeCall from "../components/OfficeCall.astro";
 import SiteLogo from "../components/SiteLogo.astro";
 import ThaiTitle from "../components/ThaiTitle.astro";
-import {
-	MAIN_NAVIGATION,
-	breadcrumbTrail,
-	currentMark,
-	type Crumb,
-	type NavigationSection,
-} from "../lib/navigation";
+import { MAIN_NAVIGATION, currentMark, type NavigationSection } from "../lib/navigation";
 import { footerPageLinks } from "../lib/basic-pages";
 import { readOfficeContact } from "../lib/office-contact";
 import { OFFICE_AFFILIATION, getSiteIdentity } from "../lib/site-identity";
@@ -83,21 +74,13 @@ interface Props {
 	description?: string;
 	/** The page's canonical address on this site, a path with any query string. */
 	canonical?: string;
-	/**
-	 * The page's own crumbs, after หน้าแรก and its section: any page between the section and this
-	 * one, then this page's title. A section's landing page passes an empty list, and its
-	 * breadcrumb ends at the section. A page that omits `crumbs` has no breadcrumb from the shell:
-	 * the Homepage has none, and a page with its heading on the deep field or in a light hero shows
-	 * its own there.
-	 */
-	crumbs?: Crumb[];
 	/** The content entry the page renders, by its database id and slug. */
 	entry?: { collection: string; id: string; slug: string; publishedAt?: Date | string | null };
 	/** Keep the page out of search engines, as for a draft preview. */
 	noindex?: boolean;
 }
 
-const { title, section, description, canonical, crumbs, entry, noindex } = Astro.props;
+const { title, section, description, canonical, entry, noindex } = Astro.props;
 const { pathname } = Astro.url;
 const [identity, footerPages, { contact }] = await Promise.all([
 	getSiteIdentity(Astro.url),
@@ -230,11 +213,6 @@ const navigation = MAIN_NAVIGATION.map((item) => ({
 			</div>
 		</header>
 		<main id="main" tabindex="-1" class="flex-1">
-			{crumbs && (
-				<div class="page-container pt-6">
-					<Breadcrumb items={breadcrumbTrail(section, crumbs)} />
-				</div>
-			)}
 			<slot />
 		</main>
 		<footer class="page-container pb-5">

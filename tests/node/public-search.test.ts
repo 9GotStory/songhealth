@@ -699,7 +699,17 @@ describe("searchOutcome", () => {
 			hint: "กรุณาลองใหม่อีกครั้งในภายหลัง หรือเลือกดูข้อมูลจากหมวดต่อไปนี้",
 		});
 		const page = readFileSync(new URL("../../src/pages/search.astro", import.meta.url), "utf8");
-		assert.ok(page.includes("FAILED_WORDS"), "/search shows these words");
+		// No browser suite can make a search fail, so the page's own lines are read.
+		assert.match(
+			page,
+			/outcome\.state === "failed"\) Astro\.response\.status = 500;/,
+			"a failed search answers 500",
+		);
+		assert.match(
+			page,
+			/outcome\.state === "failed"\s*\? FAILED_WORDS/,
+			"/search says these words when a search failed",
+		);
 		assert.ok(!page.includes("ขออภัย"), "no state of /search says ขออภัย");
 	});
 

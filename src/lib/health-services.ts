@@ -62,10 +62,11 @@ export type HealthServiceEntry = ContentEntry<HealthServiceData>;
  * status when it should stop a citizen from travelling there.
  */
 export function healthServiceRowParts({ id, data }: HealthServiceEntry) {
-	const facts = ["facility_type", "area"].map((taxonomy) => {
-		const labels = termsOf(data, taxonomy).map((term) => term.label);
-		return labels.length > 0 && { text: labels.join(", ") };
-	});
+	const facts = ["facility_type", "area"].map((taxonomy) =>
+		termsOf(data, taxonomy)
+			.map((term) => term.label)
+			.join(", "),
+	);
 	return {
 		name: shownName(data),
 		href: healthServicePath(id),
