@@ -303,7 +303,9 @@ describe("Quick Access", () => {
 function sitePages(): string[] {
 	const root = new URL("../../src/pages/", import.meta.url);
 	return readdirSync(root, { recursive: true, encoding: "utf8" })
-		.filter((file) => file.endsWith(".astro") && !file.includes("[") && file !== "404.astro")
+		.filter(
+			(file) => file.endsWith(".astro") && !file.includes("[") && !/^(404|500)\.astro$/.test(file),
+		)
 		.map((file) => `/${file.replace(/\.astro$/, "").replace(/(^|\/)index$/, "")}`)
 		.map((route) => (route.length > 1 ? route.replace(/\/$/, "") : route));
 }

@@ -1,0 +1,21 @@
+---
+// The page a server error shows (Feature 021 #716; spec #692 "Status pages"), bare: it stands here
+// to prove that it shows while the database is down, before it is drawn.
+import ThaiTitle from "../components/ThaiTitle.astro";
+
+const heading = "เว็บไซต์ขัดข้องชั่วคราว";
+---
+
+<!doctype html>
+<html lang="th">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{heading}</title>
+	</head>
+	<body>
+		<h1>
+			<ThaiTitle text={heading} />
+		</h1>
+	</body>
+</html>
