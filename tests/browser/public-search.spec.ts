@@ -106,6 +106,7 @@ import {
 	searchPillRings,
 	shownAddress,
 	shownBox,
+	wordsBox,
 	smallTargets,
 	test,
 	textStyle,
@@ -689,6 +690,40 @@ test.describe("on the light hero", () => {
 		const { hero, breadcrumb, title, lead, form, field, groups } = searchParts(page);
 		const seen: Record<string, unknown> = {};
 		const expected: typeof seen = {};
+		await page.setViewportSize(DESKTOP_VIEWPORT);
+		await search(page, {});
+		seen.lead = (await lead.count()) === 1 && {
+			...(await textStyle(lead)),
+			// Its lines are balanced (#715 comment 8276963099, item 3).
+			...(await lead.evaluate((element) => {
+				const { maxWidth, textWrapStyle } = getComputedStyle(element);
+				const over = element.previousElementSibling?.getBoundingClientRect().bottom ?? 0;
+				return {
+					maxWidth,
+					textWrapStyle,
+					under: Math.round(element.getBoundingClientRect().top - over),
+				};
+			})),
+		};
+		expected.lead = {
+			size: 16,
+			weight: "400",
+			colour: await tokenColor(page, "text-primary"),
+			underline: false,
+			maxWidth: "736px",
+			textWrapStyle: "balance",
+			under: 8,
+		};
+		seen.drawings = await hero.locator('[data-testid^="drawing-"]').evaluateAll((drawings) =>
+			drawings.map((drawing) => {
+				const { width, height } = getComputedStyle(drawing);
+				return [width, height];
+			}),
+		);
+		expected.drawings = [
+			["92px", "92px"],
+			["92px", "92px"],
+		];
 		for (const { state, params, groups: grouped } of states()) {
 			await page.setViewportSize(DESKTOP_VIEWPORT);
 			await search(page, params);
@@ -786,6 +821,7 @@ test.describe("on the light hero", () => {
 				element.getBoundingClientRect().height,
 				getComputedStyle(element).backgroundColor,
 				getComputedStyle(element).color,
+				getComputedStyle(element).fontWeight,
 			]),
 		});
 		await search(page, {});
@@ -812,7 +848,7 @@ test.describe("on the light hero", () => {
 					pill: { fill: white, shadow: soft, edge: `1px ${edge}`, height: 58, round: true },
 					icon: [[20, dark]],
 					field: [44, "16px", ink, quiet, params.q ? "clip" : "ellipsis"],
-					button: [44, dark, white],
+					button: [44, dark, white, "600"],
 				};
 			}
 		}
@@ -1016,6 +1052,8 @@ test.describe("on the light hero", () => {
 				words.selectNodeContents(link.firstChild!);
 				const { color, fontSize, fontWeight } = getComputedStyle(number);
 				return {
+					// A group at 0 is as clear as any other.
+					opacity: getComputedStyle(link).opacity,
 					look: [fontSize, fontWeight, color],
 					apart: Math.round(
 						number.getBoundingClientRect().left - words.getBoundingClientRect().right,
@@ -1031,8 +1069,8 @@ test.describe("on the light hero", () => {
 			seen.pointed = await edge();
 		}
 		expected.numbers = [
-			{ look: ["15px", "400", white], apart: 8 },
-			{ look: ["15px", "400", quiet], apart: 8 },
+			{ opacity: "1", look: ["15px", "400", white], apart: 8 },
+			{ opacity: "1", look: ["15px", "400", quiet], apart: 8 },
 		];
 		expected.atRest = await tokenColor(page, "border-default");
 		expected.pointed = brand;
@@ -1073,7 +1111,7 @@ test.describe("on the light hero", () => {
 				foot && {
 					underHero: Math.round(line.y - top.y - top.height),
 					overRows: Math.round(rows.y - line.y - line.height),
-					atLeft: Math.round(line.x - rows.x),
+					atLeft: Math.round((await wordsBox(count)).x - rows.x),
 					pagerUnder: Math.round(foot.y - rows.y - rows.height),
 				};
 			expected[width] = {
@@ -1170,7 +1208,7 @@ test.describe("on the light hero", () => {
 		const ink = await tokenColor(page, "text-primary");
 		seen.hint = (await hint.count()) === 1 && [
 			await textStyle(hint),
-			((await shownBox(hint))?.width ?? 0) <= 704,
+			await hint.evaluate((element) => getComputedStyle(element).maxWidth),
 		];
 		expected.hint = [
 			{
@@ -1179,7 +1217,7 @@ test.describe("on the light hero", () => {
 				colour: await tokenColor(page, "text-secondary-on-soft"),
 				underline: false,
 			},
-			true,
+			"704px",
 		];
 		seen.browse = await chipsOf(message);
 		const ground = await tokenColor(page, "surface-soft");
@@ -1191,6 +1229,35 @@ test.describe("on the light hero", () => {
 			words: ink,
 			tall: true,
 		}));
+		const places = message.getByRole("link");
+		// On a phone they wrap, each line of them in the middle.
+		for (const { width } of [DESKTOP_VIEWPORT, PHONE_VIEWPORT]) {
+			await page.setViewportSize({ width, height: 900 });
+			seen[`places at ${width} px`] = await places.evaluateAll((links) => {
+				const lines = new Map<number, DOMRect[]>();
+				for (const box of links.map((link) => link.getBoundingClientRect())) {
+					lines.set(box.top, [...(lines.get(box.top) ?? []), box]);
+				}
+				const rows = [...lines.values()];
+				return {
+					wraps: rows.length > 1,
+					apart: rows
+						.flatMap((row) => row.slice(1).map((box, index) => box.left - row[index].right))
+						.every((gap) => Math.round(gap) === 8),
+					middle: rows.every(
+						(row) => Math.abs((row[0].left + row[row.length - 1].right) / 2 - innerWidth / 2) <= 1,
+					),
+				};
+			});
+			expected[`places at ${width} px`] = {
+				wraps: width === PHONE_VIEWPORT.width,
+				apart: true,
+				middle: true,
+			};
+		}
+		await places.first().hover();
+		seen.pointed = await places.first().evaluate((link) => getComputedStyle(link).borderTopColor);
+		expected.pointed = await tokenColor(page, "brand-primary");
 		expect(seen).toEqual(expected);
 	});
 

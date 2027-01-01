@@ -2335,7 +2335,7 @@ export function drawingsShown(scope: Locator): Promise<{ names: string[]; hidden
  * The box of `part`'s own words, since the part's own box fills its column. An icon outside a link
  * counts with them: a separator that starts a line stands in the middle together with its words.
  */
-function wordsBox(part: Locator) {
+export function wordsBox(part: Locator) {
 	return part.evaluate((element) => {
 		const lines: DOMRect[] = [...element.querySelectorAll("svg")]
 			.filter((icon) => icon.checkVisibility() && !icon.closest("a"))
