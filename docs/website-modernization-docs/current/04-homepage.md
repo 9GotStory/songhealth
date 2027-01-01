@@ -3,7 +3,7 @@
 > **Document ID:** 04-homepage
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT
 > **Version:** 2.8
-> **Last Updated:** 29 ธันวาคม 2569 (2026-12-29): Feature 021, the Current Announcements in two groups
+> **Last Updated:** 1 มกราคม 2570 (2027-01-01): Feature 021 #716, the page without a footer (§12); #703, the Current Announcements in two groups
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`, `03-sitemap.md`
 > **Purpose:** กำหนด homepage information priority, sections, curation, responsive/accessibility behavior โดยไม่กำหนด component implementation หรือสร้าง homepage CMS subsystem
 
@@ -254,7 +254,7 @@ Map link เป็น enhancement; essential address/contact textต้องอ
 
 # 12. Footer
 
-Footer ช่วย orientation/trust/utility ไม่เป็น second sitemap. ทุกหน้าแสดงเท่ากันและมีเพียง:
+Footer ช่วย orientation/trust/utility ไม่เป็น second sitemap. ทุกหน้าแสดงเท่ากัน ยกเว้นหน้าที่แสดงเมื่อเซิร์ฟเวอร์ขัดข้องซึ่งไม่มี footer (`03` §2, §17; Product Owner, 2027-01-01: #716 comment 8286006128 ข้อ 2) และมีเพียง:
 
 - agency identification: ตราและชื่อสำนักงาน จังหวัดและกระทรวง
 - privacy/PDPA: link ไปหน้านโยบายความเป็นส่วนตัว

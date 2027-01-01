@@ -1019,6 +1019,9 @@ for (const status of STATUS_PAGES) {
 					foot: has404 ? Math.round(fluid(width, 52, 0.064, 96)) : "the window's",
 					drawings: { names: width >= 1024 ? status.drawings : [], hidden: true },
 					covered: [],
+					// Its two phrases, each whole on a line: one under the other on a phone.
+					phrases: [1, 1],
+					lines: width <= 375 ? 2 : 1,
 					fills: true,
 					head: has404
 						? Math.round(12 + fluid(width, 20, 0.04, 44) + fluid(width, 8, 0.014, 16))

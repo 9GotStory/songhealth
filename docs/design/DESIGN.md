@@ -1086,7 +1086,7 @@ of the application (`docs/operations/lifecycle.md`).
 
 - **On the band,** centred, one under another: the status number in `status-number`, `brand-primary`,
   Anuphan with 0.02 em letter spacing; 4 px under it the H1 in `page-title-44`, `brand-dark`; 8 px under
-  that one sentence in `copy`, `text-primary`; and what the visitor can do. The number is
+  that one sentence in `copy`, `text-primary`, which breaks between its two phrases before inside one; and what the visitor can do. The number is
   `aria-hidden`: the H1 says in words what it stands for. Neither page says "ขออภัย".
 - **The drawings:** from `lg` one at each upper corner, where a centred hero's upper two stand (§7.9);
   none below it.
@@ -1103,10 +1103,10 @@ of the application (`docs/operations/lifecycle.md`).
 - **The 500 page** is what a server error shows, at the address that failed. The database may be what
   failed, so it reads nothing from it and stands alone: no header, menu, footer or telephone number (#692
   comment 8062590272, items 6 and 7). The band is as high as the window at least, with the words in its middle,
-  and the office's name, from the code, 16 px at 600 in `brand-primary`, stands 16 px over the number. Its H1 is
+  and the office's name, from the code, 16 px at 600 in `brand-primary`, stands 16 px over the number (Product Owner, 2027-01-01: #716 comment 8286006128, item 1). Its H1 is
   "เว็บไซต์ขัดข้องชั่วคราว" and its sentence "ระบบไม่สามารถแสดงหน้านี้ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งในภายหลัง";
   then "ลองใหม่อีกครั้ง", filled, to the address that failed with its query, and "กลับไปหน้าแรก", outlined, to `/`. Its drawings are
-  `care` and `heart`. `/500` shows it too, with status 500.
+  `care` and `heart`. `/500` shows it too, with status 500. The server draws a page whole before it sends any of it, so a failure part-way shows this page and never a broken one (the same comment, item 3; `astro.config.mjs`): with the database unreachable all 35 addresses read on the production image answered with it, a missing address too, at `58fb4e4`.
 - **Motion:** the drawings play their round (§8.12), and everything else shows at once. Neither page has a
   script.
 - `public-shell.spec.ts` reads both: what each says, its measures at every width of `HERO_WIDTHS`, the links,
@@ -3057,8 +3057,8 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
 
 ## 13. References and change history
 
-- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.8, 2026-12-27);
-  `03-sitemap.md` (v2.8, 2026-12-30); staff guidance in `05` §5.1.
+- Product/behavior: `docs/website-modernization-docs/current/04-homepage.md` (v2.8, 2027-01-01);
+  `03-sitemap.md` (v2.8, 2027-01-01); staff guidance in `05` §5.1.
 - Architecture: `docs/website-modernization-docs/current/10-system-blueprint.md`; `README.md`;
   `CLAUDE.md`.
 - Decisions: ADR 0001 (Tailwind CSS v4), ADR 0003 (CMS images in production), ADR 0007 (the
@@ -4112,4 +4112,4 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   `ListHeading`, `SectionHeading`, `DeepField`, `SearchPill` and `FieldLinks`, the utilities `deep-field`,
   `section-title`, `hero-enter` and `focus-ring-on-light`, the shadow `deep` and the colour `deep-highlight` leave with
   their last user. The known limit on the slashes of a heading's label ends with it (§10). §2, §3, §3.1, §3.2, §4, §5, §6, §7.1,
-  §7.5, §7.8, §7.9, §8.1, §8.12 and §10 follow. Authority: spec #692 "Status pages" and #692 comment 8062590272.
+  §7.5, §7.8, §7.9, §8.1, §8.12 and §10 follow. Authority: spec #692 "Status pages", #692 comment 8062590272 and #716 comment 8286006128.
