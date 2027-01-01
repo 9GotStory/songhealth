@@ -1,7 +1,7 @@
 // Personnel on the public site (Feature 003 #61; spec #51 "Public reads" (About), `03` §5).
 //
 // Personnel is non-routable: a person has no page of their own (`03` §5), so /about/leadership and
-// /about/personnel show each person in full and link to none. Every read goes through EmDash's
+// /about/personnel show each person on a card that links nowhere. Every read goes through EmDash's
 // query functions, which return published entries only (emdash 1.1.0 src/loader.ts); a query
 // without a `limit` returns every one (src/loader.ts `fetchLimit`). A district office has a few
 // dozen staff. src/lib/personnel-directory.ts keeps the publicly visible ones and orders them.

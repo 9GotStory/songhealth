@@ -4,7 +4,9 @@
 //   (Feature 021 #695);
 // - `card`, a person's card (PersonCard.astro): a 4:5 frame 84 px wide with radius 16;
 // - `hero`, the head of the office's card in the Leadership page's hero: a 4:5 frame 120 to 176 px
-//   wide with radius 20, which loads at once, as it is in sight when the page opens (#713).
+//   wide with radius 20, which loads at once with a high fetch priority (`priority`, emdash 1.1.0
+//   src/components/EmDashImage.astro), as it is in sight when the page opens (Product Owner,
+//   2027-01-01: #713 comment 8270515320).
 //
 // The picture is decorative, because the name beside it says who it is. Without one, or with one
 // whose media item was deleted in Admin (src/lib/media.ts), the place keeps its shape on

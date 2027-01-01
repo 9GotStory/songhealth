@@ -1,8 +1,8 @@
 // Screenshot content for the crop around a picture's focal point (#298): an Activity with four
 // photos and a Leadership. Every picture is tall, 600 × 1800, with an
 // accent-warm disc, a quarter of its width across, on the focal point its field's value carries.
-// The focal point is a quarter of the way across and three quarters of the way down. In a box no
-// taller than a square, the widest being 16:9, the picture's middle and its top both leave that
+// The focal point is a quarter of the way across and three quarters of the way down. In a box from
+// 16:9 to a person's 4:5 frame, the picture's middle and its top both leave that
 // disc out, so the disc shows only when the crop keeps the focal point in view. The Activity's own
 // picture has it a quarter of the way down, which the picture's middle leaves out too, because the
 // Homepage's tile lays its gradient over the picture's lower part. Captures a close-up of each of
@@ -17,8 +17,8 @@ const LOW = { focalX: 0.25, focalY: 0.75 };
 const HIGH = { focalX: 0.25, focalY: 0.25 };
 
 /**
- * A picture tall enough that a square's crop around its middle leaves both discs out, and its top
- * the low one.
+ * A picture tall enough that a 4:5 frame's crop around its middle leaves both discs out, and its
+ * top the low one.
  */
 const TALL = { width: 600, height: 1800 };
 

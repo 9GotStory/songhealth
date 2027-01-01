@@ -28,7 +28,7 @@ interface AboutDestination extends Destination, CardLook {}
 
 /**
  * An About sub-page that lists records: its address, how it reads, its card's look on /about and
- * the drawings at its hero's top corners (Feature 021 #712; spec #692 "About").
+ * the drawings at the top corners of its hero without a card (Feature 021 #712; spec #692 "About").
  */
 interface AboutListPage extends CardLook {
 	path: string;
