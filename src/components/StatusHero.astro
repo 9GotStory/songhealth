@@ -46,7 +46,14 @@ const { status, title, sentence, around, alone } = Astro.props;
 				<h1 class="text-page-title-44 wrap-anywhere text-brand-dark @max-[12rem]:[&_span]:whitespace-normal">
 					<ThaiTitle text={title} />
 				</h1>
-				<p class="mx-auto mt-2 max-w-184 text-copy text-text-primary">{sentence}</p>
+				{/* A line breaks between the sentence's phrases before it breaks inside one. */}
+				<p class="mx-auto mt-2 max-w-184 text-copy text-text-primary">
+					{sentence.split(" ").map((phrase) => (
+						<>
+							<span class="inline-block">{phrase}</span>{" "}
+						</>
+					))}
+				</p>
 				<slot />
 			</div>
 		</div>

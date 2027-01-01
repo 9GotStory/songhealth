@@ -199,7 +199,7 @@ validateRuntimeConfiguration(process.env);
 
 export default defineConfig({
   output: "server",
-  adapter: node({ mode: "standalone" }),
+  adapter: node({ mode: "standalone", experimentalDisableStreaming: true }),
   // Application server boundary (blueprint §20.1): Astro's server options take the validated
   // HOST and PORT, so `astro dev` and `astro preview` bind exactly the configured address instead
   // of a default `localhost` that may resolve differently from the configured loopback. The port

@@ -803,7 +803,8 @@ test("/500 answers 500 with the page a server error shows: the office's name, th
 	};
 	// A real failure answers at the visitor's own address, which the page is given at here.
 	const failed = `${unknownPath("/news")}?page=2&topic=a%20b`;
-	const html = (await response?.text()) ?? "";
+	// Without the development server's own script, whose socket a page left at once would retry.
+	const html = ((await response?.text()) ?? "").replace(/<script\b.*?<\/script>/gs, "");
 	const asked: string[] = [];
 	const own = (url: URL) => url.pathname === failed.split("?")[0];
 	await page.route(own, (route) => {
@@ -945,6 +946,12 @@ for (const status of STATUS_PAGES) {
 				const [first, second] = await Promise.all(buttons.map(shownBox));
 				const band = await shownBox(hero);
 				const drawings = shown && (await drawingsShown(hero));
+				const covered = shown && (await wordsUnderDrawings(hero));
+				const top = has404 && shown && (await boxOf(number, "the number")).y;
+				const header = has404 && (await boxOf(page.getByRole("banner"), "the header")).height;
+				// In a window lower than the page, so that the footer is not held at the window's foot.
+				if (has404) await page.setViewportSize({ width, height: 500 });
+				const under = has404 && shown ? await roomUnderHero(page) : "nothing";
 				const middles: boolean[] = [];
 				for (const part of shown ? [number, title, sentence] : []) {
 					const box = await wordsBox(part);
@@ -980,15 +987,21 @@ for (const status of STATUS_PAGES) {
 							? Math.round(band.y + band.height - second.y - second.height)
 							: "the window's",
 						drawings,
-						covered: await wordsUnderDrawings(hero),
-						fills: has404 || (band.y === 0 && Math.round(band.height) >= 900),
-						head: has404
-							? Math.round(
-									(await boxOf(number, "the number")).y -
-										(await boxOf(page.getByRole("banner"), "the header")).height,
-								)
-							: "the window's",
-						under: has404 ? await roomUnderHero(page) : "nothing",
+						covered,
+						phrases: await sentence.evaluate((element) =>
+							[...element.children].map((phrase) => phrase.getClientRects().length),
+						),
+						lines: await sentence.evaluate((element) => {
+							const line = parseFloat(getComputedStyle(element).lineHeight);
+							return Math.round(element.getBoundingClientRect().height / line);
+						}),
+						fills:
+							has404 ||
+							(band.y === 0 &&
+								band.height === 900 &&
+								(await page.evaluate(() => document.documentElement.scrollHeight)) === 900),
+						head: has404 ? Math.round(Number(top) - Number(header)) : "the window's",
+						under,
 					};
 				expected[width] = {
 					number: Math.round(fluid(width, 72, 0.13, 136)),
