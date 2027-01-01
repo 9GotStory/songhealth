@@ -11,8 +11,8 @@
 //
 // The page has Feature 021's look (#714; spec #692 "The pages" (Contact); DESIGN.md §9.10): the
 // light hero with the telephone number, large, under the lead and the other details and the
-// channels in its white card, centred without a card while none of these is set, then the two
-// routes as Service cards.
+// channels in its white card, centred without a card while no detail and no channel is set, then
+// the two routes as Service cards.
 //
 // The suite drives the single development runtime over public HTTP through the public-page
 // harness (third-party request guard, axe with the WCAG 2.2 AA tag set, desktop and 320 px
@@ -266,7 +266,9 @@ test("the page opens on the light hero: the breadcrumb, the H1, 52 px at most, t
 				status: response?.status(),
 				headings: await parts.main.getByRole("heading").allInnerTexts(),
 				label: await parts.main.getByText("ติดต่อ", { exact: true }).count(),
-				message: await parts.main.getByTestId("empty-panel").count(),
+				...(terms.length === 0 && {
+					words: (await parts.main.innerText()).replace(/\s+/g, " ").trim(),
+				}),
 				number: (await number.allInnerTexts()).map((words) => words.replace(/\s+/g, " ")),
 				terms: await parts.main.getByRole("term").allInnerTexts(),
 				maps: await parts.map.count(),
@@ -280,7 +282,17 @@ test("the page opens on the light hero: the breadcrumb, the H1, 52 px at most, t
 					...ROUTES.map((route) => route.title),
 				],
 				label: 0,
-				message: 0,
+				// With no card, every word of the page: no message stands in the card's place.
+				...(terms.length === 0 && {
+					words: [
+						"หน้าแรก",
+						CONTACT_TITLE,
+						CONTACT_TITLE,
+						LEAD,
+						...(withNumber ? [`โทรศัพท์ ${contact.telephone}`] : []),
+						...ROUTES.flatMap(({ title, summary }) => [title, summary]),
+					].join(" "),
+				}),
 				number: withNumber ? [`โทรศัพท์ ${contact.telephone}`] : [],
 				terms,
 				maps: contact.coordinates === values.coordinates ? 1 : 0,
@@ -404,7 +416,7 @@ test("the telephone number is 34 to 52 px, semibold in Anuphan and brand-dark, 1
 	expect(seen, "the telephone").toEqual(expected);
 });
 
-test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px under it each term at 14 px over its value at 16 px, 20 px between two rows, with no icon tile and no line; the address and the hours keep their line breaks; เปิดแผนที่ and the email are underlined semibold words in brand-dark with a 20 px icon before, 44 px high, whose underline thickens under the pointer, when the card stays as it is; the drawings at its corners take no press", async ({
+test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px under it each term at 14 px over its value at 16 px, 20 px between two rows, with no icon tile and no line; the address and the hours keep their line breaks; เปิดแผนที่, 6 px under the address, and the email are underlined semibold words in brand-dark with a 20 px icon before, 44 px high, whose underline thickens under the pointer, when the card stays as it is; the drawings at its corners take no press", async ({
 	page,
 }) => {
 	const { values, social } = syntheticContact();
@@ -417,15 +429,20 @@ test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px
 			await tokenColor(page, "brand-dark"),
 			await tokenColor(page, "brand-primary"),
 		];
+		const address = card.getByRole("definition").first().getByRole("paragraph");
+		const hours = card.getByRole("definition").nth(1);
 		for (const width of HERO_WIDTHS) {
 			await page.setViewportSize({ width, height: 900 });
+			const [place, link] = [await shownBox(address), await shownBox(map)];
 			seen[width] = (await card.count()) === 1 && {
 				parts: await detailsCardLook(card),
 				map: (await map.count()) === 1 && (await mapLinkLook(map)),
+				mapUnder: place && link && Math.round(link.y - place.y - place.height),
 			};
 			expected[width] = {
 				parts: await detailsCardAsSpecified(page, width, 4, 20),
 				map: await mapLinkAsSpecified(page),
+				mapUnder: 6,
 			};
 		}
 		await page.setViewportSize(DESKTOP_VIEWPORT);
@@ -434,10 +451,6 @@ test("the card is white, radius 28, with the lift shadow: its H2 at 22 px, 14 px
 			expected.email = "the email in the card";
 			return;
 		}
-		const [address, hours] = [
-			card.getByRole("definition").first().getByRole("paragraph"),
-			card.getByRole("definition").nth(1),
-		];
 		seen.words = [await address.innerText(), await hours.innerText()];
 		expected.words = [values.address, values.opening_hours];
 		const mail = () =>
@@ -565,7 +578,7 @@ test("/contact links the official channels that are set, each in a new tab, and 
 	});
 });
 
-test("each channel is a chip with its name and the 16 px arrow-up-right alone, no brand mark: a pill of surface-soft with a 1 px border-default edge, brand-primary under the pointer, 15 px medium words in text-primary, 44 px high; the chips stand 6 px under their term and 8 px apart, and all seven stay inside the card at every width, wrapping where one row has no room", async ({
+test("each channel is a chip with its name and, 6 px after it, the 16 px arrow-up-right alone, no brand mark: a pill of surface-soft with a 1 px border-default edge, brand-primary under the pointer, 15 px medium words in text-primary, 16 px inside its sides, 44 px high; the chips stand 6 px under their term and 8 px apart, and all seven stay inside the card at every width, wrapping where one row has no room", async ({
 	page,
 }) => {
 	const { values, marker } = syntheticContact();
@@ -579,7 +592,19 @@ test("each channel is a chip with its name and the 16 px arrow-up-right alone, n
 				all.map((chip) => {
 					const style = getComputedStyle(chip);
 					const icons = [...chip.querySelectorAll("svg, img")];
+					const name = document.createRange();
+					name.selectNodeContents(
+						[...chip.childNodes].find((node) => node.textContent?.trim()) ?? chip,
+					);
+					const said = name.getBoundingClientRect();
+					const box = chip.getBoundingClientRect();
+					const last = icons.at(-1)?.getBoundingClientRect();
 					return {
+						across: last && [
+							Math.round(said.left - box.left),
+							Math.round(last.left - said.right),
+							Math.round(box.right - last.right),
+						],
 						words: [...chip.childNodes]
 							.filter((node) => node.nodeType === Node.TEXT_NODE)
 							.map((node) => node.textContent?.trim())
@@ -598,6 +623,8 @@ test("each channel is a chip with its name and the 16 px arrow-up-right alone, n
 		const edge = await tokenColor(page, "border-default");
 		const chipAs = async (words: string) => ({
 			words,
+			// 16 px of room and the 1 px edge at each side.
+			across: [17, 6, 17],
 			icons: [[true, 16, "true"]],
 			text: ["15px", "500", await tokenColor(page, "text-primary"), "none"],
 			pill: [await tokenColor(page, "surface-soft"), "1px", "999px"],
@@ -809,22 +836,10 @@ test.describe("accessibility and reflow", () => {
 		});
 	}
 
-	test("axe finds nothing in the telephone number alone and with every part at 375 and 1,440 px; the keyboard goes from the breadcrumb to the number, the map, the email, the channels and the two routes, each ring whole and through no text, and every target is 44 px high and wide at least", async ({
+	test("the keyboard goes from the breadcrumb to the number, the map, the email, the channels and the two routes, each ring whole and through no text, and every target is 44 px high and wide at least", async ({
 		page,
 	}) => {
 		const { values, social } = syntheticContact();
-		for (const [contact, handles] of [
-			[{ telephone: values.telephone }, {}],
-			[values, social],
-		] as const) {
-			await withOfficeContact(admin, contact, handles, async () => {
-				for (const width of [375, 1440]) {
-					await page.setViewportSize({ width, height: 900 });
-					await page.goto("/contact");
-					await expectNoAxeViolations(page, `/contact at ${width} px`);
-				}
-			});
-		}
 		await withOfficeContact(admin, values, social, async () => {
 			await page.goto("/contact");
 			const { main, hero, breadcrumb, list } = contactParts(page);

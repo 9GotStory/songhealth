@@ -12,14 +12,15 @@
 // foot of the menu's panel links here.
 //
 // It opens on the light hero (InnerHero.astro; Feature 021 #714; spec #692 "The pages" (Contact)):
-// under the lead the telephone number, large, with its label, and in the white card the address
-// with "เปิดแผนที่", the opening hours, the email address and the channels, a row each. Each part
+// under the lead the telephone number, 34 to 52 px (#697 comment 8132826995, item 1), with
+// its label, and in the white card the address with "เปิดแผนที่", the opening hours, the email
+// address and the channels, a row each, 20 px apart (#714 comment 8273170164, item 2). Each part
 // shows only while it is set. The telephone number has no row, so with it alone, or with nothing
 // set, there is no card and the words stand in the middle, with no message in the card's place
 // (Product Owner, 2027-01-01: #714 comment 8272056040, item 1). The number and the email address
 // are links while each is one number or one address (src/lib/contact-links.ts), and plain text
 // otherwise. A channel's chip has no brand mark (#692 comment 8062590272) and says to assistive
-// technology that it leaves the site (ContentLink's `compact`; #62 comment 6516956505).
+// technology alone that it leaves the site (ContentLink's `compact`; #714).
 //
 // Under the hero, in every state, the two routes as Service cards.
 import Mail from "@lucide/astro/icons/mail";

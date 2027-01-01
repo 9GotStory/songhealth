@@ -207,7 +207,7 @@ const gapsBySeparators = (trail: Locator) =>
 		});
 	});
 
-test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita, a fiscal year's page and /about and its lists the breadcrumb takes one line from 320 px, its links whole and 44 px high, with 8 px between each name and the separator beside it; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
+test("on the light hero of /news, /news/health, /health/content, /health/reports, /ita, a fiscal year's page, /about and its lists and /contact the breadcrumb takes one line from 320 px, its links whole and 44 px high, with 8 px between each name and the separator beside it; at a text size of 200% the current page's name takes a line of its own below 480 px, whole, and from there is alone cut, with an ellipsis, its text kept", async ({
 	page,
 	playwright,
 	baseURL,
@@ -229,6 +229,7 @@ test("on the light hero of /news, /news/health, /health/content, /health/reports
 			["/about/policies", [HOME_CRUMB, SECTION_CRUMBS.about], "นโยบาย"],
 			["/about/plans", [HOME_CRUMB, SECTION_CRUMBS.about], "แผนงาน"],
 			["/about/results", [HOME_CRUMB, SECTION_CRUMBS.about], "ผลการดำเนินงาน"],
+			["/contact", [HOME_CRUMB], "ติดต่อเรา"],
 		] as const) {
 			await view.goto(path);
 			await view.evaluate(() => document.fonts.ready);

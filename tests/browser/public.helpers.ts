@@ -4058,8 +4058,8 @@ export const detailsCardLook = (card: Locator) =>
 	});
 
 /**
- * The same as spec #692 "The hero (every page)" has it, with `rows` pairs `gap` px apart in a
- * window of `width`.
+ * The same as spec #692 "The hero (every page)" has it, in a window of `width`, with `rows` pairs
+ * `gap` px apart, 12 in a Health Service's card (DESIGN.md §9.8).
  */
 export async function detailsCardAsSpecified(page: Page, width: number, rows: number, gap = 12) {
 	const inside = Math.round(fluid(width, 16, 0.024, 28));

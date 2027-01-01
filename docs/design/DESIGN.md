@@ -285,7 +285,7 @@ health-service network.
   size the look needs beyond them is a named token or utility with its source (§3 rule 6, §3.1).
 - **Brand-colour fields and layered cards.** Green is a surface as well as an accent: the deep
   green field under a list's heading, and the footer. White cards with soft shadows lie on them and over a section's edge,
-  and a section opens with an icon tile and a large heading (§7.8). Buttons, badges and chips
+  and the page's H1 opens there with an icon tile (§7.8). Buttons, badges and chips
   are pills.
 - **The page moves, and never to say something:** an entrance, a reveal, a hover and a loading
   state, all off under the visitor's reduced-motion setting, and nothing that moves without end
@@ -352,7 +352,6 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `surface-soft` | `#eaf5f0` | soft bands, the hero's band (§8.1); the ground of a row's light tile, whatever it holds (an icon, a date, a file's kind, "MOIT" and its number; §7.3), and of the file's tile in a hero's card (`FileKind`, §9.5); on the Feedback page a kind's square, the chosen kind's card and the Reference number's box (§9.12; #711) |
 | `border-default` | `#dce7e2` | borders; the lines between the rows of a panel, the edge of a panel of Announcements on white (§8.7, §9.4; #703, #704), the edge of the label over a title on the light hero (`HeroLabel`, §7.1) and the 1 px edge of a closed Announcement's date tile (§7.3; Feature 021 #702) |
 | `divider` | `#dbe8e3` | separators inside a white box: the line above a post's topics |
-| `hero-secondary-fill`, `hero-secondary-border` | white at 6 %, 28 % | a secondary link on a dark surface |
 | `text-secondary-on-soft` | `#5a6761` | secondary text on `surface-soft` (contrast fix, #51); on the light hero, the small text beside a title: its dates and its facts' names (`HeroFacts`, §9.2), and in the hero's card a term and a note; on a row, its type or facts line and the small lines under its title (§7.3); and the edge and words of "ปิดแล้ว" (§7.3; #702); on the Feedback page "(ไม่บังคับ)", the details' limit and a term (§9.12; #711); on a person's card the unit, and how many people a unit's panel has (§7.3; #713). Its value keeps 4.5:1 where that hero's blue and green lights mix (Product Owner, 2026-12-28: #700 comment 8157518684) |
 | `border-input` | `#7a8a83` | input boundaries (contrast fix, #51) |
 | `procurement-border` | `#c9dbf3` | Feature 008's (#239), named for a badge's edge that left with #703; in Feature 021 the `blue` ground of a card with a drawing (§8.4) |
@@ -360,7 +359,7 @@ The tokens began as Concept v1's variables and keep their names. Colours:
 | `status-error-soft` | `#fef3f2` | the fill of a refused and a failed Feedback's alert (§9.12; spec #512, P2; Feature 018 #513) |
 | `deep-highlight` | `#0f8a70` | the highlight in the deep green field's gradient (Feature 008, #239) |
 | `plain-visual-to` | `#d6ece2` | Feature 008's (#239), named for a visual that left with #701; in Feature 021 the `mint` ground of a card with a drawing (§8.4), the green light of the hero's band (§8.1; #694) and a tint of the drawings' shapes (§5.1) |
-| `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (§8.1; #694), and all three tint the drawings' shapes (§5.1) (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. The grounds come in turn with `mint`, `blue` and `sun`; the Health Information hub's two cards and `/about`'s six name theirs, and the ITA landing's take four of them in turn (§8.4; #695, #708, #709) |
+| `sky`, `peach`, `sage` | `#dbe7f7`, `#fbe7b3`, `#9ccdb9` | three grounds of a card with a drawing, beside `mint`, `blue` and `sun`; `sky` and `peach` are also the hero's soft lights (§8.1; #694), and all three tint the drawings' shapes (§5.1) (spec #692 "Foundations"; #693). Decoration: no text, edge or icon takes them. The grounds come in turn with `mint`, `blue` and `sun`; the Health Information hub's two cards, `/about`'s six and `/contact`'s two name theirs, and the ITA landing's take four of them in turn (§8.4; #695, #708, #709, #712, #714) |
 
 The search pill's page and the lists use `deep-highlight`, in the `deep-field` utility's gradient, and
 the hero band `plain-visual-to`, beside `sky` and `peach` (`hero-band`, §8.1). Some fills are a token at an opacity, not a token of their own: the ring on a list's field,
@@ -378,7 +377,7 @@ visitor's text size:
 | `page-title` | 30 to 52 / 1.25 / 500 | an inner page's H1 (§7.9) |
 | `page-title-44`, `-40`, `-36` | 26 to 44 / 1.3, 26 to 40 / 1.35, 24 to 36 / 1.4, at 500 | the H1's smaller steps for a long title; `page-title-44` is the H1 of every item's page with the light hero but a Basic Page's (§9), and of the Health Service Directory (§7.9; #706) |
 | `section-heading` | 26 to 38 / 1.25 / 500 | a section's H2, on the Homepage, on a list with the light hero (§7.9) and at the foot of an item's page (§9) |
-| `card-title-large`, `card-title` | 22, 20 / 1.4 / 500 | a card's title, a hero's card's among them (§7.9, §8.1), the first the heading of the card beside an item's title (`HeroDetailsCard`, §9.4 to §9.8), the name of the head of the office and of a unit over its people (§7.3; #713), and the Leadership strip's H2 (§8.5); the shell's telephone number is `card-title` at 600 (§7.4) |
+| `card-title-large`, `card-title` | 22, 20 / 1.4 / 500 | a card's title, a hero's card's among them (§7.9, §8.1), the first the heading of the card beside an item's title (`HeroDetailsCard`, §9.4 to §9.8, §9.10), the name of the head of the office and of a unit over its people (§7.3; #713), and the Leadership strip's H2 (§8.5); the shell's telephone number is `card-title` at 600 (§7.4) |
 | `service-name` | 17 to 22 / 1.35 / 500 | the name on a card with a drawing (§8.4; #695 comment 8115974934, item 4) |
 | `card-number` | 28 to 36 / 1.2 / 500 | the name on a card with a drawing where it is a number, a fiscal year (§8.4; #709) |
 | `card-title-fluid` | 17 to 22 / 1.4 / 500 | the title of a text card (§7.3; #697) |
@@ -621,7 +620,7 @@ own module.
   `folder-open` for a Document, `shield-check` for a MOIT) or `info` for a Basic Page, which has no
   list, a reserved one under `/about` too (`src/lib/search-matcher.ts` `KIND_ICONS`), and the same
   round arrow (§7.3; Feature 015 #434). A file row's tile holds the file's kind in words, with no icon (§7.3; Product Owner,
-  2026-12-29: #704 comment 8187103682, item 4). A directory row's holds its list's icon at 24 px in `brand-dark`, `hospital` or `file-chart-column` (#706, #708), or a MOIT's "MOIT" and number, with no icon (#709), "เปิดแผนที่" on a Health Service's row , on a Health Service's page and on the Feedback page (#711) the 20 px `map-pin` and the 16 px `arrow-up-right` around its words, and "ค้นหา" in the directory's form the 20 px `search` (§7.3, §7.7, §9.8; #706). On the Feedback page a contact's link follows a 20 px `phone` or `mail`, and a sentence a 16 px `clock`, `info` or `lock` (§9.12; #711).
+  2026-12-29: #704 comment 8187103682, item 4). A directory row's holds its list's icon at 24 px in `brand-dark`, `hospital` or `file-chart-column` (#706, #708), or a MOIT's "MOIT" and number, with no icon (#709), "เปิดแผนที่" on a Health Service's row, on a Health Service's page, on the Feedback page (#711) and in the Contact page's card (#714) the 20 px `map-pin` and the 16 px `arrow-up-right` around its words, and "ค้นหา" in the directory's form the 20 px `search` (§7.3, §7.7, §9.8; #706). On the Feedback page a contact's link follows a 20 px `phone` or `mail`, as the email in the Contact page's card follows a `mail` (§9.10; #714), and a sentence a 16 px `clock`, `info` or `lock` (§9.12; #711).
 - **A Service has a drawing, not an icon** (§5.1). Staff choose it in the Service editor from a fixed set of
   18 Thai names for a picture, the Service `icon` field in `seed/seed.json`; the name is the stored value
   (Product Owner, 2026-11-12: #248 comment 6826430670).
@@ -739,7 +738,7 @@ this document names:
 | Posts | `StoryText`, the white section of an item's text in one centred column, `MorePictures`, "ภาพเพิ่มเติม", and `LatestAtFoot`, "ข่าวล่าสุด" and "กิจกรรมล่าสุด" (a News item's page, §9.3, and an Activity's, §9.2, and `StoryText` a Basic Page, `/about` and `/about/organization`, §9.9, a Health Content page, §9.14, an Announcement's, §9.4, and a Service's guidance, §9.7; Feature 021 #699 to #701, #704, #707); `AnnouncementsAtFoot`, the others of an Announcement's type (§9.4; #704), `DocumentsAtFoot`, those of a Document's type and fiscal year (§9.5; #705), `HealthReportsAtFoot`, "รายงานสุขภาพอื่น" (§9.6; #708), and `HealthServicesAtFoot`, those of a Health Service's first Area (§9.8; #706); `OtherHealthContent`, "ความรู้สุขภาพอื่น" (§9.14; #700); `ActivityPhotos`, "ภาพกิจกรรม" (§9.2); `RichText`, with `framedTables` the tables of `/about/organization` (§9.9; #712); `Lightbox`, the script and the icons with which the photos, the post's picture and a News' further pictures open over the page (§9.13; Feature 019 #552); `DetailSection`, one kind of a Service's guidance under its H2 (§9.7) |
 | Forms | `FeedbackForm`, the Feedback page's form in its white card, with the kinds as cards of a radio group, the fields, the refusals and the failed send's alert; `FeedbackSent`, its sent state, with the Reference number's copy button and its inline script (§9.12; Feature 018 #513, #515; Feature 021 #711) |
 | Chips | `Chip`, Feature 021's: a pill link of one choice, on the Homepage's Health Information (§8.8; #697), and with a chosen state in `ChipRow`, a row of them in an inner page's hero (the News lists, §7.9; #698; the Health Content list, §7.9, #700; the Health Topics of a News item, §9.3, #699, and of a Health Content, §9.14, #700; the types on the Announcements list, §7.9, #702, and of an Announcement, §9.4, #704; the Service Categories on the Service catalog, §7.9, and of a Service, §9.7, #707; the fiscal years on a fiscal year's page, §7.9, #709; the six pages under `/about` on each of them, §7.9, #712) |
-| Links | `ListLink`, the link to a list from the part of a page that shows some of it, in `SectionTitle`, in the Leadership strip and in a group of Announcements (§8, §8.5, §8.7), at the foot of an Announcement's page (§9.4) and of a Service's (§9.7), and, twice, in the Service catalog's hero, to its related pages (§7.9; #707), and in a sent Feedback's card, back to `/contact` (§9.12; #711); `ActionLink` (buttons), `PillLink`, the filled link of the pager and the empty state on a list with the light hero (§7.9; #700), of a file row's download (§7.3; #704) and of the one on a Document's and a Health Report's page (§9.5, §9.6; #705, #708), in the look the button of `HeroFilterForm`, the Feedback form's (#711) and a Service's external link share (`src/lib/pill.ts`); `Pager`, the pager there (§7.6, §7.9; #698), `Pagination`, the other lists', `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, the official channels' chips in `/contact`'s card (§9.10; #714) and the Contact Summary's official channels (§8.11) |
+| Links | `ListLink`, the link to a list from the part of a page that shows some of it, in `SectionTitle`, in the Leadership strip and in a group of Announcements (§8, §8.5, §8.7), at the foot of an Announcement's page (§9.4) and of a Service's (§9.7), and, twice, in the Service catalog's hero, to its related pages (§7.9; #707), and in a sent Feedback's card, back to `/contact` (§9.12; #711); `ActionLink`, the outlined link of `/search`'s empty states, `PillLink`, the filled link of the pager and the empty state on a list with the light hero (§7.9; #700), of a file row's download (§7.3; #704) and of the one on a Document's and a Health Report's page (§9.5, §9.6; #705, #708), in the look the button of `HeroFilterForm`, the Feedback form's (#711) and a Service's external link share (`src/lib/pill.ts`); `Pager`, the pager there (§7.6, §7.9; #698), `Pagination`, the other lists', `Breadcrumb`; `FieldLinks`, the underlined links on the deep field under the 404 page's search pill (§7.8; Feature 015 #435); `ContentLink`'s `compact` form, the official channels' chips in `/contact`'s card (§9.10; #714) and the Contact Summary's official channels (§8.11) |
 | Lists | `NewsListPage`, what `/news` and Health News share (§7.9; Feature 021 #698); `EmptyPanel`, the empty state on a list with the light hero (§7.9; #698), in the place of `EmptyState`, `/search`'s; `DateTileRow`, an Announcement's row on `/announcements`, on the Homepage and at the foot of an Announcement's page (§7.3, §8.7, §9.4; #702 to #704), with `AnnouncementStatePill`, its state, which the page's hero has too, a `StatePill` as a Document's status is (§9.5; #705); `DocumentList`, the rows, the pager and the empty state of `/documents` and of the About Document pages (§7.9; #705, #712); `FileRow`, a Document in a row there, in the card of an Announcement's page, at the foot of a Document's page and in a Basic Page's and a Service's related Documents (§7.3; #704, #705, #707), with `FileKind`, its tile; `DirectoryRow`, the directory row, in `DirectoryPanel`, the white panel of its rows (§7.3; #706 to #709): in `HealthServiceRow` a Health Service on `/health-services`, at the foot of a Health Service's page and under a Service, with `MapLink`'s `place` (which "ติดต่อทางอื่น" and `/contact`'s card take too, §9.12, §9.10; #711, #714), in `HealthReportRow` a Health Report on `/health/reports` and at the foot of a Health Report's page, and in `ItaMoitRow` a MOIT on a fiscal year's page; `FactsLine`, the line of facts over the name in a file row and a directory row, and under a MOIT's; `HeroFilterForm`, the filter form in a light hero's card (§7.7; #705, #706); `SearchResultRow`, a search result's row on `/search` (§7.3, §7.8; Feature 015 #434), on `LinkRow`, the row that is one link with its round arrow (§7.3; #434); `MoitContents`, a MOIT's contents, `RequirementCard`, its Requirement card, `EvidencePills`, the Evidence in it, and `MoitNeighbours`, the buttons to the MOITs before and after it, on a MOIT's page (§9.11; #710); `RowTile`, the light row tile of 68 px and 92 px from `sm` on flat `surface-soft`, a search result's (Feature 014 #418; Feature 015 #434); `RelatedDocuments` |
 
 ### 7.2 Component rules
@@ -2361,29 +2360,28 @@ with their `noindex` are unchanged.
 8272056040).
 
 - **The hero** (`InnerHero`, §7.9): the breadcrumb, หน้าแรก then ติดต่อเรา, since the page belongs to no
-  section; the H1 "ติดต่อเรา"; the lead, whose lines are balanced, so none breaks inside "อำเภอสอง" or
-  "จังหวัดแพร่" (#714 comment 8273170164, item 1); and, 16 to 28 px under it with the window, the telephone number. It has no
-  label and no icon. `phone` and `heart` are its two drawings, at the card's corners, or at the hero's upper
+  section; the H1 "ติดต่อเรา"; the lead, whose lines are balanced (#714 comment 8273170164, item 1): at the ten widths
+  the suite reads, none breaks inside "อำเภอสอง" or "จังหวัดแพร่"; and, 16 to 28 px under it with the window, the telephone number. The hero has
+  no label over its H1 and no icon. `phone` and `heart` are its two drawings, at the card's corners, or at the hero's upper
   corners when it is centred.
-- **The telephone number** is in `telephone-large`, Anuphan and `brand-dark`, under "โทรศัพท์" at `15` in
+- **The telephone number** is in `telephone-large` (#697 comment 8132826995, item 1), Anuphan and `brand-dark`, under "โทรศัพท์" at `15` in
   `text-secondary-on-soft`. While it is one number, the words and the number are one link that dials it, named
   "โทรศัพท์" and the number, and the number is underlined under the pointer. Otherwise it is plain text as staff
   typed it. Without a number the hero has the H1 and the lead alone.
 - **The details card** (`HeroDetailsCard`), "ที่ตั้งและการติดต่อ", has a row for each part that is set, 20 px
-  apart, a term at `14` in `text-secondary-on-soft` over its value in `copy`, with no icon tile:
+  apart (#714 comment 8273170164, item 2), a term at `14` in `text-secondary-on-soft` over its value in `copy`, with no icon tile:
   - ที่ตั้ง, the address with the line breaks staff typed, and 6 px under it "เปิดแผนที่" (`MapLink` `place`,
     §7.3), or that link alone when only the map position is set;
   - เวลาทำการ, with its line breaks;
   - อีเมล, 6 px under it a link in `brand-dark` at 600, underlined and 44 px high, after a 20 px `mail` in `brand-primary`,
     while it is one address, and plain text otherwise;
   - ช่องทางทางการ, a chip for each official channel, 8 px apart and wrapping: `surface-soft`, a 1 px
-    `border-default` edge that turns `brand-primary` under the pointer, 44 px high or more, the channel's name
+    `border-default` edge that turns `brand-primary` under the pointer, 44 px high or more with 16 px at its sides, the channel's name
     at `15` and 500 before a 16 px `arrow-up-right`. It has no brand mark (#692 comment 8062590272), opens a
-    new tab and says to assistive technology alone that it leaves the site (`ContentLink`'s `compact`; #62
-    comment 6516956505).
+    new tab and says to assistive technology alone that it leaves the site (`ContentLink`'s `compact`; #714).
 - **What is not set is left out.** The telephone number has no row, so with it alone, as with nothing set,
-  there is no card and the hero is centred. With nothing set no message stands in its place (the same
-  comment, item 1).
+  there is no card and the hero is centred. With nothing set no message stands in its place (#714
+  comment 8272056040, item 1).
 - **The two routes** follow in every state on `bg-page`, with 28 to 56 px over and under them, as
   cards with a drawing (`ServiceCard` in `ServiceCardGrid`, §8.4), two to a row from `sm`, each name an H2 over
   its sentence and each card one link named by the H2: "ร้องเรียนและเสนอแนะ" to the Feedback page (§9.12), with
@@ -2391,7 +2389,8 @@ with their `noindex` are unchanged.
   `sky`. They have no button.
 - No map is embedded (approved Q3 of Feature 003).
 - **Motion** (§8.12): the drawings move and the two routes reveal; the rest shows at once.
-- `tests/browser/public-contact.spec.ts` reads the page with and without each part, and
+- `tests/browser/public-contact.spec.ts` reads the page with and without each part, its contrast by axe alone:
+  over the hero's lights `scripts/measure-text-contrast.ts` reads it (§3.2).
   `scripts/screenshot-fixtures/about-contact-cases.ts` shows it. `officeContactShown`
   (`src/lib/office-contact-settings.ts`) is the Feedback page's alone.
 
@@ -4228,7 +4227,7 @@ with many photos and a Health Content post (spec #144 "Evidence, not gates").
   telephone number alone, or with nothing set, the hero is centred without a card. The two routes are cards with a
   drawing in place of a tile and a button. The label "ติดต่อ", the icon tiles, the section "ช่องทางทางการ", now a row of the
   card, and the buttons' words leave. `OfficeContactDetails` leaves, and with the page `MapLink` loses its outlined pill,
-  `ActionLink` its `arrow` and `SectionHeading` its H2. The known limit on the route cards under forced colours
-  ends (§10). §2, §3.1, §3.2, §5.1, §7.1, §7.8, §7.9, §8.4, §8.12, §9.10 and §10 follow. The shadow `tile` leaves with its
-  last user; no other token changes. Authority: spec #692 "The pages" (Contact), "Service card" and "Shared pieces",
+  `ActionLink` every look but the outlined one and `SectionHeading` its H2. The known limit on the route cards under forced colours
+  ends (§10). §2, §3.1, §3.2, §5, §5.1, §7.1, §7.8, §7.9, §8.4, §8.12, §9.10 and §10 follow. The shadow `tile` and the
+  colours `hero-secondary-fill` and `hero-secondary-border` leave, with no user; no other token changes. Authority: spec #692 "The pages" (Contact), "Service card" and "Shared pieces",
   and #714 comments 8272056040 and 8273170164.
