@@ -992,7 +992,7 @@ this document names:
   - **The head of the office's,** in the Leadership page's hero, is white with the `lift` shadow, radius 28 and 18 to
     30 px of padding. Its picture is 120 to 176 px wide, with the window, with radius 20; its name `card-title`, from
     `xl` `card-title-large`; its position `copy`, 4 px under the name; and 16 to 28 px lie between the picture and the words.
-    Words taller than the picture have 24 px more over and under them, clear of the drawings at the card's corners.
+    Words taller than the picture have 28 px more over and under them, clear of the drawings at the card's corners.
   - With text at 200 % on a phone the words go under the picture. Under forced colours the card and the tile without
     a picture keep an edge. A card holds no link or control, so none takes the keyboard's focus.
 - **A unit's panel** (`UnitPanel`; Feature 021 #713; spec #692 "About") shows an organizational unit and its people
