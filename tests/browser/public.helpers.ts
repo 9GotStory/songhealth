@@ -2905,21 +2905,29 @@ export async function heroFormOf(
 	};
 }
 
-/** The hero's words, and its search pill, that a drawing's box reaches as the page is laid out. */
+/**
+ * The hero's words, and its search pill, that a drawing's box reaches as the page is laid out, each
+ * with the most pixels the two share across and down: the room a fix has to give (#713 retro).
+ */
 export function wordsUnderDrawings(hero: Locator): Promise<string[]> {
 	return hero.evaluate((hero) => {
 		const drawings = [...hero.querySelectorAll('[data-testid^="drawing-"]')]
 			.filter((drawing) => drawing.checkVisibility())
 			.map((drawing) => drawing.getBoundingClientRect());
-		const reached = (box: DOMRect) =>
-			drawings.some(
-				(drawing) =>
-					box.left < drawing.right &&
-					box.right > drawing.left &&
-					box.top < drawing.bottom &&
-					box.bottom > drawing.top,
-			);
 		const found: string[] = [];
+		const read = (words: string, boxes: DOMRect[]) => {
+			const shared = boxes
+				.flatMap((box) =>
+					drawings.map((drawing) => ({
+						across: Math.min(box.right, drawing.right) - Math.max(box.left, drawing.left),
+						down: Math.min(box.bottom, drawing.bottom) - Math.max(box.top, drawing.top),
+					})),
+				)
+				.filter(({ across, down }) => across > 0 && down > 0);
+			if (!shared.length) return;
+			const most = (way: "across" | "down") => Math.ceil(Math.max(...shared.map((by) => by[way])));
+			found.push(`${words} (${most("across")} px across, ${most("down")} px down)`);
+		};
 		const walker = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT);
 		while (walker.nextNode()) {
 			const text = walker.currentNode;
@@ -2931,10 +2939,10 @@ export function wordsUnderDrawings(hero: Locator): Promise<string[]> {
 			const holder = text.parentElement!;
 			const cut = getComputedStyle(holder).textOverflow === "ellipsis";
 			const shown = cut ? [holder.getBoundingClientRect()] : [...range.getClientRects()];
-			if (shown.some(reached)) found.push(`<${holder.localName}> ${words}`);
+			read(`<${holder.localName}> ${words}`, shown);
 		}
 		const search = hero.querySelector('form[role="search"]');
-		if (search && reached(search.getBoundingClientRect())) found.push("the search");
+		if (search) read("the search", [search.getBoundingClientRect()]);
 		return found;
 	});
 }
