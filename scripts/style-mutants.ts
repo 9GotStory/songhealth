@@ -4,6 +4,12 @@
 // The counterpart for a module's clauses is scripts/mutants.ts.
 //
 //   scripts/dev-runtime-env.sh node scripts/style-mutants.ts <suite> <list.json> <out-dir>
+//     [<table.md>...]
+//
+// Each <table.md> is a table of the ticket's clauses, its rows numbered. The rows no wrong style is
+// for, by its name ("29-low", or "404-29-low" for row 29 of 404.md), are printed first: a row that
+// sets a look gets its style, and the others need none (#716 retro: two places a case's title
+// claimed had no style, and no check read them).
 //
 // <list.json> is an object, each wrong style's name to the words of the case's title that must
 // fail and the CSS, which needs `!important` to beat a utility:
@@ -34,16 +40,17 @@ import { outputFile, UNCHANGED } from "./mutants/plan.ts";
 import {
 	grepFor,
 	parseStyleMutants,
+	rowsWithoutStyle,
 	styleCopy,
 	styleTally,
 	styleVerdict,
 	unknownCases,
 } from "./mutants/style-plan.ts";
 
-const [suitePath, listPath, folder] = process.argv.slice(2);
+const [suitePath, listPath, folder, ...tables] = process.argv.slice(2);
 if (suitePath === undefined || listPath === undefined || folder === undefined) {
 	console.error(
-		"usage: scripts/dev-runtime-env.sh node scripts/style-mutants.ts <suite> <list.json> <out-dir>",
+		"usage: scripts/dev-runtime-env.sh node scripts/style-mutants.ts <suite> <list.json> <out-dir> [<table.md>...]",
 	);
 	process.exit(2);
 }
@@ -74,6 +81,13 @@ if (unknown.length > 0) {
 	process.exit(2);
 }
 mkdirSync(folder, { recursive: true });
+for (const path of tables) {
+	const rows = rowsWithoutStyle(
+		{ name: basename(path, ".md"), text: readFileSync(path, "utf8") },
+		mutants.map(({ name }) => name),
+	);
+	console.log([`${path}: ${rows.length} rows with no wrong style`, ...rows].join("\n  "));
+}
 
 /** Runs `cases` of the suite's copy with `css` in its pages, and gives the run's line. */
 function judged(name: string, cases: string[], css?: string): ReturnType<typeof styleVerdict> {

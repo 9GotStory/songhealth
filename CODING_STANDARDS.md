@@ -214,7 +214,7 @@ Read "Every test", then the heading that fits the ticket's tests.
   ticket's nine mutants were all caught, and six of the reviewer's passed: a line moved, an
   argument shifted, a member dropped).
 - A browser case fails without the style it is for: `scripts/style-mutants.ts <suite> <list.json>
-  <out-dir>` runs each named case with one wrong style in the page and prints the styles no check
+  <out-dir> [<table.md>...]` runs each named case with one wrong style in the page and prints the styles no check
   notices (#697 retro: a date that may wrap passed at the three widths its case read). Each clause
   of a ticket that sets a look has one: a colour, a gap, a line kept whole, a title held to no lines,
   a part that stays still with reduced motion preferred. So has each part a clause says shows, once

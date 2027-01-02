@@ -26,6 +26,10 @@ import { HASH_CODE } from "../../scripts/wrap-comments.ts";
 
 const ROOT = new URL("../../", import.meta.url);
 
+/** How a path of an installed package is written, for a failure's message (#716 retro). */
+const ACCEPTED =
+	"A package's file is cited as `<package> <version> dist/<file>`, the package and its version on the path's line or beside it in the same comment.";
+
 /** A cited source path: relative, under src/, dist/ or lib/, with a code file's extension. */
 const CITED_PATH =
 	/(?<![\w./@-])((?:src|dist|lib)\/[\w.[\]/-]+?\.(?:ts|tsx|mts|js|mjs|astro))(?![\w/-])/g;
@@ -190,7 +194,7 @@ describe("cited source paths", () => {
 			[],
 			unbuilt
 				? "dist/ is the build's output: run `npm run build:check` first"
-				: "each cited path exists",
+				: `each cited path exists. ${ACCEPTED}`,
 		);
 	});
 
@@ -237,6 +241,6 @@ describe("cited source paths", () => {
 				unnamed.push(`${cited.at} ${cited.path}`);
 			}
 		}
-		assert.deepEqual(unnamed, []);
+		assert.deepEqual(unnamed, [], ACCEPTED);
 	});
 });

@@ -422,7 +422,8 @@ scripts/whole-suites.sh <runs-dir> <base>
 # whether a suite's cases fail for the styles they are for: each named case against the page with
 # one wrong style in it, before /code-review of a change to a page (#697 retro); each line gives the
 # value the case read, and says of a style no check notices whether it changed the page (#707 retro)
-scripts/dev-runtime-env.sh node scripts/style-mutants.ts <suite> <list.json> <out-dir>
+# and, given the ticket's tables, first prints the rows no wrong style is for (#716 retro)
+scripts/dev-runtime-env.sh node scripts/style-mutants.ts <suite> <list.json> <out-dir> [<table.md>...]
 # after a red run saved to a file: each field a failed toEqual already passes on the old runtime,
 # kept behaviour or a read that cannot fail (#394 retro)
 node scripts/red-run-unchanged.ts <run output>

@@ -8,6 +8,7 @@ import { runInNewContext } from "node:vm";
 import {
 	grepFor,
 	parseStyleMutants,
+	rowsWithoutStyle,
 	styleCopy,
 	styleTally,
 	styleVerdict,
@@ -38,6 +39,15 @@ describe("the wrong styles of a browser suite", () => {
 		] as const) {
 			assert.deepEqual(parseStyleMutants(json), { error }, json);
 		}
+	});
+
+	it("names the rows of a ticket's table no wrong style is for (#716 retro)", () => {
+		const text = `# A table\n\n| # | clause | source |\n| --- | --- | --- |\n| 2 | The number | T |\n| 9 | ${"ก".repeat(91)} | T |\n| 29 | They stand 7 % in | T |\n`;
+		const rows = (names: string[]) => rowsWithoutStyle({ name: "404", text }, names);
+		const long = `9 ${"ก".repeat(90)}…`;
+		assert.deepEqual(rows([]), ["2 The number", long, "29 They stand 7 % in"]);
+		assert.deepEqual(rows(["29-low", "404-9-size"]), ["2 The number"]);
+		assert.deepEqual(rows(["500-2-size", "404-2"]), ["2 The number", long, "29 They stand 7 % in"]);
 	});
 
 	it("asks for each case once, by its words as written", () => {

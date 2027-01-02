@@ -205,7 +205,7 @@ export default defineConfig({
   // part reads nothing had sent its 200 before the layout's read failed, and the visitor got a
   // broken page (#716 comment 8286006128, item 3). The option is experimental in @astrojs/node
   // 11.1.15 (dist/types.d.ts), so an upgrade of the adapter reads the pages with the database down
-  // again, on the built image (docs/design/DESIGN.md §7.8).
+  // again, on the built image, by scripts/database-down.ts (docs/design/DESIGN.md §7.8).
   adapter: node({ mode: "standalone", experimentalDisableStreaming: true }),
   // Application server boundary (blueprint §20.1): Astro's server options take the validated
   // HOST and PORT, so `astro dev` and `astro preview` bind exactly the configured address instead
