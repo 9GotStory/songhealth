@@ -116,6 +116,11 @@ describe("package facts", () => {
 				.filter((path) => name === undefined || !existsSync(resolveCited(path, name, others)))
 				.map((path) => `${file}: ${path}`);
 		});
-		assert.deepEqual(missing, []);
+		// #716 retro: two commits went on finding the last form.
+		assert.deepEqual(
+			missing,
+			[],
+			"cite this package's file bare, Songhealth's with ./, and another package's by its name when package.json pins it (`pg/lib/client.js`); one it does not pin is named in words, with its version and the file's name alone",
+		);
 	});
 });

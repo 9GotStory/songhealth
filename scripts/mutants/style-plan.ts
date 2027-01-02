@@ -27,6 +27,24 @@ export function parseStyleMutants(json: string): StyleMutant[] | { error: string
 	return mutants.length === 0 ? { error: "the list names no wrong style" } : mutants;
 }
 
+/**
+ * The rows of a ticket's table no wrong style of `names` is for, each as its number and the start
+ * of its clause. A style is for row 29 of 404.md when its name starts with "29-" or "404-29-".
+ */
+export function rowsWithoutStyle(
+	table: { name: string; text: string },
+	names: readonly string[],
+): string[] {
+	return [...table.text.matchAll(/^\| *(\d+) *\| *(.*?) *\|/gm)]
+		.filter(
+			([, row]) =>
+				!names.some(
+					(name) => name.startsWith(`${row}-`) || name.startsWith(`${table.name}-${row}-`),
+				),
+		)
+		.map(([, row, clause]) => `${row} ${clause.length > 90 ? `${clause.slice(0, 90)}…` : clause}`);
+}
+
 /** What Playwright's `-g` takes to run the cases whose titles hold one of `cases` as written. */
 export const grepFor = (cases: readonly string[]): string =>
 	[...new Set(cases)].map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");

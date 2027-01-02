@@ -1112,7 +1112,7 @@ of the application (`docs/operations/lifecycle.md`).
 - **Motion:** the drawings play their round (§8.12), and everything else shows at once. Neither page has a
   script.
 - `public-shell.spec.ts` reads both: what each says, its measures at every width of `HERO_WIDTHS`, the links,
-  the search, the motion, the page without JavaScript and a large text size. No suite reads a page that fails because the database is down, nor the server drawing a page whole: those are read by hand on the production image, as `astro.config.mjs` says. `expectSiteNotFound` reads the 404 page's whole main
+  the search, the motion, the page without JavaScript and a large text size. No suite reads a page that fails because the database is down, nor the server drawing a page whole: `scripts/database-down.ts` reads those on the production image, run by hand at an upgrade of `@astrojs/node`. `expectSiteNotFound` reads the 404 page's whole main
   content in every suite's case of a missing, draft, unpublished or trashed entry, so no case reads differently.
 
 ### 7.9 The light hero of an inner page, and the lists on it
