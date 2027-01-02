@@ -28,8 +28,11 @@ export const OFFICE_NAME = "สำนักงานสาธารณสุข�
  */
 export const OFFICE_AFFILIATION = "จังหวัดแพร่ · กระทรวงสาธารณสุข";
 
-/** The site title while the native site settings name none. */
-const DEFAULT_SITE_TITLE = "สำนักงานสาธารณสุขอำเภอสอง";
+/**
+ * The site title while the native site settings name none, and the office's name on the 500 page,
+ * which reads no settings (#716).
+ */
+export const DEFAULT_SITE_TITLE = "สำนักงานสาธารณสุขอำเภอสอง";
 
 /** The resolved fields of the native logo setting that the shell renders. */
 interface SiteLogo {

@@ -22,8 +22,8 @@
 //   whether an image loads, shows its whole picture and fills its box; a colour
 //   token as the browser computes it; where parts of a page sit, one under
 //   another or side by side in rows; and how a word of a title lies in its
-//   lines and its box; the deep field, and what an entrance or a reveal holds
-//   back, when a part enters and when what runs by itself ends.
+//   lines and its box; and what an entrance or a reveal holds back, when a part enters and when
+//   what runs by itself ends.
 // - A light hero (Feature 021): the drawings it shows, how each moves, the words they reach and
 //   its wave; `withLargeText`, a second browser at a text size of 200%, and
 //   `searchAtLargeText`, the site search there.
@@ -205,7 +205,7 @@ export const TEXT_SPACING =
 /**
  * Fail when a text on the page as it is now is cut off: wider than its own box, or reaching past
  * the window's edge. The page's own scroll width cannot see such a text inside a box that clips
- * sideways, as the deep field does (`overflow-x-clip`): #368's summary lost the end of a long web
+ * sideways, as the hero's band does (`overflow-x-clip`): #368's summary lost the end of a long web
  * address at 320 px while the page passed `expectNoHorizontalScroll` (#368 retro item 1). A text
  * inside a box made to scroll sideways, a visually hidden one and one cut with an ellipsis are
  * meant to be so and pass. A link or button shaped as a pill also fails when its words come
@@ -401,28 +401,23 @@ export const NOT_FOUND_HEADING = "ไม่พบหน้าที่คุณ�
 export const NOT_FOUND_SENTENCE = "ที่อยู่นี้อาจพิมพ์ไม่ถูกต้อง หรือหน้านี้อาจถูกย้ายหรือนำออกแล้ว";
 
 /**
- * Everything the 404 page's main content gives assistive technology, in order (Feature 015 #435;
- * spec #432 "The 404 page", decisions 5, 6 and 11): the label "ขออภัย", whose slashes the label's
- * CSS adds (#433 comment 7123324643), the H1, the sentence, the site's search pill named
- * "ค้นหาในเว็บไซต์" with its button "ค้นหา", and the links to the Homepage and to /contact. It
+ * Everything the 404 page's main content gives assistive technology, in order (Feature 021 #716;
+ * spec #692 "Status pages"): the H1, the sentence, the site search named "ค้นหาในเว็บไซต์" with its
+ * button "ค้นหา", and the links to the Homepage and to /contact; the number 404 is for the eye. It
  * names neither the address nor why it is not available, so every 404 reads the same: an unknown
  * address and a draft, unpublished or trashed entry's (`03` §17).
  */
 export const NOT_FOUND_CONTENT = `- main:
-  - paragraph: /ขออภัย/
   - heading "${NOT_FOUND_HEADING}" [level=1]
   - paragraph: ${NOT_FOUND_SENTENCE}
   - search "ค้นหาในเว็บไซต์":
     - text: ค้นหาในเว็บไซต์
     - searchbox "ค้นหาในเว็บไซต์"
     - button "ค้นหา"
-  - list:
-    - listitem:
-      - link "กลับไปหน้าแรก":
-        - /url: /
-    - listitem:
-      - link "ติดต่อเรา":
-        - /url: /contact`;
+  - link "กลับไปหน้าแรก":
+    - /url: /
+  - link "ติดต่อเรา":
+    - /url: /contact`;
 
 /** The site title shown while the native site settings name none (src/lib/site-identity.ts). */
 export const DEFAULT_SITE_TITLE = "สำนักงานสาธารณสุขอำเภอสอง";
@@ -469,8 +464,8 @@ export async function expectSiteNotFound(page: Page, path: string, label: string
 const SEARCH_NAME = "ค้นหาในเว็บไซต์";
 
 /**
- * The site search in the page's main content (HeroSearch: the Homepage, /search; SearchPill: the
- * 404 page): its search landmark, field, button and, on the 404 page, its icons.
+ * The site search in the page's main content (HeroSearch: the Homepage, /search and the 404 page):
+ * its search landmark, field and button.
  */
 export function searchPill(page: Page) {
 	const form = page.getByRole("main").getByRole("search", { name: SEARCH_NAME });
@@ -479,8 +474,6 @@ export function searchPill(page: Page) {
 		form,
 		field: form.getByRole("searchbox", { name: SEARCH_NAME }),
 		button,
-		icon: form.locator(":scope > svg.lucide-search"),
-		arrow: button.locator("svg.lucide-arrow-right"),
 	};
 }
 
@@ -549,78 +542,6 @@ export const shownAddress = (page: Page) => {
 	const url = new URL(page.url());
 	return `${url.pathname}${url.search}`;
 };
-
-/**
- * What lies over `field`'s lower edge in the page's main content and outside the field, each part
- * named by its tag and its first words: nothing on the 404 page. "no field" where the page has
- * none.
- */
-export async function partsOverFieldEdge(page: Page, field: Locator) {
-	return (await field.count()) === 1
-		? page.getByRole("main").evaluate(
-				(main, fieldElement) => {
-					const edge = fieldElement.getBoundingClientRect().bottom;
-					return [...main.querySelectorAll("*")]
-						.filter((part) => !fieldElement.contains(part))
-						.filter((part) => {
-							const box = part.getBoundingClientRect();
-							return box.width * box.height > 0 && box.top < edge - 0.5;
-						})
-						.map((part) => `<${part.localName}> ${part.textContent?.trim().slice(0, 30)}`);
-				},
-				await field.elementHandle(),
-			)
-		: "no field";
-}
-
-/**
- * Fail unless `links`, links on the deep field, are `surface-base` words, semibold, at label size
- * and underlined, each with a 16 px `arrow-right` after its words and 44 px high, keeping their
- * colour under the pointer; and the first two sit 24 px apart on one row or, where they wrap, 4 px
- * apart one under the other, as `rows` states at each viewport. These are the
- * 404 page's links (Feature 015 #435; spec #432 "The 404 page"). The viewport ends at the last of
- * `rows`.
- */
-export async function expectFieldLinks(
-	page: Page,
-	links: Array<[label: string, link: Locator]>,
-	rows: Array<[viewport: { width: number; height: number }, row: "one row" | "two rows"]>,
-): Promise<void> {
-	const white = await tokenColor(page, "surface-base");
-	for (const [label, link] of links) {
-		await expect(link, label).toHaveCSS("color", white);
-		await expect(link, label).toHaveCSS("font-weight", "600");
-		await expect(link, label).toHaveCSS("font-size", "14px");
-		await expect(link, label).toHaveCSS("text-decoration-line", "underline");
-		const box = await boxOf(link, label);
-		expect(box.height, `${label} is 44 px high`).toBeCloseTo(44, 0);
-		const arrow = link.locator("svg.lucide-arrow-right");
-		const arrowBox = await boxOf(arrow, `${label}'s arrow`);
-		expect([arrowBox.width, arrowBox.height], `${label}'s arrow is 16 px`).toEqual([16, 16]);
-		const words = await link.evaluate((element) => {
-			const range = document.createRange();
-			range.selectNodeContents(element.firstChild!);
-			return range.getBoundingClientRect().right;
-		});
-		expect(arrowBox.x, `${label}'s arrow follows its words`).toBeGreaterThanOrEqual(words);
-		await link.hover();
-		await expect(link, `${label} under the pointer`).toHaveCSS("color", white);
-	}
-
-	const [[, first], [, second]] = links as [[string, Locator], [string, Locator]];
-	for (const [viewport, row] of rows) {
-		await page.setViewportSize(viewport);
-		const at = `at ${viewport.width} px`;
-		const [one, two] = [await boxOf(first, "the first link"), await boxOf(second, "the second")];
-		if (row === "one row") {
-			expect(two.y, `the links on one row ${at}`).toBeCloseTo(one.y, 0);
-			expect(two.x - (one.x + one.width), `24 px apart across ${at}`).toBeCloseTo(24, 0);
-		} else {
-			expect(two.x, `the second link under the first ${at}`).toBeCloseTo(one.x, 0);
-			expect(two.y - (one.y + one.height), `4 px apart down ${at}`).toBeCloseTo(4, 0);
-		}
-	}
-}
 
 /**
  * Fail unless the breadcrumb links to `links` ([label, address] pairs, root first) and then names
@@ -1445,29 +1366,6 @@ export function entersAfter(part: Locator): Promise<number> {
 }
 
 /**
- * The page's height and where each of `placed` lies at 375 and 1440 px, scrolled to the top, or
- * "missing" for a part the page does not show: a motion test compares the page with motion after
- * its entrance with the page without it (Feature 011 #344; Feature 012 #368). The viewport ends at
- * 1440 px.
- */
-async function placesAtTwoWidths(page: Page, placed: Array<[string, Locator]>) {
-	const read = [];
-	for (const viewport of [PHONE_VIEWPORT, DESKTOP_VIEWPORT]) {
-		await page.setViewportSize(viewport);
-		await page.evaluate(() => window.scrollTo(0, 0));
-		const places = [];
-		for (const [name, part] of placed) {
-			places.push([name, (await part.count()) === 1 ? await boxOf(part, name) : "missing"]);
-		}
-		read.push({
-			height: await page.evaluate(() => document.documentElement.scrollHeight),
-			places,
-		});
-	}
-	return read;
-}
-
-/**
  * Whether a part shows whole on a page without JavaScript: there once, visible, and neither it, a
  * part inside it nor a part around it waiting on an effect (`heldBack`'s opacity or translate),
  * which `isVisible` alone counts as shown (#344 retro).
@@ -1482,70 +1380,6 @@ export async function shownWhole(part: Locator): Promise<boolean> {
 		}
 		return true;
 	});
-}
-
-/**
- * A page that opens with a header on the field, read for its motion (spec #365 "Motion"): with
- * reduced motion preferred nothing runs or waits, and with motion allowed `rising`, the header's
- * parts, enter as the page opens, each after its delay in seconds where it has one (a list's lead
- * 0.1 s after its heading block), while each of `atOnce` shows at once, then nothing waits, on a
- * page with `revealing` parts once it is scrolled to its end; on paper nothing runs or waits; and
- * each of `placed` is where it is without motion, at 375 and 1440 px. The test compares `seen` with
- * `expected`. The page ends on a screen with reduced motion preferred.
- */
-export async function readHeaderMotion(
-	page: Page,
-	path: string,
-	rising: Array<[name: string, part: Locator, delay?: number]>,
-	atOnce: Array<[string, Locator]>,
-	placed: Array<[string, Locator]>,
-	revealing: boolean,
-) {
-	const main = page.getByRole("main");
-	/** A part's entrance delay, or "missing" where the page lacks it. */
-	const delayOf = async (part: Locator) =>
-		(await part.count()) === 1 ? entersAfter(part) : "missing";
-	const running = () => page.evaluate(() => document.getAnimations().length);
-	const seen: Record<string, unknown> = {};
-	const expected: Record<string, unknown> = {};
-
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	await page.goto(path);
-	seen.reduced = { running: await running(), heldBack: await heldBack(main) };
-	expected.reduced = { running: 0, heldBack: [] };
-	const still = await placesAtTwoWidths(page, placed);
-
-	await page.emulateMedia({ reducedMotion: "no-preference" });
-	await page.goto(path, { waitUntil: "commit" });
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-	const delays: Record<string, unknown> = {};
-	for (const [name, part] of [...rising, ...atOnce]) delays[name] = await delayOf(part);
-	seen.delays = delays;
-	// The header rises in as the page opens; the rest shows at once.
-	expected.delays = Object.fromEntries([
-		...rising.map(([name, , delay = 0]) => [name, delay]),
-		...atOnce.map(([name]) => [name, -1]),
-	]);
-	// A part that reveals as it comes into the window shows once the window has passed it.
-	if (revealing) {
-		await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-	}
-	await expect
-		.poll(() => heldBack(main), { message: "the page shows whole after the entrance" })
-		.toEqual([]);
-	seen.moving = await placesAtTwoWidths(page, placed);
-	expected.moving = still;
-
-	await page.emulateMedia({ media: "print", reducedMotion: "no-preference" });
-	await page.goto(path);
-	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-	seen.print = { running: await running(), heldBack: await heldBack(main) };
-	expected.print = { running: 0, heldBack: [] };
-	await page.emulateMedia({ media: "screen", reducedMotion: "reduce" });
-	// The places are the same with motion and without only where the page has each part.
-	seen.allPlaced = still.every(({ places }) => places.every(([, box]) => box !== "missing"));
-	expected.allPlaced = true;
-	return { seen, expected };
 }
 
 /**
@@ -1709,13 +1543,6 @@ export function shownLines(title: Locator): Promise<{ lines: number; clamped: bo
 		),
 		clamped: heading.scrollHeight > heading.clientHeight,
 	}));
-}
-
-/**
- * The deep field a page shows under its heading or header. A decoration with no role of its own.
- */
-export function deepField(page: Page) {
-	return page.getByTestId("deep-field");
 }
 
 /**
@@ -1929,53 +1756,6 @@ export async function expectFilteredEmpty(
 		empty.back.href,
 	);
 }
-
-/** The parts of the heading the 404 page opens with, on its deep field. */
-export function listHeading(page: Page, { label, lead }: { label: string; lead: string }) {
-	const field = deepField(page);
-	return {
-		field,
-		// The label has no role.
-		label: field.locator("p").filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) }),
-		title: field.getByRole("heading", { level: 1 }),
-		lead: field.getByText(lead, { exact: true }),
-	};
-}
-
-/** The widths the field is read at, on both sides of 640 and 1,024 px. */
-const LIST_FIELD_WIDTHS = [1440, 1024, 1023, 640, 639, 320] as const;
-
-/**
- * What the 404 page's deep field shows at each of `LIST_FIELD_WIDTHS` (spec #280 "The field under a
- * heading", DESIGN.md §7.8): whether it has its corner glow and how many of its rings show, or "no
- * field". The viewport ends at 320 px.
- */
-export async function readListField(page: Page): Promise<Record<number, unknown>> {
-	const field = deepField(page);
-	const seen: Record<number, unknown> = {};
-	for (const width of LIST_FIELD_WIDTHS) {
-		await page.setViewportSize({ width, height: 900 });
-		seen[width] =
-			(await field.count()) === 1
-				? {
-						glow: await field.evaluate((element) =>
-							getComputedStyle(element).backgroundImage.includes("radial-gradient"),
-						),
-						rings: await field
-							.locator('[aria-hidden="true"] > span')
-							.evaluateAll(
-								(spans) => spans.filter((span) => span.getClientRects().length > 0).length,
-							),
-					}
-				: "no field";
-	}
-	return seen;
-}
-
-/** What `readListField` reads on the field: the glow, and the large ring from 1,024 px. */
-export const LIST_FIELD_LOOK = Object.fromEntries(
-	LIST_FIELD_WIDTHS.map((width) => [width, { glow: true, rings: width >= 1024 ? 1 : 0 }]),
-);
 
 /** How long `whileNonePublished` keeps for publishing again, in milliseconds. */
 const GIVING_BACK_MS = 30_000;
@@ -2537,7 +2317,7 @@ export const roundsOf = (names: readonly string[], waits = "backwards") =>
 /**
  * The colour the hero's wave ends in, whether the wave reaches the hero's lower edge and both
  * sides of the window, and the colour of the section under the hero, which may stand outside the
- * article that holds the hero.
+ * article that holds the hero: "nothing" on the 500 page, which is the hero alone.
  */
 export function waveAndNext(hero: Locator) {
 	return hero.evaluate((hero) => {
@@ -2553,7 +2333,9 @@ export function waveAndNext(hero: Locator) {
 				box.bottom >= hero.getBoundingClientRect().bottom &&
 				box.left <= 0 &&
 				box.right >= document.documentElement.clientWidth,
-			next: getComputedStyle(holder.nextElementSibling!).backgroundColor,
+			next: holder.nextElementSibling
+				? getComputedStyle(holder.nextElementSibling).backgroundColor
+				: "nothing",
 		};
 	});
 }

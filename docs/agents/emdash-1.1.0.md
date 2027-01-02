@@ -406,6 +406,15 @@ ugrep, which refuses a long context pattern such as `.{0,200}x.{0,200}`: search 
 - On an anonymous public request, `Astro.locals.emdash` holds only `storage`, `getPublicMediaUrl`
   and the page-contribution hooks. A signed-in request gets every handler. It is undefined when
   runtime init failed (`src/astro/middleware.ts`).
+- With the database unreachable a public page that reads nothing from it is served, as
+  `./src/pages/500.astro` is, since a failed start of the runtime is not fatal there
+  (`src/astro/middleware.ts` "Non-fatal"), and one that reads throws (read on the development runtime and the
+  built image, 2027-01-01, #716).
+- The PostgreSQL pool waits for a connection without a limit unless `postgres()` is given
+  `pool.connectionTimeoutMillis` (`src/db/postgres.ts`, `src/db/adapters.ts`; pg-pool 3.14.0
+  `index.js`, pg 8.23.1 `pg/lib/client.js`), so with a database that hangs a page gives no answer, and
+  no 500 (#785). That option limits the wait for a connection alone: a query on a connection already
+  open has no limit of its own either.
 - `emdash/locals` (`locals.d.ts`) types `App.Locals`. `./src/env.d.ts` references it, because the
   generated `emdash-env.d.ts` is not kept.
 

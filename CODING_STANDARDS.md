@@ -34,8 +34,8 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   comment, a rule or an ignore entry cites its section instead of repeating the number, so a new
   measure is one edit (#314 retro: the date tile's month, measured again, sat in six places). A
   figure an older comment repeats goes when a change touches that comment.
-- A comment describes a part by the component or token it uses, such as "SectionHeading with the
-  heart icon". It names another page only where a decision it cites does: "as the Homepage's
+- A comment describes a part by the component or token it uses, such as "InnerHero with the
+  heart drawing". It names another page only where a decision it cites does: "as the Homepage's
   Activities" turns false when that page changes, in a file the change never opens (#693 and #694
   retros). It holds for new comments and those a change touches.
 - Code that departs from the spec or the current docs on a Product Owner decision cites the
@@ -134,10 +134,9 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
 - A part whose ring a larger piece draws around it gives up its own ring only where that ring is
   drawn: the search pill takes its field's ring through `:has()`, so the field's reset is
   `supports-[selector(:has(a))]:focus-visible:outline-none`, and a browser without `:has()` keeps
-  the field's own ring (`src/components/SearchPill.astro`, `HeroSearch.astro`; Product Owner, 2026-11-24: #436 comment 7135305142;
+  the field's own ring (`src/components/HeroSearch.astro`; Product Owner, 2026-11-24: #436 comment 7135305142;
   #436's frontend gate found the reset applied everywhere).
-- `accent-warm` is small text only on `brand-dark`. On `brand-primary` and on the deep field, the 404
-  page's (spec #280 "The field under a heading"; spec #432 decision 11), it is 4.10:1 or less,
+- `accent-warm` is small text only on `brand-dark`. On `brand-primary` it is under 4.5:1,
   so small text there is `surface-base` (`docs/design/DESIGN.md` §3.2; Product Owner, 2026-11-11:
   #242 comment 6797113372, item 1). A row's tile is
   `surface-soft` and holds no `accent-warm`. An Announcement's date tile is its own (`DateTileRow`: §7.3; Feature 021 #702 to
@@ -149,7 +148,7 @@ more over 5 lines; `.jscpd.json` lists the clones that stay and why, and `.jscpd
   into it (`docs/design/DESIGN.md` §7.4; Product Owner, 2026-12-26: #693 comment 8098093299). The site has three scripts, each an addition to what
   works without it, the first two inline. The Homepage's is its submit state, which a form does not
   need (spec #239 "Motion and loading"; `docs/design/DESIGN.md` §8.1): the site search on
-  `/search` and the 404 page's search pill have no submit state, and those pages no script (spec #432
+  `/search` and on the 404 page has no submit state, and those pages no script (spec #432
   "The search pill"). The Feedback page's is the copy button, on its sent state alone, shown only where the
   browser has the Clipboard API; without it the Reference number stays selectable text, and the
   form and the refused state have no script (spec #512 "Mechanism"; Feature 018 #515; §9.12).

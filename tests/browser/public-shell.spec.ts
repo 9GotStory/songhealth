@@ -34,36 +34,50 @@ import {
 	boxOf,
 	DEFAULT_SITE_TITLE,
 	DESKTOP_VIEWPORT,
+	drawingsShown,
+	edgesUnderForcedColours,
+	HERO_WIDTHS,
 	MOBILE_VIEWPORT,
 	NOT_FOUND_HEADING,
 	PHONE_VIEWPORT,
 	VIEWPORTS,
 	expect,
+	expectAccessibleAtEachWidth,
+	expectFocusRingWhole,
 	expectNoAxeViolations,
 	expectNoHorizontalScroll,
 	expectNoTextCutOff,
-	expectFieldLinks,
+	expectTextsWhole,
 	expectVisibleFocusOnEveryStop,
 	expectVisuallyHidden,
 	fillValidFeedback,
-	LIST_FIELD_LOOK,
-	listHeading,
+	fluid,
+	gutterAt,
+	itemPageMotion,
 	NOT_FOUND_CONTENT,
 	NOT_FOUND_SENTENCE,
-	partsOverFieldEdge,
-	readHeaderMotion,
-	readListField,
 	readWholeAtTwoWidths,
+	roomUnderHero,
+	roundsOf,
+	SEARCH_AT_LARGE_TEXT,
+	searchAtLargeText,
 	searchPath,
 	searchPill,
 	searchPillRings,
+	settled,
 	shownAddress,
 	keepsEdge,
 	shownBox,
 	siteIdentityLink,
+	smallTargets as smallHeroTargets,
 	test,
+	textStyle,
 	thaiWord,
 	tokenColor,
+	waveAndNext,
+	wordsBox,
+	withLargeText,
+	wordsUnderDrawings,
 } from "./public.helpers";
 
 /** The office's official name, which no part of the shell shows. */
@@ -722,7 +736,7 @@ test("the footer's card is brand-dark with rounded corners on the page's own col
 	expect(seen, "the footer's card at each width").toEqual(expected);
 });
 
-test("an unknown address answers 404 with the site-designed page inside the shell: its title and H1 as before, no section marked, no breadcrumb, and in its main content the label ขออภัย, the H1, the sentence, the search pill and the links to the Homepage and to /contact, with no ค้นหาข้อมูล link", async ({
+test("an unknown address answers 404 with the site-designed page inside the shell: its title and H1 as before, no section marked, no breadcrumb, and in its main content the H1, the sentence, the site search and the links to the Homepage and to /contact, and ขออภัย nowhere", async ({
 	page,
 }) => {
 	// A nested path inside a section: the 404 page still marks no section.
@@ -744,278 +758,529 @@ test("an unknown address answers 404 with the site-designed page inside the shel
 		"the 404 page has no breadcrumb",
 	).toHaveCount(0);
 	await expect(page.getByRole("contentinfo")).toBeVisible();
-	// Spec #432 decision 5: the site search stands where the link to /search was.
 	expect(
 		{
-			searchLink: await main.getByRole("link", { name: "ค้นหาข้อมูล" }).count(),
 			content: await main.ariaSnapshot(),
+			apology: (await page.locator("body").innerText()).includes("ขออภัย"),
 		},
 		"the 404 page's main content",
-	).toEqual({ searchLink: 0, content: NOT_FOUND_CONTENT });
+	).toEqual({ content: NOT_FOUND_CONTENT, apology: false });
 });
 
-/** The 404 page's label above its H1 (spec #432 decision 11). */
-const NOT_FOUND_LABEL = "ขออภัย";
+/** The 500 page's H1 and its sentence (spec #692 "Status pages"). */
+const FAILED_HEADING = "เว็บไซต์ขัดข้องชั่วคราว";
+const FAILED_SENTENCE = "ระบบไม่สามารถแสดงหน้านี้ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งในภายหลัง";
 
-/** The placeholder of the 404 page's search pill (spec #432). */
+/**
+ * Everything the 500 page gives assistive technology, in order: no header, no menu, no footer, no
+ * breadcrumb, no search and no telephone number, and not the status number.
+ */
+const FAILED_CONTENT = `- main:
+  - paragraph: ${DEFAULT_SITE_TITLE}
+  - heading "${FAILED_HEADING}" [level=1]
+  - paragraph: ${FAILED_SENTENCE}
+  - link "ลองใหม่อีกครั้ง":
+    - /url: ""
+  - link "กลับไปหน้าแรก":
+    - /url: /`;
+
+test("/500 answers 500 with the page a server error shows: the office's name, the H1, its sentence and the links ลองใหม่อีกครั้ง and กลับไปหน้าแรก, and nothing else: no menu, no footer, no telephone number, no search, no breadcrumb; ลองใหม่อีกครั้ง leads to the address that failed, with its query, and by GET after a form's POST", async ({
+	page,
+}) => {
+	const response = await page.goto("/500");
+	const seen: Record<string, unknown> = {
+		status: response?.status(),
+		lang: await page.locator("html").getAttribute("lang"),
+		title: await page.title(),
+		content: await page.locator("body").ariaSnapshot(),
+		apology: (await page.locator("body").innerText()).includes("ขออภัย"),
+	};
+	const expected: Record<string, unknown> = {
+		status: 500,
+		lang: "th",
+		title: `${FAILED_HEADING} | ${DEFAULT_SITE_TITLE}`,
+		content: FAILED_CONTENT,
+		apology: false,
+	};
+	// A real failure answers at the visitor's own address, which the page is given at here.
+	const failed = `${unknownPath("/news")}?page=2&topic=a%20b`;
+	// Without the development server's own script, whose socket a page left at once would retry.
+	const html = ((await response?.text()) ?? "").replace(/<script\b.*?<\/script>/gs, "");
+	const asked: string[] = [];
+	const own = (url: URL) => url.pathname === failed.split("?")[0];
+	await page.route(own, (route) => {
+		const { method, url } = {
+			method: route.request().method(),
+			url: new URL(route.request().url()),
+		};
+		asked.push(`${method} ${url.pathname}${url.search}`);
+		return route.fulfill({ status: 500, contentType: "text/html; charset=utf-8", body: html });
+	});
+	await page.goto(failed);
+	const again = page.getByRole("link", { name: "ลองใหม่อีกครั้ง", exact: true });
+	if ((await again.count()) === 1) {
+		await Promise.all([page.waitForEvent("load", { timeout: 5_000 }), again.click()]);
+	}
+	seen.asked = asked;
+	// A form's POST that failed is not sent again.
+	await Promise.all([
+		page.waitForEvent("load", { timeout: 5_000 }),
+		page.evaluate((address) => {
+			const form = Object.assign(document.createElement("form"), {
+				method: "post",
+				action: address,
+			});
+			document.body.append(form);
+			form.submit();
+		}, failed),
+	]);
+	if ((await again.count()) === 1) {
+		await Promise.all([page.waitForEvent("load", { timeout: 5_000 }), again.click()]);
+	}
+	expected.asked = [`GET ${failed}`, `GET ${failed}`, `POST ${failed}`, `GET ${failed}`];
+	await page.unroute(own);
+	expect(seen, "the 500 page").toEqual(expected);
+});
+
+test("the 500 page's office name breaks before อำเภอสอง and never inside it, also at a text size of 200% on a phone", async ({
+	playwright,
+	baseURL,
+}) => {
+	const seen: Record<number, unknown> = {};
+	await withLargeText({ playwright, baseURL }, async (large) => {
+		await large.goto("/500");
+		for (const width of [320, 400, 425, 450]) {
+			await large.setViewportSize({ width, height: 900 });
+			seen[width] = await large
+				.getByText(DEFAULT_SITE_TITLE, { exact: true })
+				.evaluateAll(([office]) => {
+					const text = office?.firstChild;
+					const words = text?.textContent ?? "";
+					/** How many lines `part` of the name takes. */
+					const lines = (part: string) => {
+						if (!text || !words.includes(part)) return "missing";
+						const range = document.createRange();
+						range.setStart(text, words.indexOf(part));
+						range.setEnd(text, words.indexOf(part) + part.length);
+						return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+					};
+					return { name: lines(words.trim()), word: lines("อำเภอสอง") };
+				});
+		}
+	});
+	const whole = { name: 2, word: 1 };
+	expect(seen).toEqual({ 320: whole, 400: whole, 425: whole, 450: whole });
+});
+
+/** The placeholder of the 404 page's site search (spec #692 "Status pages"). */
 const SEARCH_PLACEHOLDER = "คุณกำลังมองหาอะไร?";
 
-/** The parts of the 404 page on its deep field (spec #432 "The 404 page"). */
-function notFoundParts(page: Page) {
-	const heading = listHeading(page, { label: NOT_FOUND_LABEL, lead: NOT_FOUND_SENTENCE });
+/** The two status pages, by what each shows in their one shape (spec #692 "Status pages"). */
+const STATUS_PAGES = [
+	{
+		name: "the 404 page",
+		path: () => unknownPath(),
+		number: "404",
+		heading: NOT_FOUND_HEADING,
+		sentence: NOT_FOUND_SENTENCE,
+		buttons: [
+			{ words: "กลับไปหน้าแรก", filled: false },
+			{ words: "ติดต่อเรา", filled: false },
+		],
+		drawings: ["folder", "document"],
+	},
+	{
+		name: "the 500 page",
+		path: () => "/500",
+		number: "500",
+		heading: FAILED_HEADING,
+		sentence: FAILED_SENTENCE,
+		buttons: [
+			{ words: "ลองใหม่อีกครั้ง", filled: true },
+			{ words: "กลับไปหน้าแรก", filled: false },
+		],
+		drawings: ["care", "heart"],
+	},
+] as const;
+
+/** A status page's parts. */
+function statusParts(page: Page, status: (typeof STATUS_PAGES)[number]) {
+	const hero = page.getByRole("main").getByTestId("page-hero");
 	return {
-		...heading,
-		tile: heading.field.locator("span:has(> svg.lucide-search-x)"),
-		icon: heading.field.locator("span > svg.lucide-search-x"),
+		hero,
+		office: hero.getByText(DEFAULT_SITE_TITLE, { exact: true }),
+		number: hero.getByText(status.number, { exact: true }),
+		title: hero.getByRole("heading", { level: 1 }),
+		sentence: hero.getByText(status.sentence, { exact: true }),
 		pill: searchPill(page),
-		home: heading.field.getByRole("link", { name: "กลับไปหน้าแรก", exact: true }),
-		contact: heading.field.getByRole("link", { name: "ติดต่อเรา", exact: true }),
+		buttons: status.buttons.map(({ words }) =>
+			hero.getByRole("link", { name: words, exact: true }),
+		),
 	};
 }
 
-/** How far, in px, `lower` starts below where `upper` ends, or "missing". */
-async function gapBetween(upper: Locator[], lower: Locator): Promise<number | "missing"> {
-	const boxes = await Promise.all([lower, ...upper].map(shownBox));
-	if (!boxes.every(Boolean)) return "missing";
-	const [low, ...ups] = boxes;
-	return Math.round(low!.y - Math.max(...ups.map((box) => box!.y + box!.height)));
+/**
+ * Where each drawing `hero` shows stands: the side of the band it is nearer to, how far in from it
+ * and down from the top, in % of the band, its size in px and its turn.
+ */
+function drawingPlaces(hero: Locator) {
+	return hero.evaluate((root) =>
+		[...root.querySelectorAll('[data-testid^="drawing-"]')]
+			.filter((drawing) => drawing.checkVisibility())
+			.map((drawing) => {
+				const band = root.getBoundingClientRect();
+				const { left, right, top, width, rotate } = getComputedStyle(drawing);
+				const side = parseFloat(left) < parseFloat(right) ? "left" : "right";
+				const inwards = parseFloat(side === "left" ? left : right);
+				return {
+					side,
+					across: Math.round((inwards / band.width) * 100),
+					down: Math.round((parseFloat(top) / band.height) * 100),
+					size: Math.round(parseFloat(width)),
+					turn: rotate,
+				};
+			}),
+	);
 }
 
-test.describe("the 404 page", () => {
-	test("it opens on the deep field without a breadcrumb: the label ขออภัย, the H1 beside search-x in the accent-warm tile, the sentence at body-large 16 px under the heading, then the search pill and the links to the Homepage and to /contact, one under another 24 px apart below 640 px and 32 px from 640 px, every text in surface-base; no ค้นหาข้อมูล link, no button but the pill's and no 404 numeral", async ({
-		page,
-	}) => {
-		await page.goto(unknownPath());
-		const parts = notFoundParts(page);
-		const [white, warm, dark] = await Promise.all(
-			["surface-base", "accent-warm", "brand-dark"].map((name) => tokenColor(page, name)),
-		);
-		const colourOf = async (part: Locator) =>
-			(await part.count()) === 1
-				? part.evaluate((element) => getComputedStyle(element).color)
-				: "missing";
-		const seen: Record<string, unknown> = {
-			tile:
-				(await parts.tile.count()) === 1
-					? {
-							fill: await parts.tile.evaluate(
-								(element) => getComputedStyle(element).backgroundColor,
-							),
-							icon: await colourOf(parts.icon),
-							size: await parts.icon.evaluate((element) => {
-								const box = element.getBoundingClientRect();
-								return [Math.round(box.width), Math.round(box.height)];
-							}),
-						}
-					: "missing",
-			colours: {
-				label: await colourOf(parts.label),
-				title: await colourOf(parts.title),
-				sentence: await colourOf(parts.lead),
-				home: await colourOf(parts.home),
-				contact: await colourOf(parts.contact),
-			},
-			sentenceSize:
-				(await parts.lead.count()) === 1
-					? await parts.lead.evaluate((element) => getComputedStyle(element).fontSize)
-					: "missing",
-			fieldLinks: await parts.field
-				.getByRole("link")
-				.evaluateAll((links) =>
-					links.map((link) => [link.textContent?.trim(), link.getAttribute("href")]),
-				),
-			fieldButtons: await parts.field.getByRole("button").allTextContents(),
-			// The links on the field are words alone, with no fill and no edge (spec #432 decision 11).
-			linkFills: await parts.field
-				.getByRole("link")
-				.evaluateAll((links) =>
-					links.map((link) => [
-						getComputedStyle(link).backgroundColor,
-						getComputedStyle(link).borderTopWidth,
-					]),
-				),
-			numeral: (await page.getByRole("main").innerText()).includes("404"),
-		};
-		const expected: Record<string, unknown> = {
-			tile: { fill: warm, icon: dark, size: [24, 24] },
-			colours: { label: white, title: white, sentence: white, home: white, contact: white },
-			// body-large, src/styles/global.css --text-body-large: 1.125rem.
-			sentenceSize: "18px",
-			fieldLinks: [
-				["กลับไปหน้าแรก", "/"],
-				["ติดต่อเรา", "/contact"],
-			],
-			fieldButtons: [expect.stringMatching(/^\s*ค้นหา\s*$/)],
-			linkFills: [
-				["rgba(0, 0, 0, 0)", "0px"],
-				["rgba(0, 0, 0, 0)", "0px"],
-			],
-			numeral: false,
-		};
-		// The heading block ends where the lower of its tile and its H1 does.
-		const heading = [parts.tile, parts.title];
-		for (const width of [320, 639, 640, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			const apart = width >= 640 ? 32 : 24;
-			const [tileBox, titleBox] = await Promise.all([parts.tile, parts.title].map(shownBox));
-			seen[width] = {
-				tileBeforeTitle: tileBox && titleBox ? tileBox.x + tileBox.width <= titleBox.x : "missing",
-				labelAboveTitle: await gapBetween([parts.label], parts.title).then((gap) =>
-					gap === "missing" ? gap : gap >= 0,
-				),
-				sentenceUnderHeading: await gapBetween(heading, parts.lead),
-				pillUnderSentence: await gapBetween([parts.lead], parts.pill.form),
-				linksUnderPill: await gapBetween([parts.pill.form], parts.home),
-			};
-			expected[width] = {
-				tileBeforeTitle: true,
-				labelAboveTitle: true,
-				sentenceUnderHeading: 16,
-				pillUnderSentence: apart,
-				linksUnderPill: apart,
-			};
-		}
-		expect(seen, "the 404 page's parts on its field").toEqual(expected);
-	});
+/** The space, in px, from the foot of `upper` to the top of `lower`, or "missing". */
+async function gapBetween(upper: Locator, lower: Locator): Promise<number | "missing"> {
+	const [above, below] = [await shownBox(upper), await shownBox(lower)];
+	return above && below ? Math.round(below.y - above.y - above.height) : "missing";
+}
 
-	test("its field is a list's: the glow and the large ring from 1,024 px alone, lower corners of 24 px and 32 px from 640 px; its content starts 40 px under the header below 640 px, 56 px from 640 px and 72 px from 1,024 px, the field ends 48, 64 and 80 px under the links, nothing lies over its edge and the footer follows 64 px under it, 80 px from 1,024 px; the H1 is 26, 36 and 42 px; nothing is past the window at 320, 375, 639, 640, 1023, 1024 and 1440 px", async ({
-		page,
-	}) => {
-		await page.goto(unknownPath());
-		const parts = notFoundParts(page);
-		const seen: Record<string, unknown> = { field: await readListField(page) };
-		const expected: Record<string, unknown> = { field: LIST_FIELD_LOOK };
-		for (const width of [320, 375, 639, 640, 1023, 1024, 1440]) {
-			// A short window, so the page is taller than it and the footer follows the content.
-			await page.setViewportSize({ width, height: 300 });
-			await expectNoHorizontalScroll(page, `the 404 page at ${width} px`);
-			const [header, field, tile, label, home, contact, footer] = await Promise.all(
-				[
-					page.getByRole("banner"),
-					parts.field,
-					parts.tile,
-					parts.label,
-					parts.home,
-					parts.contact,
-					page.getByRole("contentinfo"),
-				].map(shownBox),
+for (const status of STATUS_PAGES) {
+	const is404 = status.number === "404";
+	test.describe(status.name, () => {
+		test(`it opens on the centred light hero: the number ${status.number} in brand-primary and Anuphan, 72 to 136 px, hidden from assistive technology, over the H1, 26 to 44 px in Mitr, its sentence 8 px under it${is404 ? ", the site search 26 px under that" : ""} and its two buttons 20 px on, 12 px apart; from 1,024 px a drawing at each upper corner that reaches no word, and none below; its wave ends in the page's colour; nothing is past the window from 320 to 1,440 px`, async ({
+			page,
+		}) => {
+			test.setTimeout(60_000);
+			await page.goto(status.path());
+			const parts = statusParts(page, status);
+			const { hero, office, number, title, sentence, pill, buttons } = parts;
+			const [brand, dark, ink, tint] = await Promise.all(
+				["brand-primary", "brand-dark", "text-primary", "bg-page"].map((name) =>
+					tokenColor(page, name),
+				),
 			);
-			seen[width] =
-				header && field && tile && label && home && contact && footer
-					? {
-							contentUnderHeader: Math.round(
-								Math.min(tile.y, label.y) - (header.y + header.height),
-							),
-							fieldUnderLinks: Math.round(
-								field.y + field.height - Math.max(home.y + home.height, contact.y + contact.height),
-							),
-							footerUnderField: Math.round(footer.y - (field.y + field.height)),
-							over: await partsOverFieldEdge(page, parts.field),
-							corners: await parts.field.evaluate((element) => [
-								getComputedStyle(element).borderBottomLeftRadius,
-								getComputedStyle(element).borderBottomRightRadius,
-							]),
-							titleSize: await parts.title.evaluate(
-								(element) => getComputedStyle(element).fontSize,
-							),
-						}
-					: "missing";
-			const corner = width >= 640 ? "32px" : "24px";
-			expected[width] = {
-				contentUnderHeader: width >= 1024 ? 72 : width >= 640 ? 56 : 40,
-				fieldUnderLinks: width >= 1024 ? 80 : width >= 640 ? 64 : 48,
-				footerUnderField: width >= 1024 ? 80 : 64,
-				over: [],
-				corners: [corner, corner],
-				titleSize: width >= 1024 ? "42px" : width >= 640 ? "36px" : "26px",
+			const face = (part: Locator) =>
+				part.evaluate((element) => getComputedStyle(element).fontFamily.split(",")[0]);
+			const shown = (await number.count()) === 1 && (await title.count()) === 1;
+			const seen: Record<string, unknown> = {
+				hero: await hero.count(),
+				texts: shown && {
+					number: {
+						...(await textStyle(number)),
+						hidden: await number.evaluate((element) => !!element.closest('[aria-hidden="true"]')),
+						mitr: /Mitr/.test(await face(number)),
+						spacing: await number.evaluate((element) => {
+							const { letterSpacing, fontSize } = getComputedStyle(element);
+							return Math.round((parseFloat(letterSpacing) / parseFloat(fontSize)) * 1000) / 1000;
+						}),
+					},
+					title: { ...(await textStyle(title)), mitr: /Mitr/.test(await face(title)) },
+					sentence: await textStyle(sentence),
+				},
+				icons: shown && (await hero.locator("svg.lucide").count()),
 			};
-		}
-		expect(seen, "the 404 page's field at each width").toEqual(expected);
-	});
+			const expected: Record<string, unknown> = {
+				hero: 1,
+				texts: {
+					number: {
+						size: 136,
+						weight: "600",
+						colour: brand,
+						underline: false,
+						hidden: true,
+						mitr: false,
+						spacing: 0.02,
+					},
+					title: { size: 44, weight: "500", colour: dark, underline: false, mitr: true },
+					sentence: { size: 16, weight: "400", colour: ink, underline: false },
+				},
+				// The search icon in the field, and none in a button.
+				icons: is404 ? 1 : 0,
+			};
+			seen.wave = shown && (await waveAndNext(hero));
+			expected.wave = { wave: tint, whole: true, next: is404 ? tint : "nothing" };
+			if (!is404) {
+				seen.office = (await office.count()) === 1 && (await textStyle(office));
+				expected.office = { size: 16, weight: "600", colour: brand, underline: false };
+			}
+			for (const width of HERO_WIDTHS) {
+				await page.setViewportSize({ width, height: 900 });
+				await expectNoHorizontalScroll(page, `${status.name} at ${width} px`);
+				const form = await shownBox(pill.form);
+				const [first, second] = await Promise.all(buttons.map(shownBox));
+				const band = await shownBox(hero);
+				const drawings = shown && (await drawingsShown(hero));
+				const covered = shown && (await wordsUnderDrawings(hero));
+				const top = is404 && shown && (await boxOf(number, "the number")).y;
+				const header = is404 && (await boxOf(page.getByRole("banner"), "the header")).height;
+				// In a window lower than the page, so that the footer is not held at the window's foot.
+				if (is404) await page.setViewportSize({ width, height: 500 });
+				const under = is404 && shown ? await roomUnderHero(page) : "nothing";
+				const middles: boolean[] = [];
+				for (const part of shown ? [number, title, sentence] : []) {
+					const box = await wordsBox(part);
+					middles.push(Math.abs(box.x + box.width / 2 - width / 2) <= 2);
+				}
+				const oneRow = first?.y === second?.y;
+				/** Whether a row of buttons, from `from` to `to`, stands in the window's middle. */
+				const centred = (from: { x: number }, to: { x: number; width: number }) =>
+					Math.abs((from.x + to.x + to.width) / 2 - width / 2) <= 1;
+				seen[width] = shown &&
+					first &&
+					second &&
+					band && {
+						number: Math.round((await textStyle(number)).size),
+						title: Math.round((await textStyle(title)).size * 10),
+						numberUnder: is404 ? "no name" : await gapBetween(office, number),
+						titleUnder: await gapBetween(number, title),
+						sentenceUnder: await gapBetween(title, sentence),
+						search: form && {
+							under: await gapBetween(sentence, pill.form),
+							width: Math.round(form.width),
+							middle: Math.abs(form.x + form.width / 2 - width / 2) <= 1,
+						},
+						buttonsUnder: await gapBetween(is404 ? pill.form : sentence, buttons[0]),
+						rows: oneRow ? 1 : 2,
+						apart: Math.round(
+							oneRow ? second.x - first.x - first.width : second.y - first.y - first.height,
+						),
+						middle: [
+							...middles,
+							oneRow ? centred(first, second) : centred(first, first) && centred(second, second),
+						],
+						foot: is404
+							? Math.round(band.y + band.height - second.y - second.height)
+							: "the window's",
+						drawings,
+						covered,
+						corners: await drawingPlaces(hero),
+						phrases: await sentence.evaluate((element) =>
+							[...element.children].map((phrase) => phrase.getClientRects().length),
+						),
+						lines: await sentence.evaluate((element) => {
+							const line = parseFloat(getComputedStyle(element).lineHeight);
+							return Math.round(element.getBoundingClientRect().height / line);
+						}),
+						fills:
+							is404 ||
+							(band.y === 0 &&
+								band.height === 900 &&
+								(await page.evaluate(() => document.documentElement.scrollHeight)) === 900),
+						// The words' middle in the window's, for the room over them and the wave's under them.
+						central:
+							is404 ||
+							Math.abs(
+								((await boxOf(office, "the name")).y + second.y + second.height) / 2 - 450,
+							) <= 12,
+						head: is404 ? Math.round(Number(top) - Number(header)) : "the window's",
+						under,
+					};
+				expected[width] = {
+					number: Math.round(fluid(width, 72, 0.13, 136)),
+					title: Math.round(fluid(width, 26, 0.034, 44) * 10),
+					numberUnder: is404 ? "no name" : 16,
+					titleUnder: 4,
+					sentenceUnder: 8,
+					search: is404
+						? { under: 26, width: Math.min(640, width - 2 * gutterAt(width)), middle: true }
+						: undefined,
+					buttonsUnder: 20,
+					// The 500 page's two are wider than the column at 320 px.
+					rows: width === 320 && !is404 ? 2 : 1,
+					apart: 12,
+					middle: [true, true, true, true],
+					foot: is404 ? Math.round(fluid(width, 52, 0.064, 96)) : "the window's",
+					drawings: { names: width >= 1024 ? status.drawings : [], hidden: true },
+					covered: [],
+					corners:
+						width >= 1024
+							? [
+									{ side: "left", across: 7, down: 16, size: 92, turn: "-8deg" },
+									{ side: "right", across: 7, down: 14, size: 92, turn: "8deg" },
+								]
+							: [],
+					// Its two phrases, each whole on a line: one under the other on a phone.
+					phrases: [1, 1],
+					lines: width <= 375 ? 2 : 1,
+					fills: true,
+					central: true,
+					head: is404
+						? Math.round(12 + fluid(width, 20, 0.04, 44) + fluid(width, 8, 0.014, 16))
+						: "the window's",
+					under: is404 ? Math.round(fluid(width, 28, 0.04, 56)) : "nothing",
+				};
+			}
+			expect(seen, `${status.name}'s hero at each width`).toEqual(expected);
+		});
 
-	test("its search pill is the site's: the page's one search landmark, named ค้นหาในเว็บไซต์ as its field is, for assistive technology alone, its button ค้นหา; empty with the hero's placeholder คุณกำลังมองหาอะไร?, as wide as the column up to 540 px and from 1,024 px up to 640 px; under focus the whole pill's accent-warm ring for its field, the button's own ring for the button; a typed query, by Enter or by the button, opens /search with that query alone, and the pill shows no spinner after the submit", async ({
+		test(`its buttons are pills 48 px high${is404 ? ", both outlined in brand-dark" : ": ลองใหม่อีกครั้ง filled in brand-dark, กลับไปหน้าแรก outlined"}; each answers the pointer and shows its ring whole on focus, and under forced colours each keeps an edge`, async ({
+			page,
+		}) => {
+			await page.goto(status.path());
+			const { buttons, pill } = statusParts(page, status);
+			const [brand, dark, white] = await Promise.all(
+				["brand-primary", "brand-dark", "surface-base"].map((name) => tokenColor(page, name)),
+			);
+			const look = (button: Locator) =>
+				button.evaluate((element) => {
+					const style = getComputedStyle(element);
+					const { height } = element.getBoundingClientRect();
+					return {
+						height,
+						fill: style.backgroundColor,
+						edge: style.borderTopColor,
+						width: style.borderTopWidth,
+						colour: style.color,
+						size: style.fontSize,
+						weight: style.fontWeight,
+						sides: [style.paddingLeft, style.paddingRight],
+						round: parseFloat(style.borderTopLeftRadius) >= height / 2,
+					};
+				});
+			const clear = "rgba(0, 0, 0, 0)";
+			// What the fill under the pointer computes to: `surface-base` at 70 % on an outlined one.
+			const veil = await page.evaluate(() => {
+				const probe = document.body.appendChild(document.createElement("i"));
+				probe.style.background = "color-mix(in oklab, var(--color-surface-base) 70%, transparent)";
+				const { backgroundColor } = getComputedStyle(probe);
+				probe.remove();
+				return backgroundColor;
+			});
+			const seen: Record<string, unknown> = {};
+			const expected: Record<string, unknown> = {};
+			for (const [index, { words, filled }] of status.buttons.entries()) {
+				const button = buttons[index];
+				if ((await button.count()) !== 1) {
+					seen[words] = "missing";
+				} else {
+					const resting = await look(button);
+					await button.hover();
+					const pointed = await settled(
+						async () => (await look(button)).fill,
+						filled ? brand : veil,
+					);
+					await page.mouse.move(0, 0);
+					await expectFocusRingWhole(button, words);
+					seen[words] = {
+						resting,
+						pointed,
+						ring: await button.evaluate((element) => getComputedStyle(element).outlineColor),
+					};
+				}
+				expected[words] = {
+					resting: {
+						height: 48,
+						fill: filled ? dark : clear,
+						edge: filled ? clear : dark,
+						width: filled ? "1px" : "2px",
+						colour: filled ? white : dark,
+						size: "16px",
+						weight: "600",
+						sides: ["24px", "24px"],
+						round: true,
+					},
+					pointed: filled ? brand : veil,
+					ring: brand,
+				};
+			}
+			const edged = is404 ? [...buttons, pill.form, pill.button] : buttons;
+			seen.edges = await edgesUnderForcedColours(page, edged);
+			expected.edges = edged.map(() => true);
+			expect(seen, `${status.name}'s buttons`).toEqual(expected);
+		});
+
+		test("it moves only when motion is allowed, and then only its drawings, one round: every word, the search and the buttons show at once; with reduced motion preferred, and on paper, nothing moves", async ({
+			page,
+		}) => {
+			const { hero, number, title, sentence, pill, buttons } = statusParts(page, status);
+			const parts = [number, title, sentence, ...(is404 ? [pill.form] : []), ...buttons];
+			expect(await itemPageMotion(page, status.path(), { hero, parts })).toEqual({
+				still: [0, []],
+				paper: [0, []],
+				atOnce: parts.map(() => -1),
+				drawings: roundsOf(status.drawings),
+			});
+		});
+
+		test("every text is whole from 320 to 1,440 px, as it is, with SC 1.4.12's spacing and at a text size of 200%, and no drawing reaches a word", async ({
+			page,
+			playwright,
+			baseURL,
+		}) => {
+			test.setTimeout(120_000);
+			await expectTextsWhole({ page, playwright, baseURL }, [status.path()]);
+		});
+
+		test("axe reports no WCAG 2.2 AA violation at 1440, 375 and 320 px, focus stays visible, and every link is 44 px high and wide at least", async ({
+			page,
+		}) => {
+			test.setTimeout(60_000);
+			await page.goto(status.path());
+			await expectAccessibleAtEachWidth(page, status.name);
+			await page.setViewportSize(PHONE_VIEWPORT);
+			const { hero } = statusParts(page, status);
+			expect(await smallHeroTargets(hero)).toEqual([]);
+			expect(await hero.getByRole("link").count(), "its links").toBe(2);
+		});
+
+		test.describe("without JavaScript", () => {
+			test.use({ javaScriptEnabled: false });
+
+			test("it is whole at 375 and 1440 px", async ({ page }) => {
+				await page.goto(status.path());
+				const { number, title, sentence, pill, buttons } = statusParts(page, status);
+				const whole = await readWholeAtTwoWidths(page, [
+					["the number", number],
+					["the H1", title],
+					["the sentence", sentence],
+					...(is404 ? ([["the site search", pill.form]] as Array<[string, Locator]>) : []),
+					...buttons.map((button, index): [string, Locator] => [
+						status.buttons[index].words,
+						button,
+					]),
+				]);
+				expect(whole.seen).toEqual(whole.expected);
+			});
+		});
+	});
+}
+
+test.describe("the 404 page's site search", () => {
+	test("it is the page's one search landmark, empty with the placeholder คุณกำลังมองหาอะไร?; under focus the whole pill takes the brand-primary ring for its field and the button its own; a typed query, by Enter or by the button, opens /search with that query alone, and no spinner shows after the submit", async ({
 		page,
 	}) => {
 		const path = unknownPath();
 		const pill = searchPill(page);
-		const seen: Record<string, unknown> = {};
-		const expected: Record<string, unknown> = {};
 		await page.goto(path);
-		seen.landmarks = await page.getByRole("search").count();
-		expected.landmarks = 1;
-		seen.named = {
-			form: await pill.form.count(),
-			field: await pill.field.count(),
-			button: await pill.button.count(),
+		const brand = await tokenColor(page, "brand-primary");
+		const ring = { colour: brand, width: "3px", offset: "2px" };
+		const seen: Record<string, unknown> = {
+			landmarks: await page.getByRole("search").count(),
+			value: await pill.field.inputValue(),
+			placeholder: await pill.field.getAttribute("placeholder"),
+			rings: await searchPillRings(page),
 		};
-		expected.named = { form: 1, field: 1, button: 1 };
-		seen.field =
-			(await pill.field.count()) === 1
-				? {
-						value: await pill.field.inputValue(),
-						placeholder: await pill.field.getAttribute("placeholder"),
-						shown: await pill.field.evaluate((element) => element.matches(":placeholder-shown")),
-					}
-				: "missing";
-		expected.field = { value: "", placeholder: SEARCH_PLACEHOLDER, shown: true };
-		// The field's name and the button's word take no room in sight.
-		seen.inSight =
-			(await pill.form.count()) === 1
-				? await pill.form.evaluate((form) =>
-						[...form.querySelectorAll("label, button span")]
-							.filter((element) => {
-								const box = element.getBoundingClientRect();
-								return Math.max(box.width, box.height) > 1;
-							})
-							.map((element) => element.textContent?.trim()),
-					)
-				: "missing";
-		expected.inSight = [];
-		for (const width of [320, 1023, 1024, 1440]) {
-			await page.setViewportSize({ width, height: 900 });
-			seen[width] =
-				(await pill.form.count()) === 1
-					? await pill.form.evaluate((element) => {
-							const column = element.parentElement!;
-							const style = getComputedStyle(column);
-							return {
-								width: Math.round(element.getBoundingClientRect().width),
-								column: Math.round(
-									column.clientWidth -
-										parseFloat(style.paddingLeft) -
-										parseFloat(style.paddingRight),
-								),
-							};
-						})
-					: "missing";
-			const column = (seen[width] as { column?: number }).column ?? "no column";
-			expected[width] = {
-				width: typeof column === "number" ? Math.min(column, width >= 1024 ? 640 : 540) : column,
-				column,
-			};
-		}
-
-		// With focus on the field, the whole pill takes the accent-warm ring and the field none; the
-		// button keeps its own brand-primary ring (Product Owner, 2026-11-24: #436 comment 7135305142).
-		const [warm, brand] = await Promise.all([
-			tokenColor(page, "accent-warm"),
-			tokenColor(page, "brand-primary"),
-		]);
-		seen.focus = await searchPillRings(page);
-		expected.focus = {
-			field: { field: "none", pill: { colour: warm, width: "3px", offset: "2px" } },
-			button: { button: { colour: brand, width: "3px", offset: "2px" }, pill: "none" },
+		const expected: Record<string, unknown> = {
+			landmarks: 1,
+			value: "",
+			placeholder: SEARCH_PLACEHOLDER,
+			rings: {
+				field: { field: "none", pill: ring },
+				button: { button: ring, pill: "none" },
+			},
 		};
-
 		const query = thaiWord();
 		for (const how of ["Enter", "the button"]) {
 			await page.goto(path);
-			if ((await pill.field.count()) === 1) {
-				await pill.field.fill(query);
-				if (how === "Enter") await pill.field.press("Enter");
-				else await pill.button.click();
-				await page.waitForURL(searchPath({ q: query }), { timeout: 5_000 }).catch(() => undefined);
-			}
+			await pill.field.fill(query);
+			if (how === "Enter") await pill.field.press("Enter");
+			else await pill.button.click();
+			await page.waitForURL(searchPath({ q: query }), { timeout: 5_000 }).catch(() => undefined);
 			seen[`sent by ${how}`] = shownAddress(page);
 			expected[`sent by ${how}`] = searchPath({ q: query });
 		}
@@ -1023,98 +1288,35 @@ test.describe("the 404 page", () => {
 		await page.goto(path);
 		const result = (url: URL) => url.pathname === "/search";
 		await page.route(result, (route) => route.fulfill({ status: 204 }));
-		if ((await pill.field.count()) === 1) {
-			await pill.field.fill(query);
-			await pill.field.press("Enter");
-			await page.waitForTimeout(500);
-		}
+		await pill.field.fill(query);
+		await pill.field.press("Enter");
+		await page.waitForTimeout(500);
 		seen.spinner = await page.getByTestId("submit-spinner").count();
 		expected.spinner = 0;
 		await page.unroute(result);
-		seen.pillShown = (await shownBox(pill.form)) ? "shown" : "missing";
-		expected.pillShown = "shown";
-		expect(seen, "what the 404 page's search pill is named, holds and sends").toEqual(expected);
+		expect(seen, "what the 404 page's site search holds and sends").toEqual(expected);
 	});
 
-	test("its links to the Homepage and to /contact are the field's links: surface-base words, semibold, at label size and underlined, each with a 16 px arrow-right and 44 px high, 24 px apart on one row at 1,440 and at 320 px, keeping their colour under the pointer; with focus each shows the field's accent-warm ring", async ({
-		page,
+	test("at a text size of 200% its button stands under its field on a phone, and beside it in a window", async ({
+		playwright,
+		baseURL,
 	}) => {
-		await page.goto(unknownPath());
-		const { home, contact } = notFoundParts(page);
-		await expectFieldLinks(
-			page,
-			[
-				["กลับไปหน้าแรก", home],
-				["ติดต่อเรา", contact],
-			],
-			[
-				[DESKTOP_VIEWPORT, "one row"],
-				[MOBILE_VIEWPORT, "one row"],
-			],
+		expect(await searchAtLargeText({ playwright, baseURL }, unknownPath())).toEqual(
+			SEARCH_AT_LARGE_TEXT,
 		);
-		const warm = await tokenColor(page, "accent-warm");
-		for (const link of [home, contact]) {
-			await link.focus();
-			await expect(link).toHaveCSS("outline-style", "solid");
-			await expect(link).toHaveCSS("outline-color", warm);
-		}
-	});
-
-	test("it moves only when motion is allowed: the heading block, then the sentence, then the search pill rise in as the page opens, while the two links show at once; with reduced motion preferred, and on paper, nothing moves, and each part's place is the same either way", async ({
-		page,
-	}) => {
-		const parts = notFoundParts(page);
-		const { seen, expected } = await readHeaderMotion(
-			page,
-			unknownPath(),
-			[
-				["the H1", parts.title],
-				["the sentence", parts.lead, 0.1],
-				["the search pill", parts.pill.form, 0.22],
-			],
-			[
-				["กลับไปหน้าแรก", parts.home],
-				["ติดต่อเรา", parts.contact],
-			],
-			[
-				["the field", parts.field],
-				["the H1", parts.title],
-				["the sentence", parts.lead],
-				["the search pill", parts.pill.form],
-				["กลับไปหน้าแรก", parts.home],
-				["ติดต่อเรา", parts.contact],
-			],
-			false,
-		);
-		expect(seen, "the 404 page's motion, and nothing moving without it").toEqual(expected);
 	});
 
 	test.describe("without JavaScript", () => {
 		test.use({ javaScriptEnabled: false });
 
-		test("it shows its label, H1, sentence, search pill and links whole at 375 and 1440 px, and the pill sends its query alone to /search", async ({
-			page,
-		}) => {
+		test("it sends its query alone to /search", async ({ page }) => {
 			await page.goto(unknownPath());
-			const parts = notFoundParts(page);
-			const whole = await readWholeAtTwoWidths(page, [
-				["the label", parts.label],
-				["the H1", parts.title],
-				["the sentence", parts.lead],
-				["the search pill", parts.pill.form],
-				["กลับไปหน้าแรก", parts.home],
-				["ติดต่อเรา", parts.contact],
-			]);
+			const { field } = searchPill(page);
 			const query = thaiWord();
-			if ((await parts.pill.field.count()) === 1) {
-				await parts.pill.field.fill(query);
-				await parts.pill.field.press("Enter");
-				await page.waitForURL(searchPath({ q: query }), { timeout: 5_000 }).catch(() => undefined);
-			}
-			expect(
-				{ whole: whole.seen, sent: shownAddress(page) },
-				"the 404 page whole without JavaScript, and what the pill sends",
-			).toEqual({ whole: whole.expected, sent: searchPath({ q: query }) });
+			await field.fill(query);
+			await field.press("Enter");
+			await page.waitForURL(searchPath({ q: query }), { timeout: 5_000 }).catch(() => undefined);
+			expect(shownAddress(page)).toBe(searchPath({ q: query }));
 		});
 	});
 });
@@ -1467,11 +1669,12 @@ test("headings and titles are set in Mitr, their numbers too, and every other te
 		"/contact",
 		"/contact/feedback",
 		unknownPath(),
+		"/500",
 	]) {
 		const place = path.includes("unknown") ? "the 404 page" : path;
 		await page.goto(path);
-		// The panel's entries, pages and number are read with the page's texts.
-		await openMenu(page);
+		// The panel's entries, pages and number are read with the page's texts. The 500 page has none.
+		if (path !== "/500") await openMenu(page);
 		await page.evaluate(
 			async ([titles, name]) => {
 				await document.fonts.ready;
@@ -1592,6 +1795,7 @@ test("the shell adds no client JavaScript; the Homepage carries one inline scrip
 		"/search",
 		searchPath({ q: "สุขภาพ" }),
 		unknownPath(),
+		"/500",
 	]) {
 		expect(await pageScripts(page, path), `${path} must not run page JavaScript`).toEqual([]);
 	}

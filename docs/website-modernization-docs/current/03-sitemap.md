@@ -3,7 +3,7 @@
 > **Document ID:** 03-sitemap
 > **Status:** CLEAN REBASELINE v2.8 — CURRENT native-first V1
 > **Version:** 2.8
-> **Last Updated:** 31 ธันวาคม 2569 (2026-12-31): Feature 021 #698 to #710, the breadcrumb in the light hero of an inner page, `/announcements?type=` (§6) and the links between the fiscal years of ITA (§11)
+> **Last Updated:** 1 มกราคม 2570 (2027-01-01): Feature 021 #716, the page a server error shows (§2, §17); #698 to #710, the breadcrumb in the light hero of an inner page, `/announcements?type=` (§6) and the links between the fiscal years of ITA (§11)
 > **Depends On:** `00-website-foundation.md`, `01-information-architecture.md`, `02-content-model.md`
 > **Purpose:** กำหนด public navigation, canonical routes, URL rules, redirects และ public error behavior โดยใช้ slug-based URLs ที่เรียบง่าย
 
@@ -78,6 +78,9 @@ Utility
 Utility items ไม่มีแถบของตนเอง: "ค้นหา" เป็น link ใน header ไป `/search` ทุกความกว้าง และ "ติดต่อเรา" อยู่ท้ายแผงเมนู ไป `/contact`.
 
 Main Navigation อยู่ในแผงที่ปุ่ม "เมนู" ใน header เปิด ทุกความกว้าง แต่ละหัวข้อเป็น link ไปหน้าหลักของหมวด มีหน้าของหมวดอยู่ใต้หัวข้อ.
+
+"ทุกหน้า" ยกเว้นหน้าที่แสดงเมื่อเซิร์ฟเวอร์ขัดข้อง (§17) ซึ่งไม่มี header แผงเมนู และ footer เพราะฐานข้อมูลอาจใช้ไม่ได้
+(Product Owner, 2027-01-01: #716 comment 8286006128 ข้อ 2).
 
 Logo และชื่อสำนักงานชี้ `/`. Footer/Quick Links reuse canonical destinations ไม่สร้าง sitemap อีกชุด.
 
@@ -360,6 +363,7 @@ Public behavior:
 | permanently withdrawn with no successor when semantics justify it | 410 Gone may be used |
 | published historical/superseded content intentionally retained | render page with clear status/context |
 | missing binary referenced by a page | safe unavailable state; do not leak storage details |
+| server error, such as an unreachable database | 500 at the same address, with a page that reads nothing from the database: what happened in plain words, a link that tries the address again and one to `/`; no error detail |
 
 Preview is separate authenticated/signed CMS behavior and does not turn Draft into a public URL.
 

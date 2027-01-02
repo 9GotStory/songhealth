@@ -199,7 +199,14 @@ validateRuntimeConfiguration(process.env);
 
 export default defineConfig({
   output: "server",
-  adapter: node({ mode: "standalone" }),
+  // A page is drawn whole before any of it is sent (@astrojs/runtime 0.1.4
+  // dist/internal/server/render/page.js `renderPage`), so a page that fails while it is drawn, as
+  // when the database is down, answers 500 with src/pages/500.astro. Streamed, a page whose own
+  // part reads nothing had sent its 200 before the layout's read failed, and the visitor got a
+  // broken page (#716 comment 8286006128, item 3). The option is experimental in @astrojs/node
+  // 11.1.15 (dist/types.d.ts), so an upgrade of the adapter reads the pages with the database down
+  // again, on the built image (docs/design/DESIGN.md §7.8).
+  adapter: node({ mode: "standalone", experimentalDisableStreaming: true }),
   // Application server boundary (blueprint §20.1): Astro's server options take the validated
   // HOST and PORT, so `astro dev` and `astro preview` bind exactly the configured address instead
   // of a default `localhost` that may resolve differently from the configured loopback. The port

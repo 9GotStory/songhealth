@@ -1,0 +1,63 @@
+---
+// What a page that says a request's status shows (Feature 021 #716; spec #692 "Status pages"): the
+// 404 page and the 500 page, in one shape on HeroBand's light band, with no breadcrumb. The status
+// number is large, for the eye alone; the H1 says it in words, one sentence follows, and the slot
+// holds what the visitor can do. A drawing stands at each upper corner from `lg`, where an inner
+// page's hero has its own (InnerHero.astro).
+import type { DrawingName } from "../lib/drawing-choice";
+import ChosenDrawing from "./ChosenDrawing.astro";
+import HeroBand from "./HeroBand.astro";
+import ThaiTitle from "./ThaiTitle.astro";
+
+interface Props {
+	status: 404 | 500;
+	title: string;
+	sentence: string;
+	/** The drawings beside the words, by the corner each stands at. */
+	around: { topLeft: DrawingName; topRight: DrawingName };
+	/**
+	 * The page stands without the site's header and footer: the band fills the window, the words in
+	 * its middle, under this name, the office's (#716 comment 8286006128, item 1).
+	 */
+	office?: string;
+}
+
+const { status, title, sentence, around, office } = Astro.props;
+---
+
+<div data-testid="page-hero">
+	<HeroBand next="bg-page" inner whole={office !== undefined}>
+		<ChosenDrawing
+			name={around.topLeft}
+			class="absolute top-[16%] left-[7%] size-23 -rotate-8 max-lg:hidden"
+		/>
+		<ChosenDrawing
+			name={around.topRight}
+			class="absolute top-[14%] right-[7%] size-23 rotate-8 max-lg:hidden"
+		/>
+		<div class="relative page-container pt-[calc(clamp(1.25rem,4vw,2.75rem)+clamp(0.5rem,1.4vw,1rem))]">
+			<div class="@container mx-auto min-w-0 text-center lg:max-w-[min(54rem,66vw)]">
+				{office && (
+					<p class="mb-4 text-copy font-semibold text-balance wrap-anywhere text-brand-primary">
+						{office}
+					</p>
+				)}
+				<p aria-hidden="true" class="mb-1 text-status-number tracking-[0.02em] text-brand-primary">
+					{status}
+				</p>
+				<h1 class="text-page-title-44 wrap-anywhere text-brand-dark @max-[12rem]:[&_span]:whitespace-normal">
+					<ThaiTitle text={title} />
+				</h1>
+				{/* A line breaks between the sentence's phrases before it breaks inside one. */}
+				<p class="mx-auto mt-2 max-w-184 text-copy text-text-primary">
+					{sentence.split(" ").map((phrase) => (
+						<>
+							<span class="inline-block">{phrase}</span>{" "}
+						</>
+					))}
+				</p>
+				<slot />
+			</div>
+		</div>
+	</HeroBand>
+</div>

@@ -297,13 +297,15 @@ describe("Quick Access", () => {
 });
 
 /**
- * The address of each page under src/pages whose route has no parameter, the not-found page aside:
- * the pages Astro serves before a parameter route.
+ * The address of each page under src/pages whose route has no parameter, the 404 and 500 pages
+ * aside: the pages Astro serves before a parameter route.
  */
 function sitePages(): string[] {
 	const root = new URL("../../src/pages/", import.meta.url);
 	return readdirSync(root, { recursive: true, encoding: "utf8" })
-		.filter((file) => file.endsWith(".astro") && !file.includes("[") && file !== "404.astro")
+		.filter(
+			(file) => file.endsWith(".astro") && !file.includes("[") && !/^(404|500)\.astro$/.test(file),
+		)
 		.map((file) => `/${file.replace(/\.astro$/, "").replace(/(^|\/)index$/, "")}`)
 		.map((route) => (route.length > 1 ? route.replace(/\/$/, "") : route));
 }

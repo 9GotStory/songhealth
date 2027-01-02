@@ -3,7 +3,9 @@
 // with soft sky, peach and green lights (`hero-band`, src/styles/global.css), ending in a wave in
 // the colour of the section under it (drawings/HeroWave.astro). It holds the hero's words, its card
 // and its drawings through the slot, which lie over the wave. An inner page's band, `inner`, starts
-// closer to the header, with the breadcrumb's row, and is lower at its foot (#698).
+// closer to the header, with the breadcrumb's row, and is lower at its foot (#698). The band of a
+// page that stands without the header and the footer, `whole`, fills the window with its words in
+// the middle (#716).
 //
 // `next` is the ground of the section under the band. Under forced colours the lights and the wave
 // go, so the words stand on the visitor's own ground.
@@ -14,18 +16,23 @@ interface Props {
 	next: "surface-base" | "bg-page";
 	/** The band of an inner page, with less room above and below. */
 	inner?: boolean;
+	/** The band is the whole page: as high as the window at least, its words in the middle. */
+	whole?: boolean;
 }
 
-const { next, inner = false } = Astro.props;
+const { next, inner = false, whole = false } = Astro.props;
 const waveColor = { "surface-base": "text-surface-base", "bg-page": "text-bg-page" }[next];
 ---
 
 <div
 	class:list={[
-		"hero-band relative isolate overflow-x-clip",
+		"hero-band relative isolate",
+		// The wave's foot lies a pixel under the band, which the page's end would show as a scroll.
+		whole ? "overflow-clip" : "overflow-x-clip",
 		inner
 			? "pt-3 pb-[clamp(3.25rem,6.4vw,6rem)]"
 			: "pt-[clamp(2.25rem,5vw,4.5rem)] pb-[clamp(4.75rem,9.5vw,8.75rem)]",
+		whole && "flex min-h-dvh flex-col justify-center",
 	]}
 >
 	<HeroWave

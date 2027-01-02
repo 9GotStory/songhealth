@@ -2,20 +2,28 @@
 // The filled link on an inner page's light hero or under it (FILLED_PILL of src/lib/pill.ts;
 // Feature 021 #698, #700; spec #692 "Shared pieces"), for the pager's two ways (Pager.astro), an
 // empty state's way on (EmptyPanel.astro) and a file's download (FileRow.astro,
-// FileBlock.astro; #704, #705, #708). An icon beside the words stands 8 px from them.
-import { FILLED_PILL } from "../lib/pill";
+// FileBlock.astro; #704, #705, #708). An icon beside the words stands 8 px from them. On a status
+// page a link may be `outlined` (OUTLINED_PILL; #716).
+import { FILLED_PILL, OUTLINED_PILL } from "../lib/pill";
 
 interface Props {
 	href: string;
 	rel?: "prev" | "next";
 	/** The name a file is saved under, for a link that downloads one. */
 	download?: string;
+	/** An edge and no fill, for a way on beside the main one. */
+	outlined?: boolean;
 	class?: string;
 }
 
-const { href, rel, download, class: className } = Astro.props;
+const { href, rel, download, outlined = false, class: className } = Astro.props;
 ---
 
-<a href={href} rel={rel} download={download} class:list={[FILLED_PILL, className]}>
+<a
+	href={href}
+	rel={rel}
+	download={download}
+	class:list={[outlined ? OUTLINED_PILL : FILLED_PILL, className]}
+>
 	<slot />
 </a>

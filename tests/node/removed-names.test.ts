@@ -12,7 +12,8 @@
 // src/assets/ is no component: a typeface's licence, OFL.txt, is not one (#693). A name that stays
 // in use as something else is looked for only as a component is written, <Name, `Name` or
 // Name.astro: an ordinary word (ALSO_WORDS), and one src/lib still exports, such as the type
-// AnnouncementStatus beside the component that had its name (#715). The pre-commit hook runs this;
+// AnnouncementStatus beside the component that had its name (#715). A utility's name in a test id
+// is the id's while a part under src/ still gives that id (#716). The pre-commit hook runs this;
 // with nothing staged, as in CI, there is nothing to check.
 
 import assert from "node:assert/strict";
@@ -114,6 +115,14 @@ function asName(name: string): string {
 	return /^[a-z]+$/.test(name) ? `\`${name}\`` : `(^|[^[:alnum:]_-])${name}($|[^[:alnum:]_:-])`;
 }
 
+/** How a removed utility is still used: its name as a test id counts once no part gives that id. */
+function utilityHits(name: string): string[] {
+	const hits = staged(["-E", asName(name)], PLACES);
+	if (staged(["-F", `data-testid="${name}"`], ["src"]).length === 0) return hits;
+	const asId = /(data-testid=|getByTestId\()"[\w-]+"/g;
+	return hits.filter((hit) => hit.replace(asId, "").includes(name));
+}
+
 /** How a removed component is looked for. */
 function asComponent(name: string): string[] {
 	return ALSO_WORDS.has(name) || exportedByLib(name)
@@ -122,19 +131,22 @@ function asComponent(name: string): string[] {
 }
 
 it("a name the staged commit removes is no longer used outside DESIGN.md's change history", () => {
+	const utilities = removedUtilities();
 	const patterns = [
 		...removedNames().map(asComponent),
-		...[...removedUtilities(), ...removedTestExports()].map((name) => ["-E", asName(name)]),
+		...removedTestExports().map((name) => ["-E", asName(name)]),
 	];
-	if (patterns.length === 0) return;
+	if (patterns.length + utilities.length === 0) return;
 	const history = historyLine();
 	const cited: string[] = [];
-	for (const pattern of patterns) {
-		for (const hit of staged(pattern, PLACES)) {
-			const [file, line] = hit.split(":");
-			if (file === DESIGN && Number(line) >= history) continue;
-			cited.push(hit);
-		}
+	const hits = [
+		...patterns.flatMap((pattern) => staged(pattern, PLACES)),
+		...utilities.flatMap(utilityHits),
+	];
+	for (const hit of hits) {
+		const [file, line] = hit.split(":");
+		if (file === DESIGN && Number(line) >= history) continue;
+		cited.push(hit);
 	}
 	// The message says where the name may go, so a ticket that asks for "X is gone" in a section is
 	// met in §13's entry, never with a new claim in that section (#433 retro).

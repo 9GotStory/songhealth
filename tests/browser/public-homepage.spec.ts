@@ -2934,7 +2934,7 @@ async function withEverySection(
 	});
 }
 
-test("with every section showing, the sections follow the Homepage's order on a desktop and a phone, the Contact Summary last, none of them the Health Service Discovery section or on the deep field, a phone shows Quick Access one to a row, and the page is accessible and reflows at 320 px", async ({
+test("with every section showing, the sections follow the Homepage's order on a desktop and a phone, the Contact Summary last, none of them the Health Service Discovery section, a phone shows Quick Access one to a row, and the page is accessible and reflows at 320 px", async ({
 	page,
 }) => {
 	await withEverySection("every-section", async ({ order }) => {
@@ -2946,7 +2946,6 @@ test("with every section showing, the sections follow the Homepage's order on a 
 			// The directory stands at /health-services: no form of it, and no link to it, is left.
 			await expect(main.getByRole("form")).toHaveCount(0);
 			await expect(main.locator('a[href^="/health-services"]')).toHaveCount(0);
-			await expect(page.getByTestId("deep-field")).toHaveCount(0);
 		});
 		// Keep the shared viewport order while naming axe and focus time separately.
 		for (const [width, viewport] of Object.entries(VIEWPORTS)) {
