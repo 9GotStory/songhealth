@@ -12,10 +12,11 @@
 // It closes every connection, as a server that stops does, and takes the database's container off
 // its network. It reads each page of the example content and a missing one at $CHECK_ORIGIN, then
 // puts the container back at the same address, on any exit: at another one the development
-// application goes on waiting on the old (#716). Then each page must answer 200 again, and the
-// development runtime, which can take about a minute, its Homepage. A paused container is another
-// case: no error comes, and the pages wait (#785). Exits 1 when an answer is wrong, and 2 when it
-// cannot start.
+// application goes on waiting on the old (#716). Both servers can then give no answer for about a
+// minute, since a wait for a connection has no limit (#785): the seconds until each Homepage
+// answers are printed, and then each page must answer 200 again. A paused container is another
+// case: no error comes, and the pages wait as long as it is paused (#785). Exits 1 when an answer
+// is wrong or a server does not come back in three minutes, and 2 when it cannot start.
 
 import { execFileSync } from "node:child_process";
 import { globSync } from "node:fs";
@@ -30,8 +31,9 @@ import { sitePages } from "./site-look/plan.ts";
 const DATABASE = "songhealth-qdev-db";
 const RUNTIME = "http://127.0.0.1:4324";
 
-/** How long an address may take, and the development runtime to come back, in ms. */
+/** How long an address may take, a try while a server comes back, and that whole wait, in ms. */
 const ANSWER_MS = 10_000;
+const TRY_MS = 4_000;
 const RECOVERY_MS = 180_000;
 
 const { CHECK_ORIGIN: image, CHECK_NETWORK: network } = process.env;
@@ -52,11 +54,11 @@ const databaseAddress = () =>
 		`{{with index .NetworkSettings.Networks "${network}"}}{{.IPAddress}}{{end}}`,
 	);
 
-async function read(address: string): Promise<Reading> {
+async function read(address: string, limit = ANSWER_MS): Promise<Reading> {
 	try {
 		const response = await fetch(address, {
 			headers: { accept: "text/html", referer: SYNTHETIC_REFERRER },
-			signal: AbortSignal.timeout(ANSWER_MS),
+			signal: AbortSignal.timeout(limit),
 		});
 		return { status: response.status, body: await response.text() };
 	} catch (error) {
@@ -78,6 +80,24 @@ async function readAll(
 	}
 	console.log(`${label}: ${right} of ${pages.length} addresses as they must be`);
 	return right === pages.length;
+}
+
+/** Waits until the Homepage at `origin` answers, prints for how long, and says whether it did. */
+async function comesBack(server: string, origin: string): Promise<boolean> {
+	const from = Date.now();
+	const seconds = () => Math.round((Date.now() - from) / 1000);
+	for (;;) {
+		const fault = backFault(await read(`${origin}/`, TRY_MS));
+		if (fault === undefined) {
+			console.log(`${server}: answers again after ${seconds()} s`);
+			return true;
+		}
+		if (Date.now() - from >= RECOVERY_MS) {
+			console.log(`${server}: not back after ${seconds()} s: ${fault}`);
+			return false;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 1_000));
+	}
 }
 
 const home = databaseAddress();
@@ -110,18 +130,9 @@ const down = await readAll(
 	downFault,
 );
 putBack();
+const recovered = await Promise.all([
+	comesBack("the image", image),
+	comesBack("the development runtime", RUNTIME),
+]);
 const back = await readAll("database back, the page itself", pages, backFault);
-
-const from = Date.now();
-let runtime = await read(`${RUNTIME}/`);
-while (backFault(runtime) !== undefined && Date.now() - from < RECOVERY_MS) {
-	await new Promise((resolve) => setTimeout(resolve, 1_000));
-	runtime = await read(`${RUNTIME}/`);
-}
-const fault = backFault(runtime);
-console.log(
-	fault === undefined
-		? `development runtime: answers again after ${Math.round((Date.now() - from) / 1000)} s`
-		: `development runtime: ${fault}; restart its application (docs/operations/development-quadlet.md)`,
-);
-process.exit(down && back && fault === undefined ? 0 : 1);
+process.exit(down && back && recovered.every(Boolean) ? 0 : 1);

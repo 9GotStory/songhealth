@@ -494,7 +494,7 @@ build of its own, and leaves that image in place (Product Owner, #455 comment 71
   dependency that builds the stylesheet (Product Owner, 2026-11-13: #276 comment 6842672237).
   `node scripts/database-down.ts` takes the development database away for about ten seconds and
   fails unless every page answers 500 with the whole 500 page, then 200 once it is back (#716
-  retro). Run it at an upgrade of `@astrojs/node`, and after a change to the adapter's settings,
+  retro). It prints how long each server gave no answer after the database's return (#785). Run it at an upgrade of `@astrojs/node`, and after a change to the adapter's settings,
   the 500 page or what the shell reads.
 - **The stop** (#453). It stops the run with `podman stop` and fails when the container is killed
   at the stop timeout, or exits with a status other than 0 and those the unit's
